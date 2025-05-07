@@ -1,0 +1,14 @@
+datasets:
+  - name: normalized_data
+    files:
+      - alias: source_csv
+        path: tests/data/sample_with_json_col.csv
+        json_columns_to_normalize: [attributes] # Normalize the 'attributes' column
+estimators:
+  - name: check_normalized_cols
+    dataset: normalized_data
+    view: vertical-multi
+    default_metrics: [row_count]
+    column_metrics:
+      - cols: ["attributes_color", "attributes_size", "attributes_extra"] # Check the created columns
+        metrics: [completeness_pct] # e.g., check completeness of normalized fields

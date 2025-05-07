@@ -1,0 +1,12 @@
+datasets:
+  - name: common_ds # Overrides definition from part1
+    files:
+      - alias: f_common2 # Different alias/file
+        path: tests/data/sample_basic.json # Different path
+  - name: unique_ds_part2
+    files: []
+estimators:
+  - name: est_part2
+    dataset: unique_ds_part2
+    view: vertical-multi
+    default_metrics: [row_count]

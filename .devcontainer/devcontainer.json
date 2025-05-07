@@ -1,0 +1,48 @@
+{
+	"name": "Quivra Dev Container",
+	// Or use a Dockerfile or Docker Compose file. More info: https://containers.dev/guide/dockerfile
+	"image": "mcr.microsoft.com/devcontainers/python:3.12",
+	"features": {
+		// Add features like Docker-in-Docker, databases, etc. if needed
+	},
+	// Use 'postCreateCommand' to install dependencies after creation.
+	"postCreateCommand": "pip install --upgrade pip && pip install -e '.[dev]'", // Install Quivra in editable mode with dev extras
+	// Configure tool-specific properties.
+	"customizations": {
+		"vscode": {
+			"settings": {
+				"python.pythonPath": "/usr/local/bin/python",
+				"python.testing.pytestArgs": [
+					"tests"
+				],
+				"python.testing.unittestEnabled": false,
+				"python.testing.pytestEnabled": true,
+				// Linting/Formatting settings (assuming Ruff)
+				"editor.formatOnSave": true,
+				"[python]": {
+					"editor.defaultFormatter": "charliermarsh.ruff",
+					"editor.codeActionsOnSave": {
+						"source.fixAll": "explicit",
+						"source.organizeImports": "explicit"
+					}
+				},
+				"ruff.lint.args": [],
+				"ruff.importStrategy": "fromEnvironment"
+			},
+			"extensions": [
+				"ms-python.python",
+				"ms-python.vscode-pylance",
+				"charliermarsh.ruff", // Ruff extension
+				"njpwerner.autodocstring", // Python Docstrings
+				"ms-azuretools.vscode-docker",
+				"redhat.vscode-yaml", // YAML editing support
+				"github.vscode-pull-request-github" // GitHub integration
+			]
+		}
+	},
+	// Uncomment to connect as root instead. More info: https://aka.ms/dev-containers-non-root.
+	"remoteUser": "root",
+	// Mount local workspace into container
+	"workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+	"workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/${localWorkspaceFolderBasename},type=bind,consistency=cached"
+}

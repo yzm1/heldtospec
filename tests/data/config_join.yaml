@@ -1,0 +1,18 @@
+datasets:
+  - name: joined_data
+    files:
+      - alias: csv_part
+        path: tests/data/sample_basic.csv
+        cols: [id, value1] # Select specific columns
+      - alias: json_part
+        path: tests/data/sample_basic.json
+        cols: [id, name]
+    join:
+      - left: csv_part.id
+        right: json_part.id
+        how: inner
+estimators:
+  - name: check_joined_data
+    dataset: joined_data
+    view: vertical-multi
+    default_metrics: [row_count] # Check rows after join

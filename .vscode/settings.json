@@ -1,0 +1,47 @@
+{
+    "python.testing.pytestArgs": [
+        "tests"
+    ],
+    "python.testing.unittestEnabled": false,
+    "python.testing.pytestEnabled": true,
+    "editor.formatOnSave": true,
+    "[python]": {
+        "editor.defaultFormatter": "charliermarsh.ruff", // Use Ruff formatter
+        "editor.codeActionsOnSave": {
+            "source.fixAll": "explicit",
+            "source.organizeImports": "explicit" // Let Ruff handle imports
+        },
+        "editor.rulers": [
+            88 // Match Black/Ruff line length
+        ]
+    },
+    "files.exclude": {
+        "**/.git": true,
+        "**/.svn": true,
+        "**/.hg": true,
+        "**/CVS": true,
+        "**/.DS_Store": true,
+        "**/Thumbs.db": true,
+        "**/__pycache__": true,
+        "**/.pytest_cache": true,
+        "**/.mypy_cache": true,
+        "**/.venv": true,
+        "**/venv": true,
+        "**/env": true,
+        "**/.env": true // Exclude specific .env file
+    },
+    "search.exclude": {
+        "**/node_modules": true,
+        "**/bower_components": true,
+        "**/*.code-search": true,
+        "**/dist": true,
+        "**/build": true,
+        "**/.venv": true,
+        "**/venv": true,
+        "**/env": true
+    },
+    "python.analysis.typeCheckingMode": "basic", // Or "strict"
+    "python.languageServer": "Pylance",
+    // Link Ruff settings to pyproject.toml
+    "ruff.importStrategy": "fromEnvironment"
+}

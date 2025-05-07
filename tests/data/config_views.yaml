@@ -1,0 +1,27 @@
+datasets:
+  - name: view_data
+    files:
+      - alias: f_csv
+        path: tests/data/sample_basic.csv
+
+estimators:
+  - name: test_vertical_iter
+    dataset: view_data
+    view: vertical-iter
+    id_col: group # Group by A, B
+    order_col: id # Order within group
+    default_metrics: [row_count] # Should be 2 for each group
+
+  - name: test_horizontal
+    dataset: view_data
+    view: horizontal
+    column_range: "group,value2" # Select group, value1, value2
+    default_metrics: [completeness_pct] # Check completeness across selected columns
+
+  - name: test_impact # Simplistic example
+    dataset: view_data
+    view: impact
+    predictors: [value1] # Predict value2 from value1
+    targets: [value2]
+    # Assuming pearson_r metric exists
+    default_metrics: [pearson_r] # Will likely fail due to nulls if not handled

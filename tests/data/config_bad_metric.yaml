@@ -1,0 +1,8 @@
+datasets:
+  - name: bad_metric_ds
+    files: [ { alias: f, path: tests/data/sample_basic.csv } ]
+estimators:
+  - name: bad_metric_est
+    dataset: bad_metric_ds
+    view: vertical-multi
+    default_metrics: [non_existent_metric] # Metric not registered

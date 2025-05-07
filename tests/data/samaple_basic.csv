@@ -1,0 +1,5 @@
+id,group,value1,value2,text
+1,A,10,0.1,apple
+2,A,12,0.2,banana
+3,B,100,,apple
+4,B,105,0.4,orange

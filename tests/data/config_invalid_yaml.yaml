@@ -1,0 +1,5 @@
+datasets:
+  - name: d1
+   files: # Incorrect indentation
+    - alias: f1
+      path: file.csv

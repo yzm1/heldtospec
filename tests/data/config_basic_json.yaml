@@ -1,0 +1,10 @@
+datasets:
+  - name: json_data
+    files:
+      - alias: f_json
+        path: tests/data/sample_basic.json # Adjust path
+estimators:
+  - name: count_json_rows
+    dataset: json_data
+    view: vertical-multi
+    default_metrics: [row_count]

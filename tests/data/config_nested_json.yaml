@@ -1,0 +1,14 @@
+datasets:
+  - name: nested_results
+    files:
+      - alias: nested_file
+        path: tests/data/sample_nested.json
+        data_path: "results" # Access the 'results' array
+estimators:
+  - name: check_nested_items
+    dataset: nested_results
+    view: vertical-multi
+    default_metrics: [row_count] # Check number of items extracted
+    column_metrics:
+      - cols: [score] # Check the score column within the nested items
+        metrics: [completeness_pct] # Assumes metric exists

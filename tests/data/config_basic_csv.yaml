@@ -1,0 +1,10 @@
+datasets:
+  - name: csv_data
+    files:
+      - alias: f_csv
+        path: tests/data/sample_basic.csv # Adjust path as needed for test execution CWD
+estimators:
+  - name: count_csv_rows
+    dataset: csv_data
+    view: vertical-multi
+    default_metrics: [row_count] # Assumes row_count metric exists

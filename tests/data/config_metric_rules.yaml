@@ -1,0 +1,15 @@
+datasets:
+  - name: csv_data_metrics
+    files:
+      - alias: f_csv
+        path: tests/data/sample_basic.csv
+estimators:
+  - name: apply_rules
+    dataset: csv_data_metrics
+    view: vertical-multi
+    default_metrics: [data_exists_in_slice] # Apply to columns not matched by rules
+    column_metrics:
+      - cols: [id] # Literal match
+        metrics: [row_count]
+      - cols: ["^value.*$"] # Regex match
+        metrics: [completeness_pct]

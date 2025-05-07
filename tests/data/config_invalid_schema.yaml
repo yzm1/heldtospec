@@ -1,0 +1,9 @@
+datasets:
+  - name: d1
+    files:
+      - alias: f1
+        # Missing 'path' field
+estimators:
+  - name: e1
+    # Missing 'dataset' field
+    view: vertical-multi

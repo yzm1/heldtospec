@@ -1,0 +1,8 @@
+datasets:
+  - name: bad_join_ds
+    files:
+      - { alias: c, path: tests/data/sample_basic.csv }
+      - { alias: j, path: tests/data/sample_basic.json }
+    join:
+      - { left: c.id, right: j.nonexistent_id, how: inner } # Bad right column
+estimators: []

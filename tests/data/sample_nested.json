@@ -1,0 +1,32 @@
+{
+    "metadata": {
+        "source": "test",
+        "timestamp": "2025-01-01"
+    },
+    "results": [
+        {
+            "item_id": "i1",
+            "score": 95.5,
+            "details": {
+                "valid": true,
+                "count": 5
+            }
+        },
+        {
+            "item_id": "i2",
+            "score": 88.0,
+            "details": {
+                "valid": false,
+                "count": 2
+            }
+        },
+        {
+            "item_id": "i3",
+            "score": 99.1,
+            "details": {
+                "valid": true,
+                "count": 10
+            }
+        }
+    ]
+}

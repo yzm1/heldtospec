@@ -1,0 +1,117 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "quivra"
+version = "0.3.0"
+description = "Quivra: Configurable Data Quality & Analysis Pipeline using Polars."
+readme = "README.md"
+authors = [
+  { name = "Yali Zak-Malkin / Horizon Scanning Lab", email = "yalizakmalkin@gmail.com" },
+]
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.8"
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: Utilities",
+]
+keywords = ["data quality", "polars", "yaml", "pipeline", "validation", "metrics", "dq"]
+
+# Core Dependencies - Needed for basic operation including builder & URL metric
+dependencies = [
+    "polars[pyarrow]>=1.29",
+    "pydantic>=2.11",
+    "pyyaml>=6.0",
+    "tabulate>=0.9",
+    "questionary>=2.1.0",
+    "requests>=2.32.3",
+    "scipy>=1.15.2", # Keep if any basic stats metrics rely on it
+]
+
+[project.optional-dependencies]
+# Optional dependencies for advanced metrics
+ml = [
+    "scikit-learn", # e.g., for LinRegR2 metric or other ML checks
+    # Add other ML libs like "transformers[torch]", "torch", "spacy" etc. if needed
+]
+llm = [
+    "openai>=1.0",    # Example LLM client
+    # "anthropic",
+]
+# Convenience extra to install all optional features
+all = ["quivra[ml]", "quivra[llm]"]
+# Extra for development/testing
+dev = [
+    "pytest>=8.3.5",
+    "pytest-mock",
+    "ruff", # Linter/Formatter
+    "mypy", # Type Checker
+    "quivra[all]", # Install all extras for development testing
+]
+
+[project.urls]
+Homepage = "https://github.com/yzm1/quivra"
+Repository = "https://github.com/yzm1/quivra"
+
+[project.scripts]
+# Defines the 'quivra' command line script
+quivra = "quivra.cli:main"
+
+# --- Tool Configurations ---
+
+[tool.setuptools.packages.find]
+where = ["./src"]  # Look for packages in the root directory
+# ----------------------------
+include = ["quivra*", "metrics*"] # Include packages found within 'where'
+exclude = ["tests*"] # Exclude tests directory
+
+[tool.ruff]
+line-length = 88
+select = ["E", "F", "W", "B", "I", "UP", "ARG", "SIM"] # Base + Bugbear, Isort, Pyupgrade, Unused func args, Simplification
+ignore = [
+    "E501", # Line length handled by formatter
+    "E402", # Ignore module level import not at top of file
+    "F401", # Ignore unused imports (handled by isort)
+]
+    
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.ruff.lint.isort]
+# force-single-line = true # Prefer single line imports when possible
+
+# [tool.black] # Redundant if using ruff format
+# line-length = 88
+
+[tool.mypy]
+python_version = "3.8"
+warn_return_any = true
+warn_unused_configs = true
+ignore_missing_imports = true # Be pragmatic, especially with optional deps
+# Enable stricter checks gradually if desired
+# check_untyped_defs = true
+# disallow_untyped_defs = true
+
+[tool.pytest.ini_options]
+minversion = "7.0"
+addopts = "-ra -q --strict-markers --color=yes" # Report all except passed, quiet, strict markers, force color
+testpaths = ["tests"] # Simpler path definition
+log_cli = true
+log_cli_level = "INFO"
+log_cli_format = "%(levelname)-8s [%(name)s] %(message)s"
+filterwarnings = [
+    "ignore::DeprecationWarning", # Example: Ignore specific warnings if needed
+]

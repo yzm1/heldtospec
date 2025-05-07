@@ -1,0 +1,4 @@
+record_id,attributes,other_data
+R1,"{""color"": ""red"", ""size"": 10}",100
+R2,"{""color"": ""blue"", ""size"": 5, ""extra"": true}",200
+R3,"{""color"": ""red"", ""size"": 12}",150

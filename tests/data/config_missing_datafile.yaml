@@ -1,0 +1,6 @@
+datasets:
+  - name: d1
+    files:
+      - alias: f1
+        path: tests/data/non_existent_file.csv # This file should not exist
+estimators: []

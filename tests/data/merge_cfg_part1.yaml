@@ -1,0 +1,12 @@
+datasets:
+  - name: common_ds # Will be overridden by part2
+    files:
+      - alias: f_common1
+        path: tests/data/sample_basic.csv
+  - name: unique_ds_part1
+    files: []
+estimators:
+  - name: est_part1
+    dataset: common_ds
+    view: vertical-multi
+    default_metrics: [row_count]
