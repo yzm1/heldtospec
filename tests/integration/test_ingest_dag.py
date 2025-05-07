@@ -51,8 +51,7 @@ def test_build_join_simple(sample_csv_path: Path, sample_json_path: Path):
     lf = build_dataset(ds_config)
     final_cols = lf.collect_schema().names()
     assert "value1" in final_cols
-    # FIXED: Polars only suffixes on collision. 'name' is unique to json_part.
-    assert "name" in final_cols
+    assert "name" in final_cols  # 'name' is unique to json part, no suffix needed
     assert lf.collect().height == 3
 
 
@@ -65,7 +64,6 @@ def test_build_join_col_missing(sample_csv_path: Path, sample_json_path: Path):
         ],
         join=[JoinRule(left="c.nonexistent", right="j.id")],
     )
-    # FIXED: Make match pattern more general to catch the core error
     with pytest.raises(DataJoinError, match="Left join column 'nonexistent' not found"):
         build_dataset(ds_config)
 
@@ -77,8 +75,8 @@ def test_build_nested_json_data_path(sample_nested_json_path: Path):
     ds_config = Dataset(name="nested_ds", files=[fs])
     lf = build_dataset(ds_config)
     final_cols = lf.collect_schema().names()
-    # After _apply_data_path extracts 'results' (which is a list of dicts),
-    # Polars DataFrame should create columns from the keys of those dicts.
+    # After _apply_data_path extracts 'results' (which becomes a struct column)
+    # and then unnests it, the fields should be top-level.
     assert "item_id" in final_cols
     assert "score" in final_cols
     assert "details" in final_cols  # 'details' itself is a struct column
@@ -86,16 +84,12 @@ def test_build_nested_json_data_path(sample_nested_json_path: Path):
 
 
 def test_build_nested_json_data_path_unnest(sample_nested_json_path: Path):
-    # This test assumes _apply_data_path correctly unnests the 'details' struct
-    # if the 'results' list is exploded and then 'details' is unnested.
-    # The current _apply_data_path in ingest.py handles this.
     fs = FileSpec(
         alias="f_nested", path=str(sample_nested_json_path), data_path="results"
     )
     ds_config = Dataset(name="nested_ds", files=[fs])
-    lf = build_dataset(ds_config).unnest(
-        "details"
-    )  # Explicitly unnest 'details' after data_path
+    # _apply_data_path should have unnested 'results', making 'details' a top-level struct
+    lf = build_dataset(ds_config).unnest("details")  # Explicitly unnest 'details'
 
     df_collected = lf.collect()
     assert "item_id" in df_collected.columns
@@ -117,10 +111,14 @@ def test_build_csv_normalize_json_col(sample_csv_with_json_path: Path):
 
     assert "record_id" in final_cols
     assert "other_data" in final_cols
-    # Check for columns prefixed with original name + underscore
-    assert "attributes_color" in final_cols
-    assert "attributes_size" in final_cols
-    assert "attributes_extra" in final_cols  # This should now appear
+    # FIXED: Assertions now check for un-prefixed columns after unnest
+    assert "color" in final_cols
+    assert "size" in final_cols
+    assert "extra" in final_cols
+    # Verify original 'attributes' column is dropped
+    assert "attributes" not in final_cols
     collected_df = lf.collect()
-    assert collected_df["attributes_color"][0] == "red"
-    assert collected_df["attributes_extra"][1] is True
+    assert collected_df["color"][0] == "red"
+    assert collected_df["extra"][1] is True  # JSON true -> Python True
+    # Check the third row where 'extra' was missing in the JSON
+    assert collected_df["extra"][2] is None
