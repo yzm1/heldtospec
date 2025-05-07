@@ -3,7 +3,7 @@
 import functools
 import json
 import pathlib
-from typing import Any, Dict, List, Optional, cast  # Added Any
+from typing import Any, Dict, List, Optional, cast
 
 import polars as pl
 
@@ -102,12 +102,15 @@ def _apply_data_path(df: pl.DataFrame, data_path: str) -> pl.DataFrame:
         ) from e
 
 
+# FIXED: Helper returns Python dict or None
 def _safe_json_loads(json_string: Optional[str]) -> Optional[Dict[str, Any]]:
-    """Safely parse a JSON string, returning None on error."""
+    """Safely parse a JSON string, returning dict on success, None on error."""
     if json_string is None:
         return None
     try:
-        return json.loads(json_string)
+        loaded = json.loads(json_string)
+        # Ensure it's actually a dictionary before returning
+        return loaded if isinstance(loaded, dict) else None
     except (json.JSONDecodeError, TypeError):
         return None
 
@@ -167,85 +170,67 @@ def load_file(fs: FileSpec) -> pl.LazyFrame:
         if fs.rename:
             lf = lf.rename(fs.rename)
 
-        # --- JSON Normalization (Robust Fallback) ---
+        # --- JSON Normalization (Robust map_elements method V2) ---
         if fs.json_columns_to_normalize:
             logger.debug(
-                f"Alias '{fs.alias}': Normalizing JSON columns using robust method: {fs.json_columns_to_normalize}"
+                f"Alias '{fs.alias}': Normalizing JSON columns using robust map_elements: {fs.json_columns_to_normalize}"
             )
             if lf is None:
                 raise DataIngestError(
-                    "LazyFrame became None before JSON normalization."
+                    "LazyFrame became None unexpectedly before JSON normalization."
                 )
 
-            current_schema = lf.collect_schema()
-            cols_to_drop = []
+            # Need to collect the frame to apply map_elements
+            df_collected = lf.collect()
+            result_df = df_collected.clone()  # Start with a copy
 
-            # Collect necessary columns eagerly for map_elements
-            # Selecting only the columns needed for normalization + others to keep
-            cols_to_keep = [
-                c
-                for c in current_schema.names()
-                if c not in fs.json_columns_to_normalize
-            ]
-            cols_for_norm = [
-                c for c in fs.json_columns_to_normalize if c in current_schema
-            ]
+            for col_name in fs.json_columns_to_normalize:
+                if col_name not in df_collected.columns:
+                    logger.warning(
+                        f"  Column '{col_name}' for JSON normalization not found. Skipping."
+                    )
+                    continue
 
-            if not cols_for_norm:
-                logger.warning(
-                    f"Alias '{fs.alias}': No specified JSON normalization columns found."
+                logger.debug(
+                    f"  Parsing JSON strings in column '{col_name}' using map_elements with json.loads."
                 )
-            else:
                 try:
-                    # Collect only the required columns
-                    df_collected = lf.select(cols_for_norm + cols_to_keep).collect()
+                    # Apply safe json.loads row by row, returning Python dicts or None
+                    parsed_dicts_series = df_collected.get_column(
+                        col_name
+                    ).map_elements(_safe_json_loads, return_dtype=pl.Object)
 
-                    parsed_structs = {}
-                    for col_name in cols_for_norm:
-                        logger.debug(
-                            f"  Parsing JSON strings in column '{col_name}' using map_elements."
+                    # Convert the Series of Python dicts/None into a list
+                    parsed_list = (
+                        parsed_dicts_series.to_list()
+                    )  # List of dicts and Nones
+
+                    if all(item is None for item in parsed_list):
+                        logger.warning(
+                            f"  No valid JSON objects found in column '{col_name}' after parsing."
                         )
-                        # Apply safe json.loads row by row
-                        parsed_dicts_series = df_collected.get_column(
-                            col_name
-                        ).map_elements(_safe_json_loads, return_dtype=pl.Object)
-                        # Attempt to convert series of dicts/None back to struct
-                        try:
-                            # Create a DataFrame from the series of dicts
-                            struct_df = pl.DataFrame({col_name: parsed_dicts_series})
-                            # Unnest the column containing dicts
-                            unnested_df = struct_df.unnest(col_name)
-                            # Add unnested columns to our result cache
-                            for new_col in unnested_df.columns:
-                                parsed_structs[new_col] = unnested_df.get_column(
-                                    new_col
-                                )
-                            cols_to_drop.append(col_name)  # Mark original for dropping
-                            logger.debug(
-                                f"  Successfully parsed and unnested '{col_name}' -> {unnested_df.columns}"
-                            )
+                        continue
 
-                        except Exception as struct_err:
-                            logger.warning(
-                                f"  Could not convert parsed JSON in '{col_name}' to Struct column: {struct_err}. Keeping original column."
-                            )
+                    # Create DataFrame directly from the list of dicts/Nones
+                    # Polars handles missing keys by filling with nulls here.
+                    struct_df = pl.DataFrame(parsed_list)
 
-                    # Combine original non-normalized columns with new normalized ones
-                    final_df_cols = {
-                        col: df_collected.get_column(col) for col in cols_to_keep
-                    }
-                    final_df_cols.update(parsed_structs)  # Add the new columns
+                    # If successful, add these new columns to the main df and drop original
+                    if not struct_df.is_empty():
+                        logger.debug(
+                            f"  Successfully created DataFrame from parsed JSON in '{col_name}'. Columns: {struct_df.columns}"
+                        )
+                        # Combine the new columns with the original DF (excluding the original json col)
+                        result_df = result_df.drop(col_name).hstack(struct_df)
 
-                    # Create new DataFrame, convert back to LazyFrame
-                    lf = pl.DataFrame(final_df_cols).lazy()
-
-                except Exception as map_err:
+                except Exception as e:
                     logger.error(
-                        f"Error during robust JSON normalization for alias '{fs.alias}': {map_err}",
+                        f"  Error processing normalized JSON for column '{col_name}': {e}. Keeping original column.",
                         exc_info=True,
                     )
-                    # Keep original frame if robust normalization fails
-                    lf = lf  # No change
+
+            # Convert back to LazyFrame
+            lf = result_df.lazy()
 
         # --- Row Query Filter ---
         if fs.row_query:
