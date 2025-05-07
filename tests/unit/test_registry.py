@@ -1,10 +1,9 @@
 # tests/unit/test_registry.py
-import logging  # Import logging
+import logging
 
 import polars as pl
 import pytest
 
-# Assuming src layout
 from quivra import registry
 from quivra.errors import ConfigError, MetricError
 
@@ -19,33 +18,30 @@ def test_register_class():
     class MyMetric:
         name = "my_metric_class"
 
-        def __call__(self, _df):
-            return 1  # Use _df for unused param
+    def __call__(self, _df):
+        return 1
 
     assert "my_metric_class" in registry.get_all_metrics()
-    metric_instance = registry.metric("my_metric_class")
-    assert callable(metric_instance)
+    assert callable(registry.metric("my_metric_class"))
 
 
 def test_register_function():
     @registry.register
     def my_func_metric(_df):
-        return 2  # Use _df for unused param
+        return 2
 
     assert "my_func_metric" in registry.get_all_metrics()
-    metric_func = registry.metric("my_func_metric")
-    assert callable(metric_func)
+    assert callable(registry.metric("my_func_metric"))
 
 
 def test_register_function_with_dot_name():
     def metric_to_register(_df):
-        return 3  # Use _df for unused param
+        return 3
 
     metric_to_register.name = "dot_name_metric"
     registry.register(metric_to_register)
     assert "dot_name_metric" in registry.get_all_metrics()
-    metric_func = registry.metric("dot_name_metric")
-    assert callable(metric_func)
+    assert callable(registry.metric("dot_name_metric"))
 
 
 def test_register_not_callable():
@@ -64,23 +60,21 @@ def test_metric_not_found():
 def test_wrapper_success(caplog):
     @registry.register
     def success_metric(_df):
-        return 10  # Use _df for unused param
+        return 10
 
     # FIXED: Set log level to DEBUG for this test to capture the success message
     with caplog.at_level(logging.DEBUG, logger="quivra.registry"):
         result = registry.metric("success_metric")(pl.DataFrame())
         assert result == 10
-        # Check for the DEBUG level success message
         assert "'success_metric' Succeeded" in caplog.text
 
 
 def test_wrapper_failure(caplog):
     @registry.register
     def fail_metric(_df):
-        raise ValueError("Broke")  # Use _df for unused param
+        raise ValueError("Broke")
 
     with pytest.raises(MetricError, match="Metric 'fail_metric' failed: Broke"):
         registry.metric("fail_metric")(pl.DataFrame())
-    # Check for the ERROR level failure message
     assert "'fail_metric' FAILED: Broke" in caplog.text
-    assert "ValueError: Broke" in caplog.text  # Original exception is also logged
+    assert "ValueError: Broke" in caplog.text

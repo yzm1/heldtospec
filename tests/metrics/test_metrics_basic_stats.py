@@ -3,7 +3,6 @@ import polars as pl
 import pytest
 
 try:
-    # Assuming src layout
     from metrics.basic_stats import (
         ColumnMean,
         ColumnNullPercentage,
@@ -57,8 +56,8 @@ def test_column_null_percentage(basic_lf, empty_lf, all_null_lf):
     assert metric(basic_lf.select("col_a")) == pytest.approx(20.0)
     assert metric(basic_lf.select("col_b")) == pytest.approx(0.0)
     assert metric(all_null_lf.select("col_n")) == pytest.approx(100.0)
-    # FIXED: Check metric return value for empty input
-    assert metric(empty_lf) == 0.0  # Metric returns 0.0 if input frame is empty
+    # FIXED: Metric was returning None, now should return 0.0 for empty input
+    assert metric(empty_lf) == pytest.approx(0.0)
 
 
 def test_column_uniqueness_percentage(basic_lf, empty_lf, all_null_lf):

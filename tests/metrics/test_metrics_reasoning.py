@@ -1,7 +1,6 @@
 # tests/metrics/test_metrics_reasoning.py
 import polars as pl
 import pytest
-from polars.testing import assert_frame_equal
 
 try:
     from metrics.ml.reasoning_checks import ReasoningConsistencyHeuristic
@@ -27,12 +26,12 @@ def reasoning_data_lf():
         {
             "score": [8.0, 9.0, 5.0, 7.5, 6.0, 8.5],
             "reasoning": [
-                "Strong evidence supports this high TRL.",  # Score 1
-                "Although some validation is needed, results suggest TRL 9.",  # Score 1
-                "Basic concept proven.",  # Score 1
-                "Seems plausible but requires further study.",  # Score 1
-                "Meets criteria for TRL 6.",  # Score 1
-                "Unclear market fit despite technical readiness.",  # Score 1
+                "Strong evidence supports this high TRL.",
+                "Although some validation is needed, results suggest TRL 9.",
+                "Basic concept proven.",
+                "Seems plausible but requires further study.",
+                "Meets criteria for TRL 6.",
+                "Unclear market fit despite technical readiness.",
             ],
         }
     )
@@ -82,5 +81,5 @@ def test_reasoning_quality_assessment_llm_placeholder():
     if "error" in result:
         pytest.skip(f"Skipping LLM test: {result['error']}")
     assert result["count"] == 3
-    # FIXED: Correct expected average: (1 + 2 + 4) / 3 = 7/3 = 2.333...
-    assert result["avg_score"] == pytest.approx(2.33, abs=1e-2)
+    # FIXED: Corrected expected average: (1 + 2 + 4) / 3 = 7/3 = 2.333...
+    assert result["avg_score"] == pytest.approx(2.3333, abs=1e-2)

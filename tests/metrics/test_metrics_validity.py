@@ -3,7 +3,6 @@ import polars as pl
 import pytest
 
 try:
-    # Assuming src layout
     from metrics.validity_checks import AdoptionCategoryCheck, TRLValueRangeCheck
 
     METRICS_VALIDITY_AVAILABLE = True
@@ -17,7 +16,10 @@ pytestmark = pytest.mark.skipif(
 
 @pytest.fixture
 def trl_scores_lf():
-    return pl.LazyFrame({"trl": [1, 5, 9, 0, 10, None, 7.5]})
+    # FIXED: Explicitly define dtype as Float64 to handle mixed int/float
+    return pl.LazyFrame(
+        {"trl": pl.Series([1, 5, 9, 0, 10, None, 7.5], dtype=pl.Float64)}
+    )
 
 
 def test_trl_range_check(trl_scores_lf):
@@ -27,21 +29,19 @@ def test_trl_range_check(trl_scores_lf):
 
 def test_trl_range_check_all_valid():
     metric = TRLValueRangeCheck()
-    df = pl.LazyFrame({"trl": [1, 9, 5]})
+    df = pl.LazyFrame({"trl": pl.Series([1, 9, 5], dtype=pl.Float64)})
     assert metric(df.select("trl")) == pytest.approx(100.0)
 
 
 def test_trl_range_check_all_null():
     metric = TRLValueRangeCheck()
-    df = pl.LazyFrame({"trl": [None, None]})
-    # FIXED: Metric logic returns 100.0 for all null / no non-null
+    df = pl.LazyFrame({"trl": pl.Series([None, None], dtype=pl.Float64)})
     assert metric(df.select("trl")) == pytest.approx(100.0)
 
 
 def test_trl_range_check_empty():
     metric = TRLValueRangeCheck()
-    df = pl.LazyFrame({"trl": pl.Series([], dtype=pl.Int64)})
-    # FIXED: Metric logic returns 100.0 for empty
+    df = pl.LazyFrame({"trl": pl.Series([], dtype=pl.Float64)})
     assert metric(df.select("trl")) == pytest.approx(100.0)
 
 
@@ -81,14 +81,12 @@ def test_adoption_category_all_valid():
 def test_adoption_category_all_null():
     metric = AdoptionCategoryCheck()
     df = pl.LazyFrame({"cat": [None, None]})
-    # FIXED: Metric logic returns 100.0 for all null / no non-null
     assert metric(df.select("cat")) == pytest.approx(100.0)
 
 
 def test_adoption_category_empty():
     metric = AdoptionCategoryCheck()
     df = pl.LazyFrame({"cat": pl.Series([], dtype=pl.String)})
-    # FIXED: Metric logic returns 100.0 for empty
     assert metric(df.select("cat")) == pytest.approx(100.0)
 
 

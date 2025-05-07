@@ -6,7 +6,6 @@ import pytest
 import requests
 
 try:
-    # Assuming src layout
     from metrics.network.source_validation import ResearchSourceUrlValidity
 
     try:
@@ -41,8 +40,9 @@ def url_list_lf():
     )
 
 
-# FIXED: Correct patch target assuming src layout
-@patch("quivra.metrics.network.source_validation.requests.head")
+@patch(
+    "quivra.metrics.network.source_validation.requests.head"
+)  # FIXED: Correct patch target
 def test_research_source_url_validity(mock_head, url_list_lf):
     metric = ResearchSourceUrlValidity()
 
@@ -64,7 +64,6 @@ def test_research_source_url_validity(mock_head, url_list_lf):
         return mock_resp
 
     mock_head.side_effect = side_effect
-
     result = metric(url_list_lf.select("sources"))
     assert isinstance(result, dict)
     assert result is not None
