@@ -81,7 +81,8 @@ def test_adoption_category_all_valid():
 def test_adoption_category_all_null():
     metric = AdoptionCategoryCheck()
     df = pl.LazyFrame({"cat": [None, None]})
-    assert metric(df.select("cat")) == pytest.approx(100.0)
+    result = metric(df.select("cat"))
+    assert result == pytest.approx(100.0), f"Expected 100.0 but got {result}"
 
 
 def test_adoption_category_empty():

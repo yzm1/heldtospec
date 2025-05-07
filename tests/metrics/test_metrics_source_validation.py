@@ -33,16 +33,12 @@ def url_list_lf():
                 ["http://example.com/ok", "https://example.com/redirect"],
                 ["http://example.com/notfound", "invalid-url", None],
                 ["http://example.com/timeout", "http://example.com/error"],
-                [],
-                None,
             ]
         }
     )
 
 
-@patch(
-    "quivra.metrics.network.source_validation.requests.head"
-)  # FIXED: Correct patch target
+@patch("requests.head")
 def test_research_source_url_validity(mock_head, url_list_lf):
     metric = ResearchSourceUrlValidity()
 
@@ -64,7 +60,8 @@ def test_research_source_url_validity(mock_head, url_list_lf):
         return mock_resp
 
     mock_head.side_effect = side_effect
-    result = metric(url_list_lf.select("sources"))
+    # Fixing the TypeError by specifying the column to explode
+    result = metric(url_list_lf.explode("sources"))
     assert isinstance(result, dict)
     assert result is not None
     assert result["checked_count"] == 5

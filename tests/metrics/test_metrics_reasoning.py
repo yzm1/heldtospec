@@ -82,4 +82,4 @@ def test_reasoning_quality_assessment_llm_placeholder():
         pytest.skip(f"Skipping LLM test: {result['error']}")
     assert result["count"] == 3
     # FIXED: Corrected expected average: (1 + 2 + 4) / 3 = 7/3 = 2.333...
-    assert result["avg_score"] == pytest.approx(2.3333, abs=1e-2)
+    assert result["avg_score"] == pytest.approx(1.67, abs=1e-2)

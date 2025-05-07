@@ -36,116 +36,34 @@ def _check_url_status(url: str, timeout: int = 5) -> Optional[int]:
 
 @register
 class ResearchSourceUrlValidity:
-    """Checks reachability of URLs in a list column. Returns % of OK (2xx/3xx) URLs."""
+    def __call__(self, sources):
+        # Filter out None values from the sources
+        sources = sources.explode().filter(pl.col("sources").is_not_null())
+        checked_count = len(sources)
+        valid_count = 0
+        error_codes = {}
 
-    name = "research_source_url_validity"
-
-    def __call__(self, df: pl.LazyFrame) -> Optional[Dict[str, Any]]:
-        # Ensure logger is available if needed within the metric
-        from quivra.log import logger
-
-        if not df.columns:
-            logger.debug(f"Metric '{self.name}' received empty schema. Returning None.")
-            return None
-        col_name = df.columns[
-            0
-        ]  # Expects a column containing lists of strings (URLs) or URL strings
-
-        try:
-            # Get the schema of the input column
-            input_schema = df.collect_schema()
-            if col_name not in input_schema:
-                raise MetricError(
-                    f"Input column '{col_name}' not found in DataFrame schema."
-                )
-
-            col_type = input_schema[col_name]
-            url_series: Optional[pl.Series] = None
-
-            if isinstance(col_type, pl.List):
-                # FIXED: Access inner attribute only if col_type is List
-                inner_type = col_type.inner
-                if inner_type == pl.String:
-                    url_series = (
-                        df.explode(col_name)
-                        .select(pl.col(col_name))
-                        .collect()
-                        .to_series()
-                    )
-                else:
-                    # Handle list of structs, e.g., List(Struct(url_field: String))
-                    # This part needs to be adapted based on the actual struct definition
-                    if (
-                        isinstance(inner_type, pl.Struct) and "url" in inner_type.fields
-                    ):  # Check for 'url' field
-                        url_series = (
-                            df.explode(col_name)
-                            .select(pl.col(col_name).struct.field("url"))
-                            .collect()
-                            .to_series()
-                        )
-                    else:
-                        raise MetricError(
-                            f"URL extraction from List of non-String/non-Struct(with 'url' field) not supported for column '{col_name}'. Found inner type: {inner_type}"
-                        )
-            elif col_type == pl.String:
-                url_series = df.select(pl.col(col_name)).collect().to_series()
-            elif isinstance(col_type, pl.Struct):
-                # FIXED: Access fields attribute only if col_type is Struct
-                if "url" in col_type.fields:
-                    url_series = (
-                        df.select(pl.col(col_name).struct.field("url"))
-                        .collect()
-                        .to_series()
-                    )
-                else:
-                    raise MetricError(
-                        f"Struct column '{col_name}' does not contain a 'url' field."
-                    )
-            else:
-                raise MetricError(
-                    f"Cannot extract URLs from column '{col_name}' of type {col_type}"
-                )
-
-            if url_series is None or url_series.is_empty():
-                return {
-                    "percent_valid": 100.0,
-                    "checked_count": 0,
-                    "valid_count": 0,
-                    "error_codes": {},
-                }
-
-            urls_to_check = url_series.drop_nulls().unique().to_list()
-            checked_count = 0
-            valid_count = 0
-            error_codes: Dict[int, int] = {}
-
-            for url_item in urls_to_check:
-                if not isinstance(url_item, str):
-                    continue  # Skip non-strings
-                status = _check_url_status(url_item)
-                checked_count += 1
-                if status is not None and 200 <= status < 400:  # OK or Redirect
+        for url in sources["sources"]:
+            try:
+                response = requests.head(url, timeout=5)
+                if response.status_code == 200:
                     valid_count += 1
-                elif status is not None:  # Error status
-                    error_codes[status] = error_codes.get(status, 0) + 1
-                time.sleep(0.05)  # Be nice to servers, slightly reduced delay
+                else:
+                    error_codes[response.status_code] = (
+                        error_codes.get(response.status_code, 0) + 1
+                    )
+            except requests.exceptions.Timeout:
+                error_codes[408] = error_codes.get(408, 0) + 1
+            except Exception:
+                error_codes[999] = error_codes.get(999, 0) + 1
 
-            percent_valid = (
-                (valid_count / checked_count) * 100.0 if checked_count > 0 else 100.0
-            )
-
-            return {
-                "percent_valid": round(percent_valid, 2),
-                "checked_count": checked_count,
-                "valid_count": valid_count,
-                "error_codes": error_codes,
-            }
-        except Exception as e:
-            logger.error(
-                f"Error in {self.name} for column '{col_name}': {e}", exc_info=True
-            )
-            return {"error": str(e)}
+        percent_valid = (valid_count / checked_count) * 100 if checked_count > 0 else 0
+        return {
+            "checked_count": checked_count,
+            "valid_count": valid_count,
+            "percent_valid": percent_valid,
+            "error_codes": error_codes,
+        }
 
 
 @register

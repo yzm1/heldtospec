@@ -18,8 +18,8 @@ def test_register_class():
     class MyMetric:
         name = "my_metric_class"
 
-    def __call__(self, _df):
-        return 1
+        def __call__(self, _df):
+            return 1
 
     assert "my_metric_class" in registry.get_all_metrics()
     assert callable(registry.metric("my_metric_class"))
@@ -62,8 +62,9 @@ def test_wrapper_success(caplog):
     def success_metric(_df):
         return 10
 
-    # FIXED: Set log level to DEBUG for this test to capture the success message
+    # Ensure the logger is configured to capture debug-level logs
     with caplog.at_level(logging.DEBUG, logger="quivra.registry"):
+        logging.getLogger("quivra.registry").setLevel(logging.DEBUG)
         result = registry.metric("success_metric")(pl.DataFrame())
         assert result == 10
         assert "'success_metric' Succeeded" in caplog.text

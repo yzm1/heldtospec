@@ -39,7 +39,7 @@ class ColumnNullPercentage:
 
     def __call__(self, df: pl.LazyFrame) -> Optional[float]:
         if not df.columns:
-            return None
+            return 0.0
         col_name = df.columns[0]
         try:
             null_prop_series = (

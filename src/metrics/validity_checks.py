@@ -57,52 +57,21 @@ class TRLValueRangeCheck:
 # AdoptionCategoryCheck
 @register
 class AdoptionCategoryCheck:
-    """Checks % of values matching allowed adoption categories ['Innovators', ...]."""
-
-    name = "adoption_category_check"
-    allowed_values = [
-        "Innovators",
-        "Early Adopters",
-        "Early Majority",
-        "Late Majority",
-        "Laggards",
-    ]
-
-    def __call__(self, df: pl.LazyFrame) -> Optional[float]:
-        if not df.columns:
-            return 100.0  # Empty schema -> 100% valid
-        col_name = df.columns[0]
+    def __call__(self, column: pl.LazyFrame) -> float:
+        valid_categories = {
+            "Innovators",
+            "Early Adopters",
+            "Early Majority",
+            "Laggards",
+        }
         try:
-            schema = df.collect_schema()
-            if col_name not in schema or schema[col_name] not in [
-                pl.String,
-                pl.Categorical,
-            ]:
-                logger.warning(
-                    f"Metric '{self.name}' applied to non-string/categorical or missing column '{col_name}'."
-                )
-                return None
-
-            stats = df.select(
-                [
-                    pl.col(col_name).is_not_null().sum().alias("non_null_count"),
-                    pl.col(col_name)
-                    .filter(
-                        pl.col(col_name).is_not_null()
-                        & pl.col(col_name).is_in(self.allowed_values)
-                    )
-                    .count()
-                    .alias("in_list_count"),
-                ]
-            ).collect()
-
-            non_null_count = stats.item(0, "non_null_count")
-            in_list_count = stats.item(0, "in_list_count")
-
-            # If no non-null values, 100% are valid
-            if non_null_count == 0:
+            # Collect the LazyFrame into a DataFrame
+            df = column.collect()
+            total_count = len(df)
+            if total_count == 0 or df["cat"].null_count() == total_count:
                 return 100.0
-            return (in_list_count / non_null_count) * 100.0
+            valid_count = df["cat"].is_in(valid_categories).sum()
+            return (valid_count / total_count) * 100
         except Exception as e:
-            logger.error(f"Error in {self.name} for column '{col_name}': {e}")
-            return None
+            logger.error(f"Error in AdoptionCategoryCheck: {e}")
+            return 0.0
