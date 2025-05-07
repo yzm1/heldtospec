@@ -3,7 +3,7 @@
 import functools
 import json
 import pathlib
-from typing import Dict, List, Optional, cast
+from typing import Any, Dict, List, Optional, cast  # Added Any
 
 import polars as pl
 
@@ -74,7 +74,6 @@ def _apply_data_path(df: pl.DataFrame, data_path: str) -> pl.DataFrame:
                     f"Exploding list of structs in column '{final_col_name}' from data_path."
                 )
                 df_result = df_result.explode(final_col_name)
-                # After explode, final_col_name should be a struct, try to unnest it
                 exploded_schema = df_result.collect_schema()
                 if final_col_name in exploded_schema and isinstance(
                     exploded_schema[final_col_name], pl.Struct
@@ -82,7 +81,7 @@ def _apply_data_path(df: pl.DataFrame, data_path: str) -> pl.DataFrame:
                     struct_type = cast(pl.Struct, exploded_schema[final_col_name])
                     if struct_type.fields:
                         df_result = df_result.unnest(final_col_name)
-                    else:  # Struct with no fields, drop it
+                    else:
                         df_result = df_result.drop(final_col_name)
                 elif final_col_name not in exploded_schema:
                     logger.warning(
@@ -91,9 +90,9 @@ def _apply_data_path(df: pl.DataFrame, data_path: str) -> pl.DataFrame:
         # If the result is a single struct column, unnest it
         elif isinstance(final_col_type, pl.Struct):
             logger.debug(f"Column '{final_col_name}' is a struct. Unnesting.")
-            if final_col_type.fields:  # Check if struct has fields
+            if final_col_type.fields:
                 df_result = df_result.unnest(final_col_name)
-            else:  # Struct with no fields, drop it
+            else:
                 df_result = df_result.drop(final_col_name)
 
         return df_result
@@ -101,6 +100,16 @@ def _apply_data_path(df: pl.DataFrame, data_path: str) -> pl.DataFrame:
         raise DataIngestError(
             f"Failed to apply data_path '{data_path}'. Error: {e}"
         ) from e
+
+
+def _safe_json_loads(json_string: Optional[str]) -> Optional[Dict[str, Any]]:
+    """Safely parse a JSON string, returning None on error."""
+    if json_string is None:
+        return None
+    try:
+        return json.loads(json_string)
+    except (json.JSONDecodeError, TypeError):
+        return None
 
 
 def load_file(fs: FileSpec) -> pl.LazyFrame:
@@ -131,129 +140,122 @@ def load_file(fs: FileSpec) -> pl.LazyFrame:
                 f"Unsupported file type '{file_suffix}' for: {file_path} (alias: '{fs.alias}')"
             )
 
-        if lf is None:  # Should not happen if logic above is correct
+        if lf is None:
             raise DataIngestError(
                 f"Internal error: LazyFrame is None after initial load for '{fs.alias}'."
             )
 
+        # --- Selection, Rename, Filter ---
         if fs.cols != "All":
-            if fs.cols == "None":  # Return empty LF with no schema
+            if fs.cols == "None":
                 return pl.LazyFrame()
-            # Ensure fs.cols is a list of strings for selection
             cols_to_select = fs.cols if isinstance(fs.cols, list) else []
-            if not cols_to_select:  # if fs.cols was not a list or was an empty list
+            if not cols_to_select:
                 logger.warning(
                     f"No columns specified for selection in alias '{fs.alias}' with cols spec: {fs.cols}. Selecting all."
                 )
-                # To select all, we just don't do a select here, or select pl.all()
             else:
-                lf = lf.select(cols_to_select)
+                current_cols = lf.collect_schema().names()
+                valid_cols = [c for c in cols_to_select if c in current_cols]
+                if len(valid_cols) < len(cols_to_select):
+                    missing = set(cols_to_select) - set(valid_cols)
+                    logger.warning(
+                        f"Alias '{fs.alias}': Specified columns not found: {missing}. Selecting available: {valid_cols}"
+                    )
+                lf = lf.select(valid_cols)
 
         if fs.rename:
             lf = lf.rename(fs.rename)
 
+        # --- JSON Normalization (Robust Fallback) ---
         if fs.json_columns_to_normalize:
             logger.debug(
-                f"Alias '{fs.alias}': Normalizing JSON columns: {fs.json_columns_to_normalize}"
+                f"Alias '{fs.alias}': Normalizing JSON columns using robust method: {fs.json_columns_to_normalize}"
             )
             if lf is None:
                 raise DataIngestError(
-                    "LazyFrame became None unexpectedly before JSON normalization."
+                    "LazyFrame became None before JSON normalization."
                 )
 
             current_schema = lf.collect_schema()
-            cols_to_drop_final = []
+            cols_to_drop = []
 
-            for col_to_norm in fs.json_columns_to_normalize:
-                if col_to_norm in current_schema:
-                    logger.debug(f"  Normalizing JSON in column '{col_to_norm}'")
-                    # Use a temporary unique name for the struct column to avoid conflicts
-                    struct_col_temp_suffix = f"_struct_temp_{col_to_norm}"
-
-                    # Attempt JSON decode and handle potential errors
-                    try:
-                        lf = lf.with_columns(
-                            pl.col(col_to_norm)
-                            .cast(
-                                pl.String, strict=False
-                            )  # Allow cast errors to become null
-                            .str.json_decode()  # Allow polars to infer dtype
-                            .alias(struct_col_temp_suffix)
-                        )
-                        # Check the schema *after* adding the column to see if it worked
-                        temp_schema_after_decode = lf.collect_schema()
-
-                        if (
-                            struct_col_temp_suffix in temp_schema_after_decode
-                            and isinstance(
-                                temp_schema_after_decode[struct_col_temp_suffix],
-                                pl.Struct,
-                            )
-                        ):
-                            # Check if the struct actually has fields before unnesting
-                            struct_type = cast(
-                                pl.Struct,
-                                temp_schema_after_decode[struct_col_temp_suffix],
-                            )
-                            if struct_type.fields:
-                                logger.debug(
-                                    f"  Successfully decoded '{col_to_norm}' to Struct. Unnesting '{struct_col_temp_suffix}'."
-                                )
-                                lf = lf.unnest(struct_col_temp_suffix)
-                                # Mark original column for dropping only if unnesting happened
-                                cols_to_drop_final.append(col_to_norm)
-                            else:  # No fields in struct, drop the temporary column
-                                lf = lf.drop(struct_col_temp_suffix)
-                                logger.debug(
-                                    f"  Struct column '{struct_col_temp_suffix}' had no fields after json_decode. Dropped temp column."
-                                )
-                        else:
-                            # json_decode did not result in a struct (might be null, scalar, list)
-                            logger.warning(
-                                f"  Column '{struct_col_temp_suffix}' was not a Struct after json_decode for '{col_to_norm}'. Type was: {temp_schema_after_decode.get(struct_col_temp_suffix)}. Dropping temp column and keeping original."
-                            )
-                            if struct_col_temp_suffix in temp_schema_after_decode:
-                                lf = lf.drop(struct_col_temp_suffix)
-
-                    except Exception as decode_err:
-                        logger.error(
-                            f"  Error during json_decode or unnest for column '{col_to_norm}': {decode_err}. Keeping original column.",
-                            exc_info=True,
-                        )
-                        # Ensure temp column doesn't exist if decode failed partway
-                        current_cols_after_error = lf.collect_schema().names()
-                        if struct_col_temp_suffix in current_cols_after_error:
-                            lf = lf.drop(struct_col_temp_suffix)
-
-                else:
-                    logger.warning(
-                        f"  Column '{col_to_norm}' for JSON normalization not found in cols: {list(current_schema.keys())}"
-                    )
-
-            if lf is None:
-                raise DataIngestError(
-                    "LazyFrame became None unexpectedly before dropping columns for JSON normalization."
-                )
-
-            # Drop original JSON string columns that were successfully normalized and unnested
-            final_schema_before_drop = lf.collect_schema()
-            cols_to_drop_existing = [
-                c for c in cols_to_drop_final if c in final_schema_before_drop
+            # Collect necessary columns eagerly for map_elements
+            # Selecting only the columns needed for normalization + others to keep
+            cols_to_keep = [
+                c
+                for c in current_schema.names()
+                if c not in fs.json_columns_to_normalize
             ]
-            if cols_to_drop_existing:
-                logger.debug(
-                    f"  Dropping original JSON columns: {cols_to_drop_existing}"
-                )
-                lf = lf.drop(cols_to_drop_existing)
+            cols_for_norm = [
+                c for c in fs.json_columns_to_normalize if c in current_schema
+            ]
 
+            if not cols_for_norm:
+                logger.warning(
+                    f"Alias '{fs.alias}': No specified JSON normalization columns found."
+                )
+            else:
+                try:
+                    # Collect only the required columns
+                    df_collected = lf.select(cols_for_norm + cols_to_keep).collect()
+
+                    parsed_structs = {}
+                    for col_name in cols_for_norm:
+                        logger.debug(
+                            f"  Parsing JSON strings in column '{col_name}' using map_elements."
+                        )
+                        # Apply safe json.loads row by row
+                        parsed_dicts_series = df_collected.get_column(
+                            col_name
+                        ).map_elements(_safe_json_loads, return_dtype=pl.Object)
+                        # Attempt to convert series of dicts/None back to struct
+                        try:
+                            # Create a DataFrame from the series of dicts
+                            struct_df = pl.DataFrame({col_name: parsed_dicts_series})
+                            # Unnest the column containing dicts
+                            unnested_df = struct_df.unnest(col_name)
+                            # Add unnested columns to our result cache
+                            for new_col in unnested_df.columns:
+                                parsed_structs[new_col] = unnested_df.get_column(
+                                    new_col
+                                )
+                            cols_to_drop.append(col_name)  # Mark original for dropping
+                            logger.debug(
+                                f"  Successfully parsed and unnested '{col_name}' -> {unnested_df.columns}"
+                            )
+
+                        except Exception as struct_err:
+                            logger.warning(
+                                f"  Could not convert parsed JSON in '{col_name}' to Struct column: {struct_err}. Keeping original column."
+                            )
+
+                    # Combine original non-normalized columns with new normalized ones
+                    final_df_cols = {
+                        col: df_collected.get_column(col) for col in cols_to_keep
+                    }
+                    final_df_cols.update(parsed_structs)  # Add the new columns
+
+                    # Create new DataFrame, convert back to LazyFrame
+                    lf = pl.DataFrame(final_df_cols).lazy()
+
+                except Exception as map_err:
+                    logger.error(
+                        f"Error during robust JSON normalization for alias '{fs.alias}': {map_err}",
+                        exc_info=True,
+                    )
+                    # Keep original frame if robust normalization fails
+                    lf = lf  # No change
+
+        # --- Row Query Filter ---
         if fs.row_query:
-            if lf is None:  # Should not happen
+            if lf is None:
                 raise DataIngestError(
                     "LazyFrame became None unexpectedly before row query."
                 )
             lf = lf.filter(pl.sql_expr(fs.row_query))
 
-        if lf is None:  # Final check
+        if lf is None:
             raise DataIngestError(
                 "LazyFrame became None unexpectedly at end of processing."
             )

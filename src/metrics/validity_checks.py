@@ -18,11 +18,14 @@ class TRLValueRangeCheck:
     max_val = 9.0
 
     def __call__(self, df: pl.LazyFrame) -> Optional[float]:
-        if not df.columns:
-            return 100.0  # Empty schema -> 100% valid
-        col_name = df.columns[0]
+        # FIXED: Use collect_schema()
+        schema = df.collect_schema()
+        col_names = schema.names()
+        if not col_names:
+            return 100.0
+        col_name = col_names[0]
         try:
-            schema = df.collect_schema()
+            # FIXED: Use schema collected above
             if col_name not in schema or not schema[col_name].is_numeric():
                 logger.warning(
                     f"Metric '{self.name}' applied to non-numeric/missing column '{col_name}'."
@@ -62,24 +65,24 @@ class AdoptionCategoryCheck:
 
     name = "AdoptionCategoryCheck"  # Added name attribute for clarity if needed
 
+    valid_categories = {
+        "Innovators",
+        "Early Adopters",
+        "Early Majority",
+        "Laggards",
+    }
+
     def __call__(
         self, column_lf: pl.LazyFrame
     ) -> Optional[float]:  # Changed arg name for clarity
-        valid_categories = {
-            "Innovators",
-            "Early Adopters",
-            "Early Majority",
-            "Laggards",
-        }
+        schema = column_lf.collect_schema()
+        col_names = schema.names()
+        if not col_names:
+            return 100.0
 
-        if not column_lf.columns:  # Handle empty schema input
-            return 100.0  # Or None, depending on desired behavior for no data
-
-        col_name = column_lf.columns[0]
-
+        col_name = col_names[0]
         try:
-            # Check column type
-            schema = column_lf.collect_schema()
+            # FIXED: Use schema collected above
             if col_name not in schema or schema[col_name] != pl.String:
                 logger.warning(
                     f"Metric '{self.name}' applied to non-String or missing column '{col_name}'. Type was: {schema.get(col_name)}. Returning None."
@@ -100,7 +103,7 @@ class AdoptionCategoryCheck:
                 return 100.0  # All (zero) non-null values are valid.
 
             valid_count = non_null_series.is_in(
-                list(valid_categories)
+                list(self.valid_categories)
             ).sum()  # is_in expects a list
 
             return (valid_count / non_null_count) * 100.0

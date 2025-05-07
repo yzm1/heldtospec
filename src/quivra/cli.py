@@ -5,8 +5,10 @@ import importlib
 import pkgutil
 import sys
 from pathlib import Path
-from typing import Any  # Python typing
-from typing import Dict  # Python typing
+from typing import (
+    Any,  # Python typing
+    Dict,  # Python typing
+)
 from typing import List as TypingList  # Python typing
 
 import polars as pl
@@ -21,14 +23,10 @@ logger = log.logger
 # Import other quivra modules after logging is set up
 from pydantic import ValidationError as PydanticValidationError
 
-from . import evaluator
-from . import registry
-from . import views
+from . import evaluator, registry, views
 from .config import RootConfig
 from .dag import build_dataset
-from .errors import BuilderError
-from .errors import ConfigError
-from .errors import QuivraError
+from .errors import BuilderError, ConfigError, QuivraError
 
 # Guard the builder import - check availability later
 try:
@@ -174,33 +172,28 @@ def run_pipeline(cfg: RootConfig, validate_only: bool = False) -> pl.DataFrame:
     for ds_conf in cfg.datasets:
         try:
             datasets_cache[ds_conf.name] = build_dataset(ds_conf)
-        except QuivraError as e:  # Catch specific Quivra errors
+        except QuivraError as e:
             logger.error(
                 f"Failed to build dataset '{ds_conf.name}': {e}. This dataset will be unavailable."
             )
-        except Exception as e:  # Catch unexpected errors during build
+        except Exception as e:
             logger.error(
                 f"Unexpected error building dataset '{ds_conf.name}': {e}. This dataset will be unavailable.",
                 exc_info=True,
             )
 
     if validate_only:
-        # Check if any dataset failed to build during validation
         failed_datasets = [
             ds.name for ds in cfg.datasets if ds.name not in datasets_cache
         ]
         if failed_datasets:
-            logger.error(
-                f"Validation failed: Could not build datasets: {', '.join(failed_datasets)}"
-            )
-            # Optionally raise an error or return specific status
-            raise ConfigError(
-                f"Validation failed: Could not build datasets: {', '.join(failed_datasets)}"
-            )
+            error_msg = f"Validation failed: Could not build datasets: {', '.join(failed_datasets)}"
+            logger.error(error_msg)
+            raise ConfigError(error_msg)
         logger.info(
             "Configuration and dataset DAGs validated successfully. No execution requested (--validate-only)."
         )
-        return pl.DataFrame()  # Return empty Polars DataFrame
+        return pl.DataFrame()
 
     all_results: TypingList[Dict[str, Any]] = []
     logger.info("Running estimators...")
@@ -215,7 +208,6 @@ def run_pipeline(cfg: RootConfig, validate_only: bool = False) -> pl.DataFrame:
             f"Starting estimator {idx + 1}/{len(cfg.estimators)}: '{estimator_name}' on dataset '{dataset_name}'"
         )
 
-        # Check if required dataset is available
         if dataset_name not in datasets_cache:
             logger.error(
                 f"Dataset '{dataset_name}' for estimator '{estimator_name}' unavailable (failed build?). Skipping."
@@ -230,8 +222,9 @@ def run_pipeline(cfg: RootConfig, validate_only: bool = False) -> pl.DataFrame:
             continue
 
         df_input = datasets_cache[dataset_name]
-        # Check if dataset is truly empty (no schema) - might happen if load_file returned empty LF
-        if df_input.schema == {}:
+        # FIXED: Use collect_schema() to check if dataset is empty
+        input_schema = df_input.collect_schema()
+        if not input_schema.names():
             logger.warning(
                 f"Dataset '{dataset_name}' for estimator '{estimator_name}' is empty (no schema/columns). Skipping."
             )

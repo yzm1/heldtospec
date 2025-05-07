@@ -111,15 +111,16 @@ class ResearchSourceHallucinationProxy:
     name = "research_source_hallucination_proxy"
 
     def __call__(self, df: pl.LazyFrame) -> Optional[Dict[str, Any]]:
-        from quivra.log import logger  # Local import for safety within metric
+        from quivra.log import logger
 
         logger.warning(
             f"Metric '{self.name}' is experimental and requires LLM client setup and API key (OPENAI_API_KEY)."
         )
-
-        if not df.columns:
+        # FIXED: Use collect_schema()
+        schema_names = df.collect_schema().names()
+        if not schema_names:
             return None
-        col_name = df.columns[0]  # Expects column of citation strings
+        col_name = schema_names[0]  # Expects column of citation strings
 
         # --- Placeholder Implementation ---
         citations = (

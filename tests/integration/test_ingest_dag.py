@@ -8,7 +8,7 @@ from polars.testing import assert_frame_equal
 # Assuming src layout, adjust imports if flat
 from quivra.config import Dataset, FileSpec, JoinRule
 from quivra.dag import build_dataset
-from quivra.errors import DataIngestError, DataJoinError  # Added DataIngestError
+from quivra.errors import DataIngestError, DataJoinError
 
 
 def test_build_single_csv(sample_csv_path: Path):
@@ -31,11 +31,7 @@ def test_build_cols_rename_filter(sample_csv_path: Path):
     )
     ds_config = Dataset(name="d1", files=[fs])
     lf = build_dataset(ds_config)
-    # Original sample_csv_path has value1: [10, 12, 100, 105]
-    # Filter VALUE_ONE > 11 yields: [12, 100, 105]
-    # Corresponding IDs are 2, 3, 4
     expected_df = pl.DataFrame({"id": [2, 3, 4], "VALUE_ONE": [12, 100, 105]})
-    # Collect and sort for reliable comparison; relax dtype check for simplicity in test
     assert_frame_equal(lf.sort("id").collect(), expected_df.sort("id"))
 
 
@@ -51,7 +47,7 @@ def test_build_join_simple(sample_csv_path: Path, sample_json_path: Path):
     lf = build_dataset(ds_config)
     final_cols = lf.collect_schema().names()
     assert "value1" in final_cols
-    assert "name" in final_cols  # 'name' is unique to json part, no suffix needed
+    assert "name" in final_cols
     assert lf.collect().height == 3
 
 
@@ -75,11 +71,9 @@ def test_build_nested_json_data_path(sample_nested_json_path: Path):
     ds_config = Dataset(name="nested_ds", files=[fs])
     lf = build_dataset(ds_config)
     final_cols = lf.collect_schema().names()
-    # After _apply_data_path extracts 'results' (which becomes a struct column)
-    # and then unnests it, the fields should be top-level.
     assert "item_id" in final_cols
     assert "score" in final_cols
-    assert "details" in final_cols  # 'details' itself is a struct column
+    assert "details" in final_cols
     assert lf.collect().height == 3
 
 
@@ -88,14 +82,13 @@ def test_build_nested_json_data_path_unnest(sample_nested_json_path: Path):
         alias="f_nested", path=str(sample_nested_json_path), data_path="results"
     )
     ds_config = Dataset(name="nested_ds", files=[fs])
-    # _apply_data_path should have unnested 'results', making 'details' a top-level struct
-    lf = build_dataset(ds_config).unnest("details")  # Explicitly unnest 'details'
+    lf = build_dataset(ds_config).unnest("details")
 
     df_collected = lf.collect()
     assert "item_id" in df_collected.columns
     assert "score" in df_collected.columns
-    assert "valid" in df_collected.columns  # From unnested 'details'
-    assert "count" in df_collected.columns  # From unnested 'details'
+    assert "valid" in df_collected.columns
+    assert "count" in df_collected.columns
     assert df_collected.height == 3
 
 
@@ -111,7 +104,7 @@ def test_build_csv_normalize_json_col(sample_csv_with_json_path: Path):
 
     assert "record_id" in final_cols
     assert "other_data" in final_cols
-    # FIXED: Assertions now check for un-prefixed columns after unnest
+    # Assertions check for un-prefixed columns after unnest via map_elements
     assert "color" in final_cols
     assert "size" in final_cols
     assert "extra" in final_cols
