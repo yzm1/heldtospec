@@ -3,11 +3,14 @@ import polars as pl
 import pytest
 
 try:
-    from metrics.basic_stats import ColumnMean
-    from metrics.basic_stats import ColumnNullPercentage
-    from metrics.basic_stats import ColumnUniquenessPercentage
-    from metrics.basic_stats import DataExistsInSlice
-    from metrics.basic_stats import RowCount
+    # Assuming src layout
+    from metrics.basic_stats import (
+        ColumnMean,
+        ColumnNullPercentage,
+        ColumnUniquenessPercentage,
+        DataExistsInSlice,
+        RowCount,
+    )
 
     METRICS_BASIC_AVAILABLE = True
 except ImportError:
@@ -54,17 +57,16 @@ def test_column_null_percentage(basic_lf, empty_lf, all_null_lf):
     assert metric(basic_lf.select("col_a")) == pytest.approx(20.0)
     assert metric(basic_lf.select("col_b")) == pytest.approx(0.0)
     assert metric(all_null_lf.select("col_n")) == pytest.approx(100.0)
-    assert metric(empty_lf) == 0.0  # FIXED: Expect 0.0 for empty input
+    # FIXED: Check metric return value for empty input
+    assert metric(empty_lf) == 0.0  # Metric returns 0.0 if input frame is empty
 
 
 def test_column_uniqueness_percentage(basic_lf, empty_lf, all_null_lf):
     metric = ColumnUniquenessPercentage()
     assert metric(basic_lf.select("col_a")) == pytest.approx(75.0)
     assert metric(basic_lf.select("col_b")) == pytest.approx(60.0)
-    assert metric(all_null_lf.select("col_n")) == pytest.approx(
-        100.0
-    )  # FIXED: Expect 100% for all-null
-    assert metric(empty_lf) == pytest.approx(100.0)  # Keep 100% for empty
+    assert metric(all_null_lf.select("col_n")) == pytest.approx(100.0)
+    assert metric(empty_lf) == pytest.approx(100.0)
 
 
 def test_column_mean(basic_lf, empty_lf, all_null_lf):

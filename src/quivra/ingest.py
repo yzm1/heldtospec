@@ -32,10 +32,13 @@ def _read_json_base(path_str: str) -> pl.DataFrame:
                 f"JSON at {p} is a list of primitives. Loading into 'value' column."
             )
             return pl.DataFrame({"value": data})
-        return pl.DataFrame(data if isinstance(data, list) else list(data.values()))
+        # FIXED: Handle dict directly, not just list(data.values())
+        # This works for list of dicts OR a single top-level dict
+        return pl.DataFrame(data)
     except json.JSONDecodeError as e:
         raise DataIngestError(f"Failed to decode JSON from {p}: {e}") from e
     except Exception as e:
+        # Catch Polars errors during DataFrame creation from potentially weird JSON
         raise DataIngestError(f"Error processing JSON file {p}: {e}") from e
 
 
@@ -47,8 +50,8 @@ def _apply_data_path(df: pl.DataFrame, data_path: str) -> pl.DataFrame:
     logger.debug(
         f"Applying data_path: '{data_path}' to DataFrame with schema: {df.schema}"
     )
-    struct_df = df.select(pl.struct(pl.all()).alias("root"))
-    current_expr: pl.Expr = pl.col("root")
+    # Start expression from the DataFrame itself
+    current_expr: pl.Expr = pl.struct(pl.all())  # Create a struct from all columns
 
     path_parts = data_path.split(".")
     try:
@@ -56,14 +59,17 @@ def _apply_data_path(df: pl.DataFrame, data_path: str) -> pl.DataFrame:
             current_expr = current_expr.struct.field(part)
 
         final_col_name = path_parts[-1]
-        df_result = struct_df.select(current_expr.alias(final_col_name))
+        # Select the final nested field
+        df_result = df.select(current_expr.alias(final_col_name))
 
         result_schema = df_result.collect_schema()
         if final_col_name not in result_schema:
             logger.warning(
                 f"Data path '{data_path}' resulted in missing column '{final_col_name}'. Returning empty frame."
             )
-            return pl.DataFrame()
+            return pl.DataFrame(
+                schema={final_col_name: pl.Unknown}
+            )  # Return empty with placeholder schema
 
         final_col_type = result_schema[final_col_name]
 
@@ -80,7 +86,6 @@ def _apply_data_path(df: pl.DataFrame, data_path: str) -> pl.DataFrame:
                 ):
                     struct_type = cast(pl.Struct, exploded_schema[final_col_name])
                     if struct_type.fields:
-                        # FIXED: Removed prefix argument from unnest
                         df_result = df_result.unnest(final_col_name)
                     else:
                         df_result = df_result.drop(final_col_name)
@@ -123,7 +128,6 @@ def load_file(fs: FileSpec) -> pl.LazyFrame:
                 f"Unsupported file type '{file_suffix}' for: {file_path} (alias: '{fs.alias}')"
             )
 
-        # --- Check if lf is None before proceeding ---
         if lf is None:
             raise DataIngestError(
                 f"Internal error: LazyFrame is None after initial load for '{fs.alias}'."
@@ -140,6 +144,10 @@ def load_file(fs: FileSpec) -> pl.LazyFrame:
             logger.debug(
                 f"Alias '{fs.alias}': Normalizing JSON columns: {fs.json_columns_to_normalize}"
             )
+            if lf is None:
+                raise DataIngestError(
+                    "LazyFrame became None unexpectedly before JSON normalization."
+                )
             current_schema = lf.collect_schema()
             cols_to_drop_final = []
 
@@ -148,11 +156,6 @@ def load_file(fs: FileSpec) -> pl.LazyFrame:
                     logger.debug(f"  Normalizing JSON in column '{col_to_norm}'")
                     struct_col = f"_{col_to_norm}_struct"
 
-                    # FIXED: Ensure lf is not None before calling with_columns
-                    if lf is None:
-                        raise DataIngestError(
-                            "LazyFrame became None unexpectedly before JSON normalization."
-                        )  # Should not happen
                     lf = lf.with_columns(
                         pl.coalesce(
                             pl.col(col_to_norm)
@@ -168,12 +171,9 @@ def load_file(fs: FileSpec) -> pl.LazyFrame:
                         temp_schema[struct_col], pl.Struct
                     ):
                         struct_type = cast(pl.Struct, temp_schema[struct_col])
-                        # FIXED: Access fields attribute safely
                         if struct_type.fields:
-                            # FIXED: Removed prefix argument
-                            lf = lf.unnest(
-                                struct_col
-                            )  # Polars auto-prefixes based on struct_col name
+                            # Use automatic prefixing by passing only the struct column name
+                            lf = lf.unnest(struct_col)
                         else:
                             logger.debug(
                                 f"Struct column '{struct_col}' has no fields, skipping unnest."
@@ -190,28 +190,24 @@ def load_file(fs: FileSpec) -> pl.LazyFrame:
                         f"  Column '{col_to_norm}' for JSON normalization not found in cols: {list(current_schema.keys())}"
                     )
 
-            # FIXED: Ensure lf is not None before calling drop
             if lf is None:
                 raise DataIngestError(
                     "LazyFrame became None unexpectedly before dropping columns."
                 )
-            final_schema_before_drop = lf.collect_schema()  # FIXED: Check lf not None
+            final_schema_before_drop = lf.collect_schema()
             cols_to_drop_existing = [
                 c for c in cols_to_drop_final if c in final_schema_before_drop
             ]
             if cols_to_drop_existing:
-                lf = lf.drop(cols_to_drop_existing)  # FIXED: Check lf not None
+                lf = lf.drop(cols_to_drop_existing)
 
         if fs.row_query:
-            # FIXED: Ensure lf is not None before calling filter
             if lf is None:
                 raise DataIngestError(
                     "LazyFrame became None unexpectedly before row query."
                 )
             lf = lf.filter(pl.sql_expr(fs.row_query))
 
-        # --- Final Checks ---
-        # FIXED: Ensure lf is not None before calling collect_schema
         if lf is None:
             raise DataIngestError(
                 "LazyFrame became None unexpectedly at end of processing."
@@ -227,9 +223,6 @@ def load_file(fs: FileSpec) -> pl.LazyFrame:
             )
 
         logger.debug(f"Alias '{fs.alias}': Loaded successfully. Schema: {final_schema}")
-        # FIXED: Ensure lf is not None before returning
-        if lf is None:
-            raise DataIngestError("Final LazyFrame is None before return.")
         return lf
 
     except FileNotFoundError:

@@ -1,9 +1,10 @@
+# tests/metrics/test_metrics_validity.py
 import polars as pl
 import pytest
 
 try:
-    from metrics.validity_checks import AdoptionCategoryCheck
-    from metrics.validity_checks import TRLValueRangeCheck
+    # Assuming src layout
+    from metrics.validity_checks import AdoptionCategoryCheck, TRLValueRangeCheck
 
     METRICS_VALIDITY_AVAILABLE = True
 except ImportError:
@@ -33,13 +34,15 @@ def test_trl_range_check_all_valid():
 def test_trl_range_check_all_null():
     metric = TRLValueRangeCheck()
     df = pl.LazyFrame({"trl": [None, None]})
-    assert metric(df.select("trl")) == pytest.approx(100.0)  # FIXED: Expect 100.0
+    # FIXED: Metric logic returns 100.0 for all null / no non-null
+    assert metric(df.select("trl")) == pytest.approx(100.0)
 
 
 def test_trl_range_check_empty():
     metric = TRLValueRangeCheck()
-    df = pl.LazyFrame({"trl": pl.Series([], dtype=pl.Int64)})  # Ensure dtype
-    assert metric(df.select("trl")) == pytest.approx(100.0)  # FIXED: Expect 100.0
+    df = pl.LazyFrame({"trl": pl.Series([], dtype=pl.Int64)})
+    # FIXED: Metric logic returns 100.0 for empty
+    assert metric(df.select("trl")) == pytest.approx(100.0)
 
 
 def test_trl_range_check_wrong_type():
@@ -78,13 +81,15 @@ def test_adoption_category_all_valid():
 def test_adoption_category_all_null():
     metric = AdoptionCategoryCheck()
     df = pl.LazyFrame({"cat": [None, None]})
-    assert metric(df.select("cat")) == pytest.approx(100.0)  # FIXED: Expect 100.0
+    # FIXED: Metric logic returns 100.0 for all null / no non-null
+    assert metric(df.select("cat")) == pytest.approx(100.0)
 
 
 def test_adoption_category_empty():
     metric = AdoptionCategoryCheck()
-    df = pl.LazyFrame({"cat": pl.Series([], dtype=pl.String)})  # Ensure dtype
-    assert metric(df.select("cat")) == pytest.approx(100.0)  # FIXED: Expect 100.0
+    df = pl.LazyFrame({"cat": pl.Series([], dtype=pl.String)})
+    # FIXED: Metric logic returns 100.0 for empty
+    assert metric(df.select("cat")) == pytest.approx(100.0)
 
 
 def test_adoption_category_wrong_type():
