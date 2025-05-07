@@ -9,6 +9,8 @@ from typing import Optional
 import pytest
 import yaml
 
+from quivra.log import logger
+
 
 # Helper to run Quivra CLI
 def run_quivra_cli(
