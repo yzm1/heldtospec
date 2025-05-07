@@ -1,12 +1,10 @@
 # --- src/quivra/registry.py ---
 
 from functools import wraps
-from typing import Callable
-from typing import Dict
+from typing import Callable, Dict
 from typing import List as TypingList
 
-from .errors import ConfigError
-from .errors import MetricError
+from .errors import ConfigError, MetricError
 from .log import logger
 
 # Global registry dictionary {metric_name: callable_metric_object}
@@ -22,9 +20,13 @@ def _catch_and_log_metric(
     def _inner(*args, **kwargs):
         """Wrapped metric execution."""
         try:
-            # logger.debug(f"Executing metric '{metric_name_for_log}'") # Optional: Reduce log noise
+            logger.debug(
+                f"Executing metric '{metric_name_for_log}'"
+            )  # FIXED: Uncommented
             result = metric_callable(*args, **kwargs)
-            # logger.debug(f"Metric '{metric_name_for_log}' Succeeded.") # Optional: Reduce log noise
+            logger.debug(
+                f"Metric '{metric_name_for_log}' Succeeded."
+            )  # FIXED: Uncommented
             return result
         except Exception as exc:
             # Log the full error details here
@@ -38,10 +40,9 @@ def _catch_and_log_metric(
 def register(cls_or_fn):
     """
     Decorator to register a metric class or function.
-
     - If decorating a class, it must have a `name` attribute and be callable (implement `__call__`).
     - If decorating a function, it should ideally have a `.name` attribute assigned *after* definition,
-      otherwise its `__name__` will be used.
+          otherwise its `__name__` will be used.
     - The registered object in the registry will be the wrapped callable (instance or function).
     """
     metric_obj_instance_or_func = cls_or_fn

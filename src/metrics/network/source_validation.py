@@ -17,7 +17,6 @@ def _check_url_status(url: str, timeout: int = 5) -> Optional[int]:
     if not url or not (url.startswith("http://") or url.startswith("https://")):
         return None  # Not a checkable URL
     try:
-        # Use HEAD request to be quicker and less resource-intensive
         response = requests.head(
             url,
             timeout=timeout,
@@ -28,7 +27,6 @@ def _check_url_status(url: str, timeout: int = 5) -> Optional[int]:
     except requests.exceptions.Timeout:
         return 408  # Request Timeout
     except requests.exceptions.RequestException:
-        # Covers connection errors, invalid domains, SSL errors etc.
         return 503  # Service Unavailable (or use a custom code like 999 for internal tracking)
     except Exception:  # Catch any other error during request
         return 500  # Internal Server Error (from checker's perspective)
@@ -36,39 +34,78 @@ def _check_url_status(url: str, timeout: int = 5) -> Optional[int]:
 
 @register
 class ResearchSourceUrlValidity:
-    def __call__(self, sources):
-        # Filter out None values from the sources
-        sources = sources.explode().filter(pl.col("sources").is_not_null())
-        checked_count = len(sources)
+    def __call__(
+        self, sources_lf: pl.LazyFrame
+    ) -> Dict[str, Any]:  # Renamed arg for clarity
+        # Expects a LazyFrame with a single column (e.g., named "sources") containing lists of URLs
+        # or already exploded URLs. The test implies it's a list column.
+        # We assume the column to explode is named "sources" based on the test context.
+
+        # Determine the name of the column to operate on.
+        # If the input LazyFrame has only one column, use that one.
+        # Otherwise, assume the column is named "sources" as per original intent.
+        schema_names = sources_lf.collect_schema().names()
+        if not schema_names:
+            return {
+                "checked_count": 0,
+                "valid_count": 0,
+                "percent_valid": 100.0,  # Or 0.0, depending on desired behavior for no input
+                "error_codes": {},
+            }
+
+        url_col_name = schema_names[0]  # Default to the first column
+        if "sources" in schema_names:  # Prefer "sources" if it exists
+            url_col_name = "sources"
+
+        # Explode the list of URLs and filter out nulls
+        # If the input is already exploded, explode might error or do nothing depending on content
+        try:
+            # Attempt to explode. If it's not a list col, this might be an issue.
+            # The original error was `explode()` missing `columns`.
+            processed_sources = (
+                sources_lf.explode(url_col_name)
+                .filter(pl.col(url_col_name).is_not_null())
+                .collect()
+            )
+        except pl.PolarsError as e:
+            # If explode fails (e.g. not a list column), assume it's already one URL per row.
+            logger.warning(
+                f"Could not explode column '{url_col_name}' for URL validity check (error: {e}). Assuming one URL per row."
+            )
+            processed_sources = sources_lf.filter(
+                pl.col(url_col_name).is_not_null()
+            ).collect()
+
+        source_urls_series = processed_sources.get_column(url_col_name)
+
+        checked_count = len(source_urls_series)
         valid_count = 0
-        error_codes = {}
+        error_codes: Dict[int, int] = {}  # Ensure type
 
-        for url in sources["sources"]:
-            try:
-                response = requests.head(url, timeout=5)
-                if response.status_code == 200:
-                    valid_count += 1
-                else:
-                    error_codes[response.status_code] = (
-                        error_codes.get(response.status_code, 0) + 1
-                    )
-            except requests.exceptions.Timeout:
-                error_codes[408] = error_codes.get(408, 0) + 1
-            except Exception:
-                error_codes[999] = error_codes.get(999, 0) + 1
+        for url_val in source_urls_series:
+            url = str(url_val)  # Ensure it's a string
+            status = _check_url_status(url)
+            if status == 200:
+                valid_count += 1
+            elif status is not None:  # Only count actual error codes
+                error_codes[status] = error_codes.get(status, 0) + 1
+            # else: Malformed URL, not counted as checked error, but contributes to checked_count
 
-        percent_valid = (valid_count / checked_count) * 100 if checked_count > 0 else 0
+        percent_valid = (
+            (valid_count / checked_count) * 100.0 if checked_count > 0 else 100.0
+        )  # Changed to 100% if no URLs to check
         return {
             "checked_count": checked_count,
             "valid_count": valid_count,
-            "percent_valid": percent_valid,
+            "percent_valid": round(percent_valid, 2),
             "error_codes": error_codes,
         }
 
 
 @register
 class ResearchSourceHallucinationProxy:
-    """(EXPERIMENTAL) Uses an LLM to check if citation strings seem plausible. Returns % plausible."""
+    """(EXPERIMENTAL) Uses an LLM to check if citation strings seem plausible.
+    Returns % plausible."""
 
     name = "research_source_hallucination_proxy"
 
@@ -94,7 +131,7 @@ class ResearchSourceHallucinationProxy:
         )
         if not citations:
             return {
-                "percent_plausible": 100.0,
+                "percent_plausible": 100.0,  # If no citations, 100% are (vacuously) plausible
                 "checked_count": 0,
                 "plausible_count": 0,
             }

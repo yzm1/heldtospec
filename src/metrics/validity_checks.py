@@ -1,3 +1,5 @@
+# metrics/validity_checks.py
+
 from typing import Optional
 
 import polars as pl
@@ -44,7 +46,6 @@ class TRLValueRangeCheck:
             non_null_count = stats.item(0, "non_null_count")
             in_range_count = stats.item(0, "in_range_count")
 
-            # If no non-null values exist, 100% are valid (no invalid values found)
             if non_null_count == 0:
                 return 100.0
 
@@ -57,21 +58,52 @@ class TRLValueRangeCheck:
 # AdoptionCategoryCheck
 @register
 class AdoptionCategoryCheck:
-    def __call__(self, column: pl.LazyFrame) -> float:
+    """Checks the percentage of values in a column that are valid adoption categories."""
+
+    name = "AdoptionCategoryCheck"  # Added name attribute for clarity if needed
+
+    def __call__(
+        self, column_lf: pl.LazyFrame
+    ) -> Optional[float]:  # Changed arg name for clarity
         valid_categories = {
             "Innovators",
             "Early Adopters",
             "Early Majority",
             "Laggards",
         }
+
+        if not column_lf.columns:  # Handle empty schema input
+            return 100.0  # Or None, depending on desired behavior for no data
+
+        col_name = column_lf.columns[0]
+
         try:
-            # Collect the LazyFrame into a DataFrame
-            df = column.collect()
-            total_count = len(df)
-            if total_count == 0 or df["cat"].null_count() == total_count:
-                return 100.0
-            valid_count = df["cat"].is_in(valid_categories).sum()
-            return (valid_count / total_count) * 100
+            # Check column type
+            schema = column_lf.collect_schema()
+            if col_name not in schema or schema[col_name] != pl.String:
+                logger.warning(
+                    f"Metric '{self.name}' applied to non-String or missing column '{col_name}'. Type was: {schema.get(col_name)}. Returning None."
+                )
+                return None
+
+            df = column_lf.collect()
+            # total_count = len(df) # This includes nulls if they weren't filtered before metric
+            # Consider only non-null values for the total in percentage calculation
+
+            series = df.get_column(col_name)
+            non_null_series = series.drop_nulls()
+            non_null_count = len(non_null_series)
+
+            if (
+                non_null_count == 0
+            ):  # If all values were null or the column was empty after drop_nulls
+                return 100.0  # All (zero) non-null values are valid.
+
+            valid_count = non_null_series.is_in(
+                list(valid_categories)
+            ).sum()  # is_in expects a list
+
+            return (valid_count / non_null_count) * 100.0
         except Exception as e:
-            logger.error(f"Error in AdoptionCategoryCheck: {e}")
-            return 0.0
+            logger.error(f"Error in {self.name} for column '{col_name}': {e}")
+            return None  # Return None on other unexpected errors
