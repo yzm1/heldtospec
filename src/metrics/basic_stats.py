@@ -1,3 +1,4 @@
+# --- src/metrics/basic_stats.py ---
 from typing import Optional
 
 import polars as pl
@@ -14,7 +15,8 @@ class DataExistsInSlice:
 
     def __call__(self, df: pl.LazyFrame) -> int:
         # Check if the schema itself is empty or if collecting 1 row yields nothing
-        if not df.columns:
+        # FIXED: Use collect_schema()
+        if not df.collect_schema().names():
             return 0
         return 0 if df.limit(1).collect().is_empty() else 1
 
@@ -38,9 +40,12 @@ class ColumnNullPercentage:
     name = "column_null_percentage"
 
     def __call__(self, df: pl.LazyFrame) -> Optional[float]:
-        if not df.columns:
+        # FIXED: Use collect_schema()
+        schema = df.collect_schema()
+        col_names = schema.names()
+        if not col_names:
             return 0.0
-        col_name = df.columns[0]
+        col_name = col_names[0]
         try:
             null_prop_series = (
                 df.select(pl.col(col_name).is_null().mean()).collect().to_series()
@@ -61,9 +66,11 @@ class ColumnUniquenessPercentage:
     name = "column_uniqueness_percentage"
 
     def __call__(self, df: pl.LazyFrame) -> Optional[float]:
-        if not df.columns:
+        # FIXED: Use collect_schema()
+        col_names = df.collect_schema().names()
+        if not col_names:
             return 100.0  # Treat empty schema as 100% unique (no duplicates)
-        col_name = df.columns[0]
+        col_name = col_names[0]
         try:
             collected_col = df.select(pl.col(col_name)).collect().to_series()
             non_null_count = collected_col.drop_nulls().len()
@@ -72,8 +79,11 @@ class ColumnUniquenessPercentage:
                 return 100.0
 
             unique_count = collected_col.n_unique()
+            # Adjust unique count if null was present (n_unique includes null as one unique value)
             if collected_col.null_count() > 0:
-                unique_count = max(0, unique_count - 1)
+                # Only decrement if there were actual non-null values to begin with
+                if non_null_count > 0:
+                    unique_count = max(0, unique_count - 1)
 
             return (unique_count / non_null_count) * 100.0
         except Exception as e:
@@ -88,12 +98,14 @@ class ColumnMean:
     name = "column_mean"
 
     def __call__(self, df: pl.LazyFrame) -> Optional[float]:
-        if not df.columns:
+        # FIXED: Use collect_schema()
+        schema = df.collect_schema()
+        col_names = schema.names()
+        if not col_names:
             return None
-        col_name = df.columns[0]
+        col_name = col_names[0]
         try:
             # Use collect_schema() to avoid performance warning
-            schema = df.collect_schema()
             if col_name not in schema or not schema[col_name].is_numeric():
                 logger.warning(
                     f"Metric '{self.name}' applied to non-numeric or missing column '{col_name}'. Returning None."
@@ -108,6 +120,3 @@ class ColumnMean:
         except Exception as e:
             logger.error(f"Error calculating mean for column '{col_name}': {e}")
             return None
-
-
-# Add similar metrics for stddev, min, max if needed

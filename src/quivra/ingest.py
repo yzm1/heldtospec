@@ -170,42 +170,61 @@ def load_file(fs: FileSpec) -> pl.LazyFrame:
                     # Use a temporary unique name for the struct column to avoid conflicts
                     struct_col_temp_suffix = f"_struct_temp_{col_to_norm}"
 
-                    lf = lf.with_columns(
-                        pl.col(col_to_norm)
-                        .cast(pl.String)
-                        .str.json_decode()  # Allow polars to infer dtype
-                        .alias(struct_col_temp_suffix)
-                    )
+                    # Attempt JSON decode and handle potential errors
+                    try:
+                        lf = lf.with_columns(
+                            pl.col(col_to_norm)
+                            .cast(
+                                pl.String, strict=False
+                            )  # Allow cast errors to become null
+                            .str.json_decode()  # Allow polars to infer dtype
+                            .alias(struct_col_temp_suffix)
+                        )
+                        # Check the schema *after* adding the column to see if it worked
+                        temp_schema_after_decode = lf.collect_schema()
 
-                    # Unnest the temporary struct column. Polars handles prefixing if needed.
-                    # The fields of the struct will become new columns.
-                    temp_schema_after_decode = lf.collect_schema()
-                    if (
-                        struct_col_temp_suffix in temp_schema_after_decode
-                        and isinstance(
-                            temp_schema_after_decode[struct_col_temp_suffix], pl.Struct
-                        )
-                    ):
-                        # Check if the struct actually has fields before unnesting
-                        struct_type = cast(
-                            pl.Struct, temp_schema_after_decode[struct_col_temp_suffix]
-                        )
-                        if struct_type.fields:
-                            lf = lf.unnest(struct_col_temp_suffix)
-                        else:  # No fields in struct, drop the temporary column
-                            lf = lf.drop(struct_col_temp_suffix)
-                            logger.debug(
-                                f"Struct column '{struct_col_temp_suffix}' had no fields after json_decode. Dropped."
+                        if (
+                            struct_col_temp_suffix in temp_schema_after_decode
+                            and isinstance(
+                                temp_schema_after_decode[struct_col_temp_suffix],
+                                pl.Struct,
                             )
-                    else:
-                        logger.warning(
-                            f"Column '{struct_col_temp_suffix}' was not a Struct or did not exist after json_decode. Attempting to drop if exists."
+                        ):
+                            # Check if the struct actually has fields before unnesting
+                            struct_type = cast(
+                                pl.Struct,
+                                temp_schema_after_decode[struct_col_temp_suffix],
+                            )
+                            if struct_type.fields:
+                                logger.debug(
+                                    f"  Successfully decoded '{col_to_norm}' to Struct. Unnesting '{struct_col_temp_suffix}'."
+                                )
+                                lf = lf.unnest(struct_col_temp_suffix)
+                                # Mark original column for dropping only if unnesting happened
+                                cols_to_drop_final.append(col_to_norm)
+                            else:  # No fields in struct, drop the temporary column
+                                lf = lf.drop(struct_col_temp_suffix)
+                                logger.debug(
+                                    f"  Struct column '{struct_col_temp_suffix}' had no fields after json_decode. Dropped temp column."
+                                )
+                        else:
+                            # json_decode did not result in a struct (might be null, scalar, list)
+                            logger.warning(
+                                f"  Column '{struct_col_temp_suffix}' was not a Struct after json_decode for '{col_to_norm}'. Type was: {temp_schema_after_decode.get(struct_col_temp_suffix)}. Dropping temp column and keeping original."
+                            )
+                            if struct_col_temp_suffix in temp_schema_after_decode:
+                                lf = lf.drop(struct_col_temp_suffix)
+
+                    except Exception as decode_err:
+                        logger.error(
+                            f"  Error during json_decode or unnest for column '{col_to_norm}': {decode_err}. Keeping original column.",
+                            exc_info=True,
                         )
-                        if struct_col_temp_suffix in temp_schema_after_decode:
+                        # Ensure temp column doesn't exist if decode failed partway
+                        current_cols_after_error = lf.collect_schema().names()
+                        if struct_col_temp_suffix in current_cols_after_error:
                             lf = lf.drop(struct_col_temp_suffix)
 
-                    # Original JSON string column is now redundant if unnesting was successful
-                    cols_to_drop_final.append(col_to_norm)
                 else:
                     logger.warning(
                         f"  Column '{col_to_norm}' for JSON normalization not found in cols: {list(current_schema.keys())}"
@@ -222,6 +241,9 @@ def load_file(fs: FileSpec) -> pl.LazyFrame:
                 c for c in cols_to_drop_final if c in final_schema_before_drop
             ]
             if cols_to_drop_existing:
+                logger.debug(
+                    f"  Dropping original JSON columns: {cols_to_drop_existing}"
+                )
                 lf = lf.drop(cols_to_drop_existing)
 
         if fs.row_query:

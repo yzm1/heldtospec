@@ -1,9 +1,11 @@
+# --- tests/unit/test_registry.py ---
 # tests/unit/test_registry.py
 import logging
 
 import polars as pl
 import pytest
 
+# FIXED: Use correct relative import path
 from quivra import registry
 from quivra.errors import ConfigError, MetricError
 
@@ -63,11 +65,22 @@ def test_wrapper_success(caplog):
         return 10
 
     # Ensure the logger is configured to capture debug-level logs
-    with caplog.at_level(logging.DEBUG, logger="quivra.registry"):
-        logging.getLogger("quivra.registry").setLevel(logging.DEBUG)
+    # FIXED: Explicitly get the 'quivra' logger
+    target_logger = logging.getLogger("quivra")
+    with caplog.at_level(logging.DEBUG, logger=target_logger.name):
+        # Optionally force the target logger level if needed, though caplog should handle it
+        # original_level = target_logger.level
+        # target_logger.setLevel(logging.DEBUG)
         result = registry.metric("success_metric")(pl.DataFrame())
+        # target_logger.setLevel(original_level) # Restore level
+
         assert result == 10
-        assert "'success_metric' Succeeded" in caplog.text
+        # Check if the specific message is present in the captured records
+        assert any(
+            "'success_metric' Succeeded." in record.getMessage()
+            for record in caplog.records
+            if record.name == target_logger.name and record.levelno == logging.DEBUG
+        ), f"Log message not found in captured records: {caplog.text}"
 
 
 def test_wrapper_failure(caplog):
