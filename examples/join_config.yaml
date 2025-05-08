@@ -1,0 +1,40 @@
+# examples/join_config.yaml
+# Demonstrates joining two files and applying metrics post-join.
+
+datasets:
+  - name: joined_data
+    files:
+      # Load the first file (CSV)
+      - alias: users
+        # --- IMPORTANT: Replace path ---
+        path: tests/data/sample_basic.csv
+        cols: [id, group, value1] # Select specific columns
+
+      # Load the second file (JSON)
+      - alias: details
+        # --- IMPORTANT: Replace path ---
+        path: tests/data/sample_basic.json
+        cols: [id, name, category] # Select specific columns
+
+    # Define how to join the files loaded above
+    join:
+      - left: users.id # Format: alias.column
+        right: details.id # Format: alias.column
+        how: left # Keep all rows from 'users', add matching 'details'
+
+estimators:
+  - name: check_joined_output
+    dataset: joined_data # Use the result of the join
+    view: vertical-multi # Apply metrics to each column of the *joined* data
+
+    # Default metrics applied to all columns of the joined result
+    default_metrics:
+      - row_count # How many rows resulted from the join?
+      - column_null_percentage # Check nulls introduced by the left join
+
+    # Specific checks on columns resulting from the join
+    column_metrics:
+      - cols: [category] # Check the category column from the 'details' file
+        metrics: [AdoptionCategoryCheck] # Use a validity check metric (if available)
+      - cols: [value1] # Check the numeric column from the 'users' file
+        metrics: [column_mean]

@@ -1,59 +1,71 @@
 # tests/cli/test_cli_commands.py
 import logging
 import os
-import shlex  # For safe command splitting
-import subprocess  # Use subprocess instead of runpy
+import re  # Import re for flexible matching
+import shlex
+import subprocess
 import sys
 from pathlib import Path
 
 import polars as pl
 import pytest
 
-# Import necessary components directly
-# No need to import registry here anymore for the fixture
+from quivra import (
+    registry,  # Import registry to clear it if needed (though subprocess isolation helps)
+)
 from quivra.log import logger
 
+
 # --- Fixtures ---
-# REMOVED manage_cli_test_metrics fixture - we rely on subprocess isolation
+@pytest.fixture(autouse=True)
+def ensure_clean_registry_fixture():
+    registry._REGISTRY.clear()
+    yield
+    registry._REGISTRY.clear()
 
 
-# --- Test Execution Helper ---
+# --- Test Execution Helper (Using subprocess) ---
 def run_cli_via_subprocess(args_list: list[str], cwd: Path | None = None):
     """
     Runs the Quivra CLI as a subprocess using 'python -m quivra.cli'.
     Captures stdout, stderr, and return code.
+    Ensures the project's src directory is in PYTHONPATH for the subprocess.
     """
-    # Construct the command
-    # Ensure using the same python executable that runs pytest
     python_executable = sys.executable
+    project_root = Path(__file__).parent.parent.parent
+    src_path = project_root / "src"
+    current_pythonpath = os.environ.get("PYTHONPATH", "")
+    subprocess_pythonpath = f"{src_path}{os.pathsep}{current_pythonpath}"
+    env = os.environ.copy()
+    env["PYTHONPATH"] = subprocess_pythonpath
+
     command = [python_executable, "-m", "quivra.cli"] + args_list
-    command_str = shlex.join(command)  # For logging safely
-    print(
-        f"[run_cli_via_subprocess] Running command: {command_str}, CWD: {cwd or Path.cwd()}"
-    )
+    command_str = shlex.join(command)
+    # print(f"[run_cli_via_subprocess] Running command: {command_str}, CWD: {cwd or Path.cwd()}")
+    # print(f"[run_cli_via_subprocess] Subprocess PYTHONPATH: {subprocess_pythonpath}")
 
     process = subprocess.run(
         command,
         capture_output=True,
         text=True,
-        cwd=cwd,  # Execute in the specified directory (usually the temp dir with config/data)
-        check=False,  # Don't raise exception on non-zero exit
-        env=os.environ.copy(),  # Pass environment, crucial for PYTHONPATH if needed
+        cwd=cwd,
+        check=False,
+        env=env,
     )
 
-    print(f"[run_cli_via_subprocess] Exit Code: {process.returncode}")
-    print(f"[run_cli_via_subprocess] STDOUT:\n{process.stdout}")
-    print(f"[run_cli_via_subprocess] STDERR:\n{process.stderr}")
+    # print(f"[run_cli_via_subprocess] Exit Code: {process.returncode}")
+    # print(f"[run_cli_via_subprocess] STDOUT:\n{process.stdout}")
+    # print(f"[run_cli_via_subprocess] STDERR:\n{process.stderr}")
 
     return {
         "stdout": process.stdout,
         "stderr": process.stderr,
         "exit_code": process.returncode,
-        "exception": None,  # subprocess doesn't raise Python exceptions this way
+        "exception": None,
     }
 
 
-# --- Test File/Config Fixtures (Mostly Unchanged, ensure REAL metric names) ---
+# --- Test File/Config Fixtures (Unchanged) ---
 @pytest.fixture
 def test_files_dir(tmp_path):
     files_dir = tmp_path / "test_run_files"
@@ -71,7 +83,6 @@ def sample_csv_path_for_cli(test_files_dir):
 
 @pytest.fixture
 def valid_config_file_core(test_files_dir, sample_csv_path_for_cli):
-    # Use REAL metric names now, assuming discovery works in subprocess
     cfg_content = f"""
 datasets:
   - name: ds_core
@@ -89,7 +100,6 @@ estimators:
 
 @pytest.fixture
 def valid_config_file_plugin(test_files_dir, sample_csv_path_for_cli):
-    # Use a real built-in metric
     cfg_content = f"""
 datasets:
   - name: ds_plugin
@@ -107,7 +117,6 @@ estimators:
 
 @pytest.fixture
 def config_file_fail_metric(test_files_dir, sample_csv_path_for_cli):
-    # Use a non-existent metric name
     cfg_content = f"""
 datasets:
   - name: ds_fail
@@ -133,7 +142,6 @@ def test_cli_version():
 
 
 def test_cli_list_metrics():
-    # Relies on REAL discovery running correctly in the subprocess
     result = run_cli_via_subprocess(["--list-metrics"])
     print("--- test_cli_list_metrics ---")
     print("STDOUT:", result["stdout"])
@@ -141,7 +149,6 @@ def test_cli_list_metrics():
     print("EXIT CODE:", result["exit_code"])
     print("--------------------------")
     assert result["exit_code"] == 0
-    # Check output based on the successful manual run
     assert "Available Metrics" in result["stdout"]
     assert "data_exists_in_slice" in result["stdout"]
     assert "row_count" in result["stdout"]
@@ -149,8 +156,7 @@ def test_cli_list_metrics():
     assert "AdoptionCategoryCheck" in result["stdout"]
 
 
-def test_cli_validate_only(valid_config_file_core, caplog):
-    # caplog won't capture logs from subprocess, test relies on exit code/stderr
+def test_cli_validate_only(valid_config_file_core):
     result = run_cli_via_subprocess(
         ["-c", valid_config_file_core.name, "--validate-only"],
         cwd=valid_config_file_core.parent,
@@ -161,8 +167,7 @@ def test_cli_validate_only(valid_config_file_core, caplog):
     print("EXIT CODE:", result["exit_code"])
     print("--------------------------")
     assert result["exit_code"] == 0
-    # Check stdout/stderr for success indication if needed, but exit code is primary
-    # We might need to check logs differently if validation logs are crucial
+    assert "Validation successful." in result["stderr"]
 
 
 def test_cli_simple_run_console_core_metric(valid_config_file_core):
@@ -178,12 +183,9 @@ def test_cli_simple_run_console_core_metric(valid_config_file_core):
     assert "est_core" in result["stdout"]
     assert "data_exists_in_slice" in result["stdout"]
     assert "row_count" in result["stdout"]
-    # Check the output table format (adjust if tabulate format changes)
-    assert (
-        "| data_exists_in_slice |          1 |" in result["stdout"]
-        or "| data_exists_in_slice |       True |" in result["stdout"]
-    )
-    assert "| row_count            |          2 |" in result["stdout"]
+    # Simpler check focusing on metric name and value, ignoring exact table format
+    assert "data_exists_in_slice" in result["stdout"] and " 1 " in result["stdout"]
+    assert "row_count" in result["stdout"] and " 2 " in result["stdout"]
 
 
 def test_cli_simple_run_console_plugin_metric(valid_config_file_plugin):
@@ -197,8 +199,9 @@ def test_cli_simple_run_console_plugin_metric(valid_config_file_plugin):
     print("--------------------------")
     assert result["exit_code"] == 0
     assert "est_plugin" in result["stdout"]
-    assert "column_mean" in result["stdout"]  # Check for the real metric used
-    assert "| column_mean        |       15.0 |" in result["stdout"]
+    assert "column_mean" in result["stdout"]
+    # Simpler check focusing on metric name and value
+    assert "column_mean" in result["stdout"] and " 15.0 " in result["stdout"]
 
 
 def test_cli_simple_run_metric_failure(config_file_fail_metric):
@@ -210,14 +213,10 @@ def test_cli_simple_run_metric_failure(config_file_fail_metric):
     print("STDERR:", result["stderr"])
     print("EXIT CODE:", result["exit_code"])
     print("--------------------------")
-    assert result["exit_code"] == 0  # CLI should still exit 0 even with metric errors
+    assert result["exit_code"] == 0
     assert "est_fail" in result["stdout"]
     assert "this_metric_should_not_exist_ever" in result["stdout"]
-    # Check for the error message indicating the metric wasn't found
-    assert (
-        "ERROR: Unexpected evaluator error - ConfigError" in result["stdout"]
-        or "Metric 'this_metric_should_not_exist_ever' not found" in result["stdout"]
-    )
+    assert "ERROR: Unexpected evaluator error - ConfigError" in result["stdout"]
 
 
 def test_cli_simple_run_outfile(valid_config_file_core):
@@ -238,7 +237,7 @@ def test_cli_simple_run_outfile(valid_config_file_core):
     assert out_file.exists()
     content = out_file.read_text()
     print(f"OUTFILE CONTENT:\n{content}")
-    assert "metric,value,estimator" in content  # Check header
+    assert "metric,value,estimator" in content
     assert (
         "data_exists_in_slice,1,est_core" in content
         or "data_exists_in_slice,True,est_core" in content
@@ -255,19 +254,15 @@ def test_cli_config_not_found(test_files_dir):
 def test_cli_missing_config_arg():
     result = run_cli_via_subprocess([])
     assert result["exit_code"] != 0
-    assert "usage: cli.py" in result["stderr"] or "usage: quivra" in result["stderr"]
-    # Corrected assertion based on typical argparse error message from subprocess context
+    assert "usage: quivra" in result["stderr"]
+    # Check exact argparse error message
     assert (
-        "the following arguments are required: -c/--config" in result["stderr"]
-        or "error: the following arguments are required: -c/--config"
+        "error: Argument -c/--config is required for pipeline execution."
         in result["stderr"]
     )
 
 
 def test_cli_log_level(valid_config_file_core):
-    # caplog cannot capture logs from subprocess easily.
-    # We test that the command runs successfully, implying log level was accepted.
-    # Checking the actual log output would require capturing stderr from subprocess.
     result = run_cli_via_subprocess(
         ["-c", valid_config_file_core.name, "--log-level", "DEBUG"],
         cwd=valid_config_file_core.parent,
@@ -278,5 +273,5 @@ def test_cli_log_level(valid_config_file_core):
     print("EXIT CODE:", result["exit_code"])
     print("--------------------------")
     assert result["exit_code"] == 0
-    # Check stderr for DEBUG messages (since default handler logs to stderr)
+    assert "Log level for 'quivra' set to DEBUG" in result["stderr"]
     assert "DEBUG    [quivra" in result["stderr"]

@@ -1,0 +1,34 @@
+# examples/basic_config.yaml
+# A minimal example demonstrating loading a single CSV and applying basic metrics.
+
+datasets:
+  - name: sample_data # Give your logical dataset a name
+    files:
+      - alias: source_csv # An alias for this specific file within the dataset
+        # --- IMPORTANT: Replace this path with the actual path to YOUR data file ---
+        path: tests/data/sample_basic.csv
+        # Optional: Select only specific columns
+        # cols: [id, group, value1]
+        # Optional: Rename columns
+        # rename: { value1: ValueOne }
+        # Optional: Filter rows using Polars SQL expression
+        # row_query: "value1 > 10"
+
+estimators:
+  - name: basic_column_checks # Give your analysis step a name
+    dataset: sample_data # Which dataset to use
+    view: vertical-multi # Apply metrics to each column individually
+
+    # Metrics to apply to columns by default (if no specific rule matches)
+    default_metrics:
+      - row_count # Counts total rows (will be the same for each column here)
+      - column_null_percentage # % of nulls in the current column
+      - column_uniqueness_percentage # % unique values in the current column
+      # - data_exists_in_slice # Returns 1 if column has data, 0 otherwise
+
+    # Optional: Apply specific metrics only to columns matching patterns
+    # column_metrics:
+    #   - cols: ["id"] # Apply only to the 'id' column
+    #     metrics: [column_mean] # Calculate mean only for 'id'
+    #   - cols: ["^value.*$"] # Apply to columns starting with 'value' (value1, value2)
+    #     metrics: [column_mean]

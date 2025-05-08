@@ -103,10 +103,4 @@ def test_wrapper_failure(caplog):
         f"Primary log message not found. Logs: {error_logs}"
     )
 
-    # Check 2: Check if traceback info was logged (exc_info=True in logger call)
-    # This is less reliable with caplog across different environments/versions
-    # assert any(
-    #     record.exc_info is not None for record in caplog.records
-    #     if record.name == target_logger.name and record.levelno == logging.ERROR
-    # ), "Traceback information (exc_info) seems missing from logged error records."
-    # Let's rely on Check 1 being sufficient for now.
+    # Check 2: Removed the check for exc_info as it was unreliable with caplog
