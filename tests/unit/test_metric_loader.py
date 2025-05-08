@@ -35,10 +35,14 @@ def setup_test_environment_unit(tmp_path_factory, monkeypatch):
     and mocks entry points FOR UNIT TESTS of the loader.
     Focuses on making the dummy 'metrics' package importable via sys.path.
     """
-    test_env_dir = tmp_path_factory.mktemp("quivra_unit_test_env_v13")
+    test_env_dir = tmp_path_factory.mktemp(
+        "quivra_unit_test_env_v14"
+    )  # Incremented version
     src_dir = test_env_dir / "src"
 
     # --- Dummy BUILT-IN metrics package (src/metrics) ---
+    # This structure should be findable via `importlib.import_module('metrics')`
+    # because src_dir is added to sys.path.
     core_metrics_pkg_dir = src_dir / "metrics"
     core_metrics_pkg_dir.mkdir(parents=True, exist_ok=True)
     (core_metrics_pkg_dir / "__init__.py").touch()
@@ -60,7 +64,7 @@ another_metric_func.name = "another_core"
 """)
 
     # --- Dummy plugin package ---
-    plugin_pkg_dir = test_env_dir / "plugins_for_test_v8"  # New name
+    plugin_pkg_dir = test_env_dir / "plugins_for_test_v9"  # New name
     plugin_pkg_dir.mkdir(parents=True, exist_ok=True)
     (plugin_pkg_dir / "__init__.py").touch()
     (plugin_pkg_dir / "sample_plugin_metric_module.py").write_text("""
@@ -74,7 +78,6 @@ class TestPluginMetric:
 """)
 
     # --- Add paths to sys.path ---
-    # This is crucial for `importlib.import_module('metrics')` to work
     monkeypatch.syspath_prepend(str(src_dir))
     monkeypatch.syspath_prepend(str(test_env_dir))
     print(f"[Unit Fixture] Prepended to sys.path: {src_dir}, {test_env_dir}")
@@ -83,7 +86,7 @@ class TestPluginMetric:
     # --- Mock entry points ---
     def mock_eps_func():
         plugin_module_path = (
-            "plugins_for_test_v8.sample_plugin_metric_module"  # Use correct version
+            "plugins_for_test_v9.sample_plugin_metric_module"  # Use correct version
         )
         ep = EntryPoint(
             name="test_plugin", value=plugin_module_path, group="quivra.metrics"
@@ -105,8 +108,20 @@ class TestPluginMetric:
 
     monkeypatch.setattr("quivra.metric_loader.importlib_entry_points", mock_eps_func)
 
-    # --- Patch Path (Removed - rely on sys.path) ---
-    # The loader should find the 'metrics' package via standard import mechanisms now
+    # --- Ensure the loader can find the dummy 'metrics' package path ---
+    # The loader uses importlib.import_module('metrics').__path__
+    # Since src_dir is prepended, this should now work.
+    try:
+        metrics_pkg = importlib.import_module("metrics")
+        print(
+            f"[Unit Fixture] Successfully imported dummy 'metrics' package from: {metrics_pkg.__path__}"
+        )
+        assert str(src_dir / "metrics") in str(metrics_pkg.__path__[0]), (
+            "Imported 'metrics' is not the dummy one!"
+        )
+    except Exception as e:
+        print(f"[Unit Fixture] ERROR: Could not import dummy 'metrics' package: {e}")
+        pytest.fail("Fixture failed to make dummy 'metrics' importable.")
 
     yield test_env_dir  # Let the test run
 
@@ -122,8 +137,8 @@ def test_discover_and_load_all_metrics_with_entry_points(setup_test_environment_
     Tests that discover function finds metrics from dummy core and plugin packages.
     """
     print("\n--- Running test_discover_and_load_all_metrics_with_entry_points ---")
-    # The loader should now find 'metrics' via sys.path and walk it
-    discover_and_load_all_metrics()
+    # This call will use the fixture's environment setup (sys.path, mocks)
+    discover_and_load_all_metrics()  # This should trigger imports and registration
 
     registered_metrics = registry.get_all_metrics()
     print(f"Registered metrics after discovery: {list(registered_metrics.keys())}")
@@ -144,7 +159,7 @@ def test_discover_and_load_all_metrics_with_entry_points(setup_test_environment_
 def test_load_metrics_from_package_or_module_direct_plugin(tmp_path, monkeypatch):
     """Tests the helper directly for loading the plugin module (no fixture)."""
     print("\n--- Running test_load_metrics_from_package_or_module_direct_plugin ---")
-    plugin_pkg_dir = tmp_path / "plugins_for_test_direct_v10"  # New name
+    plugin_pkg_dir = tmp_path / "plugins_for_test_direct_v11"  # New name
     plugin_pkg_dir.mkdir(parents=True, exist_ok=True)
     (plugin_pkg_dir / "__init__.py").touch()
     (plugin_pkg_dir / "sample_plugin_metric_module.py").write_text("""
@@ -159,7 +174,7 @@ print("DEBUG: Direct plugin module executed")
     print(f"Added to sys.path: {tmp_path}")
 
     _load_metrics_from_package_or_module(
-        "plugins_for_test_direct_v10.sample_plugin_metric_module"  # Use correct version
+        "plugins_for_test_direct_v11.sample_plugin_metric_module"  # Use correct version
     )
 
     registered_metrics = registry.get_all_metrics()
@@ -172,7 +187,7 @@ print("DEBUG: Direct plugin module executed")
 def test_load_metrics_from_package_or_module_direct_core(tmp_path, monkeypatch):
     """Tests the helper directly for loading a dummy core metrics package."""
     print("\n--- Running test_load_metrics_from_package_or_module_direct_core ---")
-    metrics_pkg_dir = tmp_path / "metrics_direct_core_v5"  # Use unique name
+    metrics_pkg_dir = tmp_path / "metrics_direct_core_v6"  # Use unique name
     metrics_pkg_dir.mkdir(parents=True, exist_ok=True)
     (metrics_pkg_dir / "__init__.py").touch()
     (metrics_pkg_dir / "core_metric_def.py").write_text("""
@@ -188,7 +203,7 @@ print("DEBUG: Direct core metric module executed")
 
     # Load the specific package we created, passing its path explicitly
     _load_metrics_from_package_or_module(
-        "metrics_direct_core_v5", [str(metrics_pkg_dir)]
+        "metrics_direct_core_v6", [str(metrics_pkg_dir)]
     )
 
     registered_metrics = registry.get_all_metrics()
@@ -206,7 +221,7 @@ def test_load_metrics_from_configured_packages(setup_test_environment_unit):
     print("\n--- Running test_load_metrics_from_configured_packages ---")
     # Create the config-specific plugin structure
     config_plugin_dir = (
-        setup_test_environment_unit / "config_specific_plugin_v8"
+        setup_test_environment_unit / "config_specific_plugin_v9"
     )  # New name
     config_plugin_dir.mkdir(parents=True, exist_ok=True)
     (config_plugin_dir / "__init__.py").touch()
@@ -222,7 +237,7 @@ print("DEBUG: Config specific metric module executed")
 
     # Define the config object specifying the extra package/module
     config = RootConfig(
-        metric_packages=["config_specific_plugin_v8.config_metrics"]
+        metric_packages=["config_specific_plugin_v9.config_metrics"]
     )  # Use correct version
 
     # Run the main discovery function, passing the config
