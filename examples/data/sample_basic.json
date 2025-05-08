@@ -1,0 +1,17 @@
+[
+    {
+        "id": 1,
+        "name": "itemA",
+        "category": "X"
+    },
+    {
+        "id": 2,
+        "name": "itemB",
+        "category": "Y"
+    },
+    {
+        "id": 3,
+        "name": "itemC",
+        "category": "X"
+    }
+]
