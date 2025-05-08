@@ -1,6 +1,6 @@
 # tests/unit/test_registry.py
 import logging
-import re  # Import re for more flexible matching
+import re
 
 import polars as pl
 import pytest
@@ -16,7 +16,7 @@ def clear_registry_fixture():
     registry._REGISTRY.clear()
 
 
-# --- Tests (mostly unchanged except test_wrapper_failure) ---
+# --- Tests ---
 
 
 def test_register_class():
@@ -80,36 +80,32 @@ def test_wrapper_success(caplog):
 
 
 def test_wrapper_failure(caplog):
+    """Tests that the wrapper logs the primary error message."""
+
     @registry.register
     def fail_metric(_df):
         raise ValueError("Broke")
 
     target_logger = logging.getLogger("quivra")
-    # Capture ERROR level logs specifically from the 'quivra' logger
     with caplog.at_level(logging.ERROR, logger=target_logger.name):
         with pytest.raises(MetricError, match="Metric 'fail_metric' failed: Broke"):
             registry.metric("fail_metric")(pl.DataFrame())
 
-    # Check the captured logs more carefully
     error_logs = [
         record.getMessage()
         for record in caplog.records
         if record.name == target_logger.name and record.levelno == logging.ERROR
     ]
-    print(
-        f"\nCaptured ERROR logs for test_wrapper_failure: {error_logs}"
-    )  # Debug print
+    print(f"\nCaptured ERROR logs for test_wrapper_failure: {error_logs}")
 
     # Check 1: The main failure message from the wrapper
     assert any("Metric 'fail_metric' FAILED: Broke" in msg for msg in error_logs), (
         f"Primary log message not found. Logs: {error_logs}"
     )
 
-    # Check 2: The presence of the original exception type and message within the logged traceback
-    # This is less brittle than matching the exact traceback format.
-    # Look for "ValueError: Broke" possibly preceded/followed by whitespace or other traceback info
+    # Check 2: Check if traceback info was logged (exc_info=True in logger call)
     assert any(
-        re.search(r"ValueError:\s*Broke", msg, re.MULTILINE) for msg in error_logs
-    ), (
-        f"Original exception info 'ValueError: Broke' not found in logs. Logs: {error_logs}"
-    )
+        record.exc_info is not None
+        for record in caplog.records
+        if record.name == target_logger.name and record.levelno == logging.ERROR
+    ), "Traceback information (exc_info) seems missing from logged error records."

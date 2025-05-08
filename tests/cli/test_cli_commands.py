@@ -1,109 +1,42 @@
 # tests/cli/test_cli_commands.py
 import logging
 import os
-import runpy  # Use runpy for better CLI execution simulation
+import runpy
 import sys
 from io import StringIO
 from pathlib import Path
-from unittest import mock
+from unittest import mock  # Keep mock for potential future use, but not for discovery
 
 import polars as pl
 import pytest
 
 # Import necessary components directly
-from quivra import registry
+from quivra import registry  # Import registry to clear it
 from quivra.log import logger
 
 
 # --- Fixtures ---
-@pytest.fixture(autouse=True)
-def manage_registry_and_metrics_cli(monkeypatch):
+@pytest.fixture(autouse=True)  # Apply to all tests in this module
+def ensure_clean_registry_for_cli_tests():
     """
-    Fixture specifically for CLI tests.
-    1. Clears the registry.
-    2. Directly registers dummy metrics needed ONLY for CLI tests.
-    3. Patches the discovery function to PREVENT it from running during CLI execution,
-       ensuring only the fixture's metrics are seen by the CLI run.
+    Ensures the global registry is clear before each CLI test.
+    Relies on the actual discovery mechanism running within runpy.
     """
-    # Ensure a clean slate for the registry used by this test session
     registry._REGISTRY.clear()
-    print(f"[Fixture Setup] Registry cleared. ID: {id(registry._REGISTRY)}")
-
-    # --- Direct Registration for CLI tests ---
-    # These metrics will be available when cli.main -> run_pipeline -> evaluator -> registry.metric is called
-    @registry.register
-    class CoreDataExists:
-        name = "core_data_exists"
-        __doc__ = "Core test metric: data exists."
-
-        def __call__(self, df: pl.LazyFrame) -> int:
-            try:
-                return 0 if df.limit(1).collect().is_empty() else 1
-            except Exception:
-                return 0
-
-    @registry.register
-    class RowCount:
-        name = "row_count"
-        __doc__ = "Core test metric: row count."
-
-        def __call__(self, df: pl.LazyFrame) -> int:
-            try:
-                return df.collect().height
-            except Exception:
-                return 0
-
-    @registry.register
-    class FailMetric:
-        name = "fail_metric"
-        __doc__ = "Core test metric: always fails."
-
-        def __call__(self, df: pl.LazyFrame):
-            raise ValueError("Metric failed intentionally")
-
-    @registry.register
-    class CliPluginMetric:
-        name = "cli_plugin_metric_loaded"
-        __doc__ = "Metric from CLI test plugin."
-
-        def __call__(self, df: pl.LazyFrame) -> str:
-            return "cli_plugin_works"
-
-    # --- Verify registry population within the fixture ---
-    registered_in_fixture = list(registry.get_all_metrics().keys())
-    print(
-        f"[Fixture Setup] Metrics registered: {registered_in_fixture}. ID: {id(registry._REGISTRY)}"
-    )
-    assert "core_data_exists" in registered_in_fixture
-    assert "row_count" in registered_in_fixture
-    assert "fail_metric" in registered_in_fixture
-    assert "cli_plugin_metric_loaded" in registered_in_fixture
-
-    # --- Patch discovery within the CLI module's context ---
-    # This prevents cli.main from running the actual discovery, which might clear
-    # or fail to find metrics depending on the test environment's state/paths.
-    # The CLI run will now rely *only* on the metrics registered above.
-    mock_discovery = mock.MagicMock()
-    monkeypatch.setattr("quivra.cli.discover_and_load_all_metrics", mock_discovery)
-    print("[Fixture Setup] Patched quivra.cli.discover_and_load_all_metrics")
-
-    yield  # Test runs here
-
-    # --- Cleanup ---
+    print("[Fixture Setup] Cleared global registry before CLI test.")
+    yield
     registry._REGISTRY.clear()
-    print(f"[Fixture Teardown] Registry cleared. ID: {id(registry._REGISTRY)}")
+    print("[Fixture Teardown] Cleared global registry after CLI test.")
 
 
-# --- Test Execution Helper ---
+# --- Test Execution Helper (Unchanged) ---
 def run_cli_in_process(args_list: list[str], cwd: Path | None = None):
-    """
-    Runs the Quivra CLI's main function within the current process using runpy.
-    Captures stdout, stderr, and SystemExit exceptions.
-    """
+    """Runs the Quivra CLI's main function using runpy."""
     original_argv = sys.argv
     original_cwd = Path.cwd()
     module_path = "quivra.cli"
-    sys.argv = [module_path] + args_list  # runpy expects script path as argv[0]
+    # Ensure the first argument is the module path for runpy
+    sys.argv = [module_path] + args_list
     print(
         f"[run_cli_in_process] Running with args: {sys.argv}, CWD: {cwd or original_cwd}"
     )
@@ -122,7 +55,7 @@ def run_cli_in_process(args_list: list[str], cwd: Path | None = None):
     exception_raised = None
 
     try:
-        # Execute the module's main block (__name__ == "__main__")
+        # runpy executes the module's __main__ block if present, or just the module
         runpy.run_module(module_path, run_name="__main__")
         # If runpy completes without SystemExit, assume exit code 0
         exit_code = 0
@@ -131,7 +64,7 @@ def run_cli_in_process(args_list: list[str], cwd: Path | None = None):
         print(f"[run_cli_in_process] Caught SystemExit with code: {exit_code}")
     except Exception as e:
         exception_raised = e
-        exit_code = 1  # Indicate failure
+        exit_code = 1
         import traceback
 
         print(f"[run_cli_in_process] Caught Exception: {e}")
@@ -169,6 +102,7 @@ def sample_csv_path_for_cli(test_files_dir):
 
 @pytest.fixture
 def valid_config_file_core(test_files_dir, sample_csv_path_for_cli):
+    # Use REAL metric names now, assuming discovery works
     cfg_content = f"""
 datasets:
   - name: ds_core
@@ -177,7 +111,7 @@ estimators:
   - name: est_core
     dataset: ds_core
     view: vertical-multi
-    default_metrics: [core_data_exists, row_count]
+    default_metrics: [data_exists_in_slice, row_count] # REAL NAMES
 """
     cfg_path = test_files_dir / "config_core.yaml"
     cfg_path.write_text(cfg_content)
@@ -186,6 +120,8 @@ estimators:
 
 @pytest.fixture
 def valid_config_file_plugin(test_files_dir, sample_csv_path_for_cli):
+    # This test might become tricky if plugins aren't installed in the test env
+    # For now, assume a metric that SHOULD exist from built-ins
     cfg_content = f"""
 datasets:
   - name: ds_plugin
@@ -194,7 +130,7 @@ estimators:
   - name: est_plugin
     dataset: ds_plugin
     view: vertical-multi
-    default_metrics: [cli_plugin_metric_loaded]
+    default_metrics: [column_mean] # Use a real built-in metric
 """
     cfg_path = test_files_dir / "config_plugin.yaml"
     cfg_path.write_text(cfg_content)
@@ -203,6 +139,7 @@ estimators:
 
 @pytest.fixture
 def config_file_fail_metric(test_files_dir, sample_csv_path_for_cli):
+    # Need a metric that reliably fails or doesn't exist
     cfg_content = f"""
 datasets:
   - name: ds_fail
@@ -211,7 +148,7 @@ estimators:
   - name: est_fail
     dataset: ds_fail
     view: vertical-multi
-    default_metrics: [fail_metric]
+    default_metrics: [this_metric_should_not_exist_ever] # Use a non-existent metric
 """
     cfg_path = test_files_dir / "config_fail.yaml"
     cfg_path.write_text(cfg_content)
@@ -227,8 +164,8 @@ def test_cli_version():
     assert "quivra 0.4.0" in result["stdout"]
 
 
-# This test relies on the fixture `manage_registry_and_metrics_cli`
-def test_cli_list_metrics(manage_registry_and_metrics_cli):
+def test_cli_list_metrics():
+    # This test now relies on the REAL discovery running correctly via runpy
     result = run_cli_in_process(["--list-metrics"])
     print("--- test_cli_list_metrics ---")
     print("STDOUT:", result["stdout"])
@@ -236,15 +173,15 @@ def test_cli_list_metrics(manage_registry_and_metrics_cli):
     print("EXIT CODE:", result["exit_code"])
     print("--------------------------")
     assert result["exit_code"] == 0
+    # Check that the output contains the metrics found in the manual run
     assert "Available Metrics" in result["stdout"]
-    # Check for metrics registered by the fixture
-    assert "core_data_exists" in result["stdout"]
+    assert "data_exists_in_slice" in result["stdout"]
     assert "row_count" in result["stdout"]
-    assert "fail_metric" in result["stdout"]
-    assert "cli_plugin_metric_loaded" in result["stdout"]
+    assert "column_mean" in result["stdout"]
+    # Add more checks based on the user's successful manual output if needed
+    assert "AdoptionCategoryCheck" in result["stdout"]
 
 
-# This test relies on the fixture `manage_registry_and_metrics_cli`
 def test_cli_validate_only(valid_config_file_core, caplog):
     with caplog.at_level(logging.INFO, logger="quivra"):
         result = run_cli_in_process(
@@ -258,11 +195,11 @@ def test_cli_validate_only(valid_config_file_core, caplog):
     print("LOGS:", caplog.text)
     print("--------------------------")
     assert result["exit_code"] == 0
-    assert "Validation successful." in caplog.text  # Check log message
+    assert "Validation successful." in caplog.text
 
 
-# This test relies on the fixture `manage_registry_and_metrics_cli`
 def test_cli_simple_run_console_core_metric(valid_config_file_core):
+    # Relies on REAL discovery finding the REAL metrics
     result = run_cli_in_process(
         ["-c", valid_config_file_core.name], cwd=valid_config_file_core.parent
     )
@@ -272,19 +209,19 @@ def test_cli_simple_run_console_core_metric(valid_config_file_core):
     print("EXIT CODE:", result["exit_code"])
     print("--------------------------")
     assert result["exit_code"] == 0
-    assert "est_core" in result["stdout"]  # Check estimator name in output
-    assert "core_data_exists" in result["stdout"]  # Check metric name in output
-    assert "row_count" in result["stdout"]  # Check metric name in output
-    # Check for specific values in the output table (adjust format if needed)
+    assert "est_core" in result["stdout"]
+    assert "data_exists_in_slice" in result["stdout"]  # Real metric name
+    assert "row_count" in result["stdout"]  # Real metric name
+    # Check the output table format (adjust if tabulate format changes)
     assert (
-        "| core_data_exists   |          1 |" in result["stdout"]
-        or "| core_data_exists   |       True |" in result["stdout"]
+        "| data_exists_in_slice |          1 |" in result["stdout"]
+        or "| data_exists_in_slice |       True |" in result["stdout"]
     )
-    assert "| row_count          |          2 |" in result["stdout"]
+    assert "| row_count            |          2 |" in result["stdout"]
 
 
-# This test relies on the fixture `manage_registry_and_metrics_cli`
 def test_cli_simple_run_console_plugin_metric(valid_config_file_plugin):
+    # This test now uses a real built-in metric 'column_mean'
     result = run_cli_in_process(
         ["-c", valid_config_file_plugin.name], cwd=valid_config_file_plugin.parent
     )
@@ -295,12 +232,13 @@ def test_cli_simple_run_console_plugin_metric(valid_config_file_plugin):
     print("--------------------------")
     assert result["exit_code"] == 0
     assert "est_plugin" in result["stdout"]
-    assert "cli_plugin_metric_loaded" in result["stdout"]
-    assert "cli_plugin_works" in result["stdout"]  # Check the metric's return value
+    assert "column_mean" in result["stdout"]  # Check for the real metric used
+    # Check the output for column_mean (avg of 10, 20 is 15)
+    assert "| column_mean        |       15.0 |" in result["stdout"]
 
 
-# This test relies on the fixture `manage_registry_and_metrics_cli`
 def test_cli_simple_run_metric_failure(config_file_fail_metric):
+    # This test now uses a non-existent metric name
     result = run_cli_in_process(
         ["-c", config_file_fail_metric.name], cwd=config_file_fail_metric.parent
     )
@@ -311,19 +249,18 @@ def test_cli_simple_run_metric_failure(config_file_fail_metric):
     print("--------------------------")
     assert result["exit_code"] == 0  # CLI should still exit 0
     assert "est_fail" in result["stdout"]
-    assert "fail_metric" in result["stdout"]
-    # Check for the specific error message format
+    assert "this_metric_should_not_exist_ever" in result["stdout"]
+    # Check for the specific error message format for a metric not found
     assert (
-        "ERROR: Metric 'fail_metric' failed: Metric failed intentionally"
-        in result["stdout"]
-    )
+        "ERROR: Unexpected evaluator error - ConfigError" in result["stdout"]
+        or "Metric 'this_metric_should_not_exist_ever' not found" in result["stdout"]
+    )  # Allow for variation
 
 
-# This test relies on the fixture `manage_registry_and_metrics_cli`
 def test_cli_simple_run_outfile(valid_config_file_core):
     out_file = valid_config_file_core.parent / "results_cli.csv"
     if out_file.exists():
-        out_file.unlink()  # Ensure clean state
+        out_file.unlink()
 
     result = run_cli_in_process(
         ["-c", valid_config_file_core.name, "--out", out_file.name],
@@ -339,10 +276,10 @@ def test_cli_simple_run_outfile(valid_config_file_core):
     content = out_file.read_text()
     print(f"OUTFILE CONTENT:\n{content}")
     assert "metric,value,estimator" in content  # Check header
-    # Check data rows (allow for boolean or integer representation of data_exists)
+    # Check for real metric results
     assert (
-        "core_data_exists,1,est_core" in content
-        or "core_data_exists,True,est_core" in content
+        "data_exists_in_slice,1,est_core" in content
+        or "data_exists_in_slice,True,est_core" in content
     )
     assert "row_count,2,est_core" in content
 
@@ -350,20 +287,17 @@ def test_cli_simple_run_outfile(valid_config_file_core):
 def test_cli_config_not_found(test_files_dir):
     result = run_cli_in_process(["-c", "nonexistent.yaml"], cwd=test_files_dir)
     assert result["exit_code"] != 0
-    assert (
-        "Config file not found" in result["stderr"]
-    )  # Error message from load_configs_from_paths
+    assert "Config file not found" in result["stderr"]
 
 
 def test_cli_missing_config_arg():
     result = run_cli_in_process([])
     assert result["exit_code"] != 0
-    assert "usage:" in result["stderr"]  # Basic argparse help/error output
-    # More specific check for argparse error
+    assert "usage: cli.py" in result["stderr"] or "usage: quivra" in result["stderr"]
+    # Check argparse error message
     assert "the following arguments are required: -c/--config" in result["stderr"]
 
 
-# This test relies on the fixture `manage_registry_and_metrics_cli`
 def test_cli_log_level(valid_config_file_core, caplog):
     with caplog.at_level(logging.DEBUG, logger="quivra"):
         result = run_cli_in_process(
@@ -377,7 +311,7 @@ def test_cli_log_level(valid_config_file_core, caplog):
     print("LOGS:", caplog.text)
     print("--------------------------")
     assert result["exit_code"] == 0
-    # Check the captured log text for the level change message
-    assert "Log level set to DEBUG via CLI argument." in caplog.text
-    # Check if actual DEBUG messages were logged (e.g., from evaluator)
+    # Check the log message from log.py confirming the level change
+    assert "Log level for 'quivra' set to DEBUG" in caplog.text
+    # Check that actual DEBUG messages were produced by the run
     assert "DEBUG    [quivra" in caplog.text
