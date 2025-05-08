@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=80.3.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "quivra"
-version = "0.3.0"
+version = "0.4.0"
 description = "Quivra: Configurable Data Quality & Analysis Pipeline using Polars."
 readme = "README.md"
 authors = [
@@ -12,15 +12,13 @@ authors = [
 ]
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-requires-python = ">=3.8"
+requires-python = ">=3.10"
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.8",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -58,9 +56,9 @@ dev = [
     "pytest>=8.3.5",
     "pytest-mock",
     "pytest-cov",
-    "ruff", # Linter/Formatter
-    "mypy", # Type Checker
-    "quivra[all]", # Install all extras for development testing
+    "ruff",
+    "mypy",
+    "quivra[all]",
 ]
 
 [project.urls]
@@ -68,16 +66,14 @@ Homepage = "https://github.com/yzm1/quivra"
 Repository = "https://github.com/yzm1/quivra"
 
 [project.scripts]
-# Defines the 'quivra' command line script
 quivra = "quivra.cli:main"
 
 # --- Tool Configurations ---
 
 [tool.setuptools.packages.find]
-where = ["./src"]  # Look for packages in the root directory
-# ----------------------------
-include = ["quivra*", "metrics*"] # Include packages found within 'where'
-exclude = ["tests*"] # Exclude tests directory
+where = ["./src"]
+include = ["quivra*", "metrics*"]
+exclude = ["tests*"]
 
 [tool.ruff]
 line-length = 88
@@ -98,7 +94,7 @@ quote-style = "double"
 # line-length = 88
 
 [tool.mypy]
-python_version = "3.8"
+python_version = "3.10"
 warn_return_any = true
 warn_unused_configs = true
 ignore_missing_imports = true # Be pragmatic, especially with optional deps

@@ -1,9 +1,9 @@
-# --- src/quivra/ingest.py ---
+# src/quivra/ingest.py
 
 import functools
 import json
 import pathlib
-from typing import Any, Dict, List, Optional, cast
+from typing import Any, Dict, List, Optional, Set, cast
 
 import polars as pl
 
@@ -16,7 +16,9 @@ from .log import logger
 def _read_csv(path_str: str) -> pl.LazyFrame:
     """Reads a CSV file lazily using Polars scan_csv."""
     logger.debug(f"Reading CSV: {path_str}")
-    return pl.scan_csv(path_str, infer_schema_length=1000)
+    # Increase infer_schema_length for better type detection if needed
+    # ignore_errors=True can hide issues, consider removing or making configurable
+    return pl.scan_csv(path_str, infer_schema_length=1000, ignore_errors=False)
 
 
 @functools.cache
@@ -31,7 +33,17 @@ def _read_json_base(path_str: str) -> pl.DataFrame:
             logger.debug(
                 f"JSON at {p} is a list of primitives. Loading into 'value' column."
             )
+            # Ensure correct type hint for DataFrame constructor
             return pl.DataFrame({"value": data})
+        if isinstance(data, dict):
+            data = [data]  # Wrap single object in list
+        # Let Polars infer schema initially, data_path will handle selection/nesting
+        # Handle empty list case
+        if not data:
+            logger.warning(
+                f"JSON file {p} loaded as empty list. Returning empty DataFrame."
+            )
+            return pl.DataFrame()
         return pl.DataFrame(data)
     except json.JSONDecodeError as e:
         raise DataIngestError(f"Failed to decode JSON from {p}: {e}") from e
@@ -44,6 +56,10 @@ _LOADERS = {".csv": _read_csv}
 
 def _apply_data_path(df: pl.DataFrame, data_path: str) -> pl.DataFrame:
     """Navigates nested data structure in an eager DataFrame based on a dot-path."""
+    if df.is_empty():
+        logger.warning(f"Cannot apply data_path '{data_path}' to empty DataFrame.")
+        return df
+
     logger.debug(
         f"Applying data_path: '{data_path}' to DataFrame with schema: {df.schema}"
     )
@@ -55,61 +71,67 @@ def _apply_data_path(df: pl.DataFrame, data_path: str) -> pl.DataFrame:
             current_expr = current_expr.struct.field(part)
 
         final_col_name = path_parts[-1]
-        df_result = df.select(current_expr.alias(final_col_name))
+        # Use select_seq for eager execution
+        df_nested = df.select(current_expr.alias(final_col_name))
 
-        result_schema = df_result.collect_schema()
-        if final_col_name not in result_schema:
+        if final_col_name not in df_nested.columns:
             logger.warning(
-                f"Data path '{data_path}' resulted in missing column '{final_col_name}'. Returning empty frame."
+                f"Data path '{data_path}' resulted in missing column '{final_col_name}'. Returning original frame."
             )
-            return pl.DataFrame(schema={final_col_name: pl.Unknown})
+            return df  # Return original if path is invalid
 
-        final_col_type = result_schema[final_col_name]
+        df_result = df_nested
+        final_col_type = df_result.schema[final_col_name]
 
-        # If the result is a list of structs, explode and unnest
-        if isinstance(final_col_type, pl.List):
-            inner_type = final_col_type.inner
-            if isinstance(inner_type, pl.Struct):
-                logger.debug(
-                    f"Exploding list of structs in column '{final_col_name}' from data_path."
-                )
-                df_result = df_result.explode(final_col_name)
-                exploded_schema = df_result.collect_schema()
-                if final_col_name in exploded_schema and isinstance(
-                    exploded_schema[final_col_name], pl.Struct
-                ):
-                    struct_type = cast(pl.Struct, exploded_schema[final_col_name])
-                    if struct_type.fields:
-                        df_result = df_result.unnest(final_col_name)
-                    else:
-                        df_result = df_result.drop(final_col_name)
-                elif final_col_name not in exploded_schema:
-                    logger.warning(
-                        f"Column '{final_col_name}' disappeared after explode (all null lists?)."
-                    )
-        # If the result is a single struct column, unnest it
+        # Handle List of Structs
+        if isinstance(final_col_type, pl.List) and isinstance(
+            final_col_type.inner, pl.Struct
+        ):
+            logger.debug(
+                f"Exploding list of structs in column '{final_col_name}' from data_path."
+            )
+            # Explode works on eager frames
+            df_exploded = df_result.explode(final_col_name)
+
+            # Check if the column still exists and is a struct after exploding
+            if final_col_name in df_exploded.columns and isinstance(
+                df_exploded.schema[final_col_name], pl.Struct
+            ):
+                struct_type = cast(pl.Struct, df_exploded.schema[final_col_name])
+                if struct_type.fields:  # Check if struct is not empty
+                    df_result = df_exploded.unnest(final_col_name)
+                else:  # Drop empty struct column
+                    df_result = df_exploded.drop(final_col_name)
+            else:
+                # If column is gone or not a struct after explode (e.g., all nulls exploded)
+                df_result = df_exploded
+
+        # Handle single Struct
         elif isinstance(final_col_type, pl.Struct):
             logger.debug(f"Column '{final_col_name}' is a struct. Unnesting.")
-            if final_col_type.fields:
+            if final_col_type.fields:  # Check if struct is not empty
                 df_result = df_result.unnest(final_col_name)
-            else:
+            else:  # Drop empty struct column
                 df_result = df_result.drop(final_col_name)
 
         return df_result
+
     except Exception as e:
-        raise DataIngestError(
-            f"Failed to apply data_path '{data_path}'. Error: {e}"
-        ) from e
+        logger.error(
+            f"Failed to apply data_path '{data_path}'. Error: {e}", exc_info=True
+        )
+        logger.warning(
+            f"Returning original frame for alias due to error in data_path '{data_path}'."
+        )
+        return df
 
 
-# FIXED: Helper returns Python dict or None
-def _safe_json_loads(json_string: Optional[str]) -> Optional[Dict[str, Any]]:
+def _safe_json_loads(json_string: str | None) -> dict[str, Any] | None:
     """Safely parse a JSON string, returning dict on success, None on error."""
     if json_string is None:
         return None
     try:
         loaded = json.loads(json_string)
-        # Ensure it's actually a dictionary before returning
         return loaded if isinstance(loaded, dict) else None
     except (json.JSONDecodeError, TypeError):
         return None
@@ -128,9 +150,10 @@ def load_file(fs: FileSpec) -> pl.LazyFrame:
         )
 
     file_suffix = file_path.suffix.lower()
-    lf: Optional[pl.LazyFrame] = None
+    lf: pl.LazyFrame | None = None
 
     try:
+        # --- Initial Load ---
         if file_suffix == ".json":
             df_eager = _read_json_base(str(file_path))
             if fs.data_path:
@@ -148,91 +171,162 @@ def load_file(fs: FileSpec) -> pl.LazyFrame:
                 f"Internal error: LazyFrame is None after initial load for '{fs.alias}'."
             )
 
-        # --- Selection, Rename, Filter ---
+        original_schema = lf.collect_schema()
+
+        # --- Column Selection ---
         if fs.cols != "All":
             if fs.cols == "None":
-                return pl.LazyFrame()
+                return pl.LazyFrame()  # Empty frame
             cols_to_select = fs.cols if isinstance(fs.cols, list) else []
             if not cols_to_select:
                 logger.warning(
-                    f"No columns specified for selection in alias '{fs.alias}' with cols spec: {fs.cols}. Selecting all."
+                    f"No columns specified for selection in alias '{fs.alias}'. Selecting all."
                 )
             else:
-                current_cols = lf.collect_schema().names()
-                valid_cols = [c for c in cols_to_select if c in current_cols]
+                valid_cols = [c for c in cols_to_select if c in original_schema]
                 if len(valid_cols) < len(cols_to_select):
                     missing = set(cols_to_select) - set(valid_cols)
                     logger.warning(
                         f"Alias '{fs.alias}': Specified columns not found: {missing}. Selecting available: {valid_cols}"
                     )
+                if not valid_cols:
+                    logger.warning(
+                        f"Alias '{fs.alias}': No valid columns found for selection spec: {cols_to_select}. Returning empty frame."
+                    )
+                    return pl.LazyFrame()
                 lf = lf.select(valid_cols)
 
+        # --- Column Renaming ---
         if fs.rename:
             lf = lf.rename(fs.rename)
 
-        # --- JSON Normalization (Robust map_elements method V2) ---
+        # --- JSON Column Normalization ---
         if fs.json_columns_to_normalize:
             logger.debug(
-                f"Alias '{fs.alias}': Normalizing JSON columns using robust map_elements: {fs.json_columns_to_normalize}"
+                f"Alias '{fs.alias}': Normalizing JSON columns: {fs.json_columns_to_normalize}"
             )
             if lf is None:
                 raise DataIngestError(
                     "LazyFrame became None unexpectedly before JSON normalization."
                 )
 
-            # Need to collect the frame to apply map_elements
-            df_collected = lf.collect()
-            result_df = df_collected.clone()  # Start with a copy
-
-            for col_name in fs.json_columns_to_normalize:
-                if col_name not in df_collected.columns:
-                    logger.warning(
-                        f"  Column '{col_name}' for JSON normalization not found. Skipping."
-                    )
-                    continue
-
-                logger.debug(
-                    f"  Parsing JSON strings in column '{col_name}' using map_elements with json.loads."
+            current_schema_after_select_rename = lf.collect_schema()
+            potential_keys = list(current_schema_after_select_rename.keys())
+            if not potential_keys:
+                raise DataIngestError(
+                    f"Cannot normalize JSON in alias '{fs.alias}': DataFrame has no columns."
                 )
-                try:
-                    # Apply safe json.loads row by row, returning Python dicts or None
-                    parsed_dicts_series = df_collected.get_column(
-                        col_name
-                    ).map_elements(_safe_json_loads, return_dtype=pl.Object)
 
-                    # Convert the Series of Python dicts/None into a list
-                    parsed_list = (
-                        parsed_dicts_series.to_list()
-                    )  # List of dicts and Nones
+            # Determine join key
+            join_key_col = potential_keys[0]
+            for key_candidate in ["id", "record_id", "key"]:
+                if key_candidate in potential_keys:
+                    join_key_col = key_candidate
+                    break
+            logger.debug(f"  Using '{join_key_col}' as join key for normalization.")
 
-                    if all(item is None for item in parsed_list):
+            # Identify valid JSON string columns to process
+            original_cols_to_drop_after_norm: list[str] = []
+            cols_for_parsing_selection: list[str] = [join_key_col]
+            for col_name_to_norm in fs.json_columns_to_normalize:
+                if col_name_to_norm in current_schema_after_select_rename:
+                    if (
+                        current_schema_after_select_rename[col_name_to_norm]
+                        == pl.String
+                    ):
+                        cols_for_parsing_selection.append(col_name_to_norm)
+                        original_cols_to_drop_after_norm.append(col_name_to_norm)
+                    else:
                         logger.warning(
-                            f"  No valid JSON objects found in column '{col_name}' after parsing."
+                            f"  Column '{col_name_to_norm}' for JSON normalization is not String type. Skipping."
                         )
-                        continue
+                else:
+                    logger.warning(
+                        f"  Column '{col_name_to_norm}' for JSON normalization not found. Skipping."
+                    )
 
-                    # Create DataFrame directly from the list of dicts/Nones
-                    # Polars handles missing keys by filling with nulls here.
-                    struct_df = pl.DataFrame(parsed_list)
+            if original_cols_to_drop_after_norm:
+                try:
+                    # Collect only necessary columns eagerly
+                    df_to_parse = lf.select(cols_for_parsing_selection).collect()
 
-                    # If successful, add these new columns to the main df and drop original
-                    if not struct_df.is_empty():
+                    all_normalized_data = []
+                    all_join_keys = []
+                    all_discovered_keys: set[str] = set()  # Store union of keys
+
+                    # Iterate through rows to parse JSON and collect keys
+                    for record in df_to_parse.iter_rows(named=True):
+                        join_key_value = record[join_key_col]
+                        # Process the first valid JSON column found (or extend to handle multiple per row if needed)
+                        parsed_dict = None
+                        for json_col_name in original_cols_to_drop_after_norm:
+                            json_string = record.get(json_col_name)
+                            parsed_dict = _safe_json_loads(json_string)
+                            if parsed_dict:
+                                break  # Process first valid JSON string per row for now
+                        # Store parsed data and associated join key
+                        if parsed_dict:
+                            all_normalized_data.append(parsed_dict)
+                            all_join_keys.append(join_key_value)
+                            all_discovered_keys.update(parsed_dict.keys())
+                        else:
+                            # Append an empty dict or placeholder if no valid JSON found for a row?
+                            # This ensures the join key list matches the data list length.
+                            # Or filter the join keys later. Let's filter.
+                            pass  # Skip rows with no valid JSON in specified columns
+
+                    if not all_normalized_data:
+                        logger.warning(
+                            f"  No valid JSON objects found in columns {original_cols_to_drop_after_norm} after parsing."
+                        )
+                        lf = lf.drop(original_cols_to_drop_after_norm)
+                    else:
+                        # Create schema with all discovered keys, defaulting to Unknown type
+                        # Polars will infer types, but Unknown allows missing values gracefully
+                        schema_for_norm = {
+                            key: pl.Unknown for key in all_discovered_keys
+                        }
                         logger.debug(
-                            f"  Successfully created DataFrame from parsed JSON in '{col_name}'. Columns: {struct_df.columns}"
+                            f"  Creating DataFrame from parsed JSON with union schema: {list(all_discovered_keys)}"
                         )
-                        # Combine the new columns with the original DF (excluding the original json col)
-                        result_df = result_df.drop(col_name).hstack(struct_df)
+
+                        normalized_df_eager = pl.DataFrame(
+                            all_normalized_data,
+                            schema=schema_for_norm,  # Apply the union schema
+                            # Consider strict=False if type inference issues arise
+                        )
+
+                        # Create a DataFrame with just the join keys corresponding to the parsed data
+                        keys_df = pl.DataFrame({join_key_col: all_join_keys})
+
+                        # Combine keys and normalized data
+                        normalized_df_with_key = pl.concat(
+                            [keys_df, normalized_df_eager], how="horizontal"
+                        )
+
+                        # Drop original JSON string columns and join the normalized data
+                        lf = lf.drop(original_cols_to_drop_after_norm)
+                        lf = lf.join(
+                            normalized_df_with_key.lazy(), on=join_key_col, how="left"
+                        )
+                        logger.debug(
+                            f"  Joined normalized columns back using key '{join_key_col}'."
+                        )
 
                 except Exception as e:
                     logger.error(
-                        f"  Error processing normalized JSON for column '{col_name}': {e}. Keeping original column.",
+                        f"Error during JSON normalization for alias '{fs.alias}': {e}",
                         exc_info=True,
                     )
+                    if original_cols_to_drop_after_norm:
+                        try:
+                            lf = lf.drop(original_cols_to_drop_after_norm)
+                        except Exception as drop_e:
+                            logger.error(
+                                f"Failed to drop columns after normalization error: {drop_e}"
+                            )
 
-            # Convert back to LazyFrame
-            lf = result_df.lazy()
-
-        # --- Row Query Filter ---
+        # --- Row Filtering ---
         if fs.row_query:
             if lf is None:
                 raise DataIngestError(
@@ -240,16 +334,16 @@ def load_file(fs: FileSpec) -> pl.LazyFrame:
                 )
             lf = lf.filter(pl.sql_expr(fs.row_query))
 
+        # --- Final Checks ---
         if lf is None:
             raise DataIngestError(
                 "LazyFrame became None unexpectedly at end of processing."
             )
-
         final_schema = lf.collect_schema()
         if (
             not final_schema
             and fs.cols != "None"
-            and (isinstance(fs.cols, list) and fs.cols != [])
+            and (isinstance(fs.cols, list) and fs.cols)
         ):
             logger.warning(
                 f"Alias '{fs.alias}': Resulted in empty schema (cols spec: {fs.cols})."

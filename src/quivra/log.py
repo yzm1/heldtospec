@@ -3,46 +3,91 @@ import logging
 import sys
 from pathlib import Path
 
-_log_level_str = "INFO"  # Default
-env_path = Path(".env")  # Assumes .env is in project root where script is run
-if env_path.exists():
-    try:
-        content = env_path.read_text().strip()
-        # Handles "LOG_LEVEL=DEBUG" or just "DEBUG"
-        if "=" in content:
-            key, value = content.split("=", 1)
-            if key.strip().upper() == "LOG_LEVEL":
-                _log_level_str = value.strip().upper()
-        elif content:
-            _log_level_str = content.upper()
-    except Exception:
-        # If .env is unreadable/misformatted, this will be caught, and default _log_level_str remains.
-        # Cannot log here as logger is not yet configured.
-        print(
-            f"[PRE-LOG WARNING] Failed to parse .env file at {env_path}",
-            file=sys.stderr,
-        )
-        pass  # Default to INFO
+# --- Configuration ---
+DEFAULT_LOG_LEVEL = "INFO"
+ENV_FILE_NAME = ".env"
+LOGGER_NAME = "quivra"
 
-numeric_level = getattr(logging, _log_level_str, None)
-if not isinstance(numeric_level, int):  # Fallback if level string is invalid
+
+# --- Helper Function ---
+def get_log_level_from_env(env_path: Path) -> str:
+    """Reads log level from .env file, returning default if not found/invalid."""
+    level_str = DEFAULT_LOG_LEVEL
+    if env_path.exists() and env_path.is_file():
+        try:
+            content = env_path.read_text(encoding="utf-8").strip()
+            if "=" in content:
+                key, value = content.split("=", 1)
+                if key.strip().upper() == "LOG_LEVEL":
+                    level_str = value.strip().upper()
+            elif content:
+                level_str = content.upper()
+        except Exception as e:
+            print(
+                f"[PRE-LOG WARNING] Failed to parse .env file at {env_path}: {e}",
+                file=sys.stderr,
+            )
+            level_str = DEFAULT_LOG_LEVEL
+    return level_str
+
+
+# --- Initialization ---
+_log_level_str = get_log_level_from_env(Path(ENV_FILE_NAME))
+_numeric_level = getattr(logging, _log_level_str, None)
+
+if not isinstance(_numeric_level, int):
     print(
-        f"[PRE-LOG WARNING] Invalid log level '{_log_level_str}' from .env, defaulting to INFO.",
+        f"[PRE-LOG WARNING] Invalid log level '{_log_level_str}' found, defaulting to {DEFAULT_LOG_LEVEL}.",
         file=sys.stderr,
     )
-    numeric_level = logging.INFO
-    _log_level_str = "INFO"
+    _numeric_level = getattr(logging, DEFAULT_LOG_LEVEL)
+    _log_level_str = DEFAULT_LOG_LEVEL
 
-logging.basicConfig(
-    level=numeric_level,
-    format="%(asctime)s %(levelname)-8s [%(name)s:%(lineno)d] %(message)s",
-    datefmt="%Y-%m-%d %H:%M:%S",
-    handlers=[logging.StreamHandler(sys.stdout)],  # Log to stdout
-)
+# Get the specific logger for the application *before* basicConfig
+# This allows tests to potentially capture logs even if basicConfig runs multiple times
+logger = logging.getLogger(LOGGER_NAME)
 
-# Main logger for the application
-logger = logging.getLogger("quivra")
-# Initial log message now that logger is configured
+# Configure root logger only if our specific logger has no handlers yet
+# This tries to prevent interference from multiple basicConfig calls in tests
+if not logger.hasHandlers():
+    logging.basicConfig(
+        level=_numeric_level,
+        format="%(levelname)-8s [%(name)s] %(message)s",
+        handlers=[logging.StreamHandler(sys.stderr)],
+        # force=True # Avoid force=True as it can interfere with pytest caplog
+    )
+    # Ensure our specific logger gets the level set by basicConfig
+    logger.setLevel(_numeric_level)
+    # Ensure it has a handler if basicConfig didn't add one (defensive)
+    if not logger.handlers:
+        handler = logging.StreamHandler(sys.stderr)
+        formatter = logging.Formatter("%(levelname)-8s [%(name)s] %(message)s")
+        handler.setFormatter(formatter)
+        logger.addHandler(handler)
+        logger.propagate = False  # Prevent double logging if root also got configured
+else:
+    # If handlers already exist (e.g., from pytest), just set the level
+    logger.setLevel(_numeric_level)
+    for handler in logger.handlers:
+        handler.setLevel(_numeric_level)
+
+
+# Initial log message
 logger.info(
-    f"Quivra logger initialized. Effective log level: {_log_level_str} (numeric: {numeric_level})"
+    f"Quivra logger '{LOGGER_NAME}' initialized. Effective log level: {_log_level_str} (numeric: {_numeric_level})"
 )
+
+
+# Function to allow changing level dynamically (e.g., from CLI args)
+def set_log_level(level_name: str):
+    """Sets the logging level for the Quivra logger."""
+    new_level_val = getattr(logging, level_name.upper(), None)
+    if isinstance(new_level_val, int):
+        logger.setLevel(new_level_val)
+        # Also update handlers associated *only* with this logger
+        for handler in logger.handlers:
+            handler.setLevel(new_level_val)
+        # Use logger.info which respects the new level
+        logger.info(f"Log level for '{LOGGER_NAME}' set to {level_name.upper()}")
+    else:
+        logger.warning(f"Attempted to set invalid log level: {level_name}")

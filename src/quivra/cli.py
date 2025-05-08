@@ -1,34 +1,33 @@
-# --- src/quivra/cli.py ---
+# src/quivra/cli.py
 
 import argparse
-import importlib
-import pkgutil
 import sys
 from pathlib import Path
-from typing import (
-    Any,  # Python typing
-    Dict,  # Python typing
-)
-from typing import List as TypingList  # Python typing
+from typing import Any, Dict, Optional
+from typing import List as TypingList
 
 import polars as pl
 import yaml
+from pydantic import ValidationError as PydanticValidationError
 from tabulate import tabulate
 
-# Initialize logging early - must be first quivra import if others use logger
-from . import log
-
-logger = log.logger
-
-# Import other quivra modules after logging is set up
-from pydantic import ValidationError as PydanticValidationError
-
-from . import evaluator, registry, views
+# Import from other Quivra modules
+from . import (
+    evaluator,
+    registry,
+    views,
+)
 from .config import RootConfig
 from .dag import build_dataset
 from .errors import BuilderError, ConfigError, QuivraError
 
-# Guard the builder import - check availability later
+# Initialize logging early - Use the configured logger from log.py
+from .log import logger, set_log_level
+
+# Import the new metric loader
+from .metric_loader import discover_and_load_all_metrics
+
+# Guard the builder import
 try:
     from .builder.interactive import run_interactive_builder
 
@@ -40,92 +39,7 @@ except ImportError:
     BUILDER_AVAILABLE = False
 
 
-def _load_builtin_metrics():
-    """Dynamically loads modules from the 'metrics' package and registers metrics."""
-    logger.debug("Attempting to load built-in metrics from 'metrics' package...")
-    try:
-        # This assumes 'metrics' is a package relative to 'quivra' or in PYTHONPATH
-        # Adjust if using a different structure (e.g., top-level metrics)
-        import metrics as metrics_pkg_root  # Needs metrics package at same level as quivra package
-
-        if not hasattr(metrics_pkg_root, "__path__"):
-            logger.warning(
-                f"'metrics' module ({metrics_pkg_root}) is not a package. Cannot auto-load metrics."
-            )
-            return
-
-        prefix = metrics_pkg_root.__name__ + "."
-        logger.debug(
-            f"Walking package: {metrics_pkg_root.__name__} from {metrics_pkg_root.__path__}"
-        )
-
-        modules_loaded = 0
-        # Use '_' for unused 'importer' variable
-        for _, modname, ispkg in pkgutil.walk_packages(
-            path=metrics_pkg_root.__path__,
-            prefix=prefix,
-            onerror=lambda name: logger.warning(
-                f"Error accessing metrics module {name}"
-            ),
-        ):
-            if ispkg:
-                # Optionally recursively load subpackages if needed, or just skip
-                logger.debug(f"Skipping subpackage import: {modname}")
-                continue
-            try:
-                logger.debug(f"Attempting import: {modname}")
-                importlib.import_module(modname)
-                modules_loaded += 1
-                # logger.debug(f"Successfully imported: {modname}") # Reduce noise
-            except ImportError as ie:
-                # Check for optional dependencies
-                missing_pkg = None
-                opts = {
-                    "openai": "llm",
-                    "anthropic": "llm",
-                    "transformers": "ml",
-                    "torch": "ml",
-                    "sklearn": "ml",
-                    "requests": "network",
-                }
-                for pkg_name, extra in opts.items():
-                    # Check common import error messages
-                    if f"No module named '{pkg_name}'" in str(
-                        ie
-                    ) or f"cannot import name '{pkg_name}'" in str(ie):
-                        missing_pkg = pkg_name
-                        logger.warning(
-                            f"Skipping import of '{modname}': Optional dependency '{missing_pkg}' missing. Use: pip install quivra[{extra}]"
-                        )
-                        break
-                if not missing_pkg:  # Other import error
-                    logger.error(
-                        f"Import error in '{modname}': {ie}", exc_info=False
-                    )  # Log less verbosely
-            except Exception as e:
-                logger.error(
-                    f"Failed to import/register metrics from '{modname}': {e}",
-                    exc_info=True,
-                )
-
-        if modules_loaded == 0:
-            logger.info("No metric modules found or loaded in 'metrics' package.")
-
-    except ModuleNotFoundError:
-        logger.warning(
-            "Top-level 'metrics' package not found. No built-in metrics loaded. Ensure 'metrics/__init__.py' exists and is in PYTHONPATH."
-        )
-    except Exception as e:
-        logger.error(f"Unexpected error during metrics loading: {e}", exc_info=True)
-
-    final_metrics = registry.get_all_metrics()
-    if not final_metrics:
-        logger.warning("No metrics registered after loading attempts.")
-    else:
-        logger.info(f"Registered metrics: {list(final_metrics.keys())}")
-
-
-def load_configs_from_paths(paths: TypingList[Path]) -> RootConfig:
+def load_configs_from_paths(paths: list[Path]) -> RootConfig:
     """Loads and merges configurations from multiple YAML file paths."""
     if not paths:
         raise ConfigError("No configuration file paths provided.")
@@ -136,20 +50,18 @@ def load_configs_from_paths(paths: TypingList[Path]) -> RootConfig:
             raise ConfigError(f"Config file not found or not a file: {p}")
         try:
             yaml_content = p.read_text(encoding="utf-8")
-            if not yaml_content.strip():  # Handle completely empty file
+            if not yaml_content.strip():
                 logger.warning(
                     f"Config file {p} is empty. Treating as empty configuration."
                 )
                 loaded_cfgs.append(RootConfig())
                 continue
             data = yaml.safe_load(yaml_content)
-            # Handle case where YAML loads as None (e.g., file just contains '---')
             loaded_cfgs.append(
                 RootConfig() if data is None else RootConfig.model_validate(data)
             )
         except (yaml.YAMLError, PydanticValidationError, Exception) as e:
             err_type = type(e).__name__
-            # Improve error message for Pydantic errors
             error_detail = (
                 f"\n{e}" if isinstance(e, PydanticValidationError) else str(e)
             )
@@ -157,19 +69,19 @@ def load_configs_from_paths(paths: TypingList[Path]) -> RootConfig:
                 f"Error loading/validating {p} ({err_type}): {error_detail}"
             ) from e
 
-    # Merge configs if multiple were loaded
+    if not loaded_cfgs:
+        return RootConfig()
     return RootConfig.merge(*loaded_cfgs) if len(loaded_cfgs) > 1 else loaded_cfgs[0]
 
 
 def run_pipeline(cfg: RootConfig, validate_only: bool = False) -> pl.DataFrame:
     """Builds datasets and runs estimators defined in the config."""
-    datasets_cache: Dict[str, pl.LazyFrame] = {}
+    datasets_cache: dict[str, pl.LazyFrame] = {}
     logger.info("Building datasets...")
     if not cfg.datasets:
         logger.warning("No datasets defined in configuration.")
 
-    # Build all datasets first
-    for ds_conf in cfg.datasets:
+    for ds_conf in cfg.datasets or []:
         try:
             datasets_cache[ds_conf.name] = build_dataset(ds_conf)
         except QuivraError as e:
@@ -184,7 +96,7 @@ def run_pipeline(cfg: RootConfig, validate_only: bool = False) -> pl.DataFrame:
 
     if validate_only:
         failed_datasets = [
-            ds.name for ds in cfg.datasets if ds.name not in datasets_cache
+            ds.name for ds in (cfg.datasets or []) if ds.name not in datasets_cache
         ]
         if failed_datasets:
             error_msg = f"Validation failed: Could not build datasets: {', '.join(failed_datasets)}"
@@ -195,17 +107,16 @@ def run_pipeline(cfg: RootConfig, validate_only: bool = False) -> pl.DataFrame:
         )
         return pl.DataFrame()
 
-    all_results: TypingList[Dict[str, Any]] = []
+    all_results: list[dict[str, Any]] = []
     logger.info("Running estimators...")
     if not cfg.estimators:
         logger.warning("No estimators defined in configuration.")
 
-    # Run each estimator
-    for idx, est_config in enumerate(cfg.estimators):
+    for idx, est_config in enumerate(cfg.estimators or []):
         estimator_name = est_config.name
         dataset_name = est_config.dataset
         logger.info(
-            f"Starting estimator {idx + 1}/{len(cfg.estimators)}: '{estimator_name}' on dataset '{dataset_name}'"
+            f"Starting estimator {idx + 1}/{len(cfg.estimators or [])}: '{estimator_name}' on dataset '{dataset_name}'"
         )
 
         if dataset_name not in datasets_cache:
@@ -222,7 +133,6 @@ def run_pipeline(cfg: RootConfig, validate_only: bool = False) -> pl.DataFrame:
             continue
 
         df_input = datasets_cache[dataset_name]
-        # FIXED: Use collect_schema() to check if dataset is empty
         input_schema = df_input.collect_schema()
         if not input_schema.names():
             logger.warning(
@@ -238,11 +148,9 @@ def run_pipeline(cfg: RootConfig, validate_only: bool = False) -> pl.DataFrame:
             continue
 
         try:
-            # --- Get the appropriate view iterator ---
             view_iter = None
             view_type = est_config.view
             if view_type == "vertical-iter":
-                # Runtime check for required args (Pydantic checks at load time)
                 if est_config.id_col is None or est_config.order_col is None:
                     raise ConfigError(
                         f"Estimator '{estimator_name}': id_col/order_col missing for vertical-iter."
@@ -259,7 +167,6 @@ def run_pipeline(cfg: RootConfig, validate_only: bool = False) -> pl.DataFrame:
                     )
                 view_iter = views.horizontal(df_input, est_config.column_range)
             elif view_type == "impact":
-                # Predictors/targets presence checked by Pydantic
                 view_iter = views.impact(
                     df_input,
                     est_config.predictors,
@@ -267,27 +174,23 @@ def run_pipeline(cfg: RootConfig, validate_only: bool = False) -> pl.DataFrame:
                     est_config.group_by,
                 )
             else:
-                # Should be caught by Pydantic Literal validation
                 raise ConfigError(
                     f"Internal Error: Unknown view type '{view_type}' for estimator '{estimator_name}'."
                 )
 
-            # --- Run the evaluator for this estimator ---
             estimator_results = evaluator.run(df_input, est_config, view_iter)
 
-            # Add estimator name to each result record
-            for r in estimator_results:
-                r["estimator"] = estimator_name
+            for r_item in estimator_results:
+                r_item["estimator"] = estimator_name
             all_results.extend(estimator_results)
             logger.info(
                 f"Estimator '{estimator_name}' completed. Added {len(estimator_results)} result records."
             )
 
-        except QuivraError as e:  # Catch known errors from views or evaluator
+        except QuivraError as e:
             logger.error(
                 f"Estimator '{estimator_name}' failed during view/evaluation: {e}"
             )
-            # Record a specific error for this estimator run
             all_results.append(
                 {
                     "estimator": estimator_name,
@@ -295,7 +198,7 @@ def run_pipeline(cfg: RootConfig, validate_only: bool = False) -> pl.DataFrame:
                     "value": str(e),
                 }
             )
-        except Exception as e:  # Catch unexpected errors during estimator processing
+        except Exception as e:
             logger.error(
                 f"Unexpected error during estimator '{estimator_name}': {e}",
                 exc_info=True,
@@ -308,31 +211,16 @@ def run_pipeline(cfg: RootConfig, validate_only: bool = False) -> pl.DataFrame:
                 }
             )
 
-    # --- Final Result Aggregation ---
-    if not all_results:
+    if not all_results and (cfg.estimators and len(cfg.estimators) > 0):
+        logger.warning(
+            "Pipeline run completed, but no results were generated by any estimator that ran."
+        )
+    elif not all_results:
         logger.info(
-            "Pipeline run completed. No results were generated by any estimator."
+            "Pipeline run completed. No results were generated (no estimators defined or run)."
         )
-        return pl.DataFrame()  # Return empty Polars DataFrame
 
-    # Convert list of dicts to Polars DataFrame
-    try:
-        final_df = pl.DataFrame(all_results)
-        # Attempt to cast 'value' column more specifically if possible, handle mixed types
-        # This might be complex if 'value' contains dicts, numbers, strings, errors
-        # Example: Cast simple numerics if possible, leave others as object/string
-        # final_df = final_df.with_columns(
-        #     pl.col("value").cast(pl.Float64, strict=False).alias("value_numeric")
-        # )
-    except Exception as df_creation_error:
-        logger.error(
-            f"Failed to create final results DataFrame: {df_creation_error}",
-            exc_info=True,
-        )
-        # Fallback: return partial data or raise error? For now, log and return potentially incomplete frame
-        final_df = pl.DataFrame(all_results)  # Try again without casting
-
-    return final_df
+    return pl.DataFrame(all_results) if all_results else pl.DataFrame()
 
 
 def _print_available_metrics():
@@ -343,28 +231,23 @@ def _print_available_metrics():
         print("\nNo metrics are currently registered.")
         return
 
-    # Prepare data for tabulation
     data_for_table = []
-    for name, metric_callable in metrics_dict.items():
+    # Sort by metric name for consistent output
+    for name in sorted(metrics_dict.keys()):
+        metric_callable_obj = metrics_dict[name]
         docstring = "No description available."
-        # Try to get docstring from the original object if wrapped
-        actual_obj = getattr(metric_callable, "__wrapped__", metric_callable)
-        # Check class docstring first if it's an instance
-        if (
-            not isinstance(actual_obj, type)
-            and hasattr(actual_obj, "__class__")
+        # Try to get docstring from the wrapped object if possible
+        actual_obj = getattr(metric_callable_obj, "__wrapped__", metric_callable_obj)
+        if hasattr(actual_obj, "__doc__") and actual_obj.__doc__:
+            docstring = actual_obj.__doc__
+        elif (
+            hasattr(actual_obj, "__class__")
             and hasattr(actual_obj.__class__, "__doc__")
+            and actual_obj.__class__.__doc__
         ):
-            class_doc = actual_obj.__class__.__doc__
-            if class_doc:
-                docstring = class_doc
-        # Fallback to object's own docstring
-        elif hasattr(actual_obj, "__doc__"):
-            obj_doc = actual_obj.__doc__
-            if obj_doc:
-                docstring = obj_doc
+            # Fallback to class docstring if instance docstring is missing
+            docstring = actual_obj.__class__.__doc__
 
-        # Get first line of docstring
         first_line = (
             docstring.strip().split("\n")[0]
             if docstring and docstring.strip()
@@ -384,14 +267,12 @@ def _print_available_metrics():
 
 
 def main():
-    """Main CLI entry point."""
     parser = argparse.ArgumentParser(
         prog="quivra",
         description="Quivra: Configurable Data Quality & Analysis Pipeline.",
         epilog="Example: python -m quivra -c config.yaml --out report.csv",
     )
 
-    # --- Argument Groups ---
     exec_group = parser.add_argument_group("Execution Options")
     exec_group.add_argument(
         "-c",
@@ -421,27 +302,48 @@ def main():
     util_group.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
-        default=None,
-        help="Override configured logging level (from .env or default).",
+        default=None,  # Default is handled by log.py based on .env or DEFAULT_LOG_LEVEL
+        help="Override configured logging level.",
     )
     util_group.add_argument(
-        "--version", action="version", version="%(prog)s 1.3.0"
-    )  # Keep version consistent
+        "--version",
+        action="version",
+        version="%(prog)s 0.4.0",  # Make sure this matches pyproject.toml
+    )
 
     args = parser.parse_args()
 
-    # --- Set Log Level ---
+    # --- Set Log Level (if provided via CLI) ---
+    # This now calls the function defined in log.py
     if args.log_level:
-        level_val = getattr(log.logging, args.log_level, None)
-        if isinstance(level_val, int):
-            logger.setLevel(level_val)
-            logger.info(f"Log level set to {args.log_level} via CLI argument.")
-        else:  # Should be caught by choices, but safeguard
-            logger.warning(f"Invalid --log-level '{args.log_level}' provided. Ignored.")
+        set_log_level(args.log_level)
 
-    # --- Load Metrics ---
-    # Do this early as it's needed for list/build/run
-    _load_builtin_metrics()
+    # --- Load Config (needed for metric discovery if config-based paths are used) ---
+    final_config: RootConfig | None = None
+    if args.config:
+        try:
+            final_config = load_configs_from_paths(args.config)
+        except QuivraError as e:
+            logger.critical(f"Configuration Error: {e}", exc_info=False)
+            print(f"\nERROR: {e}", file=sys.stderr)
+            sys.exit(1)
+        except Exception as e:
+            logger.critical(
+                f"An unexpected critical error occurred during config loading: {e}",
+                exc_info=True,
+            )
+            print(f"\nCRITICAL ERROR during config loading: {e}", file=sys.stderr)
+            sys.exit(1)
+    else:
+        # If no config specified, create a default empty one,
+        # unless a utility action that doesn't need config is requested.
+        if not (args.list_metrics or args.build_config):
+            parser.error("Argument -c/--config is required for pipeline execution.")
+        final_config = RootConfig()
+
+    # --- Load Metrics using the new centralized loader ---
+    # Pass the loaded config (even if empty) for potential 'metric_packages' key
+    discover_and_load_all_metrics(current_config=final_config)
 
     # --- Handle Utility Modes ---
     if args.list_metrics:
@@ -458,7 +360,6 @@ def main():
                 file=sys.stderr,
             )
             sys.exit(1)
-        # Determine path for builder (None if only flag was given)
         builder_path = (
             args.build_config if isinstance(args.build_config, Path) else None
         )
@@ -472,27 +373,23 @@ def main():
             logger.error(f"Unexpected Builder Error: {e}", exc_info=True)
             print(f"\nUnexpected Builder Error: {e}", file=sys.stderr)
             sys.exit(1)
-        sys.exit(0)  # Exit after builder runs
+        sys.exit(0)
 
-    # --- Check Config for Pipeline Execution ---
-    if not args.config:
-        parser.error(
-            "Argument -c/--config is required for pipeline execution."
-        )  # Use parser.error
+    # If we got here, we are running the pipeline, so config must have been loaded.
+    if not final_config:  # Should technically be unreachable due to earlier check
+        logger.critical("Configuration was not loaded successfully. Exiting.")
+        sys.exit(1)
 
     # --- Run Pipeline ---
     try:
-        logger.info(f"Loading configuration from: {args.config}")
-        final_config = load_configs_from_paths(args.config)
-
         logger.info("Starting pipeline run...")
         results_df = run_pipeline(final_config, validate_only=args.validate_only)
 
         if args.validate_only:
-            logger.info("Validation successful.")
-            sys.exit(0)  # Successful validation exit
+            # Log message already printed by run_pipeline
+            logger.info("Validation successful.")  # Reiterate for clarity
+            sys.exit(0)
 
-        # --- Handle Output ---
         if results_df.is_empty():
             logger.info(
                 "Pipeline finished successfully, but no results were generated."
@@ -515,14 +412,14 @@ def main():
                     f"\nERROR: Failed to write output file: {write_err}",
                     file=sys.stderr,
                 )
-                sys.exit(1)  # Exit with error if output fails
+                sys.exit(1)
         else:
-            # Print results to console using tabulate
             logger.info("Displaying results in console:")
             try:
+                # Use a more robust table format that handles multi-line errors better
                 print(
                     tabulate(
-                        results_df, headers="keys", tablefmt="github", showindex=False
+                        results_df, headers="keys", tablefmt="psql", showindex=False
                     )
                 )
             except Exception as tabulate_err:
@@ -530,20 +427,19 @@ def main():
                     f"Failed to tabulate results for console output: {tabulate_err}",
                     exc_info=True,
                 )
-                print("\nERROR: Failed to format results for console.", file=sys.stderr)
-                # Optionally print raw DataFrame as fallback
-                # print("\nRaw Results DataFrame:\n", results_df)
-                sys.exit(1)  # Exit with error if console output fails
+                # Fallback to simple print if tabulate fails
+                print(
+                    "\nERROR: Failed to format results table. Printing raw DataFrame:"
+                )
+                print(results_df)
+                sys.exit(1)
+        sys.exit(0)
 
-        sys.exit(0)  # Successful run exit
-
-    except QuivraError as e:  # Catch known application errors
-        logger.critical(
-            f"Quivra Error: {e}", exc_info=False
-        )  # Typically don't need full stack for these
+    except QuivraError as e:
+        logger.critical(f"Quivra Error: {e}", exc_info=False)
         print(f"\nERROR: {e}", file=sys.stderr)
         sys.exit(1)
-    except Exception as e:  # Catch unexpected errors
+    except Exception as e:
         logger.critical(f"An unexpected critical error occurred: {e}", exc_info=True)
         print(f"\nCRITICAL ERROR: {e}", file=sys.stderr)
         sys.exit(1)

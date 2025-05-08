@@ -17,15 +17,13 @@ class TRLValueRangeCheck:
     min_val = 1.0
     max_val = 9.0
 
-    def __call__(self, df: pl.LazyFrame) -> Optional[float]:
-        # FIXED: Use collect_schema()
+    def __call__(self, df: pl.LazyFrame) -> float | None:
         schema = df.collect_schema()
         col_names = schema.names()
         if not col_names:
             return 100.0
         col_name = col_names[0]
         try:
-            # FIXED: Use schema collected above
             if col_name not in schema or not schema[col_name].is_numeric():
                 logger.warning(
                     f"Metric '{self.name}' applied to non-numeric/missing column '{col_name}'."
@@ -63,8 +61,9 @@ class TRLValueRangeCheck:
 class AdoptionCategoryCheck:
     """Checks the percentage of values in a column that are valid adoption categories."""
 
-    name = "AdoptionCategoryCheck"  # Added name attribute for clarity if needed
+    name = "AdoptionCategoryCheck"
 
+    # Class variable for valid categories
     valid_categories = {
         "Innovators",
         "Early Adopters",
@@ -72,9 +71,7 @@ class AdoptionCategoryCheck:
         "Laggards",
     }
 
-    def __call__(
-        self, column_lf: pl.LazyFrame
-    ) -> Optional[float]:  # Changed arg name for clarity
+    def __call__(self, column_lf: pl.LazyFrame) -> float | None:
         schema = column_lf.collect_schema()
         col_names = schema.names()
         if not col_names:
@@ -82,7 +79,6 @@ class AdoptionCategoryCheck:
 
         col_name = col_names[0]
         try:
-            # FIXED: Use schema collected above
             if col_name not in schema or schema[col_name] != pl.String:
                 logger.warning(
                     f"Metric '{self.name}' applied to non-String or missing column '{col_name}'. Type was: {schema.get(col_name)}. Returning None."
@@ -90,23 +86,21 @@ class AdoptionCategoryCheck:
                 return None
 
             df = column_lf.collect()
-            # total_count = len(df) # This includes nulls if they weren't filtered before metric
-            # Consider only non-null values for the total in percentage calculation
-
             series = df.get_column(col_name)
             non_null_series = series.drop_nulls()
             non_null_count = len(non_null_series)
 
-            if (
-                non_null_count == 0
-            ):  # If all values were null or the column was empty after drop_nulls
-                return 100.0  # All (zero) non-null values are valid.
+            if non_null_count == 0:
+                return 100.0
 
-            valid_count = non_null_series.is_in(
-                list(self.valid_categories)
-            ).sum()  # is_in expects a list
+            # FIXED: Access class variable using self.valid_categories
+            valid_count = non_null_series.is_in(list(self.valid_categories)).sum()
 
             return (valid_count / non_null_count) * 100.0
         except Exception as e:
-            logger.error(f"Error in {self.name} for column '{col_name}': {e}")
-            return None  # Return None on other unexpected errors
+            # Log the error, including the specific NameError if it occurs
+            logger.error(
+                f"Error in {self.name} for column '{col_name}': {e}", exc_info=True
+            )
+            # Return None on processing errors
+            return None

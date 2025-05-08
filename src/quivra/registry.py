@@ -1,14 +1,17 @@
 # --- src/quivra/registry.py ---
 
+from collections.abc import Callable
 from functools import wraps
-from typing import Callable, Dict
+from typing import Dict
 from typing import List as TypingList
 
 from .errors import ConfigError, MetricError
+
+# Import the configured logger instance directly
 from .log import logger
 
 # Global registry dictionary {metric_name: callable_metric_object}
-_REGISTRY: Dict[str, Callable] = {}
+_REGISTRY: dict[str, Callable] = {}
 
 
 def _catch_and_log_metric(
@@ -20,16 +23,13 @@ def _catch_and_log_metric(
     def _inner(*args, **kwargs):
         """Wrapped metric execution."""
         try:
-            logger.debug(
-                f"Executing metric '{metric_name_for_log}'"
-            )  # FIXED: Uncommented
+            # Use the imported logger instance
+            logger.debug(f"Executing metric '{metric_name_for_log}'")
             result = metric_callable(*args, **kwargs)
-            logger.debug(
-                f"Metric '{metric_name_for_log}' Succeeded."
-            )  # FIXED: Uncommented
+            logger.debug(f"Metric '{metric_name_for_log}' Succeeded.")
             return result
         except Exception as exc:
-            # Log the full error details here
+            # Log the full error details here using the imported logger
             logger.error(f"Metric '{metric_name_for_log}' FAILED: {exc}", exc_info=True)
             # Raise a specific MetricError, chaining the original exception
             raise MetricError(f"Metric '{metric_name_for_log}' failed: {exc}") from exc
@@ -100,11 +100,11 @@ def metric(name: str) -> Callable:
         )
 
 
-def metrics(names: TypingList[str]) -> TypingList[Callable]:
+def metrics(names: list[str]) -> list[Callable]:
     """Retrieve a list of registered metric callables by their names."""
     return [metric(n) for n in names]
 
 
-def get_all_metrics() -> Dict[str, Callable]:
+def get_all_metrics() -> dict[str, Callable]:
     """Return a copy of the metric registry {name: callable}."""
     return _REGISTRY.copy()

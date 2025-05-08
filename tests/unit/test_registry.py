@@ -1,11 +1,10 @@
-# --- tests/unit/test_registry.py ---
 # tests/unit/test_registry.py
 import logging
+import re  # Import re for more flexible matching
 
 import polars as pl
 import pytest
 
-# FIXED: Use correct relative import path
 from quivra import registry
 from quivra.errors import ConfigError, MetricError
 
@@ -13,6 +12,11 @@ from quivra.errors import ConfigError, MetricError
 @pytest.fixture(autouse=True)
 def clear_registry_fixture():
     registry._REGISTRY.clear()
+    yield
+    registry._REGISTRY.clear()
+
+
+# --- Tests (mostly unchanged except test_wrapper_failure) ---
 
 
 def test_register_class():
@@ -64,18 +68,10 @@ def test_wrapper_success(caplog):
     def success_metric(_df):
         return 10
 
-    # Ensure the logger is configured to capture debug-level logs
-    # FIXED: Explicitly get the 'quivra' logger
     target_logger = logging.getLogger("quivra")
     with caplog.at_level(logging.DEBUG, logger=target_logger.name):
-        # Optionally force the target logger level if needed, though caplog should handle it
-        # original_level = target_logger.level
-        # target_logger.setLevel(logging.DEBUG)
         result = registry.metric("success_metric")(pl.DataFrame())
-        # target_logger.setLevel(original_level) # Restore level
-
         assert result == 10
-        # Check if the specific message is present in the captured records
         assert any(
             "'success_metric' Succeeded." in record.getMessage()
             for record in caplog.records
@@ -88,7 +84,32 @@ def test_wrapper_failure(caplog):
     def fail_metric(_df):
         raise ValueError("Broke")
 
-    with pytest.raises(MetricError, match="Metric 'fail_metric' failed: Broke"):
-        registry.metric("fail_metric")(pl.DataFrame())
-    assert "'fail_metric' FAILED: Broke" in caplog.text
-    assert "ValueError: Broke" in caplog.text
+    target_logger = logging.getLogger("quivra")
+    # Capture ERROR level logs specifically from the 'quivra' logger
+    with caplog.at_level(logging.ERROR, logger=target_logger.name):
+        with pytest.raises(MetricError, match="Metric 'fail_metric' failed: Broke"):
+            registry.metric("fail_metric")(pl.DataFrame())
+
+    # Check the captured logs more carefully
+    error_logs = [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == target_logger.name and record.levelno == logging.ERROR
+    ]
+    print(
+        f"\nCaptured ERROR logs for test_wrapper_failure: {error_logs}"
+    )  # Debug print
+
+    # Check 1: The main failure message from the wrapper
+    assert any("Metric 'fail_metric' FAILED: Broke" in msg for msg in error_logs), (
+        f"Primary log message not found. Logs: {error_logs}"
+    )
+
+    # Check 2: The presence of the original exception type and message within the logged traceback
+    # This is less brittle than matching the exact traceback format.
+    # Look for "ValueError: Broke" possibly preceded/followed by whitespace or other traceback info
+    assert any(
+        re.search(r"ValueError:\s*Broke", msg, re.MULTILINE) for msg in error_logs
+    ), (
+        f"Original exception info 'ValueError: Broke' not found in logs. Logs: {error_logs}"
+    )

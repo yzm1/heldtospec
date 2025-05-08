@@ -1,101 +1,68 @@
-# --- src/quivra/config.py ---
+# src/quivra/config.py
 
-from typing import Dict
-from typing import List
-from typing import Literal
-from typing import Optional
+from typing import Dict, List, Literal, Optional
 
-from pydantic import BaseModel
-from pydantic import Field
-from pydantic import model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from .errors import ConfigError
-from .log import logger  # Import logger for use in merge method
+from .log import logger
 
 
 class FileSpec(BaseModel):
     """Specification for loading a single file."""
 
-    alias: str  # Short alias used in joins and potentially logs
-    path: str  # Path to the data file (relative or absolute)
-    cols: List[str] | Literal["All", "None"] = (
-        "All"  # Columns to select ('All', 'None', or list)
-    )
-    rename: Dict[str, str] = Field(
-        default_factory=dict
-    )  # Mapping of {old_name: new_name}
-    row_query: Optional[str] = None  # Polars SQL expression string for row filtering
-    data_path: Optional[str] = (
-        None  # For JSON: dot-separated path to nested data (e.g., "results.data")
-    )
-    json_columns_to_normalize: Optional[List[str]] = (
-        None  # For flat files: list of columns containing JSON strings to expand
-    )
+    alias: str
+    path: str
+    cols: list[str] | Literal["All", "None"] = "All"
+    rename: dict[str, str] = Field(default_factory=dict)
+    row_query: str | None = None
+    data_path: str | None = None
+    json_columns_to_normalize: list[str] | None = None
 
 
 class JoinRule(BaseModel):
     """Defines a join operation between two file aliases within a Dataset."""
 
-    left: str  # Join key in the left frame, format: "alias.column"
-    right: str  # Join key in the right frame, format: "alias.column"
-    how: Literal[  # Type of join
-        "inner", "left", "right", "outer", "cross", "semi", "anti"
-    ] = "inner"
+    left: str
+    right: str
+    how: Literal["inner", "left", "right", "outer", "cross", "semi", "anti"] = "inner"
 
 
 class Dataset(BaseModel):
     """Represents a logical dataset built from one or more files and joins."""
 
-    name: str  # Unique name for this dataset
-    files: List[FileSpec]  # List of files to load for this dataset
-    join: List[JoinRule] = Field(
-        default_factory=list
-    )  # List of join rules to apply sequentially
+    name: str
+    files: list[FileSpec]
+    join: list[JoinRule] = Field(default_factory=list)
 
 
 class ColumnMetricRule(BaseModel):
     """Rule to apply specific metrics to matching columns."""
 
-    cols: List[
-        str
-    ]  # List of exact column names or regex patterns (e.g., ["id", "^value_.*$"])
-    metrics: List[str]  # List of metric names to apply if a column matches
+    cols: list[str]
+    metrics: list[str]
 
 
 class Estimator(BaseModel):
     """Defines an analysis task: applies metrics to a dataset using a specific view."""
 
-    name: str  # Unique name for this estimator/analysis task
-    dataset: str  # Name of the Dataset (defined above) to use as input
-    view: Literal[
-        "vertical-iter", "vertical-multi", "horizontal", "impact"
-    ]  # How to slice/view the data
+    name: str
+    dataset: str
+    view: Literal["vertical-iter", "vertical-multi", "horizontal", "impact"]
 
-    # View-specific arguments
-    id_col: Optional[str] = None  # Required for vertical-iter view
-    order_col: Optional[str] = None  # Required for vertical-iter view
-    column_range: Optional[str] = (
-        None  # Required for horizontal view (e.g., "col_start,col_end")
-    )
+    id_col: str | None = None
+    order_col: str | None = None
+    column_range: str | None = None
 
-    # Impact view arguments
-    group_by: List[str] = Field(
-        default_factory=list
-    )  # Columns to group by before impact analysis
-    predictors: List[str] = Field(default_factory=list)  # Predictor column names
-    targets: List[str] = Field(default_factory=list)  # Target column names
+    group_by: list[str] = Field(default_factory=list)
+    predictors: list[str] = Field(default_factory=list)
+    targets: list[str] = Field(default_factory=list)
 
-    # Metric application rules
-    default_metrics: List[str] = Field(
-        default_factory=list
-    )  # Metrics applied by default (to all cols or impact view)
-    column_metrics: List[ColumnMetricRule] = Field(
-        default_factory=list
-    )  # Specific rules for columns
+    default_metrics: list[str] = Field(default_factory=list)
+    column_metrics: list[ColumnMetricRule] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _check_view_specific_fields(self):
-        """Validate that required arguments are provided for the selected view."""
         error_messages = []
         view_type = self.view
         if view_type == "vertical-iter":
@@ -113,7 +80,6 @@ class Estimator(BaseModel):
                 error_messages.append("targets list cannot be empty")
 
         if error_messages:
-            # Raise Quivra's ConfigError for consistency
             raise ConfigError(
                 f"Estimator '{self.name}' (view: '{view_type}'): {'; '.join(error_messages)}"
             )
@@ -123,28 +89,55 @@ class Estimator(BaseModel):
 class RootConfig(BaseModel):
     """The root configuration object loaded from the YAML file."""
 
-    datasets: List[Dataset] = Field(default_factory=list)
-    estimators: List[Estimator] = Field(default_factory=list)
+    datasets: list[Dataset] = Field(default_factory=list)
+    estimators: list[Estimator] = Field(default_factory=list)
+
+    # Optional: New field to specify additional metric packages to load
+    metric_packages: list[str] | None = Field(
+        default_factory=list,
+        description="List of additional Python package names to scan for metrics (e.g., ['my_custom_metrics.financial', 'another_plugin.experimental']).",
+    )
 
     @staticmethod
     def merge(*configs: "RootConfig") -> "RootConfig":
         """
         Deep-merges several RootConfig objects. Last config wins on dataset name conflicts.
-        Estimators are concatenated.
+        Estimators and metric_packages are concatenated, with duplicates in metric_packages removed.
         """
-        merged_datasets: Dict[str, Dataset] = {}
-        merged_estimators: List[Estimator] = []
+        merged_datasets: dict[str, Dataset] = {}
+        merged_estimators: list[Estimator] = []
+
+        # Use a set for metric_packages to handle uniqueness easily, then convert to list
+        temp_metric_packages: set[str] = set()
+
         for cfg_idx, cfg in enumerate(configs):
             if cfg is None:
                 continue
-            for ds in cfg.datasets:
+
+            # Merge datasets
+            for ds in cfg.datasets or []:  # handle if cfg.datasets is None
                 if ds.name in merged_datasets:
                     logger.debug(
                         f"Merging configs: Dataset '{ds.name}' from source {cfg_idx + 1} overrides previous."
                     )
                 merged_datasets[ds.name] = ds
-            merged_estimators.extend(cfg.estimators)
-        # Create a new RootConfig instance with the merged data
+
+            # Concatenate estimators
+            if cfg.estimators:  # handle if cfg.estimators is None
+                merged_estimators.extend(cfg.estimators)
+
+            # Concatenate metric_packages, ensuring uniqueness
+            if cfg.metric_packages:  # handle if cfg.metric_packages is None
+                for pkg_name in cfg.metric_packages:
+                    if (
+                        isinstance(pkg_name, str) and pkg_name
+                    ):  # ensure it's a non-empty string
+                        temp_metric_packages.add(pkg_name)
+
         return RootConfig(
-            datasets=list(merged_datasets.values()), estimators=merged_estimators
+            datasets=list(merged_datasets.values()),
+            estimators=merged_estimators,
+            metric_packages=sorted(
+                list(temp_metric_packages)
+            ),  # Convert set to sorted list
         )
