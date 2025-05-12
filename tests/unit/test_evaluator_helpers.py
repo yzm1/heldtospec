@@ -1,14 +1,15 @@
 # tests/unit/test_evaluator_helpers.py
-import logging  # Import logging
+import logging
 
 import pytest
 
-from quivra.config import ColumnMetricRule
-from quivra.evaluator import _metrics_for_col  # Use quivra path
+from quivra.config import ColumnMetricRule  # Using new model name
+from quivra.evaluator import _metrics_for_col
+from quivra.log import logger as quivra_logger  # Import the logger instance
 
 
 @pytest.fixture
-def sample_rules():
+def sample_rules_for_evaluator() -> list[ColumnMetricRule]:  # Added type hint
     return [
         ColumnMetricRule(cols=["exact_match", "another"], metrics=["metric_A"]),
         ColumnMetricRule(cols=["^prefix_.*$"], metrics=["metric_B", "metric_C"]),
@@ -20,54 +21,78 @@ def sample_rules():
 
 
 @pytest.fixture
-def default_metrics_list():
+def default_metrics_for_evaluator() -> list[str]:  # Added type hint
     return ["default_metric"]
 
 
-def test_metrics_for_col_exact_match(sample_rules, default_metrics_list):
-    assert _metrics_for_col("exact_match", sample_rules, default_metrics_list) == [
-        "metric_A"
-    ]
+def test_metrics_for_col_exact_match(
+    sample_rules_for_evaluator: list[ColumnMetricRule],
+    default_metrics_for_evaluator: list[str],
+):
+    assert _metrics_for_col(
+        "exact_match", sample_rules_for_evaluator, default_metrics_for_evaluator
+    ) == ["metric_A"]
 
 
-def test_metrics_for_col_regex_match(sample_rules, default_metrics_list):
-    assert _metrics_for_col("prefix_test", sample_rules, default_metrics_list) == [
-        "metric_B",
-        "metric_C",
-    ]
-    assert _metrics_for_col("anything_suffix", sample_rules, default_metrics_list) == [
-        "metric_D"
-    ]
+def test_metrics_for_col_regex_match(
+    sample_rules_for_evaluator: list[ColumnMetricRule],
+    default_metrics_for_evaluator: list[str],
+):
+    assert _metrics_for_col(
+        "prefix_test", sample_rules_for_evaluator, default_metrics_for_evaluator
+    ) == ["metric_B", "metric_C"]
+    assert _metrics_for_col(
+        "anything_suffix", sample_rules_for_evaluator, default_metrics_for_evaluator
+    ) == ["metric_D"]
 
 
-def test_metrics_for_col_no_match(sample_rules, default_metrics_list):
+def test_metrics_for_col_no_match(
+    sample_rules_for_evaluator: list[ColumnMetricRule],
+    default_metrics_for_evaluator: list[str],
+):
     assert (
-        _metrics_for_col("no_match_here", sample_rules, default_metrics_list)
-        == default_metrics_list
+        _metrics_for_col(
+            "no_match_here", sample_rules_for_evaluator, default_metrics_for_evaluator
+        )
+        == default_metrics_for_evaluator
     )
 
 
-def test_metrics_for_col_first_match_wins(sample_rules, default_metrics_list):
+def test_metrics_for_col_first_match_wins(
+    default_metrics_for_evaluator: list[str],
+):  # Removed sample_rules
     rules = [
         ColumnMetricRule(cols=["specific"], metrics=["m_specific"]),
-        ColumnMetricRule(cols=["specific", "general"], metrics=["m_general"]),
+        ColumnMetricRule(
+            cols=["specific", "general"], metrics=["m_general"]
+        ),  # This rule won't be hit for "specific"
     ]
-    assert _metrics_for_col("specific", rules, default_metrics_list) == ["m_specific"]
+    assert _metrics_for_col("specific", rules, default_metrics_for_evaluator) == [
+        "m_specific"
+    ]
 
 
-def test_metrics_for_col_malformed_regex(sample_rules, default_metrics_list, caplog):
-    # Ensure caplog captures logs from the 'quivra' logger at ERROR level
-    with caplog.at_level(logging.ERROR, logger="quivra"):
-        # Malformed regex should be skipped, should fall back to default or next rule
-        assert (
-            _metrics_for_col("col_with_malformed[", sample_rules, default_metrics_list)
-            == default_metrics_list
+def test_metrics_for_col_malformed_regex(
+    sample_rules_for_evaluator: list[ColumnMetricRule],
+    default_metrics_for_evaluator: list[str],
+    caplog,
+):
+    # Test that a malformed regex in a rule is skipped and doesn't break processing.
+    # The function should log an error and proceed (e.g., fall back to default or next rule).
+    with caplog.at_level(
+        logging.ERROR, logger=quivra_logger.name
+    ):  # Use the imported logger instance's name
+        # This column name would match the malformed regex if it were valid
+        result = _metrics_for_col(
+            "col_with_malformed[text]",
+            sample_rules_for_evaluator,
+            default_metrics_for_evaluator,
         )
+        # Since the malformed rule is skipped, it should fall back to default metrics.
+        assert result == default_metrics_for_evaluator
 
-        # Check if the specific message is present in the captured records
-        assert any(
-            "Invalid regex pattern" in record.getMessage()
-            and ".*malformed[.*" in record.getMessage()
-            for record in caplog.records
-            if record.name == "quivra" and record.levelno == logging.ERROR
-        ), f"Log message not found in captured records: {caplog.text}"
+    assert any(
+        "Invalid regex pattern" in record.message and ".*malformed[.*" in record.message
+        for record in caplog.records
+        if record.levelname == "ERROR"
+    ), "Expected error log for malformed regex not found."

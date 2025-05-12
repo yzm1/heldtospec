@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional, Set, cast
 
 import polars as pl
 
-from .config import FileSpec
+from .config import FileSource
 from .errors import ConfigError, DataIngestError
 from .log import logger
 
@@ -137,7 +137,7 @@ def _safe_json_loads(json_string: str | None) -> dict[str, Any] | None:
         return None
 
 
-def load_file(fs: FileSpec) -> pl.LazyFrame:
+def load_file(fs: FileSource) -> pl.LazyFrame:
     """Loads, processes (select, rename, filter, normalize), and returns a LazyFrame."""
     logger.info(f"Loading file (alias: '{fs.alias}') from path: '{fs.path}'")
     file_path = pathlib.Path(fs.path)

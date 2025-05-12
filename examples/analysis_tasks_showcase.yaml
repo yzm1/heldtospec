@@ -1,0 +1,63 @@
+# examples/analysis_tasks_showcase.yaml
+# Demonstrates different data view strategies.
+# Assumes 'sample_basic.csv' (created by tests/conftest.py) is in a 'data/' subdirectory
+# relative to where you run Quivra, or adjust path.
+# For simplicity, let's assume it's: examples/data/sample_basic.csv
+
+data_sources:
+  - name: sample_source
+    files:
+      - alias: main_data
+        path: data/sample_basic.csv # Path relative to quivra execution
+        # sample_basic.csv has: id, group, value1, value2, text
+
+analysis_tasks:
+  # 1. Column Global: Apply metrics to each column independently across all rows.
+  - name: check_all_columns_globally
+    dataset: sample_source # Uses alias "dataset" for data_source_name
+    view: column_global # Uses alias "view" for data_view_strategy
+    # strategy_options: {} # No options needed for column_global
+    default_metrics: [column_null_percentage, column_uniqueness_percentage]
+    column_metrics:
+      - cols: ["^value.*$"] # Only for value1, value2
+        metrics: [column_mean]
+
+  # 2. Slice Aggregate: Apply metrics to an entire horizontal slice of columns.
+  - name: check_value_slice_as_whole
+    dataset: sample_source
+    view: slice_aggregate
+    strategy_options:
+      column_range: "value1,value2" # Selects value1 and value2 together
+    default_metrics:
+      [row_count] # e.g., How many rows are in this slice? (will be total rows)
+      # A custom metric here could check consistency between value1 & value2.
+
+  # 3. Grouped Column Iterative: Group by an ID, order by another, apply metrics to each column within each group.
+  - name: check_stability_per_group
+    dataset: sample_source
+    view: grouped_column_iterative
+    strategy_options:
+      id_col: "group" # Group by 'group' column (e.g., A, B)
+      order_col: "id" # Order by 'id' within each group
+    default_metrics: [] # No default needed if using column_metrics for all relevant columns
+    column_metrics:
+      - cols: ["value1"] # Check stability only for 'value1' within each group
+        metrics: [cross_run_output_stability] # Assumes this metric is registered
+
+  # 4. Predictor-Target Correlation: Check relationship between predictor and target columns.
+  - name: analyze_value1_impact_on_value2
+    dataset: sample_source
+    view: predictor_target_correlation
+    strategy_options:
+      predictor_cols: ["value1"]
+      target_cols: ["value2"]
+      # group_by_cols: ["group"] # Optional: to run per group
+    default_metrics: [pearson_r] # Assumes 'pearson_r' is registered and handles potential nulls
+
+  # 5. Slice Column Iterative: Select a column range, then apply metrics to *each column individually* within that slice.
+  - name: check_individual_columns_in_slice
+    dataset: sample_source
+    view: slice_column_iterative
+    strategy_options:
+      column_range: "id,value1" # Selects id, group, value1
+    default_metrics: [column_null_percentage] # e.g., null % for id, then for group, then for value1

@@ -1,16 +1,27 @@
 # src/quivra/config.py
 
-from typing import Dict, List, Literal, Optional
+from typing import (  # Keep standard typing for Pydantic
+    Any,
+    Dict,
+    List,
+    Literal,
+    Optional,
+    Union,
+)
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 
-from .errors import ConfigError
+# from .errors import ConfigError # Not directly used here anymore for model validation
 from .log import logger
 
 
-class FileSpec(BaseModel):
-    """Specification for loading a single file."""
+class BaseStrategyOptions(BaseModel):
+    """Base model for strategy-specific options. Strategies will subclass this."""
 
+    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+
+
+class FileSource(BaseModel):
     alias: str
     path: str
     cols: list[str] | Literal["All", "None"] = "All"
@@ -21,123 +32,81 @@ class FileSpec(BaseModel):
 
 
 class JoinRule(BaseModel):
-    """Defines a join operation between two file aliases within a Dataset."""
-
     left: str
     right: str
     how: Literal["inner", "left", "right", "outer", "cross", "semi", "anti"] = "inner"
 
 
-class Dataset(BaseModel):
-    """Represents a logical dataset built from one or more files and joins."""
-
+class DataSourceDefinition(BaseModel):
     name: str
-    files: list[FileSpec]
+    files: list[FileSource]
     join: list[JoinRule] = Field(default_factory=list)
 
 
 class ColumnMetricRule(BaseModel):
-    """Rule to apply specific metrics to matching columns."""
-
     cols: list[str]
     metrics: list[str]
 
 
-class Estimator(BaseModel):
-    """Defines an analysis task: applies metrics to a dataset using a specific view."""
-
+class AnalysisTask(BaseModel):
     name: str
-    dataset: str
-    view: Literal["vertical-iter", "vertical-multi", "horizontal", "impact"]
+    data_source_name: str = Field(
+        serialization_alias="dataset", validation_alias="dataset"
+    )
+    data_view_strategy: Literal[
+        "column_global",
+        "grouped_column_iterative",
+        "slice_column_iterative",
+        "slice_aggregate",
+        "predictor_target_correlation",
+    ] = Field(serialization_alias="view", validation_alias="view")
 
-    id_col: str | None = None
-    order_col: str | None = None
-    column_range: str | None = None
-
-    group_by: list[str] = Field(default_factory=list)
-    predictors: list[str] = Field(default_factory=list)
-    targets: list[str] = Field(default_factory=list)
-
+    strategy_options: dict[str, Any] = Field(default_factory=dict)
     default_metrics: list[str] = Field(default_factory=list)
     column_metrics: list[ColumnMetricRule] = Field(default_factory=list)
 
-    @model_validator(mode="after")
-    def _check_view_specific_fields(self):
-        error_messages = []
-        view_type = self.view
-        if view_type == "vertical-iter":
-            if not self.id_col:
-                error_messages.append("id_col is required")
-            if not self.order_col:
-                error_messages.append("order_col is required")
-        elif view_type == "horizontal":
-            if not self.column_range:
-                error_messages.append("column_range is required")
-        elif view_type == "impact":
-            if not self.predictors:
-                error_messages.append("predictors list cannot be empty")
-            if not self.targets:
-                error_messages.append("targets list cannot be empty")
-
-        if error_messages:
-            raise ConfigError(
-                f"Estimator '{self.name}' (view: '{view_type}'): {'; '.join(error_messages)}"
-            )
-        return self
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class RootConfig(BaseModel):
-    """The root configuration object loaded from the YAML file."""
-
-    datasets: list[Dataset] = Field(default_factory=list)
-    estimators: list[Estimator] = Field(default_factory=list)
-
-    # Optional: New field to specify additional metric packages to load
-    metric_packages: list[str] | None = Field(
+    data_sources: list[DataSourceDefinition] = Field(
         default_factory=list,
-        description="List of additional Python package names to scan for metrics (e.g., ['my_custom_metrics.financial', 'another_plugin.experimental']).",
+        serialization_alias="datasets",
+        validation_alias="datasets",
     )
+    analysis_tasks: list[AnalysisTask] = Field(
+        default_factory=list,
+        serialization_alias="estimators",
+        validation_alias="estimators",
+    )
+    metric_packages: list[str] = Field(default_factory=list)
 
     @staticmethod
     def merge(*configs: "RootConfig") -> "RootConfig":
-        """
-        Deep-merges several RootConfig objects. Last config wins on dataset name conflicts.
-        Estimators and metric_packages are concatenated, with duplicates in metric_packages removed.
-        """
-        merged_datasets: dict[str, Dataset] = {}
-        merged_estimators: list[Estimator] = []
-
-        # Use a set for metric_packages to handle uniqueness easily, then convert to list
+        merged_data_sources: dict[str, DataSourceDefinition] = {}
+        merged_analysis_tasks: list[AnalysisTask] = []
         temp_metric_packages: set[str] = set()
 
         for cfg_idx, cfg in enumerate(configs):
             if cfg is None:
                 continue
-
-            # Merge datasets
-            for ds in cfg.datasets or []:  # handle if cfg.datasets is None
-                if ds.name in merged_datasets:
+            for ds_def in cfg.data_sources or []:
+                if ds_def.name in merged_data_sources:
                     logger.debug(
-                        f"Merging configs: Dataset '{ds.name}' from source {cfg_idx + 1} overrides previous."
+                        f"Merging: DataSourceDefinition '{ds_def.name}' from source {cfg_idx + 1} overrides."
                     )
-                merged_datasets[ds.name] = ds
-
-            # Concatenate estimators
-            if cfg.estimators:  # handle if cfg.estimators is None
-                merged_estimators.extend(cfg.estimators)
-
-            # Concatenate metric_packages, ensuring uniqueness
-            if cfg.metric_packages:  # handle if cfg.metric_packages is None
+                merged_data_sources[ds_def.name] = ds_def
+            if cfg.analysis_tasks:
+                merged_analysis_tasks.extend(cfg.analysis_tasks)
+            if cfg.metric_packages:
                 for pkg_name in cfg.metric_packages:
-                    if (
-                        isinstance(pkg_name, str) and pkg_name
-                    ):  # ensure it's a non-empty string
+                    if isinstance(pkg_name, str) and pkg_name:
                         temp_metric_packages.add(pkg_name)
 
         return RootConfig(
-            datasets=list(merged_datasets.values()),
-            estimators=merged_estimators,
-            metric_packages=sorted(
-                list(temp_metric_packages)
-            ),  # Convert set to sorted list
+            data_sources=list(merged_data_sources.values()),
+            analysis_tasks=merged_analysis_tasks,
+            metric_packages=sorted(list(temp_metric_packages)),
         )
+
+    model_config = ConfigDict(populate_by_name=True)

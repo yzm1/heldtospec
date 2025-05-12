@@ -1,176 +1,354 @@
 # --- src/quivra/evaluator.py ---
 
+import json
 import re
-from typing import Any
-from typing import Dict
+from collections.abc import Callable, Iterator
+from typing import Any, Dict, Optional, Tuple, Union
 from typing import List as TypingList
 
 import polars as pl
 
-from .config import ColumnMetricRule
-from .config import Estimator
-from .errors import MetricError  # Expect this specific error from wrapped metrics
+from .config import AnalysisTask, ColumnMetricRule
+from .errors import MetricError
 from .log import logger
-from .registry import metrics as get_metric_funcs  # Renamed import for clarity
+from .registry import metrics as get_metric_funcs
 
 
 def _metrics_for_col(
-    col_name: str, rules: TypingList[ColumnMetricRule], default_metrics: TypingList[str]
-) -> TypingList[str]:
-    """Determines the list of metric names to apply to a given column based on rules."""
+    col_name: str, rules: list[ColumnMetricRule], default_metrics: list[str]
+) -> list[str]:
+    """
+    Determines the list of metric names to apply to a given column based on rules.
+    The first rule that matches the column name will have its metrics returned.
+    If no rules match, the default_metrics are returned.
+    """
     for rule in rules:
         for pattern_str in rule.cols:
             is_match = False
             try:
-                # Heuristic check for regex characters vs literal match
-                if re.search(r"[.^$*+?{}\[\]\\|()]", pattern_str):
+                if re.search(
+                    r"[.^$*+?{}\[\]\\|()]", pattern_str
+                ):  # Heuristic for regex
                     if re.fullmatch(pattern_str, col_name):
                         is_match = True
-                elif pattern_str == col_name:
+                elif pattern_str == col_name:  # Literal match
                     is_match = True
             except re.error as re_err:
-                # Log error for invalid regex patterns in config and skip the pattern
                 logger.error(
                     f"Invalid regex pattern '{pattern_str}' found in column_metrics rule. Skipping pattern. Error: {re_err}"
                 )
-                continue  # Move to the next pattern in the rule
+                continue
+
             if is_match:
-                return rule.metrics  # Return metrics from the first matching rule
-    return default_metrics  # Return default if no rules matched
+                logger.debug(
+                    f"Column '{col_name}' matched rule with pattern '{pattern_str}'. Applying metrics: {rule.metrics}"
+                )
+                return rule.metrics
+    logger.debug(
+        f"Column '{col_name}' did not match any specific rule. Applying default metrics: {default_metrics}"
+    )
+    return default_metrics
 
 
-def run(df: pl.LazyFrame, est: Estimator, view_iter) -> TypingList[Dict[str, Any]]:
-    """Runs an estimator by iterating through view slices and applying metrics."""
-    results: TypingList[Dict[str, Any]] = []
+def _serialize_metric_value(metric_name: str, task_name: str, value: Any) -> Any:
+    """
+    Serializes complex metric values (dict, list) to JSON strings for robust DataFrame creation.
+    Other scalar types (str, int, float, bool, None) are returned as is.
+    Warns and converts other non-scalar types to their string representation.
+    """
+    if isinstance(value, (dict, list)):
+        try:
+            return json.dumps(value)
+        except TypeError as e:
+            logger.error(
+                f"Metric '{metric_name}' for AnalysisTask '{task_name}' produced a complex type "
+                f"(dict/list) that could not be JSON serialized: {e}. Storing as string representation."
+            )
+            return str(value)  # Fallback to string representation
+    elif not isinstance(value, (str, int, float, bool, type(None))):
+        logger.warning(
+            f"Metric '{metric_name}' for AnalysisTask '{task_name}' produced an unusual non-scalar, "
+            f"non-JSON-serializable type: {type(value)}. Storing as string representation."
+        )
+        return str(value)  # Fallback for other complex types
+    return value  # Return scalars as is
+
+
+def _apply_metric_and_get_value(
+    metric_name: str,
+    metric_fn: Callable,
+    data_input: pl.LazyFrame | tuple[pl.LazyFrame, pl.Series],
+    task_name: str,
+    column_name: str | None = None,
+    is_predictor_target_metric: bool = False,
+) -> Any:
+    """
+    Applies a single metric function to the given data_input and handles execution errors.
+    Returns the metric's output or an error string.
+    """
+    log_context_parts = [f"AnalysisTask '{task_name}'", f"Metric '{metric_name}'"]
+    if column_name:
+        log_context_parts.insert(1, f"Column '{column_name}'")
+    log_context = ", ".join(log_context_parts)
+
+    try:
+        logger.debug(f"{log_context}: Executing.")
+        if is_predictor_target_metric and isinstance(data_input, tuple):
+            result = metric_fn(
+                data_input[0], data_input[1]
+            )  # For predictor_target_correlation
+        elif isinstance(data_input, pl.LazyFrame):
+            result = metric_fn(data_input)  # For most other strategies
+        else:
+            logger.error(
+                f"{log_context}: Invalid data_input type '{type(data_input)}' for metric execution."
+            )
+            return "ERROR: Internal evaluator error - invalid data provided to metric"
+
+        logger.debug(f"{log_context}: Succeeded.")
+        return result
+    except MetricError as me:  # Raised by the registry's wrapper
+        err_msg = (
+            me.args[0] if me.args else "Metric execution failed (unknown MetricError)."
+        )
+        return f"ERROR: {err_msg}"  # Already logged by registry, just return message
+    except Exception as e:
+        logger.error(
+            f"{log_context}: Unexpected error during metric application: {e}",
+            exc_info=True,
+        )
+        return f"ERROR: Unexpected evaluator error - {type(e).__name__}: {e}"
+
+
+# --- Evaluation Logic for different Data View Strategies ---
+
+
+def _evaluate_slice_aggregate(
+    slice_lf: pl.LazyFrame, task_config: AnalysisTask, meta_info: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Evaluates metrics for the 'slice_aggregate' strategy."""
+    results: list[dict[str, Any]] = []
+    if not task_config.default_metrics:
+        logger.warning(
+            f"AnalysisTask '{task_config.name}' (slice_aggregate): No default_metrics defined. Skipping slice."
+        )
+        return results
+
+    for m_name in task_config.default_metrics:
+        metric_fn = get_metric_funcs([m_name])[0]
+        raw_value = _apply_metric_and_get_value(
+            m_name, metric_fn, slice_lf, task_config.name
+        )
+        serialized_value = _serialize_metric_value(m_name, task_config.name, raw_value)
+        results.append(
+            {
+                **meta_info,
+                "column": meta_info.get("column_range_applied", "N/A_SLICE_AGGREGATE"),
+                "metric": m_name,
+                "value": serialized_value,
+            }
+        )
+    return results
+
+
+def _evaluate_iterative_column_metrics(  # Covers column_global, grouped_column_iterative, slice_column_iterative
+    slice_lf: pl.LazyFrame, task_config: AnalysisTask, meta_info: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """
+    Evaluates metrics for strategies that apply metrics to individual columns within a slice.
+    This includes 'column_global', 'grouped_column_iterative', and 'slice_column_iterative'.
+    """
+    results: list[dict[str, Any]] = []
+    current_cols = slice_lf.collect_schema().names()
+    if not current_cols:
+        logger.warning(
+            f"AnalysisTask '{task_config.name}', meta: {meta_info}: Slice has no columns. Skipping."
+        )
+        return results
+
+    for col_name in current_cols:
+        metric_names_for_col = _metrics_for_col(
+            col_name, task_config.column_metrics, task_config.default_metrics
+        )
+        if not metric_names_for_col:
+            logger.debug(
+                f"AnalysisTask '{task_config.name}', Column '{col_name}': No metrics to apply. Skipping."
+            )
+            continue
+
+        for m_name in metric_names_for_col:
+            metric_fn = get_metric_funcs([m_name])[0]
+            col_specific_lf = slice_lf.select(
+                col_name
+            )  # Metric operates on single-column frame
+            raw_value = _apply_metric_and_get_value(
+                m_name, metric_fn, col_specific_lf, task_config.name, col_name
+            )
+            serialized_value = _serialize_metric_value(
+                m_name, task_config.name, raw_value
+            )
+            results.append(
+                {
+                    **meta_info,
+                    "column": col_name,
+                    "metric": m_name,
+                    "value": serialized_value,
+                }
+            )
+    return results
+
+
+def _evaluate_predictor_target(
+    data_slice_tuple: tuple[pl.LazyFrame, pl.Series],  # (X_lazy, y_series)
+    task_config: AnalysisTask,
+    meta_info: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Evaluates metrics for the 'predictor_target_correlation' strategy."""
+    results: list[dict[str, Any]] = []
+    if not task_config.default_metrics:
+        logger.warning(
+            f"AnalysisTask '{task_config.name}' (predictor_target_correlation): No default_metrics. Skipping."
+        )
+        return results
+
+    for m_name in task_config.default_metrics:
+        metric_fn = get_metric_funcs([m_name])[0]
+        raw_value = _apply_metric_and_get_value(
+            m_name,
+            metric_fn,
+            data_slice_tuple,
+            task_config.name,
+            is_predictor_target_metric=True,
+        )
+        serialized_value = _serialize_metric_value(m_name, task_config.name, raw_value)
+        results.append(
+            {
+                **meta_info,
+                "column": meta_info.get("target_column"),  # From strategy's meta_info
+                "metric": m_name,
+                "value": serialized_value,
+            }
+        )
+    return results
+
+
+# Dispatch table mapping data_view_strategy name to its evaluation handler function
+# The key is the strategy_name (e.g., "column_global")
+EVALUATION_HANDLERS: dict[str, Callable[..., list[dict[str, Any]]]] = {
+    "slice_aggregate": _evaluate_slice_aggregate,
+    "column_global": _evaluate_iterative_column_metrics,
+    "grouped_column_iterative": _evaluate_iterative_column_metrics,
+    "slice_column_iterative": _evaluate_iterative_column_metrics,
+    "predictor_target_correlation": _evaluate_predictor_target,
+}
+
+
+def run_analysis_task(
+    task_config: AnalysisTask,  # Renamed from est
+    # input_data_context is primarily for logging or context if needed at this top level.
+    # The actual data slices come from view_strategy_iterator.
+    input_data_context: pl.LazyFrame,
+    view_strategy_iterator: Iterator[tuple[Any, dict[str, Any]]],
+) -> list[dict[str, Any]]:
+    """
+    Runs a single AnalysisTask by iterating through data slices (from view_strategy_iterator)
+    and applying metrics using a dispatch mechanism based on the task's data_view_strategy.
+    """
+    all_task_results: list[dict[str, Any]] = []
     logger.info(
-        f"Running estimator '{est.name}' (dataset: '{est.dataset}', view: '{est.view}')"
+        f"Running AnalysisTask '{task_config.name}' (DataSource: '{task_config.data_source_name}', Strategy: '{task_config.data_view_strategy}')"
     )
 
     processed_slices_count = 0
-    for data_slice, meta_info in view_iter:
+    for data_slice, meta_info in view_strategy_iterator:
         processed_slices_count += 1
         logger.debug(
-            f"Estimator '{est.name}': Processing slice {processed_slices_count} with meta: {meta_info}"
+            f"AnalysisTask '{task_config.name}': Processing slice {processed_slices_count} with meta: {meta_info}"
         )
 
         # --- Check for and skip empty data slices ---
         is_slice_empty = False
-        slice_schema = None
         try:
             if isinstance(data_slice, pl.LazyFrame):
-                slice_schema = data_slice.collect_schema()  # Check schema safely
+                slice_schema = data_slice.collect_schema()
                 is_slice_empty = (
-                    not slice_schema or data_slice.limit(1).collect().is_empty()
+                    not slice_schema.names() or data_slice.limit(1).collect().is_empty()
                 )
-            elif isinstance(data_slice, tuple):  # Impact view: (X_lazy, y_series)
-                x_schema = data_slice[0].collect_schema()
+            elif (
+                isinstance(data_slice, tuple)
+                and task_config.data_view_strategy == "predictor_target_correlation"
+            ):
+                X_lazy, y_series = data_slice
+                x_schema = X_lazy.collect_schema()
                 is_slice_empty = (
-                    not x_schema
-                    or data_slice[0].limit(1).collect().is_empty()
-                    or data_slice[1].is_empty()
+                    not x_schema.names()
+                    or X_lazy.limit(1).collect().is_empty()
+                    or y_series.is_empty()
+                )
+            else:  # Should not happen with current strategies
+                logger.warning(
+                    f"AnalysisTask '{task_config.name}': Unknown data_slice type '{type(data_slice)}'. Assuming not empty."
                 )
         except Exception as e:
             logger.warning(
-                f"Estimator '{est.name}', meta: {meta_info}: Error checking if slice is empty: {e}. Assuming not empty."
+                f"AnalysisTask '{task_config.name}', meta: {meta_info}: Error checking if slice is empty: {e}. Proceeding.",
+                exc_info=True,
             )
-            is_slice_empty = False  # Proceed cautiously if check fails
 
         if is_slice_empty:
             logger.warning(
-                f"Estimator '{est.name}', meta: {meta_info}: Skipping empty data slice."
+                f"AnalysisTask '{task_config.name}', meta: {meta_info}: Skipping empty data slice."
             )
             continue
         # -------------------------------------------
 
-        # --- Apply metrics based on view type ---
-        if isinstance(data_slice, pl.LazyFrame):  # Vertical/Horizontal views
-            slice_lf = data_slice
-            current_cols = (
-                slice_lf.collect_schema().names()
-            )  # Use schema collected earlier if available
+        evaluation_func = EVALUATION_HANDLERS.get(task_config.data_view_strategy)
+        if not evaluation_func:
+            logger.error(
+                f"AnalysisTask '{task_config.name}': No evaluation handler for strategy '{task_config.data_view_strategy}'. Skipping slice."
+            )
+            all_task_results.append(
+                {
+                    **meta_info,
+                    "metric": "EVALUATOR_SETUP_ERROR",
+                    "value": _serialize_metric_value(
+                        "EVALUATOR_SETUP_ERROR",
+                        task_config.name,
+                        f"No handler for strategy '{task_config.data_view_strategy}'",
+                    ),
+                    "column": meta_info.get("column"),
+                }
+            )
+            continue
 
-            for col_name in current_cols:
-                metric_names = _metrics_for_col(
-                    col_name, est.column_metrics, est.default_metrics
-                )
-                if not metric_names:
-                    continue  # Skip if no metrics for this column
-
-                for m_name in metric_names:
-                    metric_result_value = f"ERROR: Metric '{m_name}' execution failed unexpectedly."  # Default error
-                    try:
-                        metric_fn = get_metric_funcs([m_name])[
-                            0
-                        ]  # Retrieve wrapped metric func
-                        logger.debug(
-                            f"Estimator '{est.name}': Apply metric '{m_name}' on col '{col_name}', meta: {meta_info}"
-                        )
-                        # Apply metric to a LazyFrame containing only the target column
-                        metric_result_value = metric_fn(slice_lf.select(col_name))
-                    except (
-                        MetricError
-                    ) as me:  # Catch specific error from registry wrapper
-                        # Use the message from the MetricError (which includes original exception)
-                        err_msg = me.args[0] if me.args else "Metric execution failed."
-                        # Error already logged by registry wrapper, no need to log again here unless adding context
-                        metric_result_value = f"ERROR: {err_msg}"
-                    except (
-                        Exception
-                    ) as e:  # Catch unexpected errors *outside* the metric call itself
-                        logger.error(
-                            f"Unexpected error during metric application setup for '{m_name}' on '{col_name}': {e}",
-                            exc_info=True,
-                        )
-                        metric_result_value = (
-                            f"ERROR: Unexpected evaluator error - {type(e).__name__}"
-                        )
-
-                    # Append result record (value is either metric result or error string)
-                    results.append(
-                        {
-                            **meta_info,
-                            "column": col_name,
-                            "metric": m_name,
-                            "value": metric_result_value,
-                        }
-                    )
-
-        else:  # Impact view: data_slice is (X_lazy, y_series)
-            X_lazy, y_series = data_slice
-            if not est.default_metrics:
-                continue  # Skip if no default metrics defined
-
-            for m_name in est.default_metrics:
-                metric_result_value = (
-                    f"ERROR: Metric '{m_name}' execution failed unexpectedly."
-                )
-                try:
-                    metric_fn = get_metric_funcs([m_name])[0]
-                    logger.debug(
-                        f"Estimator '{est.name}': Apply impact metric '{m_name}', meta: {meta_info}"
-                    )
-                    metric_result_value = metric_fn(
-                        X_lazy, y_series
-                    )  # Pass both X and y
-                except MetricError as me:
-                    err_msg = me.args[0] if me.args else "Metric execution failed."
-                    metric_result_value = f"ERROR: {err_msg}"
-                except Exception as e:
-                    logger.error(
-                        f"Unexpected error during impact metric application setup for '{m_name}': {e}",
-                        exc_info=True,
-                    )
-                    metric_result_value = (
-                        f"ERROR: Unexpected evaluator error - {type(e).__name__}"
-                    )
-
-                results.append(
-                    {**meta_info, "metric": m_name, "value": metric_result_value}
-                )
+        try:
+            slice_results = evaluation_func(data_slice, task_config, meta_info)
+            all_task_results.extend(slice_results)
+        except Exception as e:
+            logger.error(
+                f"AnalysisTask '{task_config.name}', strategy '{task_config.data_view_strategy}': "
+                f"Unexpected error during slice evaluation: {e}",
+                exc_info=True,
+            )
+            all_task_results.append(
+                {
+                    **meta_info,
+                    "metric": "SLICE_EVALUATION_ERROR",
+                    "value": _serialize_metric_value(
+                        "SLICE_EVALUATION_ERROR",
+                        task_config.name,
+                        f"Error in '{task_config.data_view_strategy}' handler: {type(e).__name__} - {e}",
+                    ),
+                    "column": meta_info.get("column"),
+                }
+            )
 
     if processed_slices_count == 0:
-        logger.warning(f"Estimator '{est.name}': View iterator yielded no data slices.")
+        logger.warning(
+            f"AnalysisTask '{task_config.name}': View strategy iterator yielded no data slices."
+        )
+
     logger.info(
-        f"Estimator '{est.name}' evaluation finished. Generated {len(results)} records."
+        f"AnalysisTask '{task_config.name}' evaluation finished. Generated {len(all_task_results)} result records."
     )
-    return results
+    return all_task_results

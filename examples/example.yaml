@@ -1,0 +1,39 @@
+# examples/example.yaml (Minimal - Updated for v0.5.0+)
+# Assumes 'runs/intermediate.csv' and 'runs/final.json' exist relative to execution path.
+
+data_sources:
+  - name: fusion_demo
+    files:
+      - alias: mid
+        path: runs/intermediate.csv # Example: item,iteration,A,B,C
+        # Assuming 'A' is the key for joining
+        cols: [item, iteration, A, B, C]
+        rename: { A: join_key_mid } # Rename for clarity if A is not descriptive
+      - alias: fin
+        path: runs/final.json # Example: key,N2 (key should match join_key_mid values)
+        cols: [key, N2]
+        rename: { key: join_key_fin } # Rename for clarity
+    join:
+      # Join on the renamed key columns
+      - { left: mid.join_key_mid, right: fin.join_key_fin, how: inner }
+
+analysis_tasks:
+  - name: convergence_analysis
+    dataset: fusion_demo # Uses alias "dataset"
+    view: grouped_column_iterative # Uses alias "view"
+    strategy_options:
+      id_col: "item" # What defines a unique item across iterations
+      order_col: "iteration" # What defines the sequence of runs/iterations
+    default_metrics: [column_null_percentage] # General check for all columns in each group
+    column_metrics:
+      - cols: ["B", "C"] # Assuming B and C are scores that should converge
+        metrics: [cross_run_output_stability] # Requires grouped, ordered data
+
+  - name: impact_drivers_analysis
+    dataset: fusion_demo
+    view: predictor_target_correlation
+    strategy_options:
+      predictor_cols: [B, C] # Values from intermediate.csv (after join)
+      target_cols: [N2] # Value from final.json (after join)
+      # group_by_cols: ["item"] # Optional: if you want per-item impact
+    default_metrics: [pearson_r] # Assumes pearson_r is registered

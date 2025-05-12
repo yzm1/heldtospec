@@ -3,7 +3,11 @@
 import argparse
 import sys
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import (  # Keep List for Pydantic compatibility if needed elsewhere
+    Any,
+    Optional,
+    Set,
+)
 from typing import List as TypingList
 
 import polars as pl
@@ -11,49 +15,36 @@ import yaml
 from pydantic import ValidationError as PydanticValidationError
 from tabulate import tabulate
 
-# Import from other Quivra modules
-from . import (
-    evaluator,
-    registry,
-    views,
-)
-from .config import RootConfig
+from . import registry
+from .capabilities import ViewCapability
+from .config import AnalysisTask, RootConfig
 from .dag import build_dataset
-from .errors import BuilderError, ConfigError, QuivraError
-
-# Initialize logging early - Use the configured logger from log.py
+from .errors import BuilderError, ConfigError, MetricError, QuivraError
+from .evaluator import run_analysis_task
 from .log import logger, set_log_level
-
-# Import the new metric loader
 from .metric_loader import discover_and_load_all_metrics
+from .view_strategies import get_view_strategy_instance
 
-# Guard the builder import
 try:
     from .builder.interactive import run_interactive_builder
 
     BUILDER_AVAILABLE = True
 except ImportError:
-    logger.debug(
-        "Optional dependency 'questionary' not found. Interactive builder disabled."
-    )
     BUILDER_AVAILABLE = False
 
 
 def load_configs_from_paths(paths: list[Path]) -> RootConfig:
-    """Loads and merges configurations from multiple YAML file paths."""
     if not paths:
         raise ConfigError("No configuration file paths provided.")
-    loaded_cfgs = []
+    loaded_cfgs: list[RootConfig] = []
     for p in paths:
         logger.info(f"Loading configuration from: {p}")
         if not p.is_file():
-            raise ConfigError(f"Config file not found or not a file: {p}")
+            raise ConfigError(f"Config file not found: {p}")
         try:
             yaml_content = p.read_text(encoding="utf-8")
             if not yaml_content.strip():
-                logger.warning(
-                    f"Config file {p} is empty. Treating as empty configuration."
-                )
+                logger.warning(f"Config file {p} is empty.")
                 loaded_cfgs.append(RootConfig())
                 continue
             data = yaml.safe_load(yaml_content)
@@ -61,386 +52,334 @@ def load_configs_from_paths(paths: list[Path]) -> RootConfig:
                 RootConfig() if data is None else RootConfig.model_validate(data)
             )
         except (yaml.YAMLError, PydanticValidationError, Exception) as e:
-            err_type = type(e).__name__
-            error_detail = (
-                f"\n{e}" if isinstance(e, PydanticValidationError) else str(e)
-            )
             raise ConfigError(
-                f"Error loading/validating {p} ({err_type}): {error_detail}"
+                f"Error loading/validating {p} ({type(e).__name__}): {e}"
             ) from e
-
     if not loaded_cfgs:
         return RootConfig()
     return RootConfig.merge(*loaded_cfgs) if len(loaded_cfgs) > 1 else loaded_cfgs[0]
 
 
-def run_pipeline(cfg: RootConfig, validate_only: bool = False) -> pl.DataFrame:
-    """Builds datasets and runs estimators defined in the config."""
-    datasets_cache: dict[str, pl.LazyFrame] = {}
-    logger.info("Building datasets...")
-    if not cfg.datasets:
-        logger.warning("No datasets defined in configuration.")
+def _validate_metric_capabilities(
+    task_config: AnalysisTask, strategy_capabilities: set[ViewCapability]
+):
+    all_metrics_in_task = set(task_config.default_metrics)
+    for rule in task_config.column_metrics:
+        all_metrics_in_task.update(rule.metrics)
 
-    for ds_conf in cfg.datasets or []:
+    for metric_name in all_metrics_in_task:
         try:
-            datasets_cache[ds_conf.name] = build_dataset(ds_conf)
-        except QuivraError as e:
-            logger.error(
-                f"Failed to build dataset '{ds_conf.name}': {e}. This dataset will be unavailable."
+            metric_obj = registry.metric(metric_name)
+            original_metric_callable = getattr(metric_obj, "__wrapped__", metric_obj)
+            required_caps = getattr(
+                original_metric_callable, "requires_capabilities", None
             )
+
+            if required_caps is None:
+                logger.debug(
+                    f"Metric '{metric_name}' in task '{task_config.name}' no 'requires_capabilities'. Skipping."
+                )  # Debug level
+                continue
+            if not isinstance(required_caps, set):
+                logger.error(
+                    f"Metric '{metric_name}' 'requires_capabilities' not a set. Type: {type(required_caps)}."
+                )
+                continue
+            if not required_caps.issubset(strategy_capabilities):
+                missing_caps = required_caps - strategy_capabilities
+                raise ConfigError(
+                    f"Task '{task_config.name}': Metric '{metric_name}' needs { {str(c) for c in required_caps} } "
+                    f"not fully by strategy '{task_config.data_view_strategy}' (provides { {str(c) for c in strategy_capabilities} }). "
+                    f"Missing: { {str(c) for c in missing_caps} }."
+                )
+        except ConfigError as e:
+            raise e
+        except Exception as e:
+            raise ConfigError(
+                f"Error validating capabilities for metric '{metric_name}' in task '{task_config.name}': {e}"
+            ) from e
+
+
+def run_pipeline(cfg: RootConfig, validate_only: bool = False) -> pl.DataFrame:
+    data_sources_cache: dict[str, pl.LazyFrame] = {}
+    logger.info("Building data sources...")
+    if not cfg.data_sources:
+        logger.warning("No data sources defined.")
+    for ds_def in cfg.data_sources or []:
+        try:
+            data_sources_cache[ds_def.name] = build_dataset(ds_def)
+        except QuivraError as e:
+            logger.error(f"Failed to build data source '{ds_def.name}': {e}.")
         except Exception as e:
             logger.error(
-                f"Unexpected error building dataset '{ds_conf.name}': {e}. This dataset will be unavailable.",
-                exc_info=True,
+                f"Unexpected error building DS '{ds_def.name}': {e}.", exc_info=True
             )
 
+    logger.info("Validating AnalysisTask configurations and metric compatibility...")
+    for task_config in cfg.analysis_tasks or []:
+        if task_config.data_source_name not in data_sources_cache:
+            msg = f"DS '{task_config.data_source_name}' for Task '{task_config.name}' unavailable."
+            if validate_only:
+                raise ConfigError(msg)
+            logger.error(msg + " Task will be skipped.")
+            continue
+        input_df_val = data_sources_cache[task_config.data_source_name]
+        avail_cols = input_df_val.collect_schema().names()
+        try:
+            strategy = get_view_strategy_instance(task_config.data_view_strategy)
+            _ = strategy.get_validated_options(task_config, avail_cols)
+            _validate_metric_capabilities(task_config, strategy.provides_capabilities)
+            logger.info(
+                f"Task '{task_config.name}' (strategy: '{task_config.data_view_strategy}') validated."
+            )
+        except (
+            ConfigError
+        ) as e:  # Catch config errors from strategy or metric validation
+            error_msg = f"Validation failed for Task '{task_config.name}': {e}"
+            logger.error(error_msg)  # Log error
+            if validate_only:
+                raise  # Re-raise if only validating to stop the process
+            # If not validate_only, the task will be skipped later.
+        except Exception as e:  # Catch other unexpected validation errors
+            error_msg = (
+                f"Unexpected validation error for Task '{task_config.name}': {e}"
+            )
+            logger.error(error_msg, exc_info=True)
+            if validate_only:
+                raise ConfigError(error_msg) from e
+
     if validate_only:
-        failed_datasets = [
-            ds.name for ds in (cfg.datasets or []) if ds.name not in datasets_cache
-        ]
-        if failed_datasets:
-            error_msg = f"Validation failed: Could not build datasets: {', '.join(failed_datasets)}"
-            logger.error(error_msg)
-            raise ConfigError(error_msg)
         logger.info(
-            "Configuration and dataset DAGs validated successfully. No execution requested (--validate-only)."
+            "Configuration, data sources, and analysis tasks validated successfully. No execution requested."
         )
         return pl.DataFrame()
 
     all_results: list[dict[str, Any]] = []
-    logger.info("Running estimators...")
-    if not cfg.estimators:
-        logger.warning("No estimators defined in configuration.")
+    logger.info("Running analysis tasks...")
+    if not cfg.analysis_tasks:
+        logger.warning("No analysis tasks for execution.")
 
-    for idx, est_config in enumerate(cfg.estimators or []):
-        estimator_name = est_config.name
-        dataset_name = est_config.dataset
-        logger.info(
-            f"Starting estimator {idx + 1}/{len(cfg.estimators or [])}: '{estimator_name}' on dataset '{dataset_name}'"
+    for idx, task_config in enumerate(cfg.analysis_tasks or []):
+        task_name, ds_name, strat_name = (
+            task_config.name,
+            task_config.data_source_name,
+            task_config.data_view_strategy,
         )
-
-        if dataset_name not in datasets_cache:
+        logger.info(
+            f"Starting Task {idx + 1}/{len(cfg.analysis_tasks or [])}: '{task_name}' on '{ds_name}' via '{strat_name}'"
+        )
+        if ds_name not in data_sources_cache:
             logger.error(
-                f"Dataset '{dataset_name}' for estimator '{estimator_name}' unavailable (failed build?). Skipping."
+                f"DS '{ds_name}' for task '{task_name}' unavailable. Skipping."
             )
             all_results.append(
                 {
-                    "estimator": estimator_name,
-                    "metric": "DATASET_ERROR",
-                    "value": f"Dataset '{dataset_name}' unavailable.",
+                    "analysis_task": task_name,
+                    "metric": "DATASOURCE_ERROR",
+                    "value": f"DS '{ds_name}' unavailable",
                 }
             )
             continue
-
-        df_input = datasets_cache[dataset_name]
-        input_schema = df_input.collect_schema()
-        if not input_schema.names():
-            logger.warning(
-                f"Dataset '{dataset_name}' for estimator '{estimator_name}' is empty (no schema/columns). Skipping."
-            )
-            all_results.append(
-                {
-                    "estimator": estimator_name,
-                    "metric": "EMPTY_DATASET_ERROR",
-                    "value": f"Dataset '{dataset_name}' is empty.",
-                }
-            )
-            continue
-
+        df_input, avail_cols = (
+            data_sources_cache[ds_name],
+            data_sources_cache[ds_name].collect_schema().names(),
+        )
         try:
-            view_iter = None
-            view_type = est_config.view
-            if view_type == "vertical-iter":
-                if est_config.id_col is None or est_config.order_col is None:
-                    raise ConfigError(
-                        f"Estimator '{estimator_name}': id_col/order_col missing for vertical-iter."
-                    )
-                view_iter = views.vertical_iter(
-                    df_input, est_config.id_col, est_config.order_col
-                )
-            elif view_type == "vertical-multi":
-                view_iter = views.vertical_multi(df_input)
-            elif view_type == "horizontal":
-                if est_config.column_range is None:
-                    raise ConfigError(
-                        f"Estimator '{estimator_name}': column_range missing for horizontal."
-                    )
-                view_iter = views.horizontal(df_input, est_config.column_range)
-            elif view_type == "impact":
-                view_iter = views.impact(
-                    df_input,
-                    est_config.predictors,
-                    est_config.targets,
-                    est_config.group_by,
-                )
-            else:
-                raise ConfigError(
-                    f"Internal Error: Unknown view type '{view_type}' for estimator '{estimator_name}'."
-                )
+            strategy = get_view_strategy_instance(strat_name)
+            # It's good practice to re-validate before execution, even if validate_only was run.
+            # This catches issues if the state changed or if validate_only was skipped.
+            val_strat_opts = strategy.get_validated_options(task_config, avail_cols)
+            _validate_metric_capabilities(task_config, strategy.provides_capabilities)
 
-            estimator_results = evaluator.run(df_input, est_config, view_iter)
-
-            for r_item in estimator_results:
-                r_item["estimator"] = estimator_name
-            all_results.extend(estimator_results)
-            logger.info(
-                f"Estimator '{estimator_name}' completed. Added {len(estimator_results)} result records."
-            )
-
-        except QuivraError as e:
+            iterator = strategy.generate_slices(df_input, task_config, val_strat_opts)
+            task_res = run_analysis_task(task_config, df_input, iterator)
+            for r in task_res:
+                r["analysis_task"] = task_name
+            all_results.extend(task_res)
+            logger.info(f"Task '{task_name}' completed. Added {len(task_res)} results.")
+        except ConfigError as e:  # Catch config errors from strategy or metric validation during execution attempt
             logger.error(
-                f"Estimator '{estimator_name}' failed during view/evaluation: {e}"
+                f"Configuration error executing Task '{task_name}': {e}. Skipping task."
             )
             all_results.append(
                 {
-                    "estimator": estimator_name,
-                    "metric": "ESTIMATOR_ERROR",
+                    "analysis_task": task_name,
+                    "metric": "TASK_CONFIG_ERROR",
+                    "value": str(e),
+                }
+            )
+        except QuivraError as e:
+            logger.error(f"Execution error for Task '{task_name}': {e}")
+            all_results.append(
+                {
+                    "analysis_task": task_name,
+                    "metric": "TASK_EXECUTION_ERROR",
                     "value": str(e),
                 }
             )
         except Exception as e:
-            logger.error(
-                f"Unexpected error during estimator '{estimator_name}': {e}",
-                exc_info=True,
-            )
+            logger.error(f"Unexpected error for Task '{task_name}': {e}", exc_info=True)
             all_results.append(
                 {
-                    "estimator": estimator_name,
-                    "metric": "UNEXPECTED_ERROR",
+                    "analysis_task": task_name,
+                    "metric": "UNEXPECTED_TASK_ERROR",
                     "value": str(e),
                 }
             )
 
-    if not all_results and (cfg.estimators and len(cfg.estimators) > 0):
-        logger.warning(
-            "Pipeline run completed, but no results were generated by any estimator that ran."
-        )
+    if not all_results and cfg.analysis_tasks:
+        logger.warning("Pipeline run: no results generated.")
     elif not all_results:
-        logger.info(
-            "Pipeline run completed. No results were generated (no estimators defined or run)."
-        )
-
+        logger.info("Pipeline run: no results (no tasks defined/run).")
     return pl.DataFrame(all_results) if all_results else pl.DataFrame()
 
 
 def _print_available_metrics():
-    """Prints available metrics found by the registry."""
     logger.info("Listing available metrics...")
     metrics_dict = registry.get_all_metrics()
     if not metrics_dict:
-        print("\nNo metrics are currently registered.")
+        print("\nNo metrics registered.")
         return
-
-    data_for_table = []
-    # Sort by metric name for consistent output
+    data = []
     for name in sorted(metrics_dict.keys()):
-        metric_callable_obj = metrics_dict[name]
-        docstring = "No description available."
-        # Try to get docstring from the wrapped object if possible
-        actual_obj = getattr(metric_callable_obj, "__wrapped__", metric_callable_obj)
-        if hasattr(actual_obj, "__doc__") and actual_obj.__doc__:
-            docstring = actual_obj.__doc__
-        elif (
-            hasattr(actual_obj, "__class__")
-            and hasattr(actual_obj.__class__, "__doc__")
-            and actual_obj.__class__.__doc__
-        ):
-            # Fallback to class docstring if instance docstring is missing
-            docstring = actual_obj.__class__.__doc__
-
+        metric_call = metrics_dict[name]
+        orig_item = getattr(metric_call, "__wrapped__", metric_call)
+        doc = getattr(orig_item, "__doc__", "No description.")
         first_line = (
-            docstring.strip().split("\n")[0]
-            if docstring and docstring.strip()
-            else "No description."
+            doc.strip().split("\n")[0] if doc and doc.strip() else "No description."
         )
-        data_for_table.append((name, first_line))
-
+        req_caps = getattr(orig_item, "requires_capabilities", set())
+        caps_str = (
+            ", ".join(sorted([str(c.name) for c in req_caps])) if req_caps else "None"
+        )
+        data.append((name, first_line, caps_str))
     print("\nAvailable Metrics:")
-    if data_for_table:
+    if data:
         print(
             tabulate(
-                data_for_table, headers=["Metric Name", "Description"], tablefmt="grid"
+                data,
+                headers=["Name", "Description", "Required Capabilities"],
+                tablefmt="grid",
             )
         )
     else:
-        print("  (No metrics found or none had descriptions).")
+        print("  (No metrics found).")
 
 
 def main():
     parser = argparse.ArgumentParser(
         prog="quivra",
-        description="Quivra: Configurable Data Quality & Analysis Pipeline.",
-        epilog="Example: python -m quivra -c config.yaml --out report.csv",
+        description="Quivra Pipeline.",
+        epilog="Example: python -m quivra -c config.yaml",
     )
-
-    exec_group = parser.add_argument_group("Execution Options")
+    exec_group = parser.add_argument_group("Execution")
     exec_group.add_argument(
-        "-c",
-        "--config",
-        action="append",
-        type=Path,
-        help="Path to YAML config file(s). Repeatable for merging.",
+        "-c", "--config", action="append", type=Path, help="Path to YAML config(s)."
     )
-    exec_group.add_argument("--out", type=Path, help="Output CSV file path.")
+    exec_group.add_argument("--out", type=Path, help="Output CSV path.")
     exec_group.add_argument(
-        "--validate-only",
-        action="store_true",
-        help="Validate config and DAGs, do not run metrics.",
+        "--validate-only", action="store_true", help="Validate config and exit."
     )
-
-    util_group = parser.add_argument_group("Utility Options")
+    util_group = parser.add_argument_group("Utility")
+    util_group.add_argument("--list-metrics", action="store_true", help="List metrics.")
     util_group.add_argument(
-        "--list-metrics", action="store_true", help="List registered metrics and exit."
-    )
-    util_group.add_argument(
-        "--build-config",
-        type=Path,
-        nargs="?",
-        const=True,
-        help="Start interactive config builder. Optional: path to load/save.",
+        "--build-config", type=Path, nargs="?", const=True, help="Interactive builder."
     )
     util_group.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
-        default=None,  # Default is handled by log.py based on .env or DEFAULT_LOG_LEVEL
-        help="Override configured logging level.",
+        default=None,
     )
-    util_group.add_argument(
-        "--version",
-        action="version",
-        version="%(prog)s 0.4.0",  # Make sure this matches pyproject.toml
-    )
-
+    util_group.add_argument("--version", action="version", version="%(prog)s 0.6.0")
     args = parser.parse_args()
 
-    # --- Set Log Level (if provided via CLI) ---
-    # This now calls the function defined in log.py
     if args.log_level:
         set_log_level(args.log_level)
-
-    # --- Load Config (needed for metric discovery if config-based paths are used) ---
     final_config: RootConfig | None = None
     if args.config:
         try:
             final_config = load_configs_from_paths(args.config)
         except QuivraError as e:
-            logger.critical(f"Configuration Error: {e}", exc_info=False)
+            logger.critical(f"Config Error: {e}")
             print(f"\nERROR: {e}", file=sys.stderr)
             sys.exit(1)
         except Exception as e:
-            logger.critical(
-                f"An unexpected critical error occurred during config loading: {e}",
-                exc_info=True,
-            )
-            print(f"\nCRITICAL ERROR during config loading: {e}", file=sys.stderr)
+            logger.critical(f"Config load error: {e}", exc_info=True)
+            print(f"\nCRITICAL: {e}", file=sys.stderr)
             sys.exit(1)
     else:
-        # If no config specified, create a default empty one,
-        # unless a utility action that doesn't need config is requested.
         if not (args.list_metrics or args.build_config):
-            parser.error("Argument -c/--config is required for pipeline execution.")
+            parser.error("-c/--config required for pipeline execution.")
         final_config = RootConfig()
 
-    # --- Load Metrics using the new centralized loader ---
-    # Pass the loaded config (even if empty) for potential 'metric_packages' key
     discover_and_load_all_metrics(current_config=final_config)
-
-    # --- Handle Utility Modes ---
     if args.list_metrics:
         _print_available_metrics()
         sys.exit(0)
-
     if args.build_config:
         if not BUILDER_AVAILABLE:
-            logger.error(
-                "Interactive builder unavailable: 'questionary' dependency likely missing. Install with 'pip install quivra[builder]' or 'pip install questionary'."
-            )
-            print(
-                "\nERROR: Interactive builder requires 'questionary'. Please install it.",
-                file=sys.stderr,
-            )
+            logger.error("Builder unavailable: 'questionary' missing.")
+            print("\nERROR: Builder needs 'questionary'.", file=sys.stderr)
             sys.exit(1)
-        builder_path = (
-            args.build_config if isinstance(args.build_config, Path) else None
-        )
         try:
-            run_interactive_builder(builder_path)
+            run_interactive_builder(
+                args.build_config if isinstance(args.build_config, Path) else None
+            )
         except BuilderError as be:
             logger.error(f"Builder Error: {be}", exc_info=True)
             print(f"\nBuilder Error: {be}", file=sys.stderr)
             sys.exit(1)
         except Exception as e:
             logger.error(f"Unexpected Builder Error: {e}", exc_info=True)
-            print(f"\nUnexpected Builder Error: {e}", file=sys.stderr)
+            print(f"\nBuilder Error: {e}", file=sys.stderr)
             sys.exit(1)
         sys.exit(0)
-
-    # If we got here, we are running the pipeline, so config must have been loaded.
-    if not final_config:  # Should technically be unreachable due to earlier check
-        logger.critical("Configuration was not loaded successfully. Exiting.")
+    if not final_config:
+        logger.critical("Config not loaded.")
         sys.exit(1)
 
-    # --- Run Pipeline ---
     try:
-        logger.info("Starting pipeline run...")
+        logger.info("Starting Quivra pipeline...")
         results_df = run_pipeline(final_config, validate_only=args.validate_only)
-
         if args.validate_only:
-            # Log message already printed by run_pipeline
-            logger.info("Validation successful.")  # Reiterate for clarity
+            logger.info("Pipeline validation successful.")
             sys.exit(0)
-
         if results_df.is_empty():
-            logger.info(
-                "Pipeline finished successfully, but no results were generated."
-            )
+            logger.info("Pipeline finished. No results.")
         elif args.out:
-            output_path = args.out
-            logger.info(
-                f"Writing {results_df.height} result records to CSV: {output_path}"
-            )
+            logger.info(f"Writing {results_df.height} results to {args.out}")
             try:
-                output_path.parent.mkdir(parents=True, exist_ok=True)
-                results_df.write_csv(output_path)
-                logger.info(f"Successfully wrote results to {output_path}")
-            except Exception as write_err:
-                logger.error(
-                    f"Failed to write output CSV to {output_path}: {write_err}",
-                    exc_info=True,
-                )
-                print(
-                    f"\nERROR: Failed to write output file: {write_err}",
-                    file=sys.stderr,
-                )
+                args.out.parent.mkdir(parents=True, exist_ok=True)
+                results_df.write_csv(args.out)
+                logger.info(f"Results saved to {args.out}")
+            except Exception as e:
+                logger.error(f"Failed to write CSV: {e}", exc_info=True)
+                print(f"\nERROR writing output: {e}", file=sys.stderr)
                 sys.exit(1)
         else:
-            logger.info("Displaying results in console:")
-            try:
-                # Use a more robust table format that handles multi-line errors better
-                print(
-                    tabulate(
-                        results_df, headers="keys", tablefmt="psql", showindex=False
-                    )
+            logger.info("Displaying results:")
+            cols_to_display = results_df.columns
+            if (
+                "analysis_task" in cols_to_display
+            ):  # Ensure 'analysis_task' is first for readability
+                cols_to_display = ["analysis_task"] + [
+                    c for c in cols_to_display if c != "analysis_task"
+                ]
+            print(
+                tabulate(
+                    results_df.select(cols_to_display),
+                    headers="keys",
+                    tablefmt="psql",
+                    showindex=False,
                 )
-            except Exception as tabulate_err:
-                logger.error(
-                    f"Failed to tabulate results for console output: {tabulate_err}",
-                    exc_info=True,
-                )
-                # Fallback to simple print if tabulate fails
-                print(
-                    "\nERROR: Failed to format results table. Printing raw DataFrame:"
-                )
-                print(results_df)
-                sys.exit(1)
+            )
         sys.exit(0)
-
     except QuivraError as e:
-        logger.critical(f"Quivra Error: {e}", exc_info=False)
+        logger.critical(f"Quivra Error: {e}")
         print(f"\nERROR: {e}", file=sys.stderr)
         sys.exit(1)
     except Exception as e:
-        logger.critical(f"An unexpected critical error occurred: {e}", exc_info=True)
+        logger.critical(f"Unexpected critical error: {e}", exc_info=True)
         print(f"\nCRITICAL ERROR: {e}", file=sys.stderr)
         sys.exit(1)
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "quivra"
-version = "0.4.0"
+version = "0.6.0"
 description = "Quivra: Configurable Data Quality & Analysis Pipeline using Polars."
 readme = "README.md"
 authors = [
@@ -26,7 +26,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Topic :: Utilities",
 ]
-keywords = ["data quality", "polars", "yaml", "pipeline", "validation", "metrics", "dq"]
+keywords = ["data quality", "polars", "yaml", "pipeline", "validation", "metrics", "dq", "views"]
 
 # Core Dependencies - Needed for basic operation including builder & URL metric
 dependencies = [

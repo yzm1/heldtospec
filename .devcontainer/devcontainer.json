@@ -17,7 +17,6 @@
 				],
 				"python.testing.unittestEnabled": false,
 				"python.testing.pytestEnabled": true,
-				// Linting/Formatting settings (assuming Ruff)
 				"editor.formatOnSave": true,
 				"[python]": {
 					"editor.defaultFormatter": "charliermarsh.ruff",

@@ -1,7 +1,8 @@
 # --- src/quivra/views.py ---
 
 import re
-from typing import Any, Dict, Iterator, Tuple
+from collections.abc import Iterator
+from typing import Any, Dict, Tuple
 from typing import List as TypingList
 
 import polars as pl
@@ -54,7 +55,7 @@ def _range(df: pl.LazyFrame, column_range_str: str) -> pl.LazyFrame:
 
 def vertical_iter(
     df: pl.LazyFrame, id_col: str, order_col: str
-) -> Iterator[Tuple[pl.LazyFrame, Dict[str, Any]]]:
+) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
     """Yields sorted groups based on id_col and order_col."""
     logger.info(
         f"Generating 'vertical-iter' view by id='{id_col}', order='{order_col}'"
@@ -77,7 +78,7 @@ def vertical_iter(
         raise ViewError(f"Error in 'vertical-iter': {e}") from e
 
 
-def vertical_multi(df: pl.LazyFrame) -> Iterator[Tuple[pl.LazyFrame, Dict[str, Any]]]:
+def vertical_multi(df: pl.LazyFrame) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
     """Yields the entire DataFrame once."""
     logger.info("Generating 'vertical-multi' view (full DataFrame)")
     yield df, {}
@@ -85,7 +86,7 @@ def vertical_multi(df: pl.LazyFrame) -> Iterator[Tuple[pl.LazyFrame, Dict[str, A
 
 def horizontal(
     df: pl.LazyFrame, column_range: str
-) -> Iterator[Tuple[pl.LazyFrame, Dict[str, Any]]]:
+) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
     """Yields a DataFrame containing only the specified column range."""
     logger.info(f"Generating 'horizontal' view with range='{column_range}'")
     try:
@@ -96,12 +97,31 @@ def horizontal(
         raise ViewError(f"Error in 'horizontal' view: {e}") from e
 
 
+def horizontal_slice_aggregate(
+    df: pl.LazyFrame, column_range: str
+) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
+    """Yields a DataFrame containing only the specified column range, for aggregate metrics."""
+    logger.info(
+        f"Generating 'horizontal_slice_aggregate' view with range='{column_range}'"
+    )
+    try:
+        # _range selects the columns for the horizontal slice
+        yield (
+            _range(df, column_range),
+            {"column_range_applied": column_range},
+        )  # meta_info can indicate the range
+    except ConfigError:  # Propagate ConfigError from _range
+        raise
+    except Exception as e:
+        raise ViewError(f"Error in 'horizontal_slice_aggregate' view: {e}") from e
+
+
 def impact(
     df: pl.LazyFrame,
-    predictors: TypingList[str],
-    targets: TypingList[str],
-    group_by: TypingList[str],
-) -> Iterator[Tuple[Tuple[pl.LazyFrame, pl.Series], Dict[str, Any]]]:
+    predictors: list[str],
+    targets: list[str],
+    group_by: list[str],
+) -> Iterator[tuple[tuple[pl.LazyFrame, pl.Series], dict[str, Any]]]:
     """Yields (X_lazy, y_series) tuples for each target, potentially grouped."""
     logger.info(
         f"Generating 'impact' view: preds={predictors}, targets={targets}, groups={group_by}"
@@ -125,7 +145,7 @@ def impact(
         group_log = "all_data"
         if group_by:
             keys = group_key if isinstance(group_key, tuple) else (group_key,)
-            meta = dict(zip(group_by, keys))
+            meta = dict(zip(group_by, keys, strict=False))
             group_log = ", ".join(f"{k}={v}" for k, v in meta.items())
         logger.debug(f"impact: Processing group '{group_log}'")
         try:

@@ -4,9 +4,10 @@ from typing import Dict
 
 import polars as pl
 
-from .config import Dataset  # Import FileSpec for type hint if needed elsewhere
-from .errors import ConfigError
-from .errors import DataJoinError
+from .config import (
+    DataSourceDefinition,  # Import FileSpec for type hint if needed elsewhere
+)
+from .errors import ConfigError, DataJoinError
 from .ingest import load_file
 from .log import logger
 
@@ -25,7 +26,7 @@ def _split_join_key(alias_dot_col: str, key_role: str) -> tuple[str, str]:
     return alias, col
 
 
-def build_dataset(ds: Dataset) -> pl.LazyFrame:
+def build_dataset(ds: DataSourceDefinition) -> pl.LazyFrame:
     """Loads files and executes joins defined in a Dataset configuration."""
     logger.info(f"Building dataset: '{ds.name}'")
     if not ds.files:
@@ -35,7 +36,7 @@ def build_dataset(ds: Dataset) -> pl.LazyFrame:
         return pl.LazyFrame()  # Return empty LazyFrame (no schema)
 
     # --- Load all files first ---
-    frames: Dict[str, pl.LazyFrame] = {}
+    frames: dict[str, pl.LazyFrame] = {}
     for fs_spec in ds.files:
         try:
             # load_file handles FileNotFoundError, ConfigError, DataIngestError

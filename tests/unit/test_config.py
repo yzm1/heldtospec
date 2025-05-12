@@ -2,82 +2,161 @@
 import pytest
 from pydantic import ValidationError
 
-# FIXED: Import RootConfig from correct path relative to tests
-# Assuming tests/ is sibling to src/
-from quivra.config import Dataset, Estimator, FileSpec, JoinRule, RootConfig
-from quivra.errors import ConfigError
+from quivra.config import (
+    AnalysisTask,
+    BaseStrategyOptions,
+    ColumnMetricRule,
+    DataSourceDefinition,
+    FileSource,
+    JoinRule,
+    RootConfig,
+)
 
 
-# --- Estimator Validation ---
-def test_estimator_valid_views():
-    Estimator(name="e1", dataset="d1", view="vertical-multi")
-    Estimator(
-        name="e2", dataset="d1", view="vertical-iter", id_col="id", order_col="ts"
+# --- AnalysisTask Validation ---
+def test_analysistask_basic_structure_with_aliases():
+    task = AnalysisTask(
+        name="task1",
+        dataset="ds1",
+        view="column_global",
+        strategy_options={},
+        default_metrics=["metric1"],
     )
-    Estimator(name="e3", dataset="d1", view="horizontal", column_range="a,z")
-    Estimator(name="e4", dataset="d1", view="impact", predictors=["p1"], targets=["t1"])
+    assert task.name == "task1"
+    assert task.data_source_name == "ds1"
+    assert task.data_view_strategy == "column_global"
 
 
-def test_estimator_invalid_vertical_iter():
-    with pytest.raises(ConfigError, match="id_col is required"):
-        Estimator(name="e", dataset="d", view="vertical-iter", order_col="ts")
-    with pytest.raises(ConfigError, match="order_col is required"):
-        Estimator(name="e", dataset="d", view="vertical-iter", id_col="id")
+def test_analysistask_basic_structure_direct_names():
+    task = AnalysisTask(
+        name="task_direct",
+        data_source_name="ds_direct",  # Direct name
+        data_view_strategy="slice_aggregate",  # Direct name
+        strategy_options={"column_range": "a,b"},
+        default_metrics=["metric2"],
+    )
+    assert task.data_source_name == "ds_direct"
+    assert task.data_view_strategy == "slice_aggregate"
 
 
-def test_estimator_invalid_horizontal():
-    with pytest.raises(ConfigError, match="column_range is required"):
-        Estimator(name="e", dataset="d", view="horizontal")
+def test_analysistask_with_strategy_options():
+    task = AnalysisTask(
+        name="task_grouped",
+        data_source_name="ds1",  # Using direct name
+        data_view_strategy="grouped_column_iterative",  # Using direct name
+        strategy_options={"id_col": "user_id", "order_col": "timestamp"},
+        default_metrics=["metric1"],
+    )
+    assert task.strategy_options["id_col"] == "user_id"
 
 
-def test_estimator_invalid_impact():
-    with pytest.raises(ConfigError, match="predictors list cannot be empty"):
-        Estimator(name="e", dataset="d", view="impact", targets=["t"])
-    with pytest.raises(ConfigError, match="targets list cannot be empty"):
-        Estimator(name="e", dataset="d", view="impact", predictors=["p"])
+def test_analysistask_invalid_view_name():
+    with pytest.raises(ValidationError) as excinfo:
+        AnalysisTask(
+            name="task_invalid_view",
+            data_source_name="ds1",
+            data_view_strategy="non_existent_view_strategy",  # This will fail Literal check
+            strategy_options={},
+        )
+    # Check that the error message contains information about the invalid value and field
+    assert "data_view_strategy" in str(excinfo.value)
+    assert "Input tag 'non_existent_view_strategy' found an error" in str(
+        excinfo.value
+    ) or "unexpected value; permitted: 'column_global'" in str(
+        excinfo.value
+    )  # Pydantic v2 error format
 
 
-# --- FileSpec Nested Data ---
-def test_filespec_nested_data():
-    fs = FileSpec(
-        alias="f",
-        path="p.json",
+# --- FileSource Tests ---
+def test_filesource_basic():
+    fs = FileSource(alias="f1", path="data/file.csv")
+    assert fs.alias == "f1"
+
+
+def test_filesource_with_options():
+    fs = FileSource(
+        alias="f2",
+        path="data/file.json",
+        cols=["col_a", "col_b"],
+        rename={"col_a": "new_a"},
+        row_query="new_a > 10",
         data_path="results.items",
         json_columns_to_normalize=["details"],
     )
-    assert fs.data_path == "results.items"
-    assert fs.json_columns_to_normalize == ["details"]
+    assert fs.cols == ["col_a", "col_b"]
+
+
+# --- DataSourceDefinition Tests ---
+def test_datasourcedefinition_basic():
+    ds_def = DataSourceDefinition(
+        name="my_data", files=[FileSource(alias="f", path="p.csv")]
+    )
+    assert ds_def.name == "my_data"
+
+
+def test_datasourcedefinition_with_join():
+    ds_def = DataSourceDefinition(
+        name="joined_data",
+        files=[
+            FileSource(alias="left_f", path="left.csv"),
+            FileSource(alias="right_f", path="right.csv"),
+        ],
+        join=[JoinRule(left="left_f.id", right="right_f.id", how="inner")],
+    )
+    assert ds_def.join[0].how == "inner"
 
 
 # --- RootConfig Merge ---
 def test_rootconfig_merge():
     c1 = RootConfig(
-        datasets=[Dataset(name="d1", files=[FileSpec(alias="f1", path="p1")])],
-        estimators=[Estimator(name="e1", dataset="d1", view="vertical-multi")],
+        data_sources=[
+            DataSourceDefinition(name="d1", files=[FileSource(alias="f1", path="p1")])
+        ],
+        analysis_tasks=[
+            AnalysisTask(
+                name="e1", data_source_name="d1", data_view_strategy="column_global"
+            )
+        ],
+        metric_packages=["pkg1"],
     )
     c2 = RootConfig(
-        datasets=[
-            Dataset(name="d1", files=[FileSpec(alias="f2", path="p2")]),
-            Dataset(name="d2", files=[]),
+        data_sources=[
+            DataSourceDefinition(name="d1", files=[FileSource(alias="f2", path="p2")]),
+            DataSourceDefinition(name="d2", files=[]),
         ],
-        estimators=[Estimator(name="e2", dataset="d2", view="vertical-multi")],
+        analysis_tasks=[
+            AnalysisTask(
+                name="e2", data_source_name="d2", data_view_strategy="column_global"
+            )
+        ],
+        metric_packages=["pkg2", "pkg1"],
     )
-    # FIXED: Pass *configs to merge method correctly
     merged = RootConfig.merge(c1, c2)
-    assert len(merged.datasets) == 2
-    assert merged.datasets[0].name == "d1"
-    assert merged.datasets[0].files[0].alias == "f2"
-    assert merged.datasets[1].name == "d2"
-    assert len(merged.estimators) == 2
-    assert merged.estimators[0].name == "e1"
-    assert merged.estimators[1].name == "e2"
+    assert len(merged.data_sources) == 2
+    ds_map = {ds.name: ds for ds in merged.data_sources}
+    assert ds_map["d1"].files[0].alias == "f2"
+    assert "d2" in ds_map
+    assert len(merged.analysis_tasks) == 2
+    assert sorted(merged.metric_packages) == sorted(["pkg1", "pkg2"])
 
 
-def test_rootconfig_merge_empty_none():
-    c1 = RootConfig(datasets=[Dataset(name="d1", files=[])])
-    c_empty = RootConfig()
-    # FIXED: Pass *configs to merge method correctly
-    assert RootConfig.merge(c1, c_empty).datasets[0].name == "d1"
-    assert RootConfig.merge(c_empty, c1).datasets[0].name == "d1"
-    assert RootConfig.merge(c1, None, c_empty).datasets[0].name == "d1"  # type: ignore # Ignore None type error for test
-    assert RootConfig.merge(None, None) == RootConfig()  # type: ignore # Ignore None type error for test
+def test_rootconfig_aliases_in_yaml_parsing(tmp_path):
+    yaml_content_old_names = """
+datasets: 
+  - name: ds_from_yaml
+    files: [{alias: f_yaml, path: data.csv}]
+estimators: 
+  - name: est_from_yaml
+    dataset: ds_from_yaml 
+    view: column_global    
+    default_metrics: [m1]
+metric_packages: [pkg_yaml]
+"""
+    cfg_path = tmp_path / "test_aliases.yaml"
+    cfg_path.write_text(yaml_content_old_names)
+    from quivra.cli import load_configs_from_paths
+
+    loaded_cfg = load_configs_from_paths([cfg_path])
+    assert loaded_cfg.data_sources[0].name == "ds_from_yaml"
+    assert loaded_cfg.analysis_tasks[0].name == "est_from_yaml"
+    assert loaded_cfg.analysis_tasks[0].data_source_name == "ds_from_yaml"
