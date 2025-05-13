@@ -4,7 +4,7 @@ from pydantic import ValidationError
 
 from quivra.config import (
     AnalysisTask,
-    BaseStrategyOptions,
+    BaseStrategyOptions,  # Not used directly in this file, but good for context
     ColumnMetricRule,
     DataSourceDefinition,
     FileSource,
@@ -15,10 +15,11 @@ from quivra.config import (
 
 # --- AnalysisTask Validation ---
 def test_analysistask_basic_structure_with_aliases():
+    # Corrected: Use actual field names for instantiation
     task = AnalysisTask(
         name="task1",
-        dataset="ds1",
-        view="column_global",
+        data_source_name="ds1",  # Was 'dataset'
+        data_view_strategy="column_global",  # Was 'view'
         strategy_options={},
         default_metrics=["metric1"],
     )
@@ -30,8 +31,8 @@ def test_analysistask_basic_structure_with_aliases():
 def test_analysistask_basic_structure_direct_names():
     task = AnalysisTask(
         name="task_direct",
-        data_source_name="ds_direct",  # Direct name
-        data_view_strategy="slice_aggregate",  # Direct name
+        data_source_name="ds_direct",
+        data_view_strategy="slice_aggregate",
         strategy_options={"column_range": "a,b"},
         default_metrics=["metric2"],
     )
@@ -42,8 +43,8 @@ def test_analysistask_basic_structure_direct_names():
 def test_analysistask_with_strategy_options():
     task = AnalysisTask(
         name="task_grouped",
-        data_source_name="ds1",  # Using direct name
-        data_view_strategy="grouped_column_iterative",  # Using direct name
+        data_source_name="ds1",
+        data_view_strategy="grouped_column_iterative",
         strategy_options={"id_col": "user_id", "order_col": "timestamp"},
         default_metrics=["metric1"],
     )
@@ -55,22 +56,23 @@ def test_analysistask_invalid_view_name():
         AnalysisTask(
             name="task_invalid_view",
             data_source_name="ds1",
-            data_view_strategy="non_existent_view_strategy",  # This will fail Literal check
+            data_view_strategy="non_existent_view_strategy",  # This will fail Literal check # type: ignore
             strategy_options={},
+            default_metrics=[],
+            column_metrics=[],
         )
     # Check that the error message contains information about the invalid value and field
-    assert "data_view_strategy" in str(excinfo.value)
-    assert "Input tag 'non_existent_view_strategy' found an error" in str(
-        excinfo.value
-    ) or "unexpected value; permitted: 'column_global'" in str(
-        excinfo.value
-    )  # Pydantic v2 error format
+    error_str = str(excinfo.value)
+    assert "data_view_strategy" in error_str
+    assert "Input should be" in error_str
+    assert "input_value='non_existent_view_strategy'" in error_str
 
 
 # --- FileSource Tests ---
 def test_filesource_basic():
     fs = FileSource(alias="f1", path="data/file.csv")
     assert fs.alias == "f1"
+    assert fs.path == "data/file.csv"
 
 
 def test_filesource_with_options():
@@ -84,6 +86,10 @@ def test_filesource_with_options():
         json_columns_to_normalize=["details"],
     )
     assert fs.cols == ["col_a", "col_b"]
+    assert fs.rename == {"col_a": "new_a"}
+    assert fs.row_query == "new_a > 10"
+    assert fs.data_path == "results.items"
+    assert fs.json_columns_to_normalize == ["details"]
 
 
 # --- DataSourceDefinition Tests ---
@@ -92,6 +98,7 @@ def test_datasourcedefinition_basic():
         name="my_data", files=[FileSource(alias="f", path="p.csv")]
     )
     assert ds_def.name == "my_data"
+    assert len(ds_def.files) == 1
 
 
 def test_datasourcedefinition_with_join():
@@ -104,6 +111,7 @@ def test_datasourcedefinition_with_join():
         join=[JoinRule(left="left_f.id", right="right_f.id", how="inner")],
     )
     assert ds_def.join[0].how == "inner"
+    assert ds_def.join[0].left == "left_f.id"
 
 
 # --- RootConfig Merge ---
@@ -114,22 +122,32 @@ def test_rootconfig_merge():
         ],
         analysis_tasks=[
             AnalysisTask(
-                name="e1", data_source_name="d1", data_view_strategy="column_global"
+                name="e1",
+                data_source_name="d1",
+                data_view_strategy="column_global",
+                default_metrics=[],
+                column_metrics=[],
             )
         ],
         metric_packages=["pkg1"],
     )
     c2 = RootConfig(
         data_sources=[
-            DataSourceDefinition(name="d1", files=[FileSource(alias="f2", path="p2")]),
+            DataSourceDefinition(
+                name="d1", files=[FileSource(alias="f2", path="p2")]
+            ),  # Overrides d1
             DataSourceDefinition(name="d2", files=[]),
         ],
         analysis_tasks=[
             AnalysisTask(
-                name="e2", data_source_name="d2", data_view_strategy="column_global"
+                name="e2",
+                data_source_name="d2",
+                data_view_strategy="column_global",
+                default_metrics=[],
+                column_metrics=[],
             )
         ],
-        metric_packages=["pkg2", "pkg1"],
+        metric_packages=["pkg2", "pkg1"],  # pkg1 is duplicate
     )
     merged = RootConfig.merge(c1, c2)
     assert len(merged.data_sources) == 2
@@ -137,26 +155,32 @@ def test_rootconfig_merge():
     assert ds_map["d1"].files[0].alias == "f2"
     assert "d2" in ds_map
     assert len(merged.analysis_tasks) == 2
+    task_names = {task.name for task in merged.analysis_tasks}
+    assert "e1" in task_names
+    assert "e2" in task_names
     assert sorted(merged.metric_packages) == sorted(["pkg1", "pkg2"])
 
 
 def test_rootconfig_aliases_in_yaml_parsing(tmp_path):
     yaml_content_old_names = """
-datasets: 
+datasets:
   - name: ds_from_yaml
     files: [{alias: f_yaml, path: data.csv}]
-estimators: 
+estimators:
   - name: est_from_yaml
-    dataset: ds_from_yaml 
-    view: column_global    
+    dataset: ds_from_yaml
+    view: column_global
     default_metrics: [m1]
 metric_packages: [pkg_yaml]
 """
     cfg_path = tmp_path / "test_aliases.yaml"
     cfg_path.write_text(yaml_content_old_names)
+
     from quivra.cli import load_configs_from_paths
 
     loaded_cfg = load_configs_from_paths([cfg_path])
     assert loaded_cfg.data_sources[0].name == "ds_from_yaml"
     assert loaded_cfg.analysis_tasks[0].name == "est_from_yaml"
     assert loaded_cfg.analysis_tasks[0].data_source_name == "ds_from_yaml"
+    assert loaded_cfg.analysis_tasks[0].data_view_strategy == "column_global"
+    assert loaded_cfg.metric_packages == ["pkg_yaml"]

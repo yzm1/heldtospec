@@ -191,10 +191,19 @@ class GroupedColumnIterativeStrategy(ViewStrategy):
             f"Task '{task.name}', {self.strategy_name}: Group by '{opts.id_col}', order by '{opts.order_col}'."
         )
         try:
-            # The # type: ignore[call-arg] is for Pylance's potential confusion with group_by's dynamic dispatch.
-            # For Pylance "LazyGroupBy is not iterable", this is a common type stub issue with Polars.
-            # The iteration itself is correct Polars usage.
-            for grp_id_val, grp_df in df.group_by(opts.id_col, maintain_order=True):  # type: ignore[call-arg, iterable-item]
+            # Collect and sort unique group keys first
+            group_keys_df = df.select(opts.id_col).unique().sort(opts.id_col).collect()
+            if group_keys_df.is_empty():
+                logger.warning(
+                    f"Task '{task.name}', {self.strategy_name}: No unique group keys found for '{opts.id_col}'. No slices generated."
+                )
+                return
+
+            group_keys = group_keys_df[opts.id_col].to_list()
+
+            for grp_id_val in group_keys:  # Iterate over sorted keys
+                logger.debug(f"Processing group key: {grp_id_val}")
+                grp_df = df.filter(pl.col(opts.id_col) == grp_id_val)
                 meta = {
                     "view_strategy": self.strategy_name,
                     "task_name": task.name,
@@ -202,8 +211,9 @@ class GroupedColumnIterativeStrategy(ViewStrategy):
                 }
                 yield grp_df.sort(opts.order_col), meta
         except Exception as e:
+            logger.error(f"Error during grouped iteration: {e}", exc_info=True)
             raise ViewError(
-                f"Task '{task.name}', {self.strategy_name}: Error: {e}"
+                f"Task '{task.name}', {self.strategy_name}: Error processing groups: {e}"
             ) from e
 
 
@@ -295,7 +305,7 @@ class PredictorTargetCorrelationStrategy(ViewStrategy):
         ]
         if missing:
             raise ConfigError(
-                f"Task '{task_name}', {self.strategy_name}: Columns {missing} not in {avail_cols}"
+                f"Task '{task_name}', {self.strategy_name}: Missing columns specified in strategy_options: {missing} (available: {avail_cols})"
             )
 
     def generate_slices(
@@ -308,20 +318,54 @@ class PredictorTargetCorrelationStrategy(ViewStrategy):
         logger.info(
             f"Task '{task.name}', {self.strategy_name}: Preds={opts.predictor_cols}, Targets={opts.target_cols}, Groups={opts.group_by_cols}"
         )
-        groups_iter = (
-            [("", df.clone())]
-            if not opts.group_by_cols
-            else df.group_by(opts.group_by_cols, maintain_order=True)
-        )  # type: ignore[call-arg, iterable-item]
-        for grp_key_val, grp_df in groups_iter:
+
+        group_iter_source: list[Any]  # Define type for mypy
+        if opts.group_by_cols:
+            # Collect and sort unique group keys
+            group_keys_df = (
+                df.select(opts.group_by_cols)
+                .unique()
+                .sort(opts.group_by_cols)
+                .collect()
+            )
+            if group_keys_df.is_empty():
+                logger.warning(
+                    f"Task '{task.name}', {self.strategy_name}: No unique group keys found for {opts.group_by_cols}. No slices generated."
+                )
+                return
+            if len(opts.group_by_cols) == 1:
+                group_iter_source = group_keys_df[opts.group_by_cols[0]].to_list()
+            else:
+                group_iter_source = [tuple(row) for row in group_keys_df.iter_rows()]
+        else:
+            group_iter_source = [None]
+
+        for grp_key_val in group_iter_source:
             meta = {"view_strategy": self.strategy_name, "task_name": task.name}
+            grp_df = df
+
             if opts.group_by_cols:
+                filter_expr = None
                 current_group_keys = (
                     grp_key_val if isinstance(grp_key_val, tuple) else (grp_key_val,)
                 )
-                meta.update(
-                    dict(zip(opts.group_by_cols, current_group_keys, strict=False))
-                )
+                for i, key_col in enumerate(opts.group_by_cols):
+                    col_filter = pl.col(key_col) == current_group_keys[i]
+                    if filter_expr is None:
+                        filter_expr = col_filter
+                    else:
+                        filter_expr = filter_expr & col_filter
+
+                if filter_expr is not None:
+                    grp_df = df.filter(filter_expr)
+                    meta.update(
+                        dict(zip(opts.group_by_cols, current_group_keys, strict=False))
+                    )
+                else:
+                    logger.error(
+                        f"Task '{task.name}', {self.strategy_name}: Failed to build filter expression for group keys {grp_key_val}. Skipping group."
+                    )
+                    continue
             try:
                 X = grp_df.select(opts.predictor_cols)
                 target_col_name_for_log = "unknown_target_in_loop"
@@ -335,8 +379,12 @@ class PredictorTargetCorrelationStrategy(ViewStrategy):
                     }
                     yield (X.clone(), y.clone()), current_meta
             except Exception as e:
+                logger.error(
+                    f"Error processing target '{target_col_name_for_log}' for group {grp_key_val}: {e}",
+                    exc_info=True,
+                )
                 raise ViewError(
-                    f"Task '{task.name}', {self.strategy_name}: Error for target '{target_col_name_for_log}': {e}"
+                    f"Task '{task.name}', {self.strategy_name}: Error for target '{target_col_name_for_log}' in group {grp_key_val}: {e}"
                 ) from e
 
 
@@ -349,6 +397,6 @@ def get_view_strategy_instance(strategy_name: str) -> ViewStrategy:
     s_class = ALL_VIEW_STRATEGIES.get(strategy_name)
     if not s_class:
         raise ConfigError(
-            f"Unknown view strategy: '{strategy_name}'. Available: {list(ALL_VIEW_STRATEGIES.keys())}"
+            f"Unknown view strategy name: '{strategy_name}' (Available: {list(ALL_VIEW_STRATEGIES.keys())})"
         )
     return s_class()
