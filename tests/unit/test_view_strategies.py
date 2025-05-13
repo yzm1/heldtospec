@@ -2,7 +2,9 @@
 import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
-from pydantic import ValidationError as PydanticValidationError
+from pydantic import (
+    ValidationError as PydanticValidationError,
+)
 
 from quivra.capabilities import ViewCapability
 from quivra.config import AnalysisTask, ColumnMetricRule
@@ -48,12 +50,10 @@ def available_cols_for_strategies(
 def create_task_for_strategy(
     strategy_name_arg: str, options: dict, data_source_arg: str = "ds_strat_test"
 ) -> AnalysisTask:
-    # Ensure default_metrics and column_metrics are empty unless needed for a specific test
-    # FIX: Use direct parameter names data_source_name and data_view_strategy
     return AnalysisTask(
         name=f"task_strat_{strategy_name_arg}",
-        data_source_name=data_source_arg,  # Changed from dataset
-        data_view_strategy=strategy_name_arg,  # Changed from view
+        data_source_name=data_source_arg,
+        data_view_strategy=strategy_name_arg,
         strategy_options=options,
         default_metrics=[],
         column_metrics=[],
@@ -103,13 +103,12 @@ def test_grouped_column_iterative_strategy(
             sample_lazyframe_for_strategies, task, validated_options
         )
     )
-    assert len(slices) == 3  # 3 unique IDs: 1, 2, 3
-    assert slices[0][1]["id"] == 1  # Check meta info for group id
+    assert len(slices) == 3
+    assert slices[0][1]["id"] == 1
     assert slices[1][1]["id"] == 2
     assert slices[2][1]["id"] == 3
-    # Check sorting within a group (e.g., group 2)
     group2_df = slices[1][0].collect()
-    assert group2_df["order_val"].to_list() == [10, 30]  # Should be sorted
+    assert group2_df["order_val"].to_list() == [10, 30]
 
 
 def test_grouped_column_iterative_missing_cols(
@@ -150,7 +149,8 @@ def test_slice_column_iterative_strategy(
     )
     assert len(slices) == 1
     assert slices[0][1]["column_range_applied"] == "order_val,col_b"
-    assert slices[0][0].columns == ["order_val", "col_a", "col_b"]
+    # FIX: Use .collect_schema().names() for LazyFrame
+    assert slices[0][0].collect_schema().names() == ["order_val", "col_a", "col_b"]
 
 
 def test_slice_column_iterative_invalid_range(
@@ -200,7 +200,8 @@ def test_slice_aggregate_strategy(
         )
     )
     assert len(slices) == 1
-    assert slices[0][0].columns == ["col_a", "col_b", "col_c"]
+    # FIX: Use .collect_schema().names() for LazyFrame
+    assert slices[0][0].collect_schema().names() == ["col_a", "col_b", "col_c"]
     assert slices[0][1]["column_range_applied"] == "col_a,col_c"
 
 
@@ -240,7 +241,8 @@ def test_predictor_target_correlation_strategy(
         .to_series()
     )
     assert sorted(y_series_slice0.to_list()) == sorted(expected_y_g1.to_list())
-    assert _X_lazy.columns == ["col_a", "col_c"]
+    # FIX: Use .collect_schema().names() for LazyFrame
+    assert _X_lazy.collect_schema().names() == ["col_a", "col_c"]
     assert _X_lazy.collect().height == 2
 
 
