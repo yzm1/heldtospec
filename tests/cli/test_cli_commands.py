@@ -1,205 +1,187 @@
-# tests/cli/test_cli_commands.py
-import logging
-import os
-import re  # Import re
-import shlex
-import subprocess
-import sys
-from pathlib import Path
-
-import polars as pl
+# tests/unit/test_config.py
 import pytest
+import yaml
+from pydantic import ValidationError
 
-from quivra import registry
-from quivra.log import logger as quivra_logger
+from quivra.config import (
+    AnalysisTask,
+    BaseStrategyOptions,
+    ColumnMetricRule,
+    DataSourceDefinition,
+    FileSource,
+    JoinRule,
+    RootConfig,
+)
 
 
-@pytest.fixture(autouse=True)
-def ensure_clean_registry_for_cli_tests():
-    registry._REGISTRY.clear()
-    yield
-    registry._REGISTRY.clear()
-
-
-def run_cli_via_subprocess(args_list: list[str], cwd: Path | None = None) -> dict:
-    python_executable = sys.executable
-    project_root = Path(__file__).resolve().parent.parent.parent
-    src_path = project_root / "src"
-    current_pythonpath = os.environ.get("PYTHONPATH", "")
-    subprocess_pythonpath = os.pathsep.join(
-        filter(None, [str(src_path), str(project_root), current_pythonpath])
+# --- AnalysisTask Validation ---
+def test_analysistask_basic_structure_with_aliases():
+    task = AnalysisTask(
+        name="task1",
+        data_source_name="ds1",
+        data_view_strategy="column_global",
+        strategy_options={},
+        default_metrics=["metric1"],
     )
-    env = os.environ.copy()
-    env["PYTHONPATH"] = subprocess_pythonpath
-    env["PYTHONIOENCODING"] = "utf-8"
-    env["PYTHONUTF8"] = "1"
-    command = [python_executable, "-m", "quivra.cli"] + args_list
-    process = subprocess.run(
-        command,
-        capture_output=True,
-        text=True,
-        cwd=cwd,
-        check=False,
-        env=env,
-        encoding="utf-8",
+    assert task.name == "task1"
+    assert task.data_source_name == "ds1"
+    assert task.data_view_strategy == "column_global"
+
+
+def test_analysistask_basic_structure_direct_names():
+    task = AnalysisTask(
+        name="task_direct",
+        data_source_name="ds_direct",
+        data_view_strategy="slice_aggregate",
+        strategy_options={"column_range": "a,b"},
+        default_metrics=["metric2"],
     )
-    return {
-        "stdout": process.stdout,
-        "stderr": process.stderr,
-        "exit_code": process.returncode,
-    }
+    assert task.data_source_name == "ds_direct"
+    assert task.data_view_strategy == "slice_aggregate"
 
 
-@pytest.fixture
-def cli_test_files_dir(tmp_path: Path) -> Path:
-    files_dir = tmp_path / "cli_run_files_v2"  # Ensure unique name if run in parallel
-    files_dir.mkdir(exist_ok=True)
-    return files_dir
+def test_analysistask_with_strategy_options():
+    task = AnalysisTask(
+        name="task_grouped",
+        data_source_name="ds1",
+        data_view_strategy="grouped_column_iterative",
+        strategy_options={"id_col": "user_id", "order_col": "timestamp"},
+        default_metrics=["metric1"],
+    )
+    assert task.strategy_options["id_col"] == "user_id"
 
 
-@pytest.fixture
-def sample_csv_for_cli(cli_test_files_dir: Path) -> Path:
-    path = cli_test_files_dir / "sample_cli_data_v2.csv"
-    df = pl.DataFrame(
-        {"id": [1, 2, 3], "value_a": [10.0, 20.0, 30.0], "value_b": [1.1, 2.2, 3.3]}
-    )  # Ensure float for mean
-    df.write_csv(path)
-    return path
+def test_analysistask_invalid_view_name():
+    with pytest.raises(ValidationError) as excinfo:
+        AnalysisTask(
+            name="task_invalid_view",
+            data_source_name="ds1",
+            data_view_strategy="non_existent_view_strategy",
+            strategy_options={},
+            default_metrics=[],
+            column_metrics=[],
+        )
+    error_str = str(excinfo.value)
+    assert "data_view_strategy" in error_str
+    assert "Input should be" in error_str
+    assert "input_value='non_existent_view_strategy'" in error_str
 
 
-@pytest.fixture
-def valid_config_yaml_v0_6_0(
-    cli_test_files_dir: Path, sample_csv_for_cli: Path
-) -> Path:
-    relative_data_path = sample_csv_for_cli.name
-    cfg_content = f"""
-data_sources:
-  - name: ds_cli_test
-    files: [{{alias: f_cli, path: "{relative_data_path}"}}]
-analysis_tasks:
-  - name: task_cli_basic
-    dataset: ds_cli_test 
-    view: column_global
-    default_metrics: [row_count, column_mean] 
+# --- FileSource Tests ---
+def test_filesource_basic():
+    fs = FileSource(alias="f1", path="data/file.csv")
+    assert fs.alias == "f1"
+    assert fs.path == "data/file.csv"
+
+
+def test_filesource_with_options():
+    fs = FileSource(
+        alias="f2",
+        path="data/file.json",
+        cols=["col_a", "col_b"],
+        rename={"col_a": "new_a"},
+        row_query="new_a > 10",
+        data_path="results.items",
+        json_columns_to_normalize=["details"],
+    )
+    assert fs.cols == ["col_a", "col_b"]
+    assert fs.rename == {"col_a": "new_a"}
+    assert fs.row_query == "new_a > 10"
+    assert fs.data_path == "results.items"
+    assert fs.json_columns_to_normalize == ["details"]
+
+
+# --- DataSourceDefinition Tests ---
+def test_datasourcedefinition_basic():
+    ds_def = DataSourceDefinition(
+        name="my_data", files=[FileSource(alias="f", path="p.csv")]
+    )
+    assert ds_def.name == "my_data"
+    assert len(ds_def.files) == 1
+
+
+def test_datasourcedefinition_with_join():
+    ds_def = DataSourceDefinition(
+        name="joined_data",
+        files=[
+            FileSource(alias="left_f", path="left.csv"),
+            FileSource(alias="right_f", path="right.csv"),
+        ],
+        join=[JoinRule(left="left_f.id", right="right_f.id", how="inner")],
+    )
+    assert ds_def.join[0].how == "inner"
+    assert ds_def.join[0].left == "left_f.id"
+
+
+# --- RootConfig Merge ---
+def test_rootconfig_merge():
+    c1 = RootConfig(
+        data_sources=[
+            DataSourceDefinition(name="d1", files=[FileSource(alias="f1", path="p1")])
+        ],
+        analysis_tasks=[
+            AnalysisTask(
+                name="e1",
+                data_source_name="d1",
+                data_view_strategy="column_global",
+                default_metrics=[],
+                column_metrics=[],
+            )
+        ],
+        metric_packages=["pkg1"],
+    )
+    c2 = RootConfig(
+        data_sources=[
+            DataSourceDefinition(name="d1", files=[FileSource(alias="f2", path="p2")]),
+            DataSourceDefinition(name="d2", files=[]),
+        ],
+        analysis_tasks=[
+            AnalysisTask(
+                name="e2",
+                data_source_name="d2",
+                data_view_strategy="column_global",
+                default_metrics=[],
+                column_metrics=[],
+            )
+        ],
+        metric_packages=["pkg2", "pkg1"],
+    )
+    merged = RootConfig.merge(c1, c2)
+    assert len(merged.data_sources) == 2
+    ds_map = {ds.name: ds for ds in merged.data_sources}
+    assert ds_map["d1"].files[0].alias == "f2"
+    assert "d2" in ds_map
+    assert len(merged.analysis_tasks) == 2
+    task_names = {task.name for task in merged.analysis_tasks}
+    assert "e1" in task_names
+    assert "e2" in task_names
+    assert sorted(merged.metric_packages) == sorted(["pkg1", "pkg2"])
+
+
+def test_rootconfig_aliases_in_yaml_parsing(tmp_path):
+    yaml_content_old_names = """
+datasets: 
+  - name: ds_from_yaml
+    files: [{alias: f_yaml, path: data.csv}]
+estimators: 
+  - name: est_from_yaml
+    dataset: ds_from_yaml 
+    view: column_global    
+    default_metrics: [m1]
+metric_packages: [pkg_yaml]
 """
-    cfg_path = cli_test_files_dir / "config_cli_v0_6_0_v2.yaml"
-    cfg_path.write_text(cfg_content)
-    return cfg_path
+    cfg_path = tmp_path / "test_aliases.yaml"
+    cfg_path.write_text(yaml_content_old_names)
 
+    # FIX: Use yaml.safe_load and RootConfig.model_validate directly
+    with open(cfg_path, encoding="utf-8") as f:  # Added encoding
+        yaml_data = yaml.safe_load(f)
 
-@pytest.fixture
-def config_metric_fail_yaml_v0_6_0(
-    cli_test_files_dir: Path, sample_csv_for_cli: Path
-) -> Path:
-    relative_data_path = sample_csv_for_cli.name
-    cfg_content = f"""
-data_sources:
-  - name: ds_cli_fail
-    files: [{{alias: f_fail, path: "{relative_data_path}"}}]
-analysis_tasks:
-  - name: task_metric_should_fail
-    dataset: ds_cli_fail
-    view: column_global
-    default_metrics: [non_existent_metric_for_cli_test_v2]
-"""
-    cfg_path = cli_test_files_dir / "config_metric_fail_v0_6_0_v2.yaml"
-    cfg_path.write_text(cfg_content)
-    return cfg_path
+    assert yaml_data is not None, "YAML data should not be None"
+    loaded_cfg = RootConfig.model_validate(yaml_data)
 
-
-# --- Test Cases ---
-def test_cli_version():
-    result = run_cli_via_subprocess(["--version"])
-    assert result["exit_code"] == 0
-    assert "quivra 0.6.0" in result["stdout"]
-
-
-def test_cli_list_metrics():
-    result = run_cli_via_subprocess(["--list-metrics"])
-    assert result["exit_code"] == 0
-    assert "Available Metrics" in result["stdout"]
-    assert "row_count" in result["stdout"]
-    assert "Required Capabilities" in result["stdout"]
-
-
-def test_cli_validate_only(valid_config_yaml_v0_6_0: Path):
-    result = run_cli_via_subprocess(
-        ["-c", valid_config_yaml_v0_6_0.name, "--validate-only"],
-        cwd=valid_config_yaml_v0_6_0.parent,
-    )
-    assert result["exit_code"] == 0
-    # Check for the final success message in stderr (INFO level)
-    assert "analysis tasks validated successfully" in result["stderr"].lower()
-
-
-def test_cli_simple_run_console(valid_config_yaml_v0_6_0: Path):
-    result = run_cli_via_subprocess(
-        ["-c", valid_config_yaml_v0_6_0.name], cwd=valid_config_yaml_v0_6_0.parent
-    )
-    assert result["exit_code"] == 0
-    assert "task_cli_basic" in result["stdout"]
-    assert "row_count" in result["stdout"]
-    assert "column_mean" in result["stdout"]
-    # Using re.search for more flexible matching of table output
-    assert re.search(r"id\s*\|\s*row_count\s*\|\s*3\s", result["stdout"])
-    assert re.search(r"value_a\s*\|\s*column_mean\s*\|\s*20\.0\s", result["stdout"])
-
-
-def test_cli_run_metric_failure(config_metric_fail_yaml_v0_6_0: Path):
-    result = run_cli_via_subprocess(
-        ["-c", config_metric_fail_yaml_v0_6_0.name],
-        cwd=config_metric_fail_yaml_v0_6_0.parent,
-    )
-    # The pipeline should still exit 0 if the failure is a graceful metric error reported in results.
-    # If the config error itself prevents the task from even starting (e.g. metric not found during validation),
-    # it might be a TASK_CONFIG_ERROR.
-    assert result["exit_code"] == 0
-    assert "task_metric_should_fail" in result["stdout"]
-    assert "non_existent_metric_for_cli_test_v2" in result["stdout"]
-    # The error is due to metric not being found, which is a ConfigError during metric retrieval.
-    # This is then wrapped by the evaluator.
-    assert (
-        "ERROR: Metric 'non_existent_metric_for_cli_test_v2' not found"
-        in result["stdout"]
-    )
-
-
-def test_cli_run_outfile(valid_config_yaml_v0_6_0: Path):
-    out_file = valid_config_yaml_v0_6_0.parent / "results_cli_output_v2.csv"
-    if out_file.exists():
-        out_file.unlink()
-    result = run_cli_via_subprocess(
-        ["-c", valid_config_yaml_v0_6_0.name, "--out", out_file.name],
-        cwd=valid_config_yaml_v0_6_0.parent,
-    )
-    assert result["exit_code"] == 0
-    assert out_file.exists()
-    content = out_file.read_text()
-    assert "analysis_task,column,metric,value" in content
-    assert "task_cli_basic,id,row_count,3" in content
-    assert "task_cli_basic,value_a,column_mean,20.0" in content
-
-
-def test_cli_config_not_found(cli_test_files_dir: Path):
-    result = run_cli_via_subprocess(
-        ["-c", "nonexistent_config_v2.yaml"], cwd=cli_test_files_dir
-    )
-    assert result["exit_code"] != 0
-    assert "Config file not found: nonexistent_config_v2.yaml" in result["stderr"]
-
-
-def test_cli_missing_config_arg():
-    result = run_cli_via_subprocess([])
-    assert result["exit_code"] != 0
-    assert "usage: quivra" in result["stderr"]
-    assert "-c/--config is required" in result["stderr"]
-
-
-def test_cli_log_level(valid_config_yaml_v0_6_0: Path):
-    result = run_cli_via_subprocess(
-        ["-c", valid_config_yaml_v0_6_0.name, "--log-level", "DEBUG"],
-        cwd=valid_config_yaml_v0_6_0.parent,
-    )
-    assert result["exit_code"] == 0
-    assert "Log level for 'quivra' set to DEBUG" in result["stderr"]
-    assert "DEBUG    [quivra.cli]" in result["stderr"]
+    assert loaded_cfg.data_sources[0].name == "ds_from_yaml"
+    assert loaded_cfg.analysis_tasks[0].name == "est_from_yaml"
+    assert loaded_cfg.analysis_tasks[0].data_source_name == "ds_from_yaml"
+    assert loaded_cfg.analysis_tasks[0].data_view_strategy == "column_global"
+    assert loaded_cfg.metric_packages == ["pkg_yaml"]

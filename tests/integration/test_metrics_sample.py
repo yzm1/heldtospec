@@ -98,7 +98,7 @@ def test_value_anomaly_zscore_not_detected(anomaly_data_lf, zscore_metric_2p0):
 
 
 def test_value_anomaly_zscore_insufficient_data():
-    metric = ValueAnomalyZScore()
+    metric = ValueAnomalyZScore()  # Uses default threshold
     df_short = pl.LazyFrame({"value": [5.0, 5.5]})
     result = metric(df_short)
     assert isinstance(result, dict)
@@ -106,4 +106,8 @@ def test_value_anomaly_zscore_insufficient_data():
     assert result is not None
     assert result["is_anomaly"] is False
     assert result["z_score"] is None
-    assert result["reason"] == "Insufficient data"
+    # FIX: Corrected assertion for the reason string
+    assert (
+        result["reason"]
+        == "Insufficient data for Z-score (less than 3 non-null values)"
+    )

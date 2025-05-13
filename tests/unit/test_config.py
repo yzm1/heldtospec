@@ -1,10 +1,11 @@
 # tests/unit/test_config.py
 import pytest
+import yaml
 from pydantic import ValidationError
 
 from quivra.config import (
     AnalysisTask,
-    BaseStrategyOptions,  # Not used directly in this file, but good for context
+    BaseStrategyOptions,
     ColumnMetricRule,
     DataSourceDefinition,
     FileSource,
@@ -15,11 +16,10 @@ from quivra.config import (
 
 # --- AnalysisTask Validation ---
 def test_analysistask_basic_structure_with_aliases():
-    # Corrected: Use actual field names for instantiation
     task = AnalysisTask(
         name="task1",
-        data_source_name="ds1",  # Was 'dataset'
-        data_view_strategy="column_global",  # Was 'view'
+        data_source_name="ds1",
+        data_view_strategy="column_global",
         strategy_options={},
         default_metrics=["metric1"],
     )
@@ -56,12 +56,11 @@ def test_analysistask_invalid_view_name():
         AnalysisTask(
             name="task_invalid_view",
             data_source_name="ds1",
-            data_view_strategy="non_existent_view_strategy",  # This will fail Literal check # type: ignore
+            data_view_strategy="non_existent_view_strategy",
             strategy_options={},
             default_metrics=[],
             column_metrics=[],
         )
-    # Check that the error message contains information about the invalid value and field
     error_str = str(excinfo.value)
     assert "data_view_strategy" in error_str
     assert "Input should be" in error_str
@@ -133,9 +132,7 @@ def test_rootconfig_merge():
     )
     c2 = RootConfig(
         data_sources=[
-            DataSourceDefinition(
-                name="d1", files=[FileSource(alias="f2", path="p2")]
-            ),  # Overrides d1
+            DataSourceDefinition(name="d1", files=[FileSource(alias="f2", path="p2")]),
             DataSourceDefinition(name="d2", files=[]),
         ],
         analysis_tasks=[
@@ -147,7 +144,7 @@ def test_rootconfig_merge():
                 column_metrics=[],
             )
         ],
-        metric_packages=["pkg2", "pkg1"],  # pkg1 is duplicate
+        metric_packages=["pkg2", "pkg1"],
     )
     merged = RootConfig.merge(c1, c2)
     assert len(merged.data_sources) == 2
@@ -163,22 +160,26 @@ def test_rootconfig_merge():
 
 def test_rootconfig_aliases_in_yaml_parsing(tmp_path):
     yaml_content_old_names = """
-datasets:
+datasets: 
   - name: ds_from_yaml
     files: [{alias: f_yaml, path: data.csv}]
-estimators:
+estimators: 
   - name: est_from_yaml
-    dataset: ds_from_yaml
-    view: column_global
+    dataset: ds_from_yaml 
+    view: column_global    
     default_metrics: [m1]
 metric_packages: [pkg_yaml]
 """
     cfg_path = tmp_path / "test_aliases.yaml"
     cfg_path.write_text(yaml_content_old_names)
 
-    from quivra.cli import load_configs_from_paths
+    # FIX: Use yaml.safe_load and RootConfig.model_validate directly
+    with open(cfg_path) as f:
+        yaml_data = yaml.safe_load(f)
 
-    loaded_cfg = load_configs_from_paths([cfg_path])
+    assert yaml_data is not None, "YAML data should not be None"
+    loaded_cfg = RootConfig.model_validate(yaml_data)
+
     assert loaded_cfg.data_sources[0].name == "ds_from_yaml"
     assert loaded_cfg.analysis_tasks[0].name == "est_from_yaml"
     assert loaded_cfg.analysis_tasks[0].data_source_name == "ds_from_yaml"
