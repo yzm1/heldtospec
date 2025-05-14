@@ -2,7 +2,7 @@
 
 *Aim fast. Measure true.*
 
-> **Quivra** bundles every file, join, and metric you need into one lightning-fast quality-scoring pipeline—powered by [Polars](https://www.pola.rs/) and declared in plain YAML. (Version 0.6.0+)
+> **Quivra** bundles every file, join, and metric you need into one lightning-fast quality-scoring pipeline—powered by [Polars](https://www.pola.rs/) and declared in plain YAML. (Version 0.1.0+)
 
 ---
 
@@ -23,7 +23,7 @@
 
 ```bash
 # 1. Install
-pip install quivra                 # From PyPI (once 0.6.0+ is released)
+pip install quivra                 # From PyPI (once 0.1.0+ is released)
 # Or, from source (for current dev version):
 # git clone [https://github.com/your-repo/quivra](https://github.com/your-repo/quivra) && cd quivra # Replace with actual repo
 # pip install -e .
@@ -145,7 +145,7 @@ python -m quivra -c example.yaml --out report.csv
 import polars as pl
 from quivra.registry import register
 from quivra.capabilities import ViewCapability # Import capabilities
-from typing import Set # Or `set` for Python 3.9+ in type hints
+from typing import Set
 
 @register
 class MyCustomRowCount:
@@ -203,4 +203,4 @@ You may freely use, modify, and distribute it—commercially or otherwise—prov
 
 ---
 
-*© 2024-2025 — Quivra project.*
+*© 2025 — Quivra project.*

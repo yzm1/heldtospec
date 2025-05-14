@@ -45,3 +45,12 @@ datasets:
         # id_extraction_pattern: "(?P<id>.*)/raw/.*"
 ```
 This source type would then scan the directories, find all matching JSON files, and present them as a DataFrame (perhaps with columns like run_id, file_path, file_content_as_string_or_bytes) to your estimators and metrics. This would eliminate the need for a manually generated manifest CSV for this specific purpose. 
+
+## Integration into pytest
+
+Quivra to be bundled in a pytest-quivra plugin.
+
+Benefits:
+- Zero Python boilerplate for each new dataset check.
+- Test output lists failures with standard pytest formatting.
+- Works with -k, -x, markers, parallel pytest -n auto, etc.
