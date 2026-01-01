@@ -1,6 +1,7 @@
 # tests/metrics/test_metrics_consistency.py
 import polars as pl
 import pytest
+
 from quivra.errors import MetricError  # FIXED: Import MetricError
 
 try:

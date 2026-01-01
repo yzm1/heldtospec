@@ -174,7 +174,7 @@
 | 5.3.1 | Update CLI `--help` text for all commands | 0.3.2, 2.2.1 | src/quivra/cli.py, ROADMAP Phase 5.3 | Low | Should | completed | A1 |
 | 5.3.2 | Create `src/quivra/cli/help_text.py` for rich help formatting | 5.3.1 | src/quivra/cli/help_text.py, ROADMAP Phase 5.3 | Low | Should | completed | A1 |
 | 5.3.3 | Add command examples to `--help` output | 5.3.2 | src/quivra/cli.py | Low | Should | completed | A1 |
-| 5.4.1 | Add `questionary>=2.1.0` to dependencies | 0.3.2 | pyproject.toml, ROADMAP Phase 5.4 | Low | Should | not-started | |
+| 5.4.1 | Add `questionary>=2.1.0` to dependencies | 0.3.2 | pyproject.toml, ROADMAP Phase 5.4 | Low | Should | completed | A1 |
 | 5.4.2 | Create `src/quivra/builder/interactive.py` module | 5.4.1 | ROADMAP Phase 5.4 | High | Should | not-started | |
 | 5.4.3 | Implement interactive data source builder (questionary prompts) | 5.4.2 | src/quivra/builder/interactive.py, ROADMAP Phase 5.4 | High | Should | not-started | |
 | 5.4.4 | Implement interactive analysis task builder | 5.4.2 | src/quivra/builder/interactive.py, ROADMAP Phase 5.4 | High | Should | not-started | |
@@ -195,10 +195,10 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 6.1.1 | Reorganize tests into `unit/`, `integration/`, `e2e/` directories | 0.3.2 | tests/, ROADMAP Phase 6.1 | Low | Should | not-started | |
-| 6.1.2 | Move `test_config.py` to `tests/unit/test_config.py` | 6.1.1 | tests/unit/test_config.py | Low | Should | not-started | |
-| 6.1.3 | Move `test_ingest_helpers.py` to `tests/unit/test_ingest.py` | 6.1.1 | tests/unit/test_ingest.py | Low | Should | not-started | |
-| 6.1.4 | Move `test_metric_loader.py` to `tests/unit/test_metric_loader.py` | 6.1.1 | tests/unit/test_metric_loader.py | Low | Should | not-started | |
+| 6.1.1 | Reorganize tests into `unit/`, `integration/`, `e2e/` directories | 0.3.2 | tests/, ROADMAP Phase 6.1 | Low | Should | completed | A1 |
+| 6.1.2 | Move `test_config.py` to `tests/unit/test_config.py` | 6.1.1 | tests/unit/test_config.py | Low | Should | completed | A1 |
+| 6.1.3 | Move `test_ingest_helpers.py` to `tests/unit/test_ingest.py` | 6.1.1 | tests/unit/test_ingest.py | Low | Should | completed | A1 |
+| 6.1.4 | Move `test_metric_loader.py` to `tests/unit/test_metric_loader.py` | 6.1.1 | tests/unit/test_metric_loader.py | Low | Should | completed | A1 |
 | 6.1.5 | Create `tests/e2e/` directory structure | 6.1.1 | tests/e2e/ | Low | Should | completed | A1 |
 | 6.1.6 | Create `tests/fixtures/` directory with sample data files | 6.1.1 | tests/fixtures/ | Low | Should | completed | A1 |
 | 6.1.7 | Create comprehensive `conftest.py` with pytest fixtures | 0.3.2 | tests/conftest.py, ROADMAP Phase 6.1 | Medium | Should | not-started | |
@@ -257,18 +257,18 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 8.1.1 | Finalize versioning strategy (SemVer 0.2 → 1.0) | 0.3.2 | ROADMAP Phase 8.1, pyproject.toml | Low | Must | not-started | |
-| 8.1.2 | Set current version to 0.2.0 in `pyproject.toml` | 8.1.1 | pyproject.toml | Low | Must | not-started | |
+| 8.1.1 | Finalize versioning strategy (SemVer 0.2 → 1.0) | 0.3.2 | ROADMAP Phase 8.1, pyproject.toml | Low | Must | completed | A1 |
+| 8.1.2 | Set current version to 0.2.0 in `pyproject.toml` | 8.1.1 | pyproject.toml | Low | Must | completed | A1 |
 | 8.1.3 | Increment version to 1.0.0 on final release | 8.1.1 | pyproject.toml | Low | Must | not-started | |
 | 8.2.1 | Pre-release checklist: All tests pass on Python 3.10-3.13 | 0.4.1, 6.2.1 | ROADMAP Phase 8.2 | Low | Must | not-started | |
-| 8.2.2 | Pre-release checklist: Ruff lint passes with zero warnings | 0.4.3 | ROADMAP Phase 8.2 | Low | Must | not-started | |
-| 8.2.3 | Pre-release checklist: Mypy type check passes | 0.4.3 | ROADMAP Phase 8.2 | Low | Must | not-started | |
+| 8.2.2 | Pre-release checklist: Ruff lint passes with zero warnings | 0.4.3 | ROADMAP Phase 8.2 | Low | Must | completed | A1 |
+| 8.2.3 | Pre-release checklist: Mypy type check passes | 0.4.3 | ROADMAP Phase 8.2 | Low | Must | completed | A1 |
 | 8.2.4 | Pre-release checklist: Coverage ≥ 80% reported by codecov | 0.4.4, 6.2.1 | ROADMAP Phase 8.2 | Low | Must | not-started | |
 | 8.2.5 | Pre-release checklist: README has working quick-start | 5.1.2 | ROADMAP Phase 8.2, README.md | Low | Must | not-started | |
-| 8.2.6 | Pre-release checklist: CHANGELOG.md is up to date | 0.5.1 | ROADMAP Phase 8.2, CHANGELOG.md | Low | Must | not-started | |
-| 8.2.7 | Pre-release checklist: All CLI commands have `--help` | 5.3.1 | ROADMAP Phase 8.2, src/quivra/cli.py | Low | Must | not-started | |
+| 8.2.6 | Pre-release checklist: CHANGELOG.md is up to date | 0.5.1 | ROADMAP Phase 8.2, CHANGELOG.md | Low | Must | completed | A1 |
+| 8.2.7 | Pre-release checklist: All CLI commands have `--help` | 5.3.1 | ROADMAP Phase 8.2, src/quivra/cli.py | Low | Must | completed | A1 |
 | 8.2.8 | Pre-release checklist: Example configs work out of the box | 5.2.1-5.2.7 | ROADMAP Phase 8.2, examples/*.yaml | Low | Must | not-started | |
-| 8.2.9 | Pre-release checklist: Contributing guide exists | 5.1.1 | ROADMAP Phase 8.2, CONTRIBUTING.md | Low | Should | not-started | |
+| 8.2.9 | Pre-release checklist: Contributing guide exists | 5.1.1 | ROADMAP Phase 8.2, CONTRIBUTING.md | Low | Should | completed | A1 |
 | 8.3.1 | Package validation: `python -m build` produces valid wheel | 8.2.1 | ROADMAP Phase 8.3 | Low | Must | completed | |
 | 8.3.2 | Package validation: Install from wheel in clean virtualenv | 8.3.1 | ROADMAP Phase 8.3 | Low | Must | completed | |
 | 8.3.3 | Test PyPI: Upload to TestPyPI and verify install | 8.3.1 | ROADMAP Phase 8.3 | Low | Should | completed | |
@@ -372,7 +372,7 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 5.1.7 | Create `docs/GETTING_STARTED.md` with setup instructions | 1.1.3 | docs/GETTING_STARTED.md | Low | Should | not-started | |
+| 5.1.7 | Create `docs/GETTING_STARTED.md` with setup instructions | 1.1.3 | docs/GETTING_STARTED.md | Low | Should | completed | A1 |
 | 5.1.8 | Create `docs/CUSTOM_METRICS.md` with @register decorator guide | 3.2.6 | docs/CUSTOM_METRICS.md, ROADMAP Phase 5.1 | Medium | Should | not-started | |
 | 5.1.9 | Create `docs/CONFIG_REFERENCE.md` with all YAML schema | 0.3.2, 2.6.1, 4.2.1 | docs/CONFIG_REFERENCE.md | Medium | Should | not-started | |
 | 5.1.10 | Create `docs/PERFORMANCE.md` with optimization guide | 7.3.1 | docs/PERFORMANCE.md | Low | Could | completed | A1 |
@@ -431,9 +431,10 @@
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | X.1.1 | Continuous: Monitor GitHub Issues for blocker bugs | None | GitHub Issues | Low | Must | not-started | |
 | X.1.2 | Continuous: Respond to PRs within 24 hours | None | GitHub PRs | Low | Should | not-started | |
-| X.2.1 | Review and apply code style consistently (ruff format) | 0.4.3 | src/, tests/ | Low | Should | not-started | |
-| X.2.2 | Remove all `# TODO` and `# FIXME` comments before release | None | src/ | Low | Must | in-progress | A1 |
-| X.3.1 | Keep ROADMAP.md in sync with task tracker | None | docs/ROADMAP_v1.md, TASK_TRACKER.md | Low | Should | not-started | |
+| X.2.1 | Review and apply code style consistently (ruff format) | 0.4.3 | src/, tests/ | Low | Should | completed | A1 |
+| X.2.2 | Remove all `# TODO` and `# FIXME` comments before release | None | src/ | Low | Must | completed | A1 |
+| X.2.3 | Update ruff config to use `lint.*` keys (remove deprecation warnings) | None | pyproject.toml | Low | Should | completed | A1 |
+| X.3.1 | Keep ROADMAP.md in sync with task tracker | None | docs/ROADMAP_v1.md, TASK_TRACKER.md | Low | Should | completed | A1 |
 | X.4.1 | Create src/quivra/config/ submodule and split config.py | 2.1.1, 2.1.2 | src/quivra/config/models.py, loader.py, validation.py | High | Should | not-started | |
 | X.4.2 | Split cli.py into src/quivra/cli/ submodule (commands, output, errors) | 0.3.2, 2.2.1, 2.4.1, 2.3.2 | src/quivra/cli/commands.py, output.py, errors.py | High | Should | not-started | |
 | X.4.3 | Reorganize src/quivra/ingest.py into ingest/ submodule | 1.1.1, 1.2.3, 1.3.5 | src/quivra/ingest/csv.py, json.py, parquet.py, remote.py | High | Should | not-started | |
@@ -441,13 +442,13 @@
 | X.5.2 | Run mypy in strict mode on entire codebase | X.5.1 | src/ | Medium | Should | not-started | |
 | X.6.1 | Document architectural decisions in ADR format | None | docs/ADR/ | Medium | Could | not-started | |
 | X.6.1 | Document architectural decisions in ADR format | None | docs/ADR/ | Medium | Could | not-started | |
-| X.6.2 | Create debugging guide for troubleshooting common issues | None | docs/DEBUGGING.md | Low | Could | not-started | |
-| X.7.1 | Create `.pre-commit` hooks configuration (ruff, mypy, black) | 0.4.3 | .pre-commit-config.yaml | Low | Should | in-progress | A1 |
-| X.7.2 | Add pre-commit hook for checking for TODO/FIXME comments | X.7.1 | .pre-commit-config.yaml | Low | Should | in-progress | A1 |
+| X.6.2 | Create debugging guide for troubleshooting common issues | None | docs/DEBUGGING.md | Low | Could | completed | A1 |
+| X.7.1 | Create `.pre-commit` hooks configuration (ruff, mypy, black) | 0.4.3 | .pre-commit-config.yaml | Low | Should | completed | A1 |
+| X.7.2 | Add pre-commit hook for checking for TODO/FIXME comments | X.7.1 | .pre-commit-config.yaml | Low | Should | completed | A1 |
 | X.7.3 | Create GitHub pull request template with checklist | None | .github/pull_request_template.md | Low | Should | completed | A1 |
 | X.7.4 | Create issue templates (bug, feature, question) | None | .github/ISSUE_TEMPLATE/ | Low | Should | completed | A1 |
 | X.8.1 | Create `SECURITY.md` with vulnerability disclosure policy | None | SECURITY.md | Low | Should | completed | A1 |
-| X.8.2 | Add code of conduct to repository | None | CODE_OF_CONDUCT.md | Low | Should | in-progress | A1 |
+| X.8.2 | Add code of conduct to repository | None | CODE_OF_CONDUCT.md | Low | Should | completed | A1 |
 | X.9.1 | Create performance baseline tests (store metrics in CI) | 7.1.2 | benchmarks/ | Medium | Could | not-started | |
 | X.9.2 | Implement metrics regression detection (alert if throughput drops >10%) | X.9.1 | .github/workflows/ | Medium | Could | not-started | |
 | X.10.1 | Create Docker image for Quivra (optional) | 8.3.5 | Dockerfile | Medium | Could | not-started | |

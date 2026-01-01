@@ -1,8 +1,9 @@
 # Quivra v1.0 Roadmap: Path to Production-Ready
 
-> **Document Version**: 1.1  
+> **Document Version**: 1.2  
 > **Last Updated**: 2026-01-01  
-> **Status**: Planning  
+> **Status**: In Progress  
+> **Tracker**: See [TASK_TRACKER.md](TASK_TRACKER.md) for granular task status  
 
 ---
 
@@ -94,24 +95,24 @@ These principles guide all decisions in this roadmap:
 ## Feature Prioritization (MoSCoW)
 
 ### Must Have (v1.0.0 Blockers)
-- [ ] Fix all filename typos
-- [ ] Parquet support
-- [ ] URL/S3 transparency (documentation + minor code)
-- [ ] `--validate` / `--dry-run` mode
-- [ ] Semantic exit codes
-- [ ] JSON/CSV output formats
-- [ ] `--list-metrics` command
-- [ ] 80%+ test coverage
-- [ ] PyPI publication
-- [ ] CI/CD pipeline (GitHub Actions)
+- [x] Fix all filename typos (Phase 0 complete)
+- [x] Parquet support (Phase 1 complete)
+- [x] URL/S3 transparency (documentation + minor code) (Phase 1 complete)
+- [x] `--validate` / `--dry-run` mode (Phase 2 complete)
+- [x] Semantic exit codes (Phase 2 complete)
+- [x] JSON/CSV output formats (Phase 2 complete)
+- [x] `--list-metrics` command (Phase 3 complete)
+- [ ] 80%+ test coverage (Phase 6 in progress)
+- [ ] PyPI publication (Phase 8 pending)
+- [x] CI/CD pipeline (GitHub Actions) (Phase 0 complete)
 
 ### Should Have (v1.0.0 Polish)
-- [ ] Environment variable substitution in config
-- [ ] Rich error messages with suggestions
-- [ ] Threshold-based quality gates
-- [ ] Interactive builder (`--build-config`)
-- [ ] 5+ new metrics (stddev, min, max, regex, range)
-- [ ] Parameterized metrics
+- [x] Environment variable substitution in config (Phase 2 complete)
+- [x] Rich error messages with suggestions (Phase 2 complete)
+- [x] Threshold-based quality gates (Phase 2 complete)
+- [ ] Interactive builder (`--build-config`) (Phase 5 in progress)
+- [x] 5+ new metrics (stddev, min, max, regex, range) (Phase 3 partial: stddev, min, max, median, cardinality, duplicate row count)
+- [ ] Parameterized metrics (Phase 3 pending)
 
 ### Could Have (v1.1.0 Candidates)
 - [ ] Database connector (`quivra[db]`)

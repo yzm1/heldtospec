@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Optional
 
 import polars as pl
 import requests  # type: ignore[import-untyped] # If requests has no type hints for Pylance
+
 from quivra.errors import MetricError
 from quivra.log import logger
 from quivra.registry import register

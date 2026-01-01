@@ -2,6 +2,7 @@
 import logging
 
 import pytest
+
 from quivra.config import ColumnMetricRule  # Using new model name
 from quivra.evaluator import _metrics_for_col
 from quivra.log import logger as quivra_logger  # Import the logger instance

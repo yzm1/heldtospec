@@ -1,5 +1,6 @@
 # src/quivra/view_strategies.py
 
+import inspect
 import re
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
@@ -389,7 +390,9 @@ class PredictorTargetCorrelationStrategy(ViewStrategy):
 
 
 ALL_VIEW_STRATEGIES: dict[str, type[ViewStrategy]] = {
-    s_class.strategy_name: s_class for s_class in ViewStrategy.__subclasses__()
+    s_class.strategy_name: s_class  # type: ignore[type-abstract]
+    for s_class in ViewStrategy.__subclasses__()
+    if not inspect.isabstract(s_class)
 }
 
 

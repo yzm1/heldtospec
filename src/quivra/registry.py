@@ -97,7 +97,7 @@ def metric(name: str) -> Callable:
         # Raise ConfigError as this usually indicates a typo in the config YAML
         raise ConfigError(
             f"Metric '{name}' not found. Available metrics: {available or 'None registered.'}"
-        )
+        ) from None
 
 
 def metrics(names: list[str]) -> list[Callable]:

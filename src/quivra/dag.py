@@ -3,6 +3,7 @@
 from typing import Dict
 
 import polars as pl
+from polars.exceptions import PolarsError
 
 from .config import (
     DataSourceDefinition,  # Import FileSpec for type hint if needed elsewhere
@@ -109,7 +110,7 @@ def build_dataset(ds: DataSourceDefinition) -> pl.LazyFrame:
                 l_alias  # Track the alias holding the main evolving frame
             )
 
-        except pl.PolarsError as exc:  # Catch specific Polars errors during join
+        except PolarsError as exc:  # Catch specific Polars errors during join
             raise DataJoinError(
                 f"Dataset '{ds.name}', {join_label}: Polars join operation failed. Error: {exc}"
             ) from exc

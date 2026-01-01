@@ -3,6 +3,7 @@ import re
 
 import polars as pl
 import pytest
+
 from quivra.capabilities import ViewCapability  # Import for test metrics
 from quivra.cli.main import load_configs_from_paths, run_pipeline
 from quivra.config import RootConfig  # For type hinting
@@ -151,7 +152,7 @@ analysis_tasks:
     dataset: d1
     view: grouped_column_iterative
     strategy_options:
-      id_col: "group" 
+      id_col: "group"
       order_col: "id"
     default_metrics: [integration_row_count] # Applied to each column within each group unless overridden
     column_metrics:
@@ -210,7 +211,7 @@ data_sources:
 analysis_tasks:
   - name: task_metric_fail
     dataset: d1
-    view: column_global 
+    view: column_global
     default_metrics: [integration_fail_metric]
 """
     cfg_path = config_file_factory("test_metric_fail.yaml", cfg_content)

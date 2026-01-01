@@ -2,6 +2,7 @@
 """Metrics for assessing data completeness and coverage."""
 
 import polars as pl
+
 from quivra.log import logger
 from quivra.registry import register
 

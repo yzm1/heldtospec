@@ -3,6 +3,7 @@ import re
 from typing import Any, Dict, Optional
 
 import polars as pl
+
 from quivra.errors import MetricError
 from quivra.registry import register
 

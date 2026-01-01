@@ -287,7 +287,7 @@ def _prompt_dataset(existing_dataset_names: list[str]) -> Dataset | None:
     while True:
         confirm_prompt = questionary.confirm(
             f"Add a file spec to dataset '{name}'?",
-            default=True if not files else False,
+            default=bool(not files),
         )
         add_another = confirm_prompt.ask()
         if add_another is None or not add_another:
@@ -310,7 +310,7 @@ def _prompt_dataset(existing_dataset_names: list[str]) -> Dataset | None:
         while True:
             confirm_prompt = questionary.confirm(
                 f"Add a join rule for dataset '{name}'?",
-                default=True if not joins else False,
+                default=bool(not joins),
             )
             add_join = confirm_prompt.ask()
             if add_join is None or not add_join:

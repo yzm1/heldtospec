@@ -1,4 +1,5 @@
 import pytest
+
 from quivra.dag import _split_join_key  # Use quivra path
 from quivra.errors import ConfigError
 

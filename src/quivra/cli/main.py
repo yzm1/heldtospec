@@ -224,9 +224,7 @@ def run_pipeline(
                 r["analysis_task"] = task_name
             all_results.extend(task_res)
             logger.info(f"Task '{task_name}' completed. Added {len(task_res)} results.")
-        except (
-            ConfigError
-        ) as e:  # Catch config errors from strategy or metric validation during execution attempt
+        except ConfigError as e:  # Catch config errors from strategy or metric validation during execution attempt
             logger.error(
                 f"Configuration error executing Task '{task_name}': {e}. Skipping task."
             )

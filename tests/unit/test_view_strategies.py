@@ -5,6 +5,7 @@ from polars.testing import assert_frame_equal
 from pydantic import (
     ValidationError as PydanticValidationError,
 )
+
 from quivra.capabilities import ViewCapability
 from quivra.config import AnalysisTask, ColumnMetricRule
 from quivra.errors import ConfigError, ViewError

@@ -8,15 +8,11 @@ class ViewCapability(Enum):
     """
 
     # --- Data Structure & Granularity ---
-    ITERATES_OVER_COLUMNS = (
-        auto()
-    )  # Strategy yields data where metrics process one column at a time from the (potentially sliced/grouped) data.
+    ITERATES_OVER_COLUMNS = auto()  # Strategy yields data where metrics process one column at a time from the (potentially sliced/grouped) data.
     PROVIDES_AGGREGATE_SLICE = (
         auto()
     )  # Strategy yields a multi-column slice for metrics operating on the whole slice.
-    PROVIDES_FULL_DATASOURCE = (
-        auto()
-    )  # Strategy yields the entire data source as a single slice (metrics might iterate columns or work on the whole).
+    PROVIDES_FULL_DATASOURCE = auto()  # Strategy yields the entire data source as a single slice (metrics might iterate columns or work on the whole).
     PROVIDES_PREDICTOR_TARGET_PAIR = (
         auto()
     )  # Strategy yields (X, y) for correlation/impact analysis.
@@ -28,9 +24,7 @@ class ViewCapability(Enum):
     ACCEPTS_DATASOURCE_ORDERING = (
         auto()
     )  # Strategy can process data ordered by specified columns (often within groups).
-    ACCEPTS_COLUMN_RANGE_SLICING = (
-        auto()
-    )  # Strategy uses a start_col,end_col mechanism to select a horizontal subset of columns.
+    ACCEPTS_COLUMN_RANGE_SLICING = auto()  # Strategy uses a start_col,end_col mechanism to select a horizontal subset of columns.
 
     # --- Metric Input Expectations (more for documentation/future use, less for direct validation against strategy) ---
     # These describe what a metric *does* with the slice it receives.

@@ -68,7 +68,7 @@ if not logger.hasHandlers():
 else:
     # If handlers already exist (e.g., from pytest), just set the level
     logger.setLevel(_numeric_level)
-    for handler in logger.handlers:
+    for handler in logger.handlers:  # type: ignore[assignment]
         handler.setLevel(_numeric_level)
 
 

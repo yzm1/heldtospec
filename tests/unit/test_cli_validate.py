@@ -2,6 +2,7 @@ from unittest.mock import MagicMock, patch
 
 import polars as pl
 import pytest
+
 from quivra.config import AnalysisTask, DataSourceDefinition, RootConfig
 from quivra.errors import DataIngestError
 from quivra.validator import validate_config

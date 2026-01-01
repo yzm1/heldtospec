@@ -161,7 +161,7 @@ def test_output_markdown_orders_analysis_task_first(capsys):
 
     # analysis_task should appear before other columns in header
     lines = output.split("\n")
-    header_line = next((l for l in lines if "analysis_task" in l), "")
+    header_line = next((line for line in lines if "analysis_task" in line), "")
 
     # In the header row, analysis_task should come before metric_name
     if header_line:

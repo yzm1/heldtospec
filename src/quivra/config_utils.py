@@ -23,7 +23,7 @@ def substitute_env_vars(content: str) -> str:
 
     def replace(match: Match) -> str:
         var_name = match.group(1)
-        default_value = match.group(2)
+        default_value = match.group(2)  # Can be None
 
         value = os.environ.get(var_name)
 
@@ -32,7 +32,7 @@ def substitute_env_vars(content: str) -> str:
 
         if default_value is not None:
             logger.debug(f"Env var '{var_name}' not found, using default value.")
-            return default_value
+            return str(default_value)
 
         raise ConfigError(f"Missing environment variable: {var_name}")
 

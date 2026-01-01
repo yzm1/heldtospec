@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 import pytest
+
 from quivra import registry
 from quivra.capabilities import ViewCapability
 from quivra.config import RootConfig

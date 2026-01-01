@@ -396,18 +396,19 @@ def load_source(source: FileSource | DatabaseSource) -> pl.LazyFrame:
             # Identify valid JSON string columns to process
             original_cols_to_drop_after_norm: list[str] = []
             cols_for_parsing_selection: list[str] = [join_key_col]
-            for col_name_to_norm in fs.json_columns_to_normalize:
-                if col_name_to_norm in current_schema_after_select_rename:
-                    if (
-                        current_schema_after_select_rename[col_name_to_norm]
-                        == pl.String
-                    ):
-                        cols_for_parsing_selection.append(col_name_to_norm)
-                        original_cols_to_drop_after_norm.append(col_name_to_norm)
-                    else:
-                        logger.warning(
-                            f"  Column '{col_name_to_norm}' for JSON normalization is not String type. Skipping."
-                        )
+            if fs.json_columns_to_normalize:
+                for col_name_to_norm in fs.json_columns_to_normalize:
+                    if col_name_to_norm in current_schema_after_select_rename:
+                        if (
+                            current_schema_after_select_rename[col_name_to_norm]
+                            == pl.String
+                        ):
+                            cols_for_parsing_selection.append(col_name_to_norm)
+                            original_cols_to_drop_after_norm.append(col_name_to_norm)
+                        else:
+                            logger.warning(
+                                f"  Column '{col_name_to_norm}' for JSON normalization is not String type. Skipping."
+                            )
                 else:
                     logger.warning(
                         f"  Column '{col_name_to_norm}' for JSON normalization not found. Skipping."
@@ -501,7 +502,8 @@ def load_source(source: FileSource | DatabaseSource) -> pl.LazyFrame:
                 raise DataIngestError(
                     "LazyFrame became None unexpectedly before row query."
                 )
-            lf = lf.filter(pl.sql_expr(fs.row_query))
+            if fs.row_query:
+                lf = lf.filter(pl.sql_expr(fs.row_query))
 
         # --- Final Checks ---
         if lf is None:

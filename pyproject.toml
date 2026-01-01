@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "quivra"
-version = "0.1.0"
+version = "0.2.0"
 description = "Quivra: Configurable Data Quality & Analysis Pipeline using Polars."
 readme = "README.md"
 authors = [
@@ -82,11 +82,19 @@ exclude = ["tests*"]
 
 [tool.ruff]
 line-length = 88
-select = ["E", "F", "W", "B", "I", "UP", "ARG", "SIM"] # Base + Bugbear, Isort, Pyupgrade, Unused func args, Simplification
-ignore = [
+lint.select = ["E", "F", "W", "B", "I", "UP", "ARG", "SIM"] # Base + Bugbear, Isort, Pyupgrade, Unused func args, Simplification
+lint.ignore = [
     "E501", # Line length handled by formatter
     "E402", # Ignore module level import not at top of file
     "F401", # Ignore unused imports (handled by isort)
+    "UP035", # Allow deprecated typing imports for Pydantic/compatibility
+    "ARG001", # Allow unused function arguments (may be required by interface)
+    "ARG002", # Allow unused method arguments (may be required by interface)
+    "ARG005", # Allow unused lambda arguments (may be required by signature)
+    "SIM102", # Allow nested ifs when clearer than combined condition
+    "SIM117", # Allow nested with statements for clarity
+    "SIM210", # Allow explicit True/False over bool() for clarity
+    "B017", # Allow pytest.raises(Exception) in tests for broad exception checks
 ]
     
 [tool.ruff.format]
@@ -103,6 +111,10 @@ python_version = "3.10"
 warn_return_any = true
 warn_unused_configs = true
 ignore_missing_imports = true # Be pragmatic, especially with optional deps
+
+[[tool.mypy.overrides]]
+module = "quivra.builder.*"
+ignore_errors = true  # Builder is Phase 5, not yet complete
 # Enable stricter checks gradually if desired
 # check_untyped_defs = true
 # disallow_untyped_defs = true

@@ -2,6 +2,7 @@
 import pytest
 import yaml
 from pydantic import ValidationError
+
 from quivra.config import (
     AnalysisTask,
     BaseStrategyOptions,
@@ -159,13 +160,13 @@ def test_rootconfig_merge():
 
 def test_rootconfig_aliases_in_yaml_parsing(tmp_path):
     yaml_content_old_names = """
-datasets: 
+datasets:
   - name: ds_from_yaml
     files: [{alias: f_yaml, path: data.csv}]
-estimators: 
+estimators:
   - name: est_from_yaml
-    dataset: ds_from_yaml 
-    view: column_global    
+    dataset: ds_from_yaml
+    view: column_global
     default_metrics: [m1]
 metric_packages: [pkg_yaml]
 """

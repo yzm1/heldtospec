@@ -3,6 +3,7 @@
 from typing import Dict, Optional
 
 import polars as pl
+
 from quivra.errors import MetricError
 from quivra.log import logger  # Import logger
 from quivra.registry import register
