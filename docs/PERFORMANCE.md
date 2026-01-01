@@ -1,0 +1,133 @@
+# Performance Guide
+
+This document summarizes practical performance guidance for Quivra, with a focus on Polars lazy evaluation.
+
+## Key Principle: Stay Lazy
+
+Quivra builds datasets as `polars.LazyFrame` and evaluates analysis tasks against lazy data sources.
+
+Prefer:
+- Build transformations as `LazyFrame` expressions
+- Collect only at the boundaries (final output / reporting)
+
+Avoid:
+- Calling `.collect()` inside loops
+- Repeatedly collecting to access schema/columns
+
+## Common Pitfalls
+
+### 1) Accidental early materialization
+
+If you call `.collect()` too early, you lose query optimization and may scan the same source multiple times.
+
+Bad:
+
+```python
+lf = pl.scan_csv(path)
+df = lf.collect()  # too early
+# more work...
+```
+
+Better:
+
+```python
+lf = pl.scan_csv(path)
+lf = lf.with_columns(pl.col("value1").cast(pl.Float64))
+# keep chaining; collect once at the end
+```
+
+### 2) Multiple scans due to repeated actions
+
+Each `collect()` (or `fetch()`) triggers execution. If you need multiple derived results, try to compute them in one pass.
+
+### 3) Using Python loops where expressions work
+
+Prefer vectorized expressions:
+
+```python
+lf = lf.with_columns(
+    (pl.col("value1") / pl.col("value2")).alias("ratio")
+)
+```
+
+### 4) Repeated schema inspection that forces work
+
+In Polars, collecting the full frame to "see columns" is expensive.
+
+Prefer:
+
+```python
+cols = lf.collect_schema().names()
+```
+
+Avoid:
+
+```python
+cols = lf.collect().columns  # forces full execution
+```
+
+### 5) Collecting inside per-column / per-group evaluation
+
+If you collect inside loops, runtime grows quickly with number of columns/groups.
+This is especially easy to do accidentally in strategies that iterate (per-column metrics, grouped analysis).
+
+Rule of thumb: keep the dataset lazy while generating slices; collect only once per final output or when a metric truly requires an eager frame.
+
+## Practical Tips in Quivra
+
+### Cache usage
+
+Quivra includes optional file-load caching for repeated reads of the same file path.
+
+- If you are running many analyses repeatedly in the same process, caching can reduce IO/parse overhead.
+- If you need strict freshness or are memory-constrained, disable caching via CLI when available.
+
+### Schema access
+
+When you only need column names/types, prefer schema-level operations (e.g., `collect_schema()`) rather than materializing the full dataset.
+
+### Column selection
+
+Restrict columns as early as possible:
+- Use `cols` in file sources
+- Use `rename` to avoid downstream confusion
+- Use `row_query` to filter early
+
+### Joins
+
+Joins can dominate runtime on large inputs.
+
+Tips:
+- Select only needed columns from each source before joining
+- Prefer inner joins when possible (smaller result)
+- Validate join keys early to fail fast
+
+## Benchmarking
+
+Use the scripts in `benchmarks/` to track performance over time.
+
+Recommended workflow:
+1. Generate deterministic synthetic datasets
+2. Run benchmarks on an idle machine
+3. Save results for comparison
+
+## When to Collect
+
+Collect at clear boundaries:
+- Emitting final results to JSON/CSV/Markdown/Parquet
+- Debugging / interactive exploration
+
+If you need to debug intermediate state without committing to a full `.collect()`, consider temporarily sampling:
+
+```python
+preview = lf.fetch(100)
+```
+
+(Note: `fetch()` still executes, but limits output rows.)
+
+## Notes
+
+Performance is workload-dependent. If you observe a regression:
+- Re-run with the same dataset + config
+- Check for new `.collect()` calls inside per-column/per-group loops
+- Profile with `cProfile`/`py-spy` and confirm IO vs CPU bottlenecks

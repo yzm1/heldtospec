@@ -3,13 +3,14 @@
 import json
 import re
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from typing import Any, Dict, Optional, Tuple, Union
 from typing import List as TypingList
 
 import polars as pl
 
-from .config import AnalysisTask, ColumnMetricRule
-from .errors import MetricError
+from .config import AnalysisTask, ColumnMetricRule, ThresholdRule
+from .errors import ExitCode, MetricError
 from .log import logger
 from .registry import metrics as get_metric_funcs
 
@@ -249,12 +250,19 @@ def run_analysis_task(
     # The actual data slices come from view_strategy_iterator.
     input_data_context: pl.LazyFrame,
     view_strategy_iterator: Iterator[tuple[Any, dict[str, Any]]],
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], int]:
     """
     Runs a single AnalysisTask by iterating through data slices (from view_strategy_iterator)
     and applying metrics using a dispatch mechanism based on the task's data_view_strategy.
+
+    Returns:
+        Tuple of (results_list, exit_code) where exit_code is:
+        - ExitCode.SUCCESS if all metrics succeeded
+        - ExitCode.METRIC_ERROR if any metric execution errors occurred
+        - ExitCode.THRESHOLD_VIOLATION if thresholds are violated (future implementation)
     """
     all_task_results: list[dict[str, Any]] = []
+    has_metric_errors = False
     logger.info(
         f"Running AnalysisTask '{task_config.name}' (DataSource: '{task_config.data_source_name}', Strategy: '{task_config.data_view_strategy}')"
     )
@@ -307,6 +315,7 @@ def run_analysis_task(
             logger.error(
                 f"AnalysisTask '{task_config.name}': No evaluation handler for strategy '{task_config.data_view_strategy}'. Skipping slice."
             )
+            has_metric_errors = True
             all_task_results.append(
                 {
                     **meta_info,
@@ -323,6 +332,11 @@ def run_analysis_task(
 
         try:
             slice_results = evaluation_func(data_slice, task_config, meta_info)
+            # Check if any results contain errors
+            for result in slice_results:
+                value_str = str(result.get("value", ""))
+                if value_str.startswith("ERROR:"):
+                    has_metric_errors = True
             all_task_results.extend(slice_results)
         except Exception as e:
             logger.error(
@@ -330,6 +344,7 @@ def run_analysis_task(
                 f"Unexpected error during slice evaluation: {e}",
                 exc_info=True,
             )
+            has_metric_errors = True
             all_task_results.append(
                 {
                     **meta_info,
@@ -351,4 +366,100 @@ def run_analysis_task(
     logger.info(
         f"AnalysisTask '{task_config.name}' evaluation finished. Generated {len(all_task_results)} result records."
     )
-    return all_task_results
+
+    # Determine exit code based on results
+    exit_code = ExitCode.METRIC_ERROR if has_metric_errors else ExitCode.SUCCESS
+
+    violations = check_thresholds(
+        all_task_results, task_config.thresholds, task_config.column_thresholds
+    )
+    if violations:
+        exit_code = ExitCode.THRESHOLD_VIOLATION
+        for v in violations:
+            logger.error(
+                f"Threshold violation: {v.metric} on {v.column}: {v.value} {v.threshold_type} {v.threshold}"
+            )
+
+    return all_task_results, exit_code
+
+
+@dataclass
+class ThresholdViolation:
+    metric: str
+    column: str | None
+    value: float
+    threshold_type: str
+    threshold: float
+
+
+def check_thresholds(
+    results: list[dict[str, Any]],
+    thresholds: dict[str, ThresholdRule],
+    column_thresholds: dict[str, dict[str, ThresholdRule]],
+) -> list[ThresholdViolation]:
+    """Check results against thresholds, return violations."""
+    violations = []
+
+    for row in results:
+        metric_name = row.get("metric")
+        value = row.get("value")
+        column = row.get("column")
+
+        if not metric_name or value is None:
+            continue
+
+        # Skip non-numeric values for threshold checks
+        if not isinstance(value, (int, float)):
+            continue
+
+        # Check global threshold
+        if metric_name in thresholds:
+            rule = thresholds[metric_name]
+            if rule.max is not None and value > rule.max:
+                violations.append(
+                    ThresholdViolation(
+                        metric=metric_name,
+                        column=column,
+                        value=value,
+                        threshold_type="max",
+                        threshold=rule.max,
+                    )
+                )
+            if rule.min is not None and value < rule.min:
+                violations.append(
+                    ThresholdViolation(
+                        metric=metric_name,
+                        column=column,
+                        value=value,
+                        threshold_type="min",
+                        threshold=rule.min,
+                    )
+                )
+
+        # Check column-specific threshold
+        if column and column in column_thresholds:
+            col_rules = column_thresholds[column]
+            if metric_name in col_rules:
+                rule = col_rules[metric_name]
+                if rule.max is not None and value > rule.max:
+                    violations.append(
+                        ThresholdViolation(
+                            metric=metric_name,
+                            column=column,
+                            value=value,
+                            threshold_type="max",
+                            threshold=rule.max,
+                        )
+                    )
+                if rule.min is not None and value < rule.min:
+                    violations.append(
+                        ThresholdViolation(
+                            metric=metric_name,
+                            column=column,
+                            value=value,
+                            threshold_type="min",
+                            threshold=rule.min,
+                        )
+                    )
+
+    return violations

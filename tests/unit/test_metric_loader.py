@@ -8,7 +8,6 @@ from pathlib import Path
 from unittest import mock
 
 import pytest
-
 from quivra import registry
 from quivra.capabilities import ViewCapability
 from quivra.config import RootConfig
@@ -36,7 +35,8 @@ def setup_test_environment_for_loader(tmp_path_factory, monkeypatch):
     core_metrics_pkg_dir = src_dir / "metrics"  # This is the dummy 'metrics' package
     core_metrics_pkg_dir.mkdir(parents=True, exist_ok=True)
     (core_metrics_pkg_dir / "__init__.py").write_text("# Dummy core metrics __init__")
-    (core_metrics_pkg_dir / "core_defs.py").write_text("""
+    (core_metrics_pkg_dir / "core_defs.py").write_text(
+        """
 from quivra.registry import register
 from quivra.capabilities import ViewCapability
 @register
@@ -44,14 +44,16 @@ class CoreMetricInLoaderTest: # Changed name for clarity
     name = "core_metric_loader_test_v2"
     requires_capabilities = {ViewCapability.PROVIDES_FULL_DATASOURCE}
     def __call__(self, df): return "core_loader_v2_works"
-""")
+"""
+    )
 
     plugin_pkg_dir = test_env_dir / "my_loader_test_plugin"
     plugin_pkg_dir.mkdir(parents=True, exist_ok=True)
     (plugin_pkg_dir / "__init__.py").write_text(
         "# Dummy plugin __init__ for loader test"
     )
-    (plugin_pkg_dir / "plugin_metric_defs.py").write_text("""
+    (plugin_pkg_dir / "plugin_metric_defs.py").write_text(
+        """
 from quivra.registry import register
 from quivra.capabilities import ViewCapability
 @register
@@ -59,7 +61,8 @@ class PluginMetricInLoaderTest: # Changed name
     name = "plugin_metric_loader_test_v2"
     requires_capabilities = {ViewCapability.ITERATES_OVER_COLUMNS}
     def __call__(self, df): return "plugin_loader_v2_works"
-""")
+"""
+    )
 
     monkeypatch.syspath_prepend(str(src_dir))  # For 'import metrics'
     monkeypatch.syspath_prepend(str(test_env_dir))  # For 'import my_loader_test_plugin'
@@ -114,13 +117,15 @@ def test_load_metrics_from_package_or_module_direct(tmp_path, monkeypatch, caplo
     metric_module_dir = tmp_path / "direct_load_pkg_v2"
     metric_module_dir.mkdir()
     (metric_module_dir / "__init__.py").touch()
-    (metric_module_dir / "defs.py").write_text("""
+    (metric_module_dir / "defs.py").write_text(
+        """
 from quivra.registry import register
 @register
 class DirectMetricV2:
     name = "direct_metric_test_v2"
     def __call__(self, df): return "direct_v2_works"
-""")
+"""
+    )
     monkeypatch.syspath_prepend(str(tmp_path))
     _load_metrics_from_package_or_module("direct_load_pkg_v2.defs")
     assert "direct_metric_test_v2" in registry.get_all_metrics()

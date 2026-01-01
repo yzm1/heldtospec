@@ -4,7 +4,6 @@ import re
 
 import polars as pl
 import pytest
-
 from quivra import registry
 from quivra.errors import ConfigError, MetricError
 
@@ -99,8 +98,8 @@ def test_wrapper_failure(caplog):
     print(f"\nCaptured ERROR logs for test_wrapper_failure: {error_logs}")
 
     # Check 1: The main failure message from the wrapper
-    assert any("Metric 'fail_metric' FAILED: Broke" in msg for msg in error_logs), (
-        f"Primary log message not found. Logs: {error_logs}"
-    )
+    assert any(
+        "Metric 'fail_metric' FAILED: Broke" in msg for msg in error_logs
+    ), f"Primary log message not found. Logs: {error_logs}"
 
     # Check 2: Removed the check for exc_info as it was unreliable with caplog

@@ -1,4 +1,16 @@
 # --- src/quivra/errors.py ---
+
+
+class ExitCode:
+    """Exit codes for the CLI following semantic conventions."""
+
+    SUCCESS = 0  # All checks passed
+    CONFIG_ERROR = 1  # Configuration invalid
+    DATA_ERROR = 2  # Data loading failed
+    THRESHOLD_VIOLATION = 3  # Quality thresholds exceeded
+    METRIC_ERROR = 4  # Metric execution failed
+
+
 class QuivraError(Exception):
     """Base class for all Quivra‐specific exceptions."""
 
@@ -13,6 +25,15 @@ class ConfigError(QuivraError):
 
 class DataIngestError(QuivraError):
     """Raised when data ingestion from a file fails."""
+
+    pass
+
+
+class RemoteSourceError(DataIngestError):
+    """Raised when loading data from remote sources (S3, HTTP, etc.) fails.
+
+    This is a more specific error for network/auth issues with remote sources.
+    """
 
     pass
 

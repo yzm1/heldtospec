@@ -13,6 +13,8 @@ from typing import List as TypingList
 import polars as pl
 import yaml
 from pydantic import ValidationError as PydanticValidationError
+from rich.console import Console
+from rich.table import Table
 from tabulate import tabulate
 
 from .. import registry
@@ -27,6 +29,18 @@ from ..metric_loader import discover_and_load_all_metrics
 from ..validator import validate_config
 from ..view_strategies import get_view_strategy_instance
 from .errors import format_config_error, format_data_error, print_error
+from .help_text import (
+    DESCRIPTION,
+    EPILOG,
+    HELP_BUILD_CONFIG,
+    HELP_CONFIG,
+    HELP_FORMAT,
+    HELP_LIST_METRICS,
+    HELP_NO_CACHE,
+    HELP_OUT,
+    HELP_VALIDATE,
+)
+from .output import OutputFormat, output_results
 
 # Builder is implemented but has broken imports (missing Dataset, Estimator, FileSpec).
 # Disabled until Phase 5 when config models are updated.
@@ -210,7 +224,9 @@ def run_pipeline(
                 r["analysis_task"] = task_name
             all_results.extend(task_res)
             logger.info(f"Task '{task_name}' completed. Added {len(task_res)} results.")
-        except ConfigError as e:  # Catch config errors from strategy or metric validation during execution attempt
+        except (
+            ConfigError
+        ) as e:  # Catch config errors from strategy or metric validation during execution attempt
             logger.error(
                 f"Configuration error executing Task '{task_name}': {e}. Skipping task."
             )
@@ -250,59 +266,102 @@ def run_pipeline(
 
 
 def _print_available_metrics():
+    """Print all registered metrics with rich formatting."""
     logger.info("Listing available metrics...")
     metrics_dict = registry.get_all_metrics()
+
     if not metrics_dict:
-        print("\nNo metrics registered.")
+        console = Console()
+        console.print("\n[yellow]No metrics registered.[/yellow]\n")
         return
-    data = []
+
+    console = Console()
+    console.print("\n[bold cyan]🏹 Quivra Metrics[/bold cyan]")
+    console.print("=" * 70)
+
+    # Create a rich table
+    table = Table(show_header=True, header_style="bold magenta", show_lines=True)
+    table.add_column("Metric Name", style="cyan", no_wrap=True)
+    table.add_column("Description", style="white")
+    table.add_column("Capabilities", style="dim")
+
+    # Sort metrics by name
     for name in sorted(metrics_dict.keys()):
         metric_call = metrics_dict[name]
         orig_item = getattr(metric_call, "__wrapped__", metric_call)
-        doc = getattr(orig_item, "__doc__", "No description.")
-        first_line = (
-            doc.strip().split("\n")[0] if doc and doc.strip() else "No description."
-        )
+
+        # Get description from docstring
+        doc = getattr(orig_item, "__doc__", "")
+        if doc and doc.strip():
+            # Get first line of docstring
+            desc_lines = doc.strip().split("\n")
+            description = desc_lines[0].strip()
+        else:
+            description = "[dim]No description available[/dim]"
+
+        # Get required capabilities
         req_caps = getattr(orig_item, "requires_capabilities", set())
-        caps_str = (
-            ", ".join(sorted([str(c.name) for c in req_caps])) if req_caps else "None"
-        )
-        data.append((name, first_line, caps_str))
-    print("\nAvailable Metrics:")
-    if data:
-        print(
-            tabulate(
-                data,
-                headers=["Name", "Description", "Required Capabilities"],
-                tablefmt="grid",
-            )
-        )
-    else:
-        print("  (No metrics found).")
+        if req_caps:
+            caps_str = "\n".join(sorted([str(c.name) for c in req_caps]))
+        else:
+            caps_str = "[dim]None[/dim]"
+
+        table.add_row(name, description, caps_str)
+
+    console.print(table)
+    console.print(f"\n[bold]Total:[/bold] {len(metrics_dict)} metrics\n")
 
 
 def main():
     parser = argparse.ArgumentParser(
         prog="quivra",
-        description="Quivra Pipeline.",
-        epilog="Example: python -m quivra -c config.yaml",
+        description=DESCRIPTION,
+        epilog=EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     exec_group = parser.add_argument_group("Execution")
     exec_group.add_argument(
-        "-c", "--config", action="append", type=Path, help="Path to YAML config(s)."
+        "-c",
+        "--config",
+        action="append",
+        type=Path,
+        help=HELP_CONFIG,
     )
-    exec_group.add_argument("--out", type=Path, help="Output CSV path.")
+    exec_group.add_argument(
+        "--out",
+        type=Path,
+        help=HELP_OUT,
+    )
+    exec_group.add_argument(
+        "--format",
+        choices=["markdown", "json", "csv", "parquet"],
+        default="markdown",
+        help=HELP_FORMAT,
+    )
     exec_group.add_argument(
         "--validate",
         "--dry-run",
         dest="validate_only",
         action="store_true",
-        help="Validate config and exit.",
+        help=HELP_VALIDATE,
+    )
+    exec_group.add_argument(
+        "--no-cache",
+        action="store_true",
+        help=HELP_NO_CACHE,
     )
     util_group = parser.add_argument_group("Utility")
-    util_group.add_argument("--list-metrics", action="store_true", help="List metrics.")
     util_group.add_argument(
-        "--build-config", type=Path, nargs="?", const=True, help="Interactive builder."
+        "--list-metrics",
+        action="store_true",
+        help=HELP_LIST_METRICS,
+    )
+    util_group.add_argument(
+        "--build-config",
+        type=Path,
+        nargs="?",
+        const=True,
+        help=HELP_BUILD_CONFIG,
     )
     util_group.add_argument(
         "--log-level",
@@ -314,6 +373,14 @@ def main():
 
     if args.log_level:
         set_log_level(args.log_level)
+
+    # Handle --no-cache flag by setting environment variable
+    if args.no_cache:
+        import os
+
+        os.environ["QUIVRA_FILE_CACHE_SIZE"] = "0"
+        logger.info("File caching disabled (--no-cache)")
+
     final_config: RootConfig | None = None
     if args.config:
         try:
@@ -366,9 +433,7 @@ def main():
                 file=sys.stderr,
             )
             sys.exit(1)
-        # TODO: Import and run builder when available
-        # from .builder.interactive import run_interactive_builder
-        # run_interactive_builder(args.build_config)
+        # Builder entrypoint will live under `src/quivra/builder/` once implemented.
 
     if not final_config:
         logger.critical("Config not loaded.")
@@ -382,48 +447,31 @@ def main():
         if args.validate_only:
             logger.info("Pipeline validation successful.")
             sys.exit(ExitCode.SUCCESS)
+
+        # Output results in requested format
         if results_df.is_empty():
             logger.info("Pipeline finished. No results.")
-        elif args.out:
-            logger.info(f"Writing {results_df.height} results to {args.out}")
+        else:
+            logger.info(f"Outputting {results_df.height} results...")
             try:
-                args.out.parent.mkdir(parents=True, exist_ok=True)
-                results_df.write_csv(args.out)
-                logger.info(f"Results saved to {args.out}")
+                output_format = OutputFormat(args.format)
+                output_results(results_df, output_format, args.out)
             except Exception as e:
-                logger.error(f"Failed to write CSV: {e}", exc_info=True)
+                logger.error(f"Failed to write output: {e}", exc_info=True)
                 error = format_data_error(
-                    message=f"Failed to write output file: {e}",
-                    data_source=str(args.out),
+                    message=f"Failed to write output: {e}",
+                    data_source=str(args.out) if args.out else "stdout",
                     suggestion="Check file path and write permissions",
                 )
                 print_error(error)
                 sys.exit(ExitCode.DATA_ERROR)
-        else:
-            logger.info("Displaying results:")
-            cols_to_display = results_df.columns
-            if (
-                "analysis_task" in cols_to_display
-            ):  # Ensure 'analysis_task' is first for readability
-                cols_to_display = ["analysis_task"] + [
-                    c for c in cols_to_display if c != "analysis_task"
-                ]
-            print(
-                tabulate(
-                    results_df.select(cols_to_display),
-                    headers="keys",
-                    tablefmt="psql",
-                    showindex=False,
-                )
-            )
 
         # Exit with the appropriate code from the pipeline
         if exit_code != ExitCode.SUCCESS:
             if exit_code == ExitCode.METRIC_ERROR:
                 logger.warning("Pipeline completed with metric execution errors.")
-            # TODO (Phase 2.6): Handle THRESHOLD_VIOLATION exit code
-            # elif exit_code == ExitCode.THRESHOLD_VIOLATION:
-            #     logger.warning("Pipeline completed with threshold violations.")
+            elif exit_code == ExitCode.THRESHOLD_VIOLATION:
+                logger.warning("Pipeline completed with threshold violations.")
         sys.exit(exit_code)
     except QuivraError as e:
         logger.critical(f"Quivra Error: {e}")

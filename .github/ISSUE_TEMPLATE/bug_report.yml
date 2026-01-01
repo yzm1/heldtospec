@@ -1,0 +1,61 @@
+name: Bug report
+description: Report a bug in Quivra
+title: "bug: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you observe?
+      placeholder: Describe the bug and expected behavior.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps
+      description: Provide minimal steps/config/data to reproduce.
+      placeholder: |
+        1. Run ...
+        2. Use config ...
+        3. See error ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / stack traces
+      description: Paste relevant logs (redact secrets).
+      render: shell
+
+  - type: input
+    id: version
+    attributes:
+      label: Quivra version
+      placeholder: e.g. 0.1.0
+
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: e.g. 3.12
+
+  - type: input
+    id: os
+    attributes:
+      label: OS
+      placeholder: e.g. Debian 13, macOS 14, Windows 11
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional context
+      description: Anything else that might help.

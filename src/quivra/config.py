@@ -31,6 +31,14 @@ class FileSource(BaseModel):
     json_columns_to_normalize: list[str] | None = None
 
 
+class DatabaseSource(BaseModel):
+    alias: str
+    connection_uri: str
+    query: str
+    cols: list[str] | Literal["All", "None"] = "All"
+    rename: dict[str, str] = Field(default_factory=dict)
+
+
 class JoinRule(BaseModel):
     left: str
     right: str
@@ -39,13 +47,18 @@ class JoinRule(BaseModel):
 
 class DataSourceDefinition(BaseModel):
     name: str
-    files: list[FileSource]
+    files: list[FileSource | DatabaseSource]
     join: list[JoinRule] = Field(default_factory=list)
 
 
 class ColumnMetricRule(BaseModel):
     cols: list[str]
     metrics: list[str]
+
+
+class ThresholdRule(BaseModel):
+    min: float | None = None
+    max: float | None = None
 
 
 class AnalysisTask(BaseModel):
@@ -64,6 +77,8 @@ class AnalysisTask(BaseModel):
     strategy_options: dict[str, Any] = Field(default_factory=dict)
     default_metrics: list[str] = Field(default_factory=list)
     column_metrics: list[ColumnMetricRule] = Field(default_factory=list)
+    thresholds: dict[str, ThresholdRule] = Field(default_factory=dict)
+    column_thresholds: dict[str, dict[str, ThresholdRule]] = Field(default_factory=dict)
 
     model_config = ConfigDict(populate_by_name=True)
 

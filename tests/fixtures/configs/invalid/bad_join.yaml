@@ -1,0 +1,25 @@
+# Invalid config: Bad join column reference
+# Expected error: Column not found in join or join validation error
+
+datasets:
+  - name: bad_join_dataset
+    files:
+      - alias: csv_data
+        path: tests/data/sample_basic.csv
+        cols: [id, value1]
+
+      - alias: json_data
+        path: tests/data/sample_basic.json
+        cols: [id, name]
+
+    join:
+      - left: csv_data.id
+        right: json_data.nonexistent_column # This column doesn't exist
+        how: inner
+
+estimators:
+  - name: will_fail_on_join
+    dataset: bad_join_dataset
+    view: column_global
+    default_metrics:
+      - row_count

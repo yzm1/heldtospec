@@ -91,7 +91,7 @@ def validate_config(config: RootConfig) -> bool:
             # For now, we check if the columns mentioned in the strategy options exist in the base dataset.
             # This depends on the strategy.
 
-            # TODO: Future improvement - Instantiate view strategy and ask it for required columns?
+            # NOTE: Column validation is conservative here because view strategies can transform schemas.
             # For now, we can't easily validate columns without knowing the strategy internals.
             # But we can check if the task *output* columns (if specified?) match?
             # The config doesn't specify output columns, it specifies a view strategy.

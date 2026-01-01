@@ -4,7 +4,6 @@ from pathlib import Path
 import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
-
 from quivra.config import DataSourceDefinition, FileSource, JoinRule
 from quivra.dag import build_dataset
 from quivra.errors import DataIngestError, DataJoinError

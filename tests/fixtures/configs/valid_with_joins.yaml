@@ -1,0 +1,86 @@
+# Configuration demonstrating multi-source joins
+# Shows inner, left, right, and outer join patterns
+
+datasets:
+  # Inner join: Only matching records from both sources
+  - name: inner_join_data
+    files:
+      - alias: csv_data
+        path: tests/data/sample_basic.csv
+        cols: [id, group, value1]
+
+      - alias: json_data
+        path: tests/data/sample_basic.json
+        cols: [id, name]
+
+    join:
+      - left: csv_data.id
+        right: json_data.id
+        how: inner
+
+  # Left join: All records from CSV, matching records from JSON
+  - name: left_join_data
+    files:
+      - alias: csv_source
+        path: tests/data/sample_basic.csv
+        cols: [id, value1, value2]
+
+      - alias: json_source
+        path: tests/data/sample_basic.json
+        cols: [id, email]
+
+    join:
+      - left: csv_source.id
+        right: json_source.id
+        how: left
+
+  # Multiple file join (3+ sources)
+  - name: multi_join_data
+    files:
+      - alias: base
+        path: tests/data/sample_basic.csv
+        cols: [id, group]
+
+      - alias: scores
+        path: tests/data/sample_basic.csv
+        cols: [id, value1, value2]
+        rename:
+          value1: score_a
+          value2: score_b
+
+      - alias: metadata
+        path: tests/data/sample_basic.json
+        cols: [id, name]
+
+    join:
+      - left: base.id
+        right: scores.id
+        how: inner
+      - left: base.id
+        right: metadata.id
+        how: left
+
+estimators:
+  - name: check_inner_join
+    dataset: inner_join_data
+    view: column_global
+    default_metrics:
+      - row_count
+      - column_null_percentage
+
+  - name: check_left_join
+    dataset: left_join_data
+    view: column_global
+    default_metrics:
+      - row_count
+      - column_null_percentage # Should show nulls in JSON columns
+
+  - name: check_multi_join
+    dataset: multi_join_data
+    view: column_global
+    default_metrics:
+      - row_count
+    column_metrics:
+      - cols: [score_a, score_b]
+        metrics:
+          - column_mean

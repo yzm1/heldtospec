@@ -5,7 +5,6 @@ from typing import Any, Dict, List, Optional
 
 import polars as pl
 import requests  # type: ignore[import-untyped] # If requests has no type hints for Pylance
-
 from quivra.errors import MetricError
 from quivra.log import logger
 from quivra.registry import register
@@ -13,7 +12,7 @@ from quivra.registry import register
 
 # --- URL Validity ---
 # Helper function for URL checking (can be put in a utils file)
-def _check_url_status(url: str, timeout: int = 5) -> Optional[int]:
+def _check_url_status(url: str, timeout: int = 5) -> int | None:
     """Checks the status of a URL using a HEAD request."""
     if not url or not (url.startswith("http://") or url.startswith("https://")):
         return None  # Not a checkable URL
@@ -37,7 +36,7 @@ def _check_url_status(url: str, timeout: int = 5) -> Optional[int]:
 class ResearchSourceUrlValidity:
     def __call__(
         self, sources_lf: pl.LazyFrame
-    ) -> Dict[str, Any]:  # Renamed arg for clarity
+    ) -> dict[str, Any]:  # Renamed arg for clarity
         # Expects a LazyFrame with a single column (e.g., named "sources") containing lists of URLs
         # or already exploded URLs. The test implies it's a list column.
         # We assume the column to explode is named "sources" based on the test context.
@@ -81,7 +80,7 @@ class ResearchSourceUrlValidity:
 
         checked_count = len(source_urls_series)
         valid_count = 0
-        error_codes: Dict[int, int] = {}  # Ensure type
+        error_codes: dict[int, int] = {}  # Ensure type
 
         for url_val in source_urls_series:
             url = str(url_val)  # Ensure it's a string
@@ -110,7 +109,7 @@ class ResearchSourceHallucinationProxy:
 
     name = "research_source_hallucination_proxy"
 
-    def __call__(self, df: pl.LazyFrame) -> Optional[Dict[str, Any]]:
+    def __call__(self, df: pl.LazyFrame) -> dict[str, Any] | None:
         from quivra.log import logger
 
         logger.warning(

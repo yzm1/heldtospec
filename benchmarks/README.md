@@ -1,0 +1,103 @@
+# Benchmarks
+
+This directory contains performance benchmarking scripts and datasets for measuring Quivra's execution speed, memory usage, and scalability.
+
+## Purpose
+
+Benchmarks help:
+- Track performance regressions across code changes
+- Identify optimization opportunities
+- Establish baseline performance metrics
+- Validate scalability claims (e.g., "handles millions of rows")
+- Compare different implementation approaches
+
+## Structure
+
+```
+benchmarks/
+├── README.md                # This file
+├── benchmark_ingest.py      # Data loading performance
+├── benchmark_metrics.py     # Metric computation speed
+├── benchmark_dag.py         # DAG construction/execution
+├── benchmark_memory.py      # Memory usage profiling
+├── benchmark_e2e.py         # Full pipeline throughput
+├── data/                    # Large test datasets
+│   ├── 1k_rows.csv
+│   ├── 10k_rows.csv
+│   ├── 100k_rows.csv
+│   ├── 1m_rows.csv
+│   └── generate_data.py     # Script to create synthetic datasets
+└── results/                 # Benchmark output logs
+    ├── baseline_v0.1.0.json
+    └── ...
+```
+
+## Running Benchmarks
+
+```bash
+# Run all benchmarks
+python -m pytest benchmarks/ --benchmark-only
+
+# Run specific benchmark
+python benchmarks/benchmark_ingest.py
+
+# With memory profiling
+python -m memory_profiler benchmarks/benchmark_memory.py
+
+# Generate comparison report
+python benchmarks/compare_results.py results/baseline_v0.1.0.json results/current.json
+```
+
+## Tools and Libraries
+
+Recommended tools for benchmarking:
+- **pytest-benchmark**: Automated timing with statistical analysis
+- **memory_profiler**: Line-by-line memory usage
+- **cProfile/snakeviz**: Detailed CPU profiling
+- **time**: Simple Unix timing for E2E benchmarks
+- **psutil**: System resource monitoring
+
+## Benchmark Guidelines
+
+1. **Isolation**: Run on idle system, close other applications
+2. **Repetition**: Run multiple iterations to account for variance
+3. **Realistic Data**: Use data sizes that match production scenarios
+4. **Version Control**: Commit baseline results for comparison
+5. **Reproducibility**: Document system specs (CPU, RAM, Python version)
+
+## Example Benchmark Script
+
+```python
+import pytest
+import pandas as pd
+from quivra.ingest import load_dataframe
+
+@pytest.mark.benchmark
+def test_load_csv_10k(benchmark):
+    result = benchmark(load_dataframe, "benchmarks/data/10k_rows.csv")
+    assert len(result) == 10000
+
+if __name__ == "__main__":
+    # Direct execution for profiling
+    df = load_dataframe("benchmarks/data/10k_rows.csv")
+    print(f"Loaded {len(df)} rows")
+```
+
+## Performance Targets
+
+Current targets (subject to change):
+- **CSV ingestion**: >100k rows/second
+- **Metric computation**: <10ms per metric for 10k rows
+- **DAG construction**: <100ms for 50-node graph
+- **Memory usage**: <500MB for 1M rows
+- **E2E pipeline**: <5s for 100k rows with 10 metrics
+
+## Continuous Performance Testing
+
+Benchmarks should be run:
+- Before major releases
+- When optimizing performance-critical code
+- After implementing caching or other perf improvements
+- When adding metrics that process large datasets
+
+Track results over time to catch regressions early.

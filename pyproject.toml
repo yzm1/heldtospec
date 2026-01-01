@@ -37,6 +37,7 @@ dependencies = [
     "questionary>=2.1.0",
     "requests>=2.32.3",
     "scipy>=1.15.2", # Keep if any basic stats metrics rely on it
+    "rich>=13.0",
 ]
 
 [project.optional-dependencies]
@@ -49,13 +50,17 @@ llm = [
     "openai>=1.0",    # Example LLM client
     # "anthropic",
 ]
+db = [
+    "connectorx>=0.3",
+]
 # Convenience extra to install all optional features
-all = ["quivra[ml]", "quivra[llm]"]
+all = ["quivra[ml]", "quivra[llm]", "quivra[db]"]
 # Extra for development/testing
 dev = [
     "pytest>=8.3.5",
     "pytest-mock",
     "pytest-cov",
+    "hypothesis",
     "ruff",
     "mypy",
     "quivra[all]",

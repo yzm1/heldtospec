@@ -1,0 +1,104 @@
+# Full-featured Quivra configuration
+# Demonstrates all major configuration options
+
+metric_packages:
+  - metrics.basic_stats
+  - metrics.completeness
+
+datasets:
+  - name: primary_data
+    files:
+      - alias: csv_source
+        path: tests/data/sample_basic.csv
+        cols: [id, group, value1, value2, text]
+        rename:
+          value1: score_primary
+          value2: score_secondary
+        row_query: "value1 > 0"
+
+      - alias: json_source
+        path: tests/data/sample_basic.json
+        cols: [id, name, email]
+
+    join:
+      - left: csv_source.id
+        right: json_source.id
+        how: inner
+
+  - name: nested_data
+    files:
+      - alias: nested_json
+        path: tests/data/sample_nested.json
+        json_columns_to_normalize: [metadata]
+
+estimators:
+  # Column-level checks across all columns
+  - name: column_quality_checks
+    dataset: primary_data
+    view: column_global
+    default_metrics:
+      - row_count
+      - column_null_percentage
+      - column_uniqueness_percentage
+
+    column_metrics:
+      - cols: ["^score_.*$"] # Regex: score_primary, score_secondary
+        metrics:
+          - column_mean
+          - column_std
+
+      - cols: [id] # Literal match
+        metrics:
+          - column_cardinality
+
+    thresholds:
+      column_null_percentage:
+        max: 10.0
+      row_count:
+        min: 100
+
+    column_thresholds:
+      score_primary:
+        column_mean:
+          min: 5.0
+          max: 100.0
+
+  # Aggregated slice analysis
+  - name: value_slice_aggregate
+    dataset: primary_data
+    view: slice_aggregate
+    strategy_options:
+      column_range: "score_primary,score_secondary"
+    default_metrics:
+      - row_count
+
+  # Grouped analysis with ordering
+  - name: stability_by_group
+    dataset: primary_data
+    view: grouped_column_iterative
+    strategy_options:
+      id_col: group
+      order_col: id
+    column_metrics:
+      - cols: [score_primary]
+        metrics:
+          - column_mean
+
+  # Correlation analysis
+  - name: predictor_target_analysis
+    dataset: primary_data
+    view: predictor_target_correlation
+    strategy_options:
+      predictor_cols: [score_primary]
+      target_cols: [score_secondary]
+    default_metrics:
+      - pearson_r
+
+  # Iterative column checks within slice
+  - name: slice_column_checks
+    dataset: primary_data
+    view: slice_column_iterative
+    strategy_options:
+      column_range: "id,score_primary,score_secondary"
+    default_metrics:
+      - column_null_percentage

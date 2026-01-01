@@ -1,0 +1,138 @@
+"""Tests for completeness metrics."""
+
+import polars as pl
+import pytest
+
+from quivra.config import RootConfig
+from quivra.metric_loader import discover_and_load_all_metrics
+from quivra.registry import metric
+
+
+# Discover and load all metrics before running tests
+@pytest.fixture(scope="module", autouse=True)
+def load_metrics():
+    """Discover and load all metrics before tests run."""
+    discover_and_load_all_metrics(current_config=RootConfig())
+
+
+class TestDuplicateRowCount:
+    """Tests for duplicate_row_count metric."""
+
+    def test_no_duplicates(self):
+        """Test with all unique rows."""
+        df = pl.LazyFrame({"a": [1, 2, 3], "b": ["x", "y", "z"]})
+        duplicate_count_metric = metric("duplicate_row_count")
+        result = duplicate_count_metric(df)
+        assert result == 0
+
+    def test_all_duplicates(self):
+        """Test with all rows being duplicates."""
+        df = pl.LazyFrame({"a": [1, 1, 1], "b": ["x", "x", "x"]})
+        duplicate_count_metric = metric("duplicate_row_count")
+        result = duplicate_count_metric(df)
+        # All 3 rows are identical, so 2 are duplicates (keeping first)
+        assert result == 2
+
+    def test_some_duplicates(self):
+        """Test with some duplicate rows."""
+        df = pl.LazyFrame({"a": [1, 2, 1, 3, 2], "b": ["x", "y", "x", "z", "y"]})
+        duplicate_count_metric = metric("duplicate_row_count")
+        result = duplicate_count_metric(df)
+        # Rows: (1,x), (2,y), (1,x), (3,z), (2,y)
+        # Unique: (1,x), (2,y), (3,z) = 3 unique
+        # Total: 5 rows
+        # Duplicates: 5 - 3 = 2
+        assert result == 2
+
+    def test_empty_dataframe(self):
+        """Test with empty DataFrame."""
+        df = pl.LazyFrame({"a": [], "b": []}, schema={"a": pl.Int64, "b": pl.String})
+        duplicate_count_metric = metric("duplicate_row_count")
+        result = duplicate_count_metric(df)
+        assert result == 0
+
+    def test_single_row(self):
+        """Test with single row."""
+        df = pl.LazyFrame({"a": [1], "b": ["x"]})
+        duplicate_count_metric = metric("duplicate_row_count")
+        result = duplicate_count_metric(df)
+        assert result == 0
+
+    def test_with_nulls(self):
+        """Test that null values are handled correctly in duplicate detection."""
+        df = pl.LazyFrame({"a": [1, None, 1, None], "b": ["x", "y", "x", "y"]})
+        duplicate_count_metric = metric("duplicate_row_count")
+        result = duplicate_count_metric(df)
+        # Rows: (1,x), (null,y), (1,x), (null,y)
+        # Unique: (1,x), (null,y) = 2 unique
+        # Total: 4 rows
+        # Duplicates: 4 - 2 = 2
+        assert result == 2
+
+
+class TestColumnCardinality:
+    """Tests for column_cardinality metric."""
+
+    def test_all_unique(self):
+        """Test column with all unique values."""
+        df = pl.LazyFrame({"col": [1, 2, 3, 4, 5]})
+        cardinality_metric = metric("column_cardinality")
+        result = cardinality_metric(df)
+        assert result == 5
+
+    def test_all_same(self):
+        """Test column with all same values."""
+        df = pl.LazyFrame({"col": [1, 1, 1, 1]})
+        cardinality_metric = metric("column_cardinality")
+        result = cardinality_metric(df)
+        assert result == 1
+
+    def test_mixed_cardinality(self):
+        """Test column with mixed unique/duplicate values."""
+        df = pl.LazyFrame({"col": [1, 2, 2, 3, 3, 3, 4]})
+        cardinality_metric = metric("column_cardinality")
+        result = cardinality_metric(df)
+        # Unique values: 1, 2, 3, 4 = 4 distinct
+        assert result == 4
+
+    def test_with_nulls(self):
+        """Test that nulls are counted as a distinct value."""
+        df = pl.LazyFrame({"col": [1, 2, None, None, 3]})
+        cardinality_metric = metric("column_cardinality")
+        result = cardinality_metric(df)
+        # Unique values: 1, 2, null, 3 = 4 distinct (including null)
+        assert result == 4
+
+    def test_empty_column(self):
+        """Test with empty column."""
+        df = pl.LazyFrame({"col": []}, schema={"col": pl.Int64})
+        cardinality_metric = metric("column_cardinality")
+        result = cardinality_metric(df)
+        assert result == 0
+
+    def test_single_value(self):
+        """Test with single value."""
+        df = pl.LazyFrame({"col": [42]})
+        cardinality_metric = metric("column_cardinality")
+        result = cardinality_metric(df)
+        assert result == 1
+
+    def test_string_column(self):
+        """Test cardinality with string column."""
+        df = pl.LazyFrame({"col": ["a", "b", "a", "c", "b", "d"]})
+        cardinality_metric = metric("column_cardinality")
+        result = cardinality_metric(df)
+        # Unique: a, b, c, d = 4
+        assert result == 4
+
+    def test_only_nulls(self):
+        """Test column with only null values."""
+        df = pl.LazyFrame({"col": [None, None, None]}, schema={"col": pl.Int64})
+        cardinality_metric = metric("column_cardinality")
+        result = cardinality_metric(df)
+        # Only one distinct value: null
+        assert result == 1
+
+
+if __name__ == "__main__":
+    pytest.main([__file__, "-v"])

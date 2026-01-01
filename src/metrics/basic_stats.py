@@ -2,7 +2,6 @@
 from typing import Optional
 
 import polars as pl
-
 from quivra.log import logger
 from quivra.registry import register
 
@@ -39,7 +38,7 @@ class ColumnNullPercentage:
 
     name = "column_null_percentage"
 
-    def __call__(self, df: pl.LazyFrame) -> Optional[float]:
+    def __call__(self, df: pl.LazyFrame) -> float | None:
         # FIXED: Use collect_schema()
         schema = df.collect_schema()
         col_names = schema.names()
@@ -65,7 +64,7 @@ class ColumnUniquenessPercentage:
 
     name = "column_uniqueness_percentage"
 
-    def __call__(self, df: pl.LazyFrame) -> Optional[float]:
+    def __call__(self, df: pl.LazyFrame) -> float | None:
         # FIXED: Use collect_schema()
         col_names = df.collect_schema().names()
         if not col_names:
@@ -97,7 +96,7 @@ class ColumnMean:
 
     name = "column_mean"
 
-    def __call__(self, df: pl.LazyFrame) -> Optional[float]:
+    def __call__(self, df: pl.LazyFrame) -> float | None:
         # FIXED: Use collect_schema()
         schema = df.collect_schema()
         col_names = schema.names()
@@ -119,4 +118,122 @@ class ColumnMean:
             )
         except Exception as e:
             logger.error(f"Error calculating mean for column '{col_name}': {e}")
+            return None
+
+
+@register
+class ColumnStddev:
+    """Calculates the standard deviation of a numeric column, ignoring nulls."""
+
+    name = "column_stddev"
+
+    def __call__(self, df: pl.LazyFrame) -> float | None:
+        schema = df.collect_schema()
+        col_names = schema.names()
+        if not col_names:
+            return None
+        col_name = col_names[0]
+        try:
+            if col_name not in schema or not schema[col_name].is_numeric():
+                logger.warning(
+                    f"Metric '{self.name}' applied to non-numeric or missing column '{col_name}'. Returning None."
+                )
+                return None
+            stddev_series = df.select(pl.col(col_name).std()).collect().to_series()
+            return (
+                float(stddev_series[0])
+                if not stddev_series.is_empty() and stddev_series[0] is not None
+                else None
+            )
+        except Exception as e:
+            logger.error(
+                f"Error calculating standard deviation for column '{col_name}': {e}"
+            )
+            return None
+
+
+@register
+class ColumnMin:
+    """Calculates the minimum value of a numeric column, ignoring nulls."""
+
+    name = "column_min"
+
+    def __call__(self, df: pl.LazyFrame) -> float | None:
+        schema = df.collect_schema()
+        col_names = schema.names()
+        if not col_names:
+            return None
+        col_name = col_names[0]
+        try:
+            if col_name not in schema or not schema[col_name].is_numeric():
+                logger.warning(
+                    f"Metric '{self.name}' applied to non-numeric or missing column '{col_name}'. Returning None."
+                )
+                return None
+            min_series = df.select(pl.col(col_name).min()).collect().to_series()
+            return (
+                float(min_series[0])
+                if not min_series.is_empty() and min_series[0] is not None
+                else None
+            )
+        except Exception as e:
+            logger.error(f"Error calculating minimum for column '{col_name}': {e}")
+            return None
+
+
+@register
+class ColumnMax:
+    """Calculates the maximum value of a numeric column, ignoring nulls."""
+
+    name = "column_max"
+
+    def __call__(self, df: pl.LazyFrame) -> float | None:
+        schema = df.collect_schema()
+        col_names = schema.names()
+        if not col_names:
+            return None
+        col_name = col_names[0]
+        try:
+            if col_name not in schema or not schema[col_name].is_numeric():
+                logger.warning(
+                    f"Metric '{self.name}' applied to non-numeric or missing column '{col_name}'. Returning None."
+                )
+                return None
+            max_series = df.select(pl.col(col_name).max()).collect().to_series()
+            return (
+                float(max_series[0])
+                if not max_series.is_empty() and max_series[0] is not None
+                else None
+            )
+        except Exception as e:
+            logger.error(f"Error calculating maximum for column '{col_name}': {e}")
+            return None
+
+
+@register
+class ColumnMedian:
+    """Calculates the median value of a numeric column, ignoring nulls."""
+
+    name = "column_median"
+
+    def __call__(self, df: pl.LazyFrame) -> float | None:
+        schema = df.collect_schema()
+        col_names = schema.names()
+        if not col_names:
+            return None
+        col_name = col_names[0]
+        try:
+            if col_name not in schema or not schema[col_name].is_numeric():
+                logger.warning(
+                    f"Metric '{self.name}' applied to non-numeric or missing column '{col_name}'. Returning None."
+                )
+                return None
+            median_series = df.select(pl.col(col_name).median()).collect().to_series()
+            return (
+                float(median_series[0])
+                if not median_series.is_empty() and median_series[0] is not None
+                else None
+            )
+        except Exception as e:
+            logger.error(f"Error calculating median for column '{col_name}': {e}")
             return None

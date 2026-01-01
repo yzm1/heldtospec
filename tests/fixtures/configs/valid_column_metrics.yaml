@@ -1,0 +1,60 @@
+# Configuration demonstrating column-specific metric rules
+# Shows literal column matching and regex pattern matching
+
+datasets:
+  - name: metric_rules_data
+    files:
+      - alias: data_file
+        path: tests/data/sample_basic.csv
+
+estimators:
+  - name: column_rule_checks
+    dataset: metric_rules_data
+    view: column_global
+
+    # Default metrics applied to all columns not matched by rules
+    default_metrics:
+      - row_count
+      - column_null_percentage
+
+    # Column-specific rules override defaults
+    column_metrics:
+      # Literal match: exact column names
+      - cols: [id]
+        metrics:
+          - row_count
+          - column_uniqueness_percentage
+          - column_cardinality
+
+      # Literal match: multiple columns
+      - cols: [group, text]
+        metrics:
+          - row_count
+          - column_null_percentage
+          - column_cardinality
+
+      # Regex match: all columns starting with "value"
+      - cols: ["^value.*$"]
+        metrics:
+          - row_count
+          - column_null_percentage
+          - column_mean
+          - column_std
+          - column_min
+          - column_max
+
+      # Regex match: all columns ending with a number
+      - cols: [".*\\d+$"]
+        metrics:
+          - row_count
+          - column_mean
+
+    # Thresholds can also be applied with column rules
+    thresholds:
+      row_count:
+        min: 10
+
+    column_thresholds:
+      id:
+        column_uniqueness_percentage:
+          min: 90.0

@@ -3,9 +3,8 @@ import re
 
 import polars as pl
 import pytest
-
 from quivra.capabilities import ViewCapability  # Import for test metrics
-from quivra.cli import load_configs_from_paths, run_pipeline
+from quivra.cli.main import load_configs_from_paths, run_pipeline
 from quivra.config import RootConfig  # For type hinting
 from quivra.errors import ConfigError
 from quivra.registry import _REGISTRY, register
@@ -83,7 +82,7 @@ analysis_tasks:
 """
     cfg_path = config_file_factory("test_col_global.yaml", cfg_content)
     cfg: RootConfig = load_configs_from_paths([cfg_path])
-    results_df = run_pipeline(cfg)
+    results_df, exit_code = run_pipeline(cfg)
 
     assert isinstance(results_df, pl.DataFrame)
     # 5 columns in sample_csv_path, 2 metrics each = 10 results
@@ -126,7 +125,7 @@ analysis_tasks:
 """
     cfg_path = config_file_factory("test_slice_agg.yaml", cfg_content)
     cfg: RootConfig = load_configs_from_paths([cfg_path])
-    results_df = run_pipeline(cfg)
+    results_df, exit_code = run_pipeline(cfg)
 
     assert results_df.height == 1
     result_row = results_df.row(0, named=True)
@@ -161,7 +160,7 @@ analysis_tasks:
 """
     cfg_path = config_file_factory("test_grouped.yaml", cfg_content)
     cfg: RootConfig = load_configs_from_paths([cfg_path])
-    results_df = run_pipeline(cfg)
+    results_df, exit_code = run_pipeline(cfg)
 
     # sample_csv_path has 2 groups 'A' and 'B', each with 2 rows. 5 columns total.
     # Columns: id, group, value1, value2, text
@@ -216,7 +215,7 @@ analysis_tasks:
 """
     cfg_path = config_file_factory("test_metric_fail.yaml", cfg_content)
     cfg: RootConfig = load_configs_from_paths([cfg_path])
-    results_df = run_pipeline(cfg)
+    results_df, exit_code = run_pipeline(cfg)
 
     assert results_df.height == 5  # One error result per column for column_global
     failed_values = results_df.filter(pl.col("analysis_task") == "task_metric_fail")[
@@ -256,7 +255,7 @@ analysis_tasks:
         run_pipeline(cfg, validate_only=True)  # Test validation first
 
     # If not validate_only, it should still fail and produce an error result
-    results_df = run_pipeline(cfg, validate_only=False)
+    results_df, exit_code = run_pipeline(cfg, validate_only=False)
     assert results_df.height == 1  # One error for the task setup
     assert "TASK_CONFIG_ERROR" in results_df["metric"].to_list()
     # Check that the error message in the 'value' column matches the expected pattern

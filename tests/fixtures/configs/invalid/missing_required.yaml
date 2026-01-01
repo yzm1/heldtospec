@@ -1,0 +1,27 @@
+# Invalid config: Missing required fields
+# Expected error: Pydantic validation error (missing required field)
+
+datasets:
+  - name: incomplete_dataset
+    files:
+      - alias: data
+        path: tests/data/sample_basic.csv
+
+estimators:
+  # Missing 'name' field (required)
+  - dataset: incomplete_dataset
+    view: column_global
+    default_metrics:
+      - row_count
+
+  # Missing 'dataset' field (required)
+  - name: missing_dataset_ref
+    view: column_global
+    default_metrics:
+      - row_count
+
+  # Missing 'view' field (required)
+  - name: missing_view
+    dataset: incomplete_dataset
+    default_metrics:
+      - row_count

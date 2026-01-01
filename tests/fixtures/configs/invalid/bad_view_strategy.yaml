@@ -1,0 +1,15 @@
+# Invalid config: Unknown/unsupported view strategy name
+# Expected error: Pydantic validation error for AnalysisTask.data_view_strategy
+
+datasets:
+  - name: bad_view_dataset
+    files:
+      - alias: data
+        path: tests/data/sample_basic.csv
+
+estimators:
+  - name: bad_view_task
+    dataset: bad_view_dataset
+    view: vertical-multi # Not supported by current config schema
+    default_metrics:
+      - row_count

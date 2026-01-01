@@ -2,7 +2,6 @@
 import polars as pl
 import pytest
 from polars.testing import assert_frame_equal  # Import for potential future use
-
 from quivra.errors import ConfigError
 from quivra.views import _range
 

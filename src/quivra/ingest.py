@@ -2,28 +2,134 @@
 
 import functools
 import json
+import os
 import pathlib
+from difflib import get_close_matches
+from functools import lru_cache
 from typing import Any, Dict, List, Optional, Set, cast
 
 import polars as pl
 
 from .config import FileSource
-from .errors import ConfigError, DataIngestError
+from .errors import ConfigError, DataIngestError, RemoteSourceError
 from .log import logger
 
+# Cache configuration: Use environment variable or default to 32 entries
+# Set to 0 to disable caching entirely
+CACHE_SIZE = int(os.environ.get("QUIVRA_FILE_CACHE_SIZE", "32"))
 
-@functools.cache
+
+def _suggest_similar_files(
+    missing_path: pathlib.Path, search_depth: int = 2
+) -> list[str]:
+    """Find similar files in parent directories to suggest alternatives.
+
+    Args:
+        missing_path: The path that was not found
+        search_depth: How many parent directories to search (default: 2)
+
+    Returns:
+        List of similar file paths (up to 3 matches)
+    """
+    if not missing_path.parent.exists():
+        return []
+
+    # Get all files in the parent directory and subdirectories
+    similar_files = []
+    try:
+        parent = missing_path.parent
+        # Search current directory and up to search_depth parent directories
+        for depth in range(search_depth + 1):
+            search_dir = parent
+            for _ in range(depth):
+                if search_dir.parent == search_dir:  # Reached root
+                    break
+                search_dir = search_dir.parent
+
+            if not search_dir.exists():
+                continue
+
+            # Get all files with similar extensions
+            target_ext = missing_path.suffix.lower()
+            candidates = []
+            for item in search_dir.rglob(f"*{target_ext}" if target_ext else "*"):
+                if item.is_file():
+                    candidates.append(str(item))
+
+            # Find close matches to the full path
+            matches = get_close_matches(str(missing_path), candidates, n=3, cutoff=0.6)
+            similar_files.extend(matches)
+
+            if similar_files:
+                break  # Stop searching if we found matches
+
+    except (PermissionError, OSError):
+        pass  # Silently fail if we can't search
+
+    return similar_files[:3]  # Return up to 3 suggestions
+
+
+def _validate_column_names(columns: list[str], file_alias: str) -> None:
+    """Validate column names for duplicates and problematic characters.
+
+    Args:
+        columns: List of column names to validate
+        file_alias: Alias of the file for error reporting
+
+    Raises:
+        DataIngestError: If duplicate columns or invalid characters found
+    """
+    if not columns:
+        return
+
+    # Check for duplicates
+    seen = set()
+    duplicates = []
+    for col in columns:
+        if col in seen:
+            duplicates.append(col)
+        seen.add(col)
+
+    if duplicates:
+        raise DataIngestError(
+            f"File '{file_alias}' has duplicate column names: {duplicates}. "
+            f"Column names must be unique."
+        )
+
+    # Check for problematic characters
+    problematic = []
+    for col in columns:
+        # Check for special characters that might cause issues
+        if any(char in col for char in ["\n", "\r", "\t", "\0"]) or col != col.strip():
+            problematic.append(col)
+
+    if problematic:
+        logger.warning(
+            f"File '{file_alias}' has columns with problematic characters "
+            f"or whitespace: {problematic}. This may cause issues."
+        )
+
+
+@lru_cache(maxsize=CACHE_SIZE)
 def _read_csv(path_str: str) -> pl.LazyFrame:
-    """Reads a CSV file lazily using Polars scan_csv."""
+    """Reads a CSV file lazily using Polars scan_csv.
+
+    Results are cached with LRU eviction to prevent unbounded memory growth.
+    Cache size is configurable via QUIVRA_FILE_CACHE_SIZE environment variable.
+    """
     logger.debug(f"Reading CSV: {path_str}")
     # Increase infer_schema_length for better type detection if needed
     # ignore_errors=True can hide issues, consider removing or making configurable
     return pl.scan_csv(path_str, infer_schema_length=1000, ignore_errors=False)
 
 
-@functools.cache
+@lru_cache(maxsize=CACHE_SIZE)
 def _read_json_base(path_str: str) -> pl.DataFrame:
-    """Reads and parses the base JSON file eagerly."""
+    """Reads and parses the base JSON file eagerly.
+
+    Results are cached with LRU eviction to prevent unbounded memory growth.
+    Cache size is configurable via QUIVRA_FILE_CACHE_SIZE environment variable.
+    """
     logger.debug(f"Reading JSON base: {path_str}")
     p = pathlib.Path(path_str)
     try:
@@ -51,7 +157,40 @@ def _read_json_base(path_str: str) -> pl.DataFrame:
         raise DataIngestError(f"Error processing JSON file {p}: {e}") from e
 
 
-_LOADERS = {".csv": _read_csv}
+@lru_cache(maxsize=CACHE_SIZE)
+def _read_parquet(path_str: str) -> pl.LazyFrame:
+    """Reads a Parquet file lazily using Polars scan_parquet.
+
+    Results are cached with LRU eviction to prevent unbounded memory growth.
+    Cache size is configurable via QUIVRA_FILE_CACHE_SIZE environment variable.
+    """
+    logger.debug(f"Reading Parquet: {path_str}")
+    return pl.scan_parquet(path_str)
+
+
+def clear_file_cache() -> None:
+    """Clear all file loading caches.
+
+    This is useful in long-running processes or when you need to force
+    reloading of files that may have changed on disk. Clears the LRU caches
+    for _read_csv, _read_json_base, and _read_parquet.
+
+    Example:
+        >>> from quivra.ingest import clear_file_cache
+        >>> clear_file_cache()  # Force reload on next file access
+    """
+    _read_csv.cache_clear()
+    _read_json_base.cache_clear()
+    _read_parquet.cache_clear()
+    logger.debug("Cleared file loading caches")
+
+
+_LOADERS = {
+    ".csv": _read_csv,
+    ".parquet": _read_parquet,
+    ".pq": _read_parquet,
+    ".parq": _read_parquet,
+}
 
 
 def _apply_data_path(df: pl.DataFrame, data_path: str) -> pl.DataFrame:
@@ -137,33 +276,116 @@ def _safe_json_loads(json_string: str | None) -> dict[str, Any] | None:
         return None
 
 
+def _is_remote_path(path_str: str) -> bool:
+    """Checks if the path is a remote URL (s3://, http://, https://)."""
+    return path_str.startswith(("s3://", "http://", "https://", "gs://", "abfs://"))
+
+
+def _get_extension(path_str: str) -> str:
+    """Extracts the file extension from a path, handling URL query parameters."""
+    # Remove query parameters if present
+    clean_path = path_str.split("?")[0]
+    return pathlib.Path(clean_path).suffix.lower()
+
+
 def load_file(fs: FileSource) -> pl.LazyFrame:
     """Loads, processes (select, rename, filter, normalize), and returns a LazyFrame."""
     logger.info(f"Loading file (alias: '{fs.alias}') from path: '{fs.path}'")
+
+    is_remote = _is_remote_path(fs.path)
     file_path = pathlib.Path(fs.path)
 
-    if not file_path.exists():
-        raise FileNotFoundError(f"File not found: {file_path} (alias: '{fs.alias}')")
-    if not file_path.is_file():
-        raise FileNotFoundError(
-            f"Path is not a file: {file_path} (alias: '{fs.alias}')"
-        )
+    if not is_remote:
+        if not file_path.exists():
+            suggestions = _suggest_similar_files(file_path)
+            error_msg = f"File not found: {file_path} (alias: '{fs.alias}')"
+            if suggestions:
+                error_msg += "\n\nDid you mean one of these?\n  " + "\n  ".join(
+                    suggestions
+                )
+            raise FileNotFoundError(error_msg)
+        if not file_path.is_file():
+            raise FileNotFoundError(
+                f"Path is not a file: {file_path} (alias: '{fs.alias}')"
+            )
 
-    file_suffix = file_path.suffix.lower()
+    file_suffix = _get_extension(fs.path)
     lf: pl.LazyFrame | None = None
 
     try:
         # --- Initial Load ---
         if file_suffix == ".json":
+            # JSON loading currently requires eager read, which might not work well for remote
+            # unless we use fsspec or similar. For now, assume local for JSON or implement remote fetch.
+            if is_remote:
+                raise ConfigError(
+                    f"Remote JSON loading is not supported for: {fs.path}. "
+                    "Use a local JSON file or convert to CSV/Parquet for remote sources."
+                )
+
             df_eager = _read_json_base(str(file_path))
             if fs.data_path:
                 df_eager = _apply_data_path(df_eager, fs.data_path)
             lf = df_eager.lazy()
         elif file_suffix in _LOADERS:
-            lf = _LOADERS[file_suffix](str(file_path))
+            # Polars handles remote URLs for CSV and Parquet automatically
+            try:
+                lf = _LOADERS[file_suffix](fs.path)
+            except Exception as remote_err:
+                # Handle network/remote access errors specifically
+                if is_remote:
+                    error_msg = (
+                        f"Failed to load remote file: {fs.path} (alias: '{fs.alias}')"
+                    )
+                    error_msg += f"\nError: {remote_err}"
+
+                    # Add helpful retry guidance based on error type
+                    error_str = str(remote_err).lower()
+                    if "timeout" in error_str or "timed out" in error_str:
+                        error_msg += "\n\nRetry suggestions:"
+                        error_msg += "\n  - Check your network connection"
+                        error_msg += "\n  - The remote server may be slow or overloaded"
+                        error_msg += (
+                            "\n  - Consider increasing timeout settings if available"
+                        )
+                    elif "403" in error_str or "forbidden" in error_str:
+                        error_msg += "\n\nAuthentication issue detected:"
+                        error_msg += (
+                            "\n  - Verify you have permission to access this resource"
+                        )
+                        error_msg += "\n  - Check if authentication credentials are properly configured"
+                        error_msg += "\n  - For S3: verify AWS credentials and bucket permissions"
+                    elif "404" in error_str or "not found" in error_str:
+                        error_msg += "\n\nResource not found:"
+                        error_msg += "\n  - Verify the URL is correct"
+                        error_msg += "\n  - Check if the file still exists at the remote location"
+                        error_msg += (
+                            "\n  - Ensure the path doesn't require authentication"
+                        )
+                    elif "connection" in error_str or "network" in error_str:
+                        error_msg += "\n\nNetwork connectivity issue:"
+                        error_msg += "\n  - Check your internet connection"
+                        error_msg += (
+                            "\n  - Verify firewall settings aren't blocking the request"
+                        )
+                        error_msg += "\n  - Try accessing the URL in a browser to test connectivity"
+                    else:
+                        error_msg += "\n\nTroubleshooting tips:"
+                        error_msg += "\n  - Verify the URL is accessible"
+                        error_msg += (
+                            "\n  - Check if authentication/credentials are needed"
+                        )
+                        error_msg += (
+                            "\n  - Try downloading the file manually to test access"
+                        )
+
+                    raise RemoteSourceError(error_msg) from remote_err
+                else:
+                    # Re-raise for local files
+                    raise
         else:
             raise ConfigError(
-                f"Unsupported file type '{file_suffix}' for: {file_path} (alias: '{fs.alias}')"
+                f"Unsupported file type '{file_suffix}' for: {fs.path} (alias: '{fs.alias}')"
             )
 
         if lf is None:
@@ -172,6 +394,9 @@ def load_file(fs: FileSource) -> pl.LazyFrame:
             )
 
         original_schema = lf.collect_schema()
+
+        # --- Column Name Validation ---
+        _validate_column_names(list(original_schema.names()), fs.alias)
 
         # --- Column Selection ---
         if fs.cols != "All":

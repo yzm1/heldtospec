@@ -1,0 +1,15 @@
+# Minimal valid Quivra configuration
+# Demonstrates the simplest possible config with all required fields
+
+datasets:
+  - name: minimal_dataset
+    files:
+      - alias: data_file
+        path: tests/data/sample_basic.csv
+
+estimators:
+  - name: minimal_check
+    dataset: minimal_dataset
+    view: column_global
+    default_metrics:
+      - row_count

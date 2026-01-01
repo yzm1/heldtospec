@@ -1,10 +1,8 @@
 # metrics/consistency_checks.py
 
-from typing import Dict
-from typing import Optional
+from typing import Dict, Optional
 
 import polars as pl
-
 from quivra.errors import MetricError
 from quivra.log import logger  # Import logger
 from quivra.registry import register
@@ -16,7 +14,7 @@ class JudgeExpertScoreConsistency:
 
     name = "judge_expert_score_consistency"
 
-    def __call__(self, df: pl.LazyFrame) -> Optional[Dict[str, Optional[float]]]:
+    def __call__(self, df: pl.LazyFrame) -> dict[str, float | None] | None:
         required_cols = ["judge_score", "mean_expert_score"]
         schema_cols = df.collect_schema().names()  # Avoid warning
         if not all(c in schema_cols for c in required_cols):

@@ -1,0 +1,17 @@
+# Invalid config: References unregistered metric
+# Expected error: Metric not found in registry or ValueError
+
+datasets:
+  - name: test_dataset
+    files:
+      - alias: data
+        path: tests/data/sample_basic.csv
+
+estimators:
+  - name: bad_metric_check
+    dataset: test_dataset
+    view: column_global
+    default_metrics:
+      - row_count
+      - non_existent_metric # This metric is not registered
+      - another_fake_metric # Another invalid metric

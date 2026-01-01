@@ -1,0 +1,15 @@
+# Invalid config: Malformed YAML syntax
+# Expected error: YAML parse error (PyYAML or ruamel.yaml)
+
+datasets:
+  - name: malformed_dataset
+   files:  # Incorrect indentation (should be 4 spaces, not 3)
+    - alias: data
+      path: tests/data/sample_basic.csv
+
+estimators:
+  - name: missing_colon_error
+    dataset malformed_dataset  # Missing colon after 'dataset'
+    view: column_global
+    default_metrics
+      - row_count  # Missing colon after 'default_metrics'

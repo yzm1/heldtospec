@@ -19,6 +19,58 @@
 
 ---
 
+## Supported Data Sources
+
+- **Local Files**: CSV, JSON, Parquet
+- **Remote Files**: S3, HTTP/HTTPS (via Polars)
+- **Databases**: PostgreSQL (via `connectorx`, requires `quivra[db]`)
+
+### Database Support
+
+To use database sources, install with the `db` extra:
+```bash
+pip install "quivra[db]"
+```
+
+Configure a database source in your YAML:
+```yaml
+data_sources:
+  - name: my_db_source
+    files:
+      - alias: users
+        path: "postgresql://user:password@localhost:5432/mydb"
+        query: "SELECT * FROM users WHERE active = true"
+```
+
+### Remote File Support (S3, HTTP)
+
+Quivra supports reading files directly from S3 or HTTP(S) URLs using Polars' built-in capabilities.
+
+**S3 Configuration:**
+To read from S3 (`s3://bucket/key`), ensure your environment is configured with AWS credentials. Polars uses the `aws-sdk-rust` default credential chain.
+
+Set environment variables before running Quivra:
+```bash
+export AWS_ACCESS_KEY_ID=your_access_key
+export AWS_SECRET_ACCESS_KEY=your_secret_key
+export AWS_REGION=us-east-1
+# Optional:
+# export AWS_SESSION_TOKEN=your_session_token
+```
+
+**Example Config:**
+```yaml
+data_sources:
+  - name: cloud_data
+    files:
+      - alias: remote_csv
+        path: "s3://my-bucket/data/file.csv"
+      - alias: public_data
+        path: "https://example.com/data.parquet"
+```
+
+---
+
 ## Quick-start
 
 ```bash

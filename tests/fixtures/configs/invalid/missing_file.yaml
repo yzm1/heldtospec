@@ -1,0 +1,15 @@
+# Invalid config: References non-existent data file
+# Expected error: FileNotFoundError or config validation error
+
+datasets:
+  - name: missing_file_dataset
+    files:
+      - alias: nonexistent
+        path: /nonexistent/path/to/data.csv # This file does not exist
+
+estimators:
+  - name: will_fail
+    dataset: missing_file_dataset
+    view: column_global
+    default_metrics:
+      - row_count

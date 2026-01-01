@@ -1,0 +1,51 @@
+# Configuration demonstrating quality thresholds
+# Shows global and column-specific threshold rules for quality gates
+
+datasets:
+  - name: quality_data
+    files:
+      - alias: data_source
+        path: tests/data/sample_basic.csv
+
+estimators:
+  - name: quality_gate_checks
+    dataset: quality_data
+    view: column_global
+
+    default_metrics:
+      - row_count
+      - column_null_percentage
+      - column_uniqueness_percentage
+      - column_mean
+      - column_std
+
+    # Global thresholds applied to all metrics
+    thresholds:
+      row_count:
+        min: 50 # At least 50 rows required
+
+      column_null_percentage:
+        max: 5.0 # No column should exceed 5% nulls
+
+      column_uniqueness_percentage:
+        min: 10.0 # Each column should have at least 10% unique values
+
+    # Column-specific thresholds for targeted validation
+    column_thresholds:
+      id:
+        column_uniqueness_percentage:
+          min: 95.0 # ID column must be nearly unique
+        column_null_percentage:
+          max: 0.0 # ID cannot have nulls
+
+      value1:
+        column_mean:
+          min: 0.0
+          max: 100.0
+        column_std:
+          max: 30.0 # Limit variance
+
+      value2:
+        column_mean:
+          min: -10.0
+          max: 200.0

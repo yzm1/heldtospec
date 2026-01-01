@@ -3,7 +3,6 @@
 from typing import Optional
 
 import polars as pl
-
 from quivra.log import logger  # Import logger
 from quivra.registry import register
 

@@ -1,10 +1,7 @@
 # --- src/quivra/builder/interactive.py ---
 
 from pathlib import Path
-from typing import List
-from typing import Literal
-from typing import Optional
-from typing import Union
+from typing import List, Literal, Optional, Union
 
 import polars as pl
 import questionary  # type: ignore
@@ -13,14 +10,15 @@ import yaml
 # FIXED: Import PydanticValidationError directly
 from pydantic import ValidationError as PydanticValidationError
 
-from ..config import ColumnMetricRule
-from ..config import Dataset
-from ..config import Estimator
-from ..config import FileSpec
-from ..config import JoinRule
-
 # Use relative imports assuming this is run as part of the quivra package
-from ..config import RootConfig
+from ..config import (
+    ColumnMetricRule,
+    Dataset,
+    Estimator,
+    FileSpec,
+    JoinRule,
+    RootConfig,
+)
 from ..errors import ConfigError
 from ..log import logger
 from ..registry import get_all_metrics
@@ -28,8 +26,8 @@ from ..registry import get_all_metrics
 
 # --- File Inspection ---
 def inspect_file_schema(
-    file_path_str: str, file_type_hint: Optional[str] = None
-) -> List[str]:
+    file_path_str: str, file_type_hint: str | None = None
+) -> list[str]:
     """Tries to read the first few rows of a file to get its schema/headers."""
     path = Path(file_path_str)
     if not path.is_file():
@@ -43,7 +41,7 @@ def inspect_file_schema(
         return []
 
     n_rows_inspect = 10
-    df: Optional[pl.DataFrame] = None
+    df: pl.DataFrame | None = None
     try:
         suffix = path.suffix.lower()
         if file_type_hint == "csv" or (not file_type_hint and suffix == ".csv"):
@@ -82,7 +80,7 @@ def inspect_file_schema(
 # --- Builder Functions ---
 
 
-def _prompt_file_spec(existing_aliases: List[str]) -> Optional[FileSpec]:
+def _prompt_file_spec(existing_aliases: list[str]) -> FileSpec | None:
     """Interactively prompts for FileSpec details."""
     path_prompt = questionary.path("Enter path to data file:")
     path_str = path_prompt.ask()  # Ask first
@@ -133,7 +131,7 @@ def _prompt_file_spec(existing_aliases: List[str]) -> Optional[FileSpec]:
     if cols_choice is None:
         return None
 
-    cols_val: Union[List[str], Literal["All", "None"]] = "All"
+    cols_val: list[str] | Literal["All", "None"] = "All"
     if cols_choice == "None (existence check only)":
         cols_val = "None"
     elif cols_choice == "Specify list":
@@ -270,7 +268,7 @@ def _prompt_file_spec(existing_aliases: List[str]) -> Optional[FileSpec]:
         return None
 
 
-def _prompt_dataset(existing_dataset_names: List[str]) -> Optional[Dataset]:
+def _prompt_dataset(existing_dataset_names: list[str]) -> Dataset | None:
     """Interactively prompts for Dataset details (name, files, joins)."""
     text_prompt = questionary.text("Enter dataset name:")
     name = text_prompt.ask()
@@ -284,8 +282,8 @@ def _prompt_dataset(existing_dataset_names: List[str]) -> Optional[Dataset]:
             print_result.ask()
         return _prompt_dataset(existing_dataset_names)
 
-    files: List[FileSpec] = []
-    file_aliases_in_ds: List[str] = []
+    files: list[FileSpec] = []
+    file_aliases_in_ds: list[str] = []
     while True:
         confirm_prompt = questionary.confirm(
             f"Add a file spec to dataset '{name}'?",
@@ -307,7 +305,7 @@ def _prompt_dataset(existing_dataset_names: List[str]) -> Optional[Dataset]:
             print_result.ask()
         return None
 
-    joins: List[JoinRule] = []
+    joins: list[JoinRule] = []
     if len(files) > 1:
         while True:
             confirm_prompt = questionary.confirm(
@@ -383,7 +381,7 @@ def _prompt_dataset(existing_dataset_names: List[str]) -> Optional[Dataset]:
 
 def _get_available_columns_for_estimator(
     config: RootConfig, dataset_name: str
-) -> List[str]:
+) -> list[str]:
     """Heuristically determines available columns for an estimator's dataset."""
     dataset_def = next((ds for ds in config.datasets if ds.name == dataset_name), None)
     if not dataset_def:
@@ -414,7 +412,7 @@ def _get_available_columns_for_estimator(
     return sorted(list(all_cols))
 
 
-def _prompt_estimator(config: RootConfig) -> Optional[Estimator]:
+def _prompt_estimator(config: RootConfig) -> Estimator | None:
     """Interactively prompts for Estimator details."""
     if not config.datasets:
         print_result = questionary.print(
@@ -625,7 +623,7 @@ def _prompt_estimator(config: RootConfig) -> Optional[Estimator]:
 
 
 # --- Main Builder Loop ---
-def run_interactive_builder(output_config_path: Optional[Path] = None):
+def run_interactive_builder(output_config_path: Path | None = None):
     """Main function to run the interactive YAML builder."""
     logger.info(
         f"Starting interactive YAML builder. Target file: {output_config_path or 'Not specified'}"

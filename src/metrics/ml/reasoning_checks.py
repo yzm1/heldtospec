@@ -3,7 +3,6 @@ import re
 from typing import Any, Dict, Optional
 
 import polars as pl
-
 from quivra.errors import MetricError
 from quivra.registry import register
 
@@ -13,7 +12,7 @@ class ReasoningQualityAssessmentLLM:
     # ... (no changes needed here as df.columns was already avoided) ...
     name = "reasoning_quality_assessment_llm"
 
-    def __call__(self, df: pl.LazyFrame) -> Optional[Dict[str, Any]]:
+    def __call__(self, df: pl.LazyFrame) -> dict[str, Any] | None:
         from quivra.log import logger
 
         logger.warning(
@@ -58,7 +57,7 @@ class ReasoningConsistencyHeuristic:
     uncertainty_pattern = re.compile("|".join(uncertainty_keywords), re.IGNORECASE)
     high_score_threshold = 7.0
 
-    def __call__(self, df: pl.LazyFrame) -> Optional[Dict[str, Any]]:
+    def __call__(self, df: pl.LazyFrame) -> dict[str, Any] | None:
         required_cols = ["score", "reasoning"]
         # FIXED: Use collect_schema()
         schema_names = df.collect_schema().names()

@@ -2,7 +2,6 @@
 import pytest
 import yaml
 from pydantic import ValidationError
-
 from quivra.config import (
     AnalysisTask,
     BaseStrategyOptions,

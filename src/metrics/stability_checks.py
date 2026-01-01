@@ -3,7 +3,6 @@ import datetime
 from typing import Any, Optional
 
 import polars as pl
-
 from quivra.capabilities import (
     ViewCapability,
 )

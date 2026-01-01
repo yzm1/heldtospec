@@ -15,7 +15,7 @@ def _range(df: pl.LazyFrame, column_range_str: str) -> pl.LazyFrame:
     """Selects a contiguous range of columns based on names."""
     logger.debug(f"Horizontal view: Slicing columns by range '{column_range_str}'")
     try:
-        start_col, end_col = [s.strip() for s in column_range_str.split(",", 1)]
+        start_col, end_col = (s.strip() for s in column_range_str.split(",", 1))
         if not start_col or not end_col:
             raise ValueError("Start/end columns cannot be empty.")
     except ValueError as e:

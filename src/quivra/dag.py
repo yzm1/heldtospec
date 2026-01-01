@@ -8,7 +8,7 @@ from .config import (
     DataSourceDefinition,  # Import FileSpec for type hint if needed elsewhere
 )
 from .errors import ConfigError, DataJoinError
-from .ingest import load_file
+from .ingest import load_source
 from .log import logger
 
 
@@ -27,24 +27,24 @@ def _split_join_key(alias_dot_col: str, key_role: str) -> tuple[str, str]:
 
 
 def build_dataset(ds: DataSourceDefinition) -> pl.LazyFrame:
-    """Loads files and executes joins defined in a Dataset configuration."""
+    """Loads sources and executes joins defined in a Dataset configuration."""
     logger.info(f"Building dataset: '{ds.name}'")
     if not ds.files:
         logger.warning(
-            f"Dataset '{ds.name}' has no files defined. Returning empty LazyFrame."
+            f"Dataset '{ds.name}' has no sources defined. Returning empty LazyFrame."
         )
         return pl.LazyFrame()  # Return empty LazyFrame (no schema)
 
-    # --- Load all files first ---
+    # --- Load all sources first ---
     frames: dict[str, pl.LazyFrame] = {}
-    for fs_spec in ds.files:
+    for source in ds.files:
         try:
-            # load_file handles FileNotFoundError, ConfigError, DataIngestError
-            frames[fs_spec.alias] = load_file(fs_spec)
+            # load_source handles FileNotFoundError, ConfigError, DataIngestError
+            frames[source.alias] = load_source(source)
         except Exception as e:
-            # Log and re-raise to halt dataset build if any file fails
+            # Log and re-raise to halt dataset build if any source fails
             logger.error(
-                f"Failed to load file for alias '{fs_spec.alias}' in dataset '{ds.name}'. Halting build. Error: {e}"
+                f"Failed to load source for alias '{source.alias}' in dataset '{ds.name}'. Halting build. Error: {e}"
             )
             raise
 
