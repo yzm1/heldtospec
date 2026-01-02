@@ -209,12 +209,12 @@
 | 6.1.12 | Create valid config fixtures (simple, complex, with thresholds) | 6.1.11 | tests/fixtures/configs/valid_*.yaml | Low | Should | completed | A1 |
 | 6.1.13 | Create invalid config fixtures (missing files, bad metrics, bad joins) | 6.1.11 | tests/fixtures/configs/invalid_*.yaml | Low | Should | completed | A1 |
 | 6.2.1 | Increase test coverage to 85%+ for core modules (config, ingest, evaluator) | 0.4.1 | pytest --cov, ROADMAP Phase 6.2 | High | Must | not-started | |
-| 6.2.2 | Target: `config.py` 95% coverage | 6.2.1 | tests/unit/test_config.py | Medium | Must | not-started | |
+| 6.2.2 | Target: `config.py` 95% coverage | 6.2.1 | tests/unit/test_config.py | Medium | Must | in-progress | A1 |
 | 6.2.3 | Target: `ingest.py` 90% coverage (including Parquet, remote) | 6.2.1, 1.1.3, 1.2.6 | tests/unit/test_ingest.py | Medium | Must | not-started | |
 | 6.2.4 | Target: `evaluator.py` 85% coverage | 6.2.1 | tests/unit/test_evaluator.py | Medium | Must | not-started | |
-| 6.2.5 | Target: `registry.py` 95% coverage | 6.2.1 | tests/unit/test_registry.py | Low | Must | not-started | |
+| 6.2.5 | Target: `registry.py` 95% coverage | 6.2.1 | tests/unit/test_registry.py | Low | Must | in-progress | A1 |
 | 6.2.6 | Target: `views.py` 85% coverage | 6.2.1 | tests/unit/test_views.py | Medium | Should | not-started | |
-| 6.2.7 | Target: `view_strategies.py` 85% coverage | 6.2.1, 4.1.1 | tests/unit/test_view_strategies.py | Medium | Should | not-started | |
+| 6.2.7 | Target: `view_strategies.py` 85% coverage | 6.2.1, 4.1.1 | tests/unit/test_view_strategies.py | Medium | Should | in-progress | A1 |
 | 6.2.8 | Target: `cli.py` 80% coverage | 6.2.1 | tests/unit/test_cli.py, tests/e2e/test_cli_e2e.py | High | Should | not-started | |
 | 6.2.9 | Target: metrics modules 90% coverage | 6.2.1 | tests/metrics/test_*.py | High | Must | not-started | |
 | 6.3.1 | Create `tests/e2e/test_cli_basic_flow.py` (full pipeline) | 0.3.2 | ROADMAP Phase 6.3 | Medium | Should | completed | A1 |
