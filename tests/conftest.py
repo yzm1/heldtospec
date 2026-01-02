@@ -148,3 +148,161 @@ def config_file_factory(tmp_path):
 def basic_config_file(config_file_factory, basic_config_yaml_content):
     """Creates a basic config file using the factory and new YAML content."""
     return config_file_factory("basic_config.yaml", basic_config_yaml_content)
+
+
+# --- Task 6.1.8: DataFrame Fixtures ---
+
+
+@pytest.fixture
+def sample_csv_df() -> pl.DataFrame:
+    """Provides a sample CSV-like DataFrame for testing."""
+    return pl.DataFrame(
+        {
+            "id": [1, 2, 3, 4, 5],
+            "group": ["A", "A", "B", "B", "C"],
+            "value1": [10, 12, 100, 105, 50],
+            "value2": [0.1, 0.2, None, 0.4, 0.3],
+            "text": ["apple", "banana", "apple", "orange", "grape"],
+            "score": [85.5, 92.0, 78.5, 88.0, 95.5],
+        }
+    )
+
+
+@pytest.fixture
+def sample_json_df() -> pl.DataFrame:
+    """Provides a sample JSON-like DataFrame for testing."""
+    return pl.DataFrame(
+        {
+            "id": [1, 2, 3, 4],
+            "name": ["itemA", "itemB", "itemC", "itemD"],
+            "category": ["X", "Y", "X", "Z"],
+            "price": [19.99, 29.99, 15.50, 45.00],
+            "in_stock": [True, True, False, True],
+        }
+    )
+
+
+@pytest.fixture
+def sample_parquet_df() -> pl.DataFrame:
+    """Provides a sample Parquet-like DataFrame for testing."""
+    return pl.DataFrame(
+        {
+            "timestamp": ["2024-01-01", "2024-01-02", "2024-01-03", "2024-01-04"],
+            "user_id": [101, 102, 101, 103],
+            "event_type": ["login", "purchase", "logout", "login"],
+            "duration_sec": [120, 45, 10, 90],
+            "value": [0.0, 99.99, 0.0, 49.50],
+        }
+    )
+
+
+# --- Task 6.1.9: Temporary File Fixtures ---
+
+
+@pytest.fixture
+def temp_config_file(tmp_path):
+    """Factory fixture to create temporary config files for testing.
+
+    Usage:
+        def test_something(temp_config_file):
+            config_path = temp_config_file("test.yaml", "data_sources: []")
+            # Use config_path in test
+    """
+
+    def _create_config(filename: str, content: str) -> Path:
+        """Create a temporary config file with given content."""
+        config_path = tmp_path / filename
+        config_path.write_text(content)
+        return config_path
+
+    return _create_config
+
+
+@pytest.fixture
+def temp_csv_file(tmp_path):
+    """Factory fixture to create temporary CSV files for testing.
+
+    Usage:
+        def test_something(temp_csv_file):
+            df = pl.DataFrame({"col1": [1, 2], "col2": [3, 4]})
+            csv_path = temp_csv_file("test.csv", df)
+            # Use csv_path in test
+    """
+
+    def _create_csv(filename: str, dataframe: pl.DataFrame) -> Path:
+        """Create a temporary CSV file from a DataFrame."""
+        csv_path = tmp_path / filename
+        dataframe.write_csv(csv_path)
+        return csv_path
+
+    return _create_csv
+
+
+@pytest.fixture
+def temp_json_file(tmp_path):
+    """Factory fixture to create temporary JSON files for testing.
+
+    Usage:
+        def test_something(temp_json_file):
+            data = {"key": "value"}
+            json_path = temp_json_file("test.json", data)
+            # Use json_path in test
+    """
+
+    def _create_json(filename: str, data: dict | list) -> Path:
+        """Create a temporary JSON file from data."""
+        json_path = tmp_path / filename
+        with open(json_path, "w") as f:
+            json.dump(data, f, indent=2)
+        return json_path
+
+    return _create_json
+
+
+@pytest.fixture
+def temp_parquet_file(tmp_path):
+    """Factory fixture to create temporary Parquet files for testing.
+
+    Usage:
+        def test_something(temp_parquet_file):
+            df = pl.DataFrame({"col1": [1, 2], "col2": [3, 4]})
+            parquet_path = temp_parquet_file("test.parquet", df)
+            # Use parquet_path in test
+    """
+
+    def _create_parquet(filename: str, dataframe: pl.DataFrame) -> Path:
+        """Create a temporary Parquet file from a DataFrame."""
+        parquet_path = tmp_path / filename
+        dataframe.write_parquet(parquet_path)
+        return parquet_path
+
+    return _create_parquet
+
+
+# --- Task 6.1.10: Registry Cleanup Fixture ---
+
+
+@pytest.fixture
+def registry_cleanup():
+    """Fixture to isolate metric registry state between tests.
+
+    Saves the current registry state before the test and restores it after,
+    preventing test pollution from custom metric registrations.
+
+    Usage:
+        def test_custom_metric(registry_cleanup):
+            # Register custom metric
+            # Test will automatically clean up after
+    """
+    # Import here to avoid circular dependencies
+    from quivra.registry import _REGISTRY
+
+    # Save current state
+    original_registry = _REGISTRY.copy()
+
+    # Yield control to test
+    yield
+
+    # Restore original state after test
+    _REGISTRY.clear()
+    _REGISTRY.update(original_registry)
