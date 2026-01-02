@@ -133,6 +133,71 @@ class TestColumnCardinality:
         # Only one distinct value: null
         assert result == 1
 
+    def test_no_columns(self):
+        """Test with DataFrame that has no columns."""
+        df = pl.LazyFrame()
+        cardinality_metric = metric("column_cardinality")
+        result = cardinality_metric(df)
+        assert result == 0
+
+
+class TestCompletenessExceptions:
+    """Tests for exception handling in completeness metrics."""
+
+    def test_duplicate_row_count_with_exception(self, monkeypatch):
+        """Test DuplicateRowCount error handling."""
+        from metrics.completeness import DuplicateRowCount
+
+        metric_instance = DuplicateRowCount()
+
+        # Create a mock LazyFrame that raises an exception
+        class BadLazyFrame:
+            def collect(self):
+                raise RuntimeError("Simulated collection failure")
+
+            def unique(self):
+                return self
+
+        result = metric_instance(BadLazyFrame())
+        # Should return 0 on error
+        assert result == 0
+
+    def test_column_cardinality_with_exception(self, monkeypatch):
+        """Test ColumnCardinality error handling."""
+        from metrics.completeness import ColumnCardinality
+
+        metric_instance = ColumnCardinality()
+
+        # Create a DataFrame with a problematic column
+        df = pl.LazyFrame({"col": [1, 2, 3]})
+
+        # Mock the n_unique method to raise an exception
+        original_collect_schema = pl.LazyFrame.collect_schema
+
+        def mock_collect_schema(self):
+            schema = original_collect_schema(self)
+            return schema
+
+        # Patch collect to raise exception
+        original_collect = pl.LazyFrame.collect
+
+        def mock_collect(self):
+            result = original_collect(self)
+            # Patch the series to_series to raise
+            original_to_series = result.to_series
+
+            def bad_to_series():
+                raise RuntimeError("Simulated n_unique failure")
+
+            result.to_series = bad_to_series
+            return result
+
+        monkeypatch.setattr(pl.LazyFrame, "collect", mock_collect)
+
+        result = metric_instance(df)
+        # Should return 0 on error
+        assert result == 0
+
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

@@ -50,3 +50,26 @@ def test_judge_expert_consistency_empty(judge_expert_data_lf):
     metric = JudgeExpertScoreConsistency()
     result = metric(judge_expert_data_lf.filter(pl.lit(False)))
     assert result is None  # FIXED: Check for None as per updated metric logic
+
+
+def test_judge_expert_consistency_with_exception(monkeypatch):
+    """Test error handling in JudgeExpertScoreConsistency."""
+    metric = JudgeExpertScoreConsistency()
+
+    # Create a valid DataFrame
+    df = pl.LazyFrame({"judge_score": [7, 5, 8], "mean_expert_score": [6.5, 5.5, 7.0]})
+
+    # Mock collect to raise an exception
+    original_collect = pl.LazyFrame.collect
+
+    def mock_collect(self):
+        # Only raise on the first collect call (the count check)
+        if "count" not in str(self):
+            raise RuntimeError("Simulated collection failure")
+        return original_collect(self)
+
+    monkeypatch.setattr(pl.LazyFrame, "collect", mock_collect)
+
+    result = metric(df)
+    # Should return None on error
+    assert result is None
