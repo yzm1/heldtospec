@@ -70,9 +70,20 @@ def vertical_iter(
             f"vertical-iter: order_col '{order_col}' missing. Cols: {schema_cols}"
         )
     try:
-        # FIXED: Added type ignore for Pylance false positive
-        for key, group_df in df.group_by(id_col, maintain_order=True):  # type: ignore
+        # Get unique IDs to iterate over
+        # We must collect to iterate, but we keep the yielded frames lazy
+        unique_ids = df.select(id_col).unique().collect()
+
+        # Sort IDs for consistent iteration order
+        unique_ids = unique_ids.sort(id_col)
+
+        for row in unique_ids.iter_rows(named=True):
+            key = row[id_col]
             logger.debug(f"vertical-iter: Processing group ID '{key}'")
+
+            # Filter for this group
+            group_df = df.filter(pl.col(id_col) == key)
+
             yield group_df.sort(order_col), {"id": key, "column_list": schema_cols}
     except Exception as e:
         raise ViewError(f"Error in 'vertical-iter': {e}") from e
@@ -133,22 +144,33 @@ def impact(
             f"impact view: Missing columns: {missing}. Cols: {schema_cols}"
         )
 
-    groups_iter = (
-        [("", df.clone())]
-        if not group_by
-        else df.group_by(group_by, maintain_order=True)
-    )
+    try:
+        if not group_by:
+            # No grouping: single group with empty meta
+            groups_to_process = [({}, df)]
+        else:
+            # Get unique group combinations
+            unique_groups = df.select(group_by).unique().collect()
+            # Sort for determinism
+            unique_groups = unique_groups.sort(group_by)
 
-    # FIXED: Added type ignore for Pylance false positive
-    for group_key, group_df in groups_iter:  # type: ignore
-        meta = {}
-        group_log = "all_data"
-        if group_by:
-            keys = group_key if isinstance(group_key, tuple) else (group_key,)
-            meta = dict(zip(group_by, keys, strict=False))
-            group_log = ", ".join(f"{k}={v}" for k, v in meta.items())
-        logger.debug(f"impact: Processing group '{group_log}'")
-        try:
+            groups_to_process = []
+            for row in unique_groups.iter_rows(named=True):
+                # Build filter
+                expr = pl.lit(True)
+                for col, val in row.items():
+                    expr &= pl.col(col) == val
+
+                group_df = df.filter(expr)
+                groups_to_process.append((row, group_df))
+
+        for meta, group_df in groups_to_process:
+            group_log = "all_data"
+            if group_by:
+                group_log = ", ".join(f"{k}={v}" for k, v in meta.items())
+
+            logger.debug(f"impact: Processing group '{group_log}'")
+
             X = group_df.select(predictors)
             for t_col in targets:
                 if t_col in predictors:
@@ -158,11 +180,12 @@ def impact(
                 y = group_df.select(t_col).collect().to_series()
                 current_meta = {**meta, "target": t_col}
                 logger.debug(
-                    f"impact: Yielding X({X.columns}), y({t_col}, len:{len(y)}) for meta: {current_meta}"
+                    f"impact: Yielding X({X.collect_schema().names()}), y({t_col}, len:{len(y)}) for meta: {current_meta}"
                 )
                 yield (X.clone(), y.clone()), current_meta
-        except Exception as e:
-            target_log = t_col if "t_col" in locals() else "unknown"
-            raise ViewError(
-                f"Error in impact view group '{group_log}', target '{target_log}': {e}"
-            ) from e
+    except Exception as e:
+        target_log = t_col if "t_col" in locals() else "unknown"
+        group_log = group_log if "group_log" in locals() else "unknown"
+        raise ViewError(
+            f"Error in impact view group '{group_log}', target '{target_log}': {e}"
+        ) from e
