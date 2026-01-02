@@ -10,6 +10,7 @@ try:
         enum_check,
         range_check,
         regex_match,
+        type_mismatch_check,
         unique_key_check,
     )
     from quivra.log import logger
@@ -185,3 +186,26 @@ def test_unique_key_check_empty_columns_raises():
     lf = pl.LazyFrame({"id": [1]})
     with pytest.raises(ValueError, match="cannot be empty"):
         unique_key_check(lf, columns=[])
+
+
+def test_type_mismatch_all_numeric_strings():
+    lf = pl.LazyFrame({"val": ["123", "456.7", "-89"]})
+    assert type_mismatch_check(lf.select("val")) == pytest.approx(100.0)
+
+
+def test_type_mismatch_mixed_strings():
+    lf = pl.LazyFrame({"val": ["123", "abc", "45.6", None]})
+    # 3 non-null, 2 numeric => 66.67%
+    assert type_mismatch_check(lf.select("val")) == pytest.approx(
+        (2 / 3) * 100, abs=0.01
+    )
+
+
+def test_type_mismatch_numeric_column_is_zero():
+    lf = pl.LazyFrame({"val": [1, 2, 3]})
+    assert type_mismatch_check(lf.select("val")) == pytest.approx(0.0)
+
+
+def test_type_mismatch_non_applicable():
+    lf = pl.LazyFrame({"val": [True, False]})
+    assert type_mismatch_check(lf.select("val")) is None

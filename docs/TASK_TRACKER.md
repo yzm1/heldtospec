@@ -125,8 +125,8 @@
 | 3.3.8 | Implement `EnumCheck` metric (parameterized with allowed values) | 3.2.2 | src/metrics/validity_checks.py, ROADMAP Phase 3.3 | Medium | Should | completed | A1 |
 | 3.3.9 | Implement `UniqueKeyCheck` metric (parameterized with column list) | 3.2.2 | src/metrics/validity_checks.py, ROADMAP Phase 3.3 | Medium | Should | completed | A1 |
 | 3.3.10 | Implement `DuplicateRowCount` metric | 0.3.2 | src/metrics/completeness.py, ROADMAP Phase 3.3 | Low | Could | completed | A1 |
-| 3.3.11 | Implement `TypeMismatch` metric (categorical vs numeric) | 0.3.2 | src/metrics/validity_checks.py, ROADMAP Phase 3.3 | Medium | Could | not-started | |
-| 3.3.12 | Write tests for all 11 new metrics | 3.3.1-3.3.11 | tests/metrics/test_metrics_*.py | High | Should | not-started | |
+| 3.3.11 | Implement `TypeMismatch` metric (categorical vs numeric) | 0.3.2 | src/metrics/validity_checks.py, ROADMAP Phase 3.3 | Medium | Could | completed | A1 |
+| 3.3.12 | Write tests for all 11 new metrics | 3.3.1-3.3.11 | tests/metrics/test_metrics_*.py | High | Should | completed | A1 |
 
 ---
 
