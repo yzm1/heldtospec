@@ -272,7 +272,7 @@ def test_get_view_strategy_instance_invalid():
     # Updated to include aliases in available list
     with pytest.raises(ConfigError) as exc_info:
         get_view_strategy_instance("invalid_strategy_name")
-    
+
     error_msg = str(exc_info.value)
     assert "Unknown view strategy name: 'invalid_strategy_name'" in error_msg
     assert "Available:" in error_msg

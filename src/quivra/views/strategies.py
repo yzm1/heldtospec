@@ -94,6 +94,103 @@ class ViewStrategy(ABC):
     ) -> Iterator[tuple[Any, dict[str, Any]]]:
         pass
 
+    def _is_regex_pattern(self, pattern: str) -> bool:
+        """Detect if a string is a regex pattern.
+
+        Args:
+            pattern: String that may contain regex metacharacters
+
+        Returns:
+            True if pattern contains regex indicators, False otherwise
+        """
+        regex_indicators = [
+            "^",
+            "$",
+            ".*",
+            "[",
+            "]",
+            "(",
+            ")",
+            "|",
+            "+",
+            "?",
+            "{",
+            "}",
+            "\\",
+        ]
+        return any(indicator in pattern for indicator in regex_indicators)
+
+    def _matches_pattern(self, column_name: str, pattern: str) -> bool:
+        """Check if column name matches pattern (exact match or regex).
+
+        Args:
+            column_name: Name of the column to check
+            pattern: Pattern to match (exact string or regex)
+
+        Returns:
+            True if column matches pattern, False otherwise
+        """
+        if self._is_regex_pattern(pattern):
+            try:
+                return re.match(pattern, column_name) is not None
+            except re.error as e:
+                logger.warning(
+                    f"Invalid regex pattern '{pattern}': {e}. Treating as non-match."
+                )
+                return False
+        else:
+            return column_name == pattern
+
+    def _apply_column_filters(
+        self,
+        available_columns: list[str],
+        columns: list[str] | None,
+        exclude_columns: list[str] | None,
+    ) -> list[str]:
+        """Apply include/exclude filters to column list.
+
+        Filter logic:
+        1. Start with all available columns
+        2. If 'columns' specified, keep only columns matching those patterns
+        3. If 'exclude_columns' specified, remove columns matching those patterns
+
+        Args:
+            available_columns: All columns in the dataframe
+            columns: Patterns to include (None means include all)
+            exclude_columns: Patterns to exclude (None means exclude none)
+
+        Returns:
+            Filtered list of column names
+        """
+        result = list(available_columns)
+
+        # Apply include filter
+        if columns:
+            included = []
+            for col in result:
+                if any(self._matches_pattern(col, pattern) for pattern in columns):
+                    included.append(col)
+            result = included
+            logger.debug(
+                f"After 'columns' filter: {len(result)} columns remain from {len(available_columns)}"
+            )
+
+        # Apply exclude filter
+        if exclude_columns:
+            original_count = len(result)
+            result = [
+                col
+                for col in result
+                if not any(
+                    self._matches_pattern(col, pattern) for pattern in exclude_columns
+                )
+            ]
+            logger.debug(
+                f"After 'exclude_columns' filter: {len(result)} columns remain from {original_count}"
+            )
+
+        return result
+
     def _get_column_range_slice(
         self, df: pl.LazyFrame, column_range_str: str, task_name: str
     ) -> pl.LazyFrame:
@@ -149,12 +246,36 @@ class ColumnGlobalStrategy(ViewStrategy):
         pass
 
     def generate_slices(
-        self, df: pl.LazyFrame, task: AnalysisTask, _opts: BaseStrategyOptions
+        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseStrategyOptions
     ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
-        logger.info(
-            f"Task '{task.name}', Strategy '{self.strategy_name}': Yielding full DataFrame."
+        # Get available columns
+        available_columns = df.collect_schema().names()
+
+        # Apply column filters
+        filtered_columns = self._apply_column_filters(
+            available_columns, opts.columns, opts.exclude_columns
         )
-        yield df, {"view_strategy": self.strategy_name, "task_name": task.name}
+
+        if not filtered_columns:
+            logger.warning(
+                f"Task '{task.name}', Strategy '{self.strategy_name}': "
+                f"Column filters resulted in no columns. No metrics will be computed."
+            )
+            # Yield empty dataframe to maintain consistent behavior
+            yield (
+                df.select([]),
+                {"view_strategy": self.strategy_name, "task_name": task.name},
+            )
+            return
+
+        # Select only filtered columns
+        df_filtered = df.select(filtered_columns)
+
+        logger.info(
+            f"Task '{task.name}', Strategy '{self.strategy_name}': "
+            f"Yielding full DataFrame with {len(filtered_columns)} columns."
+        )
+        yield df_filtered, {"view_strategy": self.strategy_name, "task_name": task.name}
 
 
 class GroupedColumnIterativeStrategy(ViewStrategy):
@@ -192,9 +313,37 @@ class GroupedColumnIterativeStrategy(ViewStrategy):
         logger.info(
             f"Task '{task.name}', {self.strategy_name}: Group by '{opts.id_col}', order by '{opts.order_col}'."
         )
+
+        # Get available columns and apply filters (exclude structural columns)
+        available_columns = df.collect_schema().names()
+        # Never filter out id_col or order_col - they're structural
+        structural_cols = {opts.id_col, opts.order_col}
+        filterable_cols = [
+            col for col in available_columns if col not in structural_cols
+        ]
+
+        filtered_cols = self._apply_column_filters(
+            filterable_cols, opts.columns, opts.exclude_columns
+        )
+
+        # Always include structural columns
+        final_columns = list(structural_cols) + filtered_cols
+
+        if not filtered_cols:
+            logger.warning(
+                f"Task '{task.name}', Strategy '{self.strategy_name}': "
+                f"Column filters excluded all non-structural columns. "
+                f"Only structural columns ({structural_cols}) will be present."
+            )
+
+        # Select filtered columns
+        df_filtered = df.select(final_columns)
+
         try:
             # Collect and sort unique group keys first
-            group_keys_df = df.select(opts.id_col).unique().sort(opts.id_col).collect()
+            group_keys_df = (
+                df_filtered.select(opts.id_col).unique().sort(opts.id_col).collect()
+            )
             if group_keys_df.is_empty():
                 logger.warning(
                     f"Task '{task.name}', {self.strategy_name}: No unique group keys found for '{opts.id_col}'. No slices generated."
@@ -205,11 +354,12 @@ class GroupedColumnIterativeStrategy(ViewStrategy):
 
             for grp_id_val in group_keys:  # Iterate over sorted keys
                 logger.debug(f"Processing group key: {grp_id_val}")
-                grp_df = df.filter(pl.col(opts.id_col) == grp_id_val)
+                grp_df = df_filtered.filter(pl.col(opts.id_col) == grp_id_val)
                 meta = {
                     "view_strategy": self.strategy_name,
                     "task_name": task.name,
                     opts.id_col: grp_id_val,
+                    "columns_after_filter": len(final_columns),
                 }
                 yield grp_df.sort(opts.order_col), meta
         except Exception as e:
@@ -240,14 +390,40 @@ class SliceColumnIterativeStrategy(ViewStrategy):
     ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
         if not isinstance(opts, SliceColumnIterativeOptions):
             raise ViewError("Internal: options type mismatch for SliceColumnIterative.")
+
         logger.info(
             f"Task '{task.name}', {self.strategy_name}: Using range '{opts.column_range}'."
         )
+
+        # First, get the column range slice
         slice_df = self._get_column_range_slice(df, opts.column_range, task.name)
+
+        # Then apply column filters if specified
+        columns_in_range = slice_df.collect_schema().names()
+        filtered_columns = self._apply_column_filters(
+            columns_in_range, opts.columns, opts.exclude_columns
+        )
+
+        if not filtered_columns:
+            logger.warning(
+                f"Task '{task.name}', Strategy '{self.strategy_name}': "
+                f"Column filters resulted in no columns from range '{opts.column_range}'. "
+                f"No metrics will be computed."
+            )
+            # Yield empty dataframe
+            slice_df = slice_df.select([])
+        elif len(filtered_columns) < len(columns_in_range):
+            # Some columns were filtered out, select only remaining ones
+            slice_df = slice_df.select(filtered_columns)
+            logger.debug(
+                f"Task '{task.name}': Filtered from {len(columns_in_range)} to {len(filtered_columns)} columns"
+            )
+
         meta = {
             "view_strategy": self.strategy_name,
             "task_name": task.name,
             "column_range_applied": opts.column_range,
+            "columns_after_filter": len(filtered_columns),
         }
         yield slice_df, meta
 
@@ -273,14 +449,40 @@ class SliceAggregateStrategy(ViewStrategy):
     ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
         if not isinstance(opts, SliceAggregateOptions):
             raise ViewError("Internal: options type mismatch for SliceAggregate.")
+
         logger.info(
             f"Task '{task.name}', {self.strategy_name}: Range '{opts.column_range}' for aggregation."
         )
+
+        # First, get the column range slice
         slice_df = self._get_column_range_slice(df, opts.column_range, task.name)
+
+        # Then apply column filters if specified
+        columns_in_range = slice_df.collect_schema().names()
+        filtered_columns = self._apply_column_filters(
+            columns_in_range, opts.columns, opts.exclude_columns
+        )
+
+        if not filtered_columns:
+            logger.warning(
+                f"Task '{task.name}', Strategy '{self.strategy_name}': "
+                f"Column filters resulted in no columns from range '{opts.column_range}'. "
+                f"No metrics will be computed."
+            )
+            # Yield empty dataframe
+            slice_df = slice_df.select([])
+        elif len(filtered_columns) < len(columns_in_range):
+            # Some columns were filtered out, select only remaining ones
+            slice_df = slice_df.select(filtered_columns)
+            logger.debug(
+                f"Task '{task.name}': Filtered from {len(columns_in_range)} to {len(filtered_columns)} columns"
+            )
+
         meta = {
             "view_strategy": self.strategy_name,
             "task_name": task.name,
             "column_range_applied": opts.column_range,
+            "columns_after_filter": len(filtered_columns),
         }
         yield slice_df, meta
 

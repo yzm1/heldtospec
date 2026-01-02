@@ -9,7 +9,7 @@ from typing import (  # Keep standard typing for Pydantic
     Union,
 )
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 # from .errors import ConfigError # Not directly used here anymore for model validation
 from .log import logger
@@ -40,9 +40,32 @@ MetricSpec = Union[str, ParameterizedMetric]
 
 
 class BaseStrategyOptions(BaseModel):
-    """Base model for strategy-specific options. Strategies will subclass this."""
+    """Base model for strategy-specific options with optional column filtering.
+
+    Strategies will subclass this to add their own specific options.
+    Column filtering is available to all strategies.
+    """
+
+    columns: list[str] | str | None = Field(
+        default=None,
+        description="Column names or regex patterns to include. If not specified, all columns are included.",
+    )
+    exclude_columns: list[str] | str | None = Field(
+        default=None,
+        description="Column names or regex patterns to exclude. Applied after 'columns' filter.",
+    )
 
     model_config = ConfigDict(extra="forbid", validate_assignment=True)
+
+    @field_validator("columns", "exclude_columns", mode="before")
+    @classmethod
+    def _normalize_to_list(cls, v):
+        """Convert single string to list for consistent processing."""
+        if v is None:
+            return None
+        if isinstance(v, str):
+            return [v]
+        return v
 
 
 class FileSource(BaseModel):
