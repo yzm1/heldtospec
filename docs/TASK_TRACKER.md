@@ -201,10 +201,10 @@
 | 6.1.4 | Move `test_metric_loader.py` to `tests/unit/test_metric_loader.py` | 6.1.1 | tests/unit/test_metric_loader.py | Low | Should | completed | A1 |
 | 6.1.5 | Create `tests/e2e/` directory structure | 6.1.1 | tests/e2e/ | Low | Should | completed | A1 |
 | 6.1.6 | Create `tests/fixtures/` directory with sample data files | 6.1.1 | tests/fixtures/ | Low | Should | completed | A1 |
-| 6.1.7 | Create comprehensive `conftest.py` with pytest fixtures | 0.3.2 | tests/conftest.py, ROADMAP Phase 6.1 | Medium | Should | not-started | |
-| 6.1.8 | Implement `sample_csv_df`, `sample_json_df`, `sample_parquet_df` fixtures | 6.1.7 | tests/conftest.py | Low | Should | not-started | |
-| 6.1.9 | Implement `temp_config_file`, `temp_csv_file` fixtures for test data | 6.1.7 | tests/conftest.py | Low | Should | not-started | |
-| 6.1.10 | Implement `registry_cleanup` fixture to isolate metric tests | 6.1.7 | tests/conftest.py | Low | Should | not-started | |
+| 6.1.7 | Create comprehensive `conftest.py` with pytest fixtures | 0.3.2 | tests/conftest.py, ROADMAP Phase 6.1 | Medium | Should | completed | A1 |
+| 6.1.8 | Implement `sample_csv_df`, `sample_json_df`, `sample_parquet_df` fixtures | 6.1.7 | tests/conftest.py | Low | Should | completed | A1 |
+| 6.1.9 | Implement `temp_config_file`, `temp_csv_file` fixtures for test data | 6.1.7 | tests/conftest.py | Low | Should | completed | A1 |
+| 6.1.10 | Implement `registry_cleanup` fixture to isolate metric tests | 6.1.7 | tests/conftest.py | Low | Should | completed | A1 |
 | 6.1.11 | Create sample config fixtures in `tests/fixtures/configs/` | 6.1.6 | tests/fixtures/configs/*.yaml | Low | Should | completed | A1 |
 | 6.1.12 | Create valid config fixtures (simple, complex, with thresholds) | 6.1.11 | tests/fixtures/configs/valid_*.yaml | Low | Should | completed | A1 |
 | 6.1.13 | Create invalid config fixtures (missing files, bad metrics, bad joins) | 6.1.11 | tests/fixtures/configs/invalid_*.yaml | Low | Should | completed | A1 |
