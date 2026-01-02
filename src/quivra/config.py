@@ -96,6 +96,10 @@ class AnalysisTask(BaseModel):
         "slice_column_iterative",
         "slice_aggregate",
         "predictor_target_correlation",
+        # New aliases
+        "columns",
+        "grouped",
+        "aggregate",
     ] = Field(serialization_alias="view", validation_alias="view")
 
     strategy_options: dict[str, Any] = Field(default_factory=dict)

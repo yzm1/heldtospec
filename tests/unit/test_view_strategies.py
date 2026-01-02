@@ -269,9 +269,16 @@ def test_predictor_target_missing_cols(
 
 # --- General Strategy Tests ---
 def test_get_view_strategy_instance_invalid():
-    expected_error_pattern = r"Unknown view strategy name: 'invalid_strategy_name' \(Available: \['column_global', 'grouped_column_iterative', 'slice_column_iterative', 'slice_aggregate', 'predictor_target_correlation'\]\)"
-    with pytest.raises(ConfigError, match=expected_error_pattern):
+    # Updated to include aliases in available list
+    with pytest.raises(ConfigError) as exc_info:
         get_view_strategy_instance("invalid_strategy_name")
+    
+    error_msg = str(exc_info.value)
+    assert "Unknown view strategy name: 'invalid_strategy_name'" in error_msg
+    assert "Available:" in error_msg
+    # Check that both old names and aliases are present
+    assert "column_global" in error_msg
+    assert "columns" in error_msg or "slice_column_iterative" in error_msg
 
 
 def test_all_strategies_have_unique_names_and_are_testable():

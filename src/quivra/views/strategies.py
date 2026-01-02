@@ -2,6 +2,7 @@
 
 import inspect
 import re
+import warnings
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from typing import Any, Optional, Set, Tuple, Type
@@ -395,11 +396,39 @@ ALL_VIEW_STRATEGIES: dict[str, type[ViewStrategy]] = {
     if not inspect.isabstract(s_class)
 }
 
+# Strategy aliases for simpler naming
+STRATEGY_ALIASES: dict[str, str] = {
+    "columns": "slice_column_iterative",
+    "grouped": "grouped_column_iterative",
+    "aggregate": "slice_aggregate",
+}
+
+# Old strategy names that should trigger deprecation warnings
+DEPRECATED_STRATEGIES: dict[str, str] = {
+    "slice_column_iterative": "columns",
+    "grouped_column_iterative": "grouped",
+    "slice_aggregate": "aggregate",
+}
+
 
 def get_view_strategy_instance(strategy_name: str) -> ViewStrategy:
-    s_class = ALL_VIEW_STRATEGIES.get(strategy_name)
+    # Check if using deprecated strategy name
+    if strategy_name in DEPRECATED_STRATEGIES:
+        new_name = DEPRECATED_STRATEGIES[strategy_name]
+        warnings.warn(
+            f"Strategy name '{strategy_name}' is deprecated. Use '{new_name}' instead. "
+            f"Old names will be removed in a future version.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+
+    # Resolve alias if present
+    resolved_name = STRATEGY_ALIASES.get(strategy_name, strategy_name)
+
+    s_class = ALL_VIEW_STRATEGIES.get(resolved_name)
     if not s_class:
+        available = list(ALL_VIEW_STRATEGIES.keys()) + list(STRATEGY_ALIASES.keys())
         raise ConfigError(
-            f"Unknown view strategy name: '{strategy_name}' (Available: {list(ALL_VIEW_STRATEGIES.keys())})"
+            f"Unknown view strategy name: '{strategy_name}' (Available: {sorted(set(available))})"
         )
     return s_class()

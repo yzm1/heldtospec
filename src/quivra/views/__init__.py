@@ -14,6 +14,7 @@ from ..view_helpers import (
 # Import and re-export from strategies for convenient access
 from .strategies import (
     ALL_VIEW_STRATEGIES,
+    STRATEGY_ALIASES,
     # Option models
     ColumnGlobalOptions,
     # Strategy classes
@@ -34,6 +35,7 @@ __all__ = [
     # Core strategy exports
     "ViewStrategy",
     "ALL_VIEW_STRATEGIES",
+    "STRATEGY_ALIASES",
     "get_view_strategy_instance",
     # Strategy classes
     "ColumnGlobalStrategy",
