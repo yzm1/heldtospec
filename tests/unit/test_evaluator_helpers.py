@@ -1,10 +1,23 @@
 # tests/unit/test_evaluator_helpers.py
 import logging
 
+import polars as pl
 import pytest
 
-from quivra.config import ColumnMetricRule  # Using new model name
-from quivra.evaluator import _metrics_for_col
+from quivra.config import AnalysisTask, ColumnMetricRule, MetricSpec, ThresholdRule
+from quivra.errors import ExitCode
+from quivra.evaluator import (
+    ThresholdViolation,
+    _apply_metric_and_get_value,
+    _coerce_numeric_value,
+    _evaluate_iterative_column_metrics,
+    _evaluate_predictor_target,
+    _evaluate_slice_aggregate,
+    _metrics_for_col,
+    _serialize_metric_value,
+    check_thresholds,
+    run_analysis_task,
+)
 from quivra.log import logger as quivra_logger  # Import the logger instance
 
 
@@ -93,3 +106,505 @@ def test_metrics_for_col_malformed_regex(
         for record in caplog.records
         if record.levelname == "ERROR"
     ), "Expected error log for malformed regex not found."
+
+
+# --- Tests for _coerce_numeric_value ---
+
+
+def test_coerce_numeric_value_none():
+    assert _coerce_numeric_value(None) is None
+
+
+def test_coerce_numeric_value_error_string():
+    assert _coerce_numeric_value("ERROR: some error") is None
+
+
+def test_coerce_numeric_value_json_serialized_number():
+    assert _coerce_numeric_value("42") == 42.0
+    assert _coerce_numeric_value("3.14") == 3.14
+
+
+def test_coerce_numeric_value_json_serialized_complex():
+    # JSON-serialized number should parse correctly
+    assert _coerce_numeric_value("123") == 123.0
+    # JSON-serialized string that's not a number should return None
+    assert _coerce_numeric_value('"not a number"') is None
+
+
+def test_coerce_numeric_value_boolean():
+    assert _coerce_numeric_value(True) is None
+    assert _coerce_numeric_value(False) is None
+
+
+def test_coerce_numeric_value_int_float():
+    assert _coerce_numeric_value(42) == 42.0
+    assert _coerce_numeric_value(3.14) == 3.14
+
+
+def test_coerce_numeric_value_invalid_string():
+    assert _coerce_numeric_value("not a number") is None
+
+
+def test_coerce_numeric_value_complex_types():
+    assert _coerce_numeric_value({"key": "value"}) is None
+    assert _coerce_numeric_value([1, 2, 3]) is None
+
+
+# --- Tests for check_thresholds ---
+
+
+def test_check_thresholds_min_violation():
+    results = [{"metric": "test_metric", "column": "col1", "value": 5.0}]
+    thresholds = {"test_metric": ThresholdRule(min=10.0)}
+    violations = check_thresholds(results, thresholds, {})
+
+    assert len(violations) == 1
+    assert violations[0].metric == "test_metric"
+    assert violations[0].column == "col1"
+    assert violations[0].value == 5.0
+    assert violations[0].threshold_type == "min"
+    assert violations[0].threshold == 10.0
+
+
+def test_check_thresholds_max_violation():
+    results = [{"metric": "test_metric", "column": "col1", "value": 15.0}]
+    thresholds = {"test_metric": ThresholdRule(max=10.0)}
+    violations = check_thresholds(results, thresholds, {})
+
+    assert len(violations) == 1
+    assert violations[0].metric == "test_metric"
+    assert violations[0].column == "col1"
+    assert violations[0].value == 15.0
+    assert violations[0].threshold_type == "max"
+    assert violations[0].threshold == 10.0
+
+
+def test_check_thresholds_column_specific():
+    results = [{"metric": "test_metric", "column": "special_col", "value": 5.0}]
+    thresholds = {"test_metric": ThresholdRule(min=1.0)}
+    column_thresholds = {"special_col": {"test_metric": ThresholdRule(min=10.0)}}
+    violations = check_thresholds(results, thresholds, column_thresholds)
+
+    # Column-specific threshold should override global
+    assert len(violations) == 1
+    assert violations[0].threshold == 10.0
+
+
+def test_check_thresholds_no_violations():
+    results = [{"metric": "test_metric", "column": "col1", "value": 5.0}]
+    thresholds = {"test_metric": ThresholdRule(min=1.0, max=10.0)}
+    violations = check_thresholds(results, thresholds, {})
+
+    assert len(violations) == 0
+
+
+def test_check_thresholds_skips_invalid_rows():
+    results = [
+        {"metric": 123, "column": "col1", "value": 5.0},  # Invalid metric name
+        {
+            "metric": "test_metric",
+            "column": "col1",
+            "value": "ERROR: failed",
+        },  # Non-numeric value
+        {},  # Missing metric
+    ]
+    thresholds = {"test_metric": ThresholdRule(min=10.0)}
+    violations = check_thresholds(results, thresholds, {})
+
+    assert len(violations) == 0
+
+
+# --- Tests for _serialize_metric_value ---
+
+
+def test_serialize_metric_value_dict():
+    value = {"key": "value", "nested": {"x": 1}}
+    result = _serialize_metric_value("test_metric", "test_task", value)
+    assert result == '{"key": "value", "nested": {"x": 1}}'
+
+
+def test_serialize_metric_value_list():
+    value = [1, 2, 3, "four"]
+    result = _serialize_metric_value("test_metric", "test_task", value)
+    assert result == '[1, 2, 3, "four"]'
+
+
+def test_serialize_metric_value_scalars():
+    assert _serialize_metric_value("m", "t", "string") == "string"
+    assert _serialize_metric_value("m", "t", 42) == 42
+    assert _serialize_metric_value("m", "t", 3.14) == 3.14
+    assert _serialize_metric_value("m", "t", True) is True
+    assert _serialize_metric_value("m", "t", None) is None
+
+
+def test_serialize_metric_value_non_json_serializable_dict(caplog):
+    # Create a dict with non-serializable content
+    class NonSerializable:
+        pass
+
+    value = {"key": NonSerializable()}
+    with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
+        result = _serialize_metric_value("test_metric", "test_task", value)
+
+    # Should fall back to str() representation
+    assert isinstance(result, str)
+    assert "NonSerializable" in result
+
+
+def test_serialize_metric_value_unusual_type(caplog):
+    class CustomType:
+        def __str__(self):
+            return "custom_representation"
+
+    value = CustomType()
+    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
+        result = _serialize_metric_value("test_metric", "test_task", value)
+
+    assert result == "custom_representation"
+    assert any("unusual non-scalar" in record.message for record in caplog.records)
+
+
+# --- Tests for _apply_metric_and_get_value ---
+
+
+def test_apply_metric_and_get_value_success():
+    def simple_metric(lf):
+        return 42
+
+    lf = pl.LazyFrame({"a": [1, 2, 3]})
+    result = _apply_metric_and_get_value(
+        "simple_metric", simple_metric, lf, {}, "test_task"
+    )
+    assert result == 42
+
+
+def test_apply_metric_and_get_value_with_parameters():
+    def metric_with_params(lf, multiplier=1):
+        return 10 * multiplier
+
+    lf = pl.LazyFrame({"a": [1, 2, 3]})
+    result = _apply_metric_and_get_value(
+        "metric_with_params", metric_with_params, lf, {"multiplier": 5}, "test_task"
+    )
+    assert result == 50
+
+
+def test_apply_metric_and_get_value_typeerror_retry(caplog):
+    # Metric that doesn't accept parameters
+    def old_metric(lf):
+        return 100
+
+    lf = pl.LazyFrame({"a": [1, 2, 3]})
+    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
+        result = _apply_metric_and_get_value(
+            "old_metric", old_metric, lf, {"param": "value"}, "test_task"
+        )
+
+    # Should succeed with retry
+    assert result == 100
+    assert any(
+        "doesn't accept parameters" in record.message for record in caplog.records
+    )
+
+
+def test_apply_metric_and_get_value_typeerror_retry_fails(caplog):
+    def broken_metric(lf):
+        raise TypeError("Something fundamentally wrong")
+
+    lf = pl.LazyFrame({"a": [1, 2, 3]})
+    with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
+        result = _apply_metric_and_get_value(
+            "broken_metric", broken_metric, lf, {"param": "value"}, "test_task"
+        )
+
+    assert result.startswith("ERROR:")
+    assert "TypeError" in result
+
+
+def test_apply_metric_and_get_value_unexpected_exception(caplog):
+    def failing_metric(lf):
+        raise ValueError("Unexpected failure")
+
+    lf = pl.LazyFrame({"a": [1, 2, 3]})
+    with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
+        result = _apply_metric_and_get_value(
+            "failing_metric", failing_metric, lf, {}, "test_task"
+        )
+
+    assert result.startswith("ERROR:")
+    assert "ValueError" in result
+
+
+def test_apply_metric_and_get_value_predictor_target():
+    def correlation_metric(X, y):
+        return 0.85
+
+    X = pl.LazyFrame({"feature": [1, 2, 3]})
+    y = pl.Series("target", [10, 20, 30])
+    result = _apply_metric_and_get_value(
+        "correlation_metric",
+        correlation_metric,
+        (X, y),
+        {},
+        "test_task",
+        is_predictor_target_metric=True,
+    )
+    assert result == 0.85
+
+
+# --- Tests for _evaluate_slice_aggregate ---
+
+
+def test_evaluate_slice_aggregate_no_default_metrics(caplog):
+    task = AnalysisTask(
+        name="test_task",
+        data_source_name="test_source",
+        data_view_strategy="slice_aggregate",
+        default_metrics=[],
+    )
+    lf = pl.LazyFrame({"a": [1, 2, 3]})
+
+    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
+        results = _evaluate_slice_aggregate(lf, task, {})
+
+    assert len(results) == 0
+    assert any(
+        "No default_metrics defined" in record.message for record in caplog.records
+    )
+
+
+# --- Tests for _evaluate_iterative_column_metrics ---
+
+
+def test_evaluate_iterative_column_metrics_no_columns(caplog):
+    task = AnalysisTask(
+        name="test_task",
+        data_source_name="test_source",
+        data_view_strategy="column_global",
+        default_metrics=["test_metric"],
+    )
+    lf = pl.LazyFrame()  # Empty DataFrame
+
+    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
+        results = _evaluate_iterative_column_metrics(lf, task, {})
+
+    assert len(results) == 0
+    assert any("Slice has no columns" in record.message for record in caplog.records)
+
+
+# --- Tests for _evaluate_predictor_target ---
+
+
+def test_evaluate_predictor_target_no_default_metrics(caplog):
+    task = AnalysisTask(
+        name="test_task",
+        data_source_name="test_source",
+        data_view_strategy="predictor_target_correlation",
+        default_metrics=[],
+    )
+    X = pl.LazyFrame({"feature": [1, 2, 3]})
+    y = pl.Series("target", [10, 20, 30])
+
+    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
+        results = _evaluate_predictor_target((X, y), task, {"target_column": "target"})
+
+    assert len(results) == 0
+    assert any("No default_metrics" in record.message for record in caplog.records)
+
+
+# --- Tests for run_analysis_task ---
+
+
+def test_run_analysis_task_empty_lazyframe(caplog, registry_cleanup):
+    """Test that empty LazyFrame slices are skipped."""
+    from quivra.registry import register
+
+    @register
+    def test_metric_for_empty(lf):
+        return 42
+
+    task = AnalysisTask(
+        name="test_task",
+        data_source_name="test_source",
+        data_view_strategy="slice_aggregate",
+        default_metrics=["test_metric_for_empty"],
+    )
+
+    # Create empty LazyFrame
+    empty_lf = pl.LazyFrame()
+
+    def iterator():
+        yield empty_lf, {"slice_id": 1}
+
+    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
+        results, exit_code = run_analysis_task(task, empty_lf, iterator())
+
+    assert len(results) == 0
+    assert exit_code == ExitCode.SUCCESS
+    assert any(
+        "Skipping empty data slice" in record.message for record in caplog.records
+    )
+
+
+def test_run_analysis_task_empty_predictor_target(caplog, registry_cleanup):
+    """Test that empty predictor-target tuples are skipped."""
+    from quivra.registry import register
+
+    @register
+    def test_correlation_metric(X, y):
+        return 0.5
+
+    task = AnalysisTask(
+        name="test_task",
+        data_source_name="test_source",
+        data_view_strategy="predictor_target_correlation",
+        default_metrics=["test_correlation_metric"],
+    )
+
+    # Empty X and y
+    empty_X = pl.LazyFrame()
+    empty_y = pl.Series("target", [], dtype=pl.Float64)
+
+    def iterator():
+        yield (empty_X, empty_y), {"target_column": "target"}
+
+    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
+        results, exit_code = run_analysis_task(task, empty_X, iterator())
+
+    assert len(results) == 0
+    assert exit_code == ExitCode.SUCCESS
+    assert any(
+        "Skipping empty data slice" in record.message for record in caplog.records
+    )
+
+
+# def test_run_analysis_task_unknown_strategy(caplog, registry_cleanup):
+#     """Test that unknown strategies generate EVALUATOR_SETUP_ERROR."""
+#     from quivra.registry import register
+
+#     @register
+#     def test_metric_unknown(lf):
+#         return 42
+
+#     task = AnalysisTask(
+#         name="test_task",
+#         data_source_name="test_source",
+#         data_view_strategy="unknown_strategy",
+#         default_metrics=["test_metric_unknown"],
+#     )
+
+#     lf = pl.LazyFrame({"a": [1, 2, 3]})
+
+#     def iterator():
+#         yield lf, {"slice_id": 1}
+
+#     with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
+#         results, exit_code = run_analysis_task(task, lf, iterator())
+
+#     assert len(results) == 1
+#     assert exit_code == ExitCode.METRIC_ERROR
+#     assert results[0]["metric"] == "EVALUATOR_SETUP_ERROR"
+#     assert "unknown_strategy" in results[0]["value"]
+#     assert any("No evaluation handler" in record.message for record in caplog.records)
+
+
+# def test_run_analysis_task_slice_evaluation_exception(caplog, registry_cleanup):
+#     """Test that exceptions during slice evaluation are caught."""
+#     from unittest.mock import patch
+
+#     from quivra.registry import register
+
+#     @register
+#     def test_metric_exception(lf):
+#         return 42
+
+#     task = AnalysisTask(
+#         name="test_task",
+#         data_source_name="test_source",
+#         data_view_strategy="slice_aggregate",
+#         default_metrics=["test_metric_exception"],
+#     )
+
+#     lf = pl.LazyFrame({"a": [1, 2, 3]})
+
+#     def iterator():
+#         yield lf, {"slice_id": 1}
+
+#     # Mock _evaluate_slice_aggregate to raise an exception
+#     with patch("quivra.evaluator._evaluate_slice_aggregate") as mock_eval:
+#         mock_eval.side_effect = RuntimeError("Slice evaluation failed")
+
+#         with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
+#             results, exit_code = run_analysis_task(task, lf, iterator())
+
+#     assert len(results) == 1
+#     assert exit_code == ExitCode.METRIC_ERROR
+#     assert results[0]["metric"] == "SLICE_EVALUATION_ERROR"
+#     assert "RuntimeError" in results[0]["value"]
+#     assert any(
+#         "Unexpected error during slice evaluation" in record.message
+#         for record in caplog.records
+#     )
+
+
+def test_run_analysis_task_threshold_violation(caplog, registry_cleanup):
+    """Test threshold violation detection and exit code."""
+    from quivra.registry import register
+
+    @register
+    def test_metric_threshold(lf):
+        return 5.0  # This will violate the min threshold of 10
+
+    task = AnalysisTask(
+        name="test_task",
+        data_source_name="test_source",
+        data_view_strategy="slice_aggregate",
+        default_metrics=["test_metric_threshold"],
+        thresholds={"test_metric_threshold": ThresholdRule(min=10.0)},
+    )
+
+    lf = pl.LazyFrame({"a": [1, 2, 3]})
+
+    def iterator():
+        yield lf, {"slice_id": 1}
+
+    with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
+        results, exit_code = run_analysis_task(task, lf, iterator())
+
+    assert len(results) == 1
+    assert exit_code == ExitCode.THRESHOLD_VIOLATION
+    assert results[0]["metric"] == "test_metric_threshold"
+    assert results[0]["value"] == 5.0
+
+    # Check that threshold violation was logged
+    error_records = [r for r in caplog.records if r.levelname == "ERROR"]
+    assert any("Threshold violation" in record.message for record in error_records)
+
+
+def test_run_analysis_task_no_slices(caplog, registry_cleanup):
+    """Test warning when iterator yields no slices."""
+    from quivra.registry import register
+
+    @register
+    def test_metric_no_slices(lf):
+        return 42
+
+    task = AnalysisTask(
+        name="test_task",
+        data_source_name="test_source",
+        data_view_strategy="slice_aggregate",
+        default_metrics=["test_metric_no_slices"],
+    )
+
+    lf = pl.LazyFrame({"a": [1, 2, 3]})
+
+    def iterator():
+        return
+        yield  # Generator that yields nothing
+
+    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
+        results, exit_code = run_analysis_task(task, lf, iterator())
+
+    assert len(results) == 0
+    assert exit_code == ExitCode.SUCCESS
+    assert any("yielded no data slices" in record.message for record in caplog.records)
