@@ -136,7 +136,7 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 4.1.1 | Rename `view_strategies.py` to `views/strategies.py` and refactor module | 0.3.2 | ROADMAP Phase 4.1, src/quivra/views/ | Medium | Should | in-progress | A1 |
+| 4.1.1 | Rename `view_strategies.py` to `views/strategies.py` and refactor module | 0.3.2 | ROADMAP Phase 4.1, src/quivra/views/ | Medium | Should | completed | A1 |
 | 4.1.2 | Create strategy alias map: `columns`, `grouped`, `aggregate` | 4.1.1 | ROADMAP Phase 4.1, src/quivra/views/strategies.py | Low | Should | not-started | |
 | 4.1.3 | Add deprecation warnings for old names: `slice_column_iterative`, etc. | 4.1.2 | src/quivra/views/strategies.py, ROADMAP Phase 4.1 | Low | Should | not-started | |
 | 4.1.4 | Update config model to accept both old and new strategy names | 4.1.3 | src/quivra/config.py | Medium | Should | not-started | |
