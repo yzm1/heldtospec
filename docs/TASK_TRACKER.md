@@ -146,9 +146,9 @@
 | 4.2.3 | Implement regex-based column filtering in strategies | 4.2.1 | src/quivra/views/strategies.py, ROADMAP Phase 4.2 | Medium | Should | completed | A1 |
 | 4.2.4 | Test column filtering with regex pattern `^score_.*$` | 4.2.3 | tests/unit/test_column_filtering.py | Medium | Should | completed | A1 |
 | 4.2.5 | Test column exclusion works correctly | 4.2.4 | tests/unit/test_column_filtering.py | Low | Should | completed | A1 |
-| 4.3.1 | Consolidate 5 strategies into 4 with aliases | 4.1.2 | ROADMAP Phase 4.3, src/quivra/views/strategies.py | Medium | Should | not-started | |
+| 4.3.1 | Consolidate 5 strategies into 4 with aliases | 4.1.2 | ROADMAP Phase 4.3, src/quivra/views/strategies.py | Medium | Should | completed | A1 |
 | 4.3.2 | Simplify strategy logic: remove dead code, improve readability | 4.3.1 | src/quivra/views/strategies.py | Medium | Should | not-started | |
-| 4.3.3 | Ensure backward compatibility with old strategy names | 4.3.2 | tests/integration/test_backward_compat.py | Medium | Should | not-started | |
+| 4.3.3 | Ensure backward compatibility with old strategy names | 4.3.2 | tests/integration/test_backward_compat.py | Medium | Should | completed | A1 |
 
 ---
 
