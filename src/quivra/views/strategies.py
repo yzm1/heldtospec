@@ -1,0 +1,405 @@
+# src/quivra/views/strategies.py
+
+import inspect
+import re
+from abc import ABC, abstractmethod
+from collections.abc import Iterator
+from typing import Any, Optional, Set, Tuple, Type
+from typing import List as TypingList
+
+import polars as pl
+from pydantic import Field
+from pydantic import ValidationError as PydanticValidationError
+
+from ..capabilities import ViewCapability
+from ..config import AnalysisTask, BaseStrategyOptions
+from ..errors import ConfigError, ViewError
+from ..log import logger
+
+
+# --- Strategy-Specific Option Models ---
+class ColumnGlobalOptions(BaseStrategyOptions):
+    pass
+
+
+class GroupedColumnIterativeOptions(BaseStrategyOptions):
+    id_col: str = Field(description="Column name to group by.")
+    order_col: str = Field(description="Column name to order by within each group.")
+
+
+class SliceColumnIterativeOptions(BaseStrategyOptions):
+    column_range: str = Field(
+        description="Column range (e.g., 'start_col,end_col') for the slice."
+    )
+
+
+class SliceAggregateOptions(BaseStrategyOptions):
+    column_range: str = Field(
+        description="Column range (e.g., 'start_col,end_col') for the aggregate slice."
+    )
+
+
+class PredictorTargetCorrelationOptions(BaseStrategyOptions):
+    predictor_cols: list[str] = Field(min_length=1)
+    target_cols: list[str] = Field(min_length=1)
+    group_by_cols: list[str] = Field(default_factory=list)
+
+
+# --- Base ViewStrategy Class ---
+class ViewStrategy(ABC):
+    strategy_name: str
+    options_model: type[BaseStrategyOptions]
+    provides_capabilities: set[
+        ViewCapability
+    ]  # Use set for Python 3.9+ hints, or typing.Set
+    _current_task_config_for_error: AnalysisTask | None = None  # Added Optional import
+
+    def _parse_and_validate_options_structure(
+        self, strategy_options_dict: dict[str, Any], task_name_for_error: str
+    ) -> BaseStrategyOptions:
+        try:
+            return self.options_model(**strategy_options_dict)
+        except PydanticValidationError as e:
+            raise ConfigError(
+                f"Invalid 'strategy_options' for '{self.strategy_name}' strategy in task '{task_name_for_error}'. Details: {e}"
+            ) from e
+
+    @abstractmethod
+    def validate_options_against_schema(
+        self,
+        parsed_options: BaseStrategyOptions,
+        available_columns: list[str],
+        task_name: str,
+    ) -> None:
+        pass
+
+    def get_validated_options(
+        self, task_config: AnalysisTask, available_columns: list[str]
+    ) -> BaseStrategyOptions:
+        parsed_opts = self._parse_and_validate_options_structure(
+            task_config.strategy_options, task_config.name
+        )
+        self.validate_options_against_schema(
+            parsed_opts, available_columns, task_config.name
+        )
+        return parsed_opts
+
+    @abstractmethod
+    def generate_slices(
+        self,
+        dataframe: pl.LazyFrame,
+        task_config: AnalysisTask,
+        validated_options: BaseStrategyOptions,
+    ) -> Iterator[tuple[Any, dict[str, Any]]]:
+        pass
+
+    def _get_column_range_slice(
+        self, df: pl.LazyFrame, column_range_str: str, task_name: str
+    ) -> pl.LazyFrame:
+        logger.debug(
+            f"Task '{task_name}', Strategy '{self.strategy_name}': Slicing by range '{column_range_str}'"
+        )
+        try:
+            start_col, end_col = (s.strip() for s in column_range_str.split(",", 1))
+            if not start_col or not end_col:
+                raise ValueError("Start/end column names empty.")
+        except ValueError as e:
+            raise ConfigError(
+                f"Task '{task_name}': Invalid column_range '{column_range_str}'. Error: {e}"
+            ) from e
+        all_cols = df.collect_schema().names()
+        if not all_cols:
+            logger.warning(
+                f"Task '{task_name}', Strategy '{self.strategy_name}': DataFrame has no columns for range '{column_range_str}'."
+            )
+            return df.select([])
+        if start_col not in all_cols:
+            raise ConfigError(
+                f"Task '{task_name}', Strategy '{self.strategy_name}': Start col '{start_col}' not in {all_cols}"
+            )
+        if end_col not in all_cols:
+            raise ConfigError(
+                f"Task '{task_name}', Strategy '{self.strategy_name}': End col '{end_col}' not in {all_cols}"
+            )
+        s_idx, e_idx = all_cols.index(start_col), all_cols.index(end_col)
+        if s_idx > e_idx:
+            logger.warning(
+                f"Task '{task_name}', Strategy '{self.strategy_name}': Start '{start_col}' after end '{end_col}'. Slice empty."
+            )
+            return df.select([])
+        return df.select(all_cols[s_idx : e_idx + 1])
+
+
+# --- Concrete Strategy Implementations ---
+class ColumnGlobalStrategy(ViewStrategy):
+    strategy_name = "column_global"
+    options_model = ColumnGlobalOptions
+    provides_capabilities: set[ViewCapability] = {
+        ViewCapability.PROVIDES_FULL_DATASOURCE,
+        ViewCapability.ITERATES_OVER_COLUMNS,
+    }
+
+    def validate_options_against_schema(
+        self,
+        _parsed_options: BaseStrategyOptions,
+        _available_columns: list[str],
+        _task_name: str,
+    ) -> None:
+        pass
+
+    def generate_slices(
+        self, df: pl.LazyFrame, task: AnalysisTask, _opts: BaseStrategyOptions
+    ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
+        logger.info(
+            f"Task '{task.name}', Strategy '{self.strategy_name}': Yielding full DataFrame."
+        )
+        yield df, {"view_strategy": self.strategy_name, "task_name": task.name}
+
+
+class GroupedColumnIterativeStrategy(ViewStrategy):
+    strategy_name = "grouped_column_iterative"
+    options_model = GroupedColumnIterativeOptions
+    provides_capabilities: set[ViewCapability] = {
+        ViewCapability.ACCEPTS_DATASOURCE_GROUPING,
+        ViewCapability.ACCEPTS_DATASOURCE_ORDERING,
+        ViewCapability.ITERATES_OVER_COLUMNS,
+    }
+
+    def validate_options_against_schema(
+        self, opts: BaseStrategyOptions, avail_cols: list[str], task_name: str
+    ) -> None:
+        if not isinstance(opts, GroupedColumnIterativeOptions):
+            raise TypeError(
+                "Internal error: incorrect options type for GroupedColumnIterative."
+            )
+        if opts.id_col not in avail_cols:
+            raise ConfigError(
+                f"Task '{task_name}', {self.strategy_name}: id_col '{opts.id_col}' not in {avail_cols}"
+            )
+        if opts.order_col not in avail_cols:
+            raise ConfigError(
+                f"Task '{task_name}', {self.strategy_name}: order_col '{opts.order_col}' not in {avail_cols}"
+            )
+
+    def generate_slices(
+        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseStrategyOptions
+    ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
+        if not isinstance(opts, GroupedColumnIterativeOptions):
+            raise ViewError(
+                "Internal: options type mismatch for GroupedColumnIterative."
+            )
+        logger.info(
+            f"Task '{task.name}', {self.strategy_name}: Group by '{opts.id_col}', order by '{opts.order_col}'."
+        )
+        try:
+            # Collect and sort unique group keys first
+            group_keys_df = df.select(opts.id_col).unique().sort(opts.id_col).collect()
+            if group_keys_df.is_empty():
+                logger.warning(
+                    f"Task '{task.name}', {self.strategy_name}: No unique group keys found for '{opts.id_col}'. No slices generated."
+                )
+                return
+
+            group_keys = group_keys_df[opts.id_col].to_list()
+
+            for grp_id_val in group_keys:  # Iterate over sorted keys
+                logger.debug(f"Processing group key: {grp_id_val}")
+                grp_df = df.filter(pl.col(opts.id_col) == grp_id_val)
+                meta = {
+                    "view_strategy": self.strategy_name,
+                    "task_name": task.name,
+                    opts.id_col: grp_id_val,
+                }
+                yield grp_df.sort(opts.order_col), meta
+        except Exception as e:
+            logger.error(f"Error during grouped iteration: {e}", exc_info=True)
+            raise ViewError(
+                f"Task '{task.name}', {self.strategy_name}: Error processing groups: {e}"
+            ) from e
+
+
+class SliceColumnIterativeStrategy(ViewStrategy):
+    strategy_name = "slice_column_iterative"
+    options_model = SliceColumnIterativeOptions
+    provides_capabilities: set[ViewCapability] = {
+        ViewCapability.ACCEPTS_COLUMN_RANGE_SLICING,
+        ViewCapability.ITERATES_OVER_COLUMNS,
+    }
+
+    def validate_options_against_schema(
+        self, opts: BaseStrategyOptions, _available_columns: list[str], _task_name: str
+    ) -> None:
+        if not isinstance(opts, SliceColumnIterativeOptions):
+            raise TypeError(
+                "Internal error: incorrect options type for SliceColumnIterative."
+            )
+
+    def generate_slices(
+        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseStrategyOptions
+    ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
+        if not isinstance(opts, SliceColumnIterativeOptions):
+            raise ViewError("Internal: options type mismatch for SliceColumnIterative.")
+        logger.info(
+            f"Task '{task.name}', {self.strategy_name}: Using range '{opts.column_range}'."
+        )
+        slice_df = self._get_column_range_slice(df, opts.column_range, task.name)
+        meta = {
+            "view_strategy": self.strategy_name,
+            "task_name": task.name,
+            "column_range_applied": opts.column_range,
+        }
+        yield slice_df, meta
+
+
+class SliceAggregateStrategy(ViewStrategy):
+    strategy_name = "slice_aggregate"
+    options_model = SliceAggregateOptions
+    provides_capabilities: set[ViewCapability] = {
+        ViewCapability.ACCEPTS_COLUMN_RANGE_SLICING,
+        ViewCapability.PROVIDES_AGGREGATE_SLICE,
+    }
+
+    def validate_options_against_schema(
+        self, opts: BaseStrategyOptions, _available_columns: list[str], _task_name: str
+    ) -> None:
+        if not isinstance(opts, SliceAggregateOptions):
+            raise TypeError(
+                "Internal error: incorrect options type for SliceAggregate."
+            )
+
+    def generate_slices(
+        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseStrategyOptions
+    ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
+        if not isinstance(opts, SliceAggregateOptions):
+            raise ViewError("Internal: options type mismatch for SliceAggregate.")
+        logger.info(
+            f"Task '{task.name}', {self.strategy_name}: Range '{opts.column_range}' for aggregation."
+        )
+        slice_df = self._get_column_range_slice(df, opts.column_range, task.name)
+        meta = {
+            "view_strategy": self.strategy_name,
+            "task_name": task.name,
+            "column_range_applied": opts.column_range,
+        }
+        yield slice_df, meta
+
+
+class PredictorTargetCorrelationStrategy(ViewStrategy):
+    strategy_name = "predictor_target_correlation"
+    options_model = PredictorTargetCorrelationOptions
+    provides_capabilities: set[ViewCapability] = {
+        ViewCapability.PROVIDES_PREDICTOR_TARGET_PAIR,
+        ViewCapability.ACCEPTS_DATASOURCE_GROUPING,
+    }
+
+    def validate_options_against_schema(
+        self, opts: BaseStrategyOptions, avail_cols: list[str], task_name: str
+    ) -> None:
+        if not isinstance(opts, PredictorTargetCorrelationOptions):
+            raise TypeError(
+                "Internal error: incorrect options type for PredictorTargetCorrelation."
+            )
+        missing = [
+            c
+            for c in opts.predictor_cols + opts.target_cols + opts.group_by_cols
+            if c not in avail_cols
+        ]
+        if missing:
+            raise ConfigError(
+                f"Task '{task_name}', {self.strategy_name}: Missing columns specified in strategy_options: {missing} (available: {avail_cols})"
+            )
+
+    def generate_slices(
+        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseStrategyOptions
+    ) -> Iterator[tuple[tuple[pl.LazyFrame, pl.Series], dict[str, Any]]]:
+        if not isinstance(opts, PredictorTargetCorrelationOptions):
+            raise ViewError(
+                "Internal: options type mismatch for PredictorTargetCorrelation."
+            )
+        logger.info(
+            f"Task '{task.name}', {self.strategy_name}: Preds={opts.predictor_cols}, Targets={opts.target_cols}, Groups={opts.group_by_cols}"
+        )
+
+        group_iter_source: list[Any]  # Define type for mypy
+        if opts.group_by_cols:
+            # Collect and sort unique group keys
+            group_keys_df = (
+                df.select(opts.group_by_cols)
+                .unique()
+                .sort(opts.group_by_cols)
+                .collect()
+            )
+            if group_keys_df.is_empty():
+                logger.warning(
+                    f"Task '{task.name}', {self.strategy_name}: No unique group keys found for {opts.group_by_cols}. No slices generated."
+                )
+                return
+            if len(opts.group_by_cols) == 1:
+                group_iter_source = group_keys_df[opts.group_by_cols[0]].to_list()
+            else:
+                group_iter_source = [tuple(row) for row in group_keys_df.iter_rows()]
+        else:
+            group_iter_source = [None]
+
+        for grp_key_val in group_iter_source:
+            meta = {"view_strategy": self.strategy_name, "task_name": task.name}
+            grp_df = df
+
+            if opts.group_by_cols:
+                filter_expr = None
+                current_group_keys = (
+                    grp_key_val if isinstance(grp_key_val, tuple) else (grp_key_val,)
+                )
+                for i, key_col in enumerate(opts.group_by_cols):
+                    col_filter = pl.col(key_col) == current_group_keys[i]
+                    if filter_expr is None:
+                        filter_expr = col_filter
+                    else:
+                        filter_expr = filter_expr & col_filter
+
+                if filter_expr is not None:
+                    grp_df = df.filter(filter_expr)
+                    meta.update(
+                        dict(zip(opts.group_by_cols, current_group_keys, strict=False))
+                    )
+                else:
+                    logger.error(
+                        f"Task '{task.name}', {self.strategy_name}: Failed to build filter expression for group keys {grp_key_val}. Skipping group."
+                    )
+                    continue
+            try:
+                X = grp_df.select(opts.predictor_cols)
+                target_col_name_for_log = "unknown_target_in_loop"
+                for t_col_idx, t_col in enumerate(opts.target_cols):
+                    target_col_name_for_log = t_col
+                    y = grp_df.select(t_col).collect().to_series()
+                    current_meta = {
+                        **meta,
+                        "target_column": t_col,
+                        "target_column_index": t_col_idx,
+                    }
+                    yield (X.clone(), y.clone()), current_meta
+            except Exception as e:
+                logger.error(
+                    f"Error processing target '{target_col_name_for_log}' for group {grp_key_val}: {e}",
+                    exc_info=True,
+                )
+                raise ViewError(
+                    f"Task '{task.name}', {self.strategy_name}: Error for target '{target_col_name_for_log}' in group {grp_key_val}: {e}"
+                ) from e
+
+
+ALL_VIEW_STRATEGIES: dict[str, type[ViewStrategy]] = {
+    s_class.strategy_name: s_class  # type: ignore[type-abstract]
+    for s_class in ViewStrategy.__subclasses__()
+    if not inspect.isabstract(s_class)
+}
+
+
+def get_view_strategy_instance(strategy_name: str) -> ViewStrategy:
+    s_class = ALL_VIEW_STRATEGIES.get(strategy_name)
+    if not s_class:
+        raise ConfigError(
+            f"Unknown view strategy name: '{strategy_name}' (Available: {list(ALL_VIEW_STRATEGIES.keys())})"
+        )
+    return s_class()

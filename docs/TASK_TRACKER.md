@@ -136,7 +136,7 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 4.1.1 | Rename `view_strategies.py` to `views/strategies.py` and refactor module | 0.3.2 | ROADMAP Phase 4.1, src/quivra/views/ | Medium | Should | not-started | |
+| 4.1.1 | Rename `view_strategies.py` to `views/strategies.py` and refactor module | 0.3.2 | ROADMAP Phase 4.1, src/quivra/views/ | Medium | Should | in-progress | A1 |
 | 4.1.2 | Create strategy alias map: `columns`, `grouped`, `aggregate` | 4.1.1 | ROADMAP Phase 4.1, src/quivra/views/strategies.py | Low | Should | not-started | |
 | 4.1.3 | Add deprecation warnings for old names: `slice_column_iterative`, etc. | 4.1.2 | src/quivra/views/strategies.py, ROADMAP Phase 4.1 | Low | Should | not-started | |
 | 4.1.4 | Update config model to accept both old and new strategy names | 4.1.3 | src/quivra/config.py | Medium | Should | not-started | |
@@ -201,7 +201,7 @@
 | 6.1.4 | Move `test_metric_loader.py` to `tests/unit/test_metric_loader.py` | 6.1.1 | tests/unit/test_metric_loader.py | Low | Should | completed | A1 |
 | 6.1.5 | Create `tests/e2e/` directory structure | 6.1.1 | tests/e2e/ | Low | Should | completed | A1 |
 | 6.1.6 | Create `tests/fixtures/` directory with sample data files | 6.1.1 | tests/fixtures/ | Low | Should | completed | A1 |
-| 6.1.7 | Create comprehensive `conftest.py` with pytest fixtures | 0.3.2 | tests/conftest.py, ROADMAP Phase 6.1 | Medium | Should | not-started | |
+| 6.1.7 | Create comprehensive `conftest.py` with pytest fixtures | 0.3.2 | tests/conftest.py, ROADMAP Phase 6.1 | Medium | Should | in-progress | A1 |
 | 6.1.8 | Implement `sample_csv_df`, `sample_json_df`, `sample_parquet_df` fixtures | 6.1.7 | tests/conftest.py | Low | Should | not-started | |
 | 6.1.9 | Implement `temp_config_file`, `temp_csv_file` fixtures for test data | 6.1.7 | tests/conftest.py | Low | Should | not-started | |
 | 6.1.10 | Implement `registry_cleanup` fixture to isolate metric tests | 6.1.7 | tests/conftest.py | Low | Should | not-started | |
