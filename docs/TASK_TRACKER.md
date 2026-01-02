@@ -141,11 +141,11 @@
 | 4.1.3 | Add deprecation warnings for old names: `slice_column_iterative`, etc. | 4.1.2 | src/quivra/views/strategies.py, ROADMAP Phase 4.1 | Low | Should | completed | A1 |
 | 4.1.4 | Update config model to accept both old and new strategy names | 4.1.3 | src/quivra/config.py | Medium | Should | completed | A1 |
 | 4.1.5 | Test alias resolution in config loading | 4.1.4 | tests/unit/test_view_aliases.py | Medium | Should | completed | A1 |
-| 4.2.1 | Add `strategy_options.columns` field to AnalysisTask for column filtering | 0.3.2 | src/quivra/config.py, ROADMAP Phase 4.2 | Medium | Should | not-started | |
-| 4.2.2 | Add `strategy_options.exclude_columns` field for column exclusion | 4.2.1 | src/quivra/config.py | Low | Should | not-started | |
-| 4.2.3 | Implement regex-based column filtering in strategies | 4.2.1 | src/quivra/views/strategies.py, ROADMAP Phase 4.2 | Medium | Should | not-started | |
-| 4.2.4 | Test column filtering with regex pattern `^score_.*$` | 4.2.3 | tests/unit/test_column_filtering.py | Medium | Should | not-started | |
-| 4.2.5 | Test column exclusion works correctly | 4.2.4 | tests/unit/test_column_filtering.py | Low | Should | not-started | |
+| 4.2.1 | Add `strategy_options.columns` field to AnalysisTask for column filtering | 0.3.2 | src/quivra/config.py, ROADMAP Phase 4.2 | Medium | Should | in-progress | A1 |
+| 4.2.2 | Add `strategy_options.exclude_columns` field for column exclusion | 4.2.1 | src/quivra/config.py | Low | Should | in-progress | A1 |
+| 4.2.3 | Implement regex-based column filtering in strategies | 4.2.1 | src/quivra/views/strategies.py, ROADMAP Phase 4.2 | Medium | Should | in-progress | A1 |
+| 4.2.4 | Test column filtering with regex pattern `^score_.*$` | 4.2.3 | tests/unit/test_column_filtering.py | Medium | Should | in-progress | A1 |
+| 4.2.5 | Test column exclusion works correctly | 4.2.4 | tests/unit/test_column_filtering.py | Low | Should | in-progress | A1 |
 | 4.3.1 | Consolidate 5 strategies into 4 with aliases | 4.1.2 | ROADMAP Phase 4.3, src/quivra/views/strategies.py | Medium | Should | not-started | |
 | 4.3.2 | Simplify strategy logic: remove dead code, improve readability | 4.3.1 | src/quivra/views/strategies.py | Medium | Should | not-started | |
 | 4.3.3 | Ensure backward compatibility with old strategy names | 4.3.2 | tests/integration/test_backward_compat.py | Medium | Should | not-started | |
