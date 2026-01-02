@@ -114,16 +114,16 @@
 | 3.2.1 | Enhance `@register` decorator to accept `description` parameter | 0.3.2 | src/quivra/registry.py, ROADMAP Phase 3.2 | Medium | Should | completed | A1 |
 | 3.2.2 | Enhance `@register` decorator to accept `param_schema` for parameterized metrics | 3.2.1 | src/quivra/registry.py, ROADMAP Phase 3.2 | Medium | Should | completed | A1 |
 | 3.2.3 | Update config model to support metric parameters in YAML | 3.2.2 | src/quivra/config.py, ROADMAP Phase 3.2 | Medium | Should | completed | A1 |
-| 3.2.4 | Test parameterized metric invocation (regex_match with pattern) | 3.2.3 | tests/unit/test_parameterized_metrics.py | Medium | Should | not-started | |
+| 3.2.4 | Test parameterized metric invocation (regex_match with pattern) | 3.2.3 | src/quivra/evaluator.py, tests/unit/test_evaluator_parameter_injection.py | Medium | Should | completed | A1 |
 | 3.3.1 | Implement `ColumnStddev` metric | 0.3.2 | src/metrics/basic_stats.py, ROADMAP Phase 3.3 | Low | Should | completed | A2 |
 | 3.3.2 | Implement `ColumnMin` metric | 0.3.2 | src/metrics/basic_stats.py | Low | Should | completed | A2 |
 | 3.3.3 | Implement `ColumnMax` metric | 0.3.2 | src/metrics/basic_stats.py | Low | Should | completed | A2 |
 | 3.3.4 | Implement `ColumnMedian` metric | 0.3.2 | src/metrics/basic_stats.py | Low | Should | completed | A2 |
-| 3.3.5 | Implement `ColumnPercentile` metric (parameterized, e.g., p=95) | 3.2.2 | src/metrics/basic_stats.py, ROADMAP Phase 3.3 | Medium | Should | not-started | |
-| 3.3.6 | Implement `RegexMatch` metric (parameterized with pattern) | 3.2.2 | src/metrics/validity_checks.py, ROADMAP Phase 3.3 | Medium | Should | not-started | |
-| 3.3.7 | Implement `RangeCheck` metric (parameterized with min/max) | 3.2.2 | src/metrics/validity_checks.py, ROADMAP Phase 3.3 | Medium | Should | not-started | |
-| 3.3.8 | Implement `EnumCheck` metric (parameterized with allowed values) | 3.2.2 | src/metrics/validity_checks.py, ROADMAP Phase 3.3 | Medium | Should | not-started | |
-| 3.3.9 | Implement `UniqueKeyCheck` metric (parameterized with column list) | 3.2.2 | src/metrics/validity_checks.py, ROADMAP Phase 3.3 | Medium | Should | not-started | |
+| 3.3.5 | Implement `ColumnPercentile` metric (parameterized, e.g., p=95) | 3.2.2 | src/metrics/basic_stats.py, ROADMAP Phase 3.3 | Medium | Should | completed | A1 |
+| 3.3.6 | Implement `RegexMatch` metric (parameterized with pattern) | 3.2.2 | src/metrics/validity_checks.py, ROADMAP Phase 3.3 | Medium | Should | completed | A1 |
+| 3.3.7 | Implement `RangeCheck` metric (parameterized with min/max) | 3.2.2 | src/metrics/validity_checks.py, ROADMAP Phase 3.3 | Medium | Should | completed | A1 |
+| 3.3.8 | Implement `EnumCheck` metric (parameterized with allowed values) | 3.2.2 | src/metrics/validity_checks.py, ROADMAP Phase 3.3 | Medium | Should | completed | A1 |
+| 3.3.9 | Implement `UniqueKeyCheck` metric (parameterized with column list) | 3.2.2 | src/metrics/validity_checks.py, ROADMAP Phase 3.3 | Medium | Should | completed | A1 |
 | 3.3.10 | Implement `DuplicateRowCount` metric | 0.3.2 | src/metrics/completeness.py, ROADMAP Phase 3.3 | Low | Could | completed | A1 |
 | 3.3.11 | Implement `TypeMismatch` metric (categorical vs numeric) | 0.3.2 | src/metrics/validity_checks.py, ROADMAP Phase 3.3 | Medium | Could | not-started | |
 | 3.3.12 | Write tests for all 11 new metrics | 3.3.1-3.3.11 | tests/metrics/test_metrics_*.py | High | Should | not-started | |
@@ -342,10 +342,10 @@
 | 3.2.7 | Implement metric instantiation with parameter injection | 3.2.3 | src/quivra/evaluator.py | Medium | Should | not-started | |
 | 3.3.13 | Write integration tests for new metrics with real data | 3.3.12 | tests/integration/test_new_metrics.py | Medium | Should | not-started | |
 | 3.3.14 | Test `ColumnMin` and `ColumnMax` with edge cases (nulls, empty) | 3.3.2, 3.3.3 | tests/metrics/test_basic_stats.py | Low | Should | completed | A1 |
-| 3.3.15 | Test `ColumnPercentile` parameter handling (p=0-100) | 3.3.5 | tests/metrics/test_basic_stats.py | Low | Should | not-started | |
-| 3.3.16 | Test `RegexMatch` with various patterns (email, URL, etc.) | 3.3.6 | tests/metrics/test_validity_checks.py | Medium | Should | not-started | |
-| 3.3.17 | Test `RangeCheck` with overlapping ranges | 3.3.7 | tests/metrics/test_validity_checks.py | Low | Should | not-started | |
-| 3.3.18 | Test `EnumCheck` with missing allowed values | 3.3.8 | tests/metrics/test_validity_checks.py | Low | Should | not-started | |
+| 3.3.15 | Test `ColumnPercentile` parameter handling (p=0-100) | 3.3.5 | tests/unit/metrics/test_metrics_basic_stats.py | Low | Should | completed | A1 |
+| 3.3.16 | Test `RegexMatch` with various patterns (email, URL, etc.) | 3.3.6 | tests/unit/metrics/test_metrics_validity.py | Medium | Should | completed | A1 |
+| 3.3.17 | Test `RangeCheck` with overlapping ranges | 3.3.7 | tests/unit/metrics/test_metrics_validity.py | Low | Should | completed | A1 |
+| 3.3.18 | Test `EnumCheck` with missing allowed values | 3.3.8 | tests/unit/metrics/test_metrics_validity.py | Low | Should | completed | A1 |
 | 3.4.1 | Create `MetricResult` dataclass with value, details, error, metadata fields | 0.3.2 | src/quivra/metric_result.py, ROADMAP Phase 3.5 | Low | Should | completed | A1 |
 | 3.4.2 | Implement `MetricResult.from_legacy()` for backward compatibility | 3.4.1 | src/quivra/metric_result.py | Low | Should | completed | A1 |
 | 3.4.3 | Implement `MetricResult.to_output_row()` for DataFrame serialization | 3.4.1 | src/quivra/metric_result.py | Low | Should | completed | A1 |

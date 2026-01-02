@@ -90,14 +90,12 @@ def validate_config(config: RootConfig) -> bool:
                 task_valid = False
                 is_valid = False
                 continue
-            
+
             # Validate parameters against param_schema
             try:
                 validate_metric_parameters(metric_name, parameters)
             except ConfigError as e:
-                logger.error(
-                    f"  [FAIL] Task '{task.name}': {e}"
-                )
+                logger.error(f"  [FAIL] Task '{task.name}': {e}")
                 task_valid = False
                 is_valid = False
 
@@ -148,23 +146,24 @@ def validate_config(config: RootConfig) -> bool:
 
     return is_valid
 
+
 def validate_metric_parameters(metric_name: str, parameters: dict[str, Any]) -> None:
     """Validate provided parameters against metric's param_schema.
-    
+
     Args:
         metric_name: Name of the metric to validate parameters for
         parameters: Parameters provided in config
-        
+
     Raises:
         ConfigError: If parameters are invalid or don't match param_schema
-        
+
     Examples:
         >>> validate_metric_parameters("row_count", {})
         # No error - row_count has no parameters
-        
+
         >>> validate_metric_parameters("regex_match", {"pattern": "^[A-Z]+$"})
         # No error - valid parameter
-        
+
         >>> validate_metric_parameters("regex_match", {})
         ConfigError: Metric 'regex_match' missing required parameter: 'pattern'
     """
@@ -174,7 +173,7 @@ def validate_metric_parameters(metric_name: str, parameters: dict[str, Any]) -> 
     except ConfigError:
         # Metric doesn't exist - this is checked elsewhere
         raise ConfigError(f"Unknown metric: '{metric_name}'")
-    
+
     # If metric has no param_schema, it shouldn't receive parameters
     if metadata.param_schema is None:
         if parameters:
@@ -183,9 +182,9 @@ def validate_metric_parameters(metric_name: str, parameters: dict[str, Any]) -> 
                 f"but got: {list(parameters.keys())}"
             )
         return
-    
+
     schema = metadata.param_schema
-    
+
     # Check for unknown parameters
     unknown = set(parameters.keys()) - set(schema.keys())
     if unknown:
@@ -194,24 +193,24 @@ def validate_metric_parameters(metric_name: str, parameters: dict[str, Any]) -> 
             f"Metric '{metric_name}' received unknown parameters: {sorted(unknown)}. "
             f"Valid parameters: {valid_params}"
         )
-    
+
     # Check required parameters are provided
     missing_required = []
     for param_name, param_def in schema.items():
         is_required = param_def.get("required", False)
         if is_required and param_name not in parameters:
             missing_required.append(param_name)
-    
+
     if missing_required:
         raise ConfigError(
             f"Metric '{metric_name}' missing required parameter(s): {missing_required}"
         )
-    
+
     # Validate parameter types
     for param_name, param_value in parameters.items():
         param_def = schema[param_name]
         expected_type = param_def["type"]
-        
+
         if not isinstance(param_value, expected_type):
             raise ConfigError(
                 f"Metric '{metric_name}' parameter '{param_name}' expected type "

@@ -104,3 +104,197 @@ class AdoptionCategoryCheck:
             )
             # Return None on processing errors
             return None
+
+
+@register(
+    description="Check percentage of values matching regex pattern",
+    param_schema={
+        "pattern": {
+            "type": str,
+            "required": True,
+            "description": "Regex pattern to match against values",
+        },
+        "case_sensitive": {
+            "type": bool,
+            "required": False,
+            "default": True,
+            "description": "Whether matching is case-sensitive",
+        },
+    },
+)
+def regex_match(
+    df_slice: pl.LazyFrame, pattern: str, case_sensitive: bool = True
+) -> float:
+    """Calculate percentage of non-null values matching regex pattern.
+
+    Args:
+        df_slice: LazyFrame containing single column to check
+        pattern: Regex pattern to match
+        case_sensitive: Whether to perform case-sensitive matching
+
+    Returns:
+        Percentage of non-null values matching pattern (0-100)
+    """
+    import re
+
+    col_name = df_slice.collect_schema().names()[0]
+
+    # Compile pattern
+    flags = 0 if case_sensitive else re.IGNORECASE
+    try:
+        compiled_pattern = re.compile(pattern, flags)
+    except re.error as e:
+        raise ValueError(f"Invalid regex pattern '{pattern}': {e}") from e
+
+    # Collect data
+    data = df_slice.select(col_name).collect()
+    values = data[col_name].to_list()
+
+    # Filter out nulls
+    non_null_values = [v for v in values if v is not None]
+    if not non_null_values:
+        return 0.0
+
+    # Count matches
+    matches = sum(1 for v in non_null_values if compiled_pattern.search(str(v)))
+
+    percentage = (matches / len(non_null_values)) * 100
+    return round(percentage, 2)
+
+
+@register(
+    description="Check percentage of values within an inclusive numeric range",
+    param_schema={
+        "min": {
+            "type": float,
+            "required": True,
+            "description": "Inclusive minimum bound",
+        },
+        "max": {
+            "type": float,
+            "required": True,
+            "description": "Inclusive maximum bound",
+        },
+    },
+)
+def range_check(df_slice: pl.LazyFrame, min: float, max: float) -> float | None:
+    """Calculate percentage of non-null values within [min, max] inclusive."""
+
+    schema = df_slice.collect_schema()
+    col_names = schema.names()
+    if not col_names:
+        return None
+
+    col_name = col_names[0]
+    if col_name not in schema or not schema[col_name].is_numeric():
+        logger.warning(
+            f"Metric 'range_check' applied to non-numeric/missing column '{col_name}'."
+        )
+        return None
+
+    if min > max:
+        raise ValueError(f"Invalid range: min ({min}) > max ({max})")
+
+    stats = df_slice.select(
+        [
+            pl.col(col_name).is_not_null().sum().alias("non_null_count"),
+            (
+                pl.col(col_name)
+                .is_not_null()
+                .and_(pl.col(col_name) >= min)
+                .and_(pl.col(col_name) <= max)
+            )
+            .sum()
+            .alias("in_range_count"),
+        ]
+    ).collect()
+
+    non_null_count = stats.item(0, "non_null_count")
+    in_range_count = stats.item(0, "in_range_count")
+
+    if non_null_count == 0:
+        return 100.0
+
+    return (in_range_count / non_null_count) * 100.0
+
+
+@register(
+    description="Check percentage of values in an allowed set",
+    param_schema={
+        "allowed": {
+            "type": list,
+            "required": True,
+            "description": "Allowed values (list)",
+        }
+    },
+)
+def enum_check(df_slice: pl.LazyFrame, allowed: list) -> float | None:
+    """Calculate percentage of non-null values contained in allowed."""
+
+    schema = df_slice.collect_schema()
+    col_names = schema.names()
+    if not col_names:
+        return None
+
+    col_name = col_names[0]
+    data = df_slice.select(col_name).collect()
+    values = data[col_name].to_list()
+
+    non_null_values = [v for v in values if v is not None]
+    if not non_null_values:
+        return 100.0
+
+    allowed_set = {str(v) for v in allowed}
+    matches = sum(1 for v in non_null_values if str(v) in allowed_set)
+
+    return (matches / len(non_null_values)) * 100.0
+
+
+@register(
+    description="Check uniqueness of specified key columns (primary key constraint)",
+    param_schema={
+        "columns": {
+            "type": list,
+            "required": True,
+            "description": "List of column names forming the key",
+        }
+    },
+)
+def unique_key_check(df: pl.LazyFrame, columns: list) -> float | None:
+    """Check percentage of rows with unique key combinations.
+
+    Args:
+        df: LazyFrame with multiple columns.
+        columns: List of column names forming the key.
+
+    Returns:
+        Percentage of unique key combinations (100.0 = perfect uniqueness).
+
+    Raises:
+        ValueError: if columns list is empty.
+    """
+    if not columns:
+        raise ValueError("unique_key_check: 'columns' parameter cannot be empty")
+
+    schema = df.collect_schema()
+    schema_names = schema.names()
+
+    # Check all columns exist
+    missing = [col for col in columns if col not in schema_names]
+    if missing:
+        logger.warning(
+            f"unique_key_check: columns {missing} not found in schema. Returning None."
+        )
+        return None
+
+    # Collect and drop nulls in key columns
+    data = df.select(columns).collect()
+    non_null_key_data = data.drop_nulls(subset=columns)
+
+    rows_with_keys = len(non_null_key_data)
+    if rows_with_keys == 0:
+        return 100.0
+
+    unique_keys = non_null_key_data.unique(subset=columns).height
+
+    return (unique_keys / rows_with_keys) * 100.0

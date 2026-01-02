@@ -31,7 +31,7 @@ def test_metrics_for_col_exact_match(
 ):
     assert _metrics_for_col(
         "exact_match", sample_rules_for_evaluator, default_metrics_for_evaluator
-    ) == ["metric_A"]
+    ) == [("metric_A", {})]
 
 
 def test_metrics_for_col_regex_match(
@@ -40,22 +40,19 @@ def test_metrics_for_col_regex_match(
 ):
     assert _metrics_for_col(
         "prefix_test", sample_rules_for_evaluator, default_metrics_for_evaluator
-    ) == ["metric_B", "metric_C"]
+    ) == [("metric_B", {}), ("metric_C", {})]
     assert _metrics_for_col(
         "anything_suffix", sample_rules_for_evaluator, default_metrics_for_evaluator
-    ) == ["metric_D"]
+    ) == [("metric_D", {})]
 
 
 def test_metrics_for_col_no_match(
     sample_rules_for_evaluator: list[ColumnMetricRule],
     default_metrics_for_evaluator: list[str],
 ):
-    assert (
-        _metrics_for_col(
-            "no_match_here", sample_rules_for_evaluator, default_metrics_for_evaluator
-        )
-        == default_metrics_for_evaluator
-    )
+    assert _metrics_for_col(
+        "no_match_here", sample_rules_for_evaluator, default_metrics_for_evaluator
+    ) == [("default_metric", {})]
 
 
 def test_metrics_for_col_first_match_wins(
@@ -68,7 +65,7 @@ def test_metrics_for_col_first_match_wins(
         ),  # This rule won't be hit for "specific"
     ]
     assert _metrics_for_col("specific", rules, default_metrics_for_evaluator) == [
-        "m_specific"
+        ("m_specific", {})
     ]
 
 
@@ -89,7 +86,7 @@ def test_metrics_for_col_malformed_regex(
             default_metrics_for_evaluator,
         )
         # Since the malformed rule is skipped, it should fall back to default metrics.
-        assert result == default_metrics_for_evaluator
+        assert result == [("default_metric", {})]
 
     assert any(
         "Invalid regex pattern" in record.message and ".*malformed[.*" in record.message

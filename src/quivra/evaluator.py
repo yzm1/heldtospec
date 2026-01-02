@@ -9,17 +9,109 @@ from typing import List as TypingList
 
 import polars as pl
 
-from .config import AnalysisTask, ColumnMetricRule, ThresholdRule
+from .config import AnalysisTask, ColumnMetricRule, MetricSpec, ThresholdRule
+from .config_utils import parse_metric_spec
 from .errors import ExitCode, MetricError
 from .log import logger
 from .registry import metrics as get_metric_funcs
 
 
+@dataclass(frozen=True)
+class ThresholdViolation:
+    metric: str
+    column: str | None
+    value: float
+    threshold_type: str  # "min" | "max"
+    threshold: float
+
+
+def _coerce_numeric_value(value: Any) -> float | None:
+    if value is None:
+        return None
+
+    # Errors are propagated as strings like "ERROR: ..."
+    if isinstance(value, str):
+        if value.startswith("ERROR:"):
+            return None
+        # Sometimes values may be JSON-serialized numbers.
+        try:
+            parsed = json.loads(value)
+            if isinstance(parsed, (int, float)) and not isinstance(parsed, bool):
+                return float(parsed)
+        except Exception:
+            pass
+        try:
+            return float(value)
+        except Exception:
+            return None
+
+    if isinstance(value, bool):
+        return None
+
+    if isinstance(value, (int, float)):
+        return float(value)
+
+    return None
+
+
+def check_thresholds(
+    results: list[dict[str, Any]],
+    thresholds: dict[str, ThresholdRule],
+    column_thresholds: dict[str, dict[str, ThresholdRule]],
+) -> list[ThresholdViolation]:
+    violations: list[ThresholdViolation] = []
+
+    for row in results:
+        metric_name = row.get("metric")
+        if not isinstance(metric_name, str) or not metric_name:
+            continue
+
+        column_name = row.get("column")
+        if not isinstance(column_name, str):
+            column_name = None
+
+        rule: ThresholdRule | None = None
+        if column_name and column_name in column_thresholds:
+            rule = column_thresholds[column_name].get(metric_name)
+        if rule is None:
+            rule = thresholds.get(metric_name)
+        if rule is None:
+            continue
+
+        numeric_value = _coerce_numeric_value(row.get("value"))
+        if numeric_value is None:
+            continue
+
+        if rule.min is not None and numeric_value < rule.min:
+            violations.append(
+                ThresholdViolation(
+                    metric=metric_name,
+                    column=column_name,
+                    value=numeric_value,
+                    threshold_type="min",
+                    threshold=rule.min,
+                )
+            )
+        if rule.max is not None and numeric_value > rule.max:
+            violations.append(
+                ThresholdViolation(
+                    metric=metric_name,
+                    column=column_name,
+                    value=numeric_value,
+                    threshold_type="max",
+                    threshold=rule.max,
+                )
+            )
+
+    return violations
+
+
 def _metrics_for_col(
-    col_name: str, rules: list[ColumnMetricRule], default_metrics: list[str]
-) -> list[str]:
+    col_name: str, rules: list[ColumnMetricRule], default_metrics: list[MetricSpec]
+) -> list[tuple[str, dict[str, Any]]]:
     """
-    Determines the list of metric names to apply to a given column based on rules.
+    Determines the list of (metric_name, parameters) tuples to apply to a column.
+    Parses MetricSpec objects (str or ParameterizedMetric) into tuples.
     The first rule that matches the column name will have its metrics returned.
     If no rules match, the default_metrics are returned.
     """
@@ -42,13 +134,17 @@ def _metrics_for_col(
 
             if is_match:
                 logger.debug(
-                    f"Column '{col_name}' matched rule with pattern '{pattern_str}'. Applying metrics: {rule.metrics}"
+                    f"Column '{col_name}' matched rule with pattern '{pattern_str}'. "
+                    f"Applying {len(rule.metrics)} metric(s)."
                 )
-                return rule.metrics
+                # Parse MetricSpecs into (name, params) tuples
+                return [parse_metric_spec(spec) for spec in rule.metrics]
     logger.debug(
-        f"Column '{col_name}' did not match any specific rule. Applying default metrics: {default_metrics}"
+        f"Column '{col_name}' did not match any specific rule. "
+        f"Applying {len(default_metrics)} default metric(s)."
     )
-    return default_metrics
+    # Parse default metrics into (name, params) tuples
+    return [parse_metric_spec(spec) for spec in default_metrics]
 
 
 def _serialize_metric_value(metric_name: str, task_name: str, value: Any) -> Any:
@@ -79,12 +175,14 @@ def _apply_metric_and_get_value(
     metric_name: str,
     metric_fn: Callable,
     data_input: pl.LazyFrame | tuple[pl.LazyFrame, pl.Series],
+    parameters: dict[str, Any],
     task_name: str,
     column_name: str | None = None,
     is_predictor_target_metric: bool = False,
 ) -> Any:
     """
-    Applies a single metric function to the given data_input and handles execution errors.
+    Applies a single metric function to the given data_input with parameters.
+    Parameters are passed as **kwargs to the metric function.
     Returns the metric's output or an error string.
     """
     log_context_parts = [f"AnalysisTask '{task_name}'", f"Metric '{metric_name}'"]
@@ -92,14 +190,19 @@ def _apply_metric_and_get_value(
         log_context_parts.insert(1, f"Column '{column_name}'")
     log_context = ", ".join(log_context_parts)
 
-    try:
+    # Log parameters if any
+    if parameters:
+        logger.debug(f"{log_context}: Executing with parameters: {parameters}")
+    else:
         logger.debug(f"{log_context}: Executing.")
+
+    try:
         if is_predictor_target_metric and isinstance(data_input, tuple):
             result = metric_fn(
-                data_input[0], data_input[1]
+                data_input[0], data_input[1], **parameters
             )  # For predictor_target_correlation
         elif isinstance(data_input, pl.LazyFrame):
-            result = metric_fn(data_input)  # For most other strategies
+            result = metric_fn(data_input, **parameters)  # For most other strategies
         else:
             logger.error(
                 f"{log_context}: Invalid data_input type '{type(data_input)}' for metric execution."
@@ -108,10 +211,53 @@ def _apply_metric_and_get_value(
 
         logger.debug(f"{log_context}: Succeeded.")
         return result
+    except TypeError as e:
+        # Check if error is due to unexpected kwargs (backward compatibility)
+        if "unexpected keyword argument" in str(e) and parameters:
+            logger.warning(
+                f"{log_context}: Metric doesn't accept parameters. "
+                f"Retrying without parameters for backward compatibility."
+            )
+            # Retry without parameters
+            try:
+                if is_predictor_target_metric and isinstance(data_input, tuple):
+                    result = metric_fn(data_input[0], data_input[1])
+                else:
+                    result = metric_fn(data_input)
+                return result
+            except Exception as retry_e:
+                logger.error(
+                    f"{log_context}: Failed even without parameters: {retry_e}",
+                    exc_info=True,
+                )
+                return f"ERROR: {type(retry_e).__name__}: {retry_e}"
+        # Re-raise if not a parameter issue
+        logger.error(
+            f"{log_context}: TypeError during metric execution: {e}",
+            exc_info=True,
+        )
+        return f"ERROR: TypeError: {e}"
     except MetricError as me:  # Raised by the registry's wrapper
         err_msg = (
             me.args[0] if me.args else "Metric execution failed (unknown MetricError)."
         )
+        # Backward-compatibility: if kwargs caused a failure, retry without them.
+        if parameters and "unexpected keyword argument" in str(err_msg):
+            logger.warning(
+                f"{log_context}: Metric failed with unexpected kwargs. Retrying without parameters."
+            )
+            try:
+                if is_predictor_target_metric and isinstance(data_input, tuple):
+                    return metric_fn(data_input[0], data_input[1])
+                if isinstance(data_input, pl.LazyFrame):
+                    return metric_fn(data_input)
+            except Exception as retry_e:
+                logger.error(
+                    f"{log_context}: Retry without parameters failed: {retry_e}",
+                    exc_info=True,
+                )
+                return f"ERROR: {type(retry_e).__name__}: {retry_e}"
+
         return f"ERROR: {err_msg}"  # Already logged by registry, just return message
     except Exception as e:
         logger.error(
@@ -135,10 +281,15 @@ def _evaluate_slice_aggregate(
         )
         return results
 
-    for m_name in task_config.default_metrics:
+    # Parse metrics into (name, params) tuples
+    metrics_with_params = [
+        parse_metric_spec(spec) for spec in task_config.default_metrics
+    ]
+
+    for m_name, params in metrics_with_params:
         metric_fn = get_metric_funcs([m_name])[0]
         raw_value = _apply_metric_and_get_value(
-            m_name, metric_fn, slice_lf, task_config.name
+            m_name, metric_fn, slice_lf, params, task_config.name
         )
         serialized_value = _serialize_metric_value(m_name, task_config.name, raw_value)
         results.append(
@@ -168,22 +319,23 @@ def _evaluate_iterative_column_metrics(  # Covers column_global, grouped_column_
         return results
 
     for col_name in current_cols:
-        metric_names_for_col = _metrics_for_col(
+        # Returns list[tuple[str, dict]]
+        metrics_with_params = _metrics_for_col(
             col_name, task_config.column_metrics, task_config.default_metrics
         )
-        if not metric_names_for_col:
+        if not metrics_with_params:
             logger.debug(
                 f"AnalysisTask '{task_config.name}', Column '{col_name}': No metrics to apply. Skipping."
             )
             continue
 
-        for m_name in metric_names_for_col:
+        for m_name, params in metrics_with_params:
             metric_fn = get_metric_funcs([m_name])[0]
             col_specific_lf = slice_lf.select(
                 col_name
             )  # Metric operates on single-column frame
             raw_value = _apply_metric_and_get_value(
-                m_name, metric_fn, col_specific_lf, task_config.name, col_name
+                m_name, metric_fn, col_specific_lf, params, task_config.name, col_name
             )
             serialized_value = _serialize_metric_value(
                 m_name, task_config.name, raw_value
@@ -212,12 +364,18 @@ def _evaluate_predictor_target(
         )
         return results
 
-    for m_name in task_config.default_metrics:
+    # Parse metrics into (name, params) tuples
+    metrics_with_params = [
+        parse_metric_spec(spec) for spec in task_config.default_metrics
+    ]
+
+    for m_name, params in metrics_with_params:
         metric_fn = get_metric_funcs([m_name])[0]
         raw_value = _apply_metric_and_get_value(
             m_name,
             metric_fn,
             data_slice_tuple,
+            params,
             task_config.name,
             is_predictor_target_metric=True,
         )
@@ -381,85 +539,3 @@ def run_analysis_task(
             )
 
     return all_task_results, exit_code
-
-
-@dataclass
-class ThresholdViolation:
-    metric: str
-    column: str | None
-    value: float
-    threshold_type: str
-    threshold: float
-
-
-def check_thresholds(
-    results: list[dict[str, Any]],
-    thresholds: dict[str, ThresholdRule],
-    column_thresholds: dict[str, dict[str, ThresholdRule]],
-) -> list[ThresholdViolation]:
-    """Check results against thresholds, return violations."""
-    violations = []
-
-    for row in results:
-        metric_name = row.get("metric")
-        value = row.get("value")
-        column = row.get("column")
-
-        if not metric_name or value is None:
-            continue
-
-        # Skip non-numeric values for threshold checks
-        if not isinstance(value, (int, float)):
-            continue
-
-        # Check global threshold
-        if metric_name in thresholds:
-            rule = thresholds[metric_name]
-            if rule.max is not None and value > rule.max:
-                violations.append(
-                    ThresholdViolation(
-                        metric=metric_name,
-                        column=column,
-                        value=value,
-                        threshold_type="max",
-                        threshold=rule.max,
-                    )
-                )
-            if rule.min is not None and value < rule.min:
-                violations.append(
-                    ThresholdViolation(
-                        metric=metric_name,
-                        column=column,
-                        value=value,
-                        threshold_type="min",
-                        threshold=rule.min,
-                    )
-                )
-
-        # Check column-specific threshold
-        if column and column in column_thresholds:
-            col_rules = column_thresholds[column]
-            if metric_name in col_rules:
-                rule = col_rules[metric_name]
-                if rule.max is not None and value > rule.max:
-                    violations.append(
-                        ThresholdViolation(
-                            metric=metric_name,
-                            column=column,
-                            value=value,
-                            threshold_type="max",
-                            threshold=rule.max,
-                        )
-                    )
-                if rule.min is not None and value < rule.min:
-                    violations.append(
-                        ThresholdViolation(
-                            metric=metric_name,
-                            column=column,
-                            value=value,
-                            threshold_type="min",
-                            threshold=rule.min,
-                        )
-                    )
-
-    return violations

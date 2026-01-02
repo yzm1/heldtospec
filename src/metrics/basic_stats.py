@@ -238,3 +238,61 @@ class ColumnMedian:
         except Exception as e:
             logger.error(f"Error calculating median for column '{col_name}': {e}")
             return None
+
+
+@register(
+    description="Compute the pth percentile (0-100) of a numeric column",
+    param_schema={
+        "p": {
+            "type": int,
+            "required": True,
+            "description": "Percentile to compute (integer in [0, 100])",
+        }
+    },
+)
+def column_percentile(df: pl.LazyFrame, p: int) -> float | None:
+    """Compute the pth percentile of a numeric column.
+
+    Args:
+        df: LazyFrame containing a single column.
+        p: Percentile in [0, 100].
+
+    Returns:
+        Percentile value as float, or None when not computable.
+
+    Raises:
+        ValueError: if p is outside [0, 100].
+    """
+
+    if p < 0 or p > 100:
+        raise ValueError(f"Percentile p must be in [0, 100], got {p}")
+
+    schema = df.collect_schema()
+    col_names = schema.names()
+    if not col_names:
+        return None
+
+    col_name = col_names[0]
+    try:
+        if col_name not in schema or not schema[col_name].is_numeric():
+            logger.warning(
+                f"Metric 'column_percentile' applied to non-numeric or missing column '{col_name}'. Returning None."
+            )
+            return None
+
+        q = p / 100.0
+        series = (
+            df.select(pl.col(col_name).quantile(q, interpolation="linear"))
+            .collect()
+            .to_series()
+        )
+
+        if series.is_empty() or series[0] is None:
+            return None
+        return float(series[0])
+    except Exception as e:
+        logger.error(
+            f"Error calculating percentile p={p} for column '{col_name}': {e}",
+            exc_info=True,
+        )
+        return None

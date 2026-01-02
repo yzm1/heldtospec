@@ -220,9 +220,7 @@ def test_validate_metric_parameters_type_mismatch():
     """Test validation fails when parameter type doesn't match."""
 
     @register(
-        param_schema={
-            "count": {"type": int, "required": True, "description": "Count"}
-        }
+        param_schema={"count": {"type": int, "required": True, "description": "Count"}}
     )
     def count_metric(_df, count):
         return count
@@ -249,7 +247,7 @@ def test_validate_metric_parameters_optional_with_default():
 
     # Should not raise - optional parameter can be omitted
     validate_metric_parameters("optional_metric", {})
-    
+
     # Should also work when provided
     validate_metric_parameters("optional_metric", {"threshold": 20})
 
@@ -281,10 +279,10 @@ def test_validate_metric_parameters_multiple_params():
     validate_metric_parameters(
         "multi_param_metric", {"pattern": "^[A-Z]+$", "case_sensitive": False}
     )
-    
+
     # Valid: only required
     validate_metric_parameters("multi_param_metric", {"pattern": "test"})
-    
+
     # Invalid: missing required
     with pytest.raises(ConfigError, match="missing required parameter"):
         validate_metric_parameters("multi_param_metric", {"case_sensitive": True})
@@ -364,12 +362,12 @@ analysis_tasks:
     """
     config_dict = yaml.safe_load(yaml_content)
     root = RootConfig.model_validate(config_dict)
-    
+
     assert len(root.analysis_tasks) == 1
     task = root.analysis_tasks[0]
     assert len(task.default_metrics) == 2
     assert task.default_metrics[0] == "row_count"
-    
+
     # Second metric should be ParameterizedMetric
     metric = task.default_metrics[1]
     assert isinstance(metric, ParameterizedMetric)
@@ -400,13 +398,13 @@ analysis_tasks:
     """
     config_dict = yaml.safe_load(yaml_content)
     root = RootConfig.model_validate(config_dict)
-    
+
     task = root.analysis_tasks[0]
     assert len(task.column_metrics) == 1
     rule = task.column_metrics[0]
     assert rule.cols == ["email"]
     assert len(rule.metrics) == 1
-    
+
     metric = rule.metrics[0]
     assert isinstance(metric, ParameterizedMetric)
     assert metric.name == "regex_match"
@@ -416,9 +414,7 @@ analysis_tasks:
 def test_parameterized_metric_extra_fields_forbidden():
     """Test that ParameterizedMetric rejects extra fields."""
     with pytest.raises(Exception):  # Pydantic ValidationError
-        ParameterizedMetric(
-            name="test", parameters={}, invalid_field="should_fail"
-        )
+        ParameterizedMetric(name="test", parameters={}, invalid_field="should_fail")
 
 
 def test_backward_compatibility_existing_configs():
@@ -446,12 +442,12 @@ analysis_tasks:
     """
     config_dict = yaml.safe_load(yaml_content)
     root = RootConfig.model_validate(config_dict)
-    
+
     # Should parse without errors
     task = root.analysis_tasks[0]
     assert len(task.default_metrics) == 3
     assert all(isinstance(m, str) for m in task.default_metrics)
-    
+
     assert len(task.column_metrics) == 1
     rule = task.column_metrics[0]
     assert all(isinstance(m, str) for m in rule.metrics)

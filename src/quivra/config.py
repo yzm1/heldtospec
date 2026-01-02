@@ -17,9 +17,9 @@ from .log import logger
 
 class ParameterizedMetric(BaseModel):
     """Represents a metric with parameters.
-    
+
     Used in YAML configs for metrics that accept runtime parameters.
-    
+
     Example YAML:
         metrics:
           - name: regex_match
@@ -27,9 +27,10 @@ class ParameterizedMetric(BaseModel):
               pattern: "^[A-Z]{3}$"
               case_sensitive: true
     """
+
     name: str
     parameters: dict[str, Any] = Field(default_factory=dict)
-    
+
     model_config = ConfigDict(extra="forbid")
 
 
@@ -98,7 +99,9 @@ class AnalysisTask(BaseModel):
     ] = Field(serialization_alias="view", validation_alias="view")
 
     strategy_options: dict[str, Any] = Field(default_factory=dict)
-    default_metrics: list[MetricSpec] = Field(default_factory=list)  # Changed to support parameterized metrics
+    default_metrics: list[MetricSpec] = Field(
+        default_factory=list
+    )  # Changed to support parameterized metrics
     column_metrics: list[ColumnMetricRule] = Field(default_factory=list)
     thresholds: dict[str, ThresholdRule] = Field(default_factory=dict)
     column_thresholds: dict[str, dict[str, ThresholdRule]] = Field(default_factory=dict)

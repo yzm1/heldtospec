@@ -298,7 +298,9 @@ def _print_available_metrics():
         console.print("\n[yellow]No metrics registered.[/yellow]\n")
         return
 
-    console = Console()
+    # Use a wider console width so column headers like "Capabilities" don't get
+    # truncated in captured/non-interactive output.
+    console = Console(width=120)
     console.print("\n[bold cyan]🏹 Quivra Metrics[/bold cyan]")
     console.print("=" * 70)
 
