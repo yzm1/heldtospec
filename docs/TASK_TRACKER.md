@@ -210,7 +210,7 @@
 | 6.1.13 | Create invalid config fixtures (missing files, bad metrics, bad joins) | 6.1.11 | tests/fixtures/configs/invalid_*.yaml | Low | Should | completed | A1 |
 | 6.2.1 | Increase test coverage to 85%+ for core modules (config, ingest, evaluator) | 0.4.1 | pytest --cov, ROADMAP Phase 6.2 | High | Must | in-progress | A1 |
 | 6.2.2 | Target: `config.py` 95% coverage | 6.2.1 | tests/unit/test_config.py | Medium | Must | completed | A1 |
-| 6.2.3 | Target: `ingest.py` 90% coverage (including Parquet, remote) | 6.2.1, 1.1.3, 1.2.6 | tests/unit/test_ingest.py | Medium | Must | not-started | |
+| 6.2.3 | Target: `ingest.py` 90% coverage (including Parquet, remote) | 6.2.1, 1.1.3, 1.2.6 | tests/unit/test_ingest.py | Medium | Must | in-progress | A1 |
 | 6.2.4 | Target: `evaluator.py` 85% coverage | 6.2.1 | tests/unit/test_evaluator.py | Medium | Must | completed | A1 |
 | 6.2.5 | Target: `registry.py` 95% coverage | 6.2.1 | tests/unit/test_registry.py | Low | Must | completed | A1 |
 | 6.2.6 | Target: `views.py` 85% coverage | 6.2.1 | tests/unit/test_views.py | Medium | Should | not-started | |
