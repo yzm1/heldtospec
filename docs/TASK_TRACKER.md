@@ -161,8 +161,8 @@
 | 5.1.1 | Create comprehensive `docs/GETTING_STARTED.md` | 1.1.3, 1.2.3 | ROADMAP Phase 5.1 | Medium | Should | completed | A1 |
 | 5.1.2 | Update main `README.md` with quick-start (5-minute setup) | 5.1.1 | README.md, ROADMAP Phase 5.1 | Medium | Must | completed | A1 |
 | 5.1.3 | Add examples to README: CSV, Parquet, S3 sources | 5.1.2 | README.md, ROADMAP Phase 5.1 | Medium | Should | completed | A1 |
-| 5.1.4 | Create `docs/METRICS.md` documenting all built-in metrics | 3.3.12 | docs/METRICS.md, ROADMAP Phase 5.1 | Medium | Should | in-progress | A1 |
-| 5.1.5 | Create `docs/CUSTOM_METRICS.md` with implementation guide | 3.3.12 | docs/CUSTOM_METRICS.md, ROADMAP Phase 5.1 | Medium | Should | in-progress | A1 |
+| 5.1.4 | Create `docs/METRICS.md` documenting all built-in metrics | 3.3.12 | docs/METRICS.md, ROADMAP Phase 5.1 | Medium | Should | completed | A1 |
+| 5.1.5 | Create `docs/CUSTOM_METRICS.md` with implementation guide | 3.3.12 | docs/CUSTOM_METRICS.md, ROADMAP Phase 5.1 | Medium | Should | completed | A1 |
 | 5.1.6 | Create `docs/CONFIG_REFERENCE.md` with all YAML options | 0.3.2, 2.6.1 | docs/CONFIG_REFERENCE.md, ROADMAP Phase 5.1 | Medium | Should | completed | A1 |
 | 5.2.1 | Create 6+ example config files in `examples/` directory | 5.1.1 | examples/*.yaml, ROADMAP Phase 5.2 | Medium | Should | completed | A1 |
 | 5.2.2 | Example: Basic CSV quality checks | 5.2.1 | examples/ex_basic_csv.yaml | Low | Should | completed | A1 |
