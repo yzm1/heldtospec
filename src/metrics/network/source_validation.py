@@ -1,10 +1,7 @@
 # --- src/metrics/network/source_validation.py ---
-import os
-import time
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import polars as pl
-import requests  # type: ignore[import-untyped] # If requests has no type hints for Pylance
 
 from quivra.errors import MetricError
 from quivra.log import logger
@@ -18,6 +15,8 @@ def _check_url_status(url: str, timeout: int = 5) -> int | None:
     if not url or not (url.startswith("http://") or url.startswith("https://")):
         return None  # Not a checkable URL
     try:
+        import requests  # type: ignore[import-untyped]
+
         response = requests.head(
             url,
             timeout=timeout,
@@ -25,6 +24,8 @@ def _check_url_status(url: str, timeout: int = 5) -> int | None:
             headers={"User-Agent": "QuivraLinkChecker/1.0"},
         )
         return response.status_code
+    except ImportError:
+        return 503  # Requests isn't available; treat as service unavailable
     except requests.exceptions.Timeout:
         return 408  # Request Timeout
     except requests.exceptions.RequestException:

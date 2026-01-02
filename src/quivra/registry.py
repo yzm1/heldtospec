@@ -1,8 +1,9 @@
 # --- src/quivra/registry.py ---
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from functools import wraps
-from typing import Dict
+from typing import Any, Dict, Optional
 from typing import List as TypingList
 
 from .errors import ConfigError, MetricError
@@ -10,8 +11,86 @@ from .errors import ConfigError, MetricError
 # Import the configured logger instance directly
 from .log import logger
 
-# Global registry dictionary {metric_name: callable_metric_object}
-_REGISTRY: dict[str, Callable] = {}
+
+@dataclass
+class MetricMetadata:
+    """Metadata for a registered metric.
+
+    Attributes:
+        callable: The wrapped metric function/callable
+        name: The metric's registered name
+        description: Optional human-readable description
+        param_schema: Optional parameter schema for parameterized metrics.
+                     Schema format: {"param_name": {"type": <type>, "required": bool, ...}}
+    """
+
+    callable: Callable
+    name: str
+    description: str | None = None
+    param_schema: dict[str, dict[str, Any]] | None = None
+
+
+# Global registry dictionary {metric_name: MetricMetadata}
+_REGISTRY: dict[str, MetricMetadata] = {}
+
+
+def _validate_param_schema(schema: dict[str, dict[str, Any]], metric_name: str) -> None:
+    """Validate param_schema structure and contents.
+
+    Args:
+        schema: Parameter schema dictionary to validate
+        metric_name: Name of the metric (for error messages)
+
+    Raises:
+        ConfigError: If schema structure is invalid
+
+    Schema format:
+        {
+            "param_name": {
+                "type": <Python type>,          # Required: str, int, float, bool, list, dict
+                "required": bool,                # Optional: default False
+                "default": <value>,              # Required if not required
+                "description": str               # Optional: parameter description
+            }
+        }
+    """
+    if not isinstance(schema, dict):
+        raise ConfigError(f"Metric '{metric_name}': param_schema must be a dict")
+
+    valid_types = (str, int, float, bool, list, dict)
+
+    for param_name, param_def in schema.items():
+        if not isinstance(param_def, dict):
+            raise ConfigError(
+                f"Metric '{metric_name}': param_schema['{param_name}'] must be a dict"
+            )
+
+        # Check required 'type' field
+        if "type" not in param_def:
+            raise ConfigError(
+                f"Metric '{metric_name}': param_schema['{param_name}'] missing 'type' field"
+            )
+
+        # Validate type is a valid Python type
+        param_type = param_def["type"]
+        if param_type not in valid_types:
+            raise ConfigError(
+                f"Metric '{metric_name}': param '{param_name}' has invalid type {param_type}. "
+                f"Must be one of: {', '.join(t.__name__ for t in valid_types)}"
+            )
+
+        # Check 'required' field if present
+        if "required" in param_def and not isinstance(param_def["required"], bool):
+            raise ConfigError(
+                f"Metric '{metric_name}': param '{param_name}' 'required' field must be bool"
+            )
+
+        # Check default exists if parameter is optional
+        is_required = param_def.get("required", False)
+        if not is_required and "default" not in param_def:
+            raise ConfigError(
+                f"Metric '{metric_name}': param '{param_name}' is optional but has no 'default' value"
+            )
 
 
 def _catch_and_log_metric(
@@ -37,61 +116,154 @@ def _catch_and_log_metric(
     return _inner
 
 
-def register(cls_or_fn):
+def register(
+    cls_or_fn=None,
+    *,
+    description: str | None = None,
+    param_schema: dict[str, dict[str, Any]] | None = None,
+):
     """
-    Decorator to register a metric class or function.
-    - If decorating a class, it must have a `name` attribute and be callable (implement `__call__`).
-    - If decorating a function, it should ideally have a `.name` attribute assigned *after* definition,
+    Decorator to register a metric class or function with optional metadata.
+
+    Supports multiple usage patterns:
+        # Without parameters (backward compatible)
+        @register
+        def my_metric(df):
+            ...
+
+        # With description parameter
+        @register(description="Count rows in DataFrame")
+        def row_count(df):
+            ...
+
+        # With param_schema (for parameterized metrics)
+        @register(
+            description="Match regex pattern",
+            param_schema={
+                "pattern": {
+                    "type": str,
+                    "required": True,
+                    "description": "Regex pattern to match"
+                },
+                "case_sensitive": {
+                    "type": bool,
+                    "required": False,
+                    "default": True,
+                    "description": "Whether matching is case-sensitive"
+                }
+            }
+        )
+        def regex_match(df, column, pattern, case_sensitive=True):
+            ...
+
+    Args:
+        cls_or_fn: The metric class or function to register (when used without parentheses)
+        description: Optional explicit description for the metric
+        param_schema: Optional parameter schema for parameterized metrics.
+                     Format: {"param_name": {"type": <type>, "required": bool, ...}}
+
+    Returns:
+        Either the registered class/function or a decorator function
+
+    Notes:
+        - If decorating a class, it must have a `name` attribute and be callable (implement `__call__`).
+        - If decorating a function, it should ideally have a `.name` attribute assigned *after* definition,
           otherwise its `__name__` will be used.
-    - The registered object in the registry will be the wrapped callable (instance or function).
+        - If description is not provided, falls back to first line of docstring.
+        - If param_schema is provided, it will be validated at registration time.
+        - The registered object in the registry will be the wrapped callable (instance or function).
     """
-    metric_obj_instance_or_func = cls_or_fn
-    is_class = isinstance(cls_or_fn, type)
 
-    if is_class:
-        # Instantiate the class
-        try:
-            metric_obj_instance_or_func = cls_or_fn()
-        except Exception as e:
-            # Raise ConfigError if instantiation fails (likely config issue)
+    def _decorator(target):
+        """Internal decorator function that performs the registration."""
+        metric_obj_instance_or_func = target
+        is_class = isinstance(target, type)
+
+        if is_class:
+            # Instantiate the class
+            try:
+                metric_obj_instance_or_func = target()
+            except Exception as e:
+                # Raise ConfigError if instantiation fails (likely config issue)
+                raise ConfigError(
+                    f"Failed to instantiate metric class {target.__name__}: {e}"
+                ) from e
+
+        # Determine the metric name: explicit 'name' attribute > function/class '__name__'
+        metric_name = getattr(metric_obj_instance_or_func, "name", None)
+        if (
+            not metric_name and not is_class and hasattr(target, "name")
+        ):  # Check original func if name assigned later
+            metric_name = target.name
+        if not metric_name:  # Fallback to class/function name
+            metric_name = getattr(target, "__name__", str(target))
+
+        # Validate the final object is callable
+        if not callable(metric_obj_instance_or_func):
             raise ConfigError(
-                f"Failed to instantiate metric class {cls_or_fn.__name__}: {e}"
-            ) from e
+                f"Metric object for '{metric_name}' must be callable (e.g., implement __call__)."
+            )
 
-    # Determine the metric name: explicit 'name' attribute > function/class '__name__'
-    metric_name = getattr(metric_obj_instance_or_func, "name", None)
-    if (
-        not metric_name and not is_class and hasattr(cls_or_fn, "name")
-    ):  # Check original func if name assigned later
-        metric_name = cls_or_fn.name
-    if not metric_name:  # Fallback to class/function name
-        metric_name = getattr(cls_or_fn, "__name__", str(cls_or_fn))
+        # Validate param_schema if provided
+        if param_schema is not None:
+            _validate_param_schema(param_schema, metric_name)
 
-    # Validate the final object is callable
-    if not callable(metric_obj_instance_or_func):
-        raise ConfigError(
-            f"Metric object for '{metric_name}' must be callable (e.g., implement __call__)."
+        # Determine description: explicit parameter > docstring > placeholder
+        metric_description = description
+        if metric_description is None:
+            # Fallback to docstring first line
+            doc = getattr(metric_obj_instance_or_func, "__doc__", None)
+            if doc and doc.strip():
+                # Extract first line of docstring
+                metric_description = doc.strip().split("\n")[0]
+            else:
+                metric_description = "No description available"
+
+        if metric_name in _REGISTRY:
+            logger.warning(
+                f"Re-registering metric '{metric_name}' (overwriting previous definition)."
+            )
+
+        # Store MetricMetadata with the *wrapped* callable in the registry
+        wrapped_callable = _catch_and_log_metric(
+            metric_obj_instance_or_func, metric_name
+        )
+        _REGISTRY[metric_name] = MetricMetadata(
+            callable=wrapped_callable,
+            name=metric_name,
+            description=metric_description,
+            param_schema=param_schema,
+        )
+        logger.debug(
+            f"Registered metric: '{metric_name}' with description: '{metric_description}'"
         )
 
-    if metric_name in _REGISTRY:
-        logger.warning(
-            f"Re-registering metric '{metric_name}' (overwriting previous definition)."
-        )
+        # Return the original class/function to allow standard Python usage if needed
+        return target
 
-    # Store the *wrapped* callable object in the registry
-    _REGISTRY[metric_name] = _catch_and_log_metric(
-        metric_obj_instance_or_func, metric_name
-    )
-    logger.debug(f"Registered metric: '{metric_name}'")
-
-    # Return the original class/function to allow standard Python usage if needed
-    return cls_or_fn
+    # Support both @register and @register(...) syntax
+    if cls_or_fn is None:
+        # Called with parentheses: @register(description="...")
+        return _decorator
+    else:
+        # Called without parentheses: @register
+        return _decorator(cls_or_fn)
 
 
 def metric(name: str) -> Callable:
-    """Retrieve a registered metric callable by name."""
+    """Retrieve a registered metric callable by name.
+
+    Args:
+        name: The metric name to retrieve
+
+    Returns:
+        The wrapped callable for the metric
+
+    Raises:
+        ConfigError: If metric not found in registry
+    """
     try:
-        return _REGISTRY[name]
+        return _REGISTRY[name].callable
     except KeyError:
         available = list(_REGISTRY.keys())
         # Raise ConfigError as this usually indicates a typo in the config YAML
@@ -101,10 +273,53 @@ def metric(name: str) -> Callable:
 
 
 def metrics(names: list[str]) -> list[Callable]:
-    """Retrieve a list of registered metric callables by their names."""
+    """Retrieve a list of registered metric callables by their names.
+
+    Args:
+        names: List of metric names to retrieve
+
+    Returns:
+        List of wrapped callables
+    """
     return [metric(n) for n in names]
 
 
+def get_metric_metadata(name: str) -> MetricMetadata:
+    """Retrieve the full metadata for a registered metric.
+
+    Args:
+        name: The metric name to retrieve
+
+    Returns:
+        MetricMetadata object containing callable, name, and description
+
+    Raises:
+        ConfigError: If metric not found in registry
+    """
+    try:
+        return _REGISTRY[name]
+    except KeyError:
+        available = list(_REGISTRY.keys())
+        raise ConfigError(
+            f"Metric '{name}' not found. Available metrics: {available or 'None registered.'}"
+        ) from None
+
+
 def get_all_metrics() -> dict[str, Callable]:
-    """Return a copy of the metric registry {name: callable}."""
+    """Return a dictionary of all metric callables {name: callable}.
+
+    This maintains backward compatibility with code expecting the old registry format.
+
+    Returns:
+        Dict mapping metric names to their wrapped callables
+    """
+    return {name: metadata.callable for name, metadata in _REGISTRY.items()}
+
+
+def get_all_metadata() -> dict[str, MetricMetadata]:
+    """Return a copy of the full metric registry {name: MetricMetadata}.
+
+    Returns:
+        Dict mapping metric names to their full MetricMetadata objects
+    """
     return _REGISTRY.copy()

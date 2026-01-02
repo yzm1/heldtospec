@@ -1,7 +1,7 @@
 # examples/join_config.yaml
 # Demonstrates joining two files and applying metrics post-join.
 
-datasets:
+data_sources: # `datasets` is accepted as an alias
   - name: joined_data
     files:
       # Load the first file (CSV)
@@ -22,10 +22,10 @@ datasets:
         right: details.id # Format: alias.column
         how: left # Keep all rows from 'users', add matching 'details'
 
-estimators:
+analysis_tasks: # `estimators` is accepted as an alias
   - name: check_joined_output
     dataset: joined_data # Use the result of the join
-    view: vertical-multi # Apply metrics to each column of the *joined* data
+    view: column_global # Apply metrics to each column of the *joined* data
 
     # Default metrics applied to all columns of the joined result
     default_metrics:

@@ -46,7 +46,7 @@ id,name,score
 Create `config.yaml`:
 
 ```yaml
-datasets:
+data_sources:  # `datasets` is accepted as an alias
   - name: my_data
     files:
       - alias: csv_file
@@ -152,11 +152,13 @@ quivra -c config.yaml --validate
 
 ## Learn More
 
-- [Configuration Reference](CONFIG_REFERENCE.md) – all YAML options
-- [Built-in Metrics](METRICS.md) – metric catalog
-- [Custom Metrics](CUSTOM_METRICS.md) – write your own
 - [Performance Tips](PERFORMANCE.md) – optimize for large datasets
 - [Debugging Guide](DEBUGGING.md) – troubleshoot common issues
+
+Planned docs (not yet written in this repo):
+- Configuration Reference (all YAML options)
+- Built-in Metrics (metric catalog)
+- Custom Metrics (write your own)
 
 ## Community & Support
 

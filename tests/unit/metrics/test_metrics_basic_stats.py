@@ -153,3 +153,134 @@ def test_column_median_even_odd_counts():
 
     # Even count: median is average of two middle values (2.5)
     assert metric(even_count_lf) == pytest.approx(2.5)
+
+
+def test_column_min_all_nulls():
+    """Test ColumnMin with all null values."""
+    all_null_numeric = pl.LazyFrame({"val": [None, None, None]}, schema={"val": pl.Float64})
+    metric = ColumnMin()
+    assert metric(all_null_numeric) is None
+
+
+def test_column_max_all_nulls():
+    """Test ColumnMax with all null values."""
+    all_null_numeric = pl.LazyFrame({"val": [None, None, None]}, schema={"val": pl.Float64})
+    metric = ColumnMax()
+    assert metric(all_null_numeric) is None
+
+
+def test_column_min_empty_dataframe():
+    """Test ColumnMin with empty DataFrame."""
+    empty_with_schema = pl.LazyFrame(schema={"val": pl.Float64})
+    metric = ColumnMin()
+    assert metric(empty_with_schema) is None
+    
+    # Empty with no schema
+    completely_empty = pl.LazyFrame()
+    assert metric(completely_empty) is None
+
+
+def test_column_max_empty_dataframe():
+    """Test ColumnMax with empty DataFrame."""
+    empty_with_schema = pl.LazyFrame(schema={"val": pl.Float64})
+    metric = ColumnMax()
+    assert metric(empty_with_schema) is None
+    
+    # Empty with no schema
+    completely_empty = pl.LazyFrame()
+    assert metric(completely_empty) is None
+
+
+def test_column_min_single_null():
+    """Test ColumnMin with single null value."""
+    single_null = pl.LazyFrame({"val": [None]}, schema={"val": pl.Float64})
+    metric = ColumnMin()
+    assert metric(single_null) is None
+
+
+def test_column_max_single_null():
+    """Test ColumnMax with single null value."""
+    single_null = pl.LazyFrame({"val": [None]}, schema={"val": pl.Float64})
+    metric = ColumnMax()
+    assert metric(single_null) is None
+
+
+def test_column_min_max_with_zeros():
+    """Test ColumnMin and ColumnMax with zero values."""
+    with_zeros = pl.LazyFrame({"val": [0.0, 0.0, 0.0]})
+    
+    min_metric = ColumnMin()
+    max_metric = ColumnMax()
+    
+    assert min_metric(with_zeros) == pytest.approx(0.0)
+    assert max_metric(with_zeros) == pytest.approx(0.0)
+
+
+def test_column_min_max_with_floats():
+    """Test ColumnMin and ColumnMax with floating point precision."""
+    float_data = pl.LazyFrame({"val": [1.23456789, 9.87654321, 5.5, None]})
+    
+    min_metric = ColumnMin()
+    max_metric = ColumnMax()
+    
+    assert min_metric(float_data) == pytest.approx(1.23456789)
+    assert max_metric(float_data) == pytest.approx(9.87654321)
+
+
+def test_column_min_max_with_integers():
+    """Test ColumnMin and ColumnMax with integer data."""
+    int_data = pl.LazyFrame({"val": [10, 20, 30, None, 5]})
+    
+    min_metric = ColumnMin()
+    max_metric = ColumnMax()
+    
+    assert min_metric(int_data) == pytest.approx(5.0)
+    assert max_metric(int_data) == pytest.approx(30.0)
+
+
+def test_column_min_max_extreme_values():
+    """Test ColumnMin and ColumnMax with extreme values."""
+    extreme_data = pl.LazyFrame({"val": [-1e308, 1e308, 0.0]})
+    
+    min_metric = ColumnMin()
+    max_metric = ColumnMax()
+    
+    assert min_metric(extreme_data) == pytest.approx(-1e308)
+    assert max_metric(extreme_data) == pytest.approx(1e308)
+
+
+def test_column_min_max_non_numeric():
+    """Test ColumnMin and ColumnMax with non-numeric columns."""
+    string_data = pl.LazyFrame({"val": ["a", "b", "c"]})
+    
+    min_metric = ColumnMin()
+    max_metric = ColumnMax()
+    
+    # Should return None for non-numeric data
+    assert min_metric(string_data) is None
+    assert max_metric(string_data) is None
+
+
+def test_column_min_max_mixed_nulls():
+    """Test ColumnMin and ColumnMax with mixed nulls and values."""
+    mixed_data = pl.LazyFrame({
+        "val": [None, 10.0, None, 5.0, None, 15.0, None]
+    })
+    
+    min_metric = ColumnMin()
+    max_metric = ColumnMax()
+    
+    # Should ignore nulls
+    assert min_metric(mixed_data) == pytest.approx(5.0)
+    assert max_metric(mixed_data) == pytest.approx(15.0)
+
+
+def test_column_min_max_duplicate_extremes():
+    """Test ColumnMin and ColumnMax when min/max values appear multiple times."""
+    duplicate_extremes = pl.LazyFrame({"val": [1, 1, 5, 10, 10, 10, 5, 1]})
+    
+    min_metric = ColumnMin()
+    max_metric = ColumnMax()
+    
+    assert min_metric(duplicate_extremes) == pytest.approx(1.0)
+    assert max_metric(duplicate_extremes) == pytest.approx(10.0)

@@ -8,7 +8,7 @@ data_sources:
   - name: sample_source
     files:
       - alias: main_data
-        path: data/sample_basic.csv # Path relative to quivra execution
+        path: tests/data/sample_basic.csv # Path relative to repo root
         # sample_basic.csv has: id, group, value1, value2, text
 
 analysis_tasks:

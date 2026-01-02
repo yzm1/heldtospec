@@ -16,6 +16,7 @@ from . import (
     consistency_checks,
     ml,
     network,
+    pearson_r,
     stability_checks,
     validity_checks,
 )

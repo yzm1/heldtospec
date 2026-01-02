@@ -1,0 +1,28 @@
+# Example: S3 Parquet with thresholds
+#
+# Run:
+#   quivra -c examples/ex_s3_parquet.yaml
+#
+# Notes:
+# - By default this uses a small local Parquet file generated from repo sample data.
+# - To use S3 instead, replace `path:` with your own S3 Parquet URI and ensure AWS creds are available.
+
+data_sources:
+  - name: s3_parquet
+    files:
+      - alias: pq
+        # Local default (works out-of-the-box):
+        path: examples/data/sample_basic.parquet
+        # S3 alternative:
+        # path: s3://YOUR-BUCKET/path/to/data.parquet
+
+analysis_tasks:
+  - name: s3_parquet_quality_gate
+    dataset: s3_parquet
+    view: column_global
+    default_metrics:
+      - row_count
+      - column_null_percentage
+    thresholds:
+      column_null_percentage:
+        max: 1.0

@@ -1,7 +1,7 @@
 # examples/basic_config.yaml
 # A minimal example demonstrating loading a single CSV and applying basic metrics.
 
-datasets:
+data_sources: # `datasets` is accepted as an alias
   - name: sample_data # Give your logical dataset a name
     files:
       - alias: source_csv # An alias for this specific file within the dataset
@@ -14,10 +14,10 @@ datasets:
         # Optional: Filter rows using Polars SQL expression
         # row_query: "value1 > 10"
 
-estimators:
+analysis_tasks: # `estimators` is accepted as an alias
   - name: basic_column_checks # Give your analysis step a name
     dataset: sample_data # Which dataset to use
-    view: vertical-multi # Apply metrics to each column individually
+    view: column_global # Apply metrics to each column individually
 
     # Metrics to apply to columns by default (if no specific rule matches)
     default_metrics:

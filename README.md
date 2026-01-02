@@ -2,7 +2,7 @@
 
 *Aim fast. Measure true.*
 
-> **Quivra** bundles every file, join, and metric you need into one lightning-fast quality-scoring pipeline—powered by [Polars](https://www.pola.rs/) and declared in plain YAML. (Version 0.1.0+)
+> **Quivra** bundles every file, join, and metric you need into one lightning-fast quality-scoring pipeline—powered by [Polars](https://www.pola.rs/) and declared in plain YAML. (Version 0.2.0+)
 
 ---
 
@@ -71,13 +71,14 @@ data_sources:
 
 ---
 
-## Quick-start
+## Quick-start (5 minutes)
 
 ```bash
 # 1. Install
-pip install quivra                 # From PyPI (once 0.1.0+ is released)
-# Or, from source (for current dev version):
-# git clone [https://github.com/your-repo/quivra](https://github.com/your-repo/quivra) && cd quivra # Replace with actual repo
+pip install quivra
+
+# Or, from source (dev):
+# git clone https://github.com/yzm1/quivra.git && cd quivra
 # pip install -e .
 
 # 2. Create a sample data file (e.g., data/my_data.csv)
@@ -90,8 +91,13 @@ pip install quivra                 # From PyPI (once 0.1.0+ is released)
 # See "Minimal Config" below.
 
 # 4. Run Quivra
-python -m quivra -c my_config.yaml
+quivra -c my_config.yaml
+
+# Optional: validate config only (no execution)
+# quivra -c my_config.yaml --validate
 ```
+
+For a fuller walkthrough (thresholds, formats, S3/HTTP tips), see docs/GETTING_STARTED.md.
 
 You’ll see a tidy Markdown table like (example output):
 
@@ -105,7 +111,90 @@ You’ll see a tidy Markdown table like (example output):
 ```
 
 ---
+## Example Configurations
 
+### Example 1: Local CSV with Basic Metrics
+
+```yaml
+# example_csv.yaml
+data_sources:
+  - name: sales_data
+    files:
+      - alias: sales
+        path: "data/sales.csv"
+
+analysis_tasks:
+  - task_id: basic_checks
+    data_source: sales_data
+    data_view_strategy: column_global
+    metrics:
+      - column_null_percentage
+      - column_mean
+      - column_std
+    thresholds:
+      column_null_percentage: 0.05  # Alert if >5% nulls
+```
+
+Run: `quivra -c example_csv.yaml --out results.csv`
+
+### Example 2: Local Parquet with Column Slicing
+
+```yaml
+# example_parquet.yaml
+data_sources:
+  - name: timeseries_features
+    files:
+      - alias: features
+        path: "data/model_features.parquet"
+
+analysis_tasks:
+  - task_id: feature_slice_analysis
+    data_source: timeseries_features
+    data_view_strategy: slice_aggregate
+    strategy_options:
+      column_range: "feature_1,feature_10"  # Analyze columns feature_1 through feature_10
+    metrics:
+      - slice_mean
+      - slice_std
+    thresholds:
+      slice_mean: [0.0, 100.0]  # Warn if mean outside range
+```
+
+Run: `quivra -c example_parquet.yaml`
+
+### Example 3: S3 Remote File with AWS Credentials
+
+```bash
+# Set AWS credentials first
+export AWS_ACCESS_KEY_ID=your_access_key
+export AWS_SECRET_ACCESS_KEY=your_secret_key
+export AWS_REGION=us-east-1
+```
+
+```yaml
+# example_s3.yaml
+data_sources:
+  - name: production_logs
+    files:
+      - alias: logs
+        path: "s3://my-company-data/logs/2024/production.parquet"
+
+analysis_tasks:
+  - task_id: log_completeness
+    data_source: production_logs
+    data_view_strategy: column_global
+    metrics:
+      - column_null_percentage
+      - column_unique_count
+    thresholds:
+      column_null_percentage: 0.01  # Production data should be near-complete
+```
+
+Run: `quivra -c example_s3.yaml --out s3_results.csv`
+
+**Note:** S3 URLs also support query parameters (e.g., `s3://bucket/file.parquet?version=2`), which Quivra handles transparently.
+
+---
 ## Key Concepts (v0.6.0+)
 
 | Term | Description |

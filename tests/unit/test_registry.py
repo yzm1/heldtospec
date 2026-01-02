@@ -104,3 +104,421 @@ def test_wrapper_failure(caplog):
     )
 
     # Check 2: Removed the check for exc_info as it was unreliable with caplog
+
+
+# --- Tests for Description Parameter (Task 3.2.1) ---
+
+
+def test_register_without_description_backward_compat():
+    """Test that metrics registered without description parameter still work (backward compatibility)."""
+
+    @registry.register
+    def metric_with_docstring(_df):
+        """This is a metric with a docstring."""
+        return 42
+
+    metadata = registry.get_metric_metadata("metric_with_docstring")
+    assert metadata.name == "metric_with_docstring"
+    assert metadata.description == "This is a metric with a docstring."
+    assert callable(metadata.callable)
+
+
+def test_register_with_explicit_description():
+    """Test registering a metric with an explicit description parameter."""
+
+    @registry.register(description="Explicit description for testing")
+    def metric_with_desc(_df):
+        """This docstring should be ignored."""
+        return 100
+
+    metadata = registry.get_metric_metadata("metric_with_desc")
+    assert metadata.name == "metric_with_desc"
+    assert metadata.description == "Explicit description for testing"
+    # Docstring should be ignored when explicit description provided
+    assert metadata.description != "This docstring should be ignored."
+
+
+def test_register_description_overrides_docstring():
+    """Test that explicit description takes precedence over docstring."""
+
+    @registry.register(description="Priority description")
+    def my_metric(_df):
+        """Fallback docstring description."""
+        return 1
+
+    metadata = registry.get_metric_metadata("my_metric")
+    assert metadata.description == "Priority description"
+
+
+def test_register_fallback_to_docstring():
+    """Test that docstring is used as fallback when no explicit description provided."""
+
+    @registry.register
+    def metric_no_explicit_desc(_df):
+        """Docstring fallback description."""
+        return 2
+
+    metadata = registry.get_metric_metadata("metric_no_explicit_desc")
+    assert metadata.description == "Docstring fallback description."
+
+
+def test_register_no_description_no_docstring():
+    """Test that placeholder description is used when neither explicit description nor docstring provided."""
+
+    @registry.register
+    def metric_no_desc(_df):
+        return 3
+
+    metadata = registry.get_metric_metadata("metric_no_desc")
+    assert metadata.description == "No description available"
+
+
+def test_register_description_multiline_docstring():
+    """Test that only first line of docstring is used as fallback description."""
+
+    @registry.register
+    def metric_multiline(_df):
+        """First line of docstring.
+
+        This is the second line and should not appear in description.
+        """
+        return 4
+
+    metadata = registry.get_metric_metadata("metric_multiline")
+    assert metadata.description == "First line of docstring."
+    assert "second line" not in metadata.description
+
+
+def test_get_metric_metadata():
+    """Test retrieving full metadata for a metric."""
+
+    @registry.register(description="Test metadata retrieval")
+    def test_metric(_df):
+        return 5
+
+    metadata = registry.get_metric_metadata("test_metric")
+    assert isinstance(metadata, registry.MetricMetadata)
+    assert metadata.name == "test_metric"
+    assert metadata.description == "Test metadata retrieval"
+    assert callable(metadata.callable)
+
+
+def test_get_all_metadata():
+    """Test retrieving all metadata at once."""
+
+    @registry.register(description="Metric A")
+    def metric_a(_df):
+        return 1
+
+    @registry.register(description="Metric B")
+    def metric_b(_df):
+        return 2
+
+    all_metadata = registry.get_all_metadata()
+    assert len(all_metadata) == 2
+    assert "metric_a" in all_metadata
+    assert "metric_b" in all_metadata
+    assert all_metadata["metric_a"].description == "Metric A"
+    assert all_metadata["metric_b"].description == "Metric B"
+    assert isinstance(all_metadata["metric_a"], registry.MetricMetadata)
+
+
+def test_get_all_metrics_returns_callables():
+    """Test that get_all_metrics() still returns callables for backward compatibility."""
+
+    @registry.register(description="Callable test")
+    def callable_metric(_df):
+        return 42
+
+    all_metrics = registry.get_all_metrics()
+    assert len(all_metrics) == 1
+    assert "callable_metric" in all_metrics
+    assert callable(all_metrics["callable_metric"])
+    # Should return the callable, not the MetricMetadata
+    assert not isinstance(all_metrics["callable_metric"], registry.MetricMetadata)
+
+
+def test_metric_retrieval_returns_callable():
+    """Test that metric() function returns the callable, not metadata."""
+
+    @registry.register(description="Retrieval test")
+    def retrieval_metric(_df):
+        return 99
+
+    callable_obj = registry.metric("retrieval_metric")
+    assert callable(callable_obj)
+    assert not isinstance(callable_obj, registry.MetricMetadata)
+    # Should be able to call it directly
+    result = callable_obj(None)
+    assert result == 99
+
+
+def test_decorator_factory_pattern():
+    """Test that both @register and @register(...) syntax work correctly."""
+
+    # Without parentheses
+    @registry.register
+    def metric_no_parens(_df):
+        """No parens docstring."""
+        return 1
+
+    # With parentheses but no parameters
+    @registry.register()
+    def metric_empty_parens(_df):
+        """Empty parens docstring."""
+        return 2
+
+    # With parentheses and description
+    @registry.register(description="With parens and desc")
+    def metric_with_parens(_df):
+        return 3
+
+    # All should be registered
+    assert "metric_no_parens" in registry.get_all_metrics()
+    assert "metric_empty_parens" in registry.get_all_metrics()
+    assert "metric_with_parens" in registry.get_all_metrics()
+
+    # Check descriptions
+    assert (
+        registry.get_metric_metadata("metric_no_parens").description
+        == "No parens docstring."
+    )
+    assert (
+        registry.get_metric_metadata("metric_empty_parens").description
+        == "Empty parens docstring."
+    )
+    assert (
+        registry.get_metric_metadata("metric_with_parens").description
+        == "With parens and desc"
+    )
+
+
+# --- Tests for param_schema (Task 3.2.2) ---
+
+
+def test_register_with_param_schema():
+    """Test registering metric with valid param_schema."""
+
+    @registry.register(
+        description="Test parameterized metric",
+        param_schema={
+            "threshold": {
+                "type": int,
+                "required": True,
+                "description": "Threshold value",
+            }
+        },
+    )
+    def test_metric(_df, threshold):
+        return threshold
+
+    metadata = registry.get_metric_metadata("test_metric")
+    assert metadata.param_schema is not None
+    assert "threshold" in metadata.param_schema
+    assert metadata.param_schema["threshold"]["type"] is int
+    assert metadata.param_schema["threshold"]["required"] is True
+    assert metadata.param_schema["threshold"]["description"] == "Threshold value"
+
+
+def test_param_schema_validation_missing_type():
+    """Test that schema validation catches missing 'type' field."""
+    with pytest.raises(ConfigError, match="missing 'type'"):
+
+        @registry.register(
+            param_schema={"bad_param": {"required": True}}  # Missing 'type'
+        )
+        def bad_metric(_df):
+            pass
+
+
+def test_param_schema_validation_invalid_type():
+    """Test that schema validation rejects invalid types."""
+    with pytest.raises(ConfigError, match="invalid type"):
+
+        @registry.register(
+            param_schema={
+                "bad_param": {"type": bytes, "required": True}  # bytes not supported
+            }
+        )
+        def bad_metric(_df):
+            pass
+
+
+def test_param_schema_validation_not_dict():
+    """Test that schema validation rejects non-dict schemas."""
+    with pytest.raises(ConfigError, match="param_schema must be a dict"):
+
+        @registry.register(param_schema="not a dict")  # Invalid type
+        def bad_metric(_df):
+            pass
+
+
+def test_param_schema_validation_param_def_not_dict():
+    """Test that schema validation rejects non-dict parameter definitions."""
+    with pytest.raises(ConfigError, match="must be a dict"):
+
+        @registry.register(
+            param_schema={"bad_param": "not a dict"}  # Param def must be dict
+        )
+        def bad_metric(_df):
+            pass
+
+
+def test_param_schema_validation_required_not_bool():
+    """Test that schema validation requires 'required' to be bool."""
+    with pytest.raises(ConfigError, match="'required' field must be bool"):
+
+        @registry.register(
+            param_schema={
+                "bad_param": {
+                    "type": int,
+                    "required": "yes",  # Must be bool
+                }
+            }
+        )
+        def bad_metric(_df):
+            pass
+
+
+def test_param_schema_optional_without_default():
+    """Test that optional params must have defaults."""
+    with pytest.raises(ConfigError, match="optional but has no 'default'"):
+
+        @registry.register(
+            param_schema={
+                "opt_param": {"type": int, "required": False}  # No default
+            }
+        )
+        def bad_metric(_df):
+            pass
+
+
+def test_param_schema_required_parameter():
+    """Test required parameter specification."""
+
+    @registry.register(
+        param_schema={
+            "value": {"type": str, "required": True, "description": "Required value"}
+        }
+    )
+    def req_metric(_df, value):
+        return value
+
+    metadata = registry.get_metric_metadata("req_metric")
+    assert metadata.param_schema["value"]["required"] is True
+    assert "default" not in metadata.param_schema["value"]
+
+
+def test_param_schema_optional_with_default():
+    """Test optional parameter with default value."""
+
+    @registry.register(
+        param_schema={
+            "size": {
+                "type": int,
+                "required": False,
+                "default": 10,
+                "description": "Size",
+            }
+        }
+    )
+    def opt_metric(_df, size=10):
+        return size
+
+    metadata = registry.get_metric_metadata("opt_metric")
+    assert metadata.param_schema["size"]["required"] is False
+    assert metadata.param_schema["size"]["default"] == 10
+
+
+def test_param_schema_multiple_parameters():
+    """Test metric with multiple parameters of different types."""
+
+    @registry.register(
+        param_schema={
+            "threshold": {
+                "type": float,
+                "required": True,
+                "description": "Threshold",
+            },
+            "direction": {
+                "type": str,
+                "required": False,
+                "default": "above",
+                "description": "Direction",
+            },
+            "inclusive": {
+                "type": bool,
+                "required": False,
+                "default": True,
+                "description": "Inclusive",
+            },
+        }
+    )
+    def multi_param_metric(_df, threshold, direction="above", inclusive=True):
+        return (threshold, direction, inclusive)
+
+    metadata = registry.get_metric_metadata("multi_param_metric")
+    assert len(metadata.param_schema) == 3
+    assert metadata.param_schema["threshold"]["required"] is True
+    assert metadata.param_schema["direction"]["default"] == "above"
+    assert metadata.param_schema["inclusive"]["type"] is bool
+
+
+def test_param_schema_backward_compatibility():
+    """Test that metrics without param_schema still work."""
+
+    @registry.register
+    def simple_metric(_df):
+        return 42
+
+    metadata = registry.get_metric_metadata("simple_metric")
+    assert metadata.param_schema is None
+
+
+def test_param_schema_all_supported_types():
+    """Test that all supported types are accepted."""
+
+    @registry.register(
+        param_schema={
+            "str_param": {"type": str, "required": True, "description": "String"},
+            "int_param": {"type": int, "required": True, "description": "Int"},
+            "float_param": {"type": float, "required": True, "description": "Float"},
+            "bool_param": {"type": bool, "required": True, "description": "Bool"},
+            "list_param": {
+                "type": list,
+                "required": False,
+                "default": [],
+                "description": "List",
+            },
+            "dict_param": {
+                "type": dict,
+                "required": False,
+                "default": {},
+                "description": "Dict",
+            },
+        }
+    )
+    def all_types_metric(
+        _df,
+        str_param,
+        int_param,
+        float_param,
+        bool_param,
+        list_param=None,
+        dict_param=None,
+    ):
+        return True
+
+    metadata = registry.get_metric_metadata("all_types_metric")
+    assert len(metadata.param_schema) == 6
+    assert all(
+        param in metadata.param_schema
+        for param in [
+            "str_param",
+            "int_param",
+            "float_param",
+            "bool_param",
+            "list_param",
+            "dict_param",
+        ]
+    )

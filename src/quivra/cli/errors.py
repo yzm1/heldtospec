@@ -2,9 +2,14 @@
 
 from dataclasses import dataclass
 from difflib import get_close_matches
+from typing import TYPE_CHECKING
 
 from rich.console import Console
 from rich.panel import Panel
+from rich.table import Table
+
+if TYPE_CHECKING:
+    from quivra.evaluator import ThresholdViolation
 
 console = Console(stderr=True)
 
@@ -155,4 +160,74 @@ def format_data_error(
         message=message,
         location=f"Data source: {data_source}" if data_source else None,
         suggestion=suggestion,
+    )
+
+
+def format_threshold_violation(violation: "ThresholdViolation") -> str:
+    """Format a single threshold violation with clear comparison.
+
+    Args:
+        violation: ThresholdViolation instance with details
+
+    Returns:
+        Formatted string showing the violation with visual diff
+    """
+    column_info = f" in column '{violation.column}'" if violation.column else ""
+
+    if violation.threshold_type == "max":
+        comparison = f"{violation.value} > {violation.threshold} (max)"
+        symbol = "↑"
+        color = "red"
+    else:  # min
+        comparison = f"{violation.value} < {violation.threshold} (min)"
+        symbol = "↓"
+        color = "red"
+
+    return f"[{color}]{symbol}[/{color}] Metric '[cyan]{violation.metric}[/cyan]'{column_info}: {comparison}"
+
+
+def print_threshold_violations(violations: list["ThresholdViolation"]) -> None:
+    """Print formatted threshold violations to stderr with a summary table.
+
+    Args:
+        violations: List of ThresholdViolation instances
+    """
+    if not violations:
+        return
+
+    console.print(
+        f"\n[bold red]⚠️  {len(violations)} Threshold Violation(s) Detected[/bold red]"
+    )
+
+    # Create a table for violations
+    table = Table(show_header=True, header_style="bold yellow", border_style="red")
+    table.add_column("Metric", style="cyan", no_wrap=True)
+    table.add_column("Column", style="white")
+    table.add_column("Value", justify="right", style="bold")
+    table.add_column("Limit", style="yellow")
+    table.add_column("Type", style="dim")
+
+    for v in violations:
+        column_display = v.column if v.column else "—"
+        limit_display = f"{v.threshold_type}={v.threshold}"
+
+        # Color-code the value based on violation type
+        if v.threshold_type == "max":
+            value_display = f"[red]{v.value}[/red]"
+            type_symbol = "↑ exceeds"
+        else:  # min
+            value_display = f"[red]{v.value}[/red]"
+            type_symbol = "↓ below"
+
+        table.add_row(
+            v.metric,
+            column_display,
+            value_display,
+            limit_display,
+            type_symbol,
+        )
+
+    console.print(table)
+    console.print(
+        "[dim]💡 Tip: Review your thresholds in the config file or adjust your data quality expectations.[/dim]\n"
     )

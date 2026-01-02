@@ -40,6 +40,11 @@ Current milestone: **0.2.0** → **1.0.0** production readiness
 - Pre-commit hooks configuration
 - Benchmark data generator script
 - Test directory reorganization (unit/, integration/, e2e/)
+- E2E test suite with 13 comprehensive CLI tests (task 6.3.1-6.3.5)
+- Registry enhancement: `@register` decorator now accepts `description` parameter (task 3.2.1)
+- Registry enhancement: `@register` decorator now accepts `param_schema` parameter for parameterized metrics (task 3.2.2)
+- CLI `--list-metrics` now displays parameter schema information
+- 23 new unit tests for registry enhancements (description + param_schema)
 
 ### Fixed
 - Typos in test filenames (`__initi__.py` → `__init__.py`)

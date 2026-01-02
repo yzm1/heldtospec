@@ -1,0 +1,24 @@
+# Example: Custom metrics integration
+#
+# Run (from repo root):
+#   quivra -c examples/ex_custom_metrics.yaml
+#
+# This example loads a tiny custom metric module from this repo:
+#   examples/custom_metrics/metrics.py
+
+data_sources:
+  - name: custom_metric_ds
+    files:
+      - alias: csv
+        path: tests/data/sample_basic.csv
+
+metric_packages:
+  - examples.custom_metrics.metrics
+
+analysis_tasks:
+  - name: custom_metric_task
+    dataset: custom_metric_ds
+    view: column_global
+    default_metrics:
+      - always_pass
+      - row_count

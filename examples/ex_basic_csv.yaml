@@ -1,0 +1,23 @@
+# Example: Basic CSV quality checks
+#
+# Run (from repo root):
+#   quivra -c examples/ex_basic_csv.yaml
+#
+# Notes:
+# - Uses canonical schema keys: data_sources + analysis_tasks
+# - Uses local test data shipped with the repo
+
+data_sources:
+  - name: basic_csv
+    files:
+      - alias: csv
+        path: tests/data/sample_basic.csv
+
+analysis_tasks:
+  - name: basic_csv_checks
+    dataset: basic_csv
+    view: column_global
+    default_metrics:
+      - row_count
+      - column_null_percentage
+      - column_uniqueness_percentage

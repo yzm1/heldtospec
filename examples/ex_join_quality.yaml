@@ -1,0 +1,27 @@
+# Example: Multi-dataset join quality
+#
+# Run:
+#   quivra -c examples/ex_join_quality.yaml
+#
+# This example joins the repo's sample CSV and JSON on `id`.
+
+data_sources:
+  - name: joined_sample
+    files:
+      - alias: left_csv
+        path: tests/data/sample_basic.csv
+      - alias: right_json
+        path: tests/data/sample_basic.json
+    join:
+      - left: left_csv.id
+        right: right_json.id
+        how: inner
+
+analysis_tasks:
+  - name: join_quality
+    dataset: joined_sample
+    view: column_global
+    default_metrics:
+      - row_count
+      - column_null_percentage
+      - duplicate_row_count

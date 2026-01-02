@@ -1,35 +1,37 @@
 # examples/views_config.yaml
 # Demonstrates different view types. Assumes 'sample_basic.csv' has id, group, value1, value2, text.
 
-datasets:
+data_sources: # `datasets` is accepted as an alias
   - name: sample_data
     files:
       # --- IMPORTANT: Replace path ---
       - alias: source_csv
         path: tests/data/sample_basic.csv
 
-estimators:
+analysis_tasks: # `estimators` is accepted as an alias
   # 1. Vertical Multi: Apply metrics to each column independently
   - name: check_each_column
     dataset: sample_data
-    view: vertical-multi
+    view: column_global
     default_metrics: [column_null_percentage]
 
   # 2. Horizontal: Apply metrics across a range of columns as one slice
   #    (Useful for checking consistency across related columns)
   - name: check_value_range
     dataset: sample_data
-    view: horizontal
-    column_range: "value1,value2" # Select value1 and value2 together
+    view: slice_aggregate
+    strategy_options:
+      column_range: "value1,value2" # Select value1 and value2 together
     default_metrics: [row_count] # How many rows have values in this range?
 
   # 3. Vertical Iter: Group by an ID, order by another, apply metrics to each group's history
   #    (Useful for convergence checks, requires id_col and order_col)
   - name: check_group_stability
     dataset: sample_data
-    view: vertical-iter
-    id_col: group # Group by A, B
-    order_col: id # Order by id within each group
+    view: grouped_column_iterative
+    strategy_options:
+      id_col: "group" # Group by A, B
+      order_col: "id" # Order by id within each group
     default_metrics: [] # No default needed if using column_metrics
     column_metrics:
       - cols: [value1] # Check stability only for value1 within each group
@@ -40,9 +42,10 @@ estimators:
   #    (Requires numeric predictors/targets)
   - name: check_value1_impact_on_value2
     dataset: sample_data
-    view: impact
-    predictors: [value1]
-    targets: [value2]
+    view: predictor_target_correlation
+    strategy_options:
+      predictor_cols: [value1]
+      target_cols: [value2]
     # Assumes 'pearson_r' metric exists
     # Note: This will likely produce null/error if value2 has nulls and pearson_r doesn't handle them
     default_metrics: [pearson_r]

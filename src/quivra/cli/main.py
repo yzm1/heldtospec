@@ -263,12 +263,37 @@ def run_pipeline(
     return results_df, pipeline_exit_code
 
 
+def _format_param_schema(schema: dict | None) -> str:
+    """Format param_schema for display.
+
+    Args:
+        schema: Parameter schema dictionary or None
+
+    Returns:
+        Formatted string describing parameters
+    """
+    if not schema:
+        return "[dim]None[/dim]"
+
+    params = []
+    for name, spec in schema.items():
+        required = spec.get("required", False)
+        param_type = spec["type"].__name__
+        if required:
+            params.append(f"{name} ({param_type}, required)")
+        else:
+            default = spec.get("default", "?")
+            params.append(f"{name} ({param_type}, default={default})")
+
+    return ", ".join(params)
+
+
 def _print_available_metrics():
     """Print all registered metrics with rich formatting."""
     logger.info("Listing available metrics...")
-    metrics_dict = registry.get_all_metrics()
+    all_metadata = registry.get_all_metadata()
 
-    if not metrics_dict:
+    if not all_metadata:
         console = Console()
         console.print("\n[yellow]No metrics registered.[/yellow]\n")
         return
@@ -281,33 +306,32 @@ def _print_available_metrics():
     table = Table(show_header=True, header_style="bold magenta", show_lines=True)
     table.add_column("Metric Name", style="cyan", no_wrap=True)
     table.add_column("Description", style="white")
+    table.add_column("Parameters", style="yellow")
     table.add_column("Capabilities", style="dim")
 
     # Sort metrics by name
-    for name in sorted(metrics_dict.keys()):
-        metric_call = metrics_dict[name]
+    for name in sorted(all_metadata.keys()):
+        metadata = all_metadata[name]
+        metric_call = metadata.callable
         orig_item = getattr(metric_call, "__wrapped__", metric_call)
 
-        # Get description from docstring
-        doc = getattr(orig_item, "__doc__", "")
-        if doc and doc.strip():
-            # Get first line of docstring
-            desc_lines = doc.strip().split("\n")
-            description = desc_lines[0].strip()
-        else:
-            description = "[dim]No description available[/dim]"
+        # Use description from metadata (already has fallback logic in register decorator)
+        description = metadata.description
+
+        # Format parameter schema
+        params_str = _format_param_schema(metadata.param_schema)
 
         # Get required capabilities
-        req_caps = getattr(orig_item, "requires_capabilities", set())
-        if req_caps:
-            caps_str = "\n".join(sorted([str(c.name) for c in req_caps]))
+        req_caps = getattr(orig_item, "requires_capabilities", None)
+        if req_caps and isinstance(req_caps, set):
+            caps_str = ", ".join(sorted([str(c.name) for c in req_caps]))
         else:
-            caps_str = "[dim]None[/dim]"
+            caps_str = "None"
 
-        table.add_row(name, description, caps_str)
+        table.add_row(name, description, params_str, caps_str)
 
     console.print(table)
-    console.print(f"\n[bold]Total:[/bold] {len(metrics_dict)} metrics\n")
+    console.print(f"\n[dim]Total: {len(all_metadata)} metrics[/dim]\n")
 
 
 def main():

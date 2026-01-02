@@ -1,0 +1,540 @@
+# Quivra Configuration Reference (v0.2.0)
+
+This document provides a complete reference for all configuration options available in Quivra YAML files.
+
+## Table of Contents
+
+1. [Root Configuration](#root-configuration)
+2. [Data Sources](#data-sources)
+   - [File Sources](#file-sources)
+   - [Database Sources](#database-sources)
+   - [Join Rules](#join-rules)
+3. [Analysis Tasks](#analysis-tasks)
+   - [Data View Strategies](#data-view-strategies)
+   - [Strategy Options](#strategy-options)
+   - [Metrics Configuration](#metrics-configuration)
+   - [Thresholds](#thresholds)
+4. [Metric Packages](#metric-packages)
+5. [Complete Example](#complete-example)
+
+---
+
+## Root Configuration
+
+The root level of a Quivra configuration file contains three main sections:
+
+```yaml
+data_sources:    # List of data source definitions (alias: datasets)
+  - ...
+analysis_tasks:  # List of analysis tasks to execute (alias: estimators)
+  - ...
+metric_packages: # Optional: custom metric packages to load
+  - ...
+```
+
+### Fields
+
+| Field | Type | Required | Alias | Description |
+|-------|------|----------|-------|-------------|
+| `data_sources` | list[[DataSourceDefinition](#data-sources)] | Yes | `datasets` | Defines logical datasets from files or databases |
+| `analysis_tasks` | list[[AnalysisTask](#analysis-tasks)] | Yes | `estimators` | Defines analyses to perform on data sources |
+| `metric_packages` | list[string] | No | - | Python packages/modules containing custom metrics |
+
+---
+
+## Data Sources
+
+A **data source** is a logical dataset constructed by loading and optionally joining one or more files or database queries.
+
+```yaml
+data_sources:
+  - name: my_dataset              # Unique identifier for this data source
+    files:                        # List of files or database sources
+      - alias: source1            # Unique alias within this data source
+        path: "data/file.csv"     # File path (local or remote)
+        cols: All                 # Columns to select (default: All)
+        rename: {}                # Column renaming map (default: {})
+        row_query: null           # Polars filter expression (default: null)
+        data_path: null           # JSON path for nested data (default: null)
+        json_columns_to_normalize: [] # Columns to expand from JSON strings
+    join: []                      # Optional join rules
+```
+
+### DataSourceDefinition Fields
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `name` | string | Yes | Unique name for this data source (referenced by analysis tasks) |
+| `files` | list[[FileSource](#file-sources) \| [DatabaseSource](#database-sources)] | Yes | One or more sources to load and optionally join |
+| `join` | list[[JoinRule](#join-rules)] | No | Join rules to combine multiple files (default: []) |
+
+---
+
+### File Sources
+
+Defines a file-based data source (CSV, JSON, Parquet). Supports local paths and remote URLs (S3, HTTP/HTTPS).
+
+```yaml
+- alias: my_file                        # Required: unique identifier within data source
+  path: "s3://bucket/data.parquet"      # Required: file path or URL
+  cols: [col1, col2]                    # Optional: column selection
+  rename: {old_name: new_name}          # Optional: column renaming
+  row_query: "value > 100"              # Optional: Polars filter expression
+  data_path: "records"                  # Optional: JSON path for nested data
+  json_columns_to_normalize: [metadata] # Optional: expand JSON string columns
+```
+
+#### FileSource Fields
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `alias` | string | Yes | - | Unique identifier for this file within the data source |
+| `path` | string | Yes | - | File path (local or remote: `s3://`, `http://`, `https://`, `gs://`, `abfs://`). Query parameters supported (e.g., `?version=2`) |
+| `cols` | list[string] \| `"All"` \| `"None"` | No | `"All"` | Columns to select. `"All"` = all columns, `"None"` = no columns, `[...]` = specific columns |
+| `rename` | dict[string, string] | No | `{}` | Map of `{old_name: new_name}` for column renaming |
+| `row_query` | string \| null | No | `null` | Polars SQL-style filter expression (e.g., `"age > 18 AND status = 'active'"`) |
+| `data_path` | string \| null | No | `null` | For JSON files: JSONPath to extract nested data (e.g., `"data.records"`) |
+| `json_columns_to_normalize` | list[string] \| null | No | `null` | Columns containing JSON strings to expand into separate columns |
+
+#### Supported File Formats
+
+- **CSV**: `.csv` - standard comma-separated values
+- **JSON**: `.json`, `.jsonl` - JSON or JSON Lines format
+- **Parquet**: `.parquet` - columnar format (recommended for large datasets)
+
+#### Remote File Examples
+
+**S3 with AWS credentials:**
+```yaml
+path: "s3://my-bucket/data/file.parquet"
+# Set environment variables: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION
+```
+
+**HTTP/HTTPS:**
+```yaml
+path: "https://example.com/data.csv?token=abc123"
+# Query parameters are automatically handled
+```
+
+---
+
+### Database Sources
+
+Defines a database query as a data source.
+
+```yaml
+- alias: my_query                                    # Required: unique identifier
+  connection_uri: "postgresql://user:pwd@host/db"    # Required: database connection string
+  query: "SELECT * FROM users WHERE active = true"   # Required: SQL query
+  cols: All                                          # Optional: column selection
+  rename: {user_id: id}                              # Optional: column renaming
+```
+
+#### DatabaseSource Fields
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `alias` | string | Yes | - | Unique identifier for this query within the data source |
+| `connection_uri` | string | Yes | - | Database connection URI (PostgreSQL, SQLite, etc.) |
+| `query` | string | Yes | - | SQL query to execute |
+| `cols` | list[string] \| `"All"` \| `"None"` | No | `"All"` | Columns to select from query results |
+| `rename` | dict[string, string] | No | `{}` | Map of `{old_name: new_name}` for column renaming |
+
+#### Supported Databases
+
+Requires `quivra[db]` installation:
+```bash
+pip install quivra[db]
+```
+
+Supported via SQLAlchemy connection URIs:
+- PostgreSQL: `postgresql://user:password@host:port/database`
+- SQLite: `sqlite:///path/to/database.db`
+- Other SQLAlchemy-compatible databases
+
+---
+
+### Join Rules
+
+Defines how to join multiple files or database sources within a data source.
+
+```yaml
+join:
+  - left: file1.column_a    # Required: left side (alias.column)
+    right: file2.column_b   # Required: right side (alias.column)
+    how: inner              # Optional: join type (default: inner)
+```
+
+#### JoinRule Fields
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `left` | string | Yes | - | Left side of join in format `alias.column_name` |
+| `right` | string | Yes | - | Right side of join in format `alias.column_name` |
+| `how` | string | No | `"inner"` | Join type: `inner`, `left`, `right`, `outer`, `cross`, `semi`, `anti` |
+
+#### Join Example
+
+```yaml
+data_sources:
+  - name: user_with_orders
+    files:
+      - alias: users
+        path: "data/users.csv"
+      - alias: orders
+        path: "data/orders.csv"
+    join:
+      - left: users.user_id
+        right: orders.user_id
+        how: left  # Keep all users, add matching orders
+```
+
+---
+
+## Analysis Tasks
+
+An **analysis task** defines a specific analysis to perform on a data source using a data view strategy and a set of metrics.
+
+```yaml
+analysis_tasks:
+  - name: my_analysis                    # Required: unique task identifier
+    dataset: my_dataset                  # Required: data source name (alias for data_source_name)
+    view: column_global                  # Required: data view strategy (alias for data_view_strategy)
+    strategy_options: {}                 # Required for some strategies
+    default_metrics: []                  # Metrics applied to all columns by default
+    column_metrics: []                   # Column-specific metric rules
+    thresholds: {}                       # Global thresholds for metrics
+    column_thresholds: {}                # Column-specific thresholds
+```
+
+### AnalysisTask Fields
+
+| Field | Type | Required | Alias | Default | Description |
+|-------|------|----------|-------|---------|-------------|
+| `name` | string | Yes | - | - | Unique identifier for this analysis task |
+| `data_source_name` | string | Yes | `dataset` | - | Name of the data source to analyze |
+| `data_view_strategy` | string | Yes | `view` | - | Strategy for preparing data (see [strategies](#data-view-strategies)) |
+| `strategy_options` | dict | No* | - | `{}` | Strategy-specific options (*required for some strategies) |
+| `default_metrics` | list[string] | No | - | `[]` | Metrics to apply to all columns (unless overridden by column_metrics) |
+| `column_metrics` | list[[ColumnMetricRule](#column-metric-rules)] | No | - | `[]` | Column-specific metric rules (by column name or regex) |
+| `thresholds` | dict[string, [ThresholdRule](#thresholds)] | No | - | `{}` | Global thresholds for metrics |
+| `column_thresholds` | dict[string, dict[string, [ThresholdRule](#thresholds)]] | No | - | `{}` | Column-specific thresholds |
+
+---
+
+### Data View Strategies
+
+A **data view strategy** determines how data is prepared and presented to metrics.
+
+| Strategy | Description | Required Options | Capabilities |
+|----------|-------------|------------------|--------------|
+| `column_global` | Apply metrics to each column independently across all rows | None | `PROVIDES_FULL_DATASOURCE`, `ITERATES_OVER_COLUMNS` |
+| `grouped_column_iterative` | Group by ID, order within groups, apply metrics per column | `id_col`, `order_col` | `ACCEPTS_DATASOURCE_GROUPING`, `ACCEPTS_DATASOURCE_ORDERING`, `ITERATES_OVER_COLUMNS` |
+| `slice_column_iterative` | Select column range, apply metrics to each column individually | `column_range` | `ACCEPTS_COLUMN_RANGE_SLICING`, `ITERATES_OVER_COLUMNS` |
+| `slice_aggregate` | Select column range, apply metrics to entire multi-column slice | `column_range` | `ACCEPTS_COLUMN_RANGE_SLICING`, `PROVIDES_AGGREGATE_SLICE` |
+| `predictor_target_correlation` | Analyze relationships between predictor and target columns | `predictor_cols`, `target_cols` | `PROVIDES_PREDICTOR_TARGET_PAIR`, `ACCEPTS_DATASOURCE_GROUPING` |
+
+---
+
+### Strategy Options
+
+#### column_global
+
+No options required.
+
+```yaml
+view: column_global
+strategy_options: {}  # Empty or omit
+```
+
+#### grouped_column_iterative
+
+```yaml
+view: grouped_column_iterative
+strategy_options:
+  id_col: "group"      # Required: column to group by
+  order_col: "timestamp"  # Required: column to order by within groups
+```
+
+| Option | Type | Required | Description |
+|--------|------|----------|-------------|
+| `id_col` | string | Yes | Column name to group by (e.g., user ID, session ID) |
+| `order_col` | string | Yes | Column name to order by within each group (e.g., timestamp, sequence number) |
+
+#### slice_column_iterative
+
+```yaml
+view: slice_column_iterative
+strategy_options:
+  column_range: "feature_1,feature_10"  # Required: start_col,end_col
+```
+
+| Option | Type | Required | Description |
+|--------|------|----------|-------------|
+| `column_range` | string | Yes | Column range in format `"start_col,end_col"` (inclusive). Metrics applied to each column individually. |
+
+#### slice_aggregate
+
+```yaml
+view: slice_aggregate
+strategy_options:
+  column_range: "score_1,score_5"  # Required: start_col,end_col
+```
+
+| Option | Type | Required | Description |
+|--------|------|----------|-------------|
+| `column_range` | string | Yes | Column range in format `"start_col,end_col"` (inclusive). Metrics applied to entire slice as a single entity. |
+
+#### predictor_target_correlation
+
+```yaml
+view: predictor_target_correlation
+strategy_options:
+  predictor_cols: [feature_a, feature_b]  # Required: predictor columns
+  target_cols: [outcome]                  # Required: target columns
+  group_by_cols: []                       # Optional: grouping columns
+```
+
+| Option | Type | Required | Default | Description |
+|--------|------|----------|---------|-------------|
+| `predictor_cols` | list[string] | Yes | - | List of predictor/independent variable columns (min 1) |
+| `target_cols` | list[string] | Yes | - | List of target/dependent variable columns (min 1) |
+| `group_by_cols` | list[string] | No | `[]` | Optional columns to group by before computing correlations |
+
+---
+
+### Metrics Configuration
+
+#### default_metrics
+
+List of metric names to apply to all columns (or slices, depending on strategy).
+
+```yaml
+default_metrics:
+  - column_null_percentage
+  - column_mean
+  - row_count
+```
+
+Metrics in `default_metrics` are applied unless overridden by `column_metrics` for specific columns.
+
+#### Column Metric Rules
+
+Define column-specific metrics using exact column names or regex patterns.
+
+```yaml
+column_metrics:
+  - cols: [id, user_id]          # Exact column names
+    metrics: [column_unique_count]
+  
+  - cols: ["^score_.*$"]         # Regex pattern (all columns starting with "score_")
+    metrics: [column_mean, column_std]
+  
+  - cols: [".*_percentage$"]     # Regex pattern (all columns ending with "_percentage")
+    metrics: [column_min, column_max]
+```
+
+##### ColumnMetricRule Fields
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `cols` | list[string] | Yes | Column names or regex patterns (patterns must be valid regex) |
+| `metrics` | list[string] | Yes | Metric names to apply to matching columns |
+
+**Regex Matching:**
+- Patterns are matched case-insensitively
+- Use `^` for start anchor, `$` for end anchor
+- Common patterns:
+  - `^prefix_.*$` - starts with "prefix_"
+  - `.*_suffix$` - ends with "_suffix"
+  - `^exact_name$` - exact match only
+  - `^(col1|col2|col3)$` - match any of these
+
+---
+
+### Thresholds
+
+Thresholds allow you to define acceptable ranges for metric values. When a metric result falls outside the threshold range, Quivra can warn or fail (exit code 3).
+
+#### Global Thresholds
+
+Apply to all columns using a specific metric:
+
+```yaml
+thresholds:
+  column_null_percentage:
+    max: 0.05          # Alert if >5% nulls in ANY column
+  
+  column_mean:
+    min: 0.0           # Alert if mean <0 in ANY column
+    max: 100.0         # Alert if mean >100 in ANY column
+  
+  row_count:
+    min: 1000          # Alert if <1000 rows total
+```
+
+#### Column-Specific Thresholds
+
+Apply different thresholds to specific columns:
+
+```yaml
+column_thresholds:
+  user_id:                       # Column name
+    column_null_percentage:
+      max: 0.0                   # user_id must have 0% nulls (stricter than global)
+    column_unique_count:
+      min: 100                   # At least 100 unique user IDs
+  
+  revenue:
+    column_mean:
+      min: 1000.0                # Average revenue must be ≥1000
+      max: 1000000.0             # Average revenue must be ≤1,000,000
+```
+
+#### ThresholdRule Fields
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `min` | float \| null | No | Minimum acceptable value (inclusive). `null` = no minimum |
+| `max` | float \| null | No | Maximum acceptable value (inclusive). `null` = no maximum |
+
+**Notes:**
+- Either `min` or `max` (or both) must be specified
+- Thresholds are checked after metric execution
+- Violations result in:
+  - Warning messages in output
+  - Exit code 3 (threshold violation)
+  - Logged details for troubleshooting
+
+---
+
+## Metric Packages
+
+Optional list of Python packages/modules containing custom metrics. Quivra will import these packages and register any metrics decorated with `@register`.
+
+```yaml
+metric_packages:
+  - my_company_metrics              # Package: my_company_metrics/
+  - my_company_metrics.validation   # Module: my_company_metrics/validation.py
+  - custom_checks                   # Top-level module: custom_checks.py
+```
+
+**Requirements:**
+- Packages/modules must be importable (in `PYTHONPATH` or installed)
+- Metrics must be decorated with `@register` from `quivra.registry`
+- See [Custom Metrics Guide](#) for implementation details
+
+---
+
+## Complete Example
+
+```yaml
+# Complete configuration demonstrating all features
+
+# Custom metric packages (optional)
+metric_packages:
+  - my_company.metrics
+
+# Data source definitions
+data_sources:
+  # Example 1: Single CSV file
+  - name: sales_data
+    files:
+      - alias: sales
+        path: "s3://my-bucket/sales/2024.parquet"
+        cols: [date, region, product_id, revenue, units]
+        rename: {product_id: sku}
+        row_query: "revenue > 0"
+
+  # Example 2: Joined files
+  - name: user_analysis
+    files:
+      - alias: users
+        path: "data/users.csv"
+        cols: [user_id, signup_date, plan_type]
+      
+      - alias: activity
+        path: "https://api.example.com/activity.json"
+        data_path: "data.records"
+        json_columns_to_normalize: [metadata]
+    
+    join:
+      - left: users.user_id
+        right: activity.user_id
+        how: left
+
+  # Example 3: Database query
+  - name: production_logs
+    files:
+      - alias: errors
+        connection_uri: "postgresql://user:pwd@db.example.com:5432/logs"
+        query: "SELECT timestamp, severity, message FROM error_logs WHERE timestamp > NOW() - INTERVAL '24 hours'"
+
+# Analysis tasks
+analysis_tasks:
+  # Task 1: Basic column checks
+  - name: sales_quality_checks
+    dataset: sales_data
+    view: column_global
+    default_metrics:
+      - row_count
+      - column_null_percentage
+      - column_unique_count
+    column_metrics:
+      - cols: [revenue, units]
+        metrics: [column_mean, column_std, column_min, column_max]
+    thresholds:
+      column_null_percentage:
+        max: 0.01  # Max 1% nulls globally
+      row_count:
+        min: 1000  # At least 1000 sales records
+    column_thresholds:
+      sku:
+        column_null_percentage:
+          max: 0.0  # SKU must never be null
+
+  # Task 2: Grouped analysis for stability checks
+  - name: user_stability_analysis
+    dataset: user_analysis
+    view: grouped_column_iterative
+    strategy_options:
+      id_col: user_id
+      order_col: signup_date
+    column_metrics:
+      - cols: [plan_type]
+        metrics: [cross_run_output_stability]
+
+  # Task 3: Correlation analysis
+  - name: revenue_drivers
+    dataset: sales_data
+    view: predictor_target_correlation
+    strategy_options:
+      predictor_cols: [units]
+      target_cols: [revenue]
+      group_by_cols: [region]
+    default_metrics: [pearson_r]
+    thresholds:
+      pearson_r:
+        min: 0.5  # Expect strong correlation (≥0.5)
+
+  # Task 4: Slice analysis
+  - name: check_feature_consistency
+    dataset: sales_data
+    view: slice_aggregate
+    strategy_options:
+      column_range: "revenue,units"
+    default_metrics: [slice_mean, data_exists_in_slice]
+```
+
+---
+
+## See Also
+
+- [Getting Started Guide](GETTING_STARTED.md) - Step-by-step tutorial
+- [README](../README.md) - Quick-start and overview
+- Built-in Metrics Documentation (coming soon)
+- Custom Metrics Guide (coming soon)
+
+---
+
+*Configuration Reference for Quivra v0.2.0 | [Project Home](../README.md)*

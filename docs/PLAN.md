@@ -12,6 +12,39 @@ Should be expanded to include:
 - License information.
 - Contribution guidelines.
 
+## Plan (A1): Phase 5 Docs Quick-Start
+
+Scope:
+- **5.1.1**: Ensure `docs/GETTING_STARTED.md` is comprehensive and matches the current CLI.
+- **5.1.2**: Ensure `README.md` has a working 5-minute quick-start.
+- **8.2.5**: Verify the README quick-start remains correct and runnable.
+
+Implementation notes:
+- Use the canonical CLI entrypoint `quivra` (not `python -m quivra`).
+- Keep config examples aligned with supported schema (notably `data_sources` with `datasets` as an alias).
+- Avoid referencing unfinished features as available (e.g., builder is currently unavailable).
+- Link to `docs/GETTING_STARTED.md` for extended walkthrough details.
+
+Acceptance criteria:
+- README quick-start runs end-to-end locally with a tiny CSV and minimal YAML.
+- Commands and flags match `quivra --help`.
+- No obvious stale version references.
+
+## Plan (A1): Phase 5.2 Example Configs
+
+Scope:
+- **5.2.1** + **5.2.2–5.2.7**: Add 6+ runnable example YAML configs under `examples/`.
+- **8.2.8**: Ensure examples validate out-of-the-box.
+
+Approach:
+- Use canonical schema keys (`data_sources`, `analysis_tasks`).
+- Use only supported view names from the current CLI (`column_global`, `grouped_column_iterative`, `slice_column_iterative`, `slice_aggregate`, `predictor_target_correlation`).
+- For “custom metrics”, provide a tiny importable Python package under `examples/` and reference it via `metric_packages`.
+
+Acceptance criteria:
+- `quivra -c examples/ex_*.yaml --validate` succeeds when run from repo root.
+- No example relies on unfinished features (builder).
+
 ## Issues
 
 - Polars supertype error

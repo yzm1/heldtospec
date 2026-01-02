@@ -1,0 +1,33 @@
+# Example: Parameterized metrics (regex, range checks)
+#
+# Run:
+#   quivra -c examples/ex_parameterized.yaml
+#
+# Demonstrates:
+# - column_metrics rules using regex to target subsets of columns
+# - thresholds used as a quality gate
+
+data_sources:
+  - name: param_ds
+    files:
+      - alias: csv
+        path: tests/data/sample_basic.csv
+
+analysis_tasks:
+  - name: param_checks
+    dataset: param_ds
+    view: column_global
+    default_metrics:
+      - column_null_percentage
+
+    # Apply extra metrics only to numeric-ish columns
+    column_metrics:
+      - cols: ["^value[0-9]+$"]
+        metrics:
+          - column_mean
+          - column_stddev
+
+    # Fail the run if any column is > 10% null
+    thresholds:
+      column_null_percentage:
+        max: 10.0

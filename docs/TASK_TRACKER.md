@@ -111,8 +111,8 @@
 | 3.1.1 | Add `--list-metrics` CLI command with metric names and descriptions | 0.3.2 | ROADMAP Phase 3.1, src/quivra/cli.py | Low | Must | completed | A1 |
 | 3.1.2 | Display all registered metrics with `--list-metrics` | 3.1.1 | src/quivra/registry.py, ROADMAP Phase 3.1 | Medium | Must | completed | A1 |
 | 3.1.3 | Test `--list-metrics` output format and completeness | 3.1.2 | tests/unit/test_cli_list_metrics.py | Low | Must | completed | A1 |
-| 3.2.1 | Enhance `@register` decorator to accept `description` parameter | 0.3.2 | src/quivra/registry.py, ROADMAP Phase 3.2 | Medium | Should | not-started | |
-| 3.2.2 | Enhance `@register` decorator to accept `param_schema` for parameterized metrics | 3.2.1 | src/quivra/registry.py, ROADMAP Phase 3.2 | Medium | Should | not-started | |
+| 3.2.1 | Enhance `@register` decorator to accept `description` parameter | 0.3.2 | src/quivra/registry.py, ROADMAP Phase 3.2 | Medium | Should | completed | A1 |
+| 3.2.2 | Enhance `@register` decorator to accept `param_schema` for parameterized metrics | 3.2.1 | src/quivra/registry.py, ROADMAP Phase 3.2 | Medium | Should | completed | A1 |
 | 3.2.3 | Update config model to support metric parameters in YAML | 3.2.2 | src/quivra/config.py, ROADMAP Phase 3.2 | Medium | Should | not-started | |
 | 3.2.4 | Test parameterized metric invocation (regex_match with pattern) | 3.2.3 | tests/unit/test_parameterized_metrics.py | Medium | Should | not-started | |
 | 3.3.1 | Implement `ColumnStddev` metric | 0.3.2 | src/metrics/basic_stats.py, ROADMAP Phase 3.3 | Low | Should | completed | A2 |
@@ -158,19 +158,19 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 5.1.1 | Create comprehensive `docs/GETTING_STARTED.md` | 1.1.3, 1.2.3 | ROADMAP Phase 5.1 | Medium | Should | not-started | |
-| 5.1.2 | Update main `README.md` with quick-start (5-minute setup) | 5.1.1 | README.md, ROADMAP Phase 5.1 | Medium | Must | not-started | |
-| 5.1.3 | Add examples to README: CSV, Parquet, S3 sources | 5.1.2 | README.md, ROADMAP Phase 5.1 | Medium | Should | not-started | |
+| 5.1.1 | Create comprehensive `docs/GETTING_STARTED.md` | 1.1.3, 1.2.3 | ROADMAP Phase 5.1 | Medium | Should | completed | A1 |
+| 5.1.2 | Update main `README.md` with quick-start (5-minute setup) | 5.1.1 | README.md, ROADMAP Phase 5.1 | Medium | Must | completed | A1 |
+| 5.1.3 | Add examples to README: CSV, Parquet, S3 sources | 5.1.2 | README.md, ROADMAP Phase 5.1 | Medium | Should | completed | A1 |
 | 5.1.4 | Create `docs/METRICS.md` documenting all built-in metrics | 3.3.12 | docs/METRICS.md, ROADMAP Phase 5.1 | Medium | Should | not-started | |
 | 5.1.5 | Create `docs/CUSTOM_METRICS.md` with implementation guide | 3.3.12 | docs/CUSTOM_METRICS.md, ROADMAP Phase 5.1 | Medium | Should | not-started | |
-| 5.1.6 | Create `docs/CONFIG_REFERENCE.md` with all YAML options | 0.3.2, 2.6.1 | docs/CONFIG_REFERENCE.md, ROADMAP Phase 5.1 | Medium | Should | not-started | |
-| 5.2.1 | Create 6+ example config files in `examples/` directory | 5.1.1 | examples/*.yaml, ROADMAP Phase 5.2 | Medium | Should | not-started | |
-| 5.2.2 | Example: Basic CSV quality checks | 5.2.1 | examples/ex_basic_csv.yaml | Low | Should | not-started | |
-| 5.2.3 | Example: S3 Parquet with thresholds | 5.2.1 | examples/ex_s3_parquet.yaml | Low | Should | not-started | |
-| 5.2.4 | Example: Multi-dataset join quality | 5.2.1 | examples/ex_join_quality.yaml | Low | Should | not-started | |
-| 5.2.5 | Example: Custom metrics integration | 5.2.1 | examples/ex_custom_metrics.yaml | Low | Should | not-started | |
-| 5.2.6 | Example: Parameterized metrics (regex, range checks) | 5.2.1 | examples/ex_parameterized.yaml | Low | Should | not-started | |
-| 5.2.7 | Example: Threshold-based quality gates for CI/CD | 5.2.1 | examples/ex_ci_gates.yaml | Low | Should | not-started | |
+| 5.1.6 | Create `docs/CONFIG_REFERENCE.md` with all YAML options | 0.3.2, 2.6.1 | docs/CONFIG_REFERENCE.md, ROADMAP Phase 5.1 | Medium | Should | completed | A1 |
+| 5.2.1 | Create 6+ example config files in `examples/` directory | 5.1.1 | examples/*.yaml, ROADMAP Phase 5.2 | Medium | Should | completed | A1 |
+| 5.2.2 | Example: Basic CSV quality checks | 5.2.1 | examples/ex_basic_csv.yaml | Low | Should | completed | A1 |
+| 5.2.3 | Example: S3 Parquet with thresholds | 5.2.1 | examples/ex_s3_parquet.yaml | Low | Should | completed | A1 |
+| 5.2.4 | Example: Multi-dataset join quality | 5.2.1 | examples/ex_join_quality.yaml | Low | Should | completed | A1 |
+| 5.2.5 | Example: Custom metrics integration | 5.2.1 | examples/ex_custom_metrics.yaml | Low | Should | completed | A1 |
+| 5.2.6 | Example: Parameterized metrics (regex, range checks) | 5.2.1 | examples/ex_parameterized.yaml | Low | Should | completed | A1 |
+| 5.2.7 | Example: Threshold-based quality gates for CI/CD | 5.2.1 | examples/ex_ci_gates.yaml | Low | Should | completed | A1 |
 | 5.3.1 | Update CLI `--help` text for all commands | 0.3.2, 2.2.1 | src/quivra/cli.py, ROADMAP Phase 5.3 | Low | Should | completed | A1 |
 | 5.3.2 | Create `src/quivra/cli/help_text.py` for rich help formatting | 5.3.1 | src/quivra/cli/help_text.py, ROADMAP Phase 5.3 | Low | Should | completed | A1 |
 | 5.3.3 | Add command examples to `--help` output | 5.3.2 | src/quivra/cli.py | Low | Should | completed | A1 |
@@ -217,11 +217,11 @@
 | 6.2.7 | Target: `view_strategies.py` 85% coverage | 6.2.1, 4.1.1 | tests/unit/test_view_strategies.py | Medium | Should | not-started | |
 | 6.2.8 | Target: `cli.py` 80% coverage | 6.2.1 | tests/unit/test_cli.py, tests/e2e/test_cli_e2e.py | High | Should | not-started | |
 | 6.2.9 | Target: metrics modules 90% coverage | 6.2.1 | tests/metrics/test_*.py | High | Must | not-started | |
-| 6.3.1 | Create `tests/e2e/test_cli_basic_flow.py` (full pipeline) | 0.3.2 | ROADMAP Phase 6.3 | Medium | Should | not-started | |
-| 6.3.2 | E2E test: CSV load → quality check → JSON output | 6.3.1 | tests/e2e/test_cli_basic_flow.py | Medium | Should | not-started | |
-| 6.3.3 | E2E test: Threshold violation exits with code 3 | 6.3.1, 2.5.3 | tests/e2e/test_cli_basic_flow.py | Low | Should | not-started | |
-| 6.3.4 | E2E test: Invalid config exits with helpful message | 6.3.1, 2.3.3 | tests/e2e/test_cli_basic_flow.py | Low | Should | not-started | |
-| 6.3.5 | E2E test: `--list-metrics` returns all metrics | 6.3.1, 3.1.2 | tests/e2e/test_cli_basic_flow.py | Low | Should | not-started | |
+| 6.3.1 | Create `tests/e2e/test_cli_basic_flow.py` (full pipeline) | 0.3.2 | ROADMAP Phase 6.3 | Medium | Should | completed | A1 |
+| 6.3.2 | E2E test: CSV load → quality check → JSON output | 6.3.1 | tests/e2e/test_cli_basic_flow.py | Medium | Should | completed | A1 |
+| 6.3.3 | E2E test: Threshold violation exits with code 3 | 6.3.1, 2.5.3 | tests/e2e/test_cli_basic_flow.py | Low | Should | completed | A1 |
+| 6.3.4 | E2E test: Invalid config exits with helpful message | 6.3.1, 2.3.3 | tests/e2e/test_cli_basic_flow.py | Low | Should | completed | A1 |
+| 6.3.5 | E2E test: `--list-metrics` returns all metrics | 6.3.1, 3.1.2 | tests/e2e/test_cli_basic_flow.py | Low | Should | completed | A1 |
 | 6.4.1 | Add property-based tests using `hypothesis` | 0.3.2 | tests/unit/test_metrics_properties.py, ROADMAP Phase 6.4 | Medium | Could | not-started | |
 | 6.4.2 | Property test: Null percentage always 0-100 | 6.4.1 | tests/unit/test_metrics_properties.py | Low | Could | not-started | |
 | 6.4.3 | Property test: Mean matches Polars' built-in mean | 6.4.1 | tests/unit/test_metrics_properties.py | Low | Could | not-started | |
@@ -264,10 +264,10 @@
 | 8.2.2 | Pre-release checklist: Ruff lint passes with zero warnings | 0.4.3 | ROADMAP Phase 8.2 | Low | Must | completed | A1 |
 | 8.2.3 | Pre-release checklist: Mypy type check passes | 0.4.3 | ROADMAP Phase 8.2 | Low | Must | completed | A1 |
 | 8.2.4 | Pre-release checklist: Coverage ≥ 80% reported by codecov | 0.4.4, 6.2.1 | ROADMAP Phase 8.2 | Low | Must | not-started | |
-| 8.2.5 | Pre-release checklist: README has working quick-start | 5.1.2 | ROADMAP Phase 8.2, README.md | Low | Must | not-started | |
+| 8.2.5 | Pre-release checklist: README has working quick-start | 5.1.2 | ROADMAP Phase 8.2, README.md | Low | Must | completed | A1 |
 | 8.2.6 | Pre-release checklist: CHANGELOG.md is up to date | 0.5.1 | ROADMAP Phase 8.2, CHANGELOG.md | Low | Must | completed | A1 |
 | 8.2.7 | Pre-release checklist: All CLI commands have `--help` | 5.3.1 | ROADMAP Phase 8.2, src/quivra/cli.py | Low | Must | completed | A1 |
-| 8.2.8 | Pre-release checklist: Example configs work out of the box | 5.2.1-5.2.7 | ROADMAP Phase 8.2, examples/*.yaml | Low | Must | not-started | |
+| 8.2.8 | Pre-release checklist: Example configs work out of the box | 5.2.1-5.2.7 | ROADMAP Phase 8.2, examples/*.yaml | Low | Must | completed | A1 |
 | 8.2.9 | Pre-release checklist: Contributing guide exists | 5.1.1 | ROADMAP Phase 8.2, CONTRIBUTING.md | Low | Should | completed | A1 |
 | 8.3.1 | Package validation: `python -m build` produces valid wheel | 8.2.1 | ROADMAP Phase 8.3 | Low | Must | completed | |
 | 8.3.2 | Package validation: Install from wheel in clean virtualenv | 8.3.1 | ROADMAP Phase 8.3 | Low | Must | completed | |
@@ -290,7 +290,7 @@
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 1.2.7 | Implement JSON remote loading with eager path handling | 1.2.3 | ROADMAP Phase 1.2, src/quivra/ingest.py | Medium | Should | not-started | |
-| 1.2.8 | Handle URL query parameters in remote file paths | 1.2.2 | ROADMAP Phase 1.2 | Low | Should | not-started | |
+| 1.2.8 | Handle URL query parameters in remote file paths | 1.2.2 | ROADMAP Phase 1.2 | Low | Should | completed | A1 |
 | 1.2.9 | Test remote CSV loading (HTTP with mocked requests) | 1.2.3 | tests/integration/test_remote_sources.py | Medium | Should | not-started | |
 | 1.2.10 | Test GCS (gs://) and Azure (az://) path support | 1.2.3 | tests/integration/test_remote_sources.py | Low | Could | not-started | |
 | 1.3.5 | Create new `src/quivra/ingest/db_source.py` module | 1.3.2 | ROADMAP Phase 1.3 | Medium | Could | not-started | |
@@ -316,10 +316,10 @@
 | 2.4.8 | Test output formats produce valid JSON/CSV | 2.4.7 | tests/unit/test_output_formats.py | Low | Should | completed | A1 |
 | 2.5.6 | Define ExitCode constants in `src/quivra/errors.py` | 2.5.1 | src/quivra/errors.py, ROADMAP Phase 2.5 | Low | Must | completed | A1 |
 | 2.6.3 | Create `ThresholdRule` Pydantic model with min/max fields | 2.6.1 | src/quivra/config.py, ROADMAP Phase 2.6 | Low | Should | completed | A1 |
-| 2.6.4 | Create `ThresholdViolation` dataclass for reporting | 2.6.2 | src/quivra/evaluator.py, ROADMAP Phase 2.6 | Low | Should | not-started | |
+| 2.6.4 | Create `ThresholdViolation` dataclass for reporting | 2.6.2 | src/quivra/evaluator.py, ROADMAP Phase 2.6 | Low | Should | completed | A1 |
 | 2.6.5 | Implement threshold comparison logic for min/max/equality | 2.6.2 | src/quivra/evaluator.py | Medium | Should | not-started | |
 | 2.6.6 | Implement per-column threshold checking | 2.6.5 | src/quivra/evaluator.py, ROADMAP Phase 2.6 | Medium | Should | not-started | |
-| 2.6.7 | Format threshold violation output with helpful diff display | 2.6.2 | src/quivra/cli/errors.py | Low | Should | not-started | |
+| 2.6.7 | Format threshold violation output with helpful diff display | 2.6.2 | src/quivra/cli/errors.py | Low | Should | completed | A1 |
 | 2.7.1 | Create `ThresholdViolationRule` Pydantic model for threshold config | 2.6.1 | src/quivra/config.py | Low | Should | not-started | |
 | 2.7.2 | Update config loading to substitute env vars before Pydantic validation | 2.1.2 | src/quivra/config/loader.py, ROADMAP Phase 2.1 | Medium | Should | not-started | |
 | 2.7.3 | Create `ConfigLoader` class to orchestrate loading, validation, substitution | 2.7.2 | src/quivra/config/loader.py | Medium | Should | not-started | |
@@ -341,14 +341,14 @@
 | 3.2.6 | Create `MetricMetadata` dataclass with all fields | 3.2.1 | src/quivra/registry.py, ROADMAP Phase 3.2 | Low | Should | not-started | |
 | 3.2.7 | Implement metric instantiation with parameter injection | 3.2.3 | src/quivra/evaluator.py | Medium | Should | not-started | |
 | 3.3.13 | Write integration tests for new metrics with real data | 3.3.12 | tests/integration/test_new_metrics.py | Medium | Should | not-started | |
-| 3.3.14 | Test `ColumnMin` and `ColumnMax` with edge cases (nulls, empty) | 3.3.2, 3.3.3 | tests/metrics/test_basic_stats.py | Low | Should | not-started | |
+| 3.3.14 | Test `ColumnMin` and `ColumnMax` with edge cases (nulls, empty) | 3.3.2, 3.3.3 | tests/metrics/test_basic_stats.py | Low | Should | completed | A1 |
 | 3.3.15 | Test `ColumnPercentile` parameter handling (p=0-100) | 3.3.5 | tests/metrics/test_basic_stats.py | Low | Should | not-started | |
 | 3.3.16 | Test `RegexMatch` with various patterns (email, URL, etc.) | 3.3.6 | tests/metrics/test_validity_checks.py | Medium | Should | not-started | |
 | 3.3.17 | Test `RangeCheck` with overlapping ranges | 3.3.7 | tests/metrics/test_validity_checks.py | Low | Should | not-started | |
 | 3.3.18 | Test `EnumCheck` with missing allowed values | 3.3.8 | tests/metrics/test_validity_checks.py | Low | Should | not-started | |
-| 3.4.1 | Create `MetricResult` dataclass with value, details, error, metadata fields | 0.3.2 | src/quivra/metric_result.py, ROADMAP Phase 3.5 | Low | Should | not-started | |
-| 3.4.2 | Implement `MetricResult.from_legacy()` for backward compatibility | 3.4.1 | src/quivra/metric_result.py | Low | Should | not-started | |
-| 3.4.3 | Implement `MetricResult.to_output_row()` for DataFrame serialization | 3.4.1 | src/quivra/metric_result.py | Low | Should | not-started | |
+| 3.4.1 | Create `MetricResult` dataclass with value, details, error, metadata fields | 0.3.2 | src/quivra/metric_result.py, ROADMAP Phase 3.5 | Low | Should | completed | A1 |
+| 3.4.2 | Implement `MetricResult.from_legacy()` for backward compatibility | 3.4.1 | src/quivra/metric_result.py | Low | Should | completed | A1 |
+| 3.4.3 | Implement `MetricResult.to_output_row()` for DataFrame serialization | 3.4.1 | src/quivra/metric_result.py | Low | Should | completed | A1 |
 | 3.4.4 | Update all built-in metrics to return `MetricResult` | 3.3.1-3.3.11, 3.4.1 | src/metrics/*.py | Medium | Should | not-started | |
 | 3.4.5 | Update evaluator to handle both `MetricResult` and legacy returns | 3.4.1 | src/quivra/evaluator.py | Medium | Should | not-started | |
 | 3.4.6 | Test legacy metrics still work (backward compat) | 3.4.5 | tests/integration/test_backward_compat.py | Low | Should | not-started | |
