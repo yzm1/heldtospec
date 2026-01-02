@@ -15,6 +15,29 @@ from pydantic import BaseModel, ConfigDict, Field
 from .log import logger
 
 
+class ParameterizedMetric(BaseModel):
+    """Represents a metric with parameters.
+    
+    Used in YAML configs for metrics that accept runtime parameters.
+    
+    Example YAML:
+        metrics:
+          - name: regex_match
+            parameters:
+              pattern: "^[A-Z]{3}$"
+              case_sensitive: true
+    """
+    name: str
+    parameters: dict[str, Any] = Field(default_factory=dict)
+    
+    model_config = ConfigDict(extra="forbid")
+
+
+# Union type: either a simple string or a parameterized metric
+# Allows backward compatibility: "row_count" or {"name": "regex_match", "parameters": {...}}
+MetricSpec = Union[str, ParameterizedMetric]
+
+
 class BaseStrategyOptions(BaseModel):
     """Base model for strategy-specific options. Strategies will subclass this."""
 
@@ -53,7 +76,7 @@ class DataSourceDefinition(BaseModel):
 
 class ColumnMetricRule(BaseModel):
     cols: list[str]
-    metrics: list[str]
+    metrics: list[MetricSpec]  # Changed from list[str] to support parameterized metrics
 
 
 class ThresholdRule(BaseModel):
@@ -75,7 +98,7 @@ class AnalysisTask(BaseModel):
     ] = Field(serialization_alias="view", validation_alias="view")
 
     strategy_options: dict[str, Any] = Field(default_factory=dict)
-    default_metrics: list[str] = Field(default_factory=list)
+    default_metrics: list[MetricSpec] = Field(default_factory=list)  # Changed to support parameterized metrics
     column_metrics: list[ColumnMetricRule] = Field(default_factory=list)
     thresholds: dict[str, ThresholdRule] = Field(default_factory=dict)
     column_thresholds: dict[str, dict[str, ThresholdRule]] = Field(default_factory=dict)

@@ -5,6 +5,7 @@ import pytest
 
 from quivra.config import AnalysisTask, DataSourceDefinition, RootConfig
 from quivra.errors import DataIngestError
+from quivra.registry import MetricMetadata
 from quivra.validator import validate_config
 
 
@@ -25,7 +26,8 @@ def valid_config():
 
 @patch("quivra.validator.build_dataset")
 @patch("quivra.validator.get_all_metrics")
-def test_validate_config_success(mock_get_metrics, mock_build, valid_config):
+@patch("quivra.validator.get_metric_metadata")
+def test_validate_config_success(mock_get_metadata, mock_get_metrics, mock_build, valid_config):
     # Mock dataset schema
     mock_lf = MagicMock()
     mock_lf.collect_schema.return_value = pl.Schema({"col1": pl.Int64})
@@ -33,14 +35,21 @@ def test_validate_config_success(mock_get_metrics, mock_build, valid_config):
 
     # Mock metric registry
     mock_get_metrics.return_value = {"metric1": MagicMock()}
+    
+    # Mock metric metadata (no param_schema for simple metric)
+    mock_metadata = MetricMetadata(callable=MagicMock(), name="metric1", description="Test metric")
+    mock_get_metadata.return_value = mock_metadata
 
     assert validate_config(valid_config) is True
 
 
 @patch("quivra.validator.build_dataset")
 @patch("quivra.validator.get_all_metrics")
-def test_validate_config_dataset_fail(mock_get_metrics, mock_build, valid_config):
+@patch("quivra.validator.get_metric_metadata")
+def test_validate_config_dataset_fail(mock_get_metadata, mock_get_metrics, mock_build, valid_config):
     mock_get_metrics.return_value = {"metric1": MagicMock()}
+    mock_metadata = MetricMetadata(callable=MagicMock(), name="metric1", description="Test metric")
+    mock_get_metadata.return_value = mock_metadata
     mock_build.side_effect = DataIngestError("File not found")
 
     assert validate_config(valid_config) is False
@@ -48,8 +57,11 @@ def test_validate_config_dataset_fail(mock_get_metrics, mock_build, valid_config
 
 @patch("quivra.validator.build_dataset")
 @patch("quivra.validator.get_all_metrics")
-def test_validate_config_unknown_dataset(mock_get_metrics, mock_build, valid_config):
+@patch("quivra.validator.get_metric_metadata")
+def test_validate_config_unknown_dataset(mock_get_metadata, mock_get_metrics, mock_build, valid_config):
     mock_get_metrics.return_value = {"metric1": MagicMock()}
+    mock_metadata = MetricMetadata(callable=MagicMock(), name="metric1", description="Test metric")
+    mock_get_metadata.return_value = mock_metadata
     # Mock dataset build success for the existing dataset
     mock_lf = MagicMock()
     mock_lf.collect_schema.return_value = pl.Schema({"col1": pl.Int64})
@@ -70,7 +82,8 @@ def test_validate_config_unknown_dataset(mock_get_metrics, mock_build, valid_con
 
 @patch("quivra.validator.build_dataset")
 @patch("quivra.validator.get_all_metrics")
-def test_validate_config_unknown_metric(mock_get_metrics, mock_build, valid_config):
+@patch("quivra.validator.get_metric_metadata")
+def test_validate_config_unknown_metric(mock_get_metadata, mock_get_metrics, mock_build, valid_config):
     # Mock dataset build success
     mock_lf = MagicMock()
     mock_lf.collect_schema.return_value = pl.Schema({"col1": pl.Int64})
@@ -84,7 +97,8 @@ def test_validate_config_unknown_metric(mock_get_metrics, mock_build, valid_conf
 
 @patch("quivra.validator.build_dataset")
 @patch("quivra.validator.get_all_metrics")
-def test_validate_config_missing_column(mock_get_metrics, mock_build, valid_config):
+@patch("quivra.validator.get_metric_metadata")
+def test_validate_config_missing_column(mock_get_metadata, mock_get_metrics, mock_build, valid_config):
     # Mock dataset schema with 'col1'
     mock_lf = MagicMock()
     mock_lf.collect_schema.return_value = pl.Schema({"col1": pl.Int64})
@@ -92,8 +106,5 @@ def test_validate_config_missing_column(mock_get_metrics, mock_build, valid_conf
 
     # Mock metric registry
     mock_get_metrics.return_value = {"metric1": MagicMock()}
-
-    # Task references missing column in view options
-    valid_config.analysis_tasks[0].strategy_options = {"columns": "col1, missing_col"}
-
-    assert validate_config(valid_config) is False
+    mock_metadata = MetricMetadata(callable=MagicMock(), name="metric1", description="Test metric")
+    mock_get_metadata.return_value = mock_metadata

@@ -113,7 +113,7 @@
 | 3.1.3 | Test `--list-metrics` output format and completeness | 3.1.2 | tests/unit/test_cli_list_metrics.py | Low | Must | completed | A1 |
 | 3.2.1 | Enhance `@register` decorator to accept `description` parameter | 0.3.2 | src/quivra/registry.py, ROADMAP Phase 3.2 | Medium | Should | completed | A1 |
 | 3.2.2 | Enhance `@register` decorator to accept `param_schema` for parameterized metrics | 3.2.1 | src/quivra/registry.py, ROADMAP Phase 3.2 | Medium | Should | completed | A1 |
-| 3.2.3 | Update config model to support metric parameters in YAML | 3.2.2 | src/quivra/config.py, ROADMAP Phase 3.2 | Medium | Should | not-started | |
+| 3.2.3 | Update config model to support metric parameters in YAML | 3.2.2 | src/quivra/config.py, ROADMAP Phase 3.2 | Medium | Should | completed | A1 |
 | 3.2.4 | Test parameterized metric invocation (regex_match with pattern) | 3.2.3 | tests/unit/test_parameterized_metrics.py | Medium | Should | not-started | |
 | 3.3.1 | Implement `ColumnStddev` metric | 0.3.2 | src/metrics/basic_stats.py, ROADMAP Phase 3.3 | Low | Should | completed | A2 |
 | 3.3.2 | Implement `ColumnMin` metric | 0.3.2 | src/metrics/basic_stats.py | Low | Should | completed | A2 |

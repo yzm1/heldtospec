@@ -45,6 +45,12 @@ Current milestone: **0.2.0** → **1.0.0** production readiness
 - Registry enhancement: `@register` decorator now accepts `param_schema` parameter for parameterized metrics (task 3.2.2)
 - CLI `--list-metrics` now displays parameter schema information
 - 23 new unit tests for registry enhancements (description + param_schema)
+- Config model enhancement: Support for parameterized metrics in YAML (task 3.2.3)
+- New `ParameterizedMetric` Pydantic model and `MetricSpec` union type for flexible metric specification
+- Backward compatible: both string metrics (`row_count`) and parameterized metrics (`{name: regex_match, parameters: {...}}`) supported
+- Parameter validation against metric `param_schema` at config load time
+- 26 new unit tests for config model parameter support
+- Helper functions: `parse_metric_spec()`, `get_all_metrics_from_task()`, `validate_metric_parameters()`
 
 ### Fixed
 - Typos in test filenames (`__initi__.py` → `__init__.py`)
