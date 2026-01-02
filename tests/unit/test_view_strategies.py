@@ -287,3 +287,65 @@ def test_all_strategies_have_unique_names_and_are_testable():
     for name in names:
         instance = get_view_strategy_instance(name)
         assert isinstance(instance, tuple(ALL_VIEW_STRATEGIES.values()))
+
+
+# --- Additional coverage tests for edge cases ---
+
+
+def test_column_range_with_empty_dataframe():
+    """Test _get_column_range_slice with empty DataFrame (line 210-213)."""
+    empty_df = pl.LazyFrame()
+    strategy = SliceColumnIterativeStrategy()
+
+    # Should handle empty DataFrame gracefully
+    result = strategy._get_column_range_slice(empty_df, "col1,col2", "test_task")
+    assert result.collect_schema().names() == []
+
+
+def test_column_range_invalid_format_error():
+    """Test _get_column_range_slice with invalid format (line 203-208)."""
+    df = pl.LazyFrame({"A": [1, 2], "B": [3, 4]})
+    strategy = SliceColumnIterativeStrategy()
+
+    # Test missing comma
+    with pytest.raises(ConfigError, match="Invalid column_range"):
+        strategy._get_column_range_slice(df, "no_comma_here", "test_task")
+
+    # Test empty column names
+    with pytest.raises(ConfigError, match="Invalid column_range"):
+        strategy._get_column_range_slice(df, ",", "test_task")
+
+
+def test_column_range_start_column_not_found():
+    """Test _get_column_range_slice when start column doesn't exist (line 215-218)."""
+    df = pl.LazyFrame({"A": [1], "B": [2], "C": [3]})
+    strategy = SliceColumnIterativeStrategy()
+
+    with pytest.raises(ConfigError, match="Start col 'nonexistent' not in"):
+        strategy._get_column_range_slice(df, "nonexistent,B", "test_task")
+
+
+def test_column_range_end_column_not_found():
+    """Test _get_column_range_slice when end column doesn't exist (line 219-222)."""
+    df = pl.LazyFrame({"A": [1], "B": [2], "C": [3]})
+    strategy = SliceColumnIterativeStrategy()
+
+    with pytest.raises(ConfigError, match="End col 'nonexistent' not in"):
+        strategy._get_column_range_slice(df, "A,nonexistent", "test_task")
+
+
+def test_column_range_start_after_end(caplog):
+    """Test _get_column_range_slice when start is after end (line 224-227)."""
+    df = pl.LazyFrame({"A": [1], "B": [2], "C": [3]})
+    strategy = SliceColumnIterativeStrategy()
+
+    import logging
+
+    with caplog.at_level(logging.WARNING):
+        result = strategy._get_column_range_slice(df, "C,A", "test_task")
+
+    # Should return empty DataFrame
+    assert result.collect_schema().names() == []
+
+    # Should log warning
+    assert any("Start 'C' after end 'A'" in record.message for record in caplog.records)

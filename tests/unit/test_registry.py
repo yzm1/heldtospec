@@ -522,3 +522,76 @@ def test_param_schema_all_supported_types():
             "dict_param",
         ]
     )
+
+
+# --- Additional coverage tests for edge cases ---
+
+
+def test_register_class_instantiation_failure():
+    """Test that class instantiation failure raises ConfigError (line 186-188)."""
+
+    class FailingMetric:
+        name = "failing_init"
+
+        def __init__(self):
+            raise ValueError("Init failed")
+
+        def __call__(self, _df):
+            return 0
+
+    with pytest.raises(ConfigError, match="Failed to instantiate metric class"):
+        registry.register(FailingMetric)
+
+
+def test_register_function_with_name_attribute_set_later():
+    """Test registration when .name is set after function definition (line 197)."""
+
+    def my_func(_df):
+        return 42
+
+    # Simulate setting name after definition
+    my_func.name = "custom_function_name"
+
+    registry.register(my_func)
+
+    assert "custom_function_name" in registry.get_all_metrics()
+    result = registry.metric("custom_function_name")(pl.DataFrame())
+    assert result == 42
+
+
+def test_register_same_metric_twice_warns(caplog):
+    """Test that re-registering same metric name logs warning (line 223)."""
+
+    @registry.register
+    def duplicate_name(_df):
+        return 1
+
+    target_logger = logging.getLogger("quivra")
+
+    # Register another metric with same name
+    with caplog.at_level(logging.WARNING, logger=target_logger.name):
+
+        @registry.register
+        def duplicate_name(_df):  # noqa: F811
+            return 2
+
+        # Check warning was logged
+        warning_logs = [
+            record.getMessage()
+            for record in caplog.records
+            if record.name == target_logger.name and record.levelno == logging.WARNING
+        ]
+        assert any(
+            "Re-registering metric 'duplicate_name'" in msg for msg in warning_logs
+        )
+
+    # Verify new metric replaced old one
+    assert registry.metric("duplicate_name")(pl.DataFrame()) == 2
+
+
+def test_get_metric_metadata_not_found():
+    """Test get_metric_metadata raises ConfigError for unknown metric (lines 301-303)."""
+    with pytest.raises(
+        ConfigError, match="Metric 'nonexistent' not found. Available metrics:"
+    ):
+        registry.get_metric_metadata("nonexistent")
