@@ -1,11 +1,12 @@
 # src/quivra/ingest.py
 
+import functools
 import json
 import os
 import pathlib
 from difflib import get_close_matches
 from functools import lru_cache
-from typing import Any, cast
+from typing import Any, Dict, List, Optional, Set, cast
 
 import polars as pl
 
@@ -154,6 +155,67 @@ def _read_json_base(path_str: str) -> pl.DataFrame:
         raise DataIngestError(f"Failed to decode JSON from {p}: {e}") from e
     except Exception as e:
         raise DataIngestError(f"Error processing JSON file {p}: {e}") from e
+
+
+@lru_cache(maxsize=CACHE_SIZE)
+def _read_json_remote(path_str: str) -> pl.DataFrame:
+    """Reads and parses JSON from a remote path (http://, https://, s3://, etc.) eagerly.
+
+    Uses fsspec to fetch remote files. Results are cached with LRU eviction.
+    Cache size is configurable via QUIVRA_FILE_CACHE_SIZE environment variable.
+    """
+    logger.debug(f"Reading remote JSON: {path_str}")
+    try:
+        import fsspec
+    except ImportError as e:
+        raise DataIngestError(
+            "fsspec is required for remote file access. Install with: pip install fsspec"
+        ) from e
+
+    try:
+        with fsspec.open(path_str, "r", encoding="utf-8") as f:
+            raw_text = f.read()
+        data = json.loads(raw_text)
+
+        # Same logic as _read_json_base for consistency
+        if isinstance(data, list) and data and not isinstance(data[0], (dict, list)):
+            logger.debug(
+                f"Remote JSON at {path_str} is a list of primitives. Loading into 'value' column."
+            )
+            return pl.DataFrame({"value": data})
+        if isinstance(data, dict):
+            data = [data]  # Wrap single object in list
+        if not data:
+            logger.warning(
+                f"Remote JSON file {path_str} loaded as empty list. Returning empty DataFrame."
+            )
+            return pl.DataFrame()
+        return pl.DataFrame(data)
+    except json.JSONDecodeError as e:
+        raise DataIngestError(
+            f"Failed to decode JSON from remote source {path_str}: {e}"
+        ) from e
+    except FileNotFoundError as e:
+        raise RemoteSourceError(
+            f"Remote JSON file not found: {path_str}. "
+            "Check the URL and ensure the file exists. "
+            "For S3, verify bucket permissions and credentials (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY)."
+        ) from e
+    except Exception as e:
+        error_msg = f"Error loading remote JSON from {path_str}: {e}"
+        # Provide hints based on error type
+        if "timeout" in str(e).lower() or "timed out" in str(e).lower():
+            error_msg += "\n\nNetwork timeout occurred. Check your connection or try again later."
+        elif "401" in str(e) or "403" in str(e) or "unauthorized" in str(e).lower():
+            error_msg += (
+                "\n\nAuthentication error. For S3, set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY. "
+                "For HTTP, ensure proper authentication headers or credentials."
+            )
+        elif "connection" in str(e).lower():
+            error_msg += (
+                "\n\nConnection failed. Check the URL and your network connection."
+            )
+        raise RemoteSourceError(error_msg) from e
 
 
 @lru_cache(maxsize=CACHE_SIZE)
@@ -314,15 +376,12 @@ def load_file(fs: FileSource) -> pl.LazyFrame:
     try:
         # --- Initial Load ---
         if file_suffix == ".json":
-            # JSON loading currently requires eager read, which might not work well for remote
-            # unless we use fsspec or similar. For now, assume local for JSON or implement remote fetch.
+            # JSON loading requires eager read for both local and remote
             if is_remote:
-                raise ConfigError(
-                    f"Remote JSON loading is not supported for: {fs.path}. "
-                    "Use a local JSON file or convert to CSV/Parquet for remote sources."
-                )
+                df_eager = _read_json_remote(fs.path)
+            else:
+                df_eager = _read_json_base(str(file_path))
 
-            df_eager = _read_json_base(str(file_path))
             if fs.data_path:
                 df_eager = _apply_data_path(df_eager, fs.data_path)
             lf = df_eager.lazy()

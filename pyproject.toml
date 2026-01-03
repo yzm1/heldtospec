@@ -38,6 +38,7 @@ dependencies = [
     "requests>=2.32.3",
     "scipy>=1.15.2", # Keep if any basic stats metrics rely on it
     "rich>=13.0",
+    "fsspec>=2023.1.0",  # Required for remote file loading (S3, HTTP, etc.)
 ]
 
 [project.optional-dependencies]
