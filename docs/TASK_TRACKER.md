@@ -57,7 +57,7 @@
 | 1.2.1 | Add `_is_remote_path()` function to detect s3://, http://, etc. | 0.3.2 | ROADMAP Phase 1.2 | Low | Must | completed | A2 |
 | 1.2.2 | Add `_get_extension()` function to handle URL query params | 1.2.1 | ROADMAP Phase 1.2 | Low | Must | completed | A2 |
 | 1.2.3 | Update `load_file()` to route remote URLs to Polars s3://, http:// handlers | 1.2.1, 1.2.2 | ROADMAP Phase 1.2, src/quivra/ingest.py | Medium | Must | completed | A2 |
-| 1.2.4 | Add error handling for network/auth failures with clear messages | 1.2.3 | ROADMAP Phase 1.2 | Medium | Should | done | A1 |
+| 1.2.4 | Add error handling for network/auth failures with clear messages | 1.2.3 | ROADMAP Phase 1.2 | Medium | Should | completed | A1 |
 | 1.2.5 | Document S3/HTTP setup (AWS credentials, env vars) in README | 1.2.3 | docs/README.md, ROADMAP Phase 1.2 | Low | Should | completed | A2 |
 | 1.2.6 | Integration test: Load S3 CSV with mocked s3fs | 1.2.3 | tests/integration/test_remote_sources.py | Medium | Should | not-started | |
 | 1.3.1 | Create optional dependency extra `quivra[db]` in pyproject.toml | 0.3.2 | ROADMAP Phase 1.3, pyproject.toml | Low | Could | completed | A2 |
@@ -65,8 +65,8 @@
 | 1.3.3 | Document PostgreSQL support (connection strings, credentials) | 1.3.2 | docs/README.md, ROADMAP Phase 1.3 | Low | Could | completed | A2 |
 | 1.3.4 | Placeholder: Database connection handler (implement Phase 1.1) | 1.3.2 | ROADMAP Phase 1.3 | High | Could | completed | A2 |
 | 1.4.1 | Create custom exception hierarchy: `DataIngestError`, `RemoteSourceError` | 0.3.2 | src/quivra/errors.py | Low | Should | completed | A1 |
-| 1.4.2 | Implement detailed error messages for file not found (suggest similar files) | 1.4.1 | src/quivra/ingest.py | Low | Should | done | A1 |
-| 1.4.3 | Implement network error handling with retry guidance | 1.4.1 | src/quivra/ingest.py | Medium | Should | done | A1 |
+| 1.4.2 | Implement detailed error messages for file not found (suggest similar files) | 1.4.1 | src/quivra/ingest.py | Low | Should | completed | A1 |
+| 1.4.3 | Implement network error handling with retry guidance | 1.4.1 | src/quivra/ingest.py | Medium | Should | completed | A1 |
 | 1.4.4 | Create schema caching to avoid re-inferring on every run | 0.3.2 | src/quivra/ingest.py | Medium | Could | not-started | |
 | 1.4.5 | Implement column name validation (detect duplicates, special chars) | 0.3.2 | src/quivra/ingest.py | Low | Should | completed | A1 |
 | 1.5.1 | Create `src/quivra/ingest/loaders.py` with loader registry pattern | 1.1.1, 1.2.3 | src/quivra/ingest/loaders.py | Medium | Should | completed | A2 |
@@ -95,9 +95,9 @@
 | 2.4.2 | Implement JSON output formatter | 2.4.1 | src/quivra/cli/output.py | Medium | Should | completed | A1 |
 | 2.4.3 | Implement CSV output formatter | 2.4.1 | src/quivra/cli/output.py | Medium | Should | completed | A1 |
 | 2.4.4 | Keep markdown as default output format | 2.4.1 | src/quivra/cli/output.py | Low | Should | completed | A1 |
-| 2.5.1 | Define semantic exit codes: 0 (success), 1 (error), 2 (config), 3 (threshold) | 0.3.2 | ROADMAP Phase 2.5 | Low | Must | done | A1 |
-| 2.5.2 | Update `evaluator.py` to return exit code based on threshold violations | 2.5.1 | src/quivra/evaluator.py, ROADMAP Phase 2.5 | Medium | Must | done | A1 |
-| 2.5.3 | Update CLI to propagate exit codes from evaluator | 2.5.2 | src/quivra/cli.py | Low | Must | done | A1 |
+| 2.5.1 | Define semantic exit codes: 0 (success), 1 (error), 2 (config), 3 (threshold) | 0.3.2 | ROADMAP Phase 2.5 | Low | Must | completed | A1 |
+| 2.5.2 | Update `evaluator.py` to return exit code based on threshold violations | 2.5.1 | src/quivra/evaluator.py, ROADMAP Phase 2.5 | Medium | Must | completed | A1 |
+| 2.5.3 | Update CLI to propagate exit codes from evaluator | 2.5.2 | src/quivra/cli.py | Low | Must | completed | A1 |
 | 2.5.4 | Test exit code 0 on success | 2.5.3 | tests/unit/test_cli_exit_codes.py | Low | Must | completed | A1 |
 | 2.5.5 | Test exit code 3 on threshold violation | 2.6.1 | tests/unit/test_cli_exit_codes.py | Low | Must | completed | A1 |
 | 2.6.1 | Add `thresholds` key to AnalysisTask config model | 2.5.1 | src/quivra/config.py, ROADMAP Phase 2.6 | Low | Should | completed | A1 |
