@@ -196,3 +196,11 @@ test-data/
 # Benchmark data
 benchmarks/data/
 benchmarks/benchmarks/
+
+# Benchmarks
+benchmarks/data/
+benchmarks/results/
+benchmarks/*.json
+benchmarks/*.csv
+benchmarks/*.txt
+benchmark_results.json

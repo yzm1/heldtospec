@@ -3,7 +3,7 @@
 **Status**: In Progress (v0.2.0 Development)
 **Last Updated**: 2026-01-03
 
-**Progress**: 251/333 tasks complete (75.4%)
+**Progress**: 251/455 tasks complete (55.2%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -541,6 +541,200 @@
 
 ---
 
+## Phase 10: API Simplification & Major Refactoring (v1.1+)
+
+### 10.1 Rename View Strategies to `scope:`
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 10.1.1 | Design new `scope:` vocabulary mapping (each_column, per_group, table, column_range, correlation) | None | docs/ADR/ | Low | Should | not-started | |
+| 10.1.2 | Update config model to accept `scope:` as alias for `view:` | 10.1.1 | src/quivra/config/models.py | Medium | Should | not-started | |
+| 10.1.3 | Update config model to accept `group_by:` and `order_by:` as top-level options | 10.1.2 | src/quivra/config/models.py | Medium | Should | not-started | |
+| 10.1.4 | Add deprecation warnings for old `view:` terminology | 10.1.2 | src/quivra/config/loader.py | Low | Should | not-started | |
+| 10.1.5 | Update all example configs to use new `scope:` vocabulary | 10.1.2 | examples/*.yaml | Low | Should | not-started | |
+| 10.1.6 | Update documentation with new `scope:` terminology | 10.1.5 | docs/CONFIG_REFERENCE.md, docs/GETTING_STARTED.md | Low | Should | not-started | |
+
+### 10.2 Add `expr:` Check for Inline Polars Expressions
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 10.2.1 | Implement `expr_check` metric using `pl.sql_expr()` | None | src/metrics/validity_checks.py | Medium | Should | not-started | |
+| 10.2.2 | Support boolean expressions (all rows must match) | 10.2.1 | src/metrics/validity_checks.py | Medium | Should | not-started | |
+| 10.2.3 | Support scalar expressions (return computed value) | 10.2.1 | src/metrics/validity_checks.py | Medium | Should | not-started | |
+| 10.2.4 | Add `expr:` shorthand syntax in YAML config | 10.2.1 | src/quivra/config/models.py | Medium | Should | not-started | |
+| 10.2.5 | Add security documentation for `expr:` (same model as `row_query`) | 10.2.1 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
+| 10.2.6 | Write tests for expr_check with various expression types | 10.2.1 | tests/unit/test_expr_check.py | Medium | Should | not-started | |
+| 10.2.7 | Add examples showing common expr patterns | 10.2.1 | examples/ex_expr_checks.yaml | Low | Should | not-started | |
+
+### 10.3 Split LLM/ML/Stats into Optional Packages
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 10.3.1 | Create `quivra-ml` package structure with linreg_r2, pearson_r, sklearn checks | None | packages/quivra-ml/ | Medium | Should | not-started | |
+| 10.3.2 | Move `src/metrics/ml/` to `quivra-ml` package | 10.3.1 | src/metrics/ml/ → packages/quivra-ml/ | Low | Should | not-started | |
+| 10.3.3 | Move `src/metrics/pearson_r.py`, `linreg_r2.py` to `quivra-ml` | 10.3.1 | src/metrics/ | Low | Should | not-started | |
+| 10.3.4 | Create `quivra-llm` package structure | None | packages/quivra-llm/ | Medium | Should | not-started | |
+| 10.3.5 | Move `src/metrics/llm/` to `quivra-llm` package | 10.3.4 | src/metrics/llm/ → packages/quivra-llm/ | Low | Should | not-started | |
+| 10.3.6 | Update pyproject.toml to define optional dependencies for ML/LLM | 10.3.2, 10.3.5 | pyproject.toml | Low | Should | not-started | |
+| 10.3.7 | Ensure core quivra works without ML/LLM packages installed | 10.3.6 | tests/unit/test_optional_deps.py | Medium | Should | not-started | |
+| 10.3.8 | Document installation of optional packages | 10.3.6 | docs/GETTING_STARTED.md | Low | Should | not-started | |
+
+### 10.4 Unify Config Vocabulary
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 10.4.1 | Design canonical config format (ADR document) | None | docs/ADR/config-vocabulary.md | Medium | Should | not-started | |
+| 10.4.2 | Rename `data_sources` → `sources` (keep alias for backward compat) | 10.4.1 | src/quivra/config/models.py | Low | Should | not-started | |
+| 10.4.3 | Rename `analysis_tasks` → `validate` (keep alias for backward compat) | 10.4.1 | src/quivra/config/models.py | Low | Should | not-started | |
+| 10.4.4 | Rename `default_metrics` → `checks` or `measure` (keep alias) | 10.4.1 | src/quivra/config/models.py | Low | Should | not-started | |
+| 10.4.5 | Add `columns:` shorthand for per-column checks | 10.4.1 | src/quivra/config/models.py | Medium | Should | not-started | |
+| 10.4.6 | Add `table:` section for aggregate/full-dataset checks | 10.4.1 | src/quivra/config/models.py | Medium | Should | not-started | |
+| 10.4.7 | Add `document:` section for non-tabular JSON/document validation | 10.4.1 | src/quivra/config/models.py | Medium | Could | not-started | |
+| 10.4.8 | Update migrate-config CLI to handle vocabulary changes | 10.4.2, 10.4.3, 10.4.4 | src/quivra/cli/migrate.py | Medium | Should | not-started | |
+| 10.4.9 | Update all example configs to new vocabulary | 10.4.2-10.4.6 | examples/*.yaml | Low | Should | not-started | |
+
+### 10.5 dbt Integration
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 10.5.1 | **Phase 1:** Implement `quivra export-dbt` CLI command | None | src/quivra/cli/dbt.py | Medium | Could | not-started | |
+| 10.5.2 | Export quivra checks to dbt schema.yml format | 10.5.1 | src/quivra/cli/dbt.py | Medium | Could | not-started | |
+| 10.5.3 | Map quivra metrics to dbt-utils equivalents where possible | 10.5.1 | src/quivra/cli/dbt.py | Medium | Could | not-started | |
+| 10.5.4 | Write tests for dbt export | 10.5.1 | tests/unit/test_dbt_export.py | Medium | Could | not-started | |
+| 10.5.5 | **Phase 2:** Add `dbt_model:` source type to read from dbt manifest | 10.5.1 | src/quivra/config/models.py | Medium | Could | not-started | |
+| 10.5.6 | Implement dbt manifest.json parser | 10.5.5 | src/quivra/ingest/dbt.py | Medium | Could | not-started | |
+| 10.5.7 | Resolve table paths from dbt run artifacts | 10.5.6 | src/quivra/ingest/dbt.py | Medium | Could | not-started | |
+| 10.5.8 | **Phase 3:** Add `quivra run --dbt-project` mode | 10.5.5 | src/quivra/cli/main.py | High | Could | not-started | |
+| 10.5.9 | Auto-discover and validate all dbt models in project | 10.5.8 | src/quivra/cli/dbt.py | High | Could | not-started | |
+| 10.5.10 | Document dbt integration workflow | 10.5.1, 10.5.5, 10.5.8 | docs/DBT_INTEGRATION.md | Low | Could | not-started | |
+
+### 10.6 Repository Cleanup
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 10.6.1 | Remove `debug_schema_cache.py` from repo root | None | /debug_schema_cache.py | Low | Must | not-started | |
+| 10.6.2 | Remove `repro_loader.py` from repo root | None | /repro_loader.py | Low | Must | not-started | |
+| 10.6.3 | Move `docs/PLAN_*.md` files to `docs/archive/plans/` | None | docs/PLAN_*.md | Low | Should | not-started | |
+| 10.6.4 | Create ADR template and document key architectural decisions | None | docs/ADR/template.md | Medium | Should | not-started | |
+| 10.6.5 | Fix typo: rename `examples/biews_condig.yaml` → `examples/views_config.yaml` | None | examples/ | Low | Should | not-started | |
+| 10.6.6 | Review and consolidate duplicate example configs | None | examples/ | Low | Could | not-started | |
+| 10.6.7 | Delete `src/quivra/view_strategies.py` deprecated shim module | None | Deprecated re-export wrapper | Low | Must | not-started | |
+| 10.6.8 | Delete `src/quivra/views/legacy.py` deprecated compat module | None | Duplicate of view_strategies.py | Low | Must | not-started | |
+| 10.6.9 | Remove `DEPRECATED_STRATEGIES` dict and deprecation warnings from `views/strategies.py` | 10.1 | Lines 608-627 | Low | Must | not-started | |
+| 10.6.10 | Remove `param_schema` deprecated alias from `@register` decorator in `registry.py` | None | Line 241 | Low | Must | not-started | |
+| 10.6.11 | Delete or repurpose `cli/migrate.py` (uses DEPRECATED_STRATEGIES) | 10.6.9 | May keep for future migrations | Low | Should | not-started | |
+| 10.6.12 | Remove `STRATEGY_ALIASES` if vocabulary is unified (or keep if useful shortcuts) | 10.1, 10.4 | Evaluate if aliases still needed | Low | Should | not-started | |
+| 10.6.13 | Audit and update all internal projects using old quivra API | 10.6.7-10.6.12 | User's other repos | Medium | Must | not-started | |
+
+---
+
+## Phase 11: Extensibility & Integration
+
+### 11.1 Extensible Output Targets
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 11.1.1 | **Design:** Create PLAN_output_plugins.md - plugin architecture for result outputs | None | Follow @register pattern | Medium | Should | not-started | |
+| 11.1.2 | Define `OutputTarget` base class/protocol with `write(results, config)` interface | 11.1.1 | src/quivra/output/base.py | Medium | Should | not-started | |
+| 11.1.3 | Create `@register_output` decorator for output plugins | 11.1.2 | src/quivra/output/registry.py | Medium | Should | not-started | |
+| 11.1.4 | Refactor existing outputs (json, csv, parquet, stdout) as built-in plugins | 11.1.3 | src/quivra/output/ | Medium | Should | not-started | |
+| 11.1.5 | Add output plugin discovery from entry points | 11.1.3 | pyproject.toml entry_points | Medium | Could | not-started | |
+| 11.1.6 | Document how to create custom output plugins | 11.1.4 | docs/CUSTOM_OUTPUTS.md | Low | Should | not-started | |
+| 11.1.7 | **Example plugin:** Webhook output (POST results to URL) | 11.1.4 | examples/custom_outputs/ | Low | Could | not-started | |
+| 11.1.8 | **Example plugin:** Slack notification output | 11.1.7 | examples/custom_outputs/ | Low | Could | not-started | |
+
+### 11.2 Workflow Orchestrator Packages
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 11.2.1 | Ensure clean Python API entry point: `quivra.validate(config_path) -> Results` | None | src/quivra/api.py | Low | Must | not-started | |
+| 11.2.2 | **quivra-airflow:** Create separate package with `QuivraValidateOperator` | 11.2.1 | packages/quivra-airflow/ | Medium | Could | not-started | |
+| 11.2.3 | **quivra-dagster:** Create separate package with `quivra_resource` and `@quivra_asset` | 11.2.1 | packages/quivra-dagster/ | Medium | Could | not-started | |
+| 11.2.4 | **quivra-prefect:** Create separate package with `@task` wrapper | 11.2.1 | packages/quivra-prefect/ | Medium | Could | not-started | |
+| 11.2.5 | Document orchestrator integration patterns | 11.2.1 | docs/ORCHESTRATORS.md | Low | Should | not-started | |
+
+### 11.3 Real-World Examples
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 11.3.1 | **E-commerce:** Order data validation (nulls, price ranges, status enums) | None | examples/real-world/ecommerce/ | Low | Should | not-started | |
+| 11.3.2 | **Healthcare:** Patient records with PII detection, date consistency | None | examples/real-world/healthcare/ | Medium | Should | not-started | |
+| 11.3.3 | **Finance:** Transaction data with balance checks, currency validation | None | examples/real-world/finance/ | Medium | Should | not-started | |
+| 11.3.4 | **IoT/Sensors:** Time-series with gap detection, range validation | None | examples/real-world/iot/ | Medium | Should | not-started | |
+| 11.3.5 | **ML Pipeline:** Feature store validation, train/test distribution drift | None | examples/real-world/ml-pipeline/ | Medium | Should | not-started | |
+| 11.3.6 | **Data Lake:** Multi-table join quality, referential integrity | None | examples/real-world/data-lake/ | Medium | Should | not-started | |
+| 11.3.7 | Add README to each real-world example explaining the scenario | 11.3.1-11.3.6 | examples/real-world/*/README.md | Low | Should | not-started | |
+
+### 11.4 Billion-Row Benchmark
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 11.4.1 | Research 1BRC challenge format and data characteristics | None | github.com/gunnarmorling/1brc | Low | Should | not-started | |
+| 11.4.2 | Generate 1B row test dataset (weather station format or custom) | 11.4.1 | benchmarks/generate_1b_data.py | Medium | Should | not-started | |
+| 11.4.3 | Run core metrics suite on 1B rows, document memory and time | 11.4.2 | benchmarks/bench_1b.py | Medium | Should | not-started | |
+| 11.4.4 | Profile and optimize any bottlenecks found at 1B scale | 11.4.3 | May need streaming/chunked processing | High | Could | not-started | |
+| 11.4.5 | Document 1B benchmark results in RESULTS_1B.md | 11.4.3 | benchmarks/RESULTS_1B.md | Low | Should | not-started | |
+| 11.4.6 | Compare against other validation tools at 1B scale if possible | 11.4.5 | Great Expectations, Pandera | Medium | Could | not-started | |
+
+---
+
+## Phase 12: Package Splits (Planning Required)
+
+### 12.1 ML Metrics Package Planning
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 12.1.1 | **Create PLAN_ml_metrics_package.md** - scope, metrics list, dependencies | None | docs/plans/ | Medium | Should | not-started | |
+| 12.1.2 | Define which metrics belong in quivra-ml vs core | 12.1.1 | drift, distribution, feature stats | Low | Should | not-started | |
+| 12.1.3 | Identify optional dependencies (scikit-learn, scipy, etc.) | 12.1.1 | Keep core dependency-light | Low | Should | not-started | |
+| 12.1.4 | Design plugin registration for ML metrics | 12.1.1, 10.3 | Entry points | Medium | Should | not-started | |
+| 12.1.5 | Create quivra-ml package skeleton | 12.1.1-12.1.4 | packages/quivra-ml/ | Medium | Should | not-started | |
+| 12.1.6 | Migrate relevant metrics to quivra-ml | 12.1.5 | src/metrics/ml/ | Medium | Should | not-started | |
+| 12.1.7 | Add tests and docs for quivra-ml | 12.1.6 | packages/quivra-ml/tests/ | Medium | Should | not-started | |
+
+### 12.2 LLM Metrics Package Planning
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 12.2.1 | **Create PLAN_llm_metrics_package.md** - scope, metrics list, LLM providers | None | docs/plans/ | Medium | Should | not-started | |
+| 12.2.2 | Define LLM-specific metrics (semantic similarity, embedding drift, hallucination detection) | 12.2.1 | Research existing approaches | Medium | Should | not-started | |
+| 12.2.3 | Design provider abstraction (OpenAI, Anthropic, local models) | 12.2.1 | Avoid vendor lock-in | Medium | Should | not-started | |
+| 12.2.4 | Identify dependencies (openai, anthropic, sentence-transformers, etc.) | 12.2.1 | Optional heavy deps | Low | Should | not-started | |
+| 12.2.5 | Create quivra-llm package skeleton | 12.2.1-12.2.4 | packages/quivra-llm/ | Medium | Could | not-started | |
+| 12.2.6 | Implement core LLM metrics | 12.2.5 | packages/quivra-llm/src/ | High | Could | not-started | |
+| 12.2.7 | Add tests (with mocked LLM responses) and docs | 12.2.6 | packages/quivra-llm/tests/ | Medium | Could | not-started | |
+
+### 12.3 Stats Metrics Package Planning
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 12.3.1 | **Create PLAN_stats_metrics_package.md** - scope, statistical tests, dependencies | None | docs/plans/ | Medium | Should | not-started | |
+| 12.3.2 | Define advanced stats metrics (hypothesis tests, outlier detection, distribution fitting) | 12.3.1 | Beyond basic descriptive stats | Medium | Should | not-started | |
+| 12.3.3 | Identify dependencies (scipy, statsmodels, etc.) | 12.3.1 | Heavy scientific deps | Low | Should | not-started | |
+| 12.3.4 | Create quivra-stats package skeleton | 12.3.1-12.3.3 | packages/quivra-stats/ | Medium | Should | not-started | |
+| 12.3.5 | Migrate advanced statistical metrics from core | 12.3.4 | Keep basic stats in core | Medium | Should | not-started | |
+| 12.3.6 | Add tests and docs for quivra-stats | 12.3.5 | packages/quivra-stats/tests/ | Medium | Should | not-started | |
+
+### 12.4 Schema Inference
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 12.4.1 | **Create PLAN_schema_inference.md** - auto-generate validation rules from sample data | None | docs/plans/ | Medium | Must | not-started | |
+| 12.4.2 | Define inference strategies: strict (exact), relaxed (nullable), statistical (ranges) | 12.4.1 | Config options | Medium | Should | not-started | |
+| 12.4.3 | Implement column type inference from Polars dtypes | 12.4.1 | src/quivra/infer/types.py | Medium | Should | not-started | |
+| 12.4.4 | Implement null percentage inference → completeness thresholds | 12.4.3 | src/quivra/infer/completeness.py | Low | Should | not-started | |
+| 12.4.5 | Implement numeric range inference (min/max with padding) | 12.4.3 | src/quivra/infer/ranges.py | Low | Should | not-started | |
+| 12.4.6 | Implement string pattern inference (regex from samples) | 12.4.3 | src/quivra/infer/patterns.py | High | Could | not-started | |
+| 12.4.7 | Implement enum/categorical inference from unique values | 12.4.3 | src/quivra/infer/enums.py | Medium | Should | not-started | |
+| 12.4.8 | Implement uniqueness inference (detect natural keys) | 12.4.3 | src/quivra/infer/uniqueness.py | Medium | Should | not-started | |
+| 12.4.9 | Create `quivra infer <source>` CLI command | 12.4.3-12.4.8 | Outputs YAML config | Medium | Should | not-started | |
+| 12.4.10 | Add `--strictness` flag (strict/relaxed/statistical) | 12.4.9 | CLI option | Low | Should | not-started | |
+| 12.4.11 | Add `--output` flag to write inferred config to file | 12.4.9 | CLI option | Low | Should | not-started | |
+| 12.4.12 | Document schema inference workflow | 12.4.9 | docs/SCHEMA_INFERENCE.md | Low | Should | not-started | |
+| 12.4.13 | Add example: infer → review → customize workflow | 12.4.12 | examples/infer/ | Low | Should | not-started | |
+
+---
+
 ---
 
 ## Summary Statistics (Final - Full Coverage)
@@ -559,25 +753,28 @@
 | **7: Performance** | 18 | 0 | 8 | 10 | 0 |
 | **8: Release** | 35 | 14 | 21 | 0 | 0 |
 | **9: Code Audit** | 30 | 6 | 17 | 7 | 0 |
+| **10: API Simplification** | 55 | 8 | 35 | 12 | 0 |
+| **11: Extensibility** | 27 | 1 | 17 | 9 | 0 |
+| **12: Package Splits** | 40 | 1 | 36 | 3 | 0 |
 | **X: Cross-Cutting** | 34 | 3 | 22 | 9 | 0 |
-| **TOTAL** | **333** | **61** | **230** | **41** | **0** |
+| **TOTAL** | **455** | **71** | **318** | **65** | **0** |
 
 ### By Complexity
 
 | Complexity | Count | Estimated Effort |
 |-----------|-------|------------------|
-| **Low** | 173 | ~173-692 hours (~4-17 weeks @ 40 hrs/wk) |
-| **Medium** | 129 | ~516-1032 hours |
-| **High** | 22 | ~176+ hours |
-| **TOTAL** | **324** | ~865-1900 hours (~22-48 weeks @ 40 hrs/wk) |
+| **Low** | 193 | ~193-772 hours (~5-19 weeks @ 40 hrs/wk) |
+| **Medium** | 163 | ~652-1304 hours |
+| **High** | 24 | ~192+ hours |
+| **TOTAL** | **380** | ~1037-2268 hours (~26-57 weeks @ 40 hrs/wk) |
 
 ### By Priority
 
 | Priority | Count | Estimated Effort |
 |----------|-------|------------------|
-| **Must** | 61 | ~18% of roadmap |
-| **Should** | 230 | ~69% of roadmap |
-| **Could** | 41 | ~12% of roadmap |
+| **Must** | 63 | ~17% of roadmap |
+| **Should** | 265 | ~69% of roadmap |
+| **Could** | 53 | ~14% of roadmap |
 | **Won't** | 0 | N/A |
 
 ### Effort Estimation (Revised for Full Coverage)
