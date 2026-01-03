@@ -31,7 +31,7 @@ def bench_load(file_path: Path, iterations: int = 5) -> float:
     for _ in range(iterations):
         start = time.perf_counter()
         # Measure full load time (lazy scan + collect)
-        lf = load_file(fs)
+        lf = load_source(fs)
         lf.collect()
         end = time.perf_counter()
         times.append(end - start)

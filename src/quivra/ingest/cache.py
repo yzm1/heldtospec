@@ -1,9 +1,12 @@
 import os
 import sys
 from functools import lru_cache
+from typing import Any, cast
 
 from ..log import logger
 from ..schema_cache import SCHEMA_CACHE, SchemaCache
+
+__all__ = ["SCHEMA_CACHE", "SchemaCache", "clear_file_cache", "CACHE_SIZE"]
 
 # Cache configuration: Use environment variable or default to 32 entries
 # Set to 0 to disable caching entirely
@@ -24,8 +27,8 @@ def clear_file_cache() -> None:
     from .json import _read_json_base, _read_json_remote
     from .loaders import read_csv, read_parquet
 
-    read_csv.cache_clear()
-    read_parquet.cache_clear()
-    _read_json_base.cache_clear()
-    _read_json_remote.cache_clear()
+    cast(Any, read_csv).cache_clear()
+    cast(Any, read_parquet).cache_clear()
+    cast(Any, _read_json_base).cache_clear()
+    cast(Any, _read_json_remote).cache_clear()
     logger.debug("File caches cleared.")

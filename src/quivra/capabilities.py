@@ -32,5 +32,5 @@ class ViewCapability(Enum):
     # METRIC_OPERATES_ON_MULTI_COLUMN_SLICE = auto() # Metric itself expects a multi-column frame (e.g. RowCount on a slice)
     # METRIC_OPERATES_ON_XY_PAIR = auto() # Metric expects X, y data (e.g. PearsonR)
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.name

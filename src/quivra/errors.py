@@ -9,6 +9,7 @@ class ExitCode:
     DATA_ERROR = 2  # Data loading failed
     THRESHOLD_VIOLATION = 3  # Quality thresholds exceeded
     METRIC_ERROR = 4  # Metric execution failed
+    UNEXPECTED_ERROR = 5  # Unexpected internal error
 
 
 class QuivraError(Exception):

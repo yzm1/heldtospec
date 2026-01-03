@@ -7,7 +7,7 @@ from collections.abc import Iterable
 from importlib.metadata import EntryPoint
 from importlib.metadata import entry_points as importlib_entry_points
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from . import registry
 from .config import RootConfig
@@ -16,7 +16,7 @@ from .log import logger
 
 def _load_metrics_from_package_or_module(
     name_to_load: str, package_path_override: Iterable[str] | None = None
-):
+) -> None:
     """
     Helper function to load metrics from a given package or module name.
     It iterates through modules in the package (if it's a package)
@@ -120,13 +120,15 @@ def _load_metrics_from_package_or_module(
 
 def discover_and_load_all_metrics(
     current_config: RootConfig | None = None, builtin_path_override: Path | None = None
-):
+) -> None:
     """
     Dynamically loads metrics from built-in, plugin entry points,
     and optionally from config-specified packages.
     Uses builtin_path_override for testing if provided.
     """
-    logger.info(f"Starting Quivra metric discovery and loading process... override={builtin_path_override}")
+    logger.info(
+        f"Starting Quivra metric discovery and loading process... override={builtin_path_override}"
+    )
     # Do NOT clear registry here - allow multiple calls to add metrics if needed,
     # rely on test fixtures to clear before tests.
 
@@ -195,7 +197,7 @@ def discover_and_load_all_metrics(
     logger.debug("Discovering metrics from entry points 'quivra.metrics'...")
     try:
         eps = importlib_entry_points()
-        discovered_eps_group: list = []
+        discovered_eps_group: list[Any] = []
         if hasattr(eps, "select"):
             discovered_eps_group = eps.select(group="quivra.metrics")
         elif isinstance(eps, dict) and "quivra.metrics" in eps:

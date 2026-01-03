@@ -79,7 +79,7 @@ logger.info(
 
 
 # Function to allow changing level dynamically (e.g., from CLI args)
-def set_log_level(level_name: str):
+def set_log_level(level_name: str) -> None:
     """Sets the logging level for the Quivra logger."""
     new_level_val = getattr(logging, level_name.upper(), None)
     if isinstance(new_level_val, int):

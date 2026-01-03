@@ -7,6 +7,7 @@ from typing import (  # Keep standard typing for Pydantic
     Literal,
     Optional,
     Union,
+    cast,
 )
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -59,13 +60,13 @@ class BaseStrategyOptions(BaseModel):
 
     @field_validator("columns", "exclude_columns", mode="before")
     @classmethod
-    def _normalize_to_list(cls, v):
+    def _normalize_to_list(cls, v: Any) -> list[str] | None:
         """Convert single string to list for consistent processing."""
         if v is None:
             return None
         if isinstance(v, str):
             return [v]
-        return v
+        return cast(list[str], v)
 
 
 class FileSource(BaseModel):

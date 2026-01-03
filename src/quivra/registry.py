@@ -1,11 +1,12 @@
 # --- src/quivra/registry.py ---
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from functools import wraps
-from typing import Any
+from typing import Any, Callable, Dict, Optional, cast
+from typing import List as TypingList
 
+from .capabilities import ViewCapability
 from .errors import ConfigError, MetricError
 
 # Import the configured logger instance directly
@@ -56,11 +57,11 @@ class MetricMetadata:
                    Schema format: {"param_name": {"type": <type>, "required": bool, ...}}
     """
 
-    callable: Callable
+    callable: Callable[..., Any]
     name: str
     description: str | None = None
     category: str | MetricCategory = MetricCategory.OTHER
-    capabilities: set | None = None
+    capabilities: set[ViewCapability] | None = None
     returns: str = "MetricResult"
     parameters: dict[str, dict[str, Any]] | None = None
 
@@ -69,7 +70,7 @@ class MetricMetadata:
         """Backward compatibility property for accessing parameters as param_schema."""
         return self.parameters
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         """Normalize category to string value."""
         if isinstance(self.category, MetricCategory):
             object.__setattr__(self, "category", self.category.value)
@@ -144,12 +145,12 @@ def _validate_param_schema(schema: dict[str, dict[str, Any]], metric_name: str) 
 
 
 def _catch_and_log_metric(
-    metric_callable: Callable, metric_name_for_log: str
-) -> Callable:
+    metric_callable: Callable[..., Any], metric_name_for_log: str
+) -> Callable[..., Any]:
     """Internal wrapper to catch errors during metric execution and raise MetricError."""
 
     @wraps(metric_callable)  # Preserve metadata of the original callable
-    def _inner(*args, **kwargs):
+    def _inner(*args: Any, **kwargs: Any) -> Any:
         """Wrapped metric execution."""
         try:
             # Use the imported logger instance
@@ -167,16 +168,16 @@ def _catch_and_log_metric(
 
 
 def register(
-    cls_or_fn=None,
+    cls_or_fn: Any | None = None,
     *,
     description: str | None = None,
     category: str | MetricCategory = MetricCategory.OTHER,
-    capabilities: set | None = None,
+    capabilities: set[ViewCapability] | None = None,
     returns: str = "MetricResult",
     parameters: dict[str, dict[str, Any]] | None = None,
     param_schema: dict[str, dict[str, Any]]
     | None = None,  # Backward compatibility alias
-):
+) -> Callable[..., Any]:
     """
     Decorator to register a metric class or function with optional metadata.
 
@@ -251,7 +252,7 @@ def register(
         - The registered object in the registry will be the wrapped callable (instance or function).
     """
 
-    def _decorator(target):
+    def _decorator(target: Any) -> Any:
         """Internal decorator function that performs the registration."""
         metric_obj_instance_or_func = target
         is_class = isinstance(target, type)
@@ -274,6 +275,9 @@ def register(
             metric_name = target.name
         if not metric_name:  # Fallback to class/function name
             metric_name = getattr(target, "__name__", str(target))
+
+        # Ensure metric_name is a string
+        metric_name = str(metric_name)
 
         # Validate the final object is callable
         if not callable(metric_obj_instance_or_func):
@@ -342,10 +346,10 @@ def register(
         return _decorator
     else:
         # Called without parentheses: @register
-        return _decorator(cls_or_fn)
+        return cast(Callable[..., Any], _decorator(cls_or_fn))
 
 
-def metric(name: str) -> Callable:
+def metric(name: str) -> Callable[..., Any]:
     """Retrieve a registered metric callable by name.
 
     Args:
@@ -367,7 +371,7 @@ def metric(name: str) -> Callable:
         ) from None
 
 
-def metrics(names: list[str]) -> list[Callable]:
+def metrics(names: list[str]) -> list[Callable[..., Any]]:
     """Retrieve a list of registered metric callables by their names.
 
     Args:
@@ -400,7 +404,7 @@ def get_metric_metadata(name: str) -> MetricMetadata:
         ) from None
 
 
-def get_all_metrics() -> dict[str, Callable]:
+def get_all_metrics() -> dict[str, Callable[..., Any]]:
     """Return a dictionary of all metric callables {name: callable}.
 
     This maintains backward compatibility with code expecting the old registry format.

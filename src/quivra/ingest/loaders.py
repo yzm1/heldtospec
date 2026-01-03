@@ -22,10 +22,10 @@ _LOADER_REGISTRY: dict[str, LoaderFn] = {}
 _PLUGINS_LOADED = False
 
 
-def register_loader(extensions: list[str]):
+def register_loader(extensions: list[str]) -> Callable[[LoaderFn], LoaderFn]:
     """Decorator to register a function as a loader for specific file extensions."""
 
-    def decorator(func: LoaderFn):
+    def decorator(func: LoaderFn) -> LoaderFn:
         for ext in extensions:
             clean_ext = ext.lower()
             if not clean_ext.startswith("."):
@@ -36,7 +36,7 @@ def register_loader(extensions: list[str]):
     return decorator
 
 
-def load_plugins():
+def load_plugins() -> None:
     """Discover and register loaders from entry points."""
     global _PLUGINS_LOADED
     if _PLUGINS_LOADED:

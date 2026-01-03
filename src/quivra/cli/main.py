@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 from typing import (  # Keep List for Pydantic compatibility if needed elsewhere
     Any,
+    Iterator,
     Optional,
     Set,
 )
@@ -78,14 +79,13 @@ def load_configs_from_paths(paths: list[Path]) -> RootConfig:
     return RootConfig.merge(*loaded_cfgs) if len(loaded_cfgs) > 1 else loaded_cfgs[0]
 
 
+from ..config.utils import get_all_metrics_from_task
+
+
 def _validate_metric_capabilities(
     task_config: AnalysisTask, strategy_capabilities: set[ViewCapability]
-):
-    all_metrics_in_task = set(task_config.default_metrics)
-    for rule in task_config.column_metrics:
-        all_metrics_in_task.update(rule.metrics)
-
-    for metric_name in all_metrics_in_task:
+) -> None:
+    for metric_name, _ in get_all_metrics_from_task(task_config):
         try:
             metric_obj = registry.metric(metric_name)
             original_metric_callable = getattr(metric_obj, "__wrapped__", metric_obj)
@@ -184,7 +184,7 @@ def run_pipeline(
     if stream_output_path:
         logger.info(f"Streaming results to {stream_output_path}...")
 
-        def result_generator():
+        def result_generator() -> Iterator[dict[str, Any]]:
             nonlocal pipeline_exit_code
             for idx, task_config in enumerate(cfg.analysis_tasks or []):
                 task_name, ds_name, strat_name = (
@@ -367,7 +367,7 @@ def run_pipeline(
     return results_df, pipeline_exit_code
 
 
-def _format_param_schema(schema: dict | None) -> str:
+def _format_param_schema(schema: dict[str, Any] | None) -> str:
     """Format param_schema for display.
 
     Args:
@@ -392,7 +392,7 @@ def _format_param_schema(schema: dict | None) -> str:
     return ", ".join(params)
 
 
-def _print_available_metrics():
+def _print_available_metrics() -> None:
     """Print all registered metrics with rich formatting."""
     logger.info("Listing available metrics...")
     all_metadata = registry.get_all_metadata()
@@ -440,7 +440,7 @@ def _print_available_metrics():
     console.print(f"\n[dim]Total: {len(all_metadata)} metrics[/dim]\n")
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(
         prog="quivra",
         description=DESCRIPTION,

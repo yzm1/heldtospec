@@ -3,7 +3,7 @@
 **Status**: In Progress (v0.2.0 Development)
 **Last Updated**: 2026-01-03
 
-**Progress**: 251/308 tasks complete (81.5%)
+**Progress**: 251/333 tasks complete (75.4%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -395,6 +395,8 @@
 | 5.4.10 | Implement metric selection wizard in builder | 5.4.3 | src/quivra/builder/interactive.py | High | Should | completed | A1 |
 | 5.4.11 | Implement threshold configuration in builder | 5.4.3 | src/quivra/builder/interactive.py | Medium | Should | completed | A1 |
 | 5.4.12 | Test builder generates valid YAML (parse and validate) | 5.4.8 | tests/unit/test_builder.py | Medium | Should | completed | A1 |
+| 5.1.13 | Update README and user-facing docs, ensure cross-linking | 5.1.1 | README.md, docs/ | Low | Must | not-started | |
+| 5.1.14 | Ensure credit to Yali Zak-Malkin in docs | None | README.md, docs/ | Low | Must | not-started | |
 
 ### Phase 6 Extended Tasks (Testing Details)
 
@@ -448,10 +450,9 @@
 | X.4.1 | Create src/quivra/config/ submodule and split config.py | 2.1.1, 2.1.2 | src/quivra/config/models.py, loader.py, validation.py | High | Should | completed | A1 |
 | X.4.2 | Split cli.py into src/quivra/cli/ submodule (commands, output, errors) | 0.3.2, 2.2.1, 2.4.1, 2.3.2 | src/quivra/cli/commands.py, output.py, errors.py | High | Should | completed | A1 |
 | X.4.3 | Reorganize src/quivra/ingest.py into ingest/ submodule | 1.1.1, 1.2.3, 1.3.5 | src/quivra/ingest/csv.py, json.py, parquet.py, remote.py | High | Should | completed | A1 |
-| X.5.1 | Create comprehensive type hints for all public APIs | None | src/quivra/ | Medium | Should | not-started | |
-| X.5.2 | Run mypy in strict mode on entire codebase | X.5.1 | src/ | Medium | Should | not-started | |
-| X.6.1 | Document architectural decisions in ADR format | None | docs/ADR/ | Medium | Could | not-started | |
-| X.6.1 | Document architectural decisions in ADR format | None | docs/ADR/ | Medium | Could | not-started | |
+| X.5.1 | Create comprehensive type hints for all public APIs | None | src/quivra/ | Medium | Should | completed | A1 |
+| X.5.2 | Run mypy in strict mode on entire codebase | X.5.1 | src/ | Medium | Should | completed | A1 |
+| X.6.1 | Document architectural decisions in ADR format | None | docs/ADR/ | Medium | Could | completed | A1 |
 | X.6.2 | Create debugging guide for troubleshooting common issues | None | docs/DEBUGGING.md | Low | Could | completed | A1 |
 | X.7.1 | Create `.pre-commit` hooks configuration (ruff, mypy, black) | 0.4.3 | .pre-commit-config.yaml | Low | Should | completed | A1 |
 | X.7.2 | Add pre-commit hook for checking for TODO/FIXME comments | X.7.1 | .pre-commit-config.yaml | Low | Should | completed | A1 |
@@ -459,10 +460,84 @@
 | X.7.4 | Create issue templates (bug, feature, question) | None | .github/ISSUE_TEMPLATE/ | Low | Should | completed | A1 |
 | X.8.1 | Create `SECURITY.md` with vulnerability disclosure policy | None | SECURITY.md | Low | Should | completed | A1 |
 | X.8.2 | Add code of conduct to repository | None | CODE_OF_CONDUCT.md | Low | Should | completed | A1 |
-| X.9.1 | Create performance baseline tests (store metrics in CI) | 7.1.2 | benchmarks/ | Medium | Could | not-started | |
-| X.9.2 | Implement metrics regression detection (alert if throughput drops >10%) | X.9.1 | .github/workflows/ | Medium | Could | not-started | |
+| X.9.1 | Create performance baseline tests (store metrics in CI) | 7.1.2 | benchmarks/ | Medium | Could | completed | A1 |
+| X.9.2 | Implement metrics regression detection (alert if throughput drops >10%) | X.9.1 | .github/workflows/ | Medium | Could | completed | A1 |
 | X.10.1 | Create Docker image for Quivra (optional) | 8.3.5 | Dockerfile | Medium | Could | not-started | |
 | X.10.2 | Publish Docker image to Docker Hub (optional) | X.10.1 | Docker Hub registry | Low | Could | not-started | |
+
+---
+
+## Phase 9: Code Quality Audit Fixes (2026-01-03)
+
+### Critical Path: Type Errors (mypy failures)
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 9.1.1 | Fix `registry.py:348` - type signature mismatch returning Any from Callable | None | src/quivra/registry.py | Low | Must | not-started | |
+| 9.1.2 | Fix `stability_checks.py:65,292` - use `from polars.exceptions import PolarsError` | None | src/metrics/stability_checks.py | Low | Must | not-started | |
+| 9.1.3 | Fix `stability_checks.py:154` - str-bytes-safe f-string issue | None | src/metrics/stability_checks.py | Low | Should | not-started | |
+| 9.1.4 | Fix `stability_checks.py:375` - incompatible type assignment (str to float\|None) | None | src/metrics/stability_checks.py | Low | Must | not-started | |
+| 9.1.5 | Fix `source_validation.py:25` - returning Any from function declared int\|None | None | src/metrics/network/source_validation.py | Low | Should | not-started | |
+| 9.1.6 | Fix `source_validation.py:75` - use `from polars.exceptions import PolarsError` | None | src/metrics/network/source_validation.py | Low | Must | not-started | |
+
+### Linting Issues (ruff)
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 9.2.1 | Fix `stability_checks.py:376` - remove trailing whitespace (W293) | None | src/metrics/stability_checks.py | Low | Should | not-started | |
+| 9.2.2 | Fix `builder/interactive.py:515,520,525` - use `contextlib.suppress(ValueError)` (SIM105) | None | src/quivra/builder/interactive.py | Low | Should | not-started | |
+| 9.2.3 | Fix `config/models.py:40` - use `X \| Y` instead of `Union[X, Y]` (UP007) | None | src/quivra/config/models.py | Low | Should | not-started | |
+| 9.2.4 | Fix `evaluator.py:535` - replace `yield` over `for` loop with `yield from` (UP028) | None | src/quivra/evaluator.py | Low | Should | not-started | |
+| 9.2.5 | Fix `validator.py:193` - use `raise ... from err` or `raise ... from None` (B904) | None | src/quivra/validator.py | Low | Should | not-started | |
+
+### Code Cleanup
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 9.3.1 | Change `logger.info("DEBUG: ...")` to `logger.debug(...)` in metric_loader.py | None | src/quivra/metric_loader.py:70,73,162,166 | Low | Should | not-started | |
+| 9.3.2 | Add public API exports to empty `src/quivra/__init__.py` | None | src/quivra/__init__.py | Low | Could | not-started | |
+| 9.3.3 | Investigate/fix metric double-registration warnings during test collection | None | src/quivra/registry.py, tests/ | Medium | Could | not-started | |
+
+### Security & Documentation
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 9.4.1 | Add security warning in docs about `row_query` SQL expression execution | None | docs/CONFIG_REFERENCE.md, src/quivra/ingest/core.py:282 | Low | Should | not-started | |
+| 9.4.2 | Add security warning in docs about custom metric code execution | None | docs/CUSTOM_METRICS.md, src/quivra/metric_loader.py | Low | Should | not-started | |
+| 9.4.3 | Add warning about credentials in database URIs (avoid logging) | None | docs/CONFIG_REFERENCE.md, src/quivra/ingest/db.py | Low | Should | not-started | |
+
+### Files to Remove (Debug/Temporary)
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 9.5.1 | Remove `debug_schema_cache.py` - temporary debug script in repo root | None | /debug_schema_cache.py | Low | Must | not-started | |
+| 9.5.2 | Remove `repro_loader.py` - temporary reproduction script in repo root | None | /repro_loader.py | Low | Must | not-started | |
+| 9.5.3 | Fix typo: rename `examples/biews_condig.yaml` → `examples/views_config.yaml` | None | examples/biews_condig.yaml | Low | Should | not-started | |
+
+### Files to Move/Consolidate
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 9.6.1 | Move `view_helpers.py` into `views/` submodule as `views/helpers.py` | None | src/quivra/view_helpers.py → src/quivra/views/helpers.py | Low | Should | not-started | |
+| 9.6.2 | Remove deprecated `view_strategies.py` shim after updating internal imports | 9.6.3 | src/quivra/view_strategies.py | Low | Should | not-started | |
+| 9.6.3 | Update `validator.py` to import from `views.strategies` instead of `view_strategies` | None | src/quivra/validator.py:12 | Low | Must | not-started | |
+| 9.6.4 | Remove `views/legacy.py` after deprecation period (v1.0 or later) | None | src/quivra/views/legacy.py | Low | Could | not-started | |
+
+### Documentation Cleanup
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 9.7.1 | Archive or remove completed PLAN_*.md files from docs/ | None | docs/PLAN_*.md (18 files) | Low | Could | not-started | |
+| 9.7.2 | Move planning docs to `docs/plans/archive/` subdirectory | 9.7.1 | docs/plans/ | Low | Could | not-started | |
+| 9.7.3 | Remove `docs/WORKSPACE_SYNC_ISSUE.md` if issue is resolved | None | docs/WORKSPACE_SYNC_ISSUE.md | Low | Should | not-started | |
+
+### Build Artifacts (verify .gitignore)
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 9.8.1 | Verify `dist/` directory is in .gitignore and not committed | None | dist/, .gitignore | Low | Should | not-started | |
+| 9.8.2 | Verify `htmlcov/` directory is in .gitignore and not committed | None | htmlcov/, .gitignore | Low | Should | not-started | |
+| 9.8.3 | Verify `src/quivra.egg-info/` is in .gitignore and not committed | None | src/quivra.egg-info/, .gitignore | Low | Should | not-started | |
 
 ---
 
@@ -483,25 +558,26 @@
 | **6: Testing** | 42 | 6 | 32 | 4 | 0 |
 | **7: Performance** | 18 | 0 | 8 | 10 | 0 |
 | **8: Release** | 35 | 14 | 21 | 0 | 0 |
+| **9: Code Audit** | 30 | 6 | 17 | 7 | 0 |
 | **X: Cross-Cutting** | 34 | 3 | 22 | 9 | 0 |
-| **TOTAL** | **303** | **55** | **213** | **34** | **0** |
+| **TOTAL** | **333** | **61** | **230** | **41** | **0** |
 
 ### By Complexity
 
 | Complexity | Count | Estimated Effort |
 |-----------|-------|------------------|
-| **Low** | 145 | ~145-580 hours (~4-14 weeks @ 40 hrs/wk) |
-| **Medium** | 128 | ~512-1024 hours |
+| **Low** | 173 | ~173-692 hours (~4-17 weeks @ 40 hrs/wk) |
+| **Medium** | 129 | ~516-1032 hours |
 | **High** | 22 | ~176+ hours |
-| **TOTAL** | **295** | ~833-1780 hours (~21-44 weeks @ 40 hrs/wk) |
+| **TOTAL** | **324** | ~865-1900 hours (~22-48 weeks @ 40 hrs/wk) |
 
 ### By Priority
 
 | Priority | Count | Estimated Effort |
 |----------|-------|------------------|
-| **Must** | 55 | ~41% of roadmap |
-| **Should** | 205 | ~52% of roadmap |
-| **Could** | 34 | ~7% of roadmap |
+| **Must** | 61 | ~18% of roadmap |
+| **Should** | 230 | ~69% of roadmap |
+| **Could** | 41 | ~12% of roadmap |
 | **Won't** | 0 | N/A |
 
 ### Effort Estimation (Revised for Full Coverage)

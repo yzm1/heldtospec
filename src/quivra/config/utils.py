@@ -1,10 +1,13 @@
 import os
 import re
 from re import Match
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ..errors import ConfigError
 from ..log import logger
+
+if TYPE_CHECKING:
+    from .models import AnalysisTask
 
 
 def substitute_env_vars(content: str) -> str:
@@ -22,7 +25,7 @@ def substitute_env_vars(content: str) -> str:
     # Group 2: default_value (optional)
     pattern = re.compile(r"\$\{([A-Za-z0-9_]+)(?::-(.*?))?\}")
 
-    def replace(match: Match) -> str:
+    def replace(match: Match[str]) -> str:
         var_name = match.group(1)
         default_value = match.group(2)  # Can be None
 

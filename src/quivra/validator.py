@@ -4,7 +4,7 @@ from typing import Any, Dict, List
 import polars as pl
 
 from .capabilities import ViewCapability
-from .config import AnalysisTask, FileSource, RootConfig
+from .config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
 from .config.utils import get_all_metrics_from_task, parse_metric_spec
 from .dag import build_dataset
 from .errors import ConfigError, DataIngestError, DataJoinError
@@ -14,7 +14,7 @@ from .view_strategies import get_view_strategy_instance
 logger = logging.getLogger(__name__)
 
 
-def validate_data_source(ds: FileSource) -> pl.Schema | None:
+def validate_data_source(ds: DataSourceDefinition) -> pl.Schema | None:
     """
     Validates a single data source.
     Returns the schema if valid, None otherwise.
@@ -108,7 +108,7 @@ def validate_analysis_task(
 
             if isinstance(cols, list):
                 # Helper to detect regex
-                def is_regex(s):
+                def is_regex(s: str) -> bool:
                     return any(c in s for c in "*?[]^$")
 
                 missing_cols = [
@@ -237,7 +237,9 @@ def validate_metric_parameters(metric_name: str, parameters: dict[str, Any]) -> 
             )
 
 
-def validate_metric_capabilities(task: AnalysisTask, strategy_capabilities: set = None):
+def validate_metric_capabilities(
+    task: AnalysisTask, strategy_capabilities: set[ViewCapability] | None = None
+) -> None:
     """
     Validates that all metrics in the task are compatible with the view strategy's capabilities.
 

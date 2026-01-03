@@ -416,7 +416,7 @@ class BaseRangeSliceStrategy(ViewStrategy):
 
         # Type narrowing: we know opts must be one of the range-based option types
         range_opts = opts  # Keep as BaseStrategyOptions for type checker
-        column_range_str = opts.column_range  # type: ignore[attr-defined]
+        column_range_str = opts.column_range
 
         logger.info(
             f"Task '{task.name}', {self.strategy_name}: Using range '{column_range_str}'."
@@ -592,7 +592,7 @@ def _get_all_subclasses(cls: type) -> set[type]:
 
 
 ALL_VIEW_STRATEGIES: dict[str, type[ViewStrategy]] = {
-    s_class.strategy_name: s_class  # type: ignore[type-abstract]
+    s_class.strategy_name: s_class  # type: ignore[attr-defined]
     for s_class in _get_all_subclasses(ViewStrategy)
     if not inspect.isabstract(s_class)
 }

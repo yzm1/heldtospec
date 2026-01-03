@@ -185,7 +185,7 @@ def _serialize_metric_value(metric_name: str, task_name: str, value: Any) -> Any
 
 def _apply_metric_and_get_value(
     metric_name: str,
-    metric_fn: Callable,
+    metric_fn: Callable[..., Any],
     data_input: pl.LazyFrame | tuple[pl.LazyFrame, pl.Series],
     parameters: dict[str, Any],
     task_name: str,

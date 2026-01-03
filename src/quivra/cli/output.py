@@ -15,7 +15,7 @@ from tabulate import tabulate
 from ..errors import ConfigError
 from ..log import logger
 from ..metric_result import MetricResult
-from ..registry import get_all_metadata
+from ..registry import MetricMetadata, get_all_metadata
 
 console = Console()
 
@@ -270,7 +270,9 @@ def format_metric_list(use_rich: bool = True) -> None:
         return
 
     # Sort metrics by category, then name
-    sorted_metrics = sorted(metadata_dict.items(), key=lambda x: (x[1].category, x[0]))
+    sorted_metrics: list[tuple[str, MetricMetadata]] = sorted(
+        metadata_dict.items(), key=lambda x: (x[1].category, x[0])
+    )
 
     if use_rich:
         _format_metric_list_rich(sorted_metrics)
@@ -278,7 +280,7 @@ def format_metric_list(use_rich: bool = True) -> None:
         _format_metric_list_tabulate(sorted_metrics)
 
 
-def _format_metric_list_rich(sorted_metrics: list[tuple[str, any]]) -> None:
+def _format_metric_list_rich(sorted_metrics: list[tuple[str, MetricMetadata]]) -> None:
     """Format metric list using Rich library for styled output."""
     table = Table(
         title="Available Metrics", show_header=True, header_style="bold magenta"
@@ -312,7 +314,9 @@ def _format_metric_list_rich(sorted_metrics: list[tuple[str, any]]) -> None:
     console.print(table)
 
 
-def _format_metric_list_tabulate(sorted_metrics: list[tuple[str, any]]) -> None:
+def _format_metric_list_tabulate(
+    sorted_metrics: list[tuple[str, MetricMetadata]],
+) -> None:
     """Format metric list using tabulate for simple table output."""
     data = []
     for name, metadata in sorted_metrics:
@@ -342,68 +346,29 @@ def _format_metric_list_tabulate(sorted_metrics: list[tuple[str, any]]) -> None:
         )
     )
 
+
 def stream_results_to_parquet(
-    results_iterator: Iterator[dict[str, Any]],
-    output_path: str | Path,
-    batch_size: int = 1000,
+    results: Iterator[dict[str, Any]], output_path: str | Path
 ) -> None:
-    """Stream results to a Parquet file in batches.
-
-    This allows writing large result sets without holding everything in memory.
-
-    Args:
-        results_iterator: Iterator yielding result dictionaries
-        output_path: Path to write the Parquet file
-        batch_size: Number of results to accumulate before writing a row group
     """
-    output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+    Stream metric results to a Parquet file.
 
-    writer = None
-    batch = []
+    Accumulates results and writes them to a Parquet file.
+    """
+    # Collect all results
+    data = list(results)
+    if not data:
+        return
 
+    # Convert to DataFrame
     try:
-        for result in results_iterator:
-            batch.append(result)
-            if len(batch) >= batch_size:
-                df = results_to_dataframe(batch)
-                table = df.to_arrow()
+        df = pl.DataFrame(data)
+    except Exception:
+        # Fallback: convert values to string if mixed types cause issues
+        for row in data:
+            row["value"] = str(row.get("value"))
+        df = pl.DataFrame(data)
 
-                if writer is None:
-                    writer = pq.ParquetWriter(output_path, table.schema)
-
-                # Ensure schema consistency
-                if writer and table.schema != writer.schema:
-                    try:
-                        table = table.cast(writer.schema)
-                    except Exception as e:
-                        logger.warning(f"Schema mismatch in batch, attempting cast failed: {e}")
-
-                if writer:
-                    writer.write_table(table)
-
-                batch = []
-
-        # Write remaining
-        if batch:
-            df = results_to_dataframe(batch)
-            table = df.to_arrow()
-            if writer is None:
-                writer = pq.ParquetWriter(output_path, table.schema)
-
-            if writer and table.schema != writer.schema:
-                try:
-                    table = table.cast(writer.schema)
-                except Exception:
-                    pass
-
-            if writer:
-                writer.write_table(table)
-
-    finally:
-        if writer:
-            writer.close()
-            console.print(f"[green]✓ Results streamed to {output_path}[/green]")
-        elif not output_path.exists() and not batch:
-            # If no results were yielded and no batch was processed
-            console.print("[yellow]No results to stream.[/yellow]")
+    # Ensure output directory exists
+    Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+    df.write_parquet(output_path)

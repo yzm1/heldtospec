@@ -1,7 +1,9 @@
 # --- src/quivra/views.py ---
 
+import re
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, Dict, Tuple
+from typing import List as TypingList
 
 import polars as pl
 
@@ -145,7 +147,7 @@ def impact(
     try:
         if not group_by:
             # No grouping: single group with empty meta
-            groups_to_process = [({}, df)]
+            groups_to_process: list[tuple[dict[str, Any], pl.LazyFrame]] = [({}, df)]
         else:
             # Get unique group combinations
             unique_groups = df.select(group_by).unique().collect()

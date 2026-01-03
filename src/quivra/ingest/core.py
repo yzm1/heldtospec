@@ -2,6 +2,7 @@ import pathlib
 from typing import Any, cast
 
 import polars as pl
+from polars.exceptions import PolarsError
 
 from ..config import DatabaseSource, FileSource
 from ..errors import ConfigError, DataIngestError, RemoteSourceError
@@ -122,7 +123,7 @@ def load_source(source: FileSource | DatabaseSource) -> pl.LazyFrame:
             raise
         except DataIngestError:
             raise
-        except pl.PolarsError as e:
+        except PolarsError as e:
             raise DataIngestError(
                 f"Polars error processing {fs.path} ('{fs.alias}'): {e}"
             ) from e
@@ -288,7 +289,7 @@ def load_source(source: FileSource | DatabaseSource) -> pl.LazyFrame:
     final_schema = lf.collect_schema()
     if (
         not final_schema
-        and source.cols != "None"
+        and cast(Any, source.cols) != "None"
         and (isinstance(source.cols, list) and source.cols)
     ):
         logger.warning(
