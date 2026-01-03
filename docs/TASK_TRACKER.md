@@ -72,7 +72,8 @@
 | 1.4.4 | Create schema caching to avoid re-inferring on every run | 0.3.2 | src/quivra/ingest.py | Medium | Could | completed | A1 |
 | 1.4.5 | Implement column name validation (detect duplicates, special chars) | 0.3.2 | src/quivra/ingest.py | Low | Should | completed | A1 |
 | 1.5.1 | Create `src/quivra/ingest/loaders.py` with loader registry pattern | 1.1.1, 1.2.3 | src/quivra/ingest/loaders.py | Medium | Should | completed | A2 |
-| 1.5.2 | Implement pluggable loader architecture for custom formats (parquet plugins) | 1.5.1 | src/quivra/ingest/loaders.py | Medium | Could | not-started | |
+| 1.5.2 | Implement pluggable loader architecture for custom formats (parquet plugins) | 1.5.1 | src/quivra/ingest/loaders.py | Medium | Could | completed | A1 |
+| 1.5.3 | Document how to write a custom loader plugin | 1.5.2 | docs/plugins.md | Low | Should | completed | A1 |
 
 ---
 
@@ -302,9 +303,9 @@
 | 1.2.8 | Handle URL query parameters in remote file paths | 1.2.2 | ROADMAP Phase 1.2 | Low | Should | completed | A1 |
 | 1.2.9 | Test remote CSV loading (HTTP with mocked requests) | 1.2.3 | tests/integration/test_remote_sources.py | Medium | Should | completed | A1 |
 | 1.2.10 | Test GCS (gs://) and Azure (az://) path support | 1.2.3 | tests/integration/test_remote_sources.py | Low | Could | completed | A1 |
-| 1.3.5 | Create new `src/quivra/ingest/db_source.py` module | 1.3.2 | ROADMAP Phase 1.3 | Medium | Could | not-started | |
-| 1.3.6 | Extend `FileSource` model with optional `db` field (mutually exclusive with `path`) | 1.3.5 | src/quivra/config.py, ROADMAP Phase 1.3 | Medium | Could | not-started | |
-| 1.3.7 | Implement database connection string parsing and validation | 1.3.6 | src/quivra/ingest/db_source.py, ROADMAP Phase 1.3 | Medium | Could | not-started | |
+| 1.3.5 | Create new `src/quivra/ingest/db_source.py` module | 1.3.2 | ROADMAP Phase 1.3 | Medium | Could | completed | A1 |
+| 1.3.6 | Extend `FileSource` model with optional `db` field (mutually exclusive with `path`) | 1.3.5 | src/quivra/config.py, ROADMAP Phase 1.3 | Medium | Could | completed | A1 |
+| 1.3.7 | Implement database connection string parsing and validation | 1.3.6 | src/quivra/ingest/db_source.py, ROADMAP Phase 1.3 | Medium | Could | completed | A1 |
 
 ### Phase 2 Extended Tasks (Config, Validation, Error Handling)
 
@@ -406,8 +407,8 @@
 | 6.3.6 | E2E test: S3 source loads correctly (with mocked s3fs) | 6.3.1, 1.2.6 | tests/e2e/test_remote_sources.py | Medium | Should | completed | A1 |
 | 6.3.7 | E2E test: Parquet → JSON output pipeline | 6.3.1, 1.1.3, 2.4.7 | tests/e2e/test_cli_basic_flow.py | Medium | Should | completed | A1 |
 | 6.3.8 | E2E test: Custom metric registration and execution | 6.3.1, 3.2.6 | tests/e2e/test_custom_metrics.py | Medium | Should | completed | A1 |
-| 6.4.5 | Property test: Edge cases (1-row data, all nulls, all same value) | 6.4.1 | tests/unit/test_metrics_properties.py | Medium | Could | not-started | |
-| 6.4.6 | Property test: Parameterized metrics handle invalid params gracefully | 6.4.1, 3.2.7 | tests/unit/test_metrics_properties.py | Medium | Could | not-started | |
+| 6.4.5 | Property test: Edge cases (1-row data, all nulls, all same value) | 6.4.1 | tests/unit/test_metrics_properties.py | Medium | Could | completed | A1 |
+| 6.4.6 | Property test: Parameterized metrics handle invalid params gracefully | 6.4.1, 3.2.7 | tests/unit/test_metrics_properties.py | Medium | Could | completed | A1 |
 
 ### Phase 7 Extended Tasks (Performance Optimization)
 
@@ -444,8 +445,8 @@
 | X.2.2 | Remove all `# TODO` and `# FIXME` comments before release | None | src/ | Low | Must | completed | A1 |
 | X.2.3 | Update ruff config to use `lint.*` keys (remove deprecation warnings) | None | pyproject.toml | Low | Should | completed | A1 |
 | X.3.1 | Keep ROADMAP.md in sync with task tracker | None | docs/ROADMAP_v1.md, TASK_TRACKER.md | Low | Should | completed | A1 |
-| X.4.1 | Create src/quivra/config/ submodule and split config.py | 2.1.1, 2.1.2 | src/quivra/config/models.py, loader.py, validation.py | High | Should | not-started | |
-| X.4.2 | Split cli.py into src/quivra/cli/ submodule (commands, output, errors) | 0.3.2, 2.2.1, 2.4.1, 2.3.2 | src/quivra/cli/commands.py, output.py, errors.py | High | Should | not-started | |
+| X.4.1 | Create src/quivra/config/ submodule and split config.py | 2.1.1, 2.1.2 | src/quivra/config/models.py, loader.py, validation.py | High | Should | completed | A1 |
+| X.4.2 | Split cli.py into src/quivra/cli/ submodule (commands, output, errors) | 0.3.2, 2.2.1, 2.4.1, 2.3.2 | src/quivra/cli/commands.py, output.py, errors.py | High | Should | completed | A1 |
 | X.4.3 | Reorganize src/quivra/ingest.py into ingest/ submodule | 1.1.1, 1.2.3, 1.3.5 | src/quivra/ingest/csv.py, json.py, parquet.py, remote.py | High | Should | completed | A1 |
 | X.5.1 | Create comprehensive type hints for all public APIs | None | src/quivra/ | Medium | Should | not-started | |
 | X.5.2 | Run mypy in strict mode on entire codebase | X.5.1 | src/ | Medium | Should | not-started | |

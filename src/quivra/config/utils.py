@@ -3,8 +3,8 @@ import re
 from re import Match
 from typing import Any
 
-from .errors import ConfigError
-from .log import logger
+from ..errors import ConfigError
+from ..log import logger
 
 
 def substitute_env_vars(content: str) -> str:

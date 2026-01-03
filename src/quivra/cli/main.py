@@ -20,7 +20,7 @@ from tabulate import tabulate
 from .. import registry
 from ..capabilities import ViewCapability
 from ..config import AnalysisTask, RootConfig
-from ..config_utils import substitute_env_vars
+from ..config.utils import substitute_env_vars
 from ..dag import build_dataset
 from ..errors import ConfigError, ExitCode, MetricError, QuivraError
 from ..evaluator import check_thresholds, run_analysis_task, yield_analysis_task_results

@@ -10,7 +10,7 @@ from typing import List as TypingList
 import polars as pl
 
 from .config import AnalysisTask, ColumnMetricRule, MetricSpec, ThresholdRule
-from .config_utils import parse_metric_spec
+from .config.utils import parse_metric_spec
 from .errors import ExitCode, MetricError
 from .log import logger
 from .metric_result import MetricResult

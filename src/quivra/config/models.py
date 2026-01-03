@@ -11,8 +11,8 @@ from typing import (  # Keep standard typing for Pydantic
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-# from .errors import ConfigError # Not directly used here anymore for model validation
-from .log import logger
+# from ..errors import ConfigError # Not directly used here anymore for model validation
+from ..log import logger
 
 
 class ParameterizedMetric(BaseModel):

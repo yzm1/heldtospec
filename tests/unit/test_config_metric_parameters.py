@@ -5,7 +5,7 @@ import pytest
 import yaml
 
 from quivra.config import AnalysisTask, ParameterizedMetric, RootConfig
-from quivra.config_utils import get_all_metrics_from_task, parse_metric_spec
+from quivra.config.utils import get_all_metrics_from_task, parse_metric_spec
 from quivra.errors import ConfigError
 from quivra.registry import register
 from quivra.validator import validate_metric_parameters

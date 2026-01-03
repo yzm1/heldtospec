@@ -1,7 +1,6 @@
-
 import pytest
 
-from quivra.config_utils import substitute_env_vars
+from quivra.config.utils import substitute_env_vars
 from quivra.errors import ConfigError
 
 

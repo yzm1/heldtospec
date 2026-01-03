@@ -3,6 +3,7 @@ import os
 import sys
 from collections.abc import Callable
 from functools import lru_cache
+from importlib.metadata import entry_points
 from typing import Dict, List, Optional
 
 import polars as pl
@@ -18,6 +19,7 @@ CACHE_SIZE = int(os.environ.get("QUIVRA_FILE_CACHE_SIZE", "32"))
 LoaderFn = Callable[[str], pl.LazyFrame]
 
 _LOADER_REGISTRY: dict[str, LoaderFn] = {}
+_PLUGINS_LOADED = False
 
 
 def register_loader(extensions: list[str]):
@@ -34,8 +36,32 @@ def register_loader(extensions: list[str]):
     return decorator
 
 
+def load_plugins():
+    """Discover and register loaders from entry points."""
+    global _PLUGINS_LOADED
+    if _PLUGINS_LOADED:
+        return
+
+    # Use select() for Python 3.10+ compatibility if needed, but group= works in 3.10+
+    eps = entry_points(group="quivra.loaders")
+    for ep in eps:
+        try:
+            loader_func = ep.load()
+            ext = ep.name
+            if not ext.startswith("."):
+                ext = "." + ext
+            _LOADER_REGISTRY[ext.lower()] = loader_func
+            logger.info(f"Registered plugin loader for '{ext}'")
+        except Exception as e:
+            logger.warning(f"Failed to load plugin '{ep.name}': {e}")
+
+    _PLUGINS_LOADED = True
+
+
 def get_loader(extension: str) -> LoaderFn | None:
     """Retrieve a loader function for a given extension."""
+    if not _PLUGINS_LOADED:
+        load_plugins()
     return _LOADER_REGISTRY.get(extension.lower())
 
 

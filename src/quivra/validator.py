@@ -5,10 +5,11 @@ import polars as pl
 
 from .capabilities import ViewCapability
 from .config import AnalysisTask, FileSource, RootConfig
-from .config_utils import get_all_metrics_from_task, parse_metric_spec
+from .config.utils import get_all_metrics_from_task, parse_metric_spec
 from .dag import build_dataset
 from .errors import ConfigError, DataIngestError, DataJoinError
 from .registry import get_all_metrics, get_metric_metadata, metric
+from .view_strategies import get_view_strategy_instance
 
 logger = logging.getLogger(__name__)
 
@@ -236,44 +237,43 @@ def validate_metric_parameters(metric_name: str, parameters: dict[str, Any]) -> 
             )
 
 
-def validate_metric_capabilities(
-    task_config: AnalysisTask, strategy_capabilities: set[ViewCapability]
-):
+def validate_metric_capabilities(task: AnalysisTask, strategy_capabilities: set = None):
     """
-    Validates that all metrics in the task are compatible with the strategy's capabilities.
-    Raises ConfigError if a metric requires capabilities not provided by the strategy.
-    """
-    # Use helper to get all metrics (including parameterized ones)
-    all_metrics_in_task = get_all_metrics_from_task(task_config)
-    
-    for metric_spec in all_metrics_in_task:
-        # metric_spec is (name, params) tuple from get_all_metrics_from_task
-        metric_name = metric_spec[0]
-        
-        try:
-            metadata = get_metric_metadata(metric_name)
-            required_caps = metadata.capabilities
+    Validates that all metrics in the task are compatible with the view strategy's capabilities.
 
-            if required_caps is None:
-                logger.debug(
-                    f"Metric '{metric_name}' in task '{task_config.name}' no 'requires_capabilities'. Skipping."
-                )
-                continue
-            if not isinstance(required_caps, set):
-                logger.error(
-                    f"Metric '{metric_name}' 'requires_capabilities' not a set. Type: {type(required_caps)}."
-                )
-                continue
-            if not required_caps.issubset(strategy_capabilities):
-                missing_caps = required_caps - strategy_capabilities
-                raise ConfigError(
-                    f"Task '{task_config.name}': Metric '{metric_name}' needs { {str(c) for c in required_caps} } "
-                    f"not fully met by strategy '{task_config.data_view_strategy}' (provides { {str(c) for c in strategy_capabilities} }). "
-                    f"Missing: { {str(c) for c in missing_caps} }."
-                )
-        except ConfigError as e:
-            raise e
-        except Exception as e:
+    Args:
+        task: The analysis task containing metrics to validate
+        strategy_capabilities: Optional set of capabilities provided by the strategy.
+                             If None, they will be looked up from the task's strategy name.
+    """
+    if strategy_capabilities is None:
+        try:
+            strategy = get_view_strategy_instance(task.data_view_strategy)
+            strategy_capabilities = strategy.provides_capabilities
+        except ConfigError:
+            # Strategy validation is handled elsewhere
+            return
+
+    all_metrics = get_all_metrics_from_task(task)
+
+    for metric_name, _ in all_metrics:
+        metadata = get_metric_metadata(metric_name)
+
+        if not metadata:
+            # Metric existence validation is handled elsewhere
+            continue
+
+        required_capabilities = metadata.capabilities
+
+        if not required_capabilities:
+            continue
+
+        # Check if strategy provides ALL required capabilities
+        missing = required_capabilities - strategy_capabilities
+        if missing:
+            missing_names = [c.name for c in missing]
+            provided_names = [c.name for c in strategy_capabilities]
             raise ConfigError(
-                f"Error validating capabilities for metric '{metric_name}' in task '{task_config.name}': {e}"
-            ) from e
+                f"Metric '{metric_name}' needs capabilities {missing_names} (Missing: {missing_names}) which are not provided "
+                f"by strategy '{task.data_view_strategy}' (provides {provided_names})."
+            )

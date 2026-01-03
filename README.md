@@ -73,6 +73,12 @@ data_sources:
         path: "https://example.com/data.parquet"
 ```
 
+## Extending Quivra
+
+Quivra is designed to be extensible. You can add support for custom file formats using plugins.
+
+- **Custom Data Loaders**: See [docs/plugins.md](docs/plugins.md) for instructions on how to create and register custom file loaders.
+
 ---
 
 ## Quick-start (5 minutes)

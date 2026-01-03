@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from quivra.config import RootConfig
-from quivra.config_loader import ConfigLoader
+from quivra.config.loader import ConfigLoader
 from quivra.errors import ConfigError
 
 

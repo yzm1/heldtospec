@@ -11,7 +11,13 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from src.metrics.basic_stats import ColumnMean, ColumnNullPercentage
+from src.metrics.basic_stats import (
+    ColumnMax,
+    ColumnMean,
+    ColumnMin,
+    ColumnNullPercentage,
+)
+from src.metrics.validity_checks import enum_check, range_check, regex_match
 
 # Strategy for generating lists of optional floats (including None, NaN, Inf)
 # Restrict magnitude to avoid overflow issues during summation in tests
@@ -142,3 +148,101 @@ class TestColumnMeanProperties:
         metric = ColumnMean()
         result = metric(df)
         assert result.value is None
+
+
+class TestEdgeCases:
+    """Property-based tests for edge cases (1-row, all nulls, constant values)."""
+
+    @given(
+        data=st.lists(
+            st.floats(allow_nan=False, allow_infinity=False), min_size=1, max_size=1
+        )
+    )
+    @settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
+    def test_single_value_min_max(self, data: list[float]):
+        """Test that min and max are equal to the single value."""
+        df = pl.DataFrame({"col": data}).lazy()
+
+        min_metric = ColumnMin()
+        max_metric = ColumnMax()
+
+        min_res = min_metric(df)
+        max_res = max_metric(df)
+
+        assert min_res.value == data[0]
+        assert max_res.value == data[0]
+
+    @given(data=st.lists(st.none(), min_size=1, max_size=10))
+    @settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
+    def test_all_nulls_min_max(self, data: list[None]):
+        """Test that min and max are None for all-null data."""
+        df = pl.DataFrame({"col": data}, schema={"col": pl.Float64}).lazy()
+
+        min_metric = ColumnMin()
+        max_metric = ColumnMax()
+
+        assert min_metric(df).value is None
+        assert max_metric(df).value is None
+
+    @given(
+        val=st.floats(allow_nan=False, allow_infinity=False),
+        size=st.integers(min_value=2, max_value=10),
+    )
+    @settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
+    def test_constant_value_min_max(self, val: float, size: int):
+        """Test that min and max are equal to the constant value."""
+        data = [val] * size
+        df = pl.DataFrame({"col": data}).lazy()
+
+        min_metric = ColumnMin()
+        max_metric = ColumnMax()
+
+        assert math.isclose(min_metric(df).value, val, rel_tol=1e-9)
+        assert math.isclose(max_metric(df).value, val, rel_tol=1e-9)
+
+
+class TestParameterizedMetrics:
+    """Property-based tests for parameterized metrics invalid handling."""
+
+    @given(pattern=st.text())
+    @settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
+    def test_regex_match_invalid_pattern(self, pattern: str):
+        """Test that regex_match handles invalid patterns gracefully (raises ValueError)."""
+        # We only care about invalid patterns. Valid ones are fine.
+        try:
+            import re
+
+            re.compile(pattern)
+            # If it compiles, it's valid, so we skip this test case
+            return
+        except re.error:
+            pass
+
+        df = pl.DataFrame({"col": ["a", "b"]}).lazy()
+
+        # It should raise ValueError, not crash with internal error
+        with pytest.raises(ValueError, match="Invalid regex pattern"):
+            regex_match(df, pattern=pattern)
+
+    @given(min_val=st.floats(allow_nan=False), max_val=st.floats(allow_nan=False))
+    @settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
+    def test_range_check_invalid_range(self, min_val: float, max_val: float):
+        """Test range_check with min > max."""
+        if min_val <= max_val:
+            return
+
+        df = pl.DataFrame({"col": [1.0, 2.0]}).lazy()
+
+        # Implementation raises ValueError if min > max
+        with pytest.raises(ValueError, match="Invalid range"):
+            range_check(df, min=min_val, max=max_val)
+
+    @given(allowed=st.lists(st.text(), min_size=0, max_size=0))
+    @settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
+    def test_enum_check_empty_allowed(self, allowed: list[str]):
+        """Test enum_check with empty allowed list."""
+        df = pl.DataFrame({"col": ["a", "b"]}).lazy()
+
+        # If allowed is empty, nothing matches. Result should be 0.0.
+        result = enum_check(df, allowed=allowed)
+        assert result.value == 0.0

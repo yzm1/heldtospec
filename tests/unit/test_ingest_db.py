@@ -6,7 +6,41 @@ import pytest
 from quivra.config import DatabaseSource
 from quivra.errors import DataIngestError
 from quivra.ingest import load_source
-from quivra.ingest.db import _read_database
+from quivra.ingest.db import _read_database, _validate_db_uri
+
+
+def test_validate_db_uri_success():
+    """Test _validate_db_uri with valid schemes."""
+    valid_uris = [
+        "postgres://user:pass@host/db",
+        "postgresql://user:pass@host/db",
+        "mysql://user:pass@host/db",
+        "sqlite:///:memory:",
+        "mssql://host/db",
+    ]
+    for uri in valid_uris:
+        _validate_db_uri(uri)  # Should not raise
+
+
+def test_validate_db_uri_invalid_format():
+    """Test _validate_db_uri with invalid format."""
+    with pytest.raises(DataIngestError, match="Must contain '://' separator"):
+        _validate_db_uri("invalid_uri_format")
+
+
+def test_validate_db_uri_unsupported_scheme():
+    """Test _validate_db_uri with unsupported scheme."""
+    with pytest.raises(DataIngestError, match="Unsupported database scheme: 'mongodb'"):
+        _validate_db_uri("mongodb://localhost:27017/db")
+
+
+def test_read_database_missing_dependency():
+    """Test _read_database raises helpful error when connectorx is missing."""
+    with patch("polars.read_database_uri", side_effect=ImportError("connectorx")):
+        with pytest.raises(
+            DataIngestError, match=r"Please install it with: pip install 'quivra\[db\]'"
+        ):
+            _read_database("postgres://localhost/db", "SELECT 1")
 
 
 def test_read_database_success():
