@@ -177,7 +177,7 @@ def register(
     parameters: dict[str, dict[str, Any]] | None = None,
     param_schema: dict[str, dict[str, Any]]
     | None = None,  # Backward compatibility alias
-) -> Callable[..., Any]:
+) -> Any:
     """
     Decorator to register a metric class or function with optional metadata.
 

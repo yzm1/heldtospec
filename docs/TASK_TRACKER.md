@@ -473,12 +473,12 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 9.1.1 | Fix `registry.py:348` - type signature mismatch returning Any from Callable | None | src/quivra/registry.py | Low | Must | not-started | |
-| 9.1.2 | Fix `stability_checks.py:65,292` - use `from polars.exceptions import PolarsError` | None | src/metrics/stability_checks.py | Low | Must | not-started | |
+| 9.1.1 | Fix `registry.py:348` - type signature mismatch returning Any from Callable | None | src/quivra/registry.py | Low | Must | completed | A1 |
+| 9.1.2 | Fix `stability_checks.py:65,292` - use `from polars.exceptions import PolarsError` | None | src/metrics/stability_checks.py | Low | Must | completed | A1 |
 | 9.1.3 | Fix `stability_checks.py:154` - str-bytes-safe f-string issue | None | src/metrics/stability_checks.py | Low | Should | not-started | |
-| 9.1.4 | Fix `stability_checks.py:375` - incompatible type assignment (str to float\|None) | None | src/metrics/stability_checks.py | Low | Must | not-started | |
+| 9.1.4 | Fix `stability_checks.py:375` - incompatible type assignment (str to float\|None) | None | src/metrics/stability_checks.py | Low | Must | completed | A1 |
 | 9.1.5 | Fix `source_validation.py:25` - returning Any from function declared int\|None | None | src/metrics/network/source_validation.py | Low | Should | not-started | |
-| 9.1.6 | Fix `source_validation.py:75` - use `from polars.exceptions import PolarsError` | None | src/metrics/network/source_validation.py | Low | Must | not-started | |
+| 9.1.6 | Fix `source_validation.py:75` - use `from polars.exceptions import PolarsError` | None | src/metrics/network/source_validation.py | Low | Must | completed | A1 |
 
 ### Linting Issues (ruff)
 
@@ -510,9 +510,9 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 9.5.1 | Remove `debug_schema_cache.py` - temporary debug script in repo root | None | /debug_schema_cache.py | Low | Must | not-started | |
-| 9.5.2 | Remove `repro_loader.py` - temporary reproduction script in repo root | None | /repro_loader.py | Low | Must | not-started | |
-| 9.5.3 | Fix typo: rename `examples/biews_condig.yaml` → `examples/views_config.yaml` | None | examples/biews_condig.yaml | Low | Should | not-started | |
+| 9.5.1 | Remove `debug_schema_cache.py` - temporary debug script in repo root | None | /debug_schema_cache.py | Low | Must | completed | A1 |
+| 9.5.2 | Remove `repro_loader.py` - temporary reproduction script in repo root | None | /repro_loader.py | Low | Must | completed | A1 |
+| 9.5.3 | Fix typo: rename `examples/biews_condig.yaml` → `examples/views_config.yaml` | None | examples/biews_condig.yaml | Low | Should | completed | A1 |
 
 ### Files to Move/Consolidate
 

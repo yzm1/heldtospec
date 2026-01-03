@@ -1,7 +1,9 @@
 # --- src/metrics/stability_checks.py ---
 import datetime
+from typing import Any
 
 import polars as pl
+from polars.exceptions import PolarsError
 
 from quivra.capabilities import (
     ViewCapability,
@@ -62,7 +64,7 @@ class CrossRunOutputStability:
                         .to_series()
                         .drop_nulls()
                     )
-                except pl.PolarsError:
+                except PolarsError:
                     logger.warning(
                         f"Metric '{self.name}': Column '{col_name}' (numeric) failed to cast to Float64 for stddev. Stddev will be None."
                     )
@@ -289,7 +291,7 @@ class ValueAnomalyZScore:
                     .to_series()
                     .drop_nulls()
                 )
-            except pl.PolarsError as e:
+            except PolarsError as e:
                 return MetricResult(
                     value=None,
                     details={
@@ -362,7 +364,7 @@ class ValueAnomalyZScore:
                 z_score = abs(last_value - mean_val) / std_val
                 is_anomaly = z_score > threshold
 
-            result_dict = {
+            result_dict: dict[str, Any] = {
                 "is_anomaly": is_anomaly,
                 "z_score": z_score,
                 "value": last_value,
@@ -373,7 +375,7 @@ class ValueAnomalyZScore:
             }
             if reason_msg:
                 result_dict["reason"] = reason_msg
-            
+
             return MetricResult(value=is_anomaly, details=result_dict)
         except Exception as e:
             logger.error(

@@ -1,6 +1,7 @@
 # --- src/metrics/network/source_validation.py ---
 
 import polars as pl
+from polars.exceptions import PolarsError
 
 from quivra.log import logger
 from quivra.metric_result import MetricResult
@@ -72,7 +73,7 @@ class ResearchSourceUrlValidity:
                 .filter(pl.col(url_col_name).is_not_null())
                 .collect()
             )
-        except pl.PolarsError as e:
+        except PolarsError as e:
             # If explode fails (e.g. not a list column), assume it's already one URL per row.
             logger.warning(
                 f"Could not explode column '{url_col_name}' for URL validity check (error: {e}). Assuming one URL per row."
