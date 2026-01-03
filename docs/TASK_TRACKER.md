@@ -462,7 +462,7 @@
 | X.8.2 | Add code of conduct to repository | None | CODE_OF_CONDUCT.md | Low | Should | completed | A1 |
 | X.9.1 | Create performance baseline tests (store metrics in CI) | 7.1.2 | benchmarks/ | Medium | Could | completed | A1 |
 | X.9.2 | Implement metrics regression detection (alert if throughput drops >10%) | X.9.1 | .github/workflows/ | Medium | Could | completed | A1 |
-| X.10.1 | Create Docker image for Quivra (optional) | 8.3.5 | Dockerfile | Medium | Could | not-started | |
+| X.10.1 | Create Docker image for Quivra (optional) | 8.3.5 | Dockerfile | Medium | Could | completed | A1 |
 | X.10.2 | Publish Docker image to Docker Hub (optional) | X.10.1 | Docker Hub registry | Low | Could | not-started | |
 
 ---

@@ -357,6 +357,15 @@ quivra --migrate-config old_config.yaml --validate
 
 ---
 
+## Documentation
+
+*   [Getting Started](docs/GETTING_STARTED.md): Setup and first steps.
+*   [Configuration Reference](docs/CONFIG_REFERENCE.md): Detailed YAML schema.
+*   [Custom Metrics](docs/CUSTOM_METRICS.md): How to write your own metrics.
+*   [Performance Guide](docs/PERFORMANCE.md): Optimization tips.
+*   [Plugin System](docs/plugins.md): Adding custom data loaders.
+*   [Architecture Decisions](docs/ADR/): Key design choices.
+
 ## Contributing
 
 1.  Fork & `git clone`
@@ -368,6 +377,15 @@ We use **Ruff** for formatting and linting. Pre-commit hooks can help automate t
 
 ---
 
+## Credits
+
+**Quivra** is developed and maintained by **Yali Zak-Malkin** (yalizakmalkin@gmail.com).
+
+*   GitHub: [yzm1](https://github.com/yzm1)
+*   LinkedIn: [yzm-sw](https://www.linkedin.com/in/yzm-sw/)
+
+Special thanks to the open-source community and the Polars team for their excellent work.
+
 ## License
 
 Quivra is distributed under the **Apache License 2.0**.  
@@ -377,4 +395,4 @@ You may freely use, modify, and distribute it—commercially or otherwise—prov
 
 ---
 
-*© 2025 — Quivra project.*
+*© 2025-2026 — Quivra project.*
