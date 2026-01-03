@@ -282,9 +282,9 @@
 | 8.3.1 | Package validation: `python -m build` produces valid wheel | 8.2.1 | ROADMAP Phase 8.3 | Low | Must | completed | |
 | 8.3.2 | Package validation: Install from wheel in clean virtualenv | 8.3.1 | ROADMAP Phase 8.3 | Low | Must | completed | |
 | 8.3.3 | Test PyPI: Upload to TestPyPI and verify install | 8.3.1 | ROADMAP Phase 8.3 | Low | Should | completed | |
-| 8.3.4 | TestPyPI Release: Create git tag v0.2.0 | 8.3.3 | ROADMAP Phase 8.3 | Low | Must | not-started | |
-| 8.3.5 | TestPyPI: Re-upload v0.2.0 after Should/Could tasks | 8.3.4, All Should/Could | ROADMAP Phase 8.3 | Low | Must | not-started | |
-| 8.3.6 | Verify: `pip install --index-url https://test.pypi.org/simple/ quivra` works | 8.3.5 | ROADMAP Phase 8.3 | Low | Must | not-started | |
+| 8.3.4 | TestPyPI Release: Create git tag v0.2.0 | 8.3.3 | ROADMAP Phase 8.3 | Low | Must | completed | A1 |
+| 8.3.5 | TestPyPI: Re-upload v0.2.0 after Should/Could tasks | 8.3.4, All Should/Could | ROADMAP Phase 8.3 | Low | Must | completed | A1 |
+| 8.3.6 | Verify: `pip install --index-url https://test.pypi.org/simple/ quivra` works | 8.3.5 | ROADMAP Phase 8.3 | Low | Must | completed | A1 |
 | 8.4.1 | Create GitHub Release with detailed changelog | 8.3.5, 8.2.6 | GitHub Releases, ROADMAP Phase 8.4 | Low | Should | not-started | |
 | 8.4.2 | Announcement: Tweet/post on X with demo GIF | 8.4.1 | ROADMAP Phase 8.4 | Low | Should | not-started | |
 | 8.4.3 | Announcement: Post on r/Python and r/dataengineering | 8.4.1 | ROADMAP Phase 8.4 | Low | Should | not-started | |
