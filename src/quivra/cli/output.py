@@ -1,7 +1,9 @@
 """Output formatting for Quivra results in multiple formats."""
 
+import json
 from enum import Enum
 from pathlib import Path
+from typing import Any
 
 import polars as pl
 from rich.console import Console
@@ -9,6 +11,8 @@ from rich.table import Table
 from tabulate import tabulate
 
 from ..errors import ConfigError
+from ..log import logger
+from ..metric_result import MetricResult
 from ..registry import get_all_metadata
 
 console = Console()
@@ -21,6 +25,122 @@ class OutputFormat(str, Enum):
     JSON = "json"
     CSV = "csv"
     PARQUET = "parquet"
+
+
+def results_to_dataframe(results: list[dict[str, Any]]) -> pl.DataFrame:
+    """Convert evaluator results to Polars DataFrame with proper serialization.
+
+    Handles MetricResult objects and legacy dict results, serializing complex
+    types (dict, list) to JSON strings for robust DataFrame creation.
+
+    Args:
+        results: List of result dicts from evaluator, may contain:
+            - metric: str - metric name
+            - column: str | None - column name if applicable
+            - value: Any - metric value (can be MetricResult)
+            - analysis_task: str - task name
+            - other metadata fields
+
+    Returns:
+        DataFrame with columns: analysis_task, metric, column, value, and
+        optionally details, error, plus any metadata fields.
+
+    Examples:
+        >>> from quivra.metric_result import MetricResult
+        >>> results = [
+        ...     {"metric": "row_count", "value": MetricResult(value=100),
+        ...      "analysis_task": "task1", "column": None}
+        ... ]
+        >>> df = results_to_dataframe(results)
+        >>> "value" in df.columns
+        True
+    """
+    if not results:
+        # Return empty DataFrame with expected schema
+        return pl.DataFrame(
+            schema={
+                "analysis_task": pl.String,
+                "metric": pl.String,
+                "column": pl.String,
+                "value": pl.String,
+            }
+        )
+
+    processed_rows: list[dict[str, Any]] = []
+
+    for result in results:
+        row = result.copy()
+        value = row.get("value")
+
+        # If value is a MetricResult, extract its components
+        if isinstance(value, MetricResult):
+            metric_dict = value.to_output_row()
+            row["value"] = metric_dict.get("value")
+
+            # Add details and error if present
+            if "details" in metric_dict:
+                row["details"] = metric_dict["details"]
+            if "error" in metric_dict:
+                row["error"] = metric_dict["error"]
+        else:
+            # Legacy value - serialize complex types
+            row["value"] = _serialize_value(value, result.get("metric", "unknown"))
+
+        processed_rows.append(row)
+
+    # Create DataFrame
+    df = pl.DataFrame(processed_rows)
+
+    # Ensure proper column ordering if all columns exist
+    desired_order = ["analysis_task", "metric", "column", "value"]
+    optional_cols = ["details", "error"]
+
+    # Build final column order
+    columns_order = []
+    for col in desired_order:
+        if col in df.columns:
+            columns_order.append(col)
+
+    # Add optional columns
+    for col in optional_cols:
+        if col in df.columns:
+            columns_order.append(col)
+
+    # Add remaining metadata columns
+    for col in df.columns:
+        if col not in columns_order:
+            columns_order.append(col)
+
+    return df.select(columns_order)
+
+
+def _serialize_value(value: Any, metric_name: str) -> Any:
+    """Serialize complex values for DataFrame storage.
+
+    Args:
+        value: Value to serialize
+        metric_name: Name of metric (for logging)
+
+    Returns:
+        Serialized value: JSON string for dict/list, str() for other complex types,
+        or the value itself for scalars
+    """
+    if isinstance(value, (dict, list)):
+        try:
+            return json.dumps(value)
+        except TypeError as e:
+            logger.warning(
+                f"Metric '{metric_name}' produced a complex type that could not be "
+                f"JSON serialized: {e}. Storing as string representation."
+            )
+            return str(value)
+    elif not isinstance(value, (str, int, float, bool, type(None))):
+        logger.warning(
+            f"Metric '{metric_name}' produced a non-scalar type: {type(value)}. "
+            f"Storing as string representation."
+        )
+        return str(value)
+    return value
 
 
 def output_results(

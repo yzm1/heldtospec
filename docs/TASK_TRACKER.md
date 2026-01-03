@@ -329,7 +329,7 @@
 | 2.7.3 | Create `ConfigLoader` class to orchestrate loading, validation, substitution | 2.7.2 | src/quivra/config/loader.py | Medium | Should | not-started | |
 | 2.7.4 | Implement config merging for multiple `-c` config files | 2.7.3 | src/quivra/cli.py, ROADMAP | Medium | Should | not-started | |
 | 2.7.5 | Test config merging with overlapping analysis tasks | 2.7.4 | tests/unit/test_config_merge.py | Medium | Should | not-started | |
-| 2.8.1 | Create output serialization module for `MetricResult` → DataFrame | 3.5 (MetricResult) | src/quivra/cli/output.py | Medium | Should | not-started | |
+| 2.8.1 | Create output serialization module for `MetricResult` → DataFrame | 3.5 (MetricResult) | src/quivra/cli/output.py | Medium | Should | completed | A1 |
 | 2.8.2 | Implement JSON serialization of metrics with details and metadata | 2.8.1 | src/quivra/cli/output.py | Low | Should | not-started | |
 | 2.8.3 | Implement CSV output with metric columns (metric, column, value, details) | 2.8.1 | src/quivra/cli/output.py | Low | Should | not-started | |
 
@@ -366,10 +366,10 @@
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 4.1.6 | Move legacy `views.py` to `views/legacy.py` for backward compat | 4.1.1 | src/quivra/views/legacy.py | Low | Should | completed | A1 |
 | 4.1.7 | Create `views/__init__.py` re-exporting all strategies | 4.1.1 | src/quivra/views/__init__.py | Low | Should | completed | A1 |
-| 4.2.6 | Implement `resolve_columns()` helper function | 4.2.3 | src/quivra/views/strategies.py | Medium | Should | not-started | A1 |
+| 4.2.6 | Implement `resolve_columns()` helper function | 4.2.3 | src/quivra/views/strategies.py | Medium | Should | completed | A1 |
 | 4.2.7 | Test column filtering with overlapping patterns | 4.2.4 | tests/unit/test_column_filtering.py | Low | Should | completed | A1 |
 | 4.2.8 | Test column range selection (inclusive bounds) | 4.2.4 | tests/unit/test_column_filtering.py | Low | Should | completed | A1 |
-| 4.3.4 | Verify 5 strategies consolidate to 4 without capability loss | 4.3.1 | src/quivra/views/strategies.py, tests/ | Medium | Should | not-started | A1 |
+| 4.3.4 | Verify 5 strategies consolidate to 4 without capability loss | 4.3.1 | src/quivra/views/strategies.py, tests/ | Medium | Should | completed | A1 |
 | 4.3.5 | Add deprecation warnings to logger output for old names | 4.1.3 | src/quivra/log.py | Low | Should | completed | A1 |
 
 ### Phase 5 Extended Tasks (Documentation, Builder)
@@ -421,8 +421,8 @@
 | 8.2.10 | Pre-release checklist: No unused imports | 0.4.3 | src/, tests/ | Low | Should | completed | A1 |
 | 8.2.11 | Pre-release checklist: All test docstrings are descriptive | 6.1.1 | tests/ | Low | Should | completed | A1 |
 | 8.2.12 | Pre-release checklist: CHANGELOG.md lists all breaking changes | 0.5.1 | CHANGELOG.md, ROADMAP Phase 8.2 | Low | Should | completed | A1 |
-| 8.3.7 | Create MANIFEST.in for non-Python file inclusion | 8.3.1 | MANIFEST.in | Low | Should | not-started | |
-| 8.3.8 | Verify LICENSE and NOTICE files are included in wheel | 8.3.1 | dist/quivra-*.whl | Low | Should | not-started | |
+| 8.3.7 | Create MANIFEST.in for non-Python file inclusion | 8.3.1 | MANIFEST.in | Low | Should | completed | A1 |
+| 8.3.8 | Verify LICENSE and NOTICE files are included in wheel | 8.3.1 | dist/quivra-*.whl | Low | Should | completed | A1 |
 | 8.4.6 | Monitor first 5 GitHub Issues post-release and respond | 8.4.1 | GitHub Issues | Low | Should | not-started | |
 | 8.4.7 | Record terminal demo GIF for announcements | 8.4.1 | README.md, ROADMAP Phase 8.4 | Low | Should | not-started | |
 | 8.5.1 | Implement `quivra migrate-config` CLI command for v0.1→v1.0 migration | 4.1.3, 2.2.1 | src/quivra/cli.py, Appendix C | Medium | Should | not-started | |

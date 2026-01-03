@@ -1,0 +1,31 @@
+# MANIFEST.in - Specify additional files to include in source distributions
+#
+# This file ensures that important project files are included when building
+# source distributions (sdist). For wheel distributions, setuptools automatically
+# includes files specified in pyproject.toml's license-files.
+
+# Core documentation files
+include README.md
+include CHANGELOG.md
+include LICENSE
+include NOTICE
+
+# Community and contribution files
+include CODE_OF_CONDUCT.md
+include CONTRIBUTING.md
+include SECURITY.md
+
+# Example configuration files
+recursive-include examples *.yaml *.json *.csv
+prune examples/data/runs
+
+# Documentation
+recursive-include docs *.md
+prune docs/plans
+
+# Exclude development and build artifacts
+global-exclude __pycache__
+global-exclude *.py[co]
+global-exclude .DS_Store
+global-exclude *.so
+global-exclude *.dylib
