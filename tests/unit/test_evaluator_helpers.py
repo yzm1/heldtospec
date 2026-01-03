@@ -4,9 +4,10 @@ import logging
 import polars as pl
 import pytest
 
-from quivra.config import AnalysisTask, ColumnMetricRule, ThresholdRule
+from quivra.config import AnalysisTask, ColumnMetricRule, MetricSpec, ThresholdRule
 from quivra.errors import ExitCode
 from quivra.evaluator import (
+    ThresholdViolation,
     _apply_metric_and_get_value,
     _coerce_numeric_value,
     _evaluate_iterative_column_metrics,
@@ -210,6 +211,44 @@ def test_check_thresholds_skips_invalid_rows():
     thresholds = {"test_metric": ThresholdRule(min=10.0)}
     violations = check_thresholds(results, thresholds, {})
 
+    assert len(violations) == 0
+
+
+def test_check_thresholds_eq_violation():
+    metrics = [{"metric": "count", "column": "all", "value": 100}]
+    rules = {"count": ThresholdRule(metric="count", column="all", eq=50)}
+    violations = check_thresholds(metrics, rules, {})
+    assert len(violations) == 1
+    assert violations[0].threshold_type == "eq"
+    assert violations[0].threshold == 50
+    assert violations[0].value == 100
+
+
+def test_check_thresholds_eq_no_violation():
+    metrics = [{"metric": "count", "column": "all", "value": 50}]
+    rules = {"count": ThresholdRule(metric="count", column="all", eq=50)}
+    violations = check_thresholds(metrics, rules, {})
+    assert len(violations) == 0
+
+
+def test_check_thresholds_eq_with_float():
+    metrics = [{"metric": "ratio", "column": "all", "value": 0.75}]
+    rules = {"ratio": ThresholdRule(metric="ratio", column="all", eq=0.5)}
+    violations = check_thresholds(metrics, rules, {})
+    assert len(violations) == 1
+    assert violations[0].threshold_type == "eq"
+    assert violations[0].threshold == 0.5
+    assert violations[0].value == 0.75
+
+
+def test_check_thresholds_eq_combined_with_min_max():
+    # Test that eq can be used alongside min/max in the same rule
+    metrics = [{"metric": "value", "column": "all", "value": 50}]
+    rules = {
+        "value": ThresholdRule(metric="value", column="all", min=0, max=100, eq=50)
+    }
+    violations = check_thresholds(metrics, rules, {})
+    # Should pass eq, min, and max checks
     assert len(violations) == 0
 
 

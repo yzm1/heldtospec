@@ -4,7 +4,8 @@ import json
 import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Dict, Optional, Tuple, Union
+from typing import List as TypingList
 
 import polars as pl
 
@@ -83,6 +84,16 @@ def check_thresholds(
         if numeric_value is None:
             continue
 
+        if rule.eq is not None and numeric_value != rule.eq:
+            violations.append(
+                ThresholdViolation(
+                    metric=metric_name,
+                    column=column_name,
+                    value=numeric_value,
+                    threshold_type="eq",
+                    threshold=rule.eq,
+                )
+            )
         if rule.min is not None and numeric_value < rule.min:
             violations.append(
                 ThresholdViolation(

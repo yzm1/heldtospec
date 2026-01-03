@@ -2,7 +2,10 @@
 
 from typing import (  # Keep standard typing for Pydantic
     Any,
+    Dict,
+    List,
     Literal,
+    Optional,
     Union,
 )
 
@@ -103,6 +106,7 @@ class ColumnMetricRule(BaseModel):
 class ThresholdRule(BaseModel):
     min: float | None = None
     max: float | None = None
+    eq: float | None = None  # Exact value match
 
 
 class AnalysisTask(BaseModel):

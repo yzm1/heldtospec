@@ -19,7 +19,9 @@ class TestResultsToDataFrame:
                 "analysis_task": "task1",
                 "metric": "row_count",
                 "column": None,
-                "value": MetricResult(value=100, details={"count": 100, "source": "db"}),
+                "value": MetricResult(
+                    value=100, details={"count": 100, "source": "db"}
+                ),
             }
         ]
 

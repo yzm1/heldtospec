@@ -321,7 +321,7 @@
 | 2.5.6 | Define ExitCode constants in `src/quivra/errors.py` | 2.5.1 | src/quivra/errors.py, ROADMAP Phase 2.5 | Low | Must | completed | A1 |
 | 2.6.3 | Create `ThresholdRule` Pydantic model with min/max fields | 2.6.1 | src/quivra/config.py, ROADMAP Phase 2.6 | Low | Should | completed | A1 |
 | 2.6.4 | Create `ThresholdViolation` dataclass for reporting | 2.6.2 | src/quivra/evaluator.py, ROADMAP Phase 2.6 | Low | Should | completed | A1 |
-| 2.6.5 | Implement threshold comparison logic for min/max/equality | 2.6.2 | src/quivra/evaluator.py | Medium | Should | not-started | |
+| 2.6.5 | Implement threshold comparison logic for min/max/equality | 2.6.2 | src/quivra/evaluator.py | Medium | Should | in-progress | A1 |
 | 2.6.6 | Implement per-column threshold checking | 2.6.5 | src/quivra/evaluator.py, ROADMAP Phase 2.6 | Medium | Should | not-started | |
 | 2.6.7 | Format threshold violation output with helpful diff display | 2.6.2 | src/quivra/cli/errors.py | Low | Should | completed | A1 |
 | 2.7.1 | Create `ThresholdViolationRule` Pydantic model for threshold config | 2.6.1 | src/quivra/config.py | Low | Should | completed | A1 |
@@ -330,8 +330,8 @@
 | 2.7.4 | Implement config merging for multiple `-c` config files | 2.7.3 | src/quivra/cli.py, ROADMAP | Medium | Should | not-started | |
 | 2.7.5 | Test config merging with overlapping analysis tasks | 2.7.4 | tests/unit/test_config_merge.py | Medium | Should | not-started | |
 | 2.8.1 | Create output serialization module for `MetricResult` → DataFrame | 3.5 (MetricResult) | src/quivra/cli/output.py | Medium | Should | completed | A1 |
-| 2.8.2 | Implement JSON serialization of metrics with details and metadata | 2.8.1 | src/quivra/cli/output.py | Low | Should | not-started | |
-| 2.8.3 | Implement CSV output with metric columns (metric, column, value, details) | 2.8.1 | src/quivra/cli/output.py | Low | Should | not-started | |
+| 2.8.2 | Implement JSON serialization of metrics with details and metadata | 2.8.1 | src/quivra/cli/output.py | Low | Should | in-progress | A1 |
+| 2.8.3 | Implement CSV output with metric columns (metric, column, value, details) | 2.8.1 | src/quivra/cli/output.py | Low | Should | in-progress | A1 |
 
 ### Phase 3 Extended Tasks (Metric System) - Continued
 
