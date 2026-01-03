@@ -502,9 +502,9 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 9.4.1 | Add security warning in docs about `row_query` SQL expression execution | None | docs/CONFIG_REFERENCE.md, src/quivra/ingest/core.py:282 | Low | Should | not-started | |
-| 9.4.2 | Add security warning in docs about custom metric code execution | None | docs/CUSTOM_METRICS.md, src/quivra/metric_loader.py | Low | Should | not-started | |
-| 9.4.3 | Add warning about credentials in database URIs (avoid logging) | None | docs/CONFIG_REFERENCE.md, src/quivra/ingest/db.py | Low | Should | not-started | |
+| 9.4.1 | Add security warning in docs about `row_query` SQL expression execution | None | docs/CONFIG_REFERENCE.md, src/quivra/ingest/core.py:282 | Low | Should | completed | A1 |
+| 9.4.2 | Add security warning in docs about custom metric code execution | None | docs/CUSTOM_METRICS.md, src/quivra/metric_loader.py | Low | Should | completed | A1 |
+| 9.4.3 | Add warning about credentials in database URIs (avoid logging) | None | docs/CONFIG_REFERENCE.md, src/quivra/ingest/db.py | Low | Should | completed | A1 |
 
 ### Files to Remove (Debug/Temporary)
 
@@ -527,9 +527,9 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 9.7.1 | Archive or remove completed PLAN_*.md files from docs/ | None | docs/PLAN_*.md (18 files) | Low | Could | not-started | |
-| 9.7.2 | Move planning docs to `docs/plans/archive/` subdirectory | 9.7.1 | docs/plans/ | Low | Could | not-started | |
-| 9.7.3 | Remove `docs/WORKSPACE_SYNC_ISSUE.md` if issue is resolved | None | docs/WORKSPACE_SYNC_ISSUE.md | Low | Should | not-started | |
+| 9.7.1 | Archive or remove completed PLAN_*.md files from docs/ | None | docs/PLAN_*.md (18 files) | Low | Could | completed | A1 |
+| 9.7.2 | Move planning docs to `docs/plans/archive/` subdirectory | 9.7.1 | docs/plans/ | Low | Could | completed | A1 |
+| 9.7.3 | Remove `docs/WORKSPACE_SYNC_ISSUE.md` if issue is resolved | None | docs/WORKSPACE_SYNC_ISSUE.md | Low | Should | completed | A1 |
 
 ### Build Artifacts (verify .gitignore)
 

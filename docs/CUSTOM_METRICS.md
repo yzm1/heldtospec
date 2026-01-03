@@ -35,6 +35,8 @@ Built-in metrics cover common scenarios, but you may need:
 4. **Execution:** Evaluator calls metrics with appropriate data slices
 5. **Reporting:** Results are aggregated and validated against thresholds
 
+> **Security Warning:** Custom metrics execute arbitrary Python code. When loading metrics from external sources or shared repositories, ensure you trust the code. Malicious metrics could access file systems, network resources, or environment variables.
+
 ---
 
 ## Quick Start

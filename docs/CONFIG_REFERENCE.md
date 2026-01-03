@@ -93,6 +93,9 @@ Defines a file-based data source (CSV, JSON, Parquet). Supports local paths and 
 | `cols` | list[string] \| `"All"` \| `"None"` | No | `"All"` | Columns to select. `"All"` = all columns, `"None"` = no columns, `[...]` = specific columns |
 | `rename` | dict[string, string] | No | `{}` | Map of `{old_name: new_name}` for column renaming |
 | `row_query` | string \| null | No | `null` | Polars SQL-style filter expression (e.g., `"age > 18 AND status = 'active'"`) |
+
+> **Security Warning:** The `row_query` field executes SQL expressions directly against your data. While Polars expressions are generally safe, avoid using untrusted input in `row_query` strings, especially if constructing configurations dynamically.
+
 | `data_path` | string \| null | No | `null` | For JSON files: JSONPath to extract nested data (e.g., `"data.records"`) |
 | `json_columns_to_normalize` | list[string] \| null | No | `null` | Columns containing JSON strings to expand into separate columns |
 
@@ -136,6 +139,9 @@ Defines a database query as a data source.
 |-------|------|----------|---------|-------------|
 | `alias` | string | Yes | - | Unique identifier for this query within the data source |
 | `connection_uri` | string | Yes | - | Database connection URI (PostgreSQL, SQLite, etc.) |
+
+> **Security Warning:** Avoid hardcoding credentials (passwords, API keys) directly in `connection_uri`. Use environment variables (e.g., `${DB_PASSWORD}`) or secret management systems. Quivra supports environment variable substitution in configuration files.
+
 | `query` | string | Yes | - | SQL query to execute |
 | `cols` | list[string] \| `"All"` \| `"None"` | No | `"All"` | Columns to select from query results |
 | `rename` | dict[string, string] | No | `{}` | Map of `{old_name: new_name}` for column renaming |
