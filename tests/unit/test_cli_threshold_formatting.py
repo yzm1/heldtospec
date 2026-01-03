@@ -3,7 +3,6 @@
 
 from io import StringIO
 
-import pytest
 from rich.console import Console
 
 from quivra.cli.errors import (

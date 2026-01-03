@@ -42,7 +42,7 @@ class MetricResult:
     """
 
     # Primary scalar value (for thresholds, comparisons)
-    value: int | float | bool | None
+    value: int | float | bool | str | None
 
     # Additional structured data (serialized to JSON in output)
     details: dict[str, Any] = field(default_factory=dict)
@@ -139,8 +139,8 @@ class MetricResult:
             return cls(value=primary, details=raw_value)
 
         # Scalar types → use as primary value
-        if isinstance(raw_value, (int, float, bool, type(None))):
+        if isinstance(raw_value, (int, float, bool, str, type(None))):
             return cls(value=raw_value)
 
-        # String or other → store as detail
+        # Other → store as detail
         return cls(value=None, details={"raw": str(raw_value)})

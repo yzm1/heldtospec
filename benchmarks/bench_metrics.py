@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+import sys
+import time
+from pathlib import Path
+
+import polars as pl
+
+# Add src to path
+sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
+
+import metrics  # Import to register metrics
+from benchmarks.generate_test_data import _build_frame, _write
+from quivra.config import FileSource
+from quivra.ingest import load_file
+from quivra.registry import get_metric_metadata
+
+
+def ensure_data(rows: int, fmt: str, out_dir: Path) -> Path:
+    file_path = out_dir / f"bench_{rows}.{fmt}"
+    if not file_path.exists():
+        print(f"Generating {file_path}...", file=sys.stderr)
+        df = _build_frame(rows, seed=42)
+        _write(df, file_path, fmt)
+    return file_path
+
+
+def bench_metric(
+    metric_name: str, df: pl.LazyFrame, column: str, iterations: int = 5
+) -> float:
+    # Get the callable directly (it's already an instance wrapped by registry)
+    metric_callable = get_metric_metadata(metric_name).callable
+
+    times = []
+    for _ in range(iterations):
+        start = time.perf_counter()
+        # Pass the specific column slice
+        result = metric_callable(df.select(column))
+        end = time.perf_counter()
+        times.append(end - start)
+    return min(times)
+
+
+def main():
+    out_dir = Path("benchmarks/data")
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    rows = 500_000
+    fmt = "parquet"
+    path = ensure_data(rows, fmt, out_dir)
+
+    # Load data once
+    fs = FileSource(path=str(path), alias="bench_source")
+    lf = load_file(fs)
+
+    metrics = [
+        ("column_mean", "value1"),
+        ("column_max", "value1"),
+        ("row_count", "id"),
+        ("column_null_percentage", "name"),
+    ]
+
+    print(f"Benchmarking metrics on {rows} rows ({fmt})")
+    print(f"{'Metric':<25} | {'Column':<10} | {'Time (s)':<10}")
+    print("-" * 50)
+
+    for metric, col in metrics:
+        try:
+            duration = bench_metric(metric, lf, col)
+            print(f"{metric:<25} | {col:<10} | {duration:<10.4f}")
+        except Exception as e:
+            print(f"Failed {metric}: {e}")
+
+
+if __name__ == "__main__":
+    main()

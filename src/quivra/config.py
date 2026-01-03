@@ -2,10 +2,7 @@
 
 from typing import (  # Keep standard typing for Pydantic
     Any,
-    Dict,
-    List,
     Literal,
-    Optional,
     Union,
 )
 

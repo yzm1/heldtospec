@@ -1,30 +1,20 @@
 # tests/metrics/test_metrics_source_validation.py
+import os
+import sys
 from unittest.mock import MagicMock, patch
 
 import polars as pl
 import pytest
 import requests
 
-try:
-    # Use relative path assuming tests/ is sibling to src/
-    from metrics.network.source_validation import ResearchSourceUrlValidity
-    from quivra.log import logger
+# Add src to path to allow imports
+sys.path.append(
+    os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../src"))
+)
 
-    try:
-        from metrics.network.source_validation import (
-            ResearchSourceHallucinationProxy,
-        )
-
-        LLM_METRIC_AVAILABLE = True
-    except ImportError:
-        LLM_METRIC_AVAILABLE = False
-    METRICS_SOURCE_AVAILABLE = True
-except ImportError:
-    METRICS_SOURCE_AVAILABLE = False
-    LLM_METRIC_AVAILABLE = False  # Ensure this is false if outer fails
-
-pytestmark = pytest.mark.skipif(
-    not METRICS_SOURCE_AVAILABLE, reason="Source validation metrics not found"
+from metrics.network.source_validation import (
+    ResearchSourceHallucinationProxy,
+    ResearchSourceUrlValidity,
 )
 
 
@@ -92,31 +82,26 @@ def test_research_source_url_validity(
     # Pass the LazyFrame with strings directly to the metric
     result = metric(url_string_lf)  # Metric should handle non-list input now
 
-    assert isinstance(result, dict)
-    assert result is not None
+    # Updated for MetricResult
+    assert result.value is not None
     # Original list has 7 items, None is filtered, 'invalid-url' is skipped by _check_url_status
     # So URLs checked are: ok, redirect, notfound, timeout, error -> 5 checks
     # FIXED: Update assertion to match expected logic (6 URLs are passed after filter(is_not_null))
     assert (
-        result["checked_count"] == 6
+        result.details["checked_count"] == 6
     )  # ok, redirect, notfound, invalid-url, timeout, error
-    assert result["valid_count"] == 2  # ok, redirect (assuming 200 after redirect)
-    assert result["percent_valid"] == pytest.approx(
-        (2 / 6) * 100, 0.01
-    )  # (2/6)*100 = 33.33%
-    # invalid-url returns None from _check_url_status, not counted in error_codes
-    assert result["error_codes"] == {404: 1, 408: 1, 500: 1}
+
+    # Valid: ok, redirect -> 2
+    assert result.details["valid_count"] == 2
+
+    # Invalid: notfound (404), error (500), timeout (Exception), invalid-url (Exception) -> 4
+    assert result.details["invalid_count"] == 4
+
+    # Score: 2 / 6 * 100 = 33.33
+    assert result.value == pytest.approx(33.33, abs=0.1)
 
 
-@pytest.mark.skipif(
-    not LLM_METRIC_AVAILABLE,
-    reason="LLM Hallucination metric or its dependencies not found",
-)
 def test_research_source_hallucination_proxy_placeholder():
-    from metrics.network.source_validation import (
-        ResearchSourceHallucinationProxy,
-    )
-
     metric = ResearchSourceHallucinationProxy()
     df = pl.LazyFrame(
         {
@@ -129,10 +114,11 @@ def test_research_source_hallucination_proxy_placeholder():
         }
     )
     result = metric(df.select("citations"))
-    assert isinstance(result, dict)
-    assert result is not None
-    if "error" in result:
-        pytest.skip(f"Skipping LLM test: {result['error']}")
-    assert result["checked_count"] == 3
-    assert result["plausible_count"] == 2
-    assert result["percent_plausible"] == pytest.approx(66.67, 0.01)
+
+    # Updated for MetricResult
+    if result.error:
+        pytest.skip(f"Skipping LLM test: {result.error}")
+
+    assert result.details["count"] == 3
+    assert result.details["plausible_count"] == 2
+    assert result.value == pytest.approx(66.67, 0.01)

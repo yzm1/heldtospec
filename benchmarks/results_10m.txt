@@ -1,0 +1,133 @@
+INFO     [quivra] Quivra logger 'quivra' initialized. Effective log level: INFO (numeric: 20)
+Generating benchmarks/data/bench_10000.csv...
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_10000.csv'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_10000.csv'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_10000.csv'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_10000.csv'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_10000.csv'
+Generating benchmarks/data/bench_100000.csv...
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_100000.csv'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_100000.csv'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_100000.csv'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_100000.csv'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_100000.csv'
+Generating benchmarks/data/bench_500000.csv...
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_500000.csv'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_500000.csv'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_500000.csv'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_500000.csv'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_500000.csv'
+Generating benchmarks/data/bench_1000000.csv...
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_1000000.csv'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_1000000.csv'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_1000000.csv'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_1000000.csv'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_1000000.csv'
+Generating benchmarks/data/bench_10000000.csv...
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_10000000.csv'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_10000000.csv'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_10000000.csv'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_10000000.csv'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_10000000.csv'
+Generating benchmarks/data/bench_10000.parquet...
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_10000.parquet'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_10000.parquet'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_10000.parquet'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_10000.parquet'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_10000.parquet'
+Generating benchmarks/data/bench_100000.parquet...
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_100000.parquet'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_100000.parquet'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_100000.parquet'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_100000.parquet'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_100000.parquet'
+Generating benchmarks/data/bench_500000.parquet...
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_500000.parquet'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_500000.parquet'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_500000.parquet'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_500000.parquet'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_500000.parquet'
+Generating benchmarks/data/bench_1000000.parquet...
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_1000000.parquet'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_1000000.parquet'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_1000000.parquet'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_1000000.parquet'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_1000000.parquet'
+Generating benchmarks/data/bench_10000000.parquet...
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_10000000.parquet'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_10000000.parquet'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_10000000.parquet'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_10000000.parquet'
+INFO     [quivra] Loading source (alias: 'bench_source')
+INFO     [quivra] Loading file from path: 'benchmarks/data/bench_10000000.parquet'
+Format     | Rows       | Time (s)   | Rows/s    
+--------------------------------------------------
+Types: <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>
+csv        | 10000      | 0.0200     | 500251    
+Types: <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>
+csv        | 100000     | 0.0581     | 1722515   
+Types: <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>
+csv        | 500000     | 0.2032     | 2460741   
+Types: <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>
+csv        | 1000000    | 0.3902     | 2562508   
+Types: <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>
+csv        | 10000000   | 0.6153     | 16251121  
+Types: <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>
+parquet    | 10000      | 0.0144     | 696194    
+Types: <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>
+parquet    | 100000     | 0.0310     | 3224760   
+Types: <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>
+parquet    | 500000     | 0.0381     | 13113160  
+Types: <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>
+parquet    | 1000000    | 0.0563     | 17767600  
+Types: <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>, <class 'polars.expr.expr.Expr'>
+parquet    | 10000000   | 0.3183     | 31415611  

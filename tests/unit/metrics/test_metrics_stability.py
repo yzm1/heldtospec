@@ -1,22 +1,22 @@
 # tests/metrics/test_metrics_stability.py
 
-from typing import Any, Dict, Optional  # Added Optional
+import os
+import sys
 
 import polars as pl
 import pytest
 
-# Assuming src layout: tests/ is sibling to src/
-# Adjust import path if using flat layout (from metrics.stability_checks import ...)
-# Using the path from the provided text file
-try:
-    from metrics.stability_checks import (
-        CrossRunOutputStability,
-        ValueAnomalyZScore,
-    )
+# Add src to path to allow imports
+sys.path.append(
+    os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../src"))
+)
 
-    METRICS_STABILITY_AVAILABLE = True
-except ImportError:
-    METRICS_STABILITY_AVAILABLE = False
+from metrics.stability_checks import (
+    CrossRunOutputStability,
+    ValueAnomalyZScore,
+)
+
+METRICS_STABILITY_AVAILABLE = True
 
 pytestmark = pytest.mark.skipif(
     not METRICS_STABILITY_AVAILABLE, reason="Stability check metrics not found"
@@ -31,31 +31,30 @@ def cross_run_data_lf() -> pl.LazyFrame:  # Added return type hint
 def test_cross_run_stability(cross_run_data_lf: pl.LazyFrame):  # Added type hint
     metric = CrossRunOutputStability()
     result = metric(cross_run_data_lf)
-    assert isinstance(result, dict)
-    assert result is not None
-    assert result["count"] == 5
-    assert result["range"] == pytest.approx(2.5)
-    assert result["drift"] == pytest.approx(2.5)
-    assert result["stddev"] == pytest.approx(pl.Series([7.0, 7.5, 7.2, 7.3, 9.5]).std())
+    assert result.value is None
+    assert result.details["count"] == 5
+    assert result.details["range"] == pytest.approx(2.5)
+    assert result.details["drift"] == pytest.approx(2.5)
+    assert result.details["stddev"] == pytest.approx(
+        pl.Series([7.0, 7.5, 7.2, 7.3, 9.5]).std()
+    )
 
 
 def test_cross_run_stability_short(cross_run_data_lf: pl.LazyFrame):  # Added type hint
     metric = CrossRunOutputStability()
     result1 = metric(cross_run_data_lf.head(1))
-    assert isinstance(result1, dict)
-    assert result1 is not None
-    assert result1["count"] == 1
-    assert result1["range"] == 0.0
-    assert result1["drift"] == 0.0
-    assert result1["stddev"] == 0.0
+    assert result1.value is None
+    assert result1.details["count"] == 1
+    assert result1.details["range"] == 0.0
+    assert result1.details["drift"] == 0.0
+    assert result1.details["stddev"] == 0.0
 
     result0 = metric(cross_run_data_lf.head(0))
-    assert isinstance(result0, dict)
-    assert result0 is not None
-    assert result0["count"] == 0
-    assert result0["range"] is None
-    assert result0["drift"] is None
-    assert result0["stddev"] is None
+    assert result0.value is None
+    assert result0.details["count"] == 0
+    assert result0.details["range"] is None
+    assert result0.details["drift"] is None
+    assert result0.details["stddev"] is None
 
 
 @pytest.fixture
@@ -83,12 +82,10 @@ def test_value_anomaly_zscore_detected(
 ):  # Added type hints
     metric = zscore_metric_1p0
     result = metric(anomaly_data_lf)
-    assert isinstance(result, dict)
-    assert result is not None
-    assert result["is_anomaly"] is True
-    assert result["value"] == 10.0
-    assert result["z_score"] == pytest.approx(1.7824, abs=1e-4)
-    assert result["threshold"] == 1.0
+    assert result.details["is_anomaly"] is True
+    assert result.details["value"] == 10.0
+    assert result.details["z_score"] == pytest.approx(1.7824, abs=1e-4)
+    assert result.details["threshold"] == 1.0
 
 
 def test_value_anomaly_zscore_not_detected(
@@ -96,24 +93,20 @@ def test_value_anomaly_zscore_not_detected(
 ):  # Added type hints
     metric = zscore_metric_2p0
     result = metric(anomaly_data_lf)
-    assert isinstance(result, dict)
-    assert result is not None
-    assert result["is_anomaly"] is False
-    assert result["z_score"] == pytest.approx(1.7824, abs=1e-4)
-    assert result["threshold"] == 2.0
+    assert result.details["is_anomaly"] is False
+    assert result.details["z_score"] == pytest.approx(1.7824, abs=1e-4)
+    assert result.details["threshold"] == 2.0
 
 
 def test_value_anomaly_zscore_insufficient_data():
     metric = ValueAnomalyZScore()  # Uses default threshold
     df_short = pl.LazyFrame({"value": [5.0, 5.5]})
     result = metric(df_short)
-    assert isinstance(result, dict)
-    assert result is not None
-    assert result["is_anomaly"] is False
-    assert result["z_score"] is None
+    assert result.details["is_anomaly"] is False
+    assert result.details["z_score"] is None
     # FIX: Updated assertion to match the actual, more detailed reason string
     assert (
-        result["reason"]
+        result.details["reason"]
         == "Insufficient data for Z-score (less than 3 non-null values)"
     )
 
@@ -127,12 +120,11 @@ def test_cross_run_stability_no_columns():
     df_empty = pl.LazyFrame()
     result = metric(df_empty)
 
-    assert isinstance(result, dict)
-    assert result["count"] == 0
-    assert result["stddev"] is None
-    assert result["range"] is None
-    assert result["drift"] is None
-    assert result["error"] == "No columns in slice"
+    assert result.details["count"] == 0
+    assert result.details["stddev"] is None
+    assert result.details["range"] is None
+    assert result.details["drift"] is None
+    assert result.error == "No columns in slice"
 
 
 def test_cross_run_stability_non_numeric_column():
@@ -141,12 +133,11 @@ def test_cross_run_stability_non_numeric_column():
     df_string = pl.LazyFrame({"name": ["alice", "bob", "charlie"]})
     result = metric(df_string)
 
-    assert isinstance(result, dict)
-    assert result["count"] == 0
-    assert result["stddev"] is None
-    assert result["range"] is None
-    assert result["drift"] is None
-    assert "not numeric/temporal" in result["error"]
+    assert result.details["count"] == 0
+    assert result.details["stddev"] is None
+    assert result.details["range"] is None
+    assert result.details["drift"] is None
+    assert "not numeric/temporal" in result.error
 
 
 def test_cross_run_stability_cast_failure():
@@ -156,8 +147,8 @@ def test_cross_run_stability_cast_failure():
     df_struct = pl.LazyFrame({"data": [{"x": 1}, {"x": 2}, {"x": 3}]})
     result = metric(df_struct)
 
-    assert isinstance(result, dict)
     # Should handle the cast warning and continue
+    assert result.value is None
 
 
 def test_cross_run_stability_all_null_values():
@@ -166,13 +157,12 @@ def test_cross_run_stability_all_null_values():
     df_nulls = pl.LazyFrame({"value": [None, None, None]})
     result = metric(df_nulls)
 
-    assert isinstance(result, dict)
-    assert result["count"] == 0
-    assert result["stddev"] is None
-    assert result["range"] is None
-    assert result["drift"] is None
+    assert result.details["count"] == 0
+    assert result.details["stddev"] is None
+    assert result.details["range"] is None
+    assert result.details["drift"] is None
     # Null type column is not numeric/temporal
-    assert "not numeric/temporal" in result["error"]
+    assert "not numeric/temporal" in result.error
 
 
 def test_cross_run_stability_with_temporal_dates():
@@ -191,12 +181,11 @@ def test_cross_run_stability_with_temporal_dates():
     )
     result = metric(df_dates)
 
-    assert isinstance(result, dict)
-    assert result["count"] == 3
+    assert result.details["count"] == 3
     # Range should be in seconds: 9 days = 9 * 24 * 3600
-    assert result["range"] == pytest.approx(9 * 24 * 3600)
+    assert result.details["range"] == pytest.approx(9 * 24 * 3600)
     # Drift should be 9 days
-    assert result["drift"] == pytest.approx(9 * 24 * 3600)
+    assert result.details["drift"] == pytest.approx(9 * 24 * 3600)
 
 
 def test_cross_run_stability_with_datetimes():
@@ -215,12 +204,11 @@ def test_cross_run_stability_with_datetimes():
     )
     result = metric(df_datetimes)
 
-    assert isinstance(result, dict)
-    assert result["count"] == 3
+    assert result.details["count"] == 3
     # Range: 4 hours = 4 * 3600 seconds
-    assert result["range"] == pytest.approx(4 * 3600)
+    assert result.details["range"] == pytest.approx(4 * 3600)
     # Drift: 4 hours
-    assert result["drift"] == pytest.approx(4 * 3600)
+    assert result.details["drift"] == pytest.approx(4 * 3600)
 
 
 def test_cross_run_stability_with_timedelta():
@@ -239,12 +227,11 @@ def test_cross_run_stability_with_timedelta():
     )
     result = metric(df_timedelta)
 
-    assert isinstance(result, dict)
-    assert result["count"] == 3
+    assert result.details["count"] == 3
     # Range: 4 hours
-    assert result["range"] == pytest.approx(4 * 3600)
+    assert result.details["range"] == pytest.approx(4 * 3600)
     # Drift: 4 hours
-    assert result["drift"] == pytest.approx(4 * 3600)
+    assert result.details["drift"] == pytest.approx(4 * 3600)
 
 
 def test_cross_run_stability_single_value_stddev():
@@ -253,11 +240,10 @@ def test_cross_run_stability_single_value_stddev():
     df_single = pl.LazyFrame({"value": [5.0]})
     result = metric(df_single)
 
-    assert isinstance(result, dict)
-    assert result["count"] == 1
-    assert result["stddev"] == 0.0
-    assert result["range"] == 0.0
-    assert result["drift"] == 0.0
+    assert result.details["count"] == 1
+    assert result.details["stddev"] == 0.0
+    assert result.details["range"] == 0.0
+    assert result.details["drift"] == 0.0
 
 
 def test_value_anomaly_zscore_no_columns():
@@ -266,11 +252,10 @@ def test_value_anomaly_zscore_no_columns():
     df_empty = pl.LazyFrame()
     result = metric(df_empty)
 
-    assert isinstance(result, dict)
-    assert result["is_anomaly"] is None
-    assert result["z_score"] is None
-    assert result["value"] is None
-    assert result["error"] == "No columns in slice"
+    assert result.details["is_anomaly"] is None
+    assert result.details["z_score"] is None
+    assert result.details["value"] is None
+    assert result.error == "No columns in slice"
 
 
 def test_value_anomaly_zscore_non_numeric_column():
@@ -279,11 +264,10 @@ def test_value_anomaly_zscore_non_numeric_column():
     df_string = pl.LazyFrame({"name": ["alice", "bob", "charlie"]})
     result = metric(df_string)
 
-    assert isinstance(result, dict)
-    assert result["is_anomaly"] is None
-    assert result["z_score"] is None
-    assert result["value"] is None
-    assert "not numeric" in result["error"]
+    assert result.details["is_anomaly"] is None
+    assert result.details["z_score"] is None
+    assert result.details["value"] is None
+    assert "not numeric" in result.error
 
 
 def test_value_anomaly_zscore_all_null_values():
@@ -292,12 +276,11 @@ def test_value_anomaly_zscore_all_null_values():
     df_nulls = pl.LazyFrame({"value": [None, None, None, None]})
     result = metric(df_nulls)
 
-    assert isinstance(result, dict)
     # Null type column is not numeric
-    assert result["is_anomaly"] is None
-    assert result["z_score"] is None
-    assert result["value"] is None
-    assert "not numeric" in result["error"]
+    assert result.details["is_anomaly"] is None
+    assert result.details["z_score"] is None
+    assert result.details["value"] is None
+    assert "not numeric" in result.error
 
 
 def test_value_anomaly_zscore_zero_stddev():
@@ -306,11 +289,10 @@ def test_value_anomaly_zscore_zero_stddev():
     df_constant = pl.LazyFrame({"value": [5.0, 5.0, 5.0, 5.0]})
     result = metric(df_constant)
 
-    assert isinstance(result, dict)
-    assert result["is_anomaly"] is False
-    assert result["z_score"] == 0.0
-    assert result["value"] == 5.0
-    assert "std is zero" in result["reason"]
+    assert result.details["is_anomaly"] is False
+    assert result.details["z_score"] == 0.0
+    assert result.details["value"] == 5.0
+    assert "std is zero" in result.details["reason"]
 
 
 def test_value_anomaly_zscore_threshold_parsing():
@@ -348,9 +330,8 @@ def test_value_anomaly_zscore_with_exact_threshold():
     df = pl.LazyFrame({"value": [10.0, 10.0, 10.0, 20.0]})
     result = metric(df)
 
-    assert isinstance(result, dict)
-    assert result["z_score"] is not None
-    assert result["threshold"] == 1.5
+    assert result.details["z_score"] is not None
+    assert result.details["threshold"] == 1.5
 
 
 def test_value_anomaly_zscore_numeric_with_nulls():
@@ -359,11 +340,10 @@ def test_value_anomaly_zscore_numeric_with_nulls():
     df = pl.LazyFrame({"value": [5.0, None, 5.5, None, 5.2, 5.3, 10.0]})
     result = metric(df)
 
-    assert isinstance(result, dict)
     # Should drop nulls and compute on valid values
-    assert result["value"] == 10.0
-    assert result["count"] == 5  # Non-null values
-    assert result["is_anomaly"] is not None
+    assert result.details["value"] == 10.0
+    assert result.details["count"] == 5  # Non-null values
+    assert result.details["is_anomaly"] is not None
 
 
 def test_cross_run_stability_with_nulls_in_numeric():
@@ -372,7 +352,6 @@ def test_cross_run_stability_with_nulls_in_numeric():
     df = pl.LazyFrame({"score": [7.0, None, 7.5, None, 7.2, 7.3, 9.5]})
     result = metric(df)
 
-    assert isinstance(result, dict)
-    assert result["count"] == 5  # Non-null values
-    assert result["range"] is not None
-    assert result["drift"] is not None
+    assert result.details["count"] == 5  # Non-null values
+    assert result.details["range"] is not None
+    assert result.details["drift"] is not None

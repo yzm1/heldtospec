@@ -18,7 +18,7 @@ class TestStrategyAliases:
         assert "columns" in STRATEGY_ALIASES
         assert "grouped" in STRATEGY_ALIASES
         assert "aggregate" in STRATEGY_ALIASES
-        assert STRATEGY_ALIASES["columns"] == "slice_column_iterative"
+        assert STRATEGY_ALIASES["columns"] == "column_global"
         assert STRATEGY_ALIASES["grouped"] == "grouped_column_iterative"
         assert STRATEGY_ALIASES["aggregate"] == "slice_aggregate"
 
@@ -26,7 +26,7 @@ class TestStrategyAliases:
         """Test that aliases resolve to the correct strategy instances."""
         # Test 'columns' alias
         strategy = get_view_strategy_instance("columns")
-        assert strategy.strategy_name == "slice_column_iterative"
+        assert strategy.strategy_name == "column_global"
 
         # Test 'grouped' alias
         strategy = get_view_strategy_instance("grouped")
@@ -221,12 +221,12 @@ class TestBackwardCompatibility:
 
     def test_migration_path_from_old_to_new(self):
         """Test that users can migrate from old names to new aliases."""
-        # Old config
+        # Old config (explicit name)
         old_task = AnalysisTask(
             name="test",
             dataset="data",
-            view="slice_column_iterative",
-            strategy_options={"column_range": "a,b"},
+            view="column_global",
+            strategy_options={},
         )
 
         # New config with alias
@@ -234,7 +234,7 @@ class TestBackwardCompatibility:
             name="test",
             dataset="data",
             view="columns",
-            strategy_options={"column_range": "a,b"},
+            strategy_options={},
         )
 
         # Both should resolve to same underlying strategy
@@ -243,5 +243,6 @@ class TestBackwardCompatibility:
             old_strategy = get_view_strategy_instance(old_task.data_view_strategy)
             new_strategy = get_view_strategy_instance(new_task.data_view_strategy)
 
-            assert old_strategy.strategy_name == new_strategy.strategy_name
-            assert old_strategy.strategy_name == "slice_column_iterative"
+            # Both resolve to column_global now
+            assert old_strategy.strategy_name == "column_global"
+            assert new_strategy.strategy_name == "column_global"

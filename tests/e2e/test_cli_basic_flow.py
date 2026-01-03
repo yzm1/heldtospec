@@ -315,3 +315,65 @@ def test_log_level_debug(basic_config_file):
     # Debug mode should produce verbose output
     combined_output = result.stdout + result.stderr
     assert "DEBUG" in combined_output or len(result.stderr) > 100
+
+
+def test_parquet_to_json_pipeline(temp_test_dir):
+    """Test pipeline reading Parquet and outputting JSON."""
+    import polars as pl
+
+    # 1. Create Parquet file
+    parquet_path = temp_test_dir / "data.parquet"
+    df = pl.DataFrame({"id": [1, 2, 3], "val": [10, 20, 30]})
+    df.write_parquet(parquet_path)
+
+    # 2. Create Config
+    config_path = temp_test_dir / "parquet_config.yaml"
+    config_content = f"""data_sources:
+  - name: parquet_ds
+    files:
+      - alias: main
+        path: "{parquet_path}"
+
+analysis_tasks:
+  - name: parquet_task
+    dataset: parquet_ds
+    view: columns
+    default_metrics:
+      - row_count
+"""
+    config_path.write_text(config_content)
+
+    # 3. Run CLI
+    output_json = temp_test_dir / "results.json"
+    cmd = [
+        "python3",
+        "-m",
+        "quivra",
+        "-c",
+        str(config_path),
+        "--format",
+        "json",
+        "--out",
+        str(output_json),
+    ]
+
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    assert result.returncode == 0, f"CLI failed: {result.stderr}"
+
+    # 4. Verify Output
+    assert output_json.exists()
+    with open(output_json) as f:
+        data = json.load(f)
+
+    # Expecting a list of result objects
+    assert isinstance(data, list)
+    if not data:
+        print(f"DEBUG: Data is empty. Stderr: {result.stderr}")
+    else:
+        print(f"DEBUG: Data content: {json.dumps(data, indent=2)}")
+    assert len(data) >= 1
+
+    # Check content
+    row = next(r for r in data if r["metric"] == "row_count")
+    assert row["value"] == 3
+    assert row["analysis_task"] == "parquet_task"

@@ -1,10 +1,9 @@
 # src/metrics/ml/reasoning_checks.py
 import re
-from typing import Any, Dict, Optional
 
 import polars as pl
 
-from quivra.errors import MetricError
+from quivra.metric_result import MetricResult
 from quivra.registry import register
 
 
@@ -13,7 +12,7 @@ class ReasoningQualityAssessmentLLM:
     # ... (no changes needed here as df.columns was already avoided) ...
     name = "reasoning_quality_assessment_llm"
 
-    def __call__(self, df: pl.LazyFrame) -> dict[str, Any] | None:
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
         from quivra.log import logger
 
         logger.warning(
@@ -23,14 +22,14 @@ class ReasoningQualityAssessmentLLM:
         # FIXED: Use collect_schema()
         schema_names = df.collect_schema().names()
         if not schema_names:
-            return None
+            return MetricResult(value=None, details={"count": 0})
         col_name = schema_names[0]  # Expects column of reasoning text strings
 
         reasonings = (
             df.select(pl.col(col_name)).drop_nulls().collect().to_series().to_list()
         )
         if not reasonings:
-            return {"avg_score": None, "count": 0}
+            return MetricResult(value=None, details={"count": 0})
 
         total_score = 0
         count = 0
@@ -42,7 +41,7 @@ class ReasoningQualityAssessmentLLM:
             count += 1
 
         avg_score = round(total_score / count, 2) if count > 0 else None
-        return {"avg_score": avg_score, "count": count}
+        return MetricResult(value=avg_score, details={"count": count})
 
 
 @register
@@ -58,13 +57,15 @@ class ReasoningConsistencyHeuristic:
     uncertainty_pattern = re.compile("|".join(uncertainty_keywords), re.IGNORECASE)
     high_score_threshold = 7.0
 
-    def __call__(self, df: pl.LazyFrame) -> dict[str, Any] | None:
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
         required_cols = ["score", "reasoning"]
         # FIXED: Use collect_schema()
         schema_names = df.collect_schema().names()
         if not all(c in schema_names for c in required_cols):
-            raise MetricError(
-                f"Input for {self.name} must contain columns: {required_cols}"
+            # Instead of raising, return error result
+            return MetricResult(
+                value=None,
+                error=f"Input for {self.name} must contain columns: {required_cols}",
             )
 
         try:
@@ -97,13 +98,15 @@ class ReasoningConsistencyHeuristic:
                 else 0.0
             )
 
-            return {
-                "high_score_count": high_score_count,
-                "contradiction_keyword_count": contradiction_count,
-                "contradiction_percent": round(contradiction_percent, 2),
-            }
+            return MetricResult(
+                value=round(contradiction_percent, 2),
+                details={
+                    "high_score_count": high_score_count,
+                    "contradiction_keyword_count": contradiction_count,
+                },
+            )
         except Exception as e:
             from quivra.log import logger
 
             logger.error(f"Error calculating {self.name}: {e}")
-            return None
+            return MetricResult(value=None, error=str(e))

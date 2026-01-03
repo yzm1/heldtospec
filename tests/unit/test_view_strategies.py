@@ -2,13 +2,10 @@
 import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
-from pydantic import (
-    ValidationError as PydanticValidationError,
-)
 
 from quivra.capabilities import ViewCapability
-from quivra.config import AnalysisTask, ColumnMetricRule
-from quivra.errors import ConfigError, ViewError
+from quivra.config import AnalysisTask
+from quivra.errors import ConfigError
 from quivra.view_strategies import (
     ALL_VIEW_STRATEGIES,
     ColumnGlobalOptions,
@@ -164,7 +161,7 @@ def test_slice_column_iterative_invalid_range(
     validated_options = strategy.get_validated_options(
         task_bad_range, available_cols_for_strategies
     )
-    expected_error_pattern = r"Task 'task_strat_slice_column_iterative', Strategy 'slice_column_iterative': End col 'non_existent' not in \['id', 'order_val', 'col_a', 'col_b', 'col_c'\]"
+    expected_error_pattern = r"Task 'task_strat_slice_column_iterative', Strategy 'slice_column_iterative': Columns not found: \['non_existent'\]"
     with pytest.raises(ConfigError, match=expected_error_pattern):
         list(
             strategy.generate_slices(
@@ -321,7 +318,7 @@ def test_column_range_start_column_not_found():
     df = pl.LazyFrame({"A": [1], "B": [2], "C": [3]})
     strategy = SliceColumnIterativeStrategy()
 
-    with pytest.raises(ConfigError, match="Start col 'nonexistent' not in"):
+    with pytest.raises(ConfigError, match=r"Columns not found: \['nonexistent'\]"):
         strategy._get_column_range_slice(df, "nonexistent,B", "test_task")
 
 
@@ -330,7 +327,7 @@ def test_column_range_end_column_not_found():
     df = pl.LazyFrame({"A": [1], "B": [2], "C": [3]})
     strategy = SliceColumnIterativeStrategy()
 
-    with pytest.raises(ConfigError, match="End col 'nonexistent' not in"):
+    with pytest.raises(ConfigError, match=r"Columns not found: \['nonexistent'\]"):
         strategy._get_column_range_slice(df, "A,nonexistent", "test_task")
 
 

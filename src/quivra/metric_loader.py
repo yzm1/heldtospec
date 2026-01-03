@@ -2,12 +2,9 @@
 
 import importlib
 import pkgutil
-import sys
 from collections.abc import Iterable
-from importlib.metadata import EntryPoint
 from importlib.metadata import entry_points as importlib_entry_points
 from pathlib import Path
-from typing import Optional
 
 from . import registry
 from .config import RootConfig

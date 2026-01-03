@@ -234,6 +234,23 @@ A **data view strategy** determines how data is prepared and presented to metric
 | `slice_aggregate` | Select column range, apply metrics to entire multi-column slice | `column_range` | `ACCEPTS_COLUMN_RANGE_SLICING`, `PROVIDES_AGGREGATE_SLICE` |
 | `predictor_target_correlation` | Analyze relationships between predictor and target columns | `predictor_cols`, `target_cols` | `PROVIDES_PREDICTOR_TARGET_PAIR`, `ACCEPTS_DATASOURCE_GROUPING` |
 
+**New Strategy Aliases (v0.2.0+):**
+
+For improved clarity, new strategy aliases are available:
+- `columns` → replaces `column_global`, `slice_column_iterative`
+- `grouped` → replaces `grouped_column_iterative`
+- `aggregate` → replaces `slice_aggregate`
+
+Old names are deprecated but still work for backward compatibility. Use new names in new configurations:
+
+```yaml
+# New style (recommended)
+view: columns
+
+# Old style (deprecated)
+view: column_global
+```
+
 ---
 
 ### Strategy Options
@@ -317,6 +334,50 @@ default_metrics:
 ```
 
 Metrics in `default_metrics` are applied unless overridden by `column_metrics` for specific columns.
+
+#### Parameterized Metrics
+
+Metrics can accept runtime parameters. Parameters are specified using a dict/object format:
+
+```yaml
+default_metrics:
+  # Simple metric (string)
+  - row_count
+  
+  # Parameterized metrics (dict with 'name' and 'parameters')
+  - name: column_percentile
+    parameters:
+      p: 95  # 95th percentile
+  
+  - name: regex_match
+    parameters:
+      pattern: "^[A-Z]{3}-[0-9]{4}$"  # Format: ABC-1234
+      case_sensitive: true
+  
+  - name: range_check
+    parameters:
+      min: 0
+      max: 100
+  
+  - name: enum_check
+    parameters:
+      allowed_values: ["draft", "published", "archived"]
+```
+
+**Common Parameterized Metrics:**
+
+| Metric | Parameters | Description |
+|--------|-----------|-------------|
+| `column_percentile` | `p` (int, 0-100) | Calculate percentile value |
+| `regex_match` | `pattern` (str), `case_sensitive` (bool, optional) | Match column values against regex pattern |
+| `range_check` | `min` (float, optional), `max` (float, optional) | Check if values fall within range |
+| `enum_check` | `allowed_values` (list[str]) | Validate categorical values against allowed list |
+| `unique_key_check` | `columns` (list[str]) | Check for uniqueness across multiple columns |
+
+For a complete list of metrics and their parameters, run:
+```bash
+quivra --list-metrics
+```
 
 #### Column Metric Rules
 
@@ -532,9 +593,11 @@ analysis_tasks:
 
 - [Getting Started Guide](GETTING_STARTED.md) - Step-by-step tutorial
 - [README](../README.md) - Quick-start and overview
-- Built-in Metrics Documentation (coming soon)
-- Custom Metrics Guide (coming soon)
+- [Metrics Reference](METRICS.md) - Complete list of built-in metrics
+- [Custom Metrics Guide](CUSTOM_METRICS.md) - How to create your own metrics
+- [Performance Optimization](PERFORMANCE.md) - Tips for large datasets
+- [Examples Directory](../examples/) - Ready-to-run example configurations
 
 ---
 
-*Configuration Reference for Quivra v0.2.0 | [Project Home](../README.md)*
+*Configuration Reference for Quivra v0.2.0 | Updated: 2026-01-02 | [Project Home](../README.md)*

@@ -1,9 +1,7 @@
 # --- src/quivra/views.py ---
 
-import re
 from collections.abc import Iterator
-from typing import Any, Dict, Tuple
-from typing import List as TypingList
+from typing import Any
 
 import polars as pl
 

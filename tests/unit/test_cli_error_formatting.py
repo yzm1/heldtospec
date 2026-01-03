@@ -1,8 +1,6 @@
 """Tests for rich error formatting module."""
 
-from io import StringIO
 
-import pytest
 
 from quivra.cli.errors import (
     QuivraUserError,

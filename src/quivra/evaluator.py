@@ -4,8 +4,7 @@ import json
 import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import Any, Dict, Optional, Tuple, Union
-from typing import List as TypingList
+from typing import Any
 
 import polars as pl
 
@@ -13,7 +12,9 @@ from .config import AnalysisTask, ColumnMetricRule, MetricSpec, ThresholdRule
 from .config_utils import parse_metric_spec
 from .errors import ExitCode, MetricError
 from .log import logger
+from .metric_result import MetricResult
 from .registry import metrics as get_metric_funcs
+from .views.strategies import STRATEGY_ALIASES
 
 
 @dataclass(frozen=True)
@@ -179,11 +180,11 @@ def _apply_metric_and_get_value(
     task_name: str,
     column_name: str | None = None,
     is_predictor_target_metric: bool = False,
-) -> Any:
+) -> MetricResult:
     """
     Applies a single metric function to the given data_input with parameters.
     Parameters are passed as **kwargs to the metric function.
-    Returns the metric's output or an error string.
+    Returns a MetricResult object (wrapping legacy returns if necessary).
     """
     log_context_parts = [f"AnalysisTask '{task_name}'", f"Metric '{metric_name}'"]
     if column_name:
@@ -207,10 +208,13 @@ def _apply_metric_and_get_value(
             logger.error(
                 f"{log_context}: Invalid data_input type '{type(data_input)}' for metric execution."
             )
-            return "ERROR: Internal evaluator error - invalid data provided to metric"
+            return MetricResult(
+                value=None,
+                error="Internal evaluator error - invalid data provided to metric",
+            )
 
         logger.debug(f"{log_context}: Succeeded.")
-        return result
+        return MetricResult.from_legacy(result)
     except TypeError as e:
         # Check if error is due to unexpected kwargs (backward compatibility)
         if "unexpected keyword argument" in str(e) and parameters:
@@ -224,19 +228,21 @@ def _apply_metric_and_get_value(
                     result = metric_fn(data_input[0], data_input[1])
                 else:
                     result = metric_fn(data_input)
-                return result
+                return MetricResult.from_legacy(result)
             except Exception as retry_e:
                 logger.error(
                     f"{log_context}: Failed even without parameters: {retry_e}",
                     exc_info=True,
                 )
-                return f"ERROR: {type(retry_e).__name__}: {retry_e}"
+                return MetricResult(
+                    value=None, error=f"{type(retry_e).__name__}: {retry_e}"
+                )
         # Re-raise if not a parameter issue
         logger.error(
             f"{log_context}: TypeError during metric execution: {e}",
             exc_info=True,
         )
-        return f"ERROR: TypeError: {e}"
+        return MetricResult(value=None, error=f"TypeError: {e}")
     except MetricError as me:  # Raised by the registry's wrapper
         err_msg = (
             me.args[0] if me.args else "Metric execution failed (unknown MetricError)."
@@ -248,23 +254,55 @@ def _apply_metric_and_get_value(
             )
             try:
                 if is_predictor_target_metric and isinstance(data_input, tuple):
-                    return metric_fn(data_input[0], data_input[1])
-                if isinstance(data_input, pl.LazyFrame):
-                    return metric_fn(data_input)
+                    result = metric_fn(data_input[0], data_input[1])
+                elif isinstance(data_input, pl.LazyFrame):
+                    result = metric_fn(data_input)
+                else:
+                    # Should be unreachable given the outer try block checks, but safe
+                    result = None
+                return MetricResult.from_legacy(result)
             except Exception as retry_e:
                 logger.error(
                     f"{log_context}: Retry without parameters failed: {retry_e}",
                     exc_info=True,
                 )
-                return f"ERROR: {type(retry_e).__name__}: {retry_e}"
+                return MetricResult(
+                    value=None, error=f"{type(retry_e).__name__}: {retry_e}"
+                )
 
-        return f"ERROR: {err_msg}"  # Already logged by registry, just return message
+        return MetricResult(
+            value=None, error=str(err_msg)
+        )  # Already logged by registry, just return message
     except Exception as e:
         logger.error(
             f"{log_context}: Unexpected error during metric application: {e}",
             exc_info=True,
         )
-        return f"ERROR: Unexpected evaluator error - {type(e).__name__}: {e}"
+        return MetricResult(
+            value=None, error=f"Unexpected evaluator error - {type(e).__name__}: {e}"
+        )
+
+
+def _process_metric_result(
+    metric_name: str, task_name: str, result: MetricResult
+) -> dict[str, Any]:
+    """
+    Extracts value and details from MetricResult.
+    Returns a dict with 'value' and optionally 'details' and 'error'.
+    """
+    output: dict[str, Any] = {}
+
+    if result.error:
+        # Backward compatibility: value starts with "ERROR:"
+        output["value"] = f"ERROR: {result.error}"
+        output["error"] = result.error
+    else:
+        output["value"] = _serialize_metric_value(metric_name, task_name, result.value)
+
+    if result.details:
+        output["details"] = result.details
+
+    return output
 
 
 # --- Evaluation Logic for different Data View Strategies ---
@@ -288,16 +326,18 @@ def _evaluate_slice_aggregate(
 
     for m_name, params in metrics_with_params:
         metric_fn = get_metric_funcs([m_name])[0]
-        raw_value = _apply_metric_and_get_value(
+        metric_result = _apply_metric_and_get_value(
             m_name, metric_fn, slice_lf, params, task_config.name
         )
-        serialized_value = _serialize_metric_value(m_name, task_config.name, raw_value)
+        processed_result = _process_metric_result(
+            m_name, task_config.name, metric_result
+        )
         results.append(
             {
                 **meta_info,
                 "column": meta_info.get("column_range_applied", "N/A_SLICE_AGGREGATE"),
                 "metric": m_name,
-                "value": serialized_value,
+                **processed_result,
             }
         )
     return results
@@ -334,18 +374,18 @@ def _evaluate_iterative_column_metrics(  # Covers column_global, grouped_column_
             col_specific_lf = slice_lf.select(
                 col_name
             )  # Metric operates on single-column frame
-            raw_value = _apply_metric_and_get_value(
+            metric_result = _apply_metric_and_get_value(
                 m_name, metric_fn, col_specific_lf, params, task_config.name, col_name
             )
-            serialized_value = _serialize_metric_value(
-                m_name, task_config.name, raw_value
+            processed_result = _process_metric_result(
+                m_name, task_config.name, metric_result
             )
             results.append(
                 {
                     **meta_info,
                     "column": col_name,
                     "metric": m_name,
-                    "value": serialized_value,
+                    **processed_result,
                 }
             )
     return results
@@ -371,7 +411,7 @@ def _evaluate_predictor_target(
 
     for m_name, params in metrics_with_params:
         metric_fn = get_metric_funcs([m_name])[0]
-        raw_value = _apply_metric_and_get_value(
+        metric_result = _apply_metric_and_get_value(
             m_name,
             metric_fn,
             data_slice_tuple,
@@ -379,13 +419,15 @@ def _evaluate_predictor_target(
             task_config.name,
             is_predictor_target_metric=True,
         )
-        serialized_value = _serialize_metric_value(m_name, task_config.name, raw_value)
+        processed_result = _process_metric_result(
+            m_name, task_config.name, metric_result
+        )
         results.append(
             {
                 **meta_info,
                 "column": meta_info.get("target_column"),  # From strategy's meta_info
                 "metric": m_name,
-                "value": serialized_value,
+                **processed_result,
             }
         )
     return results
@@ -468,10 +510,14 @@ def run_analysis_task(
             continue
         # -------------------------------------------
 
-        evaluation_func = EVALUATION_HANDLERS.get(task_config.data_view_strategy)
+        # Resolve strategy alias if present
+        strategy_name = STRATEGY_ALIASES.get(
+            task_config.data_view_strategy, task_config.data_view_strategy
+        )
+        evaluation_func = EVALUATION_HANDLERS.get(strategy_name)
         if not evaluation_func:
             logger.error(
-                f"AnalysisTask '{task_config.name}': No evaluation handler for strategy '{task_config.data_view_strategy}'. Skipping slice."
+                f"AnalysisTask '{task_config.name}': No evaluation handler for strategy '{task_config.data_view_strategy}' (resolved to '{strategy_name}'). Skipping slice."
             )
             has_metric_errors = True
             all_task_results.append(

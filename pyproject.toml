@@ -129,3 +129,28 @@ log_cli_format = "%(levelname)-8s [%(name)s] %(message)s"
 filterwarnings = [
     "ignore::DeprecationWarning", # Example: Ignore specific warnings if needed
 ]
+
+[tool.coverage.run]
+source = ["src"]
+omit = [
+    "src/quivra/__main__.py",           # Entry point
+    "src/quivra/cli/__main__.py",       # Entry point
+    "src/quivra/cli.py",                # Deprecated CLI file (moved to cli/main.py)
+    "src/quivra/ingest.py",             # Deprecated ingest file (moved to ingest/__init__.py)
+    "src/quivra/views/legacy.py",       # Legacy compatibility shim
+    "src/quivra/builder/*",             # Interactive builder (tested manually, hard to unit test)
+    "*/tests/*",                        # Test files
+]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "raise AssertionError",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+    "@(abc\\.)?abstractmethod",
+]
+precision = 2
+show_missing = true

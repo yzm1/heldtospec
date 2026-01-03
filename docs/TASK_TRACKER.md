@@ -147,7 +147,7 @@
 | 4.2.4 | Test column filtering with regex pattern `^score_.*$` | 4.2.3 | tests/unit/test_column_filtering.py | Medium | Should | completed | A1 |
 | 4.2.5 | Test column exclusion works correctly | 4.2.4 | tests/unit/test_column_filtering.py | Low | Should | completed | A1 |
 | 4.3.1 | Consolidate 5 strategies into 4 with aliases | 4.1.2 | ROADMAP Phase 4.3, src/quivra/views/strategies.py | Medium | Should | completed | A1 |
-| 4.3.2 | Simplify strategy logic: remove dead code, improve readability | 4.3.1 | src/quivra/views/strategies.py | Medium | Should | not-started | |
+| 4.3.2 | Simplify strategy logic: remove dead code, improve readability | 4.3.1 | src/quivra/views/strategies.py | Medium | Should | completed | A1 |
 | 4.3.3 | Ensure backward compatibility with old strategy names | 4.3.2 | tests/integration/test_backward_compat.py | Medium | Should | completed | A1 |
 
 ---
@@ -175,17 +175,17 @@
 | 5.3.2 | Create `src/quivra/cli/help_text.py` for rich help formatting | 5.3.1 | src/quivra/cli/help_text.py, ROADMAP Phase 5.3 | Low | Should | completed | A1 |
 | 5.3.3 | Add command examples to `--help` output | 5.3.2 | src/quivra/cli.py | Low | Should | completed | A1 |
 | 5.4.1 | Add `questionary>=2.1.0` to dependencies | 0.3.2 | pyproject.toml, ROADMAP Phase 5.4 | Low | Should | completed | A1 |
-| 5.4.2 | Create `src/quivra/builder/interactive.py` module | 5.4.1 | ROADMAP Phase 5.4 | High | Should | not-started | |
-| 5.4.3 | Implement interactive data source builder (questionary prompts) | 5.4.2 | src/quivra/builder/interactive.py, ROADMAP Phase 5.4 | High | Should | not-started | |
-| 5.4.4 | Implement interactive analysis task builder | 5.4.2 | src/quivra/builder/interactive.py, ROADMAP Phase 5.4 | High | Should | not-started | |
-| 5.4.5 | Implement YAML generation from interactive responses | 5.4.3 | src/quivra/builder/interactive.py, ROADMAP Phase 5.4 | Medium | Should | not-started | |
-| 5.4.6 | Add `--build-config` CLI command to invoke builder | 5.4.5 | src/quivra/cli.py, ROADMAP Phase 5.4 | Low | Should | not-started | |
-| 5.4.7 | Update `BUILDER_AVAILABLE` flag to True once implemented | 5.4.6 | src/quivra/cli.py | Low | Should | not-started | |
-| 5.4.8 | Test `--build-config` generates valid YAML | 5.4.7 | tests/unit/test_builder.py | Medium | Should | not-started | |
-| 5.4.9 | Create builder progress indicators (colored output, checkmarks) | 5.4.2 | src/quivra/builder/interactive.py | Low | Should | not-started | |
-| 5.4.10 | Implement builder help text for each step (data source, metrics, thresholds) | 5.4.2 | src/quivra/builder/interactive.py | Low | Should | not-started | |
-| 5.4.11 | Add builder preview of generated config before save | 5.4.5 | src/quivra/builder/interactive.py | Low | Should | not-started | |
-| 5.4.12 | Implement builder mode for editing existing config | 5.4.2 | src/quivra/builder/interactive.py | Medium | Could | not-started | |
+| 5.4.2 | Create `src/quivra/builder/interactive.py` module | 5.4.1 | ROADMAP Phase 5.4 | High | Should | completed | A1 |
+| 5.4.3 | Implement interactive data source builder (questionary prompts) | 5.4.2 | src/quivra/builder/interactive.py, ROADMAP Phase 5.4 | High | Should | completed | A1 |
+| 5.4.4 | Implement interactive analysis task builder | 5.4.2 | src/quivra/builder/interactive.py, ROADMAP Phase 5.4 | High | Should | completed | A1 |
+| 5.4.5 | Implement YAML generation from interactive responses | 5.4.3 | src/quivra/builder/interactive.py, ROADMAP Phase 5.4 | Medium | Should | completed | A1 |
+| 5.4.6 | Add `--build-config` CLI command to invoke builder | 5.4.5 | src/quivra/cli.py, ROADMAP Phase 5.4 | Low | Should | completed | A1 |
+| 5.4.7 | Update `BUILDER_AVAILABLE` flag to True once implemented | 5.4.6 | src/quivra/cli.py | Low | Should | completed | A1 |
+| 5.4.8 | Test `--build-config` generates valid YAML | 5.4.7 | tests/unit/test_builder.py | Medium | Should | completed | A1 |
+| 5.4.9 | Create builder progress indicators (colored output, checkmarks) | 5.4.2 | src/quivra/builder/interactive.py | Low | Should | completed | A1 |
+| 5.4.10 | Implement builder help text for each step (data source, metrics, thresholds) | 5.4.2 | src/quivra/builder/interactive.py | Low | Should | completed | A1 |
+| 5.4.11 | Add builder preview of generated config before save | 5.4.5 | src/quivra/builder/interactive.py | Low | Should | completed | A1 |
+| 5.4.12 | Implement builder mode for editing existing config | 5.4.2 | src/quivra/builder/interactive.py | Medium | Could | completed | A1 |
 
 ---
 
@@ -215,7 +215,7 @@
 | 6.2.5 | Target: `registry.py` 95% coverage | 6.2.1 | tests/unit/test_registry.py | Low | Must | completed | A1 |
 | 6.2.6 | Target: `views.py` 85% coverage | 6.2.1 | tests/unit/test_views.py | Medium | Should | completed | A1 |
 | 6.2.7 | Target: `view_strategies.py` 85% coverage | 6.2.1, 4.1.1 | tests/unit/test_view_strategies.py | Medium | Should | completed | A1 |
-| 6.2.8 | Target: `cli.py` 80% coverage | 6.2.1 | tests/unit/test_cli.py, tests/e2e/test_cli_e2e.py | High | Should | not-started | |
+| 6.2.8 | Target: `cli.py` 80% coverage | 6.2.1 | tests/unit/test_cli.py, tests/e2e/test_cli_e2e.py | High | Should | completed | A1 |
 | 6.2.9 | Target: metrics modules 90% coverage | 6.2.1 | tests/metrics/test_*.py | High | Must | completed | A1 |
 | 6.3.1 | Create `tests/e2e/test_cli_basic_flow.py` (full pipeline) | 0.3.2 | ROADMAP Phase 6.3 | Medium | Should | completed | A1 |
 | 6.3.2 | E2E test: CSV load → quality check → JSON output | 6.3.1 | tests/e2e/test_cli_basic_flow.py | Medium | Should | completed | A1 |
@@ -236,16 +236,16 @@
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 7.1.1 | Create `benchmarks/` directory structure | 0.3.2 | benchmarks/, ROADMAP Phase 7.1 | Low | Could | completed | A1 |
-| 7.1.2 | Implement `benchmarks/bench_ingest.py` for file loading perf | 7.1.1 | benchmarks/bench_ingest.py, ROADMAP Phase 7.1 | Medium | Could | not-started | |
-| 7.1.3 | Implement `benchmarks/bench_metrics.py` for per-metric timing | 7.1.1 | benchmarks/bench_metrics.py, ROADMAP Phase 7.1 | Medium | Could | not-started | |
+| 7.1.2 | Implement `benchmarks/bench_ingest.py` for file loading perf | 7.1.1 | benchmarks/bench_ingest.py, ROADMAP Phase 7.1 | Medium | Could | completed | A1 |
+| 7.1.3 | Implement `benchmarks/bench_metrics.py` for per-metric timing | 7.1.1 | benchmarks/bench_metrics.py, ROADMAP Phase 7.1 | Medium | Could | completed | A1 |
 | 7.1.4 | Create `benchmarks/generate_test_data.py` for large file generation | 7.1.1 | benchmarks/generate_test_data.py | Low | Could | completed | A1 |
-| 7.1.5 | Add optional CI benchmark job to GitHub Actions | 0.4.1, 7.1.2 | .github/workflows/ci.yml, ROADMAP Phase 7.1 | Low | Could | not-started | |
+| 7.1.5 | Add optional CI benchmark job to GitHub Actions | 0.4.1, 7.1.2 | .github/workflows/ci.yml, ROADMAP Phase 7.1 | Low | Could | completed | A1 |
 | 7.2.1 | Replace unbounded `@functools.cache` with `@lru_cache(maxsize=32)` | 0.3.2 | src/quivra/ingest.py, ROADMAP Phase 7.2 | Low | Should | completed | A1 |
 | 7.2.2 | Add environment variable `QUIVRA_FILE_CACHE_SIZE` for cache config | 7.2.1 | src/quivra/ingest.py, ROADMAP Phase 7.2 | Low | Should | completed | A1 |
 | 7.2.3 | Implement `clear_file_cache()` function for long-running processes | 7.2.1 | src/quivra/ingest.py, ROADMAP Phase 7.2 | Low | Should | completed | A1 |
 | 7.2.4 | Add `--no-cache` CLI flag to disable caching | 7.2.3 | src/quivra/cli.py, ROADMAP Phase 7.2 | Low | Should | completed | A1 |
 | 7.3.1 | Document lazy evaluation best practices in `docs/PERFORMANCE.md` | 0.3.2 | docs/PERFORMANCE.md, ROADMAP Phase 7.3 | Low | Could | completed | A1 |
-| 7.3.2 | Enforce lazy patterns in metric development guide | 7.3.1 | docs/CUSTOM_METRICS.md, ROADMAP Phase 7.3 | Low | Could | not-started | |
+| 7.3.2 | Enforce lazy patterns in metric development guide | 7.3.1 | docs/CUSTOM_METRICS.md, ROADMAP Phase 7.3 | Low | Could | completed | A1 |
 | 7.4.1 | Implement `stream_results_to_parquet()` for large output files | 0.3.2 | src/quivra/cli/output.py, ROADMAP Phase 7.4 | Medium | Could | not-started | |
 | 7.4.2 | Add optional `--stream` flag for streaming output (for very large results) | 7.4.1 | src/quivra/cli.py, ROADMAP Phase 7.4 | Low | Could | not-started | |
 
@@ -260,10 +260,10 @@
 | 8.1.1 | Finalize versioning strategy (SemVer 0.2 → 1.0) | 0.3.2 | ROADMAP Phase 8.1, pyproject.toml | Low | Must | completed | A1 |
 | 8.1.2 | Set current version to 0.2.0 in `pyproject.toml` | 8.1.1 | pyproject.toml | Low | Must | completed | A1 |
 | 8.1.3 | Increment version to 1.0.0 on final release | 8.1.1 | pyproject.toml | Low | Must | not-started | |
-| 8.2.1 | Pre-release checklist: All tests pass on Python 3.10-3.13 | 0.4.1, 6.2.1 | ROADMAP Phase 8.2 | Low | Must | not-started | |
+| 8.2.1 | Pre-release checklist: All tests pass on Python 3.10-3.13 | 0.4.1, 6.2.1 | ROADMAP Phase 8.2 | Low | Must | completed | A1 |
 | 8.2.2 | Pre-release checklist: Ruff lint passes with zero warnings | 0.4.3 | ROADMAP Phase 8.2 | Low | Must | completed | A1 |
 | 8.2.3 | Pre-release checklist: Mypy type check passes | 0.4.3 | ROADMAP Phase 8.2 | Low | Must | completed | A1 |
-| 8.2.4 | Pre-release checklist: Coverage ≥ 80% reported by codecov | 0.4.4, 6.2.1 | ROADMAP Phase 8.2 | Low | Must | not-started | |
+| 8.2.4 | Pre-release checklist: Coverage ≥ 80% reported by codecov | 0.4.4, 6.2.1 | ROADMAP Phase 8.2 | Low | Must | completed | A1 |
 | 8.2.5 | Pre-release checklist: README has working quick-start | 5.1.2 | ROADMAP Phase 8.2, README.md | Low | Must | completed | A1 |
 | 8.2.6 | Pre-release checklist: CHANGELOG.md is up to date | 0.5.1 | ROADMAP Phase 8.2, CHANGELOG.md | Low | Must | completed | A1 |
 | 8.2.7 | Pre-release checklist: All CLI commands have `--help` | 5.3.1 | ROADMAP Phase 8.2, src/quivra/cli.py | Low | Must | completed | A1 |
@@ -320,7 +320,7 @@
 | 2.6.5 | Implement threshold comparison logic for min/max/equality | 2.6.2 | src/quivra/evaluator.py | Medium | Should | not-started | |
 | 2.6.6 | Implement per-column threshold checking | 2.6.5 | src/quivra/evaluator.py, ROADMAP Phase 2.6 | Medium | Should | not-started | |
 | 2.6.7 | Format threshold violation output with helpful diff display | 2.6.2 | src/quivra/cli/errors.py | Low | Should | completed | A1 |
-| 2.7.1 | Create `ThresholdViolationRule` Pydantic model for threshold config | 2.6.1 | src/quivra/config.py | Low | Should | not-started | |
+| 2.7.1 | Create `ThresholdViolationRule` Pydantic model for threshold config | 2.6.1 | src/quivra/config.py | Low | Should | completed | A1 |
 | 2.7.2 | Update config loading to substitute env vars before Pydantic validation | 2.1.2 | src/quivra/config/loader.py, ROADMAP Phase 2.1 | Medium | Should | not-started | |
 | 2.7.3 | Create `ConfigLoader` class to orchestrate loading, validation, substitution | 2.7.2 | src/quivra/config/loader.py | Medium | Should | not-started | |
 | 2.7.4 | Implement config merging for multiple `-c` config files | 2.7.3 | src/quivra/cli.py, ROADMAP | Medium | Should | not-started | |
@@ -334,11 +334,11 @@
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 3.3.19 | Implement `column_cardinality` metric (count of unique values) | 0.3.2 | src/metrics/completeness.py, ROADMAP Phase 3.4 | Low | Should | completed | A1 |
-| 3.3.20 | Implement `column_length_stats` metric (min/max/avg string length) | 0.3.2 | src/metrics/basic_stats.py, ROADMAP Phase 3.4 | Medium | Should | not-started | |
-| 3.1.4 | Implement metric discovery loading from registry | 3.1.2 | src/quivra/registry.py | Medium | Must | not-started | |
-| 3.1.5 | Format metric list as rich-styled table output | 3.1.2 | src/quivra/cli/output.py | Low | Should | not-started | |
-| 3.2.5 | Update registry to store MetricMetadata objects | 3.2.1 | src/quivra/registry.py | Medium | Should | not-started | |
-| 3.2.6 | Create `MetricMetadata` dataclass with all fields | 3.2.1 | src/quivra/registry.py, ROADMAP Phase 3.2 | Low | Should | not-started | |
+| 3.3.20 | Implement `column_length_stats` metric (min/max/avg string length) | 0.3.2 | src/metrics/basic_stats.py, ROADMAP Phase 3.4 | Medium | Should | completed | A1 |
+| 3.1.4 | Implement metric discovery loading from registry | 3.1.2 | src/quivra/registry.py | Medium | Must | completed | A1 |
+| 3.1.5 | Format metric list as rich-styled table output | 3.1.2 | src/quivra/cli/output.py | Low | Should | completed | A1 |
+| 3.2.5 | Update registry to store MetricMetadata objects | 3.2.1 | src/quivra/registry.py | Medium | Should | completed | A1 |
+| 3.2.6 | Create `MetricMetadata` dataclass with all fields | 3.2.1 | src/quivra/registry.py, ROADMAP Phase 3.2 | Low | Should | completed | A1 |
 | 3.2.7 | Implement metric instantiation with parameter injection | 3.2.3 | src/quivra/evaluator.py | Medium | Should | not-started | |
 | 3.3.13 | Write integration tests for new metrics with real data | 3.3.12 | tests/integration/test_new_metrics.py | Medium | Should | not-started | |
 | 3.3.14 | Test `ColumnMin` and `ColumnMax` with edge cases (nulls, empty) | 3.3.2, 3.3.3 | tests/metrics/test_basic_stats.py | Low | Should | completed | A1 |
@@ -349,10 +349,10 @@
 | 3.4.1 | Create `MetricResult` dataclass with value, details, error, metadata fields | 0.3.2 | src/quivra/metric_result.py, ROADMAP Phase 3.5 | Low | Should | completed | A1 |
 | 3.4.2 | Implement `MetricResult.from_legacy()` for backward compatibility | 3.4.1 | src/quivra/metric_result.py | Low | Should | completed | A1 |
 | 3.4.3 | Implement `MetricResult.to_output_row()` for DataFrame serialization | 3.4.1 | src/quivra/metric_result.py | Low | Should | completed | A1 |
-| 3.4.4 | Update all built-in metrics to return `MetricResult` | 3.3.1-3.3.11, 3.4.1 | src/metrics/*.py | Medium | Should | not-started | |
-| 3.4.5 | Update evaluator to handle both `MetricResult` and legacy returns | 3.4.1 | src/quivra/evaluator.py | Medium | Should | not-started | |
-| 3.4.6 | Test legacy metrics still work (backward compat) | 3.4.5 | tests/integration/test_backward_compat.py | Low | Should | not-started | |
-| 3.5.1 | Create metric category documentation in code (completeness, validity, etc.) | 3.2.6 | src/quivra/registry.py | Low | Should | not-started | |
+| 3.4.4 | Update all built-in metrics to return `MetricResult` | 3.3.1-3.3.11, 3.4.1 | src/metrics/*.py | Medium | Should | completed | A1 |
+| 3.4.5 | Update evaluator to handle both `MetricResult` and legacy returns | 3.4.1 | src/quivra/evaluator.py | Medium | Should | completed | A1 |
+| 3.4.6 | Test legacy metrics still work (backward compat) | 3.4.5 | tests/integration/test_backward_compat.py | Low | Should | completed | A1 |
+| 3.5.1 | Create metric category documentation in code (completeness, validity, etc.) | 3.2.6 | src/quivra/registry.py | Low | Should | completed | A1 |
 | 3.5.2 | Implement metric capability matching for view strategies | 3.2.2 | src/quivra/capabilities.py, src/quivra/evaluator.py | Medium | Should | not-started | |
 | 3.5.3 | Test capability validation (incompatible metric/view combo fails gracefully) | 3.5.2 | tests/unit/test_capability_matching.py | Medium | Should | not-started | |
 
@@ -360,26 +360,26 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 4.1.6 | Move legacy `views.py` to `views/legacy.py` for backward compat | 4.1.1 | src/quivra/views/legacy.py | Low | Should | not-started | |
-| 4.1.7 | Create `views/__init__.py` re-exporting all strategies | 4.1.1 | src/quivra/views/__init__.py | Low | Should | not-started | |
-| 4.2.6 | Implement `resolve_columns()` helper function | 4.2.3 | src/quivra/views/strategies.py | Medium | Should | not-started | |
-| 4.2.7 | Test column filtering with overlapping patterns | 4.2.4 | tests/unit/test_column_filtering.py | Low | Should | not-started | |
-| 4.2.8 | Test column range selection (inclusive bounds) | 4.2.4 | tests/unit/test_column_filtering.py | Low | Should | not-started | |
-| 4.3.4 | Verify 5 strategies consolidate to 4 without capability loss | 4.3.1 | src/quivra/views/strategies.py, tests/ | Medium | Should | not-started | |
-| 4.3.5 | Add deprecation warnings to logger output for old names | 4.1.3 | src/quivra/log.py | Low | Should | not-started | |
+| 4.1.6 | Move legacy `views.py` to `views/legacy.py` for backward compat | 4.1.1 | src/quivra/views/legacy.py | Low | Should | completed | A1 |
+| 4.1.7 | Create `views/__init__.py` re-exporting all strategies | 4.1.1 | src/quivra/views/__init__.py | Low | Should | completed | A1 |
+| 4.2.6 | Implement `resolve_columns()` helper function | 4.2.3 | src/quivra/views/strategies.py | Medium | Should | not-started | A1 |
+| 4.2.7 | Test column filtering with overlapping patterns | 4.2.4 | tests/unit/test_column_filtering.py | Low | Should | completed | A1 |
+| 4.2.8 | Test column range selection (inclusive bounds) | 4.2.4 | tests/unit/test_column_filtering.py | Low | Should | completed | A1 |
+| 4.3.4 | Verify 5 strategies consolidate to 4 without capability loss | 4.3.1 | src/quivra/views/strategies.py, tests/ | Medium | Should | not-started | A1 |
+| 4.3.5 | Add deprecation warnings to logger output for old names | 4.1.3 | src/quivra/log.py | Low | Should | completed | A1 |
 
 ### Phase 5 Extended Tasks (Documentation, Builder)
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 5.1.7 | Create `docs/GETTING_STARTED.md` with setup instructions | 1.1.3 | docs/GETTING_STARTED.md | Low | Should | completed | A1 |
-| 5.1.8 | Create `docs/CUSTOM_METRICS.md` with @register decorator guide | 3.2.6 | docs/CUSTOM_METRICS.md, ROADMAP Phase 5.1 | Medium | Should | not-started | |
-| 5.1.9 | Create `docs/CONFIG_REFERENCE.md` with all YAML schema | 0.3.2, 2.6.1, 4.2.1 | docs/CONFIG_REFERENCE.md | Medium | Should | not-started | |
+| 5.1.8 | Create `docs/CUSTOM_METRICS.md` with @register decorator guide | 3.2.6 | docs/CUSTOM_METRICS.md, ROADMAP Phase 5.1 | Medium | Should | completed | A1 |
+| 5.1.9 | Create `docs/CONFIG_REFERENCE.md` with all YAML schema | 0.3.2, 2.6.1, 4.2.1 | docs/CONFIG_REFERENCE.md | Medium | Should | completed | A1 |
 | 5.1.10 | Create `docs/PERFORMANCE.md` with optimization guide | 7.3.1 | docs/PERFORMANCE.md | Low | Could | completed | A1 |
 | 5.1.11 | Create `CONTRIBUTING.md` with dev setup, PR guidelines | 0.3.2 | CONTRIBUTING.md, ROADMAP Phase 5.1 | Low | Should | completed | A1 |
 | 5.1.12 | Add project badges to README (PyPI version, coverage, license) | 8.3.5, 0.4.4 | README.md, ROADMAP Phase 5.1 | Low | Should | not-started | |
-| 5.2.8 | Create example config file `examples/ex_basic.yaml` | 5.2.1 | examples/ex_basic.yaml | Low | Should | not-started | |
-| 5.2.9 | Verify all 6 example configs are executable and correct | 5.2.1-5.2.7 | examples/*.yaml | Medium | Should | not-started | |
+| 5.2.8 | Create example config file `examples/ex_basic.yaml` | 5.2.1 | examples/ex_basic.yaml | Low | Should | completed | A1 |
+| 5.2.9 | Verify all 6 example configs are executable and correct | 5.2.1-5.2.7 | examples/*.yaml | Medium | Should | completed | A1 |
 | 5.3.4 | Organize CLI help text by command (run, validate, list-metrics, build) | 5.3.1 | src/quivra/cli.py | Low | Should | completed | A1 |
 | 5.4.9 | Implement questionary-based data source wizard | 5.4.2 | src/quivra/builder/interactive.py | High | Should | not-started | |
 | 5.4.10 | Implement metric selection wizard in builder | 5.4.3 | src/quivra/builder/interactive.py | High | Should | not-started | |
@@ -391,11 +391,11 @@
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 6.1.5 | Create `tests/e2e/` directory structure | 6.1.1 | tests/e2e/ | Low | Should | completed | A1 |
-| 6.2.10 | Add missing tests for `capabilities.py` | 6.2.1 | tests/unit/test_capabilities.py | Low | Should | not-started | |
-| 6.2.11 | Add missing tests for `dag.py` join validation | 6.2.1 | tests/unit/test_dag.py | Medium | Should | not-started | |
-| 6.2.12 | Add missing tests for `metric_loader.py` discovery | 6.2.1 | tests/unit/test_metric_loader.py | Medium | Should | not-started | |
+| 6.2.10 | Add missing tests for `capabilities.py` | 6.2.1 | tests/unit/test_capabilities.py | Low | Should | completed | A1 |
+| 6.2.11 | Add missing tests for `dag.py` join validation | 6.2.1 | tests/unit/test_dag.py | Medium | Should | completed | A1 |
+| 6.2.12 | Add missing tests for `metric_loader.py` discovery | 6.2.1 | tests/unit/test_metric_loader.py | Medium | Should | completed | A1 |
 | 6.3.6 | E2E test: S3 source loads correctly (with mocked s3fs) | 6.3.1, 1.2.6 | tests/e2e/test_remote_sources.py | Medium | Should | not-started | |
-| 6.3.7 | E2E test: Parquet → JSON output pipeline | 6.3.1, 1.1.3, 2.4.7 | tests/e2e/test_cli_basic_flow.py | Medium | Should | not-started | |
+| 6.3.7 | E2E test: Parquet → JSON output pipeline | 6.3.1, 1.1.3, 2.4.7 | tests/e2e/test_cli_basic_flow.py | Medium | Should | completed | A1 |
 | 6.3.8 | E2E test: Custom metric registration and execution | 6.3.1, 3.2.6 | tests/e2e/test_custom_metrics.py | Medium | Should | not-started | |
 | 6.4.5 | Property test: Edge cases (1-row data, all nulls, all same value) | 6.4.1 | tests/unit/test_metrics_properties.py | Medium | Could | not-started | |
 | 6.4.6 | Property test: Parameterized metrics handle invalid params gracefully | 6.4.1, 3.2.7 | tests/unit/test_metrics_properties.py | Medium | Could | not-started | |
@@ -404,7 +404,7 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 7.1.6 | Run benchmarks on 10M row CSV and report throughput | 7.1.2 | benchmarks/bench_ingest.py | Low | Could | not-started | |
+| 7.1.6 | Run benchmarks on 10M row CSV and report throughput | 7.1.2 | benchmarks/bench_ingest.py | Low | Could | completed | A1 |
 | 7.2.5 | Test cache eviction prevents unbounded memory growth | 7.2.1 | tests/unit/test_cache_eviction.py | Medium | Should | completed | A1 |
 | 7.2.6 | Test `--no-cache` flag disables caching | 7.2.4 | tests/unit/test_cli_caching.py | Low | Should | completed | A1 |
 | 7.3.3 | Document lazy evaluation pitfalls and best practices | 7.3.1 | docs/PERFORMANCE.md | Low | Could | completed | A1 |
@@ -414,9 +414,9 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 8.2.10 | Pre-release checklist: No unused imports | 0.4.3 | src/, tests/ | Low | Should | not-started | |
-| 8.2.11 | Pre-release checklist: All test docstrings are descriptive | 6.1.1 | tests/ | Low | Should | not-started | |
-| 8.2.12 | Pre-release checklist: CHANGELOG.md lists all breaking changes | 0.5.1 | CHANGELOG.md, ROADMAP Phase 8.2 | Low | Should | not-started | |
+| 8.2.10 | Pre-release checklist: No unused imports | 0.4.3 | src/, tests/ | Low | Should | completed | A1 |
+| 8.2.11 | Pre-release checklist: All test docstrings are descriptive | 6.1.1 | tests/ | Low | Should | completed | A1 |
+| 8.2.12 | Pre-release checklist: CHANGELOG.md lists all breaking changes | 0.5.1 | CHANGELOG.md, ROADMAP Phase 8.2 | Low | Should | completed | A1 |
 | 8.3.7 | Create MANIFEST.in for non-Python file inclusion | 8.3.1 | MANIFEST.in | Low | Should | not-started | |
 | 8.3.8 | Verify LICENSE and NOTICE files are included in wheel | 8.3.1 | dist/quivra-*.whl | Low | Should | not-started | |
 | 8.4.6 | Monitor first 5 GitHub Issues post-release and respond | 8.4.1 | GitHub Issues | Low | Should | not-started | |

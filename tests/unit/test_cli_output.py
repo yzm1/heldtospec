@@ -1,7 +1,5 @@
 """Tests for output formatting module."""
 
-import sys
-from io import StringIO
 from pathlib import Path
 
 import polars as pl

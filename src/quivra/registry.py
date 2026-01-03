@@ -2,14 +2,43 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from enum import Enum
 from functools import wraps
-from typing import Any, Dict, Optional
-from typing import List as TypingList
+from typing import Any
 
 from .errors import ConfigError, MetricError
 
 # Import the configured logger instance directly
 from .log import logger
+
+
+class MetricCategory(str, Enum):
+    """Standard metric categories for organizing and filtering metrics.
+
+    These categories help users understand the purpose of each metric and enable
+    filtering/grouping in the CLI and documentation.
+
+    Categories:
+        BASIC_STATS: Basic statistical measures (mean, median, std, min, max, percentiles)
+        COMPLETENESS: Data completeness and presence checks (null %, row counts, data exists)
+        VALIDITY: Data validity and format checks (range, enum, regex, type checks)
+        CONSISTENCY: Cross-record consistency checks (stability, anomaly detection)
+        UNIQUENESS: Uniqueness and cardinality metrics
+        CORRELATION: Correlation and relationship metrics (Pearson r, predictor-target analysis)
+        QUALITY: LLM/ML quality assessment metrics (reasoning quality, hallucination detection)
+        NETWORK: Network/URL validation metrics (source validation)
+        OTHER: Miscellaneous or uncategorized metrics
+    """
+
+    BASIC_STATS = "basic_stats"
+    COMPLETENESS = "completeness"
+    VALIDITY = "validity"
+    CONSISTENCY = "consistency"
+    UNIQUENESS = "uniqueness"
+    CORRELATION = "correlation"
+    QUALITY = "quality"
+    NETWORK = "network"
+    OTHER = "other"
 
 
 @dataclass
@@ -20,18 +49,39 @@ class MetricMetadata:
         callable: The wrapped metric function/callable
         name: The metric's registered name
         description: Optional human-readable description
-        param_schema: Optional parameter schema for parameterized metrics.
-                     Schema format: {"param_name": {"type": <type>, "required": bool, ...}}
+        category: Metric category (use MetricCategory enum values or string)
+        capabilities: Set of ViewCapability requirements for this metric
+        returns: Type description of the metric's return value (for documentation)
+        parameters: Optional parameter schema for parameterized metrics.
+                   Schema format: {"param_name": {"type": <type>, "required": bool, ...}}
     """
 
     callable: Callable
     name: str
     description: str | None = None
-    param_schema: dict[str, dict[str, Any]] | None = None
+    category: str | MetricCategory = MetricCategory.OTHER
+    capabilities: set | None = None
+    returns: str = "MetricResult"
+    parameters: dict[str, dict[str, Any]] | None = None
+
+    @property
+    def param_schema(self) -> dict[str, dict[str, Any]] | None:
+        """Backward compatibility property for accessing parameters as param_schema."""
+        return self.parameters
+
+    def __post_init__(self):
+        """Normalize category to string value."""
+        if isinstance(self.category, MetricCategory):
+            object.__setattr__(self, "category", self.category.value)
 
 
 # Global registry dictionary {metric_name: MetricMetadata}
 _REGISTRY: dict[str, MetricMetadata] = {}
+
+
+def clear_registry() -> None:
+    """Clears the metric registry. Useful for testing."""
+    _REGISTRY.clear()
 
 
 def _validate_param_schema(schema: dict[str, dict[str, Any]], metric_name: str) -> None:
@@ -120,7 +170,12 @@ def register(
     cls_or_fn=None,
     *,
     description: str | None = None,
-    param_schema: dict[str, dict[str, Any]] | None = None,
+    category: str | MetricCategory = MetricCategory.OTHER,
+    capabilities: set | None = None,
+    returns: str = "MetricResult",
+    parameters: dict[str, dict[str, Any]] | None = None,
+    param_schema: dict[str, dict[str, Any]]
+    | None = None,  # Backward compatibility alias
 ):
     """
     Decorator to register a metric class or function with optional metadata.
@@ -136,10 +191,28 @@ def register(
         def row_count(df):
             ...
 
-        # With param_schema (for parameterized metrics)
+        # With category using enum (recommended)
         @register(
+            category=MetricCategory.COMPLETENESS,
+            description="Percentage of null values",
+            capabilities={ViewCapability.ITERATES_OVER_COLUMNS}
+        )
+        class ColumnNullPercentage:
+            ...
+
+        # With category as string (backward compatible)
+        @register(
+            category="validity",
+            description="Match regex pattern"
+        )
+        class RegexMatch:
+            ...
+
+        # With parameters schema (for parameterized metrics)
+        @register(
+            category=MetricCategory.VALIDITY,
             description="Match regex pattern",
-            param_schema={
+            parameters={
                 "pattern": {
                     "type": str,
                     "required": True,
@@ -159,8 +232,12 @@ def register(
     Args:
         cls_or_fn: The metric class or function to register (when used without parentheses)
         description: Optional explicit description for the metric
-        param_schema: Optional parameter schema for parameterized metrics.
-                     Format: {"param_name": {"type": <type>, "required": bool, ...}}
+        category: Metric category (use MetricCategory enum or string, default: MetricCategory.OTHER)
+        capabilities: Set of ViewCapability requirements for the metric
+        returns: Type description of the metric's return value (default: "MetricResult")
+        parameters: Optional parameter schema for parameterized metrics.
+                   Format: {"param_name": {"type": <type>, "required": bool, ...}}
+        param_schema: Deprecated alias for 'parameters' (for backward compatibility)
 
     Returns:
         Either the registered class/function or a decorator function
@@ -170,7 +247,7 @@ def register(
         - If decorating a function, it should ideally have a `.name` attribute assigned *after* definition,
           otherwise its `__name__` will be used.
         - If description is not provided, falls back to first line of docstring.
-        - If param_schema is provided, it will be validated at registration time.
+        - If parameters is provided, it will be validated at registration time.
         - The registered object in the registry will be the wrapped callable (instance or function).
     """
 
@@ -204,9 +281,12 @@ def register(
                 f"Metric object for '{metric_name}' must be callable (e.g., implement __call__)."
             )
 
-        # Validate param_schema if provided
-        if param_schema is not None:
-            _validate_param_schema(param_schema, metric_name)
+        # Handle backward compatibility: param_schema is an alias for parameters
+        final_parameters = parameters if parameters is not None else param_schema
+
+        # Validate parameters if provided
+        if final_parameters is not None:
+            _validate_param_schema(final_parameters, metric_name)
 
         # Determine description: explicit parameter > docstring > placeholder
         metric_description = description
@@ -218,6 +298,18 @@ def register(
                 metric_description = doc.strip().split("\n")[0]
             else:
                 metric_description = "No description available"
+
+        # Get capabilities from the class/function if not explicitly provided
+        final_capabilities = capabilities
+        if final_capabilities is None:
+            final_capabilities = getattr(
+                metric_obj_instance_or_func, "requires_capabilities", set()
+            )
+        # Ensure capabilities is a set
+        if not isinstance(final_capabilities, set):
+            final_capabilities = (
+                set(final_capabilities) if final_capabilities else set()
+            )
 
         if metric_name in _REGISTRY:
             logger.warning(
@@ -232,10 +324,13 @@ def register(
             callable=wrapped_callable,
             name=metric_name,
             description=metric_description,
-            param_schema=param_schema,
+            category=category,
+            capabilities=final_capabilities,
+            returns=returns,
+            parameters=final_parameters,
         )
         logger.debug(
-            f"Registered metric: '{metric_name}' with description: '{metric_description}'"
+            f"Registered metric: '{metric_name}' [category={category}] with description: '{metric_description}'"
         )
 
         # Return the original class/function to allow standard Python usage if needed

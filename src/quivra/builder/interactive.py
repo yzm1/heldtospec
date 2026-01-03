@@ -1,7 +1,7 @@
 # --- src/quivra/builder/interactive.py ---
 
 from pathlib import Path
-from typing import List, Literal, Optional, Union
+from typing import Literal
 
 import polars as pl
 import questionary  # type: ignore
@@ -12,10 +12,10 @@ from pydantic import ValidationError as PydanticValidationError
 
 # Use relative imports assuming this is run as part of the quivra package
 from ..config import (
+    AnalysisTask,
     ColumnMetricRule,
-    Dataset,
-    Estimator,
-    FileSpec,
+    DataSourceDefinition,
+    FileSource,
     JoinRule,
     RootConfig,
 )
@@ -80,8 +80,8 @@ def inspect_file_schema(
 # --- Builder Functions ---
 
 
-def _prompt_file_spec(existing_aliases: list[str]) -> FileSpec | None:
-    """Interactively prompts for FileSpec details."""
+def _prompt_file_spec(existing_aliases: list[str]) -> FileSource | None:
+    """Interactively prompts for FileSource details."""
     path_prompt = questionary.path("Enter path to data file:")
     path_str = path_prompt.ask()  # Ask first
     if path_str is None:
@@ -250,7 +250,7 @@ def _prompt_file_spec(existing_aliases: list[str]) -> FileSpec | None:
                     json_cols_to_norm_list = selected_json_cols
 
     try:
-        return FileSpec(
+        return FileSource(
             alias=alias,
             path=path_str,
             cols=cols_val,
@@ -268,8 +268,8 @@ def _prompt_file_spec(existing_aliases: list[str]) -> FileSpec | None:
         return None
 
 
-def _prompt_dataset(existing_dataset_names: list[str]) -> Dataset | None:
-    """Interactively prompts for Dataset details (name, files, joins)."""
+def _prompt_dataset(existing_dataset_names: list[str]) -> DataSourceDefinition | None:
+    """Interactively prompts for DataSourceDefinition details (name, files, joins)."""
     text_prompt = questionary.text("Enter dataset name:")
     name = text_prompt.ask()
     if name is None:
@@ -282,7 +282,7 @@ def _prompt_dataset(existing_dataset_names: list[str]) -> Dataset | None:
             print_result.ask()
         return _prompt_dataset(existing_dataset_names)
 
-    files: list[FileSpec] = []
+    files: list[FileSource] = []
     file_aliases_in_ds: list[str] = []
     while True:
         confirm_prompt = questionary.confirm(
@@ -369,7 +369,7 @@ def _prompt_dataset(existing_dataset_names: list[str]) -> Dataset | None:
                     print_result.ask()
 
     try:
-        return Dataset(name=name, files=files, join=joins)
+        return DataSourceDefinition(name=name, files=files, join=joins)
     except PydanticValidationError as e:
         print_result = questionary.print(
             f"Error creating dataset configuration: {e}", style="fg:red"
@@ -383,7 +383,9 @@ def _get_available_columns_for_estimator(
     config: RootConfig, dataset_name: str
 ) -> list[str]:
     """Heuristically determines available columns for an estimator's dataset."""
-    dataset_def = next((ds for ds in config.datasets if ds.name == dataset_name), None)
+    dataset_def = next(
+        (ds for ds in config.data_sources if ds.name == dataset_name), None
+    )
     if not dataset_def:
         return []
     all_cols = set()
@@ -412,9 +414,9 @@ def _get_available_columns_for_estimator(
     return sorted(list(all_cols))
 
 
-def _prompt_estimator(config: RootConfig) -> Estimator | None:
-    """Interactively prompts for Estimator details."""
-    if not config.datasets:
+def _prompt_estimator(config: RootConfig) -> AnalysisTask | None:
+    """Interactively prompts for AnalysisTask details."""
+    if not config.data_sources:
         print_result = questionary.print(
             "No datasets defined. Please add a dataset first.", style="fg:red"
         )
@@ -426,7 +428,7 @@ def _prompt_estimator(config: RootConfig) -> Estimator | None:
     name = text_prompt.ask()
     if name is None:
         return None
-    if any(e.name == name for e in config.estimators):
+    if any(e.name == name for e in config.analysis_tasks):
         print_result = questionary.print(
             f"Estimator name '{name}' already exists.", style="fg:red"
         )
@@ -436,7 +438,7 @@ def _prompt_estimator(config: RootConfig) -> Estimator | None:
 
     select_prompt = questionary.select(
         "Select dataset for this estimator:",
-        choices=[ds.name for ds in config.datasets],
+        choices=[ds.name for ds in config.data_sources],
     )
     dataset_name = select_prompt.ask()
     if dataset_name is None:
@@ -461,76 +463,89 @@ def _prompt_estimator(config: RootConfig) -> Estimator | None:
 
     select_prompt = questionary.select(
         "Select view type:",
-        choices=["vertical-iter", "vertical-multi", "horizontal", "impact"],
-        default="vertical-multi",
+        choices=[
+            "columns (Global Column View)",
+            "grouped (Grouped Iterative View)",
+            "aggregate (Slice Aggregate View)",
+            "predictor_target_correlation (Impact View)",
+        ],
+        default="columns (Global Column View)",
     )
-    view = select_prompt.ask()
-    if view is None:
+    view_choice = select_prompt.ask()
+    if view_choice is None:
         return None
 
-    view_args = {
-        "id_col": None,
-        "order_col": None,
-        "column_range": None,
-        "group_by": [],
-        "predictors": [],
-        "targets": [],
-    }
+    # Map choice to strategy name
+    if view_choice.startswith("columns"):
+        view = "columns"
+    elif view_choice.startswith("grouped"):
+        view = "grouped"
+    elif view_choice.startswith("aggregate"):
+        view = "aggregate"
+    elif view_choice.startswith("predictor_target_correlation"):
+        view = "predictor_target_correlation"
+    else:
+        view = "columns"
 
-    if view == "vertical-iter":
+    view_args = {}
+
+    if view == "grouped":
         select_prompt = questionary.select(
             "Select ID column:", choices=col_choices_with_na
         )
-        view_args["id_col"] = select_prompt.ask()
-        if view_args["id_col"] is None:
+        id_col = select_prompt.ask()
+        if id_col is None:
             return None
-        if view_args["id_col"] == col_choices_with_na[0]:
-            view_args["id_col"] = questionary.text(
-                "Enter ID column name manually:"
-            ).ask()
-        if view_args["id_col"] is None:
+        if id_col == col_choices_with_na[0]:
+            id_col = questionary.text("Enter ID column name manually:").ask()
+        if id_col is None:
             return None
+        view_args["id_col"] = id_col
 
         select_prompt = questionary.select(
             "Select order column:", choices=col_choices_with_na
         )
-        view_args["order_col"] = select_prompt.ask()
-        if view_args["order_col"] is None:
+        order_col = select_prompt.ask()
+        if order_col is None:
             return None
-        if view_args["order_col"] == col_choices_with_na[0]:
-            view_args["order_col"] = questionary.text(
-                "Enter order column name manually:"
-            ).ask()
-        if view_args["order_col"] is None:
+        if order_col == col_choices_with_na[0]:
+            order_col = questionary.text("Enter order column name manually:").ask()
+        if order_col is None:
             return None
+        view_args["order_col"] = order_col
 
-    elif view == "horizontal":
+    elif view == "aggregate":
         text_prompt = questionary.text("Enter column range (e.g., col_start,col_end):")
-        view_args["column_range"] = text_prompt.ask()
-        if view_args["column_range"] is None:
+        col_range = text_prompt.ask()
+        if col_range is None:
             return None
-    elif view == "impact":
+        view_args["column_range"] = col_range
+
+    elif view == "predictor_target_correlation":
         checkbox_prompt = questionary.checkbox(
             "Select columns to group by (optional):", choices=available_cols
         )
-        view_args["group_by"] = checkbox_prompt.ask() or []
-        if view_args["group_by"] is None:
-            return None  # Checkbox can return None on cancel
+        group_by = checkbox_prompt.ask() or []
+        if group_by is None:
+            return None
+        view_args["group_by_cols"] = group_by
 
         checkbox_prompt = questionary.checkbox(
             "Select predictor columns:", choices=available_cols
         )
-        view_args["predictors"] = checkbox_prompt.ask() or []
-        if view_args["predictors"] is None:
+        predictors = checkbox_prompt.ask() or []
+        if predictors is None:
             return None
+        view_args["predictor_cols"] = predictors
 
-        target_choices = [c for c in available_cols if c not in view_args["predictors"]]
+        target_choices = [c for c in available_cols if c not in predictors]
         checkbox_prompt = questionary.checkbox(
             "Select target columns:", choices=target_choices
         )
-        view_args["targets"] = checkbox_prompt.ask() or []
-        if view_args["targets"] is None:
+        targets = checkbox_prompt.ask() or []
+        if targets is None:
             return None
+        view_args["target_cols"] = targets
 
     all_registered_metrics = list(get_all_metrics().keys())
     default_metrics = []
@@ -600,16 +615,11 @@ def _prompt_estimator(config: RootConfig) -> Estimator | None:
                         print_result.ask()
 
     try:
-        return Estimator(
+        return AnalysisTask(
             name=name,
             dataset=dataset_name,
             view=view,
-            id_col=view_args["id_col"] or None,
-            order_col=view_args["order_col"] or None,
-            column_range=view_args["column_range"] or None,
-            group_by=view_args["group_by"],
-            predictors=view_args["predictors"],
-            targets=view_args["targets"],
+            strategy_options=view_args,
             default_metrics=default_metrics,
             column_metrics=column_metrics_rules,
         )
@@ -643,7 +653,7 @@ def run_interactive_builder(output_config_path: Path | None = None):
                 if cfg_data:
                     config = RootConfig.model_validate(cfg_data)
                     print_result = questionary.print(
-                        f"Loaded {len(config.datasets)} dataset(s) and {len(config.estimators)} estimator(s).",
+                        f"Loaded {len(config.data_sources)} dataset(s) and {len(config.analysis_tasks)} estimator(s).",
                         style="fg:green",
                     )
                     if print_result is not None:
@@ -694,15 +704,15 @@ def run_interactive_builder(output_config_path: Path | None = None):
             if ds_action is None:
                 continue
             if ds_action == "Add New":
-                new_ds = _prompt_dataset([ds.name for ds in config.datasets])
+                new_ds = _prompt_dataset([ds.name for ds in config.data_sources])
                 if new_ds:
-                    config.datasets.append(new_ds)
+                    config.data_sources.append(new_ds)
             elif ds_action == "List":
                 print_result = questionary.print("Defined Datasets:", style="fg:bold")
                 if print_result is not None:
                     print_result.ask()
-                if config.datasets:
-                    for i, ds in enumerate(config.datasets):
+                if config.data_sources:
+                    for i, ds in enumerate(config.data_sources):
                         print_result = questionary.print(
                             f" {i + 1}. {ds.name} ({len(ds.files)} files, {len(ds.join)} joins)",
                             style="fg:cyan",
@@ -726,15 +736,15 @@ def run_interactive_builder(output_config_path: Path | None = None):
             if est_action == "Add New":
                 new_est = _prompt_estimator(config)
                 if new_est:
-                    config.estimators.append(new_est)
+                    config.analysis_tasks.append(new_est)
             elif est_action == "List":
                 print_result = questionary.print("Defined Estimators:", style="fg:bold")
                 if print_result is not None:
                     print_result.ask()
-                if config.estimators:
-                    for i, est in enumerate(config.estimators):
+                if config.analysis_tasks:
+                    for i, est in enumerate(config.analysis_tasks):
                         print_result = questionary.print(
-                            f" {i + 1}. {est.name} (dataset: {est.dataset}, view: {est.view})",
+                            f" {i + 1}. {est.name} (dataset: {est.data_source_name}, view: {est.data_view_strategy})",
                             style="fg:cyan",
                         )
                         if print_result is not None:

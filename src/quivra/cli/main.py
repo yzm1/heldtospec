@@ -5,24 +5,20 @@ import sys
 from pathlib import Path
 from typing import (  # Keep List for Pydantic compatibility if needed elsewhere
     Any,
-    Optional,
-    Set,
 )
-from typing import List as TypingList
 
 import polars as pl
 import yaml
 from pydantic import ValidationError as PydanticValidationError
 from rich.console import Console
 from rich.table import Table
-from tabulate import tabulate
 
 from .. import registry
 from ..capabilities import ViewCapability
 from ..config import AnalysisTask, RootConfig
 from ..config_utils import substitute_env_vars
 from ..dag import build_dataset
-from ..errors import ConfigError, ExitCode, MetricError, QuivraError
+from ..errors import ConfigError, ExitCode, QuivraError
 from ..evaluator import run_analysis_task
 from ..log import logger, set_log_level
 from ..metric_loader import discover_and_load_all_metrics
@@ -42,9 +38,8 @@ from .help_text import (
 )
 from .output import OutputFormat, output_results
 
-# Builder is implemented but has broken imports (missing Dataset, Estimator, FileSpec).
-# Disabled until Phase 5 when config models are updated.
-BUILDER_AVAILABLE = False
+# Builder is implemented and enabled (Phase 5).
+BUILDER_AVAILABLE = True
 
 
 def load_configs_from_paths(paths: list[Path]) -> RootConfig:
@@ -457,7 +452,15 @@ def main():
                 file=sys.stderr,
             )
             sys.exit(1)
-        # Builder entrypoint will live under `src/quivra/builder/` once implemented.
+
+        from ..builder.interactive import run_interactive_builder
+
+        # Handle case where flag is present but no path provided (const=True)
+        builder_path = (
+            args.build_config if isinstance(args.build_config, Path) else None
+        )
+        run_interactive_builder(builder_path)
+        sys.exit(0)
 
     if not final_config:
         logger.critical("Config not loaded.")

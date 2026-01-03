@@ -1,7 +1,7 @@
 # tests/unit/test_views_helpers.py
 import polars as pl
 import pytest
-from polars.testing import assert_frame_equal, assert_series_equal
+from polars.testing import assert_frame_equal
 
 from quivra.errors import ConfigError, ViewError
 from quivra.views import (

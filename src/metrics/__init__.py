@@ -12,13 +12,25 @@ from quivra.log import logger  # Import the logger
 # from . import pearson_r
 # Import subpackages if they contain modules with registered metrics
 from . import (
-    basic_stats,
-    consistency_checks,
-    ml,
-    network,
-    pearson_r,
-    stability_checks,
-    validity_checks,
+    basic_stats as basic_stats,
+)
+from . import (
+    consistency_checks as consistency_checks,
+)
+from . import (
+    ml as ml,
+)
+from . import (
+    network as network,
+)
+from . import (
+    pearson_r as pearson_r,
+)
+from . import (
+    stability_checks as stability_checks,
+)
+from . import (
+    validity_checks as validity_checks,
 )
 
 # from . import llm # Uncomment if llm directory has metrics with @register

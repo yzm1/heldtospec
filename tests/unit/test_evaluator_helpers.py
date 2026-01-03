@@ -4,10 +4,9 @@ import logging
 import polars as pl
 import pytest
 
-from quivra.config import AnalysisTask, ColumnMetricRule, MetricSpec, ThresholdRule
+from quivra.config import AnalysisTask, ColumnMetricRule, ThresholdRule
 from quivra.errors import ExitCode
 from quivra.evaluator import (
-    ThresholdViolation,
     _apply_metric_and_get_value,
     _coerce_numeric_value,
     _evaluate_iterative_column_metrics,
@@ -275,7 +274,7 @@ def test_apply_metric_and_get_value_success():
     result = _apply_metric_and_get_value(
         "simple_metric", simple_metric, lf, {}, "test_task"
     )
-    assert result == 42
+    assert result.value == 42
 
 
 def test_apply_metric_and_get_value_with_parameters():
@@ -286,7 +285,7 @@ def test_apply_metric_and_get_value_with_parameters():
     result = _apply_metric_and_get_value(
         "metric_with_params", metric_with_params, lf, {"multiplier": 5}, "test_task"
     )
-    assert result == 50
+    assert result.value == 50
 
 
 def test_apply_metric_and_get_value_typeerror_retry(caplog):
@@ -301,9 +300,10 @@ def test_apply_metric_and_get_value_typeerror_retry(caplog):
         )
 
     # Should succeed with retry
-    assert result == 100
+    assert result.value == 100
     assert any(
-        "doesn't accept parameters" in record.message for record in caplog.records
+        "Metric doesn't accept parameters" in record.message
+        for record in caplog.records
     )
 
 
@@ -317,8 +317,8 @@ def test_apply_metric_and_get_value_typeerror_retry_fails(caplog):
             "broken_metric", broken_metric, lf, {"param": "value"}, "test_task"
         )
 
-    assert result.startswith("ERROR:")
-    assert "TypeError" in result
+    assert result.error is not None
+    assert "TypeError" in result.error
 
 
 def test_apply_metric_and_get_value_unexpected_exception(caplog):
@@ -331,8 +331,8 @@ def test_apply_metric_and_get_value_unexpected_exception(caplog):
             "failing_metric", failing_metric, lf, {}, "test_task"
         )
 
-    assert result.startswith("ERROR:")
-    assert "ValueError" in result
+    assert result.error is not None
+    assert "ValueError" in result.error
 
 
 def test_apply_metric_and_get_value_predictor_target():
@@ -349,7 +349,7 @@ def test_apply_metric_and_get_value_predictor_target():
         "test_task",
         is_predictor_target_metric=True,
     )
-    assert result == 0.85
+    assert result.value == 0.85
 
 
 # --- Tests for _evaluate_slice_aggregate ---
@@ -478,73 +478,77 @@ def test_run_analysis_task_empty_predictor_target(caplog, registry_cleanup):
     )
 
 
-# def test_run_analysis_task_unknown_strategy(caplog, registry_cleanup):
-#     """Test that unknown strategies generate EVALUATOR_SETUP_ERROR."""
-#     from quivra.registry import register
+def test_run_analysis_task_unknown_strategy(caplog, registry_cleanup):
+    """Test that unknown strategies generate EVALUATOR_SETUP_ERROR."""
+    from quivra.registry import register
 
-#     @register
-#     def test_metric_unknown(lf):
-#         return 42
+    @register
+    def test_metric_unknown(lf):
+        return 42
 
-#     task = AnalysisTask(
-#         name="test_task",
-#         data_source_name="test_source",
-#         data_view_strategy="unknown_strategy",
-#         default_metrics=["test_metric_unknown"],
-#     )
+    task = AnalysisTask.model_construct(
+        name="test_task",
+        data_source_name="test_source",
+        data_view_strategy="unknown_strategy",
+        default_metrics=["test_metric_unknown"],
+    )
 
-#     lf = pl.LazyFrame({"a": [1, 2, 3]})
+    lf = pl.LazyFrame({"a": [1, 2, 3]})
 
-#     def iterator():
-#         yield lf, {"slice_id": 1}
+    def iterator():
+        yield lf, {"slice_id": 1}
 
-#     with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
-#         results, exit_code = run_analysis_task(task, lf, iterator())
+    with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
+        results, exit_code = run_analysis_task(task, lf, iterator())
 
-#     assert len(results) == 1
-#     assert exit_code == ExitCode.METRIC_ERROR
-#     assert results[0]["metric"] == "EVALUATOR_SETUP_ERROR"
-#     assert "unknown_strategy" in results[0]["value"]
-#     assert any("No evaluation handler" in record.message for record in caplog.records)
+    assert len(results) == 1
+    assert exit_code == ExitCode.METRIC_ERROR
+    assert results[0]["metric"] == "EVALUATOR_SETUP_ERROR"
+    assert "unknown_strategy" in results[0]["value"]
+    assert any("No evaluation handler" in record.message for record in caplog.records)
 
 
-# def test_run_analysis_task_slice_evaluation_exception(caplog, registry_cleanup):
-#     """Test that exceptions during slice evaluation are caught."""
-#     from unittest.mock import patch
+def test_run_analysis_task_slice_evaluation_exception(caplog, registry_cleanup):
+    """Test that exceptions during slice evaluation are caught."""
+    import unittest.mock
+    from unittest.mock import patch
 
-#     from quivra.registry import register
+    from quivra.registry import register
 
-#     @register
-#     def test_metric_exception(lf):
-#         return 42
+    @register
+    def test_metric_exception(lf):
+        return 42
 
-#     task = AnalysisTask(
-#         name="test_task",
-#         data_source_name="test_source",
-#         data_view_strategy="slice_aggregate",
-#         default_metrics=["test_metric_exception"],
-#     )
+    task = AnalysisTask(
+        name="test_task",
+        data_source_name="test_source",
+        data_view_strategy="slice_aggregate",
+        default_metrics=["test_metric_exception"],
+    )
 
-#     lf = pl.LazyFrame({"a": [1, 2, 3]})
+    lf = pl.LazyFrame({"a": [1, 2, 3]})
 
-#     def iterator():
-#         yield lf, {"slice_id": 1}
+    def iterator():
+        yield lf, {"slice_id": 1}
 
-#     # Mock _evaluate_slice_aggregate to raise an exception
-#     with patch("quivra.evaluator._evaluate_slice_aggregate") as mock_eval:
-#         mock_eval.side_effect = RuntimeError("Slice evaluation failed")
+    # Mock EVALUATION_HANDLERS to use a mock function that raises exception
+    with patch.dict("quivra.evaluator.EVALUATION_HANDLERS") as mock_handlers:
+        mock_eval = unittest.mock.Mock(
+            side_effect=RuntimeError("Slice evaluation failed")
+        )
+        mock_handlers["slice_aggregate"] = mock_eval
 
-#         with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
-#             results, exit_code = run_analysis_task(task, lf, iterator())
+        with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
+            results, exit_code = run_analysis_task(task, lf, iterator())
 
-#     assert len(results) == 1
-#     assert exit_code == ExitCode.METRIC_ERROR
-#     assert results[0]["metric"] == "SLICE_EVALUATION_ERROR"
-#     assert "RuntimeError" in results[0]["value"]
-#     assert any(
-#         "Unexpected error during slice evaluation" in record.message
-#         for record in caplog.records
-#     )
+    assert len(results) == 1
+    assert exit_code == ExitCode.METRIC_ERROR
+    assert results[0]["metric"] == "SLICE_EVALUATION_ERROR"
+    assert "RuntimeError" in results[0]["value"]
+    assert any(
+        "Unexpected error during slice evaluation" in record.message
+        for record in caplog.records
+    )
 
 
 def test_run_analysis_task_threshold_violation(caplog, registry_cleanup):

@@ -5,6 +5,7 @@ DEPRECATED: This module has been moved to quivra.views.strategies
 Please update your imports:
     Old: from quivra.view_strategies import ViewStrategy, get_view_strategy_instance
     New: from quivra.views.strategies import ViewStrategy, get_view_strategy_instance
+    Or:  from quivra.views import ViewStrategy, get_view_strategy_instance
 
 This compatibility wrapper will be removed in a future version.
 """

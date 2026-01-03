@@ -1,10 +1,10 @@
 # metrics/validity_checks.py
 
-from typing import Optional
 
 import polars as pl
 
 from quivra.log import logger  # Import logger
+from quivra.metric_result import MetricResult
 from quivra.registry import register
 
 
@@ -17,18 +17,18 @@ class TRLValueRangeCheck:
     min_val = 1.0
     max_val = 9.0
 
-    def __call__(self, df: pl.LazyFrame) -> float | None:
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
         schema = df.collect_schema()
         col_names = schema.names()
         if not col_names:
-            return 100.0
+            return MetricResult(value=100.0)
         col_name = col_names[0]
         try:
             if col_name not in schema or not schema[col_name].is_numeric():
                 logger.warning(
                     f"Metric '{self.name}' applied to non-numeric/missing column '{col_name}'."
                 )
-                return None
+                return MetricResult(value=None)
 
             stats = df.select(
                 [
@@ -48,12 +48,12 @@ class TRLValueRangeCheck:
             in_range_count = stats.item(0, "in_range_count")
 
             if non_null_count == 0:
-                return 100.0
+                return MetricResult(value=100.0)
 
-            return (in_range_count / non_null_count) * 100.0
+            return MetricResult(value=(in_range_count / non_null_count) * 100.0)
         except Exception as e:
             logger.error(f"Error in {self.name} for column '{col_name}': {e}")
-            return None
+            return MetricResult(value=None, error=str(e))
 
 
 # AdoptionCategoryCheck
@@ -71,11 +71,11 @@ class AdoptionCategoryCheck:
         "Laggards",
     }
 
-    def __call__(self, column_lf: pl.LazyFrame) -> float | None:
+    def __call__(self, column_lf: pl.LazyFrame) -> MetricResult:
         schema = column_lf.collect_schema()
         col_names = schema.names()
         if not col_names:
-            return 100.0
+            return MetricResult(value=100.0)
 
         col_name = col_names[0]
         try:
@@ -83,7 +83,7 @@ class AdoptionCategoryCheck:
                 logger.warning(
                     f"Metric '{self.name}' applied to non-String or missing column '{col_name}'. Type was: {schema.get(col_name)}. Returning None."
                 )
-                return None
+                return MetricResult(value=None)
 
             df = column_lf.collect()
             series = df.get_column(col_name)
@@ -91,19 +91,19 @@ class AdoptionCategoryCheck:
             non_null_count = len(non_null_series)
 
             if non_null_count == 0:
-                return 100.0
+                return MetricResult(value=100.0)
 
             # FIXED: Access class variable using self.valid_categories
             valid_count = non_null_series.is_in(list(self.valid_categories)).sum()
 
-            return (valid_count / non_null_count) * 100.0
+            return MetricResult(value=(valid_count / non_null_count) * 100.0)
         except Exception as e:
             # Log the error, including the specific NameError if it occurs
             logger.error(
                 f"Error in {self.name} for column '{col_name}': {e}", exc_info=True
             )
             # Return None on processing errors
-            return None
+            return MetricResult(value=None, error=str(e))
 
 
 @register(
@@ -124,7 +124,7 @@ class AdoptionCategoryCheck:
 )
 def regex_match(
     df_slice: pl.LazyFrame, pattern: str, case_sensitive: bool = True
-) -> float:
+) -> MetricResult:
     """Calculate percentage of non-null values matching regex pattern.
 
     Args:
@@ -153,13 +153,13 @@ def regex_match(
     # Filter out nulls
     non_null_values = [v for v in values if v is not None]
     if not non_null_values:
-        return 0.0
+        return MetricResult(value=0.0)
 
     # Count matches
     matches = sum(1 for v in non_null_values if compiled_pattern.search(str(v)))
 
     percentage = (matches / len(non_null_values)) * 100
-    return round(percentage, 2)
+    return MetricResult(value=round(percentage, 2))
 
 
 @register(
@@ -177,20 +177,20 @@ def regex_match(
         },
     },
 )
-def range_check(df_slice: pl.LazyFrame, min: float, max: float) -> float | None:
+def range_check(df_slice: pl.LazyFrame, min: float, max: float) -> MetricResult:
     """Calculate percentage of non-null values within [min, max] inclusive."""
 
     schema = df_slice.collect_schema()
     col_names = schema.names()
     if not col_names:
-        return None
+        return MetricResult(value=None)
 
     col_name = col_names[0]
     if col_name not in schema or not schema[col_name].is_numeric():
         logger.warning(
             f"Metric 'range_check' applied to non-numeric/missing column '{col_name}'."
         )
-        return None
+        return MetricResult(value=None)
 
     if min > max:
         raise ValueError(f"Invalid range: min ({min}) > max ({max})")
@@ -213,9 +213,9 @@ def range_check(df_slice: pl.LazyFrame, min: float, max: float) -> float | None:
     in_range_count = stats.item(0, "in_range_count")
 
     if non_null_count == 0:
-        return 100.0
+        return MetricResult(value=100.0)
 
-    return (in_range_count / non_null_count) * 100.0
+    return MetricResult(value=(in_range_count / non_null_count) * 100.0)
 
 
 @register(
@@ -228,13 +228,13 @@ def range_check(df_slice: pl.LazyFrame, min: float, max: float) -> float | None:
         }
     },
 )
-def enum_check(df_slice: pl.LazyFrame, allowed: list) -> float | None:
+def enum_check(df_slice: pl.LazyFrame, allowed: list) -> MetricResult:
     """Calculate percentage of non-null values contained in allowed."""
 
     schema = df_slice.collect_schema()
     col_names = schema.names()
     if not col_names:
-        return None
+        return MetricResult(value=None)
 
     col_name = col_names[0]
     data = df_slice.select(col_name).collect()
@@ -242,12 +242,12 @@ def enum_check(df_slice: pl.LazyFrame, allowed: list) -> float | None:
 
     non_null_values = [v for v in values if v is not None]
     if not non_null_values:
-        return 100.0
+        return MetricResult(value=100.0)
 
     allowed_set = {str(v) for v in allowed}
     matches = sum(1 for v in non_null_values if str(v) in allowed_set)
 
-    return (matches / len(non_null_values)) * 100.0
+    return MetricResult(value=(matches / len(non_null_values)) * 100.0)
 
 
 @register(
@@ -260,7 +260,7 @@ def enum_check(df_slice: pl.LazyFrame, allowed: list) -> float | None:
         }
     },
 )
-def unique_key_check(df: pl.LazyFrame, columns: list) -> float | None:
+def unique_key_check(df: pl.LazyFrame, columns: list) -> MetricResult:
     """Check percentage of rows with unique key combinations.
 
     Args:
@@ -285,7 +285,7 @@ def unique_key_check(df: pl.LazyFrame, columns: list) -> float | None:
         logger.warning(
             f"unique_key_check: columns {missing} not found in schema. Returning None."
         )
-        return None
+        return MetricResult(value=None)
 
     # Collect and drop nulls in key columns
     data = df.select(columns).collect()
@@ -293,17 +293,17 @@ def unique_key_check(df: pl.LazyFrame, columns: list) -> float | None:
 
     rows_with_keys = len(non_null_key_data)
     if rows_with_keys == 0:
-        return 100.0
+        return MetricResult(value=100.0)
 
     unique_keys = non_null_key_data.unique(subset=columns).height
 
-    return (unique_keys / rows_with_keys) * 100.0
+    return MetricResult(value=(unique_keys / rows_with_keys) * 100.0)
 
 
 @register(
     description="Check percentage of values with type mismatch (e.g., numeric strings)"
 )
-def type_mismatch_check(df_slice: pl.LazyFrame) -> float | None:
+def type_mismatch_check(df_slice: pl.LazyFrame) -> MetricResult:
     """Detect type mismatches in a column.
 
     For String columns: returns percentage of values that look numeric.
@@ -319,7 +319,7 @@ def type_mismatch_check(df_slice: pl.LazyFrame) -> float | None:
     schema = df_slice.collect_schema()
     col_names = schema.names()
     if not col_names:
-        return None
+        return MetricResult(value=None)
 
     col_name = col_names[0]
     col_type = schema[col_name]
@@ -331,7 +331,7 @@ def type_mismatch_check(df_slice: pl.LazyFrame) -> float | None:
         non_null = [v for v in values if v is not None]
 
         if not non_null:
-            return 0.0
+            return MetricResult(value=0.0)
 
         numeric_looking = 0
         for v in non_null:
@@ -341,12 +341,12 @@ def type_mismatch_check(df_slice: pl.LazyFrame) -> float | None:
             except (ValueError, AttributeError):
                 pass
 
-        return (numeric_looking / len(non_null)) * 100.0
+        return MetricResult(value=(numeric_looking / len(non_null)) * 100.0)
 
     # Numeric columns: no mismatch detection (return 0)
     elif col_type.is_numeric():
-        return 0.0
+        return MetricResult(value=0.0)
 
     # Other types: not applicable
     else:
-        return None
+        return MetricResult(value=None)

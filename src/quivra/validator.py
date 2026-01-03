@@ -1,10 +1,10 @@
 import logging
-from typing import Any, Dict, List
+from typing import Any
 
 import polars as pl
 
-from .config import AnalysisTask, RootConfig
-from .config_utils import get_all_metrics_from_task, parse_metric_spec
+from .config import RootConfig
+from .config_utils import get_all_metrics_from_task
 from .dag import build_dataset
 from .errors import ConfigError, DataIngestError, DataJoinError
 from .registry import get_all_metrics, get_metric_metadata

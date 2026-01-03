@@ -1,6 +1,5 @@
 # tests/unit/test_registry.py
 import logging
-import re
 
 import polars as pl
 import pytest
@@ -595,3 +594,50 @@ def test_get_metric_metadata_not_found():
         ConfigError, match="Metric 'nonexistent' not found. Available metrics:"
     ):
         registry.get_metric_metadata("nonexistent")
+
+
+def test_register_with_category_and_capabilities():
+    """Test registering metric with category and capabilities fields."""
+    from quivra.capabilities import ViewCapability
+
+    @registry.register(
+        description="Test metric with metadata",
+        category="completeness",
+        capabilities={ViewCapability.ITERATES_OVER_COLUMNS},
+        returns="MetricResult",
+    )
+    def test_metric_with_metadata(_df):
+        return 42
+
+    metadata = registry.get_metric_metadata("test_metric_with_metadata")
+    assert metadata.category == "completeness"
+    assert metadata.capabilities == {ViewCapability.ITERATES_OVER_COLUMNS}
+    assert metadata.returns == "MetricResult"
+
+
+def test_register_default_category():
+    """Test that default category is 'other' when not specified."""
+
+    @registry.register(description="Simple metric")
+    def simple_metric(_df):
+        return 1
+
+    metadata = registry.get_metric_metadata("simple_metric")
+    assert metadata.category == "other"
+
+
+def test_register_capabilities_from_class_attribute():
+    """Test that capabilities can be inferred from class attribute."""
+    from quivra.capabilities import ViewCapability
+
+    @registry.register(category="validity")
+    class MetricWithCapabilities:
+        name = "metric_with_caps"
+        requires_capabilities = {ViewCapability.PROVIDES_AGGREGATE_SLICE}
+
+        def __call__(self, _df):
+            return True
+
+    metadata = registry.get_metric_metadata("metric_with_caps")
+    assert metadata.capabilities == {ViewCapability.PROVIDES_AGGREGATE_SLICE}
+    assert metadata.category == "validity"

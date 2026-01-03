@@ -3,6 +3,7 @@ from __future__ import annotations
 import polars as pl
 
 from quivra.log import logger
+from quivra.metric_result import MetricResult
 from quivra.registry import register
 
 
@@ -10,20 +11,20 @@ from quivra.registry import register
 class PearsonR:
     name = "pearson_r"
 
-    def __call__(self, X: pl.LazyFrame, y: pl.Series) -> dict[str, float | None]:
+    def __call__(self, X: pl.LazyFrame, y: pl.Series) -> MetricResult:
         """Compute Pearson correlation between each predictor column in X and target y.
 
-        Returns a mapping {predictor_col: r or None}.
+        Returns a MetricResult with details={predictor_col: r or None}.
         """
 
         try:
             X_df = X.collect()
         except Exception as exc:
             logger.error(f"{self.name}: failed to collect predictors: {exc}")
-            return {}
+            return MetricResult(value=None, details={})
 
         if X_df.is_empty() or y.is_empty():
-            return {col: None for col in X_df.columns}
+            return MetricResult(value=None, details={col: None for col in X_df.columns})
 
         y_float = y.cast(pl.Float64, strict=False)
 
@@ -48,5 +49,7 @@ class PearsonR:
                 continue
 
             results[col] = float(corr_val) if corr_val is not None else None
+
+        return MetricResult(value=None, details=results)
 
         return results

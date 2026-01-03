@@ -1,11 +1,11 @@
 # metrics/consistency_checks.py
 
-from typing import Dict, Optional
 
 import polars as pl
 
 from quivra.errors import MetricError
 from quivra.log import logger  # Import logger
+from quivra.metric_result import MetricResult
 from quivra.registry import register
 
 
@@ -15,7 +15,7 @@ class JudgeExpertScoreConsistency:
 
     name = "judge_expert_score_consistency"
 
-    def __call__(self, df: pl.LazyFrame) -> dict[str, float | None] | None:
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
         required_cols = ["judge_score", "mean_expert_score"]
         schema_cols = df.collect_schema().names()  # Avoid warning
         if not all(c in schema_cols for c in required_cols):
@@ -27,7 +27,7 @@ class JudgeExpertScoreConsistency:
             # Perform calculation only if frame is not empty
             if df.select(pl.count()).collect().item() == 0:
                 logger.info(f"Metric {self.name} received empty input. Returning None.")
-                return None  # Return None for empty input
+                return MetricResult(value=None)  # Return None for empty input
 
             diff_df = (
                 df.with_columns(
@@ -47,18 +47,12 @@ class JudgeExpertScoreConsistency:
 
             # Collect should not be empty if input wasn't empty, but check just in case
             if diff_df.is_empty():
-                return None
+                return MetricResult(value=None)
 
-            # Helper to safely convert to float or return None
-            def safe_float(value):
-                return float(value) if value is not None else None
+            # Convert single row DataFrame to dict
+            result_dict = diff_df.to_dicts()[0]
+            return MetricResult(value=None, details=result_dict)
 
-            return {
-                "mean_diff": safe_float(diff_df.item(0, "mean_diff")),
-                "stddev_diff": safe_float(diff_df.item(0, "stddev_diff")),
-                "mean_abs_diff": safe_float(diff_df.item(0, "mean_abs_diff")),
-                "max_abs_diff": safe_float(diff_df.item(0, "max_abs_diff")),
-            }
         except Exception as e:
             logger.error(f"Error calculating {self.name}: {e}")
-            return None
+            return MetricResult(value=None, error=str(e))

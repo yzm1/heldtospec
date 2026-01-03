@@ -1,16 +1,13 @@
 # --- src/metrics/stability_checks.py ---
 import datetime
-from typing import Any, Optional
 
 import polars as pl
 
 from quivra.capabilities import (
     ViewCapability,
 )
-from quivra.errors import (
-    MetricError,  # Not used in this file, but kept for consistency if other metrics use it
-)
 from quivra.log import logger
+from quivra.metric_result import MetricResult
 from quivra.registry import register
 
 
@@ -23,17 +20,20 @@ class CrossRunOutputStability:
         ViewCapability.ITERATES_OVER_COLUMNS,
     }
 
-    def __call__(self, df: pl.LazyFrame) -> dict[str, Any] | None:
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
         schema = df.collect_schema()
         col_names = schema.names()
         if not col_names:
-            return {
-                "stddev": None,
-                "range": None,
-                "drift": None,
-                "count": 0,
-                "error": "No columns in slice",
-            }
+            return MetricResult(
+                value=None,
+                details={
+                    "stddev": None,
+                    "range": None,
+                    "drift": None,
+                    "count": 0,
+                },
+                error="No columns in slice",
+            )
         col_name = col_names[0]
 
         try:
@@ -42,13 +42,16 @@ class CrossRunOutputStability:
                 logger.warning(
                     f"Metric '{self.name}': Column '{col_name}' (type: {col_schema_type}) is not numeric or temporal."
                 )
-                return {
-                    "stddev": None,
-                    "range": None,
-                    "drift": None,
-                    "count": 0,
-                    "error": f"Column '{col_name}' not numeric/temporal",
-                }
+                return MetricResult(
+                    value=None,
+                    details={
+                        "stddev": None,
+                        "range": None,
+                        "drift": None,
+                        "count": 0,
+                    },
+                    error=f"Column '{col_name}' not numeric/temporal",
+                )
 
             float_series_for_stddev: pl.Series | None = None
             if col_schema_type.is_numeric():
@@ -72,13 +75,16 @@ class CrossRunOutputStability:
             count_for_range_drift = len(original_series_for_range_drift)
 
             if count_for_range_drift == 0:
-                return {
-                    "stddev": None,
-                    "range": None,
-                    "drift": None,
-                    "count": 0,
-                    "error": "No non-null values",
-                }
+                return MetricResult(
+                    value=None,
+                    details={
+                        "stddev": None,
+                        "range": None,
+                        "drift": None,
+                        "count": 0,
+                    },
+                    error="No non-null values",
+                )
 
             std_dev: float | None = None
             if (
@@ -199,25 +205,31 @@ class CrossRunOutputStability:
                 val_range = 0.0
                 drift = 0.0
 
-            return {
-                "stddev": std_dev,
-                "range": val_range,
-                "drift": drift,
-                "count": count_for_range_drift,
-            }
+            return MetricResult(
+                value=None,
+                details={
+                    "stddev": std_dev,
+                    "range": val_range,
+                    "drift": drift,
+                    "count": count_for_range_drift,
+                },
+            )
 
         except Exception as e:
             logger.error(
                 f"Error calculating {self.name} for column '{col_name}': {e}",
                 exc_info=True,
             )
-            return {
-                "stddev": None,
-                "range": None,
-                "drift": None,
-                "count": 0,
-                "error": f"Unexpected error: {e}",
-            }
+            return MetricResult(
+                value=None,
+                details={
+                    "stddev": None,
+                    "range": None,
+                    "drift": None,
+                    "count": 0,
+                },
+                error=f"Unexpected error: {e}",
+            )
 
 
 @register
@@ -239,30 +251,36 @@ class ValueAnomalyZScore:
                 )
         return 2.0
 
-    def __call__(self, df: pl.LazyFrame) -> dict[str, Any] | None:
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
         metric_name_in_use = getattr(self, "name", ValueAnomalyZScore.name)
         threshold = self._parse_threshold(metric_name_in_use)
         schema = df.collect_schema()
         col_names = schema.names()
         if not col_names:
-            return {
-                "is_anomaly": None,
-                "z_score": None,
-                "value": None,
-                "error": "No columns in slice",
-                "threshold": threshold,
-            }
+            return MetricResult(
+                value=None,
+                details={
+                    "is_anomaly": None,
+                    "z_score": None,
+                    "value": None,
+                    "threshold": threshold,
+                },
+                error="No columns in slice",
+            )
         col_name = col_names[0]
 
         try:
             if not schema[col_name].is_numeric():
-                return {
-                    "is_anomaly": None,
-                    "z_score": None,
-                    "value": None,
-                    "error": f"Column '{col_name}' not numeric",
-                    "threshold": threshold,
-                }
+                return MetricResult(
+                    value=None,
+                    details={
+                        "is_anomaly": None,
+                        "z_score": None,
+                        "value": None,
+                        "threshold": threshold,
+                    },
+                    error=f"Column '{col_name}' not numeric",
+                )
 
             try:
                 numeric_series = (
@@ -272,23 +290,29 @@ class ValueAnomalyZScore:
                     .drop_nulls()
                 )
             except pl.PolarsError as e:
-                return {
-                    "is_anomaly": None,
-                    "z_score": None,
-                    "value": None,
-                    "error": f"Cast to numeric (Float64) failed: {e}",
-                    "threshold": threshold,
-                }
+                return MetricResult(
+                    value=None,
+                    details={
+                        "is_anomaly": None,
+                        "z_score": None,
+                        "value": None,
+                        "threshold": threshold,
+                    },
+                    error=f"Cast to numeric (Float64) failed: {e}",
+                )
 
             count = len(numeric_series)
             if count == 0:
-                return {
-                    "is_anomaly": False,
-                    "z_score": None,
-                    "value": None,
-                    "reason": "No non-null numeric values after casting",
-                    "threshold": threshold,
-                }
+                return MetricResult(
+                    value=False,
+                    details={
+                        "is_anomaly": False,
+                        "z_score": None,
+                        "value": None,
+                        "reason": "No non-null numeric values after casting",
+                        "threshold": threshold,
+                    },
+                )
 
             last_value_any = numeric_series.item(-1) if count > 0 else None
             last_value: float | None = (
@@ -298,13 +322,16 @@ class ValueAnomalyZScore:
             )
 
             if count < 3:
-                return {
-                    "is_anomaly": False,
-                    "z_score": None,
-                    "value": last_value,
-                    "reason": "Insufficient data for Z-score (less than 3 non-null values)",
-                    "threshold": threshold,
-                }
+                return MetricResult(
+                    value=False,
+                    details={
+                        "is_anomaly": False,
+                        "z_score": None,
+                        "value": last_value,
+                        "reason": "Insufficient data for Z-score (less than 3 non-null values)",
+                        "threshold": threshold,
+                    },
+                )
 
             mean_val_any = numeric_series.mean()
             std_val_any = numeric_series.std()
@@ -346,16 +373,20 @@ class ValueAnomalyZScore:
             }
             if reason_msg:
                 result_dict["reason"] = reason_msg
-            return result_dict
+            
+            return MetricResult(value=is_anomaly, details=result_dict)
         except Exception as e:
             logger.error(
                 f"Error calculating {metric_name_in_use} for column '{col_name}': {e}",
                 exc_info=True,
             )
-            return {
-                "is_anomaly": None,
-                "z_score": None,
-                "value": None,
-                "error": str(e),
-                "threshold": threshold,
-            }
+            return MetricResult(
+                value=None,
+                details={
+                    "is_anomaly": None,
+                    "z_score": None,
+                    "value": None,
+                    "threshold": threshold,
+                },
+                error=str(e),
+            )

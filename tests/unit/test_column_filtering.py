@@ -376,3 +376,136 @@ class TestEdgeCases:
         # Include all scores, then exclude score_2
         result = strategy._apply_column_filters(columns, ["^score_.*"], ["score_2"])
         assert result == ["score_1", "score_3"]
+
+    def test_overlapping_include_patterns(self):
+        """Test when multiple include patterns match the same columns (Task 4.2.7)."""
+        strategy = ColumnGlobalStrategy()
+        columns = ["score_final", "score_1", "test_final", "other"]
+
+        # Both patterns match score_final
+        result = strategy._apply_column_filters(
+            columns, ["^score_.*", ".*_final$"], None
+        )
+        # Should include: score_final (matched by both), score_1, test_final
+        # Duplicates should be handled correctly
+        assert set(result) == {"score_final", "score_1", "test_final"}
+
+    def test_overlapping_include_patterns_no_duplicates(self):
+        """Test that overlapping patterns don't create duplicate columns (Task 4.2.7)."""
+        strategy = ColumnGlobalStrategy()
+        columns = ["a", "b", "c"]
+
+        # Multiple patterns matching same columns
+        result = strategy._apply_column_filters(columns, ["a", "^a$", "a"], None)
+        # Should only have "a" once
+        assert result == ["a"]
+
+    def test_column_range_inclusive_bounds(self):
+        """Test column range selection with inclusive bounds (Task 4.2.8)."""
+        from quivra.views.strategies import SliceColumnIterativeOptions
+
+        df = pl.LazyFrame(
+            {
+                "col_a": [1, 2],
+                "col_b": [3, 4],
+                "col_c": [5, 6],
+                "col_d": [7, 8],
+            }
+        )
+        task = AnalysisTask(name="test", dataset="data", view="columns")
+        strategy = SliceColumnIterativeStrategy()
+        opts = SliceColumnIterativeOptions(column_range="col_b,col_c")
+
+        slices = list(strategy.generate_slices(df, task, opts))
+        assert len(slices) == 1
+        result_df, _ = slices[0]
+        # Should include both boundaries: col_b and col_c
+        assert set(result_df.collect_schema().names()) == {"col_b", "col_c"}
+
+    def test_column_range_single_column(self):
+        """Test column range when start == end (Task 4.2.8)."""
+        from quivra.views.strategies import SliceColumnIterativeOptions
+
+        df = pl.LazyFrame(
+            {
+                "col_a": [1, 2],
+                "col_b": [3, 4],
+                "col_c": [5, 6],
+            }
+        )
+        task = AnalysisTask(name="test", dataset="data", view="columns")
+        strategy = SliceColumnIterativeStrategy()
+        opts = SliceColumnIterativeOptions(column_range="col_b,col_b")
+
+        slices = list(strategy.generate_slices(df, task, opts))
+        assert len(slices) == 1
+        result_df, _ = slices[0]
+        # Should include only col_b
+        assert result_df.collect_schema().names() == ["col_b"]
+
+    def test_column_range_full_range(self):
+        """Test column range from first to last column (Task 4.2.8)."""
+        from quivra.views.strategies import SliceColumnIterativeOptions
+
+        df = pl.LazyFrame(
+            {
+                "col_a": [1, 2],
+                "col_b": [3, 4],
+                "col_c": [5, 6],
+                "col_d": [7, 8],
+            }
+        )
+        task = AnalysisTask(name="test", dataset="data", view="columns")
+        strategy = SliceColumnIterativeStrategy()
+        opts = SliceColumnIterativeOptions(column_range="col_a,col_d")
+
+        slices = list(strategy.generate_slices(df, task, opts))
+        assert len(slices) == 1
+        result_df, _ = slices[0]
+        # Should include all columns
+        assert set(result_df.collect_schema().names()) == {
+            "col_a",
+            "col_b",
+            "col_c",
+            "col_d",
+        }
+
+    def test_column_range_invalid_start(self):
+        """Test column range with invalid start column (Task 4.2.8)."""
+        from quivra.errors import ConfigError
+        from quivra.views.strategies import SliceColumnIterativeOptions
+
+        df = pl.LazyFrame(
+            {
+                "col_a": [1, 2],
+                "col_b": [3, 4],
+                "col_c": [5, 6],
+            }
+        )
+        task = AnalysisTask(name="test", dataset="data", view="columns")
+        strategy = SliceColumnIterativeStrategy()
+        opts = SliceColumnIterativeOptions(column_range="nonexistent,col_c")
+
+        # Should raise error for invalid column
+        with pytest.raises(ConfigError, match="Columns not found"):
+            list(strategy.generate_slices(df, task, opts))
+
+    def test_column_range_invalid_end(self):
+        """Test column range with invalid end column (Task 4.2.8)."""
+        from quivra.errors import ConfigError
+        from quivra.views.strategies import SliceColumnIterativeOptions
+
+        df = pl.LazyFrame(
+            {
+                "col_a": [1, 2],
+                "col_b": [3, 4],
+                "col_c": [5, 6],
+            }
+        )
+        task = AnalysisTask(name="test", dataset="data", view="columns")
+        strategy = SliceColumnIterativeStrategy()
+        opts = SliceColumnIterativeOptions(column_range="col_a,nonexistent")
+
+        # Should raise error for invalid column
+        with pytest.raises(ConfigError, match="Columns not found"):
+            list(strategy.generate_slices(df, task, opts))

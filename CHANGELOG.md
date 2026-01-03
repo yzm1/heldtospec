@@ -64,6 +64,12 @@ Current milestone: **0.2.0** → **1.0.0** production readiness
 - CLI help text refactored into dedicated help_text module
 - Version bumped to 0.2.0 (pre-1.0 development milestone)
 
+### Breaking Changes
+- **Strategy Names**: Old strategy names (`column_global`, `slice_column_iterative`, `grouped_column_iterative`, `slice_aggregate`) are deprecated in favor of shorter aliases (`columns`, `grouped`, `aggregate`). Old names still work but emit deprecation warnings. Will be removed in v2.0.0.
+- **Import Paths**: `from quivra.view_strategies import ...` is deprecated. Use `from quivra.views.strategies import ...` or `from quivra.views import ...` instead. Old import path still works with deprecation warning.
+- **Builder Module**: Interactive builder (`quivra build`) temporarily disabled pending Phase 5 refactoring. Will return in a future release.
+- **Module Organization**: Internal module structure reorganized (`view_strategies.py` → `views/strategies.py`, `views/legacy.py` added for compatibility). Public API remains compatible.
+
 ## [0.1.0] - 2025-XX-XX
 
 ### Added

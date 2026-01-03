@@ -1,9 +1,9 @@
 # --- src/metrics/basic_stats.py ---
-from typing import Optional
 
 import polars as pl
 
 from quivra.log import logger
+from quivra.metric_result import MetricResult
 from quivra.registry import register
 
 
@@ -13,12 +13,13 @@ class DataExistsInSlice:
 
     name = "data_exists_in_slice"
 
-    def __call__(self, df: pl.LazyFrame) -> int:
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
         # Check if the schema itself is empty or if collecting 1 row yields nothing
         # FIXED: Use collect_schema()
         if not df.collect_schema().names():
-            return 0
-        return 0 if df.limit(1).collect().is_empty() else 1
+            return MetricResult(value=0)
+        val = 0 if df.limit(1).collect().is_empty() else 1
+        return MetricResult(value=val)
 
 
 @register
@@ -27,10 +28,10 @@ class RowCount:
 
     name = "row_count"
 
-    def __call__(self, df: pl.LazyFrame) -> int:
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
         # For LazyFrame, collect() is needed to get the actual count.
         # For performance on huge data, consider approx_unique or sampling if exact count isn't needed.
-        return df.collect().height
+        return MetricResult(value=df.collect().height)
 
 
 @register
@@ -39,12 +40,12 @@ class ColumnNullPercentage:
 
     name = "column_null_percentage"
 
-    def __call__(self, df: pl.LazyFrame) -> float | None:
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
         # FIXED: Use collect_schema()
         schema = df.collect_schema()
         col_names = schema.names()
         if not col_names:
-            return 0.0
+            return MetricResult(value=0.0)
         col_name = col_names[0]
         try:
             null_prop_series = (
@@ -52,11 +53,12 @@ class ColumnNullPercentage:
             )
             if null_prop_series.is_empty() or null_prop_series[0] is None:
                 # Check if the input frame was empty to decide return value
-                return 0.0 if df.select(pl.count()).collect().item() == 0 else None
-            return float(null_prop_series[0]) * 100.0
+                val = 0.0 if df.select(pl.count()).collect().item() == 0 else None
+                return MetricResult(value=val)
+            return MetricResult(value=float(null_prop_series[0]) * 100.0)
         except Exception as e:
             logger.error(f"Error calculating {self.name} for column '{col_name}': {e}")
-            return None
+            return MetricResult(value=None, error=str(e))
 
 
 @register
@@ -65,18 +67,20 @@ class ColumnUniquenessPercentage:
 
     name = "column_uniqueness_percentage"
 
-    def __call__(self, df: pl.LazyFrame) -> float | None:
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
         # FIXED: Use collect_schema()
         col_names = df.collect_schema().names()
         if not col_names:
-            return 100.0  # Treat empty schema as 100% unique (no duplicates)
+            return MetricResult(
+                value=100.0
+            )  # Treat empty schema as 100% unique (no duplicates)
         col_name = col_names[0]
         try:
             collected_col = df.select(pl.col(col_name)).collect().to_series()
             non_null_count = collected_col.drop_nulls().len()
             if non_null_count == 0:
                 # If no non-null values, consider it 100% unique (no non-unique non-nulls found)
-                return 100.0
+                return MetricResult(value=100.0)
 
             unique_count = collected_col.n_unique()
             # Adjust unique count if null was present (n_unique includes null as one unique value)
@@ -85,10 +89,10 @@ class ColumnUniquenessPercentage:
                 if non_null_count > 0:
                     unique_count = max(0, unique_count - 1)
 
-            return (unique_count / non_null_count) * 100.0
+            return MetricResult(value=(unique_count / non_null_count) * 100.0)
         except Exception as e:
             logger.error(f"Error calculating {self.name} for column '{col_name}': {e}")
-            return None
+            return MetricResult(value=None, error=str(e))
 
 
 @register
@@ -97,12 +101,12 @@ class ColumnMean:
 
     name = "column_mean"
 
-    def __call__(self, df: pl.LazyFrame) -> float | None:
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
         # FIXED: Use collect_schema()
         schema = df.collect_schema()
         col_names = schema.names()
         if not col_names:
-            return None
+            return MetricResult(value=None)
         col_name = col_names[0]
         try:
             # Use collect_schema() to avoid performance warning
@@ -110,16 +114,17 @@ class ColumnMean:
                 logger.warning(
                     f"Metric '{self.name}' applied to non-numeric or missing column '{col_name}'. Returning None."
                 )
-                return None
+                return MetricResult(value=None)
             mean_series = df.select(pl.col(col_name).mean()).collect().to_series()
-            return (
+            val = (
                 float(mean_series[0])
                 if not mean_series.is_empty() and mean_series[0] is not None
                 else None
             )
+            return MetricResult(value=val)
         except Exception as e:
             logger.error(f"Error calculating mean for column '{col_name}': {e}")
-            return None
+            return MetricResult(value=None, error=str(e))
 
 
 @register
@@ -128,29 +133,30 @@ class ColumnStddev:
 
     name = "column_stddev"
 
-    def __call__(self, df: pl.LazyFrame) -> float | None:
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
         schema = df.collect_schema()
         col_names = schema.names()
         if not col_names:
-            return None
+            return MetricResult(value=None)
         col_name = col_names[0]
         try:
             if col_name not in schema or not schema[col_name].is_numeric():
                 logger.warning(
                     f"Metric '{self.name}' applied to non-numeric or missing column '{col_name}'. Returning None."
                 )
-                return None
+                return MetricResult(value=None)
             stddev_series = df.select(pl.col(col_name).std()).collect().to_series()
-            return (
+            val = (
                 float(stddev_series[0])
                 if not stddev_series.is_empty() and stddev_series[0] is not None
                 else None
             )
+            return MetricResult(value=val)
         except Exception as e:
             logger.error(
                 f"Error calculating standard deviation for column '{col_name}': {e}"
             )
-            return None
+            return MetricResult(value=None, error=str(e))
 
 
 @register
@@ -159,27 +165,28 @@ class ColumnMin:
 
     name = "column_min"
 
-    def __call__(self, df: pl.LazyFrame) -> float | None:
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
         schema = df.collect_schema()
         col_names = schema.names()
         if not col_names:
-            return None
+            return MetricResult(value=None)
         col_name = col_names[0]
         try:
             if col_name not in schema or not schema[col_name].is_numeric():
                 logger.warning(
                     f"Metric '{self.name}' applied to non-numeric or missing column '{col_name}'. Returning None."
                 )
-                return None
+                return MetricResult(value=None)
             min_series = df.select(pl.col(col_name).min()).collect().to_series()
-            return (
+            val = (
                 float(min_series[0])
                 if not min_series.is_empty() and min_series[0] is not None
                 else None
             )
+            return MetricResult(value=val)
         except Exception as e:
             logger.error(f"Error calculating minimum for column '{col_name}': {e}")
-            return None
+            return MetricResult(value=None, error=str(e))
 
 
 @register
@@ -188,27 +195,28 @@ class ColumnMax:
 
     name = "column_max"
 
-    def __call__(self, df: pl.LazyFrame) -> float | None:
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
         schema = df.collect_schema()
         col_names = schema.names()
         if not col_names:
-            return None
+            return MetricResult(value=None)
         col_name = col_names[0]
         try:
             if col_name not in schema or not schema[col_name].is_numeric():
                 logger.warning(
                     f"Metric '{self.name}' applied to non-numeric or missing column '{col_name}'. Returning None."
                 )
-                return None
+                return MetricResult(value=None)
             max_series = df.select(pl.col(col_name).max()).collect().to_series()
-            return (
+            val = (
                 float(max_series[0])
                 if not max_series.is_empty() and max_series[0] is not None
                 else None
             )
+            return MetricResult(value=val)
         except Exception as e:
             logger.error(f"Error calculating maximum for column '{col_name}': {e}")
-            return None
+            return MetricResult(value=None, error=str(e))
 
 
 @register
@@ -217,27 +225,28 @@ class ColumnMedian:
 
     name = "column_median"
 
-    def __call__(self, df: pl.LazyFrame) -> float | None:
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
         schema = df.collect_schema()
         col_names = schema.names()
         if not col_names:
-            return None
+            return MetricResult(value=None)
         col_name = col_names[0]
         try:
             if col_name not in schema or not schema[col_name].is_numeric():
                 logger.warning(
                     f"Metric '{self.name}' applied to non-numeric or missing column '{col_name}'. Returning None."
                 )
-                return None
+                return MetricResult(value=None)
             median_series = df.select(pl.col(col_name).median()).collect().to_series()
-            return (
+            val = (
                 float(median_series[0])
                 if not median_series.is_empty() and median_series[0] is not None
                 else None
             )
+            return MetricResult(value=val)
         except Exception as e:
             logger.error(f"Error calculating median for column '{col_name}': {e}")
-            return None
+            return MetricResult(value=None, error=str(e))
 
 
 @register(
@@ -250,7 +259,7 @@ class ColumnMedian:
         }
     },
 )
-def column_percentile(df: pl.LazyFrame, p: int) -> float | None:
+def column_percentile(df: pl.LazyFrame, p: int) -> MetricResult:
     """Compute the pth percentile of a numeric column.
 
     Args:
@@ -270,7 +279,7 @@ def column_percentile(df: pl.LazyFrame, p: int) -> float | None:
     schema = df.collect_schema()
     col_names = schema.names()
     if not col_names:
-        return None
+        return MetricResult(value=None)
 
     col_name = col_names[0]
     try:
@@ -278,7 +287,7 @@ def column_percentile(df: pl.LazyFrame, p: int) -> float | None:
             logger.warning(
                 f"Metric 'column_percentile' applied to non-numeric or missing column '{col_name}'. Returning None."
             )
-            return None
+            return MetricResult(value=None)
 
         q = p / 100.0
         series = (
@@ -288,11 +297,111 @@ def column_percentile(df: pl.LazyFrame, p: int) -> float | None:
         )
 
         if series.is_empty() or series[0] is None:
-            return None
-        return float(series[0])
+            return MetricResult(value=None)
+        return MetricResult(value=float(series[0]))
     except Exception as e:
-        logger.error(
-            f"Error calculating percentile p={p} for column '{col_name}': {e}",
-            exc_info=True,
-        )
-        return None
+        logger.error(f"Error calculating percentile for column '{col_name}': {e}")
+        return MetricResult(value=None, error=str(e))
+
+
+@register(
+    category="basic_stats",
+    description="Compute string length statistics (min/max/avg) for a text column",
+)
+class ColumnLengthStats:
+    """Compute string length statistics for text columns.
+
+    Calculates minimum, maximum, and average string length for text values in a column.
+    Returns None for non-string columns or empty data.
+    """
+
+    name = "column_length_stats"
+
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
+        """Calculate string length statistics for the first column in the DataFrame.
+
+        Args:
+            df: LazyFrame containing a single column.
+
+        Returns:
+            MetricResult with:
+                - value: Average string length (float)
+                - details: Dict with 'min', 'max', 'avg', and 'count' (non-null values)
+                - error: Error message if calculation fails
+        """
+        schema = df.collect_schema()
+        col_names = schema.names()
+
+        if not col_names:
+            return MetricResult(value=None, error="No columns in DataFrame")
+
+        col_name = col_names[0]
+
+        try:
+            # Check if column is string type
+            col_type = schema[col_name]
+            # Accept String, Utf8, and Null (all-null string column)
+            if col_type not in (pl.String, pl.Utf8, pl.Null):
+                logger.warning(
+                    f"Metric 'column_length_stats' applied to non-string column '{col_name}' (type: {col_type}). Returning None."
+                )
+                return MetricResult(
+                    value=None,
+                    error=f"Column '{col_name}' is not a string type (got {col_type})",
+                )
+
+            # If column is Null type (all nulls), return early
+            if col_type == pl.Null:
+                return MetricResult(
+                    value=None,
+                    details={"min": None, "max": None, "avg": None, "count": 0},
+                )
+
+            # Compute length statistics using Polars expressions
+            stats = (
+                df.select(
+                    [pl.col(col_name).str.len_bytes().drop_nulls().alias("lengths")]
+                )
+                .select(
+                    [
+                        pl.col("lengths").min().alias("min_length"),
+                        pl.col("lengths").max().alias("max_length"),
+                        pl.col("lengths").mean().alias("avg_length"),
+                        pl.col("lengths").count().alias("count"),
+                    ]
+                )
+                .collect()
+            )
+
+            if stats.is_empty():
+                return MetricResult(
+                    value=None,
+                    details={"min": None, "max": None, "avg": None, "count": 0},
+                )
+
+            row = stats.row(0, named=True)
+            min_len = row["min_length"]
+            max_len = row["max_length"]
+            avg_len = row["avg_length"]
+            count = row["count"]
+
+            # Handle case where all values are null
+            if count == 0:
+                return MetricResult(
+                    value=None,
+                    details={"min": None, "max": None, "avg": None, "count": 0},
+                )
+
+            return MetricResult(
+                value=float(avg_len) if avg_len is not None else None,
+                details={
+                    "min": int(min_len) if min_len is not None else None,
+                    "max": int(max_len) if max_len is not None else None,
+                    "avg": float(avg_len) if avg_len is not None else None,
+                    "count": int(count),
+                },
+            )
+
+        except Exception as e:
+            logger.error(f"Error calculating {self.name} for column '{col_name}': {e}")
+            return MetricResult(value=None, error=str(e))

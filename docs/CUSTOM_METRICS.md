@@ -849,17 +849,84 @@ def iqr_anomaly_detection(df: pl.LazyFrame, iqr_multiplier: float = 1.5) -> dict
 
 ### 1. Lazy Evaluation
 
-Avoid unnecessary `.collect()` calls - work with LazyFrames when possible:
+**CRITICAL: Always work with LazyFrames until the final moment.**
+
+Polars' lazy evaluation is the foundation of Quivra's performance. Avoid unnecessary `.collect()` calls - work with LazyFrames as long as possible:
 
 ```python
-# ❌ Bad: Collects entire dataframe
+# ❌ BAD: Collects entire dataframe unnecessarily
 def bad_metric(df: pl.LazyFrame) -> float:
     collected = df.collect()  # Forces full materialization
     return collected.height
 
-# ✅ Good: Defers collection until needed
+# ✅ GOOD: Defers collection until the final moment
 def good_metric(df: pl.LazyFrame) -> float:
     return df.select(pl.count()).collect().item()
+```
+
+#### When to Use `.collect()`
+
+**Only collect when:**
+- You need the final scalar result (e.g., `.collect().item()`)
+- You need to iterate over rows (rare - consider if there's a vectorized alternative)
+- You need to inspect actual data values (not schema)
+
+**Never collect when:**
+- Building query chains (use `.select()`, `.filter()`, `.with_columns()` instead)
+- Checking column names or types (use `.collect_schema()` instead)
+- Passing data to other metrics (keep it lazy!)
+
+```python
+# ❌ BAD: Multiple unnecessary collections
+def wasteful_metric(df: pl.LazyFrame) -> dict:
+    schema = df.collect().schema  # ❌ Collected for schema
+    count = df.collect().height   # ❌ Collected again
+    mean = df.collect()["value"].mean()  # ❌ Third collection!
+    return {"count": count, "mean": mean}
+
+# ✅ GOOD: Single collection at the end
+def efficient_metric(df: pl.LazyFrame) -> dict:
+    schema = df.collect_schema()  # ✅ No collection needed
+    result = df.select([
+        pl.count().alias("count"),
+        pl.col("value").mean().alias("mean")
+    ]).collect()  # ✅ Single collection
+    return result.to_dicts()[0]
+```
+
+#### Performance Impact
+
+Premature collection can destroy performance:
+- **10x-100x slowdown** on large datasets
+- Breaks Polars' query optimization
+- Forces unnecessary memory allocation
+- Prevents predicate pushdown and projection pruning
+
+See [PERFORMANCE.md](PERFORMANCE.md) for detailed benchmarks and optimization strategies.
+
+#### Common Mistakes
+
+```python
+# ❌ Collecting to check if dataframe is empty
+if df.collect().is_empty():
+    return None
+
+# ✅ Use select + collect (much faster)
+if df.select(pl.count()).collect().item() == 0:
+    return None
+
+# ❌ Collecting to get column names
+cols = df.collect().columns
+
+# ✅ Use collect_schema (instant)
+cols = df.collect_schema().names()
+
+# ❌ Collecting to filter then process
+filtered = df.collect().filter(pl.col("x") > 0)
+result = filtered.lazy().select(pl.mean("y")).collect()
+
+# ✅ Keep it lazy throughout
+result = df.filter(pl.col("x") > 0).select(pl.mean("y")).collect()
 ```
 
 ---
@@ -1003,25 +1070,77 @@ def register(
     cls_or_fn=None,
     *,
     description: str | None = None,
-    param_schema: dict[str, dict[str, Any]] | None = None
+    category: str | MetricCategory = MetricCategory.OTHER,
+    capabilities: set | None = None,
+    returns: str = "MetricResult",
+    parameters: dict[str, dict[str, Any]] | None = None,
+    param_schema: dict[str, dict[str, Any]] | None = None  # Deprecated alias
 ) -> Callable
 ```
 
 **Parameters:**
 - `cls_or_fn`: Class or function to register (auto-filled when used as decorator)
 - `description`: Human-readable metric description
-- `param_schema`: Parameter schema for parameterized metrics
+- `category`: Metric category (use `MetricCategory` enum or string, default: "other")
+- `capabilities`: Set of `ViewCapability` requirements for the metric
+- `returns`: Type description of return value (default: "MetricResult")
+- `parameters`: Parameter schema for parameterized metrics (replaces `param_schema`)
+- `param_schema`: Deprecated alias for `parameters` (backward compatibility)
 
 **Returns:** Registered callable
 
 ---
 
+### Metric Categories
+
+Use the `MetricCategory` enum for standardized categorization:
+
+```python
+from quivra.registry import MetricCategory
+
+# Available categories:
+MetricCategory.BASIC_STATS     # Statistical measures (mean, median, std, min, max)
+MetricCategory.COMPLETENESS    # Data presence checks (null %, row counts)
+MetricCategory.VALIDITY        # Data format validation (range, enum, regex)
+MetricCategory.CONSISTENCY     # Cross-record consistency (stability, anomalies)
+MetricCategory.UNIQUENESS      # Uniqueness and cardinality metrics
+MetricCategory.CORRELATION     # Correlation analysis (Pearson r)
+MetricCategory.QUALITY         # LLM/ML quality assessment
+MetricCategory.NETWORK         # Network/URL validation
+MetricCategory.OTHER           # Miscellaneous (default)
+```
+
+**Example usage:**
+```python
+from quivra.registry import register, MetricCategory
+
+@register(
+    category=MetricCategory.COMPLETENESS,
+    description="Percentage of null values in a column"
+)
+class ColumnNullPercentage:
+    name = "column_null_percentage"
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
+        # Implementation
+        pass
+```
+
+---
+
 ### Metric Function Signature
 
-**Non-parameterized:**
+**Non-parameterized (MetricResult):**
+```python
+from quivra.metric_result import MetricResult
+
+def metric_name(df: pl.LazyFrame) -> MetricResult:
+    return MetricResult(value=42.5)
+```
+
+**Legacy non-parameterized (still supported):**
 ```python
 def metric_name(df: pl.LazyFrame) -> float | int | dict | None:
-    ...
+    return 42.5
 ```
 
 **Parameterized:**
@@ -1031,8 +1150,25 @@ def metric_name(
     param1: type1,
     param2: type2 = default,
     ...
-) -> float | int | dict | None:
-    ...
+) -> MetricResult:
+    return MetricResult(value=result)
+```
+
+---
+
+### MetricResult Object
+
+Always prefer returning `MetricResult` for new metrics:
+
+```python
+from quivra.metric_result import MetricResult
+
+MetricResult(
+    value=85.0,                      # Primary metric value (required)
+    details={"min": 10, "max": 100}, # Additional information (optional)
+    error="Error message",           # Error details if failed (optional)
+    metadata={"time_ms": 123}        # Execution metadata (optional)
+)
 ```
 
 ---

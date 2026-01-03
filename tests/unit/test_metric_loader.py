@@ -3,14 +3,12 @@ import importlib
 import logging
 import sys
 from importlib.metadata import EntryPoint  # Corrected import
-from importlib.metadata import entry_points as importlib_entry_points
 from pathlib import Path
 from unittest import mock
 
 import pytest
 
 from quivra import registry
-from quivra.capabilities import ViewCapability
 from quivra.config import RootConfig
 from quivra.metric_loader import (
     _load_metrics_from_package_or_module,
@@ -95,9 +93,9 @@ class PluginMetricInLoaderTest: # Changed name
     }
 
 
-@pytest.mark.skip(
-    reason="Complex mocking of walk_packages. Covered by CLI/integration."
-)
+# @pytest.mark.skip(
+#     reason="Complex mocking of walk_packages. Covered by CLI/integration."
+# )
 def test_discover_and_load_all_metrics_full_flow(
     setup_test_environment_for_loader, caplog
 ):

@@ -4,6 +4,7 @@
 import polars as pl
 
 from quivra.log import logger
+from quivra.metric_result import MetricResult
 from quivra.registry import register
 
 
@@ -19,7 +20,7 @@ class DuplicateRowCount:
 
     name = "duplicate_row_count"
 
-    def __call__(self, df: pl.LazyFrame) -> int:
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
         try:
             # Get total row count
             total_rows = df.collect().height
@@ -30,10 +31,10 @@ class DuplicateRowCount:
             # Duplicate count = total - unique
             duplicate_count = total_rows - unique_rows
 
-            return duplicate_count
+            return MetricResult(value=duplicate_count)
         except Exception as e:
             logger.error(f"Error calculating {self.name}: {e}")
-            return 0
+            return MetricResult(value=None, error=str(e))
 
 
 @register
@@ -48,20 +49,20 @@ class ColumnCardinality:
 
     name = "column_cardinality"
 
-    def __call__(self, df: pl.LazyFrame) -> int:
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
         # Get schema to find column name
         schema = df.collect_schema()
         col_names = schema.names()
 
         if not col_names:
-            return 0
+            return MetricResult(value=0)
 
         col_name = col_names[0]
 
         try:
             # Use n_unique() which counts distinct values including null
             cardinality = df.select(pl.col(col_name)).collect().to_series().n_unique()
-            return int(cardinality)
+            return MetricResult(value=int(cardinality))
         except Exception as e:
             logger.error(f"Error calculating {self.name} for column '{col_name}': {e}")
-            return 0
+            return MetricResult(value=None, error=str(e))

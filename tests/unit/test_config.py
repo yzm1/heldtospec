@@ -5,8 +5,6 @@ from pydantic import ValidationError
 
 from quivra.config import (
     AnalysisTask,
-    BaseStrategyOptions,
-    ColumnMetricRule,
     DataSourceDefinition,
     FileSource,
     JoinRule,

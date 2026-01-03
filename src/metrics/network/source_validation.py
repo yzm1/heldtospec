@@ -1,10 +1,9 @@
 # --- src/metrics/network/source_validation.py ---
-from typing import Any
 
 import polars as pl
 
-from quivra.errors import MetricError
 from quivra.log import logger
+from quivra.metric_result import MetricResult
 from quivra.registry import register
 
 
@@ -38,7 +37,7 @@ def _check_url_status(url: str, timeout: int = 5) -> int | None:
 class ResearchSourceUrlValidity:
     def __call__(
         self, sources_lf: pl.LazyFrame
-    ) -> dict[str, Any]:  # Renamed arg for clarity
+    ) -> MetricResult:  # Renamed arg for clarity
         # Expects a LazyFrame with a single column (e.g., named "sources") containing lists of URLs
         # or already exploded URLs. The test implies it's a list column.
         # We assume the column to explode is named "sources" based on the test context.
@@ -48,12 +47,16 @@ class ResearchSourceUrlValidity:
         # Otherwise, assume the column is named "sources" as per original intent.
         schema_names = sources_lf.collect_schema().names()
         if not schema_names:
-            return {
-                "checked_count": 0,
-                "valid_count": 0,
-                "percent_valid": 100.0,  # Or 0.0, depending on desired behavior for no input
-                "error_codes": {},
-            }
+            return MetricResult(
+                value=100.0,  # Or 0.0, depending on desired behavior for no input
+                details={
+                    "checked_count": 0,
+                    "valid_count": 0,
+                    "invalid_count": 0,
+                    "percent_valid": 100.0,
+                    "error_codes": {},
+                },
+            )
 
         url_col_name = schema_names[0]  # Default to the first column
         if "sources" in schema_names:  # Prefer "sources" if it exists
@@ -96,12 +99,19 @@ class ResearchSourceUrlValidity:
         percent_valid = (
             (valid_count / checked_count) * 100.0 if checked_count > 0 else 100.0
         )  # Changed to 100% if no URLs to check
-        return {
-            "checked_count": checked_count,
-            "valid_count": valid_count,
-            "percent_valid": round(percent_valid, 2),
-            "error_codes": error_codes,
-        }
+
+        invalid_count = checked_count - valid_count
+
+        return MetricResult(
+            value=round(percent_valid, 2),
+            details={
+                "checked_count": checked_count,
+                "valid_count": valid_count,
+                "invalid_count": invalid_count,
+                "percent_valid": round(percent_valid, 2),
+                "error_codes": error_codes,
+            },
+        )
 
 
 @register
@@ -111,7 +121,7 @@ class ResearchSourceHallucinationProxy:
 
     name = "research_source_hallucination_proxy"
 
-    def __call__(self, df: pl.LazyFrame) -> dict[str, Any] | None:
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
         from quivra.log import logger
 
         logger.warning(
@@ -120,7 +130,7 @@ class ResearchSourceHallucinationProxy:
         # FIXED: Use collect_schema()
         schema_names = df.collect_schema().names()
         if not schema_names:
-            return None
+            return MetricResult(value=None)
         col_name = schema_names[0]  # Expects column of citation strings
 
         # --- Placeholder Implementation ---
@@ -133,11 +143,15 @@ class ResearchSourceHallucinationProxy:
             .to_list()
         )
         if not citations:
-            return {
-                "percent_plausible": 100.0,  # If no citations, 100% are (vacuously) plausible
-                "checked_count": 0,
-                "plausible_count": 0,
-            }
+            return MetricResult(
+                value=100.0,
+                details={
+                    "percent_plausible": 100.0,  # If no citations, 100% are (vacuously) plausible
+                    "checked_count": 0,
+                    "count": 0,
+                    "plausible_count": 0,
+                },
+            )
 
         plausible_count = 0
         checked_count = 0
@@ -159,8 +173,12 @@ class ResearchSourceHallucinationProxy:
             (plausible_count / checked_count) * 100.0 if checked_count > 0 else 100.0
         )
 
-        return {
-            "percent_plausible": round(percent_plausible, 2),
-            "checked_count": checked_count,
-            "plausible_count": plausible_count,
-        }
+        return MetricResult(
+            value=round(percent_plausible, 2),
+            details={
+                "percent_plausible": round(percent_plausible, 2),
+                "checked_count": checked_count,
+                "count": checked_count,
+                "plausible_count": plausible_count,
+            },
+        )

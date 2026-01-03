@@ -1,6 +1,5 @@
 # --- src/quivra/dag.py ---
 
-from typing import Dict
 
 import polars as pl
 from polars.exceptions import PolarsError

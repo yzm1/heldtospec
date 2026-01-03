@@ -3,7 +3,6 @@
 
 import json
 
-import pytest
 
 from quivra.metric_result import MetricResult
 
@@ -164,8 +163,8 @@ def test_from_legacy_string():
     """Test from_legacy with string value."""
     result = MetricResult.from_legacy("some string value")
 
-    assert result.value is None
-    assert result.details == {"raw": "some string value"}
+    assert result.value == "some string value"
+    assert not result.details
 
 
 def test_from_legacy_list():

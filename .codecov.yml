@@ -1,0 +1,26 @@
+codecov:
+  require_ci_to_pass: yes
+
+coverage:
+  status:
+    project:
+      default:
+        target: 80%
+        threshold: 2%
+    patch:
+      default:
+        target: 80%
+
+ignore:
+  - "src/quivra/__main__.py" # Entry point
+  - "src/quivra/cli/__main__.py" # Entry point
+  - "src/quivra/cli.py" # Deprecated CLI file (moved to cli/main.py)
+  - "src/quivra/ingest.py" # Deprecated ingest file (moved to ingest/__init__.py)
+  - "src/quivra/views/legacy.py" # Legacy compatibility shim
+  - "src/quivra/builder/**/*" # Interactive builder (tested manually, hard to unit test)
+  - "tests/**/*" # Don't count test files
+
+comment:
+  layout: "reach,diff,flags,files,footer"
+  behavior: default
+  require_changes: false

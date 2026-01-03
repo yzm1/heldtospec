@@ -1,22 +1,18 @@
 # tests/metrics/test_metrics_reasoning.py
+import os
+import sys
+
 import polars as pl
 import pytest
 
-try:
-    from metrics.ml.reasoning_checks import ReasoningConsistencyHeuristic
+# Add src to path to allow imports
+sys.path.append(
+    os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../src"))
+)
 
-    try:
-        from metrics.ml.reasoning_checks import ReasoningQualityAssessmentLLM
-
-        LLM_METRIC_AVAILABLE = True
-    except ImportError:
-        LLM_METRIC_AVAILABLE = False
-    METRICS_REASONING_AVAILABLE = True
-except ImportError:
-    METRICS_REASONING_AVAILABLE = False
-
-pytestmark = pytest.mark.skipif(
-    not METRICS_REASONING_AVAILABLE, reason="Reasoning check metrics not found"
+from metrics.ml.reasoning_checks import (
+    ReasoningConsistencyHeuristic,
+    ReasoningQualityAssessmentLLM,
 )
 
 
@@ -40,46 +36,44 @@ def reasoning_data_lf():
 def test_reasoning_consistency_heuristic(reasoning_data_lf):
     metric = ReasoningConsistencyHeuristic()
     result = metric(reasoning_data_lf)
-    assert isinstance(result, dict)
-    assert result is not None
-    assert result["high_score_count"] == 4
-    assert result["contradiction_keyword_count"] == 3
-    assert result["contradiction_percent"] == pytest.approx(75.0)
+
+    # Updated for MetricResult
+    assert result.value is not None
+    assert result.details["high_score_count"] == 4
+    assert result.details["contradiction_keyword_count"] == 3
+    assert result.value == pytest.approx(75.0)
 
 
 def test_reasoning_consistency_no_high_scores():
     metric = ReasoningConsistencyHeuristic()
     df = pl.LazyFrame({"score": [5.0, 6.0], "reasoning": ["Ok", "Fine"]})
     result = metric(df)
-    assert isinstance(result, dict)
-    assert result is not None
-    assert result["high_score_count"] == 0
-    assert result["contradiction_keyword_count"] == 0
-    assert result["contradiction_percent"] == 0.0
+
+    # Updated for MetricResult
+    assert result.value is not None
+    assert result.details["high_score_count"] == 0
+    assert result.details["contradiction_keyword_count"] == 0
+    assert result.value == 0.0
 
 
-@pytest.mark.skipif(
-    not LLM_METRIC_AVAILABLE, reason="LLM Quality metric or its dependencies not found"
-)
 def test_reasoning_quality_assessment_llm_placeholder():
-    from metrics.ml.reasoning_checks import ReasoningQualityAssessmentLLM
-
     metric = ReasoningQualityAssessmentLLM()
     df = pl.LazyFrame(
         {
             "reasoning": [
                 "Short.",  # len=6 -> score 1
-                "This is a moderately long explanation providing some basic details.",  # len=68 -> score 2 (1+1)
-                "This explanation is quite detailed, covering multiple facets of the assessment and providing significant context for the decision made by the evaluating agent.",  # len=160 -> score 4 (3+1)
+                "This is a moderately long explanation providing some basic details.",  # len=68 -> score 1
+                "This explanation is quite detailed, covering multiple facets of the assessment and providing significant context for the decision made by the evaluating agent.",  # len=160 -> score 3
                 None,
             ]
         }
     )
     result = metric(df.select("reasoning"))
-    assert isinstance(result, dict)
-    assert result is not None
-    if "error" in result:
-        pytest.skip(f"Skipping LLM test: {result['error']}")
-    assert result["count"] == 3
-    # FIXED: Corrected expected average: (1 + 2 + 4) / 3 = 7/3 = 2.333...
-    assert result["avg_score"] == pytest.approx(1.67, abs=1e-2)
+
+    # Updated for MetricResult
+    if result.error:
+        pytest.skip(f"Skipping LLM test: {result.error}")
+
+    assert result.details["count"] == 3
+    # Avg: (1 + 1 + 3) / 3 = 1.67
+    assert result.value == pytest.approx(1.67, abs=1e-2)

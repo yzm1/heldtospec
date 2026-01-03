@@ -5,9 +5,11 @@ from pathlib import Path
 
 import polars as pl
 from rich.console import Console
+from rich.table import Table
 from tabulate import tabulate
 
 from ..errors import ConfigError
+from ..registry import get_all_metadata
 
 console = Console()
 
@@ -128,3 +130,92 @@ def _output_parquet(results: pl.DataFrame, output_path: str | Path | None) -> No
     output_path.parent.mkdir(parents=True, exist_ok=True)
     results.write_parquet(output_path)
     console.print(f"[green]✓ Results written to {output_path}[/green]")
+
+
+def format_metric_list(use_rich: bool = True) -> None:
+    """Display available metrics in a formatted table.
+
+    Args:
+        use_rich: If True, use Rich library for styling; otherwise use tabulate
+
+    Displays:
+        Table with columns: Name, Category, Description, Returns, Capabilities
+    """
+    metadata_dict = get_all_metadata()
+
+    if not metadata_dict:
+        console.print("[yellow]No metrics registered.[/yellow]")
+        return
+
+    # Sort metrics by category, then name
+    sorted_metrics = sorted(metadata_dict.items(), key=lambda x: (x[1].category, x[0]))
+
+    if use_rich:
+        _format_metric_list_rich(sorted_metrics)
+    else:
+        _format_metric_list_tabulate(sorted_metrics)
+
+
+def _format_metric_list_rich(sorted_metrics: list[tuple[str, any]]) -> None:
+    """Format metric list using Rich library for styled output."""
+    table = Table(
+        title="Available Metrics", show_header=True, header_style="bold magenta"
+    )
+    table.add_column("Name", style="cyan", no_wrap=True)
+    table.add_column("Category", style="green")
+    table.add_column("Description", style="white")
+    table.add_column("Returns", style="yellow")
+    table.add_column("Capabilities", style="blue")
+
+    for name, metadata in sorted_metrics:
+        # Format capabilities
+        caps_str = "None"
+        if metadata.capabilities:
+            # Convert set to sorted list of capability names
+            cap_names = sorted(
+                [
+                    str(cap.name) if hasattr(cap, "name") else str(cap)
+                    for cap in metadata.capabilities
+                ]
+            )
+            caps_str = ", ".join(cap_names)
+
+        # Truncate description if too long
+        desc = metadata.description or "No description"
+        if len(desc) > 60:
+            desc = desc[:57] + "..."
+
+        table.add_row(name, metadata.category, desc, metadata.returns, caps_str)
+
+    console.print(table)
+
+
+def _format_metric_list_tabulate(sorted_metrics: list[tuple[str, any]]) -> None:
+    """Format metric list using tabulate for simple table output."""
+    data = []
+    for name, metadata in sorted_metrics:
+        # Format capabilities
+        caps_str = "None"
+        if metadata.capabilities:
+            cap_names = sorted(
+                [
+                    str(cap.name) if hasattr(cap, "name") else str(cap)
+                    for cap in metadata.capabilities
+                ]
+            )
+            caps_str = ", ".join(cap_names)
+
+        desc = metadata.description or "No description"
+        if len(desc) > 60:
+            desc = desc[:57] + "..."
+
+        data.append((name, metadata.category, desc, metadata.returns, caps_str))
+
+    print(
+        "\n"
+        + tabulate(
+            data,
+            headers=["Name", "Category", "Description", "Returns", "Capabilities"],
+            tablefmt="grid",
+        )
+    )

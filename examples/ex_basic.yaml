@@ -1,0 +1,27 @@
+# Example: Basic quality checks
+#
+# This is the simplest possible Quivra configuration.
+# It loads a single CSV file and runs basic quality metrics on each column.
+#
+# Run (from repo root):
+#   quivra -c examples/ex_basic.yaml
+#
+# What it does:
+# 1. Loads the sample CSV file
+# 2. Applies metrics to each column globally
+# 3. Reports row count, null percentage, and uniqueness for each column
+
+data_sources:
+  - name: my_data
+    files:
+      - alias: main
+        path: tests/data/sample_basic.csv
+
+analysis_tasks:
+  - name: quality_checks
+    dataset: my_data
+    view: column_global
+    default_metrics:
+      - row_count
+      - column_null_percentage
+      - column_uniqueness_percentage

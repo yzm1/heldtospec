@@ -1,12 +1,11 @@
 # src/quivra/ingest.py
 
-import functools
 import json
 import os
 import pathlib
 from difflib import get_close_matches
 from functools import lru_cache
-from typing import Any, Dict, List, Optional, Set, cast
+from typing import Any, cast
 
 import polars as pl
 
