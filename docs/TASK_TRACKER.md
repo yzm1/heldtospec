@@ -293,9 +293,9 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 1.2.7 | Implement JSON remote loading with eager path handling | 1.2.3 | ROADMAP Phase 1.2, src/quivra/ingest.py | Medium | Should | in-progress | A1 |
+| 1.2.7 | Implement JSON remote loading with eager path handling | 1.2.3 | ROADMAP Phase 1.2, src/quivra/ingest.py | Medium | Should | completed | A1 |
 | 1.2.8 | Handle URL query parameters in remote file paths | 1.2.2 | ROADMAP Phase 1.2 | Low | Should | completed | A1 |
-| 1.2.9 | Test remote CSV loading (HTTP with mocked requests) | 1.2.3 | tests/integration/test_remote_sources.py | Medium | Should | in-progress | A1 |
+| 1.2.9 | Test remote CSV loading (HTTP with mocked requests) | 1.2.3 | tests/integration/test_remote_sources.py | Medium | Should | completed | A1 |
 | 1.2.10 | Test GCS (gs://) and Azure (az://) path support | 1.2.3 | tests/integration/test_remote_sources.py | Low | Could | not-started | |
 | 1.3.5 | Create new `src/quivra/ingest/db_source.py` module | 1.3.2 | ROADMAP Phase 1.3 | Medium | Could | not-started | |
 | 1.3.6 | Extend `FileSource` model with optional `db` field (mutually exclusive with `path`) | 1.3.5 | src/quivra/config.py, ROADMAP Phase 1.3 | Medium | Could | not-started | |
