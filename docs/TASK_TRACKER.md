@@ -1,7 +1,11 @@
-# Quivra v1.0 Task Tracker
+# Quivra Task Tracker
 
-**Status**: In Progress (TestPyPI Published)
-**Last Updated**: 2026-01-01
+**Status**: In Progress (v0.2.0 Development)
+**Last Updated**: 2026-01-03
+
+**Release Strategy**:
+- **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
+- **v1.0.0**: After real-world testing and feedback, promote to stable production release
 
 ---
 
@@ -259,7 +263,7 @@
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 8.1.1 | Finalize versioning strategy (SemVer 0.2 → 1.0) | 0.3.2 | ROADMAP Phase 8.1, pyproject.toml | Low | Must | completed | A1 |
 | 8.1.2 | Set current version to 0.2.0 in `pyproject.toml` | 8.1.1 | pyproject.toml | Low | Must | completed | A1 |
-| 8.1.3 | Increment version to 1.0.0 on final release | 8.1.1 | pyproject.toml | Low | Must | not-started | |
+| 8.1.3 | Verify version is 0.2.0 for testing release | 8.1.1 | pyproject.toml | Low | Must | not-started | |
 | 8.2.1 | Pre-release checklist: All tests pass on Python 3.10-3.13 | 0.4.1, 6.2.1 | ROADMAP Phase 8.2 | Low | Must | completed | A1 |
 | 8.2.2 | Pre-release checklist: Ruff lint passes with zero warnings | 0.4.3 | ROADMAP Phase 8.2 | Low | Must | completed | A1 |
 | 8.2.3 | Pre-release checklist: Mypy type check passes | 0.4.3 | ROADMAP Phase 8.2 | Low | Must | completed | A1 |
@@ -272,9 +276,9 @@
 | 8.3.1 | Package validation: `python -m build` produces valid wheel | 8.2.1 | ROADMAP Phase 8.3 | Low | Must | completed | |
 | 8.3.2 | Package validation: Install from wheel in clean virtualenv | 8.3.1 | ROADMAP Phase 8.3 | Low | Must | completed | |
 | 8.3.3 | Test PyPI: Upload to TestPyPI and verify install | 8.3.1 | ROADMAP Phase 8.3 | Low | Should | completed | |
-| 8.3.4 | Production PyPI: Create git tag v1.0.0 | 8.3.3 | ROADMAP Phase 8.3 | Low | Must | not-started | |
-| 8.3.5 | Production PyPI: Upload to PyPI via twine | 8.3.4 | ROADMAP Phase 8.3 | Low | Must | not-started | |
-| 8.3.6 | Verify: `pip install quivra` from PyPI works globally | 8.3.5 | ROADMAP Phase 8.3 | Low | Must | not-started | |
+| 8.3.4 | TestPyPI Release: Create git tag v0.2.0 | 8.3.3 | ROADMAP Phase 8.3 | Low | Must | not-started | |
+| 8.3.5 | TestPyPI: Re-upload v0.2.0 after Should/Could tasks | 8.3.4, All Should/Could | ROADMAP Phase 8.3 | Low | Must | not-started | |
+| 8.3.6 | Verify: `pip install --index-url https://test.pypi.org/simple/ quivra` works | 8.3.5 | ROADMAP Phase 8.3 | Low | Must | not-started | |
 | 8.4.1 | Create GitHub Release with detailed changelog | 8.3.5, 8.2.6 | GitHub Releases, ROADMAP Phase 8.4 | Low | Should | not-started | |
 | 8.4.2 | Announcement: Tweet/post on X with demo GIF | 8.4.1 | ROADMAP Phase 8.4 | Low | Should | not-started | |
 | 8.4.3 | Announcement: Post on r/Python and r/dataengineering | 8.4.1 | ROADMAP Phase 8.4 | Low | Should | not-started | |
@@ -536,7 +540,7 @@
   - High (~8+ hours): Major features, complex integrations, large refactors
 
 - **Priority**: 
-  - Must (blocker): Required for 9.0+ rating, v1.0.0 release blocker
+  - Must (blocker): Required for 9.0+ rating, v0.2.0 release blocker
   - Should (important): Improves user experience, polishes product
   - Could (nice-to-have): v1.1 candidates, performance optimizations
   - Won't (out of scope): Non-goals per ROADMAP

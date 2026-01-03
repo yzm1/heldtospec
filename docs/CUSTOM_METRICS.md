@@ -646,7 +646,7 @@ from setuptools import setup, find_packages
 
 setup(
     name="my-quivra-metrics",
-    version="1.0.0",
+    version="0.2.0",
     packages=find_packages(),
     install_requires=["quivra>=0.4.0"],
     entry_points={

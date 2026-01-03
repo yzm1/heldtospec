@@ -60,7 +60,7 @@
 └─────────────────────────────────────────────────────────────────────────────┘
 
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ TARGET STATE (v1.0.0)                                                       │
+│ TARGET STATE (v0.2.0 Testing → v1.0.0 Production)                           │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ 1. Alex discovers Quivra via README or Awesome Polars list                 │
 │ 2. `pip install quivra` → installed in 5 seconds                           │
@@ -94,7 +94,7 @@ These principles guide all decisions in this roadmap:
 
 ## Feature Prioritization (MoSCoW)
 
-### Must Have (v1.0.0 Blockers)
+### Must Have (v0.2.0 Testing Release Blockers)
 - [x] Fix all filename typos (Phase 0 complete)
 - [x] Parquet support (Phase 1 complete)
 - [x] URL/S3 transparency (documentation + minor code) (Phase 1 complete)
@@ -106,7 +106,7 @@ These principles guide all decisions in this roadmap:
 - [ ] PyPI publication (Phase 8 pending)
 - [x] CI/CD pipeline (GitHub Actions) (Phase 0 complete)
 
-### Should Have (v1.0.0 Polish)
+### Should Have (v0.2.0 Release Features)
 - [x] Environment variable substitution in config (Phase 2 complete)
 - [x] Rich error messages with suggestions (Phase 2 complete)
 - [x] Threshold-based quality gates (Phase 2 complete)
@@ -154,7 +154,7 @@ src/quivra/
 └── builder/             # EMPTY - interactive builder placeholder
 ```
 
-### Target Module Structure (v1.0.0)
+### Target Module Structure (v0.2.0)
 ```
 src/quivra/
 ├── __init__.py
@@ -2240,7 +2240,7 @@ def stream_results_to_parquet(
 
 ## Phase 8: Release & Launch (Week 9)
 
-**Goal**: Ship v1.0.0 to PyPI and establish community presence.
+**Goal**: Ship v0.2.0 to TestPyPI for validation, then v1.0.0 to production PyPI after testing.
 
 ### Acceptance Criteria
 - [ ] `pip install quivra` works globally
@@ -2261,7 +2261,8 @@ def stream_results_to_parquet(
 | 0.6.0 | Phase 4 | Strategy simplification |
 | 0.8.0 | Phase 5-6 | Docs, testing complete |
 | 0.9.0 | Phase 7 | Performance, beta release |
-| **1.0.0** | Phase 8 | **Stable release** |
+| **0.2.0** | Phase 8 | **Testing release (TestPyPI)** |
+| **1.0.0** | Post-testing | **Stable production release** |
 
 ### 8.2 Pre-Release Checklist
 
@@ -2307,8 +2308,8 @@ quivra --list-metrics
 **Production PyPI**:
 ```bash
 # Tag release
-git tag -a v1.0.0 -m "Release v1.0.0"
-git push origin v1.0.0
+git tag -a v0.2.0 -m "Release v0.2.0 - Testing Release"
+git push origin v0.2.0
 
 # Upload to PyPI
 python -m twine upload dist/*
