@@ -333,3 +333,138 @@ class TestRemotePathDetection:
 
         # Should not raise FileNotFoundError for GCS path
         assert isinstance(result, pl.LazyFrame)
+
+    def test_azure_path_detected(self, mocker):
+        """Test that Azure Blob Storage paths are detected as remote."""
+        csv_data = pl.DataFrame({"a": [1]}).lazy()
+        mocker.patch("polars.scan_csv", return_value=csv_data)
+
+        fs = FileSource(
+            alias="azure_test",
+            path="abfs://container@account.dfs.core.windows.net/data.csv",
+        )
+        result = load_file(fs)
+
+        # Should not raise FileNotFoundError for Azure path
+        assert isinstance(result, pl.LazyFrame)
+
+
+class TestS3Loading:
+    """Tests for loading CSV files from S3 buckets."""
+
+    def test_s3_csv_basic(self, mocker):
+        """Test loading CSV from S3 path."""
+        csv_data = pl.DataFrame({"id": [1, 2, 3], "value": ["a", "b", "c"]})
+        mock_lazy = csv_data.lazy()
+
+        mock_scan_csv = mocker.patch("polars.scan_csv", return_value=mock_lazy)
+
+        fs = FileSource(alias="s3_data", path="s3://my-bucket/data/file.csv")
+        result = load_file(fs)
+
+        # Verify S3 path passed to scan_csv
+        mock_scan_csv.assert_called_once()
+        assert "s3://my-bucket/data/file.csv" in str(mock_scan_csv.call_args)
+
+        df = result.collect()
+        assert df.shape == (3, 2)
+        assert "id" in df.columns
+        assert "value" in df.columns
+
+    def test_s3_csv_auth_error(self, mocker):
+        """Test S3 loading with authentication failure."""
+        # Mock scan_csv to raise an exception indicating auth failure
+        mock_scan_csv = mocker.patch(
+            "polars.scan_csv", side_effect=Exception("403 Forbidden: Access Denied")
+        )
+
+        fs = FileSource(alias="private", path="s3://private-bucket/secret.csv")
+
+        with pytest.raises(Exception) as exc_info:
+            load_file(fs).collect()
+
+        error_msg = str(exc_info.value)
+        assert "403" in error_msg or "forbidden" in error_msg.lower()
+
+    def test_s3_csv_bucket_not_found(self, mocker):
+        """Test S3 loading with non-existent bucket."""
+        mock_scan_csv = mocker.patch(
+            "polars.scan_csv",
+            side_effect=Exception("404 Not Found: The specified bucket does not exist"),
+        )
+
+        fs = FileSource(alias="missing", path="s3://nonexistent-bucket/data.csv")
+
+        with pytest.raises(Exception) as exc_info:
+            load_file(fs).collect()
+
+        error_msg = str(exc_info.value)
+        assert "404" in error_msg or "not found" in error_msg.lower()
+
+
+class TestGCSAndAzureLoading:
+    """Tests for loading CSV files from Google Cloud Storage and Azure Blob Storage."""
+
+    def test_gcs_csv_basic(self, mocker):
+        """Test loading CSV from Google Cloud Storage."""
+        csv_data = pl.DataFrame({"col1": [1, 2], "col2": ["x", "y"]}).lazy()
+        mock_scan_csv = mocker.patch("polars.scan_csv", return_value=csv_data)
+
+        fs = FileSource(alias="gcs_data", path="gs://my-bucket/path/to/data.csv")
+        result = load_file(fs)
+
+        # Verify GCS path passed to scan_csv
+        mock_scan_csv.assert_called_once()
+        assert "gs://my-bucket/path/to/data.csv" in str(mock_scan_csv.call_args)
+
+        df = result.collect()
+        assert df.shape == (2, 2)
+
+    def test_azure_csv_basic(self, mocker):
+        """Test loading CSV from Azure Blob Storage."""
+        csv_data = pl.DataFrame({"a": [10, 20], "b": [30, 40]}).lazy()
+        mock_scan_csv = mocker.patch("polars.scan_csv", return_value=csv_data)
+
+        # Azure ABFS path format
+        fs = FileSource(
+            alias="azure_data",
+            path="abfs://container@storageaccount.dfs.core.windows.net/path/data.csv",
+        )
+        result = load_file(fs)
+
+        # Verify Azure path passed to scan_csv
+        mock_scan_csv.assert_called_once()
+        assert "abfs://" in str(mock_scan_csv.call_args)
+
+        df = result.collect()
+        assert df.shape == (2, 2)
+
+    def test_gcs_auth_error(self, mocker):
+        """Test GCS authentication failure."""
+        mocker.patch(
+            "polars.scan_csv",
+            side_effect=Exception("401 Unauthorized: Invalid credentials"),
+        )
+
+        fs = FileSource(alias="gcs_private", path="gs://private-bucket/data.csv")
+
+        with pytest.raises(Exception) as exc_info:
+            load_file(fs).collect()
+
+        error_msg = str(exc_info.value)
+        assert "401" in error_msg or "unauthorized" in error_msg.lower()
+
+    def test_azure_auth_error(self, mocker):
+        """Test Azure authentication failure."""
+        mocker.patch("polars.scan_csv", side_effect=Exception("403 Forbidden"))
+
+        fs = FileSource(
+            alias="azure_private",
+            path="abfs://container@account.dfs.core.windows.net/secret.csv",
+        )
+
+        with pytest.raises(Exception) as exc_info:
+            load_file(fs).collect()
+
+        error_msg = str(exc_info.value)
+        assert "403" in error_msg or "forbidden" in error_msg.lower()

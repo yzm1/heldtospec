@@ -59,7 +59,7 @@
 | 1.2.3 | Update `load_file()` to route remote URLs to Polars s3://, http:// handlers | 1.2.1, 1.2.2 | ROADMAP Phase 1.2, src/quivra/ingest.py | Medium | Must | completed | A2 |
 | 1.2.4 | Add error handling for network/auth failures with clear messages | 1.2.3 | ROADMAP Phase 1.2 | Medium | Should | completed | A1 |
 | 1.2.5 | Document S3/HTTP setup (AWS credentials, env vars) in README | 1.2.3 | docs/README.md, ROADMAP Phase 1.2 | Low | Should | completed | A2 |
-| 1.2.6 | Integration test: Load S3 CSV with mocked s3fs | 1.2.3 | tests/integration/test_remote_sources.py | Medium | Should | not-started | |
+| 1.2.6 | Integration test: Load S3 CSV with mocked s3fs | 1.2.3 | tests/integration/test_remote_sources.py | Medium | Should | in-progress | A1 |
 | 1.3.1 | Create optional dependency extra `quivra[db]` in pyproject.toml | 0.3.2 | ROADMAP Phase 1.3, pyproject.toml | Low | Could | completed | A2 |
 | 1.3.2 | Add `connectorx>=0.3` to `quivra[db]` optional dependencies | 1.3.1 | ROADMAP Phase 1.3 | Low | Could | completed | A2 |
 | 1.3.3 | Document PostgreSQL support (connection strings, credentials) | 1.3.2 | docs/README.md, ROADMAP Phase 1.3 | Low | Could | completed | A2 |
@@ -296,7 +296,7 @@
 | 1.2.7 | Implement JSON remote loading with eager path handling | 1.2.3 | ROADMAP Phase 1.2, src/quivra/ingest.py | Medium | Should | completed | A1 |
 | 1.2.8 | Handle URL query parameters in remote file paths | 1.2.2 | ROADMAP Phase 1.2 | Low | Should | completed | A1 |
 | 1.2.9 | Test remote CSV loading (HTTP with mocked requests) | 1.2.3 | tests/integration/test_remote_sources.py | Medium | Should | completed | A1 |
-| 1.2.10 | Test GCS (gs://) and Azure (az://) path support | 1.2.3 | tests/integration/test_remote_sources.py | Low | Could | not-started | |
+| 1.2.10 | Test GCS (gs://) and Azure (az://) path support | 1.2.3 | tests/integration/test_remote_sources.py | Low | Could | in-progress | A1 |
 | 1.3.5 | Create new `src/quivra/ingest/db_source.py` module | 1.3.2 | ROADMAP Phase 1.3 | Medium | Could | not-started | |
 | 1.3.6 | Extend `FileSource` model with optional `db` field (mutually exclusive with `path`) | 1.3.5 | src/quivra/config.py, ROADMAP Phase 1.3 | Medium | Could | not-started | |
 | 1.3.7 | Implement database connection string parsing and validation | 1.3.6 | src/quivra/ingest/db_source.py, ROADMAP Phase 1.3 | Medium | Could | not-started | |
