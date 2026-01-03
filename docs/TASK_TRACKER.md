@@ -547,10 +547,10 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 10.1.1 | Design new `scope:` vocabulary mapping (each_column, per_group, table, column_range, correlation) | None | docs/ADR/ | Low | Should | not-started | |
-| 10.1.2 | Update config model to accept `scope:` as alias for `view:` | 10.1.1 | src/quivra/config/models.py | Medium | Should | not-started | |
-| 10.1.3 | Update config model to accept `group_by:` and `order_by:` as top-level options | 10.1.2 | src/quivra/config/models.py | Medium | Should | not-started | |
-| 10.1.4 | Add deprecation warnings for old `view:` terminology | 10.1.2 | src/quivra/config/loader.py | Low | Should | not-started | |
+| 10.1.1 | Design new `scope:` vocabulary mapping (each_column, per_group, table, column_range, correlation) | None | docs/ADR/ | Low | Should | completed | A1 |
+| 10.1.2 | Update config model to accept `scope:` as alias for `view:` | 10.1.1 | src/quivra/config/models.py | Medium | Should | completed | A1 |
+| 10.1.3 | Update config model to accept `group_by:` and `order_by:` as top-level options | 10.1.2 | src/quivra/config/models.py | Medium | Should | completed | A1 |
+| 10.1.4 | Add deprecation warnings for old `view:` terminology | 10.1.2 | src/quivra/config/loader.py | Low | Should | completed | A1 |
 | 10.1.5 | Update all example configs to use new `scope:` vocabulary | 10.1.2 | examples/*.yaml | Low | Should | not-started | |
 | 10.1.6 | Update documentation with new `scope:` terminology | 10.1.5 | docs/CONFIG_REFERENCE.md, docs/GETTING_STARTED.md | Low | Should | not-started | |
 
@@ -612,13 +612,13 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 10.6.1 | Remove `debug_schema_cache.py` from repo root | None | /debug_schema_cache.py | Low | Must | not-started | |
-| 10.6.2 | Remove `repro_loader.py` from repo root | None | /repro_loader.py | Low | Must | not-started | |
-| 10.6.3 | Move `docs/PLAN_*.md` files to `docs/archive/plans/` | None | docs/PLAN_*.md | Low | Should | not-started | |
-| 10.6.4 | Create ADR template and document key architectural decisions | None | docs/ADR/template.md | Medium | Should | not-started | |
-| 10.6.5 | Fix typo: rename `examples/biews_condig.yaml` → `examples/views_config.yaml` | None | examples/ | Low | Should | not-started | |
+| 10.6.1 | Remove `debug_schema_cache.py` from repo root | None | /debug_schema_cache.py | Low | Must | completed | A1 |
+| 10.6.2 | Remove `repro_loader.py` from repo root | None | /repro_loader.py | Low | Must | completed | A1 |
+| 10.6.3 | Move `docs/PLAN_*.md` files to `docs/archive/plans/` | None | docs/PLAN_*.md | Low | Should | completed | A1 |
+| 10.6.4 | Create ADR template and document key architectural decisions | None | docs/ADR/template.md | Medium | Should | completed | A1 |
+| 10.6.5 | Fix typo: rename `examples/biews_condig.yaml` → `examples/views_config.yaml` | None | examples/ | Low | Should | completed | A1 |
 | 10.6.6 | Review and consolidate duplicate example configs | None | examples/ | Low | Could | not-started | |
-| 10.6.7 | Delete `src/quivra/view_strategies.py` deprecated shim module | None | Deprecated re-export wrapper | Low | Must | not-started | |
+| 10.6.7 | Delete `src/quivra/view_strategies.py` deprecated shim module | None | Deprecated re-export wrapper | Low | Must | completed | A1 |
 | 10.6.8 | Delete `src/quivra/views/legacy.py` deprecated compat module | None | Duplicate of view_strategies.py | Low | Must | not-started | |
 | 10.6.9 | Remove `DEPRECATED_STRATEGIES` dict and deprecation warnings from `views/strategies.py` | 10.1 | Lines 608-627 | Low | Must | not-started | |
 | 10.6.10 | Remove `param_schema` deprecated alias from `@register` decorator in `registry.py` | None | Line 241 | Low | Must | not-started | |

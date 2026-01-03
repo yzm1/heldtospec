@@ -10,7 +10,14 @@ from typing import (  # Keep standard typing for Pydantic
     cast,
 )
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 # from ..errors import ConfigError # Not directly used here anymore for model validation
 from ..log import logger
@@ -116,18 +123,41 @@ class AnalysisTask(BaseModel):
         serialization_alias="dataset", validation_alias="dataset"
     )
     data_view_strategy: Literal[
+        # New Scopes
+        "each_column",
+        "per_group",
+        "table",
+        "column_range",
+        "correlation",
+        # Old Strategies (Deprecated)
         "column_global",
         "grouped_column_iterative",
         "slice_column_iterative",
         "slice_aggregate",
         "predictor_target_correlation",
-        # New aliases
+        # Old Aliases (Deprecated)
         "columns",
         "grouped",
         "aggregate",
-    ] = Field(serialization_alias="view", validation_alias="view")
+    ] = Field(
+        serialization_alias="scope",
+        validation_alias=AliasChoices("scope", "view"),
+    )
 
     strategy_options: dict[str, Any] = Field(default_factory=dict)
+    group_by: str | list[str] | None = None
+    order_by: str | list[str] | None = None
+
+    @model_validator(mode="after")
+    def move_top_level_options(self) -> "AnalysisTask":
+        if self.group_by is not None:
+            if "group_by" not in self.strategy_options:
+                self.strategy_options["group_by"] = self.group_by
+        if self.order_by is not None:
+            if "order_by" not in self.strategy_options:
+                self.strategy_options["order_by"] = self.order_by
+        return self
+
     default_metrics: list[MetricSpec] = Field(
         default_factory=list
     )  # Changed to support parameterized metrics

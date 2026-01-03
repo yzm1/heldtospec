@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from typing import Any, Optional, Set, Tuple, Type
 
 import polars as pl
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from pydantic import ValidationError as PydanticValidationError
 
 from ..capabilities import ViewCapability
@@ -23,8 +23,14 @@ class ColumnGlobalOptions(BaseStrategyOptions):
 
 
 class GroupedColumnIterativeOptions(BaseStrategyOptions):
-    id_col: str = Field(description="Column name to group by.")
-    order_col: str = Field(description="Column name to order by within each group.")
+    group_by: str = Field(
+        description="Column name to group by.",
+        validation_alias=AliasChoices("group_by", "id_col"),
+    )
+    order_by: str = Field(
+        description="Column name to order by within each group.",
+        validation_alias=AliasChoices("order_by", "order_col"),
+    )
 
 
 class SliceColumnIterativeOptions(BaseStrategyOptions):
@@ -42,7 +48,9 @@ class SliceAggregateOptions(BaseStrategyOptions):
 class PredictorTargetCorrelationOptions(BaseStrategyOptions):
     predictor_cols: list[str] = Field(min_length=1)
     target_cols: list[str] = Field(min_length=1)
-    group_by_cols: list[str] = Field(default_factory=list)
+    group_by: list[str] = Field(
+        default_factory=list, validation_alias=AliasChoices("group_by", "group_by_cols")
+    )
 
 
 # --- Base ViewStrategy Class ---
@@ -336,13 +344,13 @@ class GroupedColumnIterativeStrategy(ViewStrategy):
             raise TypeError(
                 "Internal error: incorrect options type for GroupedColumnIterative."
             )
-        if opts.id_col not in avail_cols:
+        if opts.group_by not in avail_cols:
             raise ConfigError(
-                f"Task '{task_name}', {self.strategy_name}: id_col '{opts.id_col}' not in {avail_cols}"
+                f"Task '{task_name}', {self.strategy_name}: group_by '{opts.group_by}' not in {avail_cols}"
             )
-        if opts.order_col not in avail_cols:
+        if opts.order_by not in avail_cols:
             raise ConfigError(
-                f"Task '{task_name}', {self.strategy_name}: order_col '{opts.order_col}' not in {avail_cols}"
+                f"Task '{task_name}', {self.strategy_name}: order_by '{opts.order_by}' not in {avail_cols}"
             )
 
     def generate_slices(
@@ -353,11 +361,11 @@ class GroupedColumnIterativeStrategy(ViewStrategy):
                 "Internal: options type mismatch for GroupedColumnIterative."
             )
         logger.info(
-            f"Task '{task.name}', {self.strategy_name}: Group by '{opts.id_col}', order by '{opts.order_col}'."
+            f"Task '{task.name}', {self.strategy_name}: Group by '{opts.group_by}', order by '{opts.order_by}'."
         )
 
         # Apply column filters using helper, protecting structural columns
-        structural_cols = {opts.id_col, opts.order_col}
+        structural_cols = {opts.group_by, opts.order_by}
         final_columns = self.resolve_columns(
             df, opts.columns, opts.exclude_columns, protected_columns=structural_cols
         )
@@ -375,26 +383,26 @@ class GroupedColumnIterativeStrategy(ViewStrategy):
         try:
             # Collect and sort unique group keys first
             group_keys_df = (
-                df_filtered.select(opts.id_col).unique().sort(opts.id_col).collect()
+                df_filtered.select(opts.group_by).unique().sort(opts.group_by).collect()
             )
             if group_keys_df.is_empty():
                 logger.warning(
-                    f"Task '{task.name}', {self.strategy_name}: No unique group keys found for '{opts.id_col}'. No slices generated."
+                    f"Task '{task.name}', {self.strategy_name}: No unique group keys found for '{opts.group_by}'. No slices generated."
                 )
                 return
 
-            group_keys = group_keys_df[opts.id_col].to_list()
+            group_keys = group_keys_df[opts.group_by].to_list()
 
             for grp_id_val in group_keys:  # Iterate over sorted keys
                 logger.debug(f"Processing group key: {grp_id_val}")
-                grp_df = df_filtered.filter(pl.col(opts.id_col) == grp_id_val)
+                grp_df = df_filtered.filter(pl.col(opts.group_by) == grp_id_val)
                 meta = {
                     "view_strategy": self.strategy_name,
                     "task_name": task.name,
-                    opts.id_col: grp_id_val,
+                    opts.group_by: grp_id_val,
                     "columns_after_filter": len(final_columns),
                 }
-                yield grp_df.sort(opts.order_col), meta
+                yield grp_df.sort(opts.order_by), meta
         except Exception as e:
             logger.error(f"Error during grouped iteration: {e}", exc_info=True)
             raise ViewError(
@@ -509,7 +517,7 @@ class PredictorTargetCorrelationStrategy(ViewStrategy):
             )
         missing = [
             c
-            for c in opts.predictor_cols + opts.target_cols + opts.group_by_cols
+            for c in opts.predictor_cols + opts.target_cols + opts.group_by
             if c not in avail_cols
         ]
         if missing:
@@ -525,25 +533,22 @@ class PredictorTargetCorrelationStrategy(ViewStrategy):
                 "Internal: options type mismatch for PredictorTargetCorrelation."
             )
         logger.info(
-            f"Task '{task.name}', {self.strategy_name}: Preds={opts.predictor_cols}, Targets={opts.target_cols}, Groups={opts.group_by_cols}"
+            f"Task '{task.name}', {self.strategy_name}: Preds={opts.predictor_cols}, Targets={opts.target_cols}, Groups={opts.group_by}"
         )
 
         group_keys_list: list[Any] = [None]
-        if opts.group_by_cols:
+        if opts.group_by:
             # Collect and sort unique group keys
             group_keys_df = (
-                df.select(opts.group_by_cols)
-                .unique()
-                .sort(opts.group_by_cols)
-                .collect()
+                df.select(opts.group_by).unique().sort(opts.group_by).collect()
             )
             if group_keys_df.is_empty():
                 logger.warning(
-                    f"Task '{task.name}', {self.strategy_name}: No unique group keys found for {opts.group_by_cols}. No slices generated."
+                    f"Task '{task.name}', {self.strategy_name}: No unique group keys found for {opts.group_by}. No slices generated."
                 )
                 return
-            if len(opts.group_by_cols) == 1:
-                group_keys_list = group_keys_df[opts.group_by_cols[0]].to_list()
+            if len(opts.group_by) == 1:
+                group_keys_list = group_keys_df[opts.group_by[0]].to_list()
             else:
                 group_keys_list = [tuple(row) for row in group_keys_df.iter_rows()]
 
@@ -551,18 +556,16 @@ class PredictorTargetCorrelationStrategy(ViewStrategy):
             meta = {"view_strategy": self.strategy_name, "task_name": task.name}
             grp_df = df
 
-            if opts.group_by_cols:
+            if opts.group_by:
                 current_group_keys = (
                     grp_key_val if isinstance(grp_key_val, tuple) else (grp_key_val,)
                 )
                 filter_expr = pl.lit(True)
-                for i, key_col in enumerate(opts.group_by_cols):
+                for i, key_col in enumerate(opts.group_by):
                     filter_expr &= pl.col(key_col) == current_group_keys[i]
 
                 grp_df = df.filter(filter_expr)
-                meta.update(
-                    dict(zip(opts.group_by_cols, current_group_keys, strict=False))
-                )
+                meta.update(dict(zip(opts.group_by, current_group_keys, strict=False)))
 
             try:
                 X = grp_df.select(opts.predictor_cols)
@@ -599,6 +602,13 @@ ALL_VIEW_STRATEGIES: dict[str, type[ViewStrategy]] = {
 
 # Strategy aliases for simpler naming
 STRATEGY_ALIASES: dict[str, str] = {
+    # New Scope Mappings
+    "each_column": "column_global",
+    "per_group": "grouped_column_iterative",
+    "table": "slice_aggregate",
+    "column_range": "slice_column_iterative",
+    "correlation": "predictor_target_correlation",
+    # Old Aliases (kept for backward compatibility)
     "columns": "column_global",
     "grouped": "grouped_column_iterative",
     "aggregate": "slice_aggregate",
@@ -606,10 +616,16 @@ STRATEGY_ALIASES: dict[str, str] = {
 
 # Old strategy names that should trigger deprecation warnings
 DEPRECATED_STRATEGIES: dict[str, str] = {
-    "slice_column_iterative": "columns",
-    "grouped_column_iterative": "grouped",
-    "slice_aggregate": "aggregate",
-    "column_global": "columns",
+    # Internal names -> New Scopes
+    "column_global": "each_column",
+    "grouped_column_iterative": "per_group",
+    "slice_column_iterative": "column_range",
+    "slice_aggregate": "table",
+    "predictor_target_correlation": "correlation",
+    # Old Aliases -> New Scopes
+    "columns": "each_column",
+    "grouped": "per_group",
+    "aggregate": "table",
 }
 
 
