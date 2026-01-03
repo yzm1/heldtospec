@@ -1,15 +1,129 @@
 import logging
-from typing import Any
+from typing import Any, Dict, List
 
 import polars as pl
 
-from .config import RootConfig
-from .config_utils import get_all_metrics_from_task
+from .capabilities import ViewCapability
+from .config import AnalysisTask, FileSource, RootConfig
+from .config_utils import get_all_metrics_from_task, parse_metric_spec
 from .dag import build_dataset
 from .errors import ConfigError, DataIngestError, DataJoinError
-from .registry import get_all_metrics, get_metric_metadata
+from .registry import get_all_metrics, get_metric_metadata, metric
 
 logger = logging.getLogger(__name__)
+
+
+def validate_data_source(ds: FileSource) -> pl.Schema | None:
+    """
+    Validates a single data source.
+    Returns the schema if valid, None otherwise.
+    """
+    logger.info(f"Validating dataset '{ds.name}'...")
+    try:
+        # Attempt to build the dataset (lazy) to infer schema
+        # This checks file existence, join logic, and schema compatibility
+        lf = build_dataset(ds)
+        schema = lf.collect_schema()
+        logger.info(
+            f"  [OK] Dataset '{ds.name}' is valid. Schema: {list(schema.names())}"
+        )
+        return schema
+    except (FileNotFoundError, ConfigError, DataIngestError, DataJoinError) as e:
+        logger.error(f"  [FAIL] Dataset '{ds.name}' validation failed: {e}")
+        return None
+    except Exception as e:
+        logger.error(
+            f"  [FAIL] Dataset '{ds.name}' validation failed with unexpected error: {e}"
+        )
+        return None
+
+
+def validate_analysis_task(
+    task: AnalysisTask,
+    dataset_schemas: dict[str, pl.Schema],
+    all_data_source_names: list[str],
+) -> bool:
+    """
+    Validates a single analysis task.
+
+    Args:
+        task: The task to validate
+        dataset_schemas: Dictionary of valid dataset schemas (name -> schema)
+        all_data_source_names: List of all defined data source names (valid or invalid)
+    """
+    logger.info(f"Validating task '{task.name}'...")
+    task_valid = True
+
+    # Check dataset existence
+    if task.data_source_name not in dataset_schemas:
+        if task.data_source_name not in all_data_source_names:
+            logger.error(
+                f"  [FAIL] Task '{task.name}' references unknown dataset '{task.data_source_name}'."
+            )
+            task_valid = False
+        else:
+            logger.warning(
+                f"  [SKIP] Skipping column validation for task '{task.name}' because dataset '{task.data_source_name}' failed validation."
+            )
+            # We continue to validate metrics even if dataset failed
+
+    # Check metrics existence and parameters
+    try:
+        metrics_with_params = get_all_metrics_from_task(task)
+    except ConfigError as e:
+        logger.error(
+            f"  [FAIL] Task '{task.name}' has invalid metric specification: {e}"
+        )
+        task_valid = False
+        metrics_with_params = []
+
+    available_metrics = get_all_metrics()
+    for metric_name, parameters in metrics_with_params:
+        # Check metric exists
+        if metric_name not in available_metrics:
+            logger.error(
+                f"  [FAIL] Task '{task.name}' references unknown metric '{metric_name}'."
+            )
+            task_valid = False
+            continue
+
+        # Validate parameters against param_schema
+        try:
+            validate_metric_parameters(metric_name, parameters)
+        except ConfigError as e:
+            logger.error(f"  [FAIL] Task '{task.name}': {e}")
+            task_valid = False
+
+    # Check column existence (if dataset schema is available)
+    if task.data_source_name in dataset_schemas:
+        schema = dataset_schemas[task.data_source_name]
+        view_opts = task.strategy_options or {}
+
+        # Check 'columns' option if present (common in many strategies)
+        if "columns" in view_opts:
+            cols = view_opts["columns"]
+            if isinstance(cols, str):
+                cols = [c.strip() for c in cols.split(",")]
+
+            if isinstance(cols, list):
+                # Helper to detect regex
+                def is_regex(s):
+                    return any(c in s for c in "*?[]^$")
+
+                missing_cols = [
+                    c for c in cols if not is_regex(c) and c not in schema.names()
+                ]
+
+                if missing_cols:
+                    logger.error(
+                        f"  [FAIL] Task '{task.name}' view options reference missing columns: {missing_cols}"
+                    )
+                    task_valid = False
+
+    if task_valid:
+        logger.info(f"  [OK] Task '{task.name}' is valid.")
+
+    return task_valid
 
 
 def validate_config(config: RootConfig) -> bool:
@@ -27,117 +141,20 @@ def validate_config(config: RootConfig) -> bool:
     logger.info("Starting configuration validation...")
     is_valid = True
     dataset_schemas: dict[str, pl.Schema] = {}
+    all_ds_names = [ds.name for ds in config.data_sources]
 
     # --- 1. Validate Datasets ---
     for ds in config.data_sources:
-        logger.info(f"Validating dataset '{ds.name}'...")
-        try:
-            # Attempt to build the dataset (lazy) to infer schema
-            # This checks file existence, join logic, and schema compatibility
-            lf = build_dataset(ds)
-            schema = lf.collect_schema()
+        schema = validate_data_source(ds)
+        if schema:
             dataset_schemas[ds.name] = schema
-            logger.info(
-                f"  [OK] Dataset '{ds.name}' is valid. Schema: {list(schema.names())}"
-            )
-        except (FileNotFoundError, ConfigError, DataIngestError, DataJoinError) as e:
-            logger.error(f"  [FAIL] Dataset '{ds.name}' validation failed: {e}")
-            is_valid = False
-        except Exception as e:
-            logger.error(
-                f"  [FAIL] Dataset '{ds.name}' validation failed with unexpected error: {e}"
-            )
+        else:
             is_valid = False
 
     # --- 2. Validate Tasks ---
     for task in config.analysis_tasks:
-        logger.info(f"Validating task '{task.name}'...")
-        task_valid = True
-
-        # Check dataset existence
-        if task.data_source_name not in dataset_schemas:
-            if task.data_source_name not in [ds.name for ds in config.data_sources]:
-                logger.error(
-                    f"  [FAIL] Task '{task.name}' references unknown dataset '{task.data_source_name}'."
-                )
-                task_valid = False
-                is_valid = False
-            else:
-                logger.warning(
-                    f"  [SKIP] Skipping column validation for task '{task.name}' because dataset '{task.data_source_name}' failed validation."
-                )
-                # We continue to validate metrics even if dataset failed
-
-        # Check metrics existence and parameters
-        # Collect all metrics referenced in the task (with parameters)
-        try:
-            metrics_with_params = get_all_metrics_from_task(task)
-        except ConfigError as e:
-            logger.error(
-                f"  [FAIL] Task '{task.name}' has invalid metric specification: {e}"
-            )
-            task_valid = False
+        if not validate_analysis_task(task, dataset_schemas, all_ds_names):
             is_valid = False
-            metrics_with_params = []
-
-        available_metrics = get_all_metrics()
-        for metric_name, parameters in metrics_with_params:
-            # Check metric exists
-            if metric_name not in available_metrics:
-                logger.error(
-                    f"  [FAIL] Task '{task.name}' references unknown metric '{metric_name}'."
-                )
-                task_valid = False
-                is_valid = False
-                continue
-
-            # Validate parameters against param_schema
-            try:
-                validate_metric_parameters(metric_name, parameters)
-            except ConfigError as e:
-                logger.error(f"  [FAIL] Task '{task.name}': {e}")
-                task_valid = False
-                is_valid = False
-
-        # Check column existence (if dataset schema is available)
-        if task.data_source_name in dataset_schemas:
-            schema = dataset_schemas[task.data_source_name]
-            # This is a simplified check.
-            # View strategies might transform columns, so we should ideally apply the view strategy too.
-            # However, view strategies are dynamic.
-            # For now, we check if the columns mentioned in the strategy options exist in the base dataset.
-            # This depends on the strategy.
-
-            # NOTE: Column validation is conservative here because view strategies can transform schemas.
-            # For now, we can't easily validate columns without knowing the strategy internals.
-            # But we can check if the task *output* columns (if specified?) match?
-            # The config doesn't specify output columns, it specifies a view strategy.
-
-            # If the strategy is 'column_global' or 'grouped_column', it usually iterates over columns.
-            # If the task has specific column filters (not in current config model?), we would check them.
-
-            # Let's check 'column_metrics' if it exists in the task (it's a dict of col -> metrics)
-            # Wait, AnalysisTask has `metrics` (list of strings) and `view` (ViewStrategyConfig).
-            # The `ViewStrategyConfig` has `options` (dict).
-
-            # Example: slice_column_iterative has 'columns' option.
-            view_opts = task.strategy_options or {}
-            if "columns" in view_opts:
-                cols = view_opts["columns"]
-                if isinstance(cols, str):
-                    cols = [c.strip() for c in cols.split(",")]
-
-                if isinstance(cols, list):
-                    missing_cols = [c for c in cols if c not in schema.names()]
-                    if missing_cols:
-                        logger.error(
-                            f"  [FAIL] Task '{task.name}' view options reference missing columns: {missing_cols}"
-                        )
-                        task_valid = False
-                        is_valid = False
-
-        if task_valid:
-            logger.info(f"  [OK] Task '{task.name}' is valid.")
 
     if is_valid:
         logger.info("Validation successful! Configuration is valid.")
@@ -217,3 +234,46 @@ def validate_metric_parameters(metric_name: str, parameters: dict[str, Any]) -> 
                 f"{expected_type.__name__}, got {type(param_value).__name__} "
                 f"(value: {param_value})"
             )
+
+
+def validate_metric_capabilities(
+    task_config: AnalysisTask, strategy_capabilities: set[ViewCapability]
+):
+    """
+    Validates that all metrics in the task are compatible with the strategy's capabilities.
+    Raises ConfigError if a metric requires capabilities not provided by the strategy.
+    """
+    # Use helper to get all metrics (including parameterized ones)
+    all_metrics_in_task = get_all_metrics_from_task(task_config)
+    
+    for metric_spec in all_metrics_in_task:
+        # metric_spec is (name, params) tuple from get_all_metrics_from_task
+        metric_name = metric_spec[0]
+        
+        try:
+            metadata = get_metric_metadata(metric_name)
+            required_caps = metadata.capabilities
+
+            if required_caps is None:
+                logger.debug(
+                    f"Metric '{metric_name}' in task '{task_config.name}' no 'requires_capabilities'. Skipping."
+                )
+                continue
+            if not isinstance(required_caps, set):
+                logger.error(
+                    f"Metric '{metric_name}' 'requires_capabilities' not a set. Type: {type(required_caps)}."
+                )
+                continue
+            if not required_caps.issubset(strategy_capabilities):
+                missing_caps = required_caps - strategy_capabilities
+                raise ConfigError(
+                    f"Task '{task_config.name}': Metric '{metric_name}' needs { {str(c) for c in required_caps} } "
+                    f"not fully met by strategy '{task_config.data_view_strategy}' (provides { {str(c) for c in strategy_capabilities} }). "
+                    f"Missing: { {str(c) for c in missing_caps} }."
+                )
+        except ConfigError as e:
+            raise e
+        except Exception as e:
+            raise ConfigError(
+                f"Error validating capabilities for metric '{metric_name}' in task '{task_config.name}': {e}"
+            ) from e

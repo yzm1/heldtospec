@@ -3,9 +3,11 @@
 import json
 from enum import Enum
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 import polars as pl
+import pyarrow as pa
+import pyarrow.parquet as pq
 from rich.console import Console
 from rich.table import Table
 from tabulate import tabulate
@@ -339,3 +341,69 @@ def _format_metric_list_tabulate(sorted_metrics: list[tuple[str, any]]) -> None:
             tablefmt="grid",
         )
     )
+
+def stream_results_to_parquet(
+    results_iterator: Iterator[dict[str, Any]],
+    output_path: str | Path,
+    batch_size: int = 1000,
+) -> None:
+    """Stream results to a Parquet file in batches.
+
+    This allows writing large result sets without holding everything in memory.
+
+    Args:
+        results_iterator: Iterator yielding result dictionaries
+        output_path: Path to write the Parquet file
+        batch_size: Number of results to accumulate before writing a row group
+    """
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    writer = None
+    batch = []
+
+    try:
+        for result in results_iterator:
+            batch.append(result)
+            if len(batch) >= batch_size:
+                df = results_to_dataframe(batch)
+                table = df.to_arrow()
+
+                if writer is None:
+                    writer = pq.ParquetWriter(output_path, table.schema)
+
+                # Ensure schema consistency
+                if writer and table.schema != writer.schema:
+                    try:
+                        table = table.cast(writer.schema)
+                    except Exception as e:
+                        logger.warning(f"Schema mismatch in batch, attempting cast failed: {e}")
+
+                if writer:
+                    writer.write_table(table)
+
+                batch = []
+
+        # Write remaining
+        if batch:
+            df = results_to_dataframe(batch)
+            table = df.to_arrow()
+            if writer is None:
+                writer = pq.ParquetWriter(output_path, table.schema)
+
+            if writer and table.schema != writer.schema:
+                try:
+                    table = table.cast(writer.schema)
+                except Exception:
+                    pass
+
+            if writer:
+                writer.write_table(table)
+
+    finally:
+        if writer:
+            writer.close()
+            console.print(f"[green]✓ Results streamed to {output_path}[/green]")
+        elif not output_path.exists() and not batch:
+            # If no results were yielded and no batch was processed
+            console.print("[yellow]No results to stream.[/yellow]")

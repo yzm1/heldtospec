@@ -5,7 +5,8 @@ import pytest
 
 from quivra.config import DatabaseSource
 from quivra.errors import DataIngestError
-from quivra.ingest import _read_database, load_source
+from quivra.ingest import load_source
+from quivra.ingest.db import _read_database
 
 
 def test_read_database_success():
@@ -46,7 +47,7 @@ def test_load_source_database():
 
     mock_df = pl.DataFrame({"a": [1, 2], "b": [3, 4]})
 
-    with patch("quivra.ingest._read_database") as mock_read_db:
+    with patch("quivra.ingest.core._read_database") as mock_read_db:
         mock_read_db.return_value = mock_df.lazy()
 
         lf = load_source(source)
@@ -71,7 +72,7 @@ def test_load_source_database_rename():
 
     mock_df = pl.DataFrame({"a": [1, 2]})
 
-    with patch("quivra.ingest._read_database") as mock_read_db:
+    with patch("quivra.ingest.core._read_database") as mock_read_db:
         mock_read_db.return_value = mock_df.lazy()
 
         lf = load_source(source)

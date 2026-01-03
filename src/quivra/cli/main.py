@@ -5,21 +5,25 @@ import sys
 from pathlib import Path
 from typing import (  # Keep List for Pydantic compatibility if needed elsewhere
     Any,
+    Optional,
+    Set,
 )
+from typing import List as TypingList
 
 import polars as pl
 import yaml
 from pydantic import ValidationError as PydanticValidationError
 from rich.console import Console
 from rich.table import Table
+from tabulate import tabulate
 
 from .. import registry
 from ..capabilities import ViewCapability
 from ..config import AnalysisTask, RootConfig
 from ..config_utils import substitute_env_vars
 from ..dag import build_dataset
-from ..errors import ConfigError, ExitCode, QuivraError
-from ..evaluator import run_analysis_task
+from ..errors import ConfigError, ExitCode, MetricError, QuivraError
+from ..evaluator import check_thresholds, run_analysis_task, yield_analysis_task_results
 from ..log import logger, set_log_level
 from ..metric_loader import discover_and_load_all_metrics
 from ..validator import validate_config
@@ -36,7 +40,8 @@ from .help_text import (
     HELP_OUT,
     HELP_VALIDATE,
 )
-from .output import OutputFormat, output_results
+from .migrate import migrate_config
+from .output import OutputFormat, output_results, stream_results_to_parquet
 
 # Builder is implemented and enabled (Phase 5).
 BUILDER_AVAILABLE = True
@@ -114,7 +119,7 @@ def _validate_metric_capabilities(
 
 
 def run_pipeline(
-    cfg: RootConfig, validate_only: bool = False
+    cfg: RootConfig, validate_only: bool = False, stream_output_path: Path | None = None
 ) -> tuple[pl.DataFrame, int]:
     """Run the pipeline and return (results_df, exit_code)."""
     data_sources_cache: dict[str, pl.LazyFrame] = {}
@@ -175,6 +180,110 @@ def run_pipeline(
     logger.info("Running analysis tasks...")
     if not cfg.analysis_tasks:
         logger.warning("No analysis tasks for execution.")
+
+    if stream_output_path:
+        logger.info(f"Streaming results to {stream_output_path}...")
+
+        def result_generator():
+            nonlocal pipeline_exit_code
+            for idx, task_config in enumerate(cfg.analysis_tasks or []):
+                task_name, ds_name, strat_name = (
+                    task_config.name,
+                    task_config.data_source_name,
+                    task_config.data_view_strategy,
+                )
+                logger.info(
+                    f"Starting Task {idx + 1}/{len(cfg.analysis_tasks or [])}: '{task_name}' on '{ds_name}' via '{strat_name}'"
+                )
+                if ds_name not in data_sources_cache:
+                    logger.error(
+                        f"DS '{ds_name}' for task '{task_name}' unavailable. Skipping."
+                    )
+                    yield {
+                        "analysis_task": task_name,
+                        "metric": "DATASOURCE_ERROR",
+                        "value": f"DS '{ds_name}' unavailable",
+                    }
+                    continue
+
+                df_input = data_sources_cache[ds_name]
+                avail_cols = df_input.collect_schema().names()
+
+                try:
+                    strategy = get_view_strategy_instance(strat_name)
+                    # Re-validate options before execution
+                    val_strat_opts = strategy.get_validated_options(
+                        task_config, avail_cols
+                    )
+                    _validate_metric_capabilities(
+                        task_config, strategy.provides_capabilities
+                    )
+
+                    iterator = strategy.generate_slices(
+                        df_input, task_config, val_strat_opts
+                    )
+
+                    for res in yield_analysis_task_results(task_config, iterator):
+                        res["analysis_task"] = task_name
+
+                        # Update exit code based on errors
+                        value_str = str(res.get("value", ""))
+                        if value_str.startswith("ERROR:") or res.get("metric") in (
+                            "EVALUATOR_SETUP_ERROR",
+                            "SLICE_EVALUATION_ERROR",
+                        ):
+                            if pipeline_exit_code < ExitCode.METRIC_ERROR:
+                                pipeline_exit_code = ExitCode.METRIC_ERROR
+
+                        # Check thresholds
+                        violations = check_thresholds(
+                            [res], task_config.thresholds, task_config.column_thresholds
+                        )
+                        if violations:
+                            if pipeline_exit_code < ExitCode.THRESHOLD_VIOLATION:
+                                pipeline_exit_code = ExitCode.THRESHOLD_VIOLATION
+                            for v in violations:
+                                logger.error(
+                                    f"Threshold violation: {v.metric} on {v.column}: {v.value} {v.threshold_type} {v.threshold}"
+                                )
+
+                        yield res
+
+                    logger.info(f"Task '{task_name}' completed.")
+
+                except ConfigError as e:
+                    logger.error(
+                        f"Configuration error executing Task '{task_name}': {e}. Skipping task."
+                    )
+                    yield {
+                        "analysis_task": task_name,
+                        "metric": "TASK_CONFIG_ERROR",
+                        "value": str(e),
+                    }
+                except QuivraError as e:
+                    logger.error(f"Execution error for Task '{task_name}': {e}")
+                    yield {
+                        "analysis_task": task_name,
+                        "metric": "TASK_EXECUTION_ERROR",
+                        "value": str(e),
+                    }
+                except Exception as e:
+                    logger.error(
+                        f"Unexpected error for Task '{task_name}': {e}", exc_info=True
+                    )
+                    yield {
+                        "analysis_task": task_name,
+                        "metric": "UNEXPECTED_TASK_ERROR",
+                        "value": str(e),
+                    }
+
+        try:
+            stream_results_to_parquet(result_generator(), stream_output_path)
+            logger.info(f"Streaming completed to {stream_output_path}")
+            return pl.DataFrame(), pipeline_exit_code
+        except Exception as e:
+            logger.error(f"Streaming failed: {e}", exc_info=True)
+            return pl.DataFrame(), ExitCode.UNEXPECTED_ERROR
 
     for idx, task_config in enumerate(cfg.analysis_tasks or []):
         task_name, ds_name, strat_name = (
@@ -352,6 +461,11 @@ def main():
         help=HELP_OUT,
     )
     exec_group.add_argument(
+        "--stream",
+        type=Path,
+        help="Stream results to Parquet file.",
+    )
+    exec_group.add_argument(
         "--format",
         choices=["markdown", "json", "csv", "parquet"],
         default="markdown",
@@ -383,6 +497,11 @@ def main():
         help=HELP_BUILD_CONFIG,
     )
     util_group.add_argument(
+        "--migrate-config",
+        type=Path,
+        help="Migrate a configuration file to the latest version.",
+    )
+    util_group.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
         default=None,
@@ -392,6 +511,10 @@ def main():
 
     if args.log_level:
         set_log_level(args.log_level)
+
+    if args.migrate_config:
+        exit_code = migrate_config(args.migrate_config, dry_run=args.validate_only)
+        sys.exit(exit_code)
 
     # Handle --no-cache flag by setting environment variable
     if args.no_cache:
@@ -422,7 +545,7 @@ def main():
             print_error(error)
             sys.exit(ExitCode.CONFIG_ERROR)
     else:
-        if not (args.list_metrics or args.build_config):
+        if not (args.list_metrics or args.build_config or args.migrate_config):
             parser.error("-c/--config required for pipeline execution.")
         final_config = RootConfig()
 
@@ -469,11 +592,22 @@ def main():
     try:
         logger.info("Starting Quivra pipeline...")
         results_df, exit_code = run_pipeline(
-            final_config, validate_only=args.validate_only
+            final_config,
+            validate_only=args.validate_only,
+            stream_output_path=args.stream,
         )
         if args.validate_only:
             logger.info("Pipeline validation successful.")
             sys.exit(ExitCode.SUCCESS)
+
+        if args.stream:
+            if exit_code == ExitCode.SUCCESS:
+                logger.info(f"Pipeline finished. Results streamed to {args.stream}.")
+            else:
+                logger.warning(
+                    f"Pipeline finished with exit code {exit_code}. Results streamed to {args.stream}."
+                )
+            sys.exit(exit_code)
 
         # Output results in requested format
         if results_df.is_empty():

@@ -2,9 +2,12 @@
 
 import importlib
 import pkgutil
+import sys
 from collections.abc import Iterable
+from importlib.metadata import EntryPoint
 from importlib.metadata import entry_points as importlib_entry_points
 from pathlib import Path
+from typing import Optional
 
 from . import registry
 from .config import RootConfig
@@ -63,7 +66,12 @@ def _load_metrics_from_package_or_module(
                 logger.debug(
                     f"Attempting import to register metrics from module: {module_info.name}"
                 )
-                importlib.import_module(module_info.name)
+                if module_info.name in sys.modules:
+                    logger.info(f"DEBUG: Reloading module {module_info.name}")
+                    importlib.reload(sys.modules[module_info.name])
+                else:
+                    logger.info(f"DEBUG: Importing module {module_info.name}")
+                    importlib.import_module(module_info.name)
                 logger.debug(f"Successfully imported submodule: {module_info.name}")
                 modules_loaded_count += 1
             except ImportError as ie:
@@ -118,7 +126,7 @@ def discover_and_load_all_metrics(
     and optionally from config-specified packages.
     Uses builtin_path_override for testing if provided.
     """
-    logger.info("Starting Quivra metric discovery and loading process...")
+    logger.info(f"Starting Quivra metric discovery and loading process... override={builtin_path_override}")
     # Do NOT clear registry here - allow multiple calls to add metrics if needed,
     # rely on test fixtures to clear before tests.
 
@@ -149,10 +157,11 @@ def discover_and_load_all_metrics(
         # Original logic to find built-ins relative to src/
         try:
             metrics_pkg = importlib.import_module(BUILTIN_METRICS_PACKAGE_NAME)
+            logger.info(f"DEBUG: Loaded 'metrics' pkg: {metrics_pkg}")
             builtin_metrics_path_list = getattr(metrics_pkg, "__path__", None)
             if builtin_metrics_path_list:
-                logger.debug(
-                    f"Found built-in metrics package path: {builtin_metrics_path_list}"
+                logger.info(
+                    f"DEBUG: Found built-in metrics package path: {builtin_metrics_path_list}"
                 )
             else:
                 logger.warning(

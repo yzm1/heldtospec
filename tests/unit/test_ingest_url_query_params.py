@@ -1,7 +1,8 @@
 """Tests for URL query parameter handling in remote file paths."""
 
+import pytest
 
-from quivra.ingest import _get_extension, _is_remote_path
+from quivra.ingest.utils import _get_extension, _is_remote_path
 
 
 class TestURLQueryParameterHandling:

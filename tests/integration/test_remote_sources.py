@@ -11,7 +11,24 @@ import pytest
 
 from src.quivra.config import FileSource
 from src.quivra.errors import DataIngestError, RemoteSourceError
-from src.quivra.ingest import load_file
+from src.quivra.ingest import clear_file_cache, load_source
+
+
+@pytest.fixture(autouse=True)
+def clear_ingest_cache():
+    """Clear the schema cache before and after each test to prevent cross-test pollution."""
+    clear_file_cache()
+
+    # Disable schema cache for integration tests
+    from src.quivra.schema_cache import SCHEMA_CACHE
+
+    old_enabled = SCHEMA_CACHE.enabled
+    SCHEMA_CACHE.enabled = False
+
+    yield
+
+    SCHEMA_CACHE.enabled = old_enabled
+    clear_file_cache()
 
 
 class TestRemoteCSVLoading:
@@ -26,7 +43,7 @@ class TestRemoteCSVLoading:
         mock_scan_csv = mocker.patch("polars.scan_csv", return_value=mock_lazy)
 
         fs = FileSource(alias="test_http", path="http://example.com/data.csv")
-        result = load_file(fs)
+        result = load_source(fs)
 
         # Verify scan_csv was called with the remote path
         mock_scan_csv.assert_called_once()
@@ -47,7 +64,7 @@ class TestRemoteCSVLoading:
 
         url = "https://api.example.com/data.csv?token=secret123&format=csv"
         fs = FileSource(alias="api_data", path=url)
-        result = load_file(fs)
+        result = load_source(fs)
 
         # Verify the full URL (including query params) is passed to scan_csv
         mock_scan_csv.assert_called_once()
@@ -65,9 +82,9 @@ class TestRemoteCSVLoading:
         mocker.patch("polars.scan_csv", return_value=mock_lazy)
 
         fs = FileSource(
-            alias="selected", path="http://example.com/data.csv", select=["a", "c"]
+            alias="selected", path="http://example.com/select.csv", cols=["a", "c"]
         )
-        result = load_file(fs)
+        result = load_source(fs)
         df = result.collect()
 
         # After selection, only a and c should remain
@@ -83,10 +100,10 @@ class TestRemoteCSVLoading:
 
         fs = FileSource(
             alias="renamed",
-            path="http://example.com/data.csv",
+            path="http://example.com/rename.csv",
             rename={"old_name": "new_name"},
         )
-        result = load_file(fs)
+        result = load_source(fs)
         df = result.collect()
 
         assert "new_name" in df.columns
@@ -102,10 +119,10 @@ class TestRemoteCSVLoading:
 
         fs = FileSource(
             alias="filtered",
-            path="http://example.com/data.csv",
-            filter_expr="status == 'A'",
+            path="http://example.com/filter.csv",
+            row_query="status = 'A'",
         )
-        result = load_file(fs)
+        result = load_source(fs)
         df = result.collect()
 
         # Should only have rows where status == 'A'
@@ -126,7 +143,7 @@ class TestRemoteJSONLoading:
         mock_fsspec_open = mocker.patch("fsspec.open", return_value=mock_file)
 
         fs = FileSource(alias="test_json", path="http://example.com/data.json")
-        result = load_file(fs)
+        result = load_source(fs)
 
         # Verify fsspec.open was called
         mock_fsspec_open.assert_called_once()
@@ -148,7 +165,7 @@ class TestRemoteJSONLoading:
         mocker.patch("fsspec.open", return_value=mock_file)
 
         fs = FileSource(alias="single_obj", path="https://api.example.com/user.json")
-        result = load_file(fs)
+        result = load_source(fs)
 
         df = result.collect()
         # Single object should be wrapped in a list, resulting in 1 row
@@ -165,7 +182,7 @@ class TestRemoteJSONLoading:
         mocker.patch("fsspec.open", return_value=mock_file)
 
         fs = FileSource(alias="primitives", path="http://example.com/numbers.json")
-        result = load_file(fs)
+        result = load_source(fs)
 
         df = result.collect()
         # Primitives should go into a 'value' column
@@ -181,7 +198,7 @@ class TestRemoteJSONLoading:
         mocker.patch("fsspec.open", return_value=mock_file)
 
         fs = FileSource(alias="empty", path="http://example.com/empty.json")
-        result = load_file(fs)
+        result = load_source(fs)
 
         df = result.collect()
         # Empty JSON should return empty DataFrame
@@ -196,7 +213,7 @@ class TestRemoteJSONLoading:
         mock_fsspec_open = mocker.patch("fsspec.open", return_value=mock_file)
 
         fs = FileSource(alias="s3_data", path="s3://mybucket/path/to/data.json")
-        result = load_file(fs)
+        result = load_source(fs)
 
         # Verify fsspec.open was called with S3 path
         mock_fsspec_open.assert_called_once()
@@ -221,7 +238,7 @@ class TestRemoteErrorHandling:
         fs = FileSource(alias="bad_json", path="http://example.com/invalid.json")
 
         with pytest.raises(DataIngestError) as exc_info:
-            load_file(fs).collect()
+            load_source(fs).collect()
 
         assert "Failed to decode JSON" in str(exc_info.value)
 
@@ -234,7 +251,7 @@ class TestRemoteErrorHandling:
         fs = FileSource(alias="missing", path="http://example.com/missing.json")
 
         with pytest.raises(RemoteSourceError) as exc_info:
-            load_file(fs).collect()
+            load_source(fs).collect()
 
         error_msg = str(exc_info.value).lower()
         assert "not found" in error_msg or "404" in error_msg
@@ -250,7 +267,7 @@ class TestRemoteErrorHandling:
         fs = FileSource(alias="timeout", path="http://slow.example.com/data.json")
 
         with pytest.raises(RemoteSourceError) as exc_info:
-            load_file(fs).collect()
+            load_source(fs).collect()
 
         error_msg = str(exc_info.value).lower()
         assert "timeout" in error_msg
@@ -266,7 +283,7 @@ class TestRemoteErrorHandling:
         fs = FileSource(alias="auth_fail", path="s3://private-bucket/data.json")
 
         with pytest.raises(RemoteSourceError) as exc_info:
-            load_file(fs).collect()
+            load_source(fs).collect()
 
         error_msg = str(exc_info.value)
         assert (
@@ -287,7 +304,7 @@ class TestRemoteErrorHandling:
         )
 
         with pytest.raises(Exception) as exc_info:
-            load_file(fs).collect()
+            load_source(fs).collect()
 
         # Any exception mentioning connection should be raised
         assert (
@@ -305,7 +322,7 @@ class TestRemotePathDetection:
         mocker.patch("polars.scan_csv", return_value=csv_data)
 
         fs = FileSource(alias="http_test", path="http://example.com/data.csv")
-        result = load_file(fs)
+        result = load_source(fs)
 
         # Should not raise FileNotFoundError for remote path
         assert isinstance(result, pl.LazyFrame)
@@ -318,7 +335,7 @@ class TestRemotePathDetection:
         mocker.patch("fsspec.open", return_value=mock_file)
 
         fs = FileSource(alias="s3_test", path="s3://bucket/data.json")
-        result = load_file(fs)
+        result = load_source(fs)
 
         # Should not raise FileNotFoundError for S3 path
         assert isinstance(result, pl.LazyFrame)
@@ -329,7 +346,7 @@ class TestRemotePathDetection:
         mocker.patch("polars.scan_csv", return_value=csv_data)
 
         fs = FileSource(alias="gs_test", path="gs://bucket/data.csv")
-        result = load_file(fs)
+        result = load_source(fs)
 
         # Should not raise FileNotFoundError for GCS path
         assert isinstance(result, pl.LazyFrame)
@@ -343,7 +360,7 @@ class TestRemotePathDetection:
             alias="azure_test",
             path="abfs://container@account.dfs.core.windows.net/data.csv",
         )
-        result = load_file(fs)
+        result = load_source(fs)
 
         # Should not raise FileNotFoundError for Azure path
         assert isinstance(result, pl.LazyFrame)
@@ -360,7 +377,7 @@ class TestS3Loading:
         mock_scan_csv = mocker.patch("polars.scan_csv", return_value=mock_lazy)
 
         fs = FileSource(alias="s3_data", path="s3://my-bucket/data/file.csv")
-        result = load_file(fs)
+        result = load_source(fs)
 
         # Verify S3 path passed to scan_csv
         mock_scan_csv.assert_called_once()
@@ -381,7 +398,7 @@ class TestS3Loading:
         fs = FileSource(alias="private", path="s3://private-bucket/secret.csv")
 
         with pytest.raises(Exception) as exc_info:
-            load_file(fs).collect()
+            load_source(fs).collect()
 
         error_msg = str(exc_info.value)
         assert "403" in error_msg or "forbidden" in error_msg.lower()
@@ -396,7 +413,7 @@ class TestS3Loading:
         fs = FileSource(alias="missing", path="s3://nonexistent-bucket/data.csv")
 
         with pytest.raises(Exception) as exc_info:
-            load_file(fs).collect()
+            load_source(fs).collect()
 
         error_msg = str(exc_info.value)
         assert "404" in error_msg or "not found" in error_msg.lower()
@@ -411,7 +428,7 @@ class TestGCSAndAzureLoading:
         mock_scan_csv = mocker.patch("polars.scan_csv", return_value=csv_data)
 
         fs = FileSource(alias="gcs_data", path="gs://my-bucket/path/to/data.csv")
-        result = load_file(fs)
+        result = load_source(fs)
 
         # Verify GCS path passed to scan_csv
         mock_scan_csv.assert_called_once()
@@ -430,7 +447,7 @@ class TestGCSAndAzureLoading:
             alias="azure_data",
             path="abfs://container@storageaccount.dfs.core.windows.net/path/data.csv",
         )
-        result = load_file(fs)
+        result = load_source(fs)
 
         # Verify Azure path passed to scan_csv
         mock_scan_csv.assert_called_once()
@@ -449,7 +466,7 @@ class TestGCSAndAzureLoading:
         fs = FileSource(alias="gcs_private", path="gs://private-bucket/data.csv")
 
         with pytest.raises(Exception) as exc_info:
-            load_file(fs).collect()
+            load_source(fs).collect()
 
         error_msg = str(exc_info.value)
         assert "401" in error_msg or "unauthorized" in error_msg.lower()
@@ -464,7 +481,7 @@ class TestGCSAndAzureLoading:
         )
 
         with pytest.raises(Exception) as exc_info:
-            load_file(fs).collect()
+            load_source(fs).collect()
 
         error_msg = str(exc_info.value)
         assert "403" in error_msg or "forbidden" in error_msg.lower()

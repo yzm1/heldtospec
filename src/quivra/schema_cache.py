@@ -1,0 +1,170 @@
+import hashlib
+import json
+import logging
+import os
+import pathlib
+from typing import Any, Dict, Optional
+
+import polars as pl
+
+logger = logging.getLogger(__name__)
+
+# Default cache directory
+CACHE_DIR = (
+    pathlib.Path(os.environ.get("XDG_CACHE_HOME", pathlib.Path.home() / ".cache"))
+    / "quivra"
+    / "schemas"
+)
+
+
+class SchemaCache:
+    """
+    Manages persistent schema caching for data files to avoid re-inference.
+    """
+
+    def __init__(self, cache_dir: pathlib.Path = CACHE_DIR):
+        self.cache_dir = cache_dir
+        self.enabled = os.environ.get("QUIVRA_SCHEMA_CACHE", "1") == "1"
+        if self.enabled:
+            try:
+                self.cache_dir.mkdir(parents=True, exist_ok=True)
+            except Exception as e:
+                logger.warning(
+                    f"Failed to create schema cache directory: {e}. Caching disabled."
+                )
+                self.enabled = False
+
+    def get(self, file_path: str | pathlib.Path) -> pl.Schema | None:
+        """
+        Retrieve cached schema for a file if it exists and is valid.
+        """
+        if not self.enabled:
+            return None
+
+        path = pathlib.Path(file_path)
+        if not path.exists():
+            return None
+
+        cache_key = self._generate_cache_key(path)
+        cache_file = self.cache_dir / f"{cache_key}.json"
+
+        if not cache_file.exists():
+            return None
+
+        try:
+            with open(cache_file) as f:
+                data = json.load(f)
+
+            # Verify metadata matches (size, mtime) to ensure file hasn't changed
+            if (
+                data.get("size") != path.stat().st_size
+                or data.get("mtime") != path.stat().st_mtime
+            ):
+                logger.debug(f"Cache invalid for {path} (file changed).")
+                return None
+
+            return self._deserialize_schema(data["schema"])
+        except Exception as e:
+            logger.warning(f"Failed to read schema cache for {path}: {e}")
+            return None
+
+    def save(self, file_path: str | pathlib.Path, schema: pl.Schema) -> None:
+        """
+        Save schema to cache.
+        """
+        if not self.enabled:
+            return
+
+        path = pathlib.Path(file_path)
+        if not path.exists():
+            return
+
+        try:
+            cache_key = self._generate_cache_key(path)
+            cache_file = self.cache_dir / f"{cache_key}.json"
+
+            data = {
+                "file_path": str(path.absolute()),
+                "size": path.stat().st_size,
+                "mtime": path.stat().st_mtime,
+                "schema": self._serialize_schema(schema),
+            }
+
+            with open(cache_file, "w") as f:
+                json.dump(data, f)
+
+            logger.debug(f"Saved schema cache for {path}")
+        except Exception as e:
+            logger.warning(f"Failed to save schema cache for {path}: {e}")
+
+    def _generate_cache_key(self, path: pathlib.Path) -> str:
+        """Generate a unique hash for the file path."""
+        # We use the absolute path string as the key source.
+        # The validity is checked via mtime/size in the content.
+        path_str = str(path.absolute())
+        return hashlib.md5(path_str.encode("utf-8")).hexdigest()
+
+    def _serialize_schema(self, schema: pl.Schema) -> dict[str, str]:
+        """Convert Polars Schema to a JSON-serializable dictionary."""
+        # We use the string representation of the dtype
+        return {name: str(dtype) for name, dtype in schema.items()}
+
+    def _deserialize_schema(self, schema_dict: dict[str, str]) -> pl.Schema | None:
+        """Convert dictionary back to Polars Schema."""
+        schema_fields = {}
+        for name, type_str in schema_dict.items():
+            dtype = self._parse_dtype(type_str)
+            if dtype is None:
+                logger.debug(
+                    f"Could not deserialize type '{type_str}' for column '{name}'."
+                )
+                return None  # Fail safe if we can't reconstruct the full schema
+            schema_fields[name] = dtype
+        return pl.Schema(schema_fields)
+
+    def _parse_dtype(self, type_str: str) -> pl.DataType | None:
+        """Parse a string representation of a Polars DataType."""
+        # Handle simple types
+        simple_types = {
+            "Int8": pl.Int8,
+            "Int16": pl.Int16,
+            "Int32": pl.Int32,
+            "Int64": pl.Int64,
+            "UInt8": pl.UInt8,
+            "UInt16": pl.UInt16,
+            "UInt32": pl.UInt32,
+            "UInt64": pl.UInt64,
+            "Float32": pl.Float32,
+            "Float64": pl.Float64,
+            "String": pl.String,
+            "Utf8": pl.Utf8,
+            "Boolean": pl.Boolean,
+            "Date": pl.Date,
+            "Datetime": pl.Datetime,
+            "Time": pl.Time,
+            "Duration": pl.Duration,
+            "Binary": pl.Binary,
+            "Null": pl.Null,
+            "Unknown": pl.Unknown,
+            "Object": pl.Object,
+        }
+
+        if type_str in simple_types:
+            return simple_types[type_str]
+
+        # Handle parameterized types (e.g., Datetime(time_unit='us', time_zone=None))
+        # This is a simple parser and might not cover all cases.
+        # For now, we fallback to None for complex types to force re-inference.
+
+        # Try to match simple types ignoring parameters if safe?
+        # e.g. "Datetime(tu='us', tz=None)" -> pl.Datetime
+        # But we need the exact parameters for correct schema.
+
+        # For now, let's try to eval it safely-ish or just support common ones.
+        # Since we only support CSVs mostly, types are usually simple.
+
+        return None
+
+
+# Global instance
+SCHEMA_CACHE = SchemaCache()

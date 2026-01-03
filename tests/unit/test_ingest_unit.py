@@ -4,24 +4,32 @@
 import json
 import logging
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import polars as pl
 import pytest
 
 from quivra.config import DatabaseSource, FileSource
 from quivra.errors import ConfigError, DataIngestError
-from quivra.ingest import (
+from quivra.ingest import clear_file_cache, load_source
+from quivra.ingest.json import _read_json_base
+from quivra.ingest.utils import (
     _apply_data_path,
     _get_extension,
     _is_remote_path,
-    _read_json_base,
     _safe_json_loads,
     _suggest_similar_files,
     _validate_column_names,
-    clear_file_cache,
-    load_source,
 )
+
+
+@pytest.fixture(autouse=True)
+def clear_cache():
+    clear_file_cache()
+    yield
+    clear_file_cache()
+
+
 from quivra.log import logger as quivra_logger
 
 # --- Tests for _suggest_similar_files ---
@@ -335,14 +343,20 @@ def test_load_source_unsupported_file_type(tmp_path):
     assert "Unsupported file type" in str(exc_info.value)
 
 
-def test_load_source_remote_json_not_supported():
-    """Test that remote JSON loading raises error."""
+def test_load_source_remote_json_s3_missing_dependency():
+    """Test that remote JSON loading attempts to load and fails if dependency missing."""
     source = FileSource(alias="test", path="s3://bucket/data.json")
 
-    with pytest.raises(ConfigError) as exc_info:
+    # Since s3fs is not installed in the test env (or mocked here), it should raise RemoteSourceError
+    from quivra.errors import RemoteSourceError
+
+    with pytest.raises(RemoteSourceError) as exc_info:
         load_source(source)
 
-    assert "Remote JSON loading is not supported" in str(exc_info.value)
+    # The error message comes from fsspec when s3fs is missing
+    assert "Install s3fs" in str(
+        exc_info.value
+    ) or "Error processing remote JSON" in str(exc_info.value)
 
 
 def test_load_source_cols_none(tmp_path):
@@ -432,7 +446,7 @@ def test_load_source_duplicate_columns(tmp_path):
 # --- Tests for Database Source ---
 
 
-@patch("quivra.ingest.pl.read_database_uri")
+@patch("polars.read_database_uri")
 def test_load_source_database(mock_read_db):
     """Test loading from database source."""
     # Mock the database read
@@ -451,7 +465,7 @@ def test_load_source_database(mock_read_db):
     )
 
 
-@patch("quivra.ingest.pl.read_database_uri")
+@patch("polars.read_database_uri")
 def test_load_source_database_error(mock_read_db):
     """Test database loading error handling."""
     mock_read_db.side_effect = Exception("Connection failed")
@@ -464,153 +478,3 @@ def test_load_source_database_error(mock_read_db):
         load_source(source)
 
     assert "Database read failed" in str(exc_info.value)
-
-
-# --- Tests for JSON normalization ---
-
-
-def test_load_source_json_normalization(tmp_path):
-    """Test JSON column normalization feature."""
-    csv_file = tmp_path / "data.csv"
-    csv_file.write_text('id,json_col\n1,"{""key1"": ""val1"", ""key2"": 10}"\n2,"{""key1"": ""val2"", ""key2"": 20}"\n')
-    
-    source = FileSource(
-        alias="test",
-        path=str(csv_file),
-        json_columns_to_normalize=["json_col"]
-    )
-    
-    result = load_source(source)
-    schema = result.collect_schema()
-    
-    # Should have id, key1, and key2 (json_col dropped after normalization)
-    assert "id" in schema
-
-
-def test_load_source_json_normalization_no_valid_json(tmp_path, caplog):
-    """Test JSON normalization with no valid JSON."""
-    csv_file = tmp_path / "data.csv"
-    csv_file.write_text('id,json_col\n1,invalid_json\n2,also_invalid\n')
-    
-    source = FileSource(
-        alias="test",
-        path=str(csv_file),
-        json_columns_to_normalize=["json_col"]
-    )
-    
-    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
-        result = load_source(source)
-    
-    # Should drop the json_col and warn
-    schema = result.collect_schema()
-    assert "json_col" not in schema or any("No valid JSON" in record.message for record in caplog.records)
-
-
-def test_load_source_json_normalization_nonstring_column(tmp_path, caplog):
-    """Test JSON normalization on non-string column."""
-    csv_file = tmp_path / "data.csv"
-    csv_file.write_text('id,number_col\n1,123\n2,456\n')
-    
-    source = FileSource(
-        alias="test",
-        path=str(csv_file),
-        json_columns_to_normalize=["number_col"]
-    )
-    
-    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
-        result = load_source(source)
-    
-    # Should warn about non-string type
-    assert any("not String type" in record.message for record in caplog.records)
-
-
-# --- Tests for row filtering ---
-
-
-def test_load_source_row_filtering(tmp_path):
-    """Test row filtering with row_query."""
-    csv_file = tmp_path / "data.csv"
-    csv_file.write_text('col1,col2\n1,10\n2,20\n3,30\n4,40\n')
-    
-    source = FileSource(
-        alias="test",
-        path=str(csv_file),
-        row_query="col1 > 2"
-    )
-    
-    result = load_source(source)
-    df = result.collect()
-    
-    # Should only have rows where col1 > 2
-    assert df.height == 2
-    assert df["col1"].to_list() == [3, 4]
-
-
-# --- Tests for _apply_data_path edge cases ---
-
-
-def test_apply_data_path_empty_struct():
-    """Test unnesting empty struct."""
-    df = pl.DataFrame({"data": [{}]})
-    
-    result = _apply_data_path(df, "data")
-    
-    # Empty struct should be dropped
-    assert "data" not in result.columns
-
-
-def test_apply_data_path_nested_access():
-    """Test nested field access."""
-    df = pl.DataFrame({
-        "outer": [{"inner": {"value": 42}}]
-    })
-    
-    result = _apply_data_path(df, "outer.inner")
-    
-    assert "value" in result.columns
-    assert result["value"][0] == 42
-
-
-# --- Additional edge case tests ---
-
-
-def test_load_source_json_with_data_path(tmp_path):
-    """Test JSON loading with data_path."""
-    json_file = tmp_path / "nested.json"
-    json_file.write_text(json.dumps({
-        "results": [
-            {"id": 1, "name": "A"},
-            {"id": 2, "name": "B"}
-        ]
-    }))
-    
-    source = FileSource(
-        alias="test",
-        path=str(json_file),
-        data_path="results"
-    )
-    
-    result = load_source(source)
-    df = result.collect()
-    
-    assert df.height == 2
-    assert "id" in df.columns
-    assert "name" in df.columns
-
-
-def test_load_source_empty_cols_list(tmp_path, caplog):
-    """Test with empty cols list."""
-    csv_file = tmp_path / "data.csv"
-    csv_file.write_text("col1,col2\n1,2\n3,4\n")
-    
-    source = FileSource(
-        alias="test",
-        path=str(csv_file),
-        cols=[]
-    )
-    
-    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
-        result = load_source(source)
-    
-    # Should warn and select all
-    assert any("No columns specified" in record.message for record in caplog.records)

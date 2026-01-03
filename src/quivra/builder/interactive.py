@@ -1,7 +1,7 @@
 # --- src/quivra/builder/interactive.py ---
 
 from pathlib import Path
-from typing import Literal
+from typing import Any, List, Literal, Optional, Union
 
 import polars as pl
 import questionary  # type: ignore
@@ -18,10 +18,11 @@ from ..config import (
     FileSource,
     JoinRule,
     RootConfig,
+    ThresholdRule,
 )
 from ..errors import ConfigError
 from ..log import logger
-from ..registry import get_all_metrics
+from ..registry import get_all_metrics, get_metric_metadata
 
 
 # --- File Inspection ---
@@ -414,6 +415,124 @@ def _get_available_columns_for_estimator(
     return sorted(list(all_cols))
 
 
+def _prompt_metric_parameters(metric_name: str) -> dict[str, Any] | None:
+    """Prompts for parameters if the metric requires them."""
+    try:
+        metadata = get_metric_metadata(metric_name)
+    except Exception:
+        return None
+
+    if not metadata.parameters:
+        return None
+
+    params = {}
+    print_result = questionary.print(
+        f"Configuring parameters for '{metric_name}':", style="fg:cyan"
+    )
+    if print_result is not None:
+        print_result.ask()
+
+    for param_name, param_info in metadata.parameters.items():
+        p_type = param_info.get("type", "str")
+        default_val = param_info.get("default")
+        is_required = param_info.get("required", True)
+
+        prompt_text = f"  {param_name} ({p_type})"
+        if not is_required:
+            prompt_text += f" [default: {default_val}]"
+
+        while True:
+            val_str = questionary.text(prompt_text + ":").ask()
+            if val_str is None:  # Cancelled
+                return None
+
+            if not val_str and not is_required:
+                # Use default
+                if default_val is not None:
+                    params[param_name] = default_val
+                break
+
+            if not val_str and is_required:
+                print("  Value is required.")
+                continue
+
+            # Type conversion
+            try:
+                if p_type == "int":
+                    params[param_name] = int(val_str)
+                elif p_type == "float":
+                    params[param_name] = float(val_str)
+                elif p_type == "bool":
+                    params[param_name] = val_str.lower() in ("true", "yes", "1", "t")
+                else:
+                    params[param_name] = val_str
+                break
+            except ValueError:
+                print(f"  Invalid value for type {p_type}.")
+
+    return params
+
+
+def _prompt_thresholds(metrics: list[str | dict]) -> dict[str, ThresholdRule]:
+    """Prompts for thresholds for the selected metrics."""
+    thresholds = {}
+
+    # Extract simple names from metrics list (which might contain dicts for parameterized ones)
+    metric_names = []
+    for m in metrics:
+        if isinstance(m, str):
+            metric_names.append(m)
+        elif isinstance(m, dict):
+            metric_names.extend(m.keys())
+
+    if not metric_names:
+        return {}
+
+    confirm_prompt = questionary.confirm(
+        "Do you want to define quality thresholds?", default=False
+    )
+    if not confirm_prompt.ask():
+        return {}
+
+    checkbox_prompt = questionary.checkbox(
+        "Select metrics to add thresholds for:", choices=metric_names
+    )
+    selected_metrics = checkbox_prompt.ask()
+    if not selected_metrics:
+        return {}
+
+    for m_name in selected_metrics:
+        print_result = questionary.print(f"Thresholds for '{m_name}':", style="fg:cyan")
+        if print_result:
+            print_result.ask()
+
+        min_val = questionary.text("  Min value (leave empty to skip):").ask()
+        max_val = questionary.text("  Max value (leave empty to skip):").ask()
+        eq_val = questionary.text("  Exact match value (leave empty to skip):").ask()
+
+        rule_args = {}
+        if min_val:
+            try:
+                rule_args["min"] = float(min_val)
+            except ValueError:
+                pass
+        if max_val:
+            try:
+                rule_args["max"] = float(max_val)
+            except ValueError:
+                pass
+        if eq_val:
+            try:
+                rule_args["eq"] = float(eq_val)
+            except ValueError:
+                pass
+
+        if rule_args:
+            thresholds[m_name] = ThresholdRule(**rule_args)
+
+    return thresholds
+
+
 def _prompt_estimator(config: RootConfig) -> AnalysisTask | None:
     """Interactively prompts for AnalysisTask details."""
     if not config.data_sources:
@@ -562,9 +681,17 @@ def _prompt_estimator(config: RootConfig) -> AnalysisTask | None:
             "Select default metrics (applied if no column rule matches):",
             choices=all_registered_metrics,
         )
-        default_metrics = checkbox_prompt.ask() or []
-        if default_metrics is None:
+        selected_default_metrics = checkbox_prompt.ask() or []
+        if selected_default_metrics is None:
             return None
+
+        # Process parameters for default metrics
+        for m_name in selected_default_metrics:
+            params = _prompt_metric_parameters(m_name)
+            if params:
+                default_metrics.append({m_name: params})
+            else:
+                default_metrics.append(m_name)
 
         confirm_prompt = questionary.confirm(
             "Define column-specific metric rules?", default=False
@@ -591,11 +718,20 @@ def _prompt_estimator(config: RootConfig) -> AnalysisTask | None:
                     f"Select metrics for columns matching '{cols_pattern_str}':",
                     choices=all_registered_metrics,
                 )
-                rule_metrics = checkbox_prompt.ask()
-                if rule_metrics is None:
+                selected_rule_metrics = checkbox_prompt.ask()
+                if selected_rule_metrics is None:
                     break  # Treat cancel as done for inner loop
 
-                if rule_metrics:
+                if selected_rule_metrics:
+                    # Process parameters for rule metrics
+                    rule_metrics = []
+                    for m_name in selected_rule_metrics:
+                        params = _prompt_metric_parameters(m_name)
+                        if params:
+                            rule_metrics.append({m_name: params})
+                        else:
+                            rule_metrics.append(m_name)
+
                     try:
                         column_metrics_rules.append(
                             ColumnMetricRule(cols=cols_patterns, metrics=rule_metrics)
@@ -614,6 +750,14 @@ def _prompt_estimator(config: RootConfig) -> AnalysisTask | None:
                     if print_result is not None:
                         print_result.ask()
 
+    # Collect all used metrics for threshold configuration
+    all_used_metrics = []
+    all_used_metrics.extend(default_metrics)
+    for rule in column_metrics_rules:
+        all_used_metrics.extend(rule.metrics)
+
+    thresholds = _prompt_thresholds(all_used_metrics)
+
     try:
         return AnalysisTask(
             name=name,
@@ -622,6 +766,7 @@ def _prompt_estimator(config: RootConfig) -> AnalysisTask | None:
             strategy_options=view_args,
             default_metrics=default_metrics,
             column_metrics=column_metrics_rules,
+            thresholds=thresholds,
         )
     except (PydanticValidationError, ConfigError) as e:
         print_result = questionary.print(

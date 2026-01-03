@@ -455,25 +455,13 @@ EVALUATION_HANDLERS: dict[str, Callable[..., list[dict[str, Any]]]] = {
 }
 
 
-def run_analysis_task(
-    task_config: AnalysisTask,  # Renamed from est
-    # input_data_context is primarily for logging or context if needed at this top level.
-    # The actual data slices come from view_strategy_iterator.
-    input_data_context: pl.LazyFrame,
+def yield_analysis_task_results(
+    task_config: AnalysisTask,
     view_strategy_iterator: Iterator[tuple[Any, dict[str, Any]]],
-) -> tuple[list[dict[str, Any]], int]:
+) -> Iterator[dict[str, Any]]:
     """
-    Runs a single AnalysisTask by iterating through data slices (from view_strategy_iterator)
-    and applying metrics using a dispatch mechanism based on the task's data_view_strategy.
-
-    Returns:
-        Tuple of (results_list, exit_code) where exit_code is:
-        - ExitCode.SUCCESS if all metrics succeeded
-        - ExitCode.METRIC_ERROR if any metric execution errors occurred
-        - ExitCode.THRESHOLD_VIOLATION if thresholds are violated (future implementation)
+    Yields results for a single AnalysisTask by iterating through data slices.
     """
-    all_task_results: list[dict[str, Any]] = []
-    has_metric_errors = False
     logger.info(
         f"Running AnalysisTask '{task_config.name}' (DataSource: '{task_config.data_source_name}', Strategy: '{task_config.data_view_strategy}')"
     )
@@ -530,53 +518,73 @@ def run_analysis_task(
             logger.error(
                 f"AnalysisTask '{task_config.name}': No evaluation handler for strategy '{task_config.data_view_strategy}' (resolved to '{strategy_name}'). Skipping slice."
             )
-            has_metric_errors = True
-            all_task_results.append(
-                {
-                    **meta_info,
-                    "metric": "EVALUATOR_SETUP_ERROR",
-                    "value": _serialize_metric_value(
-                        "EVALUATOR_SETUP_ERROR",
-                        task_config.name,
-                        f"No handler for strategy '{task_config.data_view_strategy}'",
-                    ),
-                    "column": meta_info.get("column"),
-                }
-            )
+            yield {
+                **meta_info,
+                "metric": "EVALUATOR_SETUP_ERROR",
+                "value": _serialize_metric_value(
+                    "EVALUATOR_SETUP_ERROR",
+                    task_config.name,
+                    f"No handler for strategy '{task_config.data_view_strategy}'",
+                ),
+                "column": meta_info.get("column"),
+            }
             continue
 
         try:
             slice_results = evaluation_func(data_slice, task_config, meta_info)
-            # Check if any results contain errors
             for result in slice_results:
-                value_str = str(result.get("value", ""))
-                if value_str.startswith("ERROR:"):
-                    has_metric_errors = True
-            all_task_results.extend(slice_results)
+                yield result
         except Exception as e:
             logger.error(
                 f"AnalysisTask '{task_config.name}', strategy '{task_config.data_view_strategy}': "
                 f"Unexpected error during slice evaluation: {e}",
                 exc_info=True,
             )
-            has_metric_errors = True
-            all_task_results.append(
-                {
-                    **meta_info,
-                    "metric": "SLICE_EVALUATION_ERROR",
-                    "value": _serialize_metric_value(
-                        "SLICE_EVALUATION_ERROR",
-                        task_config.name,
-                        f"Error in '{task_config.data_view_strategy}' handler: {type(e).__name__} - {e}",
-                    ),
-                    "column": meta_info.get("column"),
-                }
-            )
+            yield {
+                **meta_info,
+                "metric": "SLICE_EVALUATION_ERROR",
+                "value": _serialize_metric_value(
+                    "SLICE_EVALUATION_ERROR",
+                    task_config.name,
+                    f"Error in '{task_config.data_view_strategy}' handler: {type(e).__name__} - {e}",
+                ),
+                "column": meta_info.get("column"),
+            }
 
     if processed_slices_count == 0:
         logger.warning(
             f"AnalysisTask '{task_config.name}': View strategy iterator yielded no data slices."
         )
+
+
+def run_analysis_task(
+    task_config: AnalysisTask,  # Renamed from est
+    # input_data_context is primarily for logging or context if needed at this top level.
+    # The actual data slices come from view_strategy_iterator.
+    input_data_context: pl.LazyFrame,
+    view_strategy_iterator: Iterator[tuple[Any, dict[str, Any]]],
+) -> tuple[list[dict[str, Any]], int]:
+    """
+    Runs a single AnalysisTask by iterating through data slices (from view_strategy_iterator)
+    and applying metrics using a dispatch mechanism based on the task's data_view_strategy.
+
+    Returns:
+        Tuple of (results_list, exit_code) where exit_code is:
+        - ExitCode.SUCCESS if all metrics succeeded
+        - ExitCode.METRIC_ERROR if any metric execution errors occurred
+        - ExitCode.THRESHOLD_VIOLATION if thresholds are violated (future implementation)
+    """
+    all_task_results: list[dict[str, Any]] = []
+    has_metric_errors = False
+
+    for result in yield_analysis_task_results(task_config, view_strategy_iterator):
+        value_str = str(result.get("value", ""))
+        if value_str.startswith("ERROR:") or result.get("metric") in (
+            "EVALUATOR_SETUP_ERROR",
+            "SLICE_EVALUATION_ERROR",
+        ):
+            has_metric_errors = True
+        all_task_results.append(result)
 
     logger.info(
         f"AnalysisTask '{task_config.name}' evaluation finished. Generated {len(all_task_results)} result records."

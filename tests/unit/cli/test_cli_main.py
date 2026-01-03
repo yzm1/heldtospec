@@ -141,7 +141,7 @@ def test_main_version(mock_parse_args, mock_exit, capsys):
         validate_only=False,
         build_config=False,
         out=None,
-        format="markdown",
+        format="markdown", stream=None, migrate_config=None,
     )
 
     main()
@@ -174,7 +174,7 @@ def test_main_list_metrics(
         validate_only=False,
         build_config=False,
         out=None,
-        format="markdown",
+        format="markdown", stream=None, migrate_config=None,
     )
     mock_get_all.return_value = {}
 
@@ -203,7 +203,7 @@ def test_main_no_config(mock_parse_args, mock_exit):
         validate_only=False,
         build_config=False,
         out=None,
-        format="markdown",
+        format="markdown", stream=None, migrate_config=None,
     )
 
     # Mock exit to raise SystemExit so we can catch it
@@ -348,7 +348,7 @@ def test_main_build_config(mock_parse_args, mock_exit, mock_builder, capsys):
         validate_only=False,
         build_config=True,
         out=None,
-        format="markdown",
+        format="markdown", stream=None, migrate_config=None,
     )
 
     mock_exit.side_effect = SystemExit
@@ -409,7 +409,7 @@ def test_main_config_error(mock_load, mock_parse_args, mock_exit):
         validate_only=False,
         build_config=False,
         out=None,
-        format="markdown",
+        format="markdown", stream=None, migrate_config=None,
     )
     mock_load.side_effect = ConfigError("Bad config")
 
@@ -435,7 +435,7 @@ def test_main_unexpected_error(mock_load, mock_parse_args, mock_exit):
         validate_only=False,
         build_config=False,
         out=None,
-        format="markdown",
+        format="markdown", stream=None, migrate_config=None,
     )
     mock_load.side_effect = Exception("Boom")
 
@@ -501,7 +501,7 @@ def test_main_validate_success(mock_validate, mock_load, mock_parse_args, mock_e
         validate_only=True,
         build_config=False,
         out=None,
-        format="markdown",
+        format="markdown", stream=None, migrate_config=None,
     )
     mock_load.return_value = RootConfig()
     mock_validate.return_value = True
@@ -529,7 +529,7 @@ def test_main_validate_fail(mock_validate, mock_load, mock_parse_args, mock_exit
         validate_only=True,
         build_config=False,
         out=None,
-        format="markdown",
+        format="markdown", stream=None, migrate_config=None,
     )
     mock_load.return_value = RootConfig()
     mock_validate.return_value = False

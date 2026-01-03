@@ -3,7 +3,7 @@
 **Status**: In Progress (v0.2.0 Development)
 **Last Updated**: 2026-01-03
 
-**Progress**: 249/308 tasks complete (80.8%)
+**Progress**: 251/308 tasks complete (81.5%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -69,7 +69,7 @@
 | 1.4.1 | Create custom exception hierarchy: `DataIngestError`, `RemoteSourceError` | 0.3.2 | src/quivra/errors.py | Low | Should | completed | A1 |
 | 1.4.2 | Implement detailed error messages for file not found (suggest similar files) | 1.4.1 | src/quivra/ingest.py | Low | Should | completed | A1 |
 | 1.4.3 | Implement network error handling with retry guidance | 1.4.1 | src/quivra/ingest.py | Medium | Should | completed | A1 |
-| 1.4.4 | Create schema caching to avoid re-inferring on every run | 0.3.2 | src/quivra/ingest.py | Medium | Could | not-started | |
+| 1.4.4 | Create schema caching to avoid re-inferring on every run | 0.3.2 | src/quivra/ingest.py | Medium | Could | completed | A1 |
 | 1.4.5 | Implement column name validation (detect duplicates, special chars) | 0.3.2 | src/quivra/ingest.py | Low | Should | completed | A1 |
 | 1.5.1 | Create `src/quivra/ingest/loaders.py` with loader registry pattern | 1.1.1, 1.2.3 | src/quivra/ingest/loaders.py | Medium | Should | completed | A2 |
 | 1.5.2 | Implement pluggable loader architecture for custom formats (parquet plugins) | 1.5.1 | src/quivra/ingest/loaders.py | Medium | Could | not-started | |
@@ -89,6 +89,9 @@
 | 2.2.2 | Implement validation logic: schema check, join key validation, metric existence | 2.2.1 | ROADMAP Phase 2.2 | Medium | Must | completed | A2 |
 | 2.2.3 | Test `--validate` catches missing join keys | 2.2.2 | tests/unit/test_cli_validate.py | Low | Must | completed | A2 |
 | 2.2.4 | Test `--validate` catches unknown metrics | 2.2.2 | tests/unit/test_cli_validate.py | Low | Must | completed | A2 |
+| 2.2.5 | Refactor validator into granular functions (`validate_data_source`, `validate_analysis_task`) | 2.2.2 | src/quivra/validator.py | Low | Should | completed | A1 |
+| 2.2.6 | Update `validate_config` to use granular functions | 2.2.5 | src/quivra/validator.py | Low | Should | completed | A1 |
+| 2.2.7 | Implement schema caching for large files to improve performance | 1.4.4 | src/quivra/schema_cache.py | Medium | Should | completed | A1 |
 | 2.3.1 | Add `rich>=13.0` to dependencies for formatted output | 0.3.2 | pyproject.toml, ROADMAP Phase 2.3 | Low | Should | completed | A1 |
 | 2.3.2 | Create rich error formatting module: `src/quivra/cli/errors.py` | 2.3.1 | ROADMAP Phase 2.3 | Medium | Should | completed | A1 |
 | 2.3.3 | Replace bare exceptions with rich error panels (ConfigError, ValueError) | 2.3.2 | src/quivra/cli.py, ROADMAP Phase 2.3 | Medium | Should | completed | A1 |
@@ -228,10 +231,10 @@
 | 6.3.3 | E2E test: Threshold violation exits with code 3 | 6.3.1, 2.5.3 | tests/e2e/test_cli_basic_flow.py | Low | Should | completed | A1 |
 | 6.3.4 | E2E test: Invalid config exits with helpful message | 6.3.1, 2.3.3 | tests/e2e/test_cli_basic_flow.py | Low | Should | completed | A1 |
 | 6.3.5 | E2E test: `--list-metrics` returns all metrics | 6.3.1, 3.1.2 | tests/e2e/test_cli_basic_flow.py | Low | Should | completed | A1 |
-| 6.4.1 | Add property-based tests using `hypothesis` | 0.3.2 | tests/unit/test_metrics_properties.py, ROADMAP Phase 6.4 | Medium | Could | not-started | |
-| 6.4.2 | Property test: Null percentage always 0-100 | 6.4.1 | tests/unit/test_metrics_properties.py | Low | Could | not-started | |
-| 6.4.3 | Property test: Mean matches Polars' built-in mean | 6.4.1 | tests/unit/test_metrics_properties.py | Low | Could | not-started | |
-| 6.4.4 | Property test: Metric handles edge cases (NaN, Inf, None) | 6.4.1 | tests/unit/test_metrics_properties.py | Medium | Could | not-started | |
+| 6.4.1 | Add property-based tests using `hypothesis` | 0.3.2 | tests/unit/test_metrics_properties.py, ROADMAP Phase 6.4 | Medium | Could | completed | A1 |
+| 6.4.2 | Property test: Null percentage always 0-100 | 6.4.1 | tests/unit/test_metrics_properties.py | Low | Could | completed | A1 |
+| 6.4.3 | Property test: Mean matches Polars' built-in mean | 6.4.1 | tests/unit/test_metrics_properties.py | Low | Could | completed | A1 |
+| 6.4.4 | Property test: Metric handles edge cases (NaN, Inf, None) | 6.4.1 | tests/unit/test_metrics_properties.py | Medium | Could | completed | A1 |
 
 ---
 
@@ -252,8 +255,8 @@
 | 7.2.4 | Add `--no-cache` CLI flag to disable caching | 7.2.3 | src/quivra/cli.py, ROADMAP Phase 7.2 | Low | Should | completed | A1 |
 | 7.3.1 | Document lazy evaluation best practices in `docs/PERFORMANCE.md` | 0.3.2 | docs/PERFORMANCE.md, ROADMAP Phase 7.3 | Low | Could | completed | A1 |
 | 7.3.2 | Enforce lazy patterns in metric development guide | 7.3.1 | docs/CUSTOM_METRICS.md, ROADMAP Phase 7.3 | Low | Could | completed | A1 |
-| 7.4.1 | Implement `stream_results_to_parquet()` for large output files | 0.3.2 | src/quivra/cli/output.py, ROADMAP Phase 7.4 | Medium | Could | not-started | |
-| 7.4.2 | Add optional `--stream` flag for streaming output (for very large results) | 7.4.1 | src/quivra/cli.py, ROADMAP Phase 7.4 | Low | Could | not-started | |
+| 7.4.1 | Implement `stream_results_to_parquet()` for large output files | 0.3.2 | src/quivra/cli/output.py, ROADMAP Phase 7.4 | Medium | Could | completed | A1 |
+| 7.4.2 | Add optional `--stream` flag for streaming output (for very large results) | 7.4.1 | src/quivra/cli.py, ROADMAP Phase 7.4 | Low | Could | completed | A1 |
 
 ---
 
@@ -265,7 +268,7 @@
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 8.1.1 | Finalize versioning strategy (SemVer 0.2 → 1.0) | 0.3.2 | ROADMAP Phase 8.1, pyproject.toml | Low | Must | completed | A1 |
 | 8.1.2 | Set current version to 0.2.0 in `pyproject.toml` | 8.1.1 | pyproject.toml | Low | Must | completed | A1 |
-| 8.1.3 | Verify version is 0.2.0 for testing release | 8.1.1 | pyproject.toml | Low | Must | not-started | |
+| 8.1.3 | Verify version is 0.2.0 for testing release | 8.1.1 | pyproject.toml | Low | Must | completed | A1 |
 | 8.2.1 | Pre-release checklist: All tests pass on Python 3.10-3.13 | 0.4.1, 6.2.1 | ROADMAP Phase 8.2 | Low | Must | completed | A1 |
 | 8.2.2 | Pre-release checklist: Ruff lint passes with zero warnings | 0.4.3 | ROADMAP Phase 8.2 | Low | Must | completed | A1 |
 | 8.2.3 | Pre-release checklist: Mypy type check passes | 0.4.3 | ROADMAP Phase 8.2 | Low | Must | completed | A1 |
@@ -309,9 +312,9 @@
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 2.1.4 | Test env var substitution with missing variables (must-fail mode) | 2.1.2 | tests/unit/test_config_env_vars.py | Low | Should | completed | A2 |
 | 2.1.5 | Test env var substitution with nested/repeated vars | 2.1.2 | tests/unit/test_config_env_vars.py | Low | Should | completed | A2 |
-| 2.2.5 | Create `validate_data_source()` function with schema inference | 2.2.2 | src/quivra/cli/commands.py | Medium | Should | not-started | |
-| 2.2.6 | Create `validate_analysis_task()` function with metric/join checks | 2.2.2 | src/quivra/cli/commands.py | Medium | Should | not-started | |
-| 2.2.7 | Implement schema caching for large files (avoid re-reading during validation) | 2.2.5 | src/quivra/ingest.py | Medium | Should | not-started | |
+| 2.2.5 | Create `validate_data_source()` function with schema inference | 2.2.2 | src/quivra/cli/commands.py | Medium | Should | completed | A1 |
+| 2.2.6 | Create `validate_analysis_task()` function with metric/join checks | 2.2.2 | src/quivra/cli/commands.py | Medium | Should | completed | A1 |
+| 2.2.7 | Implement schema caching for large files (avoid re-reading during validation) | 2.2.5 | src/quivra/ingest.py | Medium | Should | completed | A1 |
 | 2.3.5 | Create `src/quivra/cli/errors.py` module with QuivraUserError class | 2.3.2 | ROADMAP Phase 2.3 | Medium | Should | completed | A1 |
 | 2.3.6 | Implement `suggest_similar()` function using difflib | 2.3.5 | src/quivra/cli/errors.py | Low | Should | completed | A1 |
 | 2.3.7 | Implement rich Panel output for config errors | 2.3.5 | src/quivra/cli/errors.py | Low | Should | completed | A1 |
@@ -327,10 +330,10 @@
 | 2.6.6 | Implement per-column threshold checking | 2.6.5 | src/quivra/evaluator.py, ROADMAP Phase 2.6 | Medium | Should | completed | A1 |
 | 2.6.7 | Format threshold violation output with helpful diff display | 2.6.2 | src/quivra/cli/errors.py | Low | Should | completed | A1 |
 | 2.7.1 | Create `ThresholdViolationRule` Pydantic model for threshold config | 2.6.1 | src/quivra/config.py | Low | Should | completed | A1 |
-| 2.7.2 | Update config loading to substitute env vars before Pydantic validation | 2.1.2 | src/quivra/config/loader.py, ROADMAP Phase 2.1 | Medium | Should | not-started | |
-| 2.7.3 | Create `ConfigLoader` class to orchestrate loading, validation, substitution | 2.7.2 | src/quivra/config/loader.py | Medium | Should | not-started | |
-| 2.7.4 | Implement config merging for multiple `-c` config files | 2.7.3 | src/quivra/cli.py, ROADMAP | Medium | Should | not-started | |
-| 2.7.5 | Test config merging with overlapping analysis tasks | 2.7.4 | tests/unit/test_config_merge.py | Medium | Should | not-started | |
+| 2.7.2 | Update config loading to substitute env vars before Pydantic validation | 2.1.2 | src/quivra/config/loader.py, ROADMAP Phase 2.1 | Medium | Should | completed | A1 |
+| 2.7.3 | Create `ConfigLoader` class to orchestrate loading, validation, substitution | 2.7.2 | src/quivra/config/loader.py | Medium | Should | completed | A1 |
+| 2.7.4 | Implement config merging for multiple `-c` config files | 2.7.3 | src/quivra/cli.py, ROADMAP | Medium | Should | completed | A1 |
+| 2.7.5 | Test config merging with overlapping analysis tasks | 2.7.4 | tests/unit/test_config_merge.py | Medium | Should | completed | A1 |
 | 2.8.1 | Create output serialization module for `MetricResult` → DataFrame | 3.5 (MetricResult) | src/quivra/cli/output.py | Medium | Should | completed | A1 |
 | 2.8.2 | Implement JSON serialization of metrics with details and metadata | 2.8.1 | src/quivra/cli/output.py | Low | Should | completed | A1 |
 | 2.8.3 | Implement CSV output with metric columns (metric, column, value, details) | 2.8.1 | src/quivra/cli/output.py | Low | Should | completed | A1 |
@@ -345,8 +348,8 @@
 | 3.1.5 | Format metric list as rich-styled table output | 3.1.2 | src/quivra/cli/output.py | Low | Should | completed | A1 |
 | 3.2.5 | Update registry to store MetricMetadata objects | 3.2.1 | src/quivra/registry.py | Medium | Should | completed | A1 |
 | 3.2.6 | Create `MetricMetadata` dataclass with all fields | 3.2.1 | src/quivra/registry.py, ROADMAP Phase 3.2 | Low | Should | completed | A1 |
-| 3.2.7 | Implement metric instantiation with parameter injection | 3.2.3 | src/quivra/evaluator.py | Medium | Should | not-started | |
-| 3.3.13 | Write integration tests for new metrics with real data | 3.3.12 | tests/integration/test_new_metrics.py | Medium | Should | not-started | |
+| 3.2.7 | Implement metric instantiation with parameter injection | 3.2.3 | src/quivra/evaluator.py | Medium | Should | completed | A1 |
+| 3.3.13 | Write integration tests for new metrics with real data | 3.3.12 | tests/integration/test_new_metrics.py | Medium | Should | completed | A1 |
 | 3.3.14 | Test `ColumnMin` and `ColumnMax` with edge cases (nulls, empty) | 3.3.2, 3.3.3 | tests/metrics/test_basic_stats.py | Low | Should | completed | A1 |
 | 3.3.15 | Test `ColumnPercentile` parameter handling (p=0-100) | 3.3.5 | tests/unit/metrics/test_metrics_basic_stats.py | Low | Should | completed | A1 |
 | 3.3.16 | Test `RegexMatch` with various patterns (email, URL, etc.) | 3.3.6 | tests/unit/metrics/test_metrics_validity.py | Medium | Should | completed | A1 |
@@ -359,8 +362,8 @@
 | 3.4.5 | Update evaluator to handle both `MetricResult` and legacy returns | 3.4.1 | src/quivra/evaluator.py | Medium | Should | completed | A1 |
 | 3.4.6 | Test legacy metrics still work (backward compat) | 3.4.5 | tests/integration/test_backward_compat.py | Low | Should | completed | A1 |
 | 3.5.1 | Create metric category documentation in code (completeness, validity, etc.) | 3.2.6 | src/quivra/registry.py | Low | Should | completed | A1 |
-| 3.5.2 | Implement metric capability matching for view strategies | 3.2.2 | src/quivra/capabilities.py, src/quivra/evaluator.py | Medium | Should | not-started | |
-| 3.5.3 | Test capability validation (incompatible metric/view combo fails gracefully) | 3.5.2 | tests/unit/test_capability_matching.py | Medium | Should | not-started | |
+| 3.5.2 | Implement metric capability matching for view strategies | 3.2.2 | src/quivra/capabilities.py, src/quivra/evaluator.py | Medium | Should | completed | A1 |
+| 3.5.3 | Test capability validation (incompatible metric/view combo fails gracefully) | 3.5.2 | tests/unit/test_capability_matching.py | Medium | Should | completed | A1 |
 
 ### Phase 4 Extended Tasks (View Strategies) - Continued
 
@@ -383,14 +386,14 @@
 | 5.1.9 | Create `docs/CONFIG_REFERENCE.md` with all YAML schema | 0.3.2, 2.6.1, 4.2.1 | docs/CONFIG_REFERENCE.md | Medium | Should | completed | A1 |
 | 5.1.10 | Create `docs/PERFORMANCE.md` with optimization guide | 7.3.1 | docs/PERFORMANCE.md | Low | Could | completed | A1 |
 | 5.1.11 | Create `CONTRIBUTING.md` with dev setup, PR guidelines | 0.3.2 | CONTRIBUTING.md, ROADMAP Phase 5.1 | Low | Should | completed | A1 |
-| 5.1.12 | Add project badges to README (PyPI version, coverage, license) | 8.3.5, 0.4.4 | README.md, ROADMAP Phase 5.1 | Low | Should | not-started | |
+| 5.1.12 | Add project badges to README (PyPI version, coverage, license) | 8.3.5, 0.4.4 | README.md, ROADMAP Phase 5.1 | Low | Should | completed | A1 |
 | 5.2.8 | Create example config file `examples/ex_basic.yaml` | 5.2.1 | examples/ex_basic.yaml | Low | Should | completed | A1 |
 | 5.2.9 | Verify all 6 example configs are executable and correct | 5.2.1-5.2.7 | examples/*.yaml | Medium | Should | completed | A1 |
 | 5.3.4 | Organize CLI help text by command (run, validate, list-metrics, build) | 5.3.1 | src/quivra/cli.py | Low | Should | completed | A1 |
-| 5.4.9 | Implement questionary-based data source wizard | 5.4.2 | src/quivra/builder/interactive.py | High | Should | not-started | |
-| 5.4.10 | Implement metric selection wizard in builder | 5.4.3 | src/quivra/builder/interactive.py | High | Should | not-started | |
-| 5.4.11 | Implement threshold configuration in builder | 5.4.3 | src/quivra/builder/interactive.py | Medium | Should | not-started | |
-| 5.4.12 | Test builder generates valid YAML (parse and validate) | 5.4.8 | tests/unit/test_builder.py | Medium | Should | not-started | |
+| 5.4.9 | Implement questionary-based data source wizard | 5.4.2 | src/quivra/builder/interactive.py | High | Should | completed | A1 |
+| 5.4.10 | Implement metric selection wizard in builder | 5.4.3 | src/quivra/builder/interactive.py | High | Should | completed | A1 |
+| 5.4.11 | Implement threshold configuration in builder | 5.4.3 | src/quivra/builder/interactive.py | Medium | Should | completed | A1 |
+| 5.4.12 | Test builder generates valid YAML (parse and validate) | 5.4.8 | tests/unit/test_builder.py | Medium | Should | completed | A1 |
 
 ### Phase 6 Extended Tasks (Testing Details)
 
@@ -400,9 +403,9 @@
 | 6.2.10 | Add missing tests for `capabilities.py` | 6.2.1 | tests/unit/test_capabilities.py | Low | Should | completed | A1 |
 | 6.2.11 | Add missing tests for `dag.py` join validation | 6.2.1 | tests/unit/test_dag.py | Medium | Should | completed | A1 |
 | 6.2.12 | Add missing tests for `metric_loader.py` discovery | 6.2.1 | tests/unit/test_metric_loader.py | Medium | Should | completed | A1 |
-| 6.3.6 | E2E test: S3 source loads correctly (with mocked s3fs) | 6.3.1, 1.2.6 | tests/e2e/test_remote_sources.py | Medium | Should | not-started | |
+| 6.3.6 | E2E test: S3 source loads correctly (with mocked s3fs) | 6.3.1, 1.2.6 | tests/e2e/test_remote_sources.py | Medium | Should | completed | A1 |
 | 6.3.7 | E2E test: Parquet → JSON output pipeline | 6.3.1, 1.1.3, 2.4.7 | tests/e2e/test_cli_basic_flow.py | Medium | Should | completed | A1 |
-| 6.3.8 | E2E test: Custom metric registration and execution | 6.3.1, 3.2.6 | tests/e2e/test_custom_metrics.py | Medium | Should | not-started | |
+| 6.3.8 | E2E test: Custom metric registration and execution | 6.3.1, 3.2.6 | tests/e2e/test_custom_metrics.py | Medium | Should | completed | A1 |
 | 6.4.5 | Property test: Edge cases (1-row data, all nulls, all same value) | 6.4.1 | tests/unit/test_metrics_properties.py | Medium | Could | not-started | |
 | 6.4.6 | Property test: Parameterized metrics handle invalid params gracefully | 6.4.1, 3.2.7 | tests/unit/test_metrics_properties.py | Medium | Could | not-started | |
 
@@ -414,7 +417,7 @@
 | 7.2.5 | Test cache eviction prevents unbounded memory growth | 7.2.1 | tests/unit/test_cache_eviction.py | Medium | Should | completed | A1 |
 | 7.2.6 | Test `--no-cache` flag disables caching | 7.2.4 | tests/unit/test_cli_caching.py | Low | Should | completed | A1 |
 | 7.3.3 | Document lazy evaluation pitfalls and best practices | 7.3.1 | docs/PERFORMANCE.md | Low | Could | completed | A1 |
-| 7.4.3 | Test `--stream` flag produces correct large output | 7.4.2 | tests/unit/test_streaming_output.py | Medium | Could | not-started | |
+| 7.4.3 | Test `--stream` flag produces correct large output | 7.4.2 | tests/unit/test_streaming_output.py | Medium | Could | completed | A1 |
 
 ### Phase 8 Extended Tasks (Release Verification)
 
@@ -427,9 +430,9 @@
 | 8.3.8 | Verify LICENSE and NOTICE files are included in wheel | 8.3.1 | dist/quivra-*.whl | Low | Should | completed | A1 |
 | 8.4.6 | Monitor first 5 GitHub Issues post-release and respond | 8.4.1 | GitHub Issues | Low | Should | not-started | |
 | 8.4.7 | Record terminal demo GIF for announcements | 8.4.1 | README.md, ROADMAP Phase 8.4 | Low | Should | not-started | |
-| 8.5.1 | Implement `quivra migrate-config` CLI command for v0.1→v1.0 migration | 4.1.3, 2.2.1 | src/quivra/cli.py, Appendix C | Medium | Should | not-started | |
-| 8.5.2 | Test migrate-config converts deprecated view names to aliases | 8.5.1 | tests/unit/test_migrate_config.py | Low | Should | not-started | |
-| 8.5.3 | Document migrate-config usage in README migration section | 8.5.1 | README.md | Low | Should | not-started | |
+| 8.5.1 | Implement `quivra migrate-config` CLI command for v0.1→v1.0 migration | 4.1.3, 2.2.1 | src/quivra/cli.py, Appendix C | Medium | Should | completed | A1 |
+| 8.5.2 | Test migrate-config converts deprecated view names to aliases | 8.5.1 | tests/unit/test_migrate_config.py | Low | Should | completed | A1 |
+| 8.5.3 | Document migrate-config usage in README migration section | 8.5.1 | README.md | Low | Should | completed | A1 |
 
 ## Cross-Cutting Tasks (Not Phase-Specific)
 
@@ -443,7 +446,7 @@
 | X.3.1 | Keep ROADMAP.md in sync with task tracker | None | docs/ROADMAP_v1.md, TASK_TRACKER.md | Low | Should | completed | A1 |
 | X.4.1 | Create src/quivra/config/ submodule and split config.py | 2.1.1, 2.1.2 | src/quivra/config/models.py, loader.py, validation.py | High | Should | not-started | |
 | X.4.2 | Split cli.py into src/quivra/cli/ submodule (commands, output, errors) | 0.3.2, 2.2.1, 2.4.1, 2.3.2 | src/quivra/cli/commands.py, output.py, errors.py | High | Should | not-started | |
-| X.4.3 | Reorganize src/quivra/ingest.py into ingest/ submodule | 1.1.1, 1.2.3, 1.3.5 | src/quivra/ingest/csv.py, json.py, parquet.py, remote.py | High | Should | not-started | |
+| X.4.3 | Reorganize src/quivra/ingest.py into ingest/ submodule | 1.1.1, 1.2.3, 1.3.5 | src/quivra/ingest/csv.py, json.py, parquet.py, remote.py | High | Should | completed | A1 |
 | X.5.1 | Create comprehensive type hints for all public APIs | None | src/quivra/ | Medium | Should | not-started | |
 | X.5.2 | Run mypy in strict mode on entire codebase | X.5.1 | src/ | Medium | Should | not-started | |
 | X.6.1 | Document architectural decisions in ADR format | None | docs/ADR/ | Medium | Could | not-started | |

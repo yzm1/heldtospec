@@ -1,0 +1,195 @@
+import json
+import pathlib
+from difflib import get_close_matches
+from typing import Any, cast
+
+import polars as pl
+
+from ..errors import DataIngestError
+from ..log import logger
+
+
+def _suggest_similar_files(
+    missing_path: pathlib.Path, search_depth: int = 2
+) -> list[str]:
+    """Find similar files in parent directories to suggest alternatives.
+
+    Args:
+        missing_path: The path that was not found
+        search_depth: How many parent directories to search (default: 2)
+
+    Returns:
+        List of similar file paths (up to 3 matches)
+    """
+    if not missing_path.parent.exists():
+        return []
+
+    # Get all files in the parent directory and subdirectories
+    similar_files = []
+    try:
+        parent = missing_path.parent
+        # Search current directory and up to search_depth parent directories
+        for depth in range(search_depth + 1):
+            search_dir = parent
+            for _ in range(depth):
+                if search_dir.parent == search_dir:  # Reached root
+                    break
+                search_dir = search_dir.parent
+
+            if not search_dir.exists():
+                continue
+
+            # Get all files with similar extensions
+            target_ext = missing_path.suffix.lower()
+            candidates = []
+            for item in search_dir.rglob(f"*{target_ext}" if target_ext else "*"):
+                if item.is_file():
+                    candidates.append(str(item))
+
+            # Find close matches to the full path
+            matches = get_close_matches(str(missing_path), candidates, n=3, cutoff=0.6)
+            similar_files.extend(matches)
+
+            if similar_files:
+                break  # Stop searching if we found matches
+
+    except (PermissionError, OSError):
+        pass  # Silently fail if we can't search
+
+    return similar_files[:3]  # Return up to 3 suggestions
+
+
+def _validate_column_names(columns: list[str], file_alias: str) -> None:
+    """Validate column names for duplicates and problematic characters.
+
+    Args:
+        columns: List of column names to validate
+        file_alias: Alias of the file for error reporting
+
+    Raises:
+        DataIngestError: If duplicate columns or invalid characters found
+    """
+    if not columns:
+        return
+
+    # Check for duplicates
+    seen = set()
+    duplicates = []
+    for col in columns:
+        if col in seen:
+            duplicates.append(col)
+        seen.add(col)
+
+    if duplicates:
+        raise DataIngestError(
+            f"File '{file_alias}' has duplicate column names: {duplicates}. "
+            f"Column names must be unique."
+        )
+
+    # Check for problematic characters
+    problematic = []
+    for col in columns:
+        # Check for special characters that might cause issues
+        if any(char in col for char in ["\n", "\r", "\t", "\0"]) or col != col.strip():
+            problematic.append(col)
+
+    if problematic:
+        logger.warning(
+            f"File '{file_alias}' has columns with problematic characters "
+            f"or whitespace: {problematic}. This may cause issues."
+        )
+
+
+def _apply_data_path(df: pl.DataFrame, data_path: str) -> pl.DataFrame:
+    """Navigates nested data structure in an eager DataFrame based on a dot-path."""
+    if df.is_empty():
+        logger.warning(f"Cannot apply data_path '{data_path}' to empty DataFrame.")
+        return df
+
+    logger.debug(
+        f"Applying data_path: '{data_path}' to DataFrame with schema: {df.schema}"
+    )
+    current_expr: pl.Expr = pl.struct(pl.all())
+
+    path_parts = data_path.split(".")
+    try:
+        for part in path_parts:
+            current_expr = current_expr.struct.field(part)
+
+        final_col_name = path_parts[-1]
+        # Use select_seq for eager execution
+        df_nested = df.select(current_expr.alias(final_col_name))
+
+        if final_col_name not in df_nested.columns:
+            logger.warning(
+                f"Data path '{data_path}' resulted in missing column '{final_col_name}'. Returning original frame."
+            )
+            return df  # Return original if path is invalid
+
+        df_result = df_nested
+        final_col_type = df_result.schema[final_col_name]
+
+        # Handle List of Structs
+        if isinstance(final_col_type, pl.List) and isinstance(
+            final_col_type.inner, pl.Struct
+        ):
+            logger.debug(
+                f"Exploding list of structs in column '{final_col_name}' from data_path."
+            )
+            # Explode works on eager frames
+            df_exploded = df_result.explode(final_col_name)
+
+            # Check if the column still exists and is a struct after exploding
+            if final_col_name in df_exploded.columns and isinstance(
+                df_exploded.schema[final_col_name], pl.Struct
+            ):
+                struct_type = cast(pl.Struct, df_exploded.schema[final_col_name])
+                if struct_type.fields:  # Check if struct is not empty
+                    df_result = df_exploded.unnest(final_col_name)
+                else:  # Drop empty struct column
+                    df_result = df_exploded.drop(final_col_name)
+            else:
+                # If column is gone or not a struct after explode (e.g., all nulls exploded)
+                df_result = df_exploded
+
+        # Handle single Struct
+        elif isinstance(final_col_type, pl.Struct):
+            logger.debug(f"Column '{final_col_name}' is a struct. Unnesting.")
+            if final_col_type.fields:  # Check if struct is not empty
+                df_result = df_result.unnest(final_col_name)
+            else:  # Drop empty struct column
+                df_result = df_result.drop(final_col_name)
+
+        return df_result
+
+    except Exception as e:
+        logger.error(
+            f"Failed to apply data_path '{data_path}'. Error: {e}", exc_info=True
+        )
+        logger.warning(
+            f"Returning original frame for alias due to error in data_path '{data_path}'."
+        )
+        return df
+
+
+def _safe_json_loads(json_string: str | None) -> dict[str, Any] | None:
+    """Safely parse a JSON string, returning dict on success, None on error."""
+    if json_string is None:
+        return None
+    try:
+        loaded = json.loads(json_string)
+        return loaded if isinstance(loaded, dict) else None
+    except (json.JSONDecodeError, TypeError):
+        return None
+
+
+def _is_remote_path(path_str: str) -> bool:
+    """Checks if the path is a remote URL (s3://, http://, https://)."""
+    return path_str.startswith(("s3://", "http://", "https://", "gs://", "abfs://"))
+
+
+def _get_extension(path_str: str) -> str:
+    """Extracts the file extension from a path, handling URL query parameters."""
+    # Remove query parameters if present
+    clean_path = path_str.split("?")[0]
+    return pathlib.Path(clean_path).suffix.lower()

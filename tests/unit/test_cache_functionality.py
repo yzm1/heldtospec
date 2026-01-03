@@ -3,15 +3,15 @@
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import polars as pl
 import pytest
 
-from quivra.ingest import (
-    _read_json_base,
-    clear_file_cache,
-)
-from quivra.ingest.loaders import read_csv, read_parquet
+from quivra.ingest import clear_file_cache
+from quivra.ingest.json import _read_json_base
+from quivra.ingest.csv import read_csv
+from quivra.ingest.parquet import read_parquet
 
 
 class TestCacheEviction:
@@ -141,7 +141,7 @@ data_sources:
     files:
       - alias: test_data
         path: {csv_file}
-
+    
 analysis_tasks:
   - name: basic_test
     dataset: test_data

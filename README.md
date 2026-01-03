@@ -1,5 +1,9 @@
 # Quivra  
 
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+[![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
+[![Status](https://img.shields.io/badge/status-development-orange)](https://github.com/yourusername/quivra)
+
 *Aim fast. Measure true.*
 
 > **Quivra** bundles every file, join, and metric you need into one lightning-fast quality-scoring pipeline—powered by [Polars](https://www.pola.rs/) and declared in plain YAML. (Version 0.2.0+)
@@ -321,6 +325,29 @@ Quivra uses different strategies to prepare data for your metrics. You specify t
 | `slice_column_iterative`             | Selects a horizontal range of columns (`column_range`). Metrics are then applied *iteratively to each individual column* within that slice. (Caps: `ACCEPTS_COLUMN_RANGE_SLICING`, `ITERATES_OVER_COLUMNS`) | `column_range` (e.g., "start_col,end_col") |
 | `slice_aggregate`                    | Selects a horizontal range of columns (`column_range`). Metrics are applied *once to the entire multi-column slice*. (Caps: `ACCEPTS_COLUMN_RANGE_SLICING`, `PROVIDES_AGGREGATE_SLICE`) | `column_range` |
 | `predictor_target_correlation`       | Analyzes relationships between `predictor_cols` and `target_cols`, optionally grouped by `group_by_cols`. (Caps: `PROVIDES_PREDICTOR_TARGET_PAIR`, `ACCEPTS_DATASOURCE_GROUPING`) | `predictor_cols`, `target_cols`. Optional: `group_by_cols`. |
+
+---
+
+## Migration Guide
+
+### Upgrading from v0.1 to v0.2
+
+Version 0.2 introduces simplified view strategy names.
+- `slice_column_iterative` -> `columns`
+- `grouped_column_iterative` -> `grouped`
+- `slice_aggregate` -> `aggregate`
+
+You can automatically migrate your configuration files using the CLI:
+
+```bash
+quivra --migrate-config old_config.yaml
+```
+
+This will update the file in-place. To preview changes without saving, use `--validate` (dry-run):
+
+```bash
+quivra --migrate-config old_config.yaml --validate
+```
 
 ---
 

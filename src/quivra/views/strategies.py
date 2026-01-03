@@ -236,7 +236,7 @@ class ViewStrategy(ABC):
         filtered = self._apply_column_filters(filterable, cols, excl_cols)
 
         # Return protected + filtered
-        return list(protected) + filtered
+        return sorted(list(protected)) + filtered
 
     def _get_column_range_slice(
         self, df: pl.LazyFrame, column_range_str: str, task_name: str
