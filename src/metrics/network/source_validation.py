@@ -23,7 +23,7 @@ def _check_url_status(url: str, timeout: int = 5) -> int | None:
             allow_redirects=True,
             headers={"User-Agent": "QuivraLinkChecker/1.0"},
         )
-        return response.status_code
+        return int(response.status_code)
     except ImportError:
         return 503  # Requests isn't available; treat as service unavailable
     except requests.exceptions.Timeout:

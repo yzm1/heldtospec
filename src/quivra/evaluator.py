@@ -532,8 +532,7 @@ def yield_analysis_task_results(
 
         try:
             slice_results = evaluation_func(data_slice, task_config, meta_info)
-            for result in slice_results:
-                yield result
+            yield from slice_results
         except Exception as e:
             logger.error(
                 f"AnalysisTask '{task_config.name}', strategy '{task_config.data_view_strategy}': "

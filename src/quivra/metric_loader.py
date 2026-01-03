@@ -67,10 +67,10 @@ def _load_metrics_from_package_or_module(
                     f"Attempting import to register metrics from module: {module_info.name}"
                 )
                 if module_info.name in sys.modules:
-                    logger.info(f"DEBUG: Reloading module {module_info.name}")
+                    logger.debug(f"Reloading module {module_info.name}")
                     importlib.reload(sys.modules[module_info.name])
                 else:
-                    logger.info(f"DEBUG: Importing module {module_info.name}")
+                    logger.debug(f"Importing module {module_info.name}")
                     importlib.import_module(module_info.name)
                 logger.debug(f"Successfully imported submodule: {module_info.name}")
                 modules_loaded_count += 1
@@ -159,11 +159,11 @@ def discover_and_load_all_metrics(
         # Original logic to find built-ins relative to src/
         try:
             metrics_pkg = importlib.import_module(BUILTIN_METRICS_PACKAGE_NAME)
-            logger.info(f"DEBUG: Loaded 'metrics' pkg: {metrics_pkg}")
+            logger.debug(f"Loaded 'metrics' pkg: {metrics_pkg}")
             builtin_metrics_path_list = getattr(metrics_pkg, "__path__", None)
             if builtin_metrics_path_list:
-                logger.info(
-                    f"DEBUG: Found built-in metrics package path: {builtin_metrics_path_list}"
+                logger.debug(
+                    f"Found built-in metrics package path: {builtin_metrics_path_list}"
                 )
             else:
                 logger.warning(

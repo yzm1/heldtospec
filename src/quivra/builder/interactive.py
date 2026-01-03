@@ -1,5 +1,6 @@
 # --- src/quivra/builder/interactive.py ---
 
+import contextlib
 from pathlib import Path
 from typing import Any, List, Literal, Optional, Union
 
@@ -512,20 +513,14 @@ def _prompt_thresholds(metrics: list[str | dict]) -> dict[str, ThresholdRule]:
 
         rule_args = {}
         if min_val:
-            try:
+            with contextlib.suppress(ValueError):
                 rule_args["min"] = float(min_val)
-            except ValueError:
-                pass
         if max_val:
-            try:
+            with contextlib.suppress(ValueError):
                 rule_args["max"] = float(max_val)
-            except ValueError:
-                pass
         if eq_val:
-            try:
+            with contextlib.suppress(ValueError):
                 rule_args["eq"] = float(eq_val)
-            except ValueError:
-                pass
 
         if rule_args:
             thresholds[m_name] = ThresholdRule(**rule_args)

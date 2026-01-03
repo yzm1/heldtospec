@@ -28,7 +28,7 @@ from ..evaluator import check_thresholds, run_analysis_task, yield_analysis_task
 from ..log import logger, set_log_level
 from ..metric_loader import discover_and_load_all_metrics
 from ..validator import validate_config
-from ..view_strategies import get_view_strategy_instance
+from ..views.strategies import get_view_strategy_instance
 from .errors import format_config_error, format_data_error, print_error
 from .help_text import (
     DESCRIPTION,

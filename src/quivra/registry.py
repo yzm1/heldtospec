@@ -316,9 +316,23 @@ def register(
             )
 
         if metric_name in _REGISTRY:
-            logger.warning(
-                f"Re-registering metric '{metric_name}' (overwriting previous definition)."
-            )
+            existing_metadata = _REGISTRY[metric_name]
+            # Check if metadata matches (ignoring the callable itself which changes on reload)
+            # This prevents warning spam during tests/reloads while still catching actual conflicts
+            if (
+                existing_metadata.description == metric_description
+                and existing_metadata.category == category
+                and existing_metadata.capabilities == final_capabilities
+                and existing_metadata.returns == returns
+                and existing_metadata.parameters == final_parameters
+            ):
+                logger.debug(
+                    f"Re-registering identical metric '{metric_name}' (likely module reload)."
+                )
+            else:
+                logger.warning(
+                    f"Re-registering metric '{metric_name}' with DIFFERENT metadata (overwriting previous definition)."
+                )
 
         # Store MetricMetadata with the *wrapped* callable in the registry
         wrapped_callable = _catch_and_log_metric(

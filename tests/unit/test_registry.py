@@ -570,7 +570,7 @@ def test_register_same_metric_twice_warns(caplog):
     # Register another metric with same name
     with caplog.at_level(logging.WARNING, logger=target_logger.name):
 
-        @registry.register
+        @registry.register(description="Different description")
         def duplicate_name(_df):  # noqa: F811
             return 2
 

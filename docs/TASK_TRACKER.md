@@ -475,28 +475,28 @@
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 9.1.1 | Fix `registry.py:348` - type signature mismatch returning Any from Callable | None | src/quivra/registry.py | Low | Must | completed | A1 |
 | 9.1.2 | Fix `stability_checks.py:65,292` - use `from polars.exceptions import PolarsError` | None | src/metrics/stability_checks.py | Low | Must | completed | A1 |
-| 9.1.3 | Fix `stability_checks.py:154` - str-bytes-safe f-string issue | None | src/metrics/stability_checks.py | Low | Should | not-started | |
+| 9.1.3 | Fix `stability_checks.py:154` - str-bytes-safe f-string issue | None | src/metrics/stability_checks.py | Low | Should | completed | A1 |
 | 9.1.4 | Fix `stability_checks.py:375` - incompatible type assignment (str to float\|None) | None | src/metrics/stability_checks.py | Low | Must | completed | A1 |
-| 9.1.5 | Fix `source_validation.py:25` - returning Any from function declared int\|None | None | src/metrics/network/source_validation.py | Low | Should | not-started | |
+| 9.1.5 | Fix `source_validation.py:25` - returning Any from function declared int\|None | None | src/metrics/network/source_validation.py | Low | Should | completed | A1 |
 | 9.1.6 | Fix `source_validation.py:75` - use `from polars.exceptions import PolarsError` | None | src/metrics/network/source_validation.py | Low | Must | completed | A1 |
 
 ### Linting Issues (ruff)
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 9.2.1 | Fix `stability_checks.py:376` - remove trailing whitespace (W293) | None | src/metrics/stability_checks.py | Low | Should | not-started | |
-| 9.2.2 | Fix `builder/interactive.py:515,520,525` - use `contextlib.suppress(ValueError)` (SIM105) | None | src/quivra/builder/interactive.py | Low | Should | not-started | |
-| 9.2.3 | Fix `config/models.py:40` - use `X \| Y` instead of `Union[X, Y]` (UP007) | None | src/quivra/config/models.py | Low | Should | not-started | |
-| 9.2.4 | Fix `evaluator.py:535` - replace `yield` over `for` loop with `yield from` (UP028) | None | src/quivra/evaluator.py | Low | Should | not-started | |
-| 9.2.5 | Fix `validator.py:193` - use `raise ... from err` or `raise ... from None` (B904) | None | src/quivra/validator.py | Low | Should | not-started | |
+| 9.2.1 | Fix `stability_checks.py:376` - remove trailing whitespace (W293) | None | src/metrics/stability_checks.py | Low | Should | completed | A1 |
+| 9.2.2 | Fix `builder/interactive.py:515,520,525` - use `contextlib.suppress(ValueError)` (SIM105) | None | src/quivra/builder/interactive.py | Low | Should | completed | A1 |
+| 9.2.3 | Fix `config/models.py:40` - use `X \| Y` instead of `Union[X, Y]` (UP007) | None | src/quivra/config/models.py | Low | Should | completed | A1 |
+| 9.2.4 | Fix `evaluator.py:535` - replace `yield` over `for` loop with `yield from` (UP028) | None | src/quivra/evaluator.py | Low | Should | completed | A1 |
+| 9.2.5 | Fix `validator.py:193` - use `raise ... from err` or `raise ... from None` (B904) | None | src/quivra/validator.py | Low | Should | completed | A1 |
 
 ### Code Cleanup
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 9.3.1 | Change `logger.info("DEBUG: ...")` to `logger.debug(...)` in metric_loader.py | None | src/quivra/metric_loader.py:70,73,162,166 | Low | Should | not-started | |
-| 9.3.2 | Add public API exports to empty `src/quivra/__init__.py` | None | src/quivra/__init__.py | Low | Could | not-started | |
-| 9.3.3 | Investigate/fix metric double-registration warnings during test collection | None | src/quivra/registry.py, tests/ | Medium | Could | not-started | |
+| 9.3.1 | Change `logger.info("DEBUG: ...")` to `logger.debug(...)` in metric_loader.py | None | src/quivra/metric_loader.py:70,73,162,166 | Low | Should | completed | A1 |
+| 9.3.2 | Add public API exports to empty `src/quivra/__init__.py` | None | src/quivra/__init__.py | Low | Could | completed | A1 |
+| 9.3.3 | Investigate/fix metric double-registration warnings during test collection | None | src/quivra/registry.py, tests/ | Medium | Could | completed | A1 |
 
 ### Security & Documentation
 
@@ -518,9 +518,9 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 9.6.1 | Move `view_helpers.py` into `views/` submodule as `views/helpers.py` | None | src/quivra/view_helpers.py → src/quivra/views/helpers.py | Low | Should | not-started | |
-| 9.6.2 | Remove deprecated `view_strategies.py` shim after updating internal imports | 9.6.3 | src/quivra/view_strategies.py | Low | Should | not-started | |
-| 9.6.3 | Update `validator.py` to import from `views.strategies` instead of `view_strategies` | None | src/quivra/validator.py:12 | Low | Must | not-started | |
+| 9.6.1 | Move `view_helpers.py` into `views/` submodule as `views/helpers.py` | None | src/quivra/view_helpers.py → src/quivra/views/helpers.py | Low | Should | completed | A1 |
+| 9.6.2 | Remove deprecated `view_strategies.py` shim after updating internal imports | 9.6.3 | src/quivra/view_strategies.py | Low | Should | completed | A1 |
+| 9.6.3 | Update `validator.py` to import from `views.strategies` instead of `view_strategies` | None | src/quivra/validator.py:12 | Low | Must | completed | A1 |
 | 9.6.4 | Remove `views/legacy.py` after deprecation period (v1.0 or later) | None | src/quivra/views/legacy.py | Low | Could | not-started | |
 
 ### Documentation Cleanup
@@ -535,9 +535,9 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 9.8.1 | Verify `dist/` directory is in .gitignore and not committed | None | dist/, .gitignore | Low | Should | not-started | |
-| 9.8.2 | Verify `htmlcov/` directory is in .gitignore and not committed | None | htmlcov/, .gitignore | Low | Should | not-started | |
-| 9.8.3 | Verify `src/quivra.egg-info/` is in .gitignore and not committed | None | src/quivra.egg-info/, .gitignore | Low | Should | not-started | |
+| 9.8.1 | Verify `dist/` directory is in .gitignore and not committed | None | dist/, .gitignore | Low | Should | completed | A1 |
+| 9.8.2 | Verify `htmlcov/` directory is in .gitignore and not committed | None | htmlcov/, .gitignore | Low | Should | completed | A1 |
+| 9.8.3 | Verify `src/quivra.egg-info/` is in .gitignore and not committed | None | src/quivra.egg-info/, .gitignore | Low | Should | completed | A1 |
 
 ---
 

@@ -9,7 +9,7 @@ from .config.utils import get_all_metrics_from_task, parse_metric_spec
 from .dag import build_dataset
 from .errors import ConfigError, DataIngestError, DataJoinError
 from .registry import get_all_metrics, get_metric_metadata, metric
-from .view_strategies import get_view_strategy_instance
+from .views.strategies import get_view_strategy_instance
 
 logger = logging.getLogger(__name__)
 
@@ -188,9 +188,9 @@ def validate_metric_parameters(metric_name: str, parameters: dict[str, Any]) -> 
     # Get metric metadata
     try:
         metadata = get_metric_metadata(metric_name)
-    except ConfigError:
+    except ConfigError as err:
         # Metric doesn't exist - this is checked elsewhere
-        raise ConfigError(f"Unknown metric: '{metric_name}'")
+        raise ConfigError(f"Unknown metric: '{metric_name}'") from err
 
     # If metric has no param_schema, it shouldn't receive parameters
     if metadata.param_schema is None:

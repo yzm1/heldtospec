@@ -6,7 +6,7 @@ from polars.testing import assert_frame_equal
 from quivra.capabilities import ViewCapability
 from quivra.config import AnalysisTask
 from quivra.errors import ConfigError
-from quivra.view_strategies import (
+from quivra.views.strategies import (
     ALL_VIEW_STRATEGIES,
     ColumnGlobalOptions,
     ColumnGlobalStrategy,

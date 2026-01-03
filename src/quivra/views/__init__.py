@@ -2,7 +2,7 @@
 """Views package for Quivra - strategy-based data slicing and iteration."""
 
 # Import helper functions from view_helpers module
-from ..view_helpers import (
+from .helpers import (
     _range,
     horizontal,
     horizontal_slice_aggregate,

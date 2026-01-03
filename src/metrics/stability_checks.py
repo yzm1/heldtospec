@@ -148,7 +148,7 @@ class CrossRunOutputStability:
                             val_range = diff_val.total_seconds()
                         else:
                             logger.warning(
-                                f"Cannot calculate range for column '{col_name}' due to mixed or unsupported types: Max type {type(max_val)}, Min type {type(min_val)}"
+                                f"Cannot calculate range for column '{col_name}' due to mixed or unsupported types: Max type {type(max_val).__name__}, Min type {type(min_val).__name__}"
                             )
                             val_range = None
                     except TypeError as e:

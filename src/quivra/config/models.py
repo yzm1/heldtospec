@@ -37,7 +37,7 @@ class ParameterizedMetric(BaseModel):
 
 # Union type: either a simple string or a parameterized metric
 # Allows backward compatibility: "row_count" or {"name": "regex_match", "parameters": {...}}
-MetricSpec = Union[str, ParameterizedMetric]
+MetricSpec = str | ParameterizedMetric
 
 
 class BaseStrategyOptions(BaseModel):
