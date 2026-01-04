@@ -49,6 +49,7 @@ All metrics operate on Polars LazyFrames and handle missing values gracefully. M
 | `enum_check` | Validity | **Yes** | float\|None (%) |
 | `expr_check` | Validity | **Yes** | float\|None |
 | `judge_expert_score_consistency` | Consistency | No | dict |
+| `numeric_precision` | Validity | **Yes** | float (%) |
 | `pearson_r` | Correlation | No | dict |
 | `range_check` | Validity | **Yes** | float\|None (%) |
 | `regex_match` | Validity | **Yes** | float (%) |
@@ -380,6 +381,36 @@ tasks:
     thresholds:
       range_check:
         min: 99.0  # 99% must be in valid range
+```
+
+---
+
+### `numeric_precision` ⚙️
+
+Calculates percentage of values respecting a maximum number of decimal places.
+
+- **Returns:** `float` (0-100) or `None`
+- **Applies to:** Numeric columns
+- **Parameterized:** Yes
+
+**Parameters:**
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `decimals` | int | No | 2 | Maximum number of decimal places allowed |
+
+**Example:**
+```yaml
+tasks:
+  - name: validate_currency
+    view_strategy: slice_column_iterative
+    columns:
+      - price
+    metrics:
+      - numeric_precision:
+          decimals: 2
+    thresholds:
+      numeric_precision:
+        min: 100.0  # All must have at most 2 decimals
 ```
 
 ---
@@ -745,6 +776,8 @@ metrics:
 
 ## See Also
 
+- [README](../README.md) - Project overview
+- [CONFIG_REFERENCE.md](CONFIG_REFERENCE.md) - Configuration reference
 - [CUSTOM_METRICS.md](CUSTOM_METRICS.md) - Guide for implementing your own metrics
 - [ROADMAP_v1.md](ROADMAP_v1.md) - Future metrics planned for development
 - [examples/](../examples/) - Configuration examples using built-in metrics

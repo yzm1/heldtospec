@@ -72,3 +72,11 @@ data_sources:
 -   **Plugin not loading?** Ensure you have installed the plugin package in the active Python environment (`pip list`).
 -   **Extension conflict?** If multiple plugins register the same extension, the behavior is undefined (one will overwrite the other).
 -   **Errors?** Check the Quivra logs. Plugin loading errors are logged as warnings on startup.
+
+---
+
+## See Also
+
+- [README](../README.md) - Project overview
+- [CONFIG_REFERENCE.md](CONFIG_REFERENCE.md) - Configuration reference
+- [CUSTOM_METRICS.md](CUSTOM_METRICS.md) - Custom metrics guide

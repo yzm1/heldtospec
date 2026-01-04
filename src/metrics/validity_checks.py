@@ -1,7 +1,7 @@
 # metrics/validity_checks.py
 
 
-from typing import Literal
+from typing import Any, List, Literal, Optional, Union
 
 import polars as pl
 
@@ -23,7 +23,7 @@ class TRLValueRangeCheck:
         schema = df.collect_schema()
         col_names = schema.names()
         if not col_names:
-            return MetricResult(value=100.0, details={"passed": 0, "total": 0})
+            return MetricResult(value=100.0)
         col_name = col_names[0]
         try:
             if col_name not in schema or not schema[col_name].is_numeric():
@@ -50,7 +50,7 @@ class TRLValueRangeCheck:
             in_range_count = stats.item(0, "in_range_count")
 
             if non_null_count == 0:
-                return MetricResult(value=100.0, details={"passed": 0, "total": 0})
+                return MetricResult(value=100.0)
 
             return MetricResult(value=(in_range_count / non_null_count) * 100.0)
         except Exception as e:
@@ -77,7 +77,7 @@ class AdoptionCategoryCheck:
         schema = column_lf.collect_schema()
         col_names = schema.names()
         if not col_names:
-            return MetricResult(value=100.0, details={"passed": 0, "total": 0})
+            return MetricResult(value=100.0)
 
         col_name = col_names[0]
         try:
@@ -93,7 +93,7 @@ class AdoptionCategoryCheck:
             non_null_count = len(non_null_series)
 
             if non_null_count == 0:
-                return MetricResult(value=100.0, details={"passed": 0, "total": 0})
+                return MetricResult(value=100.0)
 
             # FIXED: Access class variable using self.valid_categories
             valid_count = non_null_series.is_in(list(self.valid_categories)).sum()
@@ -215,7 +215,7 @@ def range_check(df_slice: pl.LazyFrame, min: float, max: float) -> MetricResult:
     in_range_count = stats.item(0, "in_range_count")
 
     if non_null_count == 0:
-        return MetricResult(value=100.0, details={"passed": 0, "total": 0})
+        return MetricResult(value=100.0)
 
     return MetricResult(value=(in_range_count / non_null_count) * 100.0)
 
@@ -244,7 +244,7 @@ def enum_check(df_slice: pl.LazyFrame, allowed: list) -> MetricResult:
 
     non_null_values = [v for v in values if v is not None]
     if not non_null_values:
-        return MetricResult(value=100.0, details={"passed": 0, "total": 0})
+        return MetricResult(value=100.0)
 
     allowed_set = {str(v) for v in allowed}
     matches = sum(1 for v in non_null_values if str(v) in allowed_set)
@@ -295,7 +295,7 @@ def unique_key_check(df: pl.LazyFrame, columns: list) -> MetricResult:
 
     rows_with_keys = len(non_null_key_data)
     if rows_with_keys == 0:
-        return MetricResult(value=100.0, details={"passed": 0, "total": 0})
+        return MetricResult(value=100.0)
 
     unique_keys = non_null_key_data.unique(subset=columns).height
 
@@ -353,72 +353,265 @@ def type_mismatch_check(df_slice: pl.LazyFrame) -> MetricResult:
     else:
         return MetricResult(value=None)
 
+
+@register
+class ValueRange:
+    """Checks if values in a column are within a specified range [min_value, max_value].
+
+    Returns the count of values that fall OUTSIDE the specified range.
+    Supports numeric and temporal columns.
+    """
+
+    name = "value_range"
+
+    def __call__(
+        self,
+        df: pl.LazyFrame,
+        min_value: int | float | str | None = None,
+        max_value: int | float | str | None = None,
+    ) -> MetricResult:
+        schema = df.collect_schema()
+        col_names = schema.names()
+        if not col_names:
+            return MetricResult(value=None, error="No columns in DataFrame")
+
+        col_name = col_names[0]
+
+        try:
+            # Build the filter condition for INVALID values
+            condition = None
+
+            if min_value is not None:
+                # If value < min_value, it's invalid
+                min_cond = pl.col(col_name) < min_value
+                condition = min_cond
+
+            if max_value is not None:
+                # If value > max_value, it's invalid
+                max_cond = pl.col(col_name) > max_value
+                if condition is not None:
+                    condition = condition | max_cond
+                else:
+                    condition = max_cond
+
+            if condition is None:
+                # No range specified, so 0 invalid values
+                return MetricResult(value=0)
+
+            # Count rows where condition is true
+            invalid_count = df.filter(condition).collect().height
+            return MetricResult(value=invalid_count)
+
+        except Exception as e:
+            logger.error(f"Error calculating {self.name} for {col_name}: {e}")
+            return MetricResult(value=None, error=str(e))
+
+
+@register
+class AllowedValues:
+    """Checks if values in a column are present in a whitelist of allowed values.
+
+    Returns the count of values that are NOT in the allowed list.
+    """
+
+    name = "allowed_values"
+
+    def __call__(self, df: pl.LazyFrame, values: list[Any]) -> MetricResult:
+        schema = df.collect_schema()
+        col_names = schema.names()
+        if not col_names:
+            return MetricResult(value=None, error="No columns in DataFrame")
+
+        col_name = col_names[0]
+
+        try:
+            # Filter for values NOT in the allowed list
+            # is_in returns boolean, ~ negates it
+            invalid_count = df.filter(~pl.col(col_name).is_in(values)).collect().height
+            return MetricResult(value=invalid_count)
+
+        except Exception as e:
+            logger.error(f"Error calculating {self.name} for {col_name}: {e}")
+            return MetricResult(value=None, error=str(e))
+
+
+@register
+class ForbiddenValues:
+    """Checks if values in a column are present in a blacklist of forbidden values.
+
+    Returns the count of values that ARE in the forbidden list.
+    """
+
+    name = "forbidden_values"
+
+    def __call__(self, df: pl.LazyFrame, values: list[Any]) -> MetricResult:
+        schema = df.collect_schema()
+        col_names = schema.names()
+        if not col_names:
+            return MetricResult(value=None, error="No columns in DataFrame")
+
+        col_name = col_names[0]
+
+        try:
+            # Filter for values IN the forbidden list
+            invalid_count = df.filter(pl.col(col_name).is_in(values)).collect().height
+            return MetricResult(value=invalid_count)
+
+        except Exception as e:
+            logger.error(f"Error calculating {self.name} for {col_name}: {e}")
+            return MetricResult(value=None, error=str(e))
+
+
+@register
+class StringLengthRange:
+    """Checks if the length of string values is within [min_length, max_length].
+
+    Returns the count of strings with length OUTSIDE the specified range.
+    Only applies to string columns.
+    """
+
+    name = "string_length_range"
+
+    def __call__(
+        self,
+        df: pl.LazyFrame,
+        min_length: int | None = None,
+        max_length: int | None = None,
+    ) -> MetricResult:
+        schema = df.collect_schema()
+        col_names = schema.names()
+        if not col_names:
+            return MetricResult(value=None, error="No columns in DataFrame")
+
+        col_name = col_names[0]
+
+        # Check if column is string type
+        dtype = schema[col_name]
+        if dtype != pl.String and dtype != pl.Utf8:
+            return MetricResult(
+                value=None,
+                error=f"Column {col_name} is not a string column (type: {dtype})",
+            )
+
+        try:
+            condition = None
+            str_len = pl.col(col_name).str.len_chars()
+
+            if min_length is not None:
+                min_cond = str_len < min_length
+                condition = min_cond
+
+            if max_length is not None:
+                max_cond = str_len > max_length
+                if condition is not None:
+                    condition = condition | max_cond
+                else:
+                    condition = max_cond
+
+            if condition is None:
+                return MetricResult(value=0)
+
+            invalid_count = df.filter(condition).collect().height
+            return MetricResult(value=invalid_count)
+
+        except Exception as e:
+            logger.error(f"Error calculating {self.name} for {col_name}: {e}")
+            return MetricResult(value=None, error=str(e))
+
+
+@register
+class LeadingTrailingWhitespace:
+    """Checks for leading or trailing whitespace in string values.
+
+    Returns the count of strings that have leading or trailing whitespace.
+    """
+
+    name = "leading_trailing_whitespace"
+
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
+        schema = df.collect_schema()
+        col_names = schema.names()
+        if not col_names:
+            return MetricResult(value=None, error="No columns in DataFrame")
+
+        col_name = col_names[0]
+
+        # Check if column is string type
+        dtype = schema[col_name]
+        if dtype != pl.String and dtype != pl.Utf8:
+            return MetricResult(
+                value=None,
+                error=f"Column {col_name} is not a string column (type: {dtype})",
+            )
+
+        try:
+            # Regex for leading whitespace: ^\s
+            # Regex for trailing whitespace: \s$
+            # We want to count if EITHER matches
+            pattern = r"^\s|\s$"
+            invalid_count = (
+                df.filter(pl.col(col_name).str.contains(pattern)).collect().height
+            )
+
+            return MetricResult(value=invalid_count)
+
+        except Exception as e:
+            logger.error(f"Error calculating {self.name} for {col_name}: {e}")
+            return MetricResult(value=None, error=str(e))
+
+
 @register(
-    description="Evaluate a Polars expression (SQL syntax)",
+    description="Check percentage of values respecting decimal precision limit",
     parameters={
-        "expression": {
-            "type": str,
-            "required": True,
-            "description": "Polars/SQL expression string",
-        },
-        "mode": {
-            "type": str,
+        "decimals": {
+            "type": int,
             "required": False,
-            "default": "auto",
-            "description": "Evaluation mode: 'boolean', 'scalar', or 'auto'",
-        },
+            "default": 2,
+            "description": "Maximum number of decimal places allowed",
+        }
     },
 )
-def expr_check(df: pl.LazyFrame, expression: str, mode: str = "auto") -> MetricResult:
-    """Evaluate a Polars SQL expression."""
-    try:
-        expr = pl.sql_expr(expression)
-    except Exception as e:
-        raise ValueError(f"Invalid Polars expression '{expression}': {e}") from e
+def numeric_precision(df: pl.LazyFrame, decimals: int = 2) -> MetricResult:
+    """Check percentage of values respecting decimal precision limit.
 
-    try:
-        if mode == "scalar":
-            result = df.select(expr).collect().item()
-            try:
-                val = float(result) if result is not None else None
-                return MetricResult(value=val)
-            except (ValueError, TypeError):
-                return MetricResult(value=None, error=f"Scalar result '{result}' is not numeric")
-        
-        elif mode == "boolean":
-            stats = df.select([
-                pl.len().alias("total"),
-                expr.sum().alias("matches")
-            ]).collect()
-            
-            total = stats.item(0, "total")
-            matches = stats.item(0, "matches")
-            
-            if total == 0:
-                return MetricResult(value=100.0, details={"passed": 0, "total": 0})
-            
-            matches = matches or 0
-            return MetricResult(value=(matches / total) * 100.0, details={"passed": matches, "total": total})
-            
-        else: # auto
-            res_df = df.select(expr).collect()
-            col_name = res_df.columns[0]
-            dtype = res_df.schema[col_name]
-            
-            if dtype == pl.Boolean:
-                total = res_df.height
-                matches = res_df[col_name].sum() or 0
-                if total == 0: return MetricResult(value=100.0, details={"passed": 0, "total": 0})
-                return MetricResult(value=(matches / total) * 100.0, details={"passed": matches, "total": total})
-            else:
-                if res_df.height == 1:
-                    val = res_df.item()
-                    try:
-                        return MetricResult(value=float(val) if val is not None else None)
-                    except (ValueError, TypeError):
-                         return MetricResult(value=None, error=f"Result '{val}' is not numeric")
-                else:
-                    return MetricResult(value=None, error="Expression returned multiple rows but not boolean")
+    Args:
+        df: LazyFrame containing a single column.
+        decimals: Maximum number of decimal places allowed.
 
-    except Exception as e:
-        return MetricResult(value=None, error=str(e))
+    Returns:
+        Percentage of values with at most `decimals` decimal places.
+    """
+    schema = df.collect_schema()
+    col_names = schema.names()
+    if not col_names:
+        return MetricResult(value=100.0)
+
+    col_name = col_names[0]
+    col_type = schema[col_name]
+
+    if not col_type.is_numeric():
+        logger.warning(
+            f"numeric_precision: applied to non-numeric column '{col_name}'. Returning None."
+        )
+        return MetricResult(value=None)
+
+    stats = df.select(
+        [
+            pl.col(col_name).is_not_null().sum().alias("total_count"),
+            pl.col(col_name)
+            .filter(
+                pl.col(col_name).is_not_null()
+                & (pl.col(col_name) == pl.col(col_name).round(decimals))
+            )
+            .count()
+            .alias("valid_count"),
+        ]
+    ).collect()
+
+    total_count = stats.item(0, "total_count")
+    valid_count = stats.item(0, "valid_count")
+
+    if total_count == 0:
+        return MetricResult(value=100.0)
+
+    return MetricResult(value=(valid_count / total_count) * 100.0)

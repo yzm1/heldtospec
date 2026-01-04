@@ -170,13 +170,11 @@ quivra -c config.yaml --validate
 
 ## Learn More
 
+- [Configuration Reference](CONFIG_REFERENCE.md) – all YAML options
+- [Built-in Metrics](METRICS.md) – metric catalog
+- [Custom Metrics](CUSTOM_METRICS.md) – write your own metrics
 - [Performance Tips](PERFORMANCE.md) – optimize for large datasets
 - [Debugging Guide](DEBUGGING.md) – troubleshoot common issues
-
-Planned docs (not yet written in this repo):
-- Configuration Reference (all YAML options)
-- Built-in Metrics (metric catalog)
-- Custom Metrics (write your own)
 
 ## Community & Support
 

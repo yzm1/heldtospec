@@ -282,9 +282,11 @@ validate:
 
 - [Getting Started](docs/GETTING_STARTED.md): Setup and first steps
 - [Configuration Reference](docs/CONFIG_REFERENCE.md): Complete YAML schema
+- [Built-in Metrics](docs/METRICS.md): Complete list of built-in metrics
 - [Custom Metrics](docs/CUSTOM_METRICS.md): Writing your own metrics
 - [Performance Guide](docs/PERFORMANCE.md): Optimization tips
 - [Plugin System](docs/plugins.md): Custom data loaders
+- [Debugging Guide](docs/DEBUGGING.md): Troubleshooting common issues
 
 ---
 

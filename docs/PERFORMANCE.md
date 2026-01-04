@@ -131,3 +131,11 @@ Performance is workload-dependent. If you observe a regression:
 - Re-run with the same dataset + config
 - Check for new `.collect()` calls inside per-column/per-group loops
 - Profile with `cProfile`/`py-spy` and confirm IO vs CPU bottlenecks
+
+---
+
+## See Also
+
+- [README](../README.md) - Project overview
+- [GETTING_STARTED.md](GETTING_STARTED.md) - Setup guide
+- [CONFIG_REFERENCE.md](CONFIG_REFERENCE.md) - Configuration reference

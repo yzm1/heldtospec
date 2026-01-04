@@ -1218,7 +1218,9 @@ requires_capabilities: set[ViewCapability] = {
 
 ## See Also
 
+- [README](../README.md) - Project overview
 - [METRICS.md](METRICS.md) - Built-in metrics reference
+- [CONFIG_REFERENCE.md](CONFIG_REFERENCE.md) - Configuration reference
 - [src/quivra/registry.py](../src/quivra/registry.py) - Registry implementation
 - [src/quivra/metric_loader.py](../src/quivra/metric_loader.py) - Metric discovery
 - [examples/](../examples/) - Example configurations
