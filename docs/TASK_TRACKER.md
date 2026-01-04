@@ -931,11 +931,11 @@
 | 16.3.7 | Implement `quivra watch learn` - build baseline from runs | 16.3.3, 16.3.4 | CLI | Medium | Should | completed | A1 |
 | 16.3.8 | Implement `quivra watch run` - detect anomalies | 16.3.7 | CLI | Medium | Should | completed | A1 |
 | 16.3.9 | Implement `quivra watch status` - show baseline stats | 16.3.3 | CLI | Low | Should | completed | A1 |
-| 16.3.10 | Add `anomaly:` block to check config | 16.3.4, 16.1.4 | Config integration | Medium | Should | not-started | |
+| 16.3.10 | Add `anomaly:` block to check config | 16.3.4, 16.1.4 | Config integration | Medium | Should | completed | A1 |
 | 16.3.11 | Implement sensitivity levels (low/medium/high) | 16.3.4 | Configurable thresholds | Low | Should | completed | A1 |
 | 16.3.12 | Implement trend detection (gradual drift) | 16.3.3 | Linear regression | High | Could | not-started | |
 | 16.3.13 | Implement baseline expiry and rolling windows | 16.3.3 | Recency weighting | Medium | Could | not-started | |
-| 16.3.14 | Document anomaly detection workflow | 16.3.7, 16.3.8 | docs/ANOMALY_DETECTION.md | Low | Should | not-started | |
+| 16.3.14 | Document anomaly detection workflow | 16.3.7, 16.3.8 | docs/ANOMALY_DETECTION.md | Low | Should | completed | A1 |
 
 ### 16.4 Lineage & Impact Analysis
 
