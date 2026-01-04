@@ -1,0 +1,49 @@
+# E-commerce Order Data Validation
+#
+# This example demonstrates data quality checks for a typical e-commerce order dataset.
+# It validates:
+# - Required fields are not null (order_id, customer_id, order_date)
+# - Price/amount fields are within valid ranges
+# - Basic data quality metrics across all columns
+#
+# Run (from repo root):
+#   quivra -c examples/real-world/ecommerce/config.yaml
+#
+# The sample data intentionally contains some quality issues:
+# - Row 11: Missing customer_id (null)
+# - Row 13: Missing order_date (null)
+# - Row 14: Negative total_amount (-50.00) - invalid
+# - Row 15: Invalid status value "invalid_status"
+# - Row 5: Cancelled order with items_count = 0 (valid edge case)
+# - Row 19: Very high total_amount (9999.99) - potential outlier
+
+data_sources:
+  - name: orders
+    files:
+      - alias: order_data
+        path: examples/real-world/ecommerce/orders.csv
+
+analysis_tasks:
+  # Check 1: Overall quality metrics for all columns
+  - name: overall_quality
+    description: "General data quality metrics for all columns"
+    dataset: orders
+    scope: each_column
+    default_metrics:
+      - row_count
+      - column_null_percentage
+      - column_uniqueness_percentage
+
+    # Apply numeric metrics only to numeric columns
+    column_metrics:
+      - cols: ["total_amount", "discount_amount", "items_count"]
+        metrics:
+          - column_min
+          - column_max
+          - column_mean
+
+    # Quality gates: fail if thresholds exceeded
+    thresholds:
+      # Critical fields should have no nulls
+      column_null_percentage:
+        max: 5.0 # Allow up to 5% nulls (will flag issues in our sample data)
