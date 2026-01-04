@@ -52,12 +52,11 @@ All metrics operate on Polars LazyFrames and handle missing values gracefully. M
 | `expr_check` | Validity | **Yes** | float\|None |
 | `freshness_check` | Table | **Yes** | float (0/100) |
 | `future_date_check` | Validity | No | float (%) |
-| `freshness_check` | Table | **Yes** | float (0/100) |
-| `future_date_check` | Validity | No | float (%) |
+| `gap_detection` | Temporal | **Yes** | int |
 | `judge_expert_score_consistency` | Consistency | No | dict |
 | `numeric_precision` | Validity | **Yes** | float (%) |
 | `pearson_r` | Correlation | No | dict |
-| `primary_key_valid` | Table | **Yes** | int |
+| `partition_balance` | Table | **Yes** | float (0-100) |
 | `primary_key_valid` | Table | **Yes** | int |
 | `range_check` | Validity | **Yes** | float\|None (%) |
 | `regex_match` | Validity | **Yes** | float (%) |
@@ -447,28 +446,6 @@ tasks:
 
 ---
 
-
-### `future_date_check`
-
-Calculates percentage of dates that are NOT in the future (i.e., <= current time).
-
-- **Returns:** `float` (0-100)
-- **Applies to:** Date/Datetime columns
-- **Parameterized:** No
-
-**Example:**
-```yaml
-tasks:
-  - name: validate_dates
-    view_strategy: slice_column_iterative
-    columns:
-      - created_at
-    metrics:
-      - future_date_check
-    thresholds:
-      future_date_check:
-        min: 100.0  # No future dates allowed
-```
 ### `enum_check` ⚙️
 
 Calculates percentage of values in an allowed set.
@@ -776,6 +753,169 @@ tasks:
 
 ---
 
+ 
+
+---
+
+## Table Checks
+
+Metrics that operate on the entire table structure or schema.
+
+### `column_order_check` ⚙️
+
+Checks if columns appear in the expected order.
+
+- **Returns:** `100.0` if correct, `0.0` otherwise
+- **Applies to:** Table scope
+- **Parameterized:** Yes
+
+**Parameters:**
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `expected_columns` | list | Yes | - | List of column names in expected order |
+| `strict` | bool | No | `true` | If true, columns must match exactly. If false, checks relative order of present columns. |
+
+**Example:**
+```yaml
+tasks:
+  - name: validate_schema_order
+    scope: table
+    metrics:
+      - column_order_check:
+          expected_columns: [id, name, created_at, updated_at]
+          strict: true
+```
+
+### `primary_key_valid` ⚙️
+
+Validates that a set of columns forms a valid primary key (unique and non-null).
+
+- **Returns:** `int` (number of invalid rows: duplicates + nulls)
+- **Applies to:** Table scope
+- **Parameterized:** Yes
+
+**Parameters:**
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `key_columns` | list | Yes | - | List of columns forming the primary key |
+
+**Example:**
+```yaml
+tasks:
+  - name: validate_pk
+    scope: table
+    metrics:
+      - primary_key_valid:
+          key_columns: [order_id, line_item_id]
+```
+
+### `freshness_check` ⚙️
+
+Checks if the most recent timestamp in a column is within a specified age.
+
+- **Returns:** `100.0` if fresh, `0.0` if stale
+- **Applies to:** Table scope
+- **Parameterized:** Yes
+
+**Parameters:**
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `timestamp_col` | str | Yes | - | Name of the timestamp column to check |
+| `max_age_seconds` | int | Yes | - | Maximum allowed age in seconds |
+
+**Example:**
+```yaml
+tasks:
+  - name: check_freshness
+    scope: table
+    metrics:
+      - freshness_check:
+          timestamp_col: updated_at
+          max_age_seconds: 3600  # 1 hour
+```
+
+### `partition_balance` ⚙️
+
+Checks if partitions are roughly equal sized.
+
+- **Returns:** `float` (0-100). 100.0 = perfectly balanced.
+- **Applies to:** Table scope
+- **Parameterized:** Yes
+
+**Parameters:**
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `partition_cols` | list | Yes | - | List of columns to partition by |
+
+**Example:**
+```yaml
+tasks:
+  - name: check_balance
+    scope: table
+    metrics:
+      - partition_balance:
+          partition_cols: [region]
+```
+
+---
+
+## Temporal Metrics
+
+Metrics for validating date and time values.
+
+### `business_hours_check` ⚙️
+
+Calculates percentage of timestamps falling within business hours.
+
+- **Returns:** `float` (0-100)
+- **Applies to:** Datetime/Time columns
+- **Parameterized:** Yes
+
+**Parameters:**
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `start_hour` | int | No | 9 | Start hour of business day (inclusive) |
+| `end_hour` | int | No | 17 | End hour of business day (exclusive) |
+| `weekdays_only` | bool | No | `true` | If true, exclude weekends (Sat, Sun) |
+
+**Example:**
+```yaml
+tasks:
+  - name: validate_timestamps
+    scope: each_column
+    columns: [created_at]
+    metrics:
+      - business_hours_check:
+          start_hour: 8
+          end_hour: 18
+          weekdays_only: true
+```
+
+### `gap_detection` ⚙️
+
+Finds missing time intervals in a time series.
+
+- **Returns:** `int` (count of gaps found)
+- **Applies to:** Datetime/Date columns
+- **Parameterized:** Yes
+
+**Parameters:**
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `frequency` | str | Yes | - | Expected frequency (e.g. '1h', '1d') |
+| `tolerance` | str | No | - | Optional tolerance (e.g. '5m') |
+
+**Example:**
+```yaml
+tasks:
+  - name: check_gaps
+    scope: each_column
+    columns: [ts]
+    metrics:
+      - gap_detection:
+          frequency: "1h"
+          tolerance: "5m"
+```
 ## Parameterized Metrics
 
 Quivra supports parameterized metrics that accept configuration to customize behavior. There are 5 parameterized metrics:

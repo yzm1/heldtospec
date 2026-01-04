@@ -306,3 +306,115 @@ def sequence_gaps(df: pl.LazyFrame, step: int = 1) -> MetricResult:
     except Exception as e:
         logger.error(f"Error calculating sequence_gaps for {col_name}: {e}")
         return MetricResult(value=None, error=str(e))
+
+@register(
+    description="Find missing time intervals in a time series",
+    parameters={
+        "frequency": {
+            "type": str,
+            "required": True,
+            "description": "Expected frequency (e.g. '1h', '1d', '15m')",
+        },
+        "tolerance": {
+            "type": str,
+            "required": False,
+            "default": None,
+            "description": "Optional tolerance for gap detection (e.g. '5m')",
+        },
+    },
+)
+def gap_detection(
+    df: pl.LazyFrame, frequency: str, tolerance: str = None
+) -> MetricResult:
+    """Find missing time intervals in a time series.
+
+    Sorts the data by timestamp and checks if the difference between consecutive
+    timestamps exceeds the expected frequency (plus tolerance).
+
+    Args:
+        df: LazyFrame containing a single temporal column.
+        frequency: Expected frequency string (e.g. '1h', '1d').
+        tolerance: Optional tolerance string (e.g. '5m').
+
+    Returns:
+        Count of gaps found.
+    """
+    schema = df.collect_schema()
+    col_names = schema.names()
+    if not col_names:
+        return MetricResult(value=0)
+
+    col_name = col_names[0]
+    col_type = schema[col_name]
+
+    if not (col_type == pl.Datetime or col_type == pl.Date):
+        return MetricResult(
+            value=None, error=f"Column {col_name} is not a Datetime or Date"
+        )
+
+    try:
+        # Parse frequency and tolerance to duration
+        # Polars duration strings are like '1h', '1d'.
+        # We can use pl.duration() but it takes kwargs.
+        # Or we can just use the string in expressions if supported.
+        # diff() returns duration.
+        # We want to check if diff > frequency + tolerance.
+
+        # We need to sort first
+        sorted_df = df.sort(col_name)
+
+        # Calculate diffs
+        # shift(1) to get previous value
+        # diff = col - col.shift(1)
+        
+        # We can use pl.col(col_name).diff() directly.
+        
+        # We need to compare duration with frequency.
+        # Polars doesn't easily parse '1h' to duration in python side without helper,
+        # but we can use it in expressions?
+        # Actually, we can use pl.duration(hours=1) etc, but parsing '1h' is manual.
+        # However, we can use `pl.col("diff") > pl.duration(...)` if we parse it.
+        
+        # Let's try to rely on Polars string duration parsing if possible, or implement simple parser.
+        # Simple parser for '1h', '1d', '15m', '30s'.
+        
+        def parse_duration_string(s):
+            if not s:
+                return pl.duration()
+            unit = s[-1]
+            value = int(s[:-1])
+            if unit == 'd': return pl.duration(days=value)
+            if unit == 'h': return pl.duration(hours=value)
+            if unit == 'm': return pl.duration(minutes=value)
+            if unit == 's': return pl.duration(seconds=value)
+            if unit == 'w': return pl.duration(weeks=value)
+            # ms, us, ns?
+            if s.endswith("ms"): return pl.duration(milliseconds=int(s[:-2]))
+            if s.endswith("us"): return pl.duration(microseconds=int(s[:-2]))
+            if s.endswith("ns"): return pl.duration(nanoseconds=int(s[:-2]))
+            raise ValueError(f"Unknown duration format: {s}")
+
+        freq_dur = parse_duration_string(frequency)
+        tol_dur = parse_duration_string(tolerance) if tolerance else pl.duration()
+        
+        threshold = freq_dur + tol_dur
+
+        # Calculate gaps
+        # We need to collect to check diffs effectively or use expressions.
+        # Using expressions:
+        # count where diff > threshold
+        
+        gap_count = (
+            sorted_df.select(
+                pl.col(col_name).diff().alias("diff")
+            )
+            .filter(pl.col("diff") > threshold)
+            .collect()
+            .height
+        )
+
+        return MetricResult(value=gap_count)
+
+    except Exception as e:
+        logger.error(f"Error calculating gap_detection: {e}")
+        return MetricResult(value=None, error=str(e))

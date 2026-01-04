@@ -217,3 +217,67 @@ def freshness_check(
     except Exception as e:
         logger.error(f"Error calculating freshness_check: {e}")
         return MetricResult(value=None, error=str(e))
+@register(
+    description="Check if partitions are roughly equal sized",
+    parameters={
+        "partition_cols": {
+            "type": list,
+            "required": True,
+            "description": "List of columns to partition by",
+        },
+    },
+)
+def partition_balance(df: pl.LazyFrame, partition_cols: list[str]) -> MetricResult:
+    """Check if partitions are roughly equal sized.
+
+    Calculates the size of each partition group.
+    Returns the ratio of min_size / max_size * 100.0.
+    100.0 means perfectly balanced (all groups same size).
+    0.0 means extremely imbalanced (one group has 0 rows? No, min size > 0 usually).
+    Small value means high imbalance.
+
+    Args:
+        df: LazyFrame to check.
+        partition_cols: List of columns to group by.
+
+    Returns:
+        MetricResult with value (0-100).
+    """
+    schema = df.collect_schema()
+    missing = [col for col in partition_cols if col not in schema.names()]
+    if missing:
+        return MetricResult(value=None, error=f"Missing partition columns: {missing}")
+
+    try:
+        # Group by partition columns and count
+        counts = df.group_by(partition_cols).len().collect()
+
+        if counts.height == 0:
+            # Empty dataframe
+            return MetricResult(value=100.0, details={"min": 0, "max": 0})
+
+        sizes = counts["len"]
+        min_size = sizes.min()
+        max_size = sizes.max()
+        mean_size = sizes.mean()
+        std_dev = sizes.std()
+
+        if max_size == 0:
+            # Should not happen if height > 0, unless all counts are 0?
+            return MetricResult(value=100.0)
+
+        balance_score = (min_size / max_size) * 100.0
+
+        details = {
+            "min_size": min_size,
+            "max_size": max_size,
+            "mean_size": mean_size,
+            "std_dev": std_dev,
+            "partition_count": counts.height,
+        }
+
+        return MetricResult(value=balance_score, details=details)
+
+    except Exception as e:
+        logger.error(f"Error calculating partition_balance: {e}")
+        return MetricResult(value=None, error=str(e))

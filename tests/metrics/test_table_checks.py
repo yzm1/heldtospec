@@ -166,3 +166,40 @@ def test_freshness_check_missing_col():
     result = freshness_check(df, timestamp_col="ts", max_age_seconds=3600)
     assert result.value is None
     assert "not found" in result.error
+from metrics.table_checks import partition_balance
+
+
+def test_partition_balance_perfect():
+    df = pl.LazyFrame(
+        {"group": ["A", "A", "B", "B", "C", "C"], "val": [1, 2, 3, 4, 5, 6]}
+    )
+    result = partition_balance(df, partition_cols=["group"])
+    # All groups have size 2. Min=2, Max=2. Ratio=1.0 -> 100.0
+    assert result.value == 100.0
+    assert result.details["min_size"] == 2
+    assert result.details["max_size"] == 2
+
+
+def test_partition_balance_imbalanced():
+    df = pl.LazyFrame({"group": ["A", "A", "A", "B"], "val": [1, 2, 3, 4]})
+    result = partition_balance(df, partition_cols=["group"])
+    # A: 3, B: 1. Min=1, Max=3. Ratio=1/3 -> 33.333...
+    assert abs(result.value - 33.333) < 0.01
+    assert result.details["min_size"] == 1
+    assert result.details["max_size"] == 3
+
+
+def test_partition_balance_missing_col():
+    df = pl.LazyFrame({"a": [1]})
+    result = partition_balance(df, partition_cols=["group"])
+    assert result.value is None
+    assert "Missing" in result.error
+
+
+def test_partition_balance_empty():
+    df = pl.LazyFrame(
+        {"group": [], "val": []}, schema={"group": pl.String, "val": pl.Int64}
+    )
+    result = partition_balance(df, partition_cols=["group"])
+    # Empty df -> 100.0
+    assert result.value == 100.0
