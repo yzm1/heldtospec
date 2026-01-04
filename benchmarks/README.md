@@ -57,6 +57,54 @@ Recommended tools for benchmarking:
 - **time**: Simple Unix timing for E2E benchmarks
 - **psutil**: System resource monitoring
 
+## 1BRC Data Generator
+
+The `generate_1b_data.py` script generates 1BRC-style (One Billion Row Challenge) weather station data for benchmarking:
+
+### Quick Start
+
+```bash
+# Generate 1 million rows (default comma-separated)
+python generate_1b_data.py --rows 1_000_000 --output data/1M.csv
+
+# Generate 10 million rows in Parquet format
+python generate_1b_data.py --rows 10_000_000 --output data/10M.parquet --format parquet
+
+# Generate all standard sizes (1K, 10K, 100K, 1M, 10M, 100M)
+python generate_1b_data.py --all --output-dir data/
+
+# Generate 1 billion rows (warning: ~12GB)
+python generate_1b_data.py --rows 1_000_000_000 --output data/1B.csv
+```
+
+### Data Format
+
+The generated data follows the 1BRC format:
+
+```csv
+station_name,temperature
+Hamburg,12.0
+Bulawayo,8.9
+Palembang,38.8
+```
+
+- **station_name**: String, one of 413 unique weather station names
+- **temperature**: Float, range -99.9 to 99.9 with one decimal place
+
+### Estimated File Sizes
+
+| Rows | CSV Size | Parquet Size |
+|------|----------|--------------|
+| 1K | ~14 KB | ~5 KB |
+| 10K | ~140 KB | ~30 KB |
+| 100K | ~1.4 MB | ~150 KB |
+| 1M | ~13.6 MB | ~3.3 MB |
+| 10M | ~136 MB | ~33 MB |
+| 100M | ~1.4 GB | ~330 MB |
+| 1B | ~13.6 GB | ~3.3 GB |
+
+See `RESEARCH_1BRC.md` for detailed research on the 1BRC challenge.
+
 ## Benchmark Guidelines
 
 1. **Isolation**: Run on idle system, close other applications
