@@ -22,6 +22,10 @@ class ColumnGlobalOptions(BaseStrategyOptions):
     pass
 
 
+class EachRowOptions(BaseStrategyOptions):
+    pass
+
+
 class GroupedColumnIterativeOptions(BaseStrategyOptions):
     group_by: str = Field(
         description="Column name to group by.",
@@ -290,6 +294,49 @@ class ColumnGlobalStrategy(ViewStrategy):
     provides_capabilities: set[ViewCapability] = {
         ViewCapability.PROVIDES_FULL_DATASOURCE,
         ViewCapability.ITERATES_OVER_COLUMNS,
+    }
+
+    def validate_options_against_schema(
+        self,
+        _parsed_options: BaseStrategyOptions,
+        _available_columns: list[str],
+        _task_name: str,
+    ) -> None:
+        pass
+
+    def generate_slices(
+        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseStrategyOptions
+    ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
+        # Apply column filters using helper
+        filtered_columns = self.resolve_columns(df, opts.columns, opts.exclude_columns)
+
+        if not filtered_columns:
+            logger.warning(
+                f"Task '{task.name}', Strategy '{self.strategy_name}': "
+                f"Column filters resulted in no columns. No metrics will be computed."
+            )
+            # Yield empty dataframe to maintain consistent behavior
+            yield (
+                df.select([]),
+                {"view_strategy": self.strategy_name, "task_name": task.name},
+            )
+            return
+
+        # Select only filtered columns
+        df_filtered = df.select(filtered_columns)
+
+        logger.info(
+            f"Task '{task.name}', Strategy '{self.strategy_name}': "
+            f"Yielding full DataFrame with {len(filtered_columns)} columns."
+        )
+        yield df_filtered, {"view_strategy": self.strategy_name, "task_name": task.name}
+
+
+class EachRowStrategy(ViewStrategy):
+    strategy_name = "each_row"
+    options_model = EachRowOptions
+    provides_capabilities: set[ViewCapability] = {
+        ViewCapability.PROVIDES_FULL_DATASOURCE,
     }
 
     def validate_options_against_schema(

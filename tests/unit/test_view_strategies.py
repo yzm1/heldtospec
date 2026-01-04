@@ -10,6 +10,8 @@ from quivra.views.strategies import (
     ALL_VIEW_STRATEGIES,
     ColumnGlobalOptions,
     ColumnGlobalStrategy,
+    EachRowOptions,
+    EachRowStrategy,
     GroupedColumnIterativeOptions,
     GroupedColumnIterativeStrategy,
     PredictorTargetCorrelationOptions,
@@ -71,6 +73,31 @@ def test_column_global_strategy(
     assert strategy.provides_capabilities == {
         ViewCapability.PROVIDES_FULL_DATASOURCE,
         ViewCapability.ITERATES_OVER_COLUMNS,
+    }
+    slices = list(
+        strategy.generate_slices(
+            sample_lazyframe_for_strategies, task, validated_options
+        )
+    )
+    assert len(slices) == 1
+    assert_frame_equal(
+        slices[0][0].collect(), sample_lazyframe_for_strategies.collect()
+    )
+
+
+# --- EachRowStrategy Tests ---
+def test_each_row_strategy(
+    sample_lazyframe_for_strategies: pl.LazyFrame,
+    available_cols_for_strategies: list[str],
+):
+    strategy = EachRowStrategy()
+    task = create_task_for_strategy("each_row", {})
+    validated_options = strategy.get_validated_options(
+        task, available_cols_for_strategies
+    )
+    assert isinstance(validated_options, EachRowOptions)
+    assert strategy.provides_capabilities == {
+        ViewCapability.PROVIDES_FULL_DATASOURCE,
     }
     slices = list(
         strategy.generate_slices(

@@ -16,8 +16,10 @@ from .strategies import (
     ALL_VIEW_STRATEGIES,
     # Option models
     ColumnGlobalOptions,
+    EachRowOptions,
     # Strategy classes
     ColumnGlobalStrategy,
+    EachRowStrategy,
     GroupedColumnIterativeOptions,
     GroupedColumnIterativeStrategy,
     PredictorTargetCorrelationOptions,

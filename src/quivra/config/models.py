@@ -125,6 +125,7 @@ class AnalysisTask(BaseModel):
     data_view_strategy: Literal[
         # New Scopes
         "each_column",
+        "each_row",
         "per_group",
         "table",
         "column_range",
