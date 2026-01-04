@@ -158,6 +158,13 @@ class AnalysisTask(BaseModel):
     columns: dict[str, list[MetricSpec]] | None = None
     table: list[MetricSpec] | None = None
 
+    # Cross-table validation: references to other data sources
+    references: dict[str, str] = Field(
+        default_factory=dict,
+        description="Alias → data_source_name mapping for cross-table metrics. "
+        "Metrics that accept a 'references' parameter can access these tables.",
+    )
+
     @model_validator(mode="after")
     def normalize_shorthands(self) -> "AnalysisTask":
         if self.group_by is not None:

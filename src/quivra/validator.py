@@ -68,6 +68,24 @@ def validate_analysis_task(
             )
             # We continue to validate metrics even if dataset failed
 
+    # Validate cross-table references
+    if task.references:
+        for alias, source_name in task.references.items():
+            if source_name not in all_data_source_names:
+                # Try to suggest similar names
+                from difflib import get_close_matches
+
+                suggestions = get_close_matches(
+                    source_name, all_data_source_names, n=3, cutoff=0.6
+                )
+                error_msg = f"  [FAIL] Task '{task.name}': references alias '{alias}' points to unknown data source '{source_name}'."
+                if suggestions:
+                    error_msg += (
+                        f" Did you mean: {', '.join(repr(s) for s in suggestions)}?"
+                    )
+                logger.error(error_msg)
+                task_valid = False
+
     # Check metrics existence and parameters
     try:
         metrics_with_params = get_all_metrics_from_task(task)

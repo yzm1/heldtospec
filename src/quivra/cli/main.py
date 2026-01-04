@@ -229,7 +229,9 @@ def run_pipeline(
                         df_input, task_config, val_strat_opts
                     )
 
-                    for res in yield_analysis_task_results(task_config, iterator):
+                    for res in yield_analysis_task_results(
+                        task_config, iterator, data_sources_cache
+                    ):
                         res["analysis_task"] = task_name
 
                         # Update exit code based on errors
@@ -325,7 +327,7 @@ def run_pipeline(
 
             iterator = strategy.generate_slices(df_input, task_config, val_strat_opts)
             task_res, task_exit_code = run_analysis_task(
-                task_config, df_input, iterator
+                task_config, df_input, iterator, data_sources_cache
             )
             # Track the highest severity exit code
             if task_exit_code > pipeline_exit_code:

@@ -190,16 +190,32 @@ def _apply_metric_and_get_value(
     task_name: str,
     column_name: str | None = None,
     is_predictor_target_metric: bool = False,
+    references: dict[str, pl.LazyFrame] | None = None,
 ) -> MetricResult:
     """
     Applies a single metric function to the given data_input with parameters.
     Parameters are passed as **kwargs to the metric function.
+    If the metric accepts a 'references' parameter, it will be injected.
     Returns a MetricResult object (wrapping legacy returns if necessary).
     """
     log_context_parts = [f"AnalysisTask '{task_name}'", f"Metric '{metric_name}'"]
     if column_name:
         log_context_parts.insert(1, f"Column '{column_name}'")
     log_context = ", ".join(log_context_parts)
+
+    # Check if metric accepts 'references' parameter via signature inspection
+    import inspect
+
+    sig = inspect.signature(metric_fn)
+    accepts_references = "references" in sig.parameters
+
+    # Build kwargs for metric call
+    call_kwargs = parameters.copy()
+    if accepts_references and references is not None:
+        call_kwargs["references"] = references
+        logger.debug(
+            f"{log_context}: Injecting references with {len(references)} tables: {list(references.keys())}"
+        )
 
     # Log parameters if any
     if parameters:
@@ -210,10 +226,10 @@ def _apply_metric_and_get_value(
     try:
         if is_predictor_target_metric and isinstance(data_input, tuple):
             result = metric_fn(
-                data_input[0], data_input[1], **parameters
+                data_input[0], data_input[1], **call_kwargs
             )  # For predictor_target_correlation
         elif isinstance(data_input, pl.LazyFrame):
-            result = metric_fn(data_input, **parameters)  # For most other strategies
+            result = metric_fn(data_input, **call_kwargs)  # For most other strategies
         else:
             logger.error(
                 f"{log_context}: Invalid data_input type '{type(data_input)}' for metric execution."
@@ -319,7 +335,10 @@ def _process_metric_result(
 
 
 def _evaluate_slice_aggregate(
-    slice_lf: pl.LazyFrame, task_config: AnalysisTask, meta_info: dict[str, Any]
+    slice_lf: pl.LazyFrame,
+    task_config: AnalysisTask,
+    meta_info: dict[str, Any],
+    references: dict[str, pl.LazyFrame] | None = None,
 ) -> list[dict[str, Any]]:
     """Evaluates metrics for the 'slice_aggregate' strategy."""
     results: list[dict[str, Any]] = []
@@ -337,7 +356,7 @@ def _evaluate_slice_aggregate(
     for m_name, params in metrics_with_params:
         metric_fn = get_metric_funcs([m_name])[0]
         metric_result = _apply_metric_and_get_value(
-            m_name, metric_fn, slice_lf, params, task_config.name
+            m_name, metric_fn, slice_lf, params, task_config.name, references=references
         )
         processed_result = _process_metric_result(
             m_name, task_config.name, metric_result
@@ -354,7 +373,10 @@ def _evaluate_slice_aggregate(
 
 
 def _evaluate_iterative_column_metrics(  # Covers column_global, grouped_column_iterative, slice_column_iterative
-    slice_lf: pl.LazyFrame, task_config: AnalysisTask, meta_info: dict[str, Any]
+    slice_lf: pl.LazyFrame,
+    task_config: AnalysisTask,
+    meta_info: dict[str, Any],
+    references: dict[str, pl.LazyFrame] | None = None,
 ) -> list[dict[str, Any]]:
     """
     Evaluates metrics for strategies that apply metrics to individual columns within a slice.
@@ -385,7 +407,13 @@ def _evaluate_iterative_column_metrics(  # Covers column_global, grouped_column_
                 col_name
             )  # Metric operates on single-column frame
             metric_result = _apply_metric_and_get_value(
-                m_name, metric_fn, col_specific_lf, params, task_config.name, col_name
+                m_name,
+                metric_fn,
+                col_specific_lf,
+                params,
+                task_config.name,
+                col_name,
+                references=references,
             )
             processed_result = _process_metric_result(
                 m_name, task_config.name, metric_result
@@ -405,6 +433,7 @@ def _evaluate_predictor_target(
     data_slice_tuple: tuple[pl.LazyFrame, pl.Series],  # (X_lazy, y_series)
     task_config: AnalysisTask,
     meta_info: dict[str, Any],
+    references: dict[str, pl.LazyFrame] | None = None,
 ) -> list[dict[str, Any]]:
     """Evaluates metrics for the 'predictor_target_correlation' strategy."""
     results: list[dict[str, Any]] = []
@@ -428,6 +457,7 @@ def _evaluate_predictor_target(
             params,
             task_config.name,
             is_predictor_target_metric=True,
+            references=references,
         )
         processed_result = _process_metric_result(
             m_name, task_config.name, metric_result
@@ -467,10 +497,25 @@ EVALUATION_HANDLERS: dict[str, Callable[..., list[dict[str, Any]]]] = {
 def yield_analysis_task_results(
     task_config: AnalysisTask,
     view_strategy_iterator: Iterator[tuple[Any, dict[str, Any]]],
+    data_sources_cache: dict[str, pl.LazyFrame] | None = None,
 ) -> Iterator[dict[str, Any]]:
     """
     Yields results for a single AnalysisTask by iterating through data slices.
+
+    Args:
+        task_config: The analysis task configuration
+        view_strategy_iterator: Iterator yielding (data_slice, meta_info) tuples
+        data_sources_cache: Optional dict of all loaded data sources for cross-table metrics
     """
+    # Build references dict from task config if needed
+    references_dict: dict[str, pl.LazyFrame] | None = None
+    if task_config.references and data_sources_cache:
+        references_dict = {
+            alias: data_sources_cache[source_name]
+            for alias, source_name in task_config.references.items()
+            if source_name in data_sources_cache
+        }
+
     logger.info(
         f"Running AnalysisTask '{task_config.name}' (DataSource: '{task_config.data_source_name}', Strategy: '{task_config.data_view_strategy}')"
     )
@@ -537,7 +582,9 @@ def yield_analysis_task_results(
             continue
 
         try:
-            slice_results = evaluation_func(data_slice, task_config, meta_info)
+            slice_results = evaluation_func(
+                data_slice, task_config, meta_info, references_dict
+            )
             yield from slice_results
         except Exception as e:
             logger.error(
@@ -568,6 +615,7 @@ def run_analysis_task(
     # The actual data slices come from view_strategy_iterator.
     input_data_context: pl.LazyFrame,
     view_strategy_iterator: Iterator[tuple[Any, dict[str, Any]]],
+    data_sources_cache: dict[str, pl.LazyFrame] | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
     """
     Runs a single AnalysisTask by iterating through data slices (from view_strategy_iterator)
@@ -582,7 +630,9 @@ def run_analysis_task(
     all_task_results: list[dict[str, Any]] = []
     has_metric_errors = False
 
-    for result in yield_analysis_task_results(task_config, view_strategy_iterator):
+    for result in yield_analysis_task_results(
+        task_config, view_strategy_iterator, data_sources_cache
+    ):
         value_str = str(result.get("value", ""))
         if value_str.startswith("ERROR:") or result.get("metric") in (
             "EVALUATOR_SETUP_ERROR",
