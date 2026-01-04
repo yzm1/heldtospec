@@ -1,7 +1,13 @@
 import polars as pl
 import pytest
 
-from metrics.string_checks import EmailFormatCheck, UrlFormatCheck
+from metrics.string_checks import (
+    EmailFormatCheck,
+    JsonParseableCheck,
+    PhoneFormatCheck,
+    UrlFormatCheck,
+    UuidFormatCheck,
+)
 
 
 def test_email_format_check():
@@ -43,3 +49,42 @@ def test_url_format_check():
     df3 = pl.LazyFrame({"url": ["https://valid.com", "invalid"]})
     assert metric(df3).value == 0.5
 
+def test_uuid_format_check():
+    metric = UuidFormatCheck()
+
+    valid_uuid = "123e4567-e89b-42d3-a456-426614174000"  # v4
+    # invalid_uuid = "123e4567-e89b-12d3-a456-426614174000" # v1 (not v4 per regex?)
+
+    df1 = pl.LazyFrame({"uuid": [valid_uuid]})
+    assert metric(df1).value == 1.0
+
+    df2 = pl.LazyFrame({"uuid": ["invalid-uuid", "12345"]})
+    assert metric(df2).value == 0.0
+
+
+def test_json_parseable_check():
+    metric = JsonParseableCheck()
+
+    df1 = pl.LazyFrame({"json": ['{"a": 1}', '[1, 2, 3]']})
+    assert metric(df1).value == 1.0
+
+    df2 = pl.LazyFrame({"json": ['{invalid}', 'not json']})
+    assert metric(df2).value == 0.0
+
+    df3 = pl.LazyFrame({"json": ['{"a": 1}', 'invalid']})
+    assert metric(df3).value == 0.5
+
+
+def test_phone_format_check():
+    # Generic
+    metric_gen = PhoneFormatCheck()
+    df1 = pl.LazyFrame({"phone": ["+1-555-555-5555", "5555555555"]})
+    assert metric_gen(df1).value == 1.0
+
+    # US
+    metric_us = PhoneFormatCheck(country="US")
+    df2 = pl.LazyFrame({"phone": ["(555) 555-5555", "555-555-5555", "+15555555555"]})
+    assert metric_us(df2).value == 1.0
+
+    df3 = pl.LazyFrame({"phone": ["123", "invalid"]})
+    assert metric_us(df3).value == 0.0
