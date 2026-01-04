@@ -1,0 +1,22 @@
+patient_id,first_name,last_name,date_of_birth,ssn,email,phone,admission_date,discharge_date,diagnosis_code,primary_physician,department,insurance_id,emergency_contact_phone
+P001,John,Smith,1985-03-15,123-45-6789,john.smith@email.com,555-123-4567,2024-01-15,2024-01-18,J18.9,Dr. Williams,Internal Medicine,INS-001,555-987-6543
+P002,Sarah,Johnson,1990-07-22,234-56-7890,sarah.j@healthcare.org,555-234-5678,2024-01-16,2024-01-16,Z23.8,Dr. Chen,Outpatient,INS-002,555-876-5432
+P003,Michael,Brown,1978-11-08,345-67-8901,mbrown@email.com,555-345-6789,2024-01-17,2024-01-20,K21.0,Dr. Patel,Gastroenterology,INS-003,555-765-4321
+P004,Emily,Davis,2015-05-30,,emily.davis@yahoo.com,555-456-7890,2024-01-18,2024-01-18,R50.9,Dr. Williams,Pediatrics,INS-004,555-654-3210
+P005,Robert,Wilson,1955-02-14,567-89-0123,rwilson@oldmail.net,555-567-8901,2024-01-19,2024-01-25,I25.10,Dr. Kim,Cardiology,INS-005,555-543-2109
+P006,Jennifer,Taylor,1982-09-01,678-90-1234,jen.taylor@gmail.com,,2024-01-20,2024-01-22,M54.5,Dr. Anderson,Orthopedics,INS-006,555-432-1098
+P007,William,Anderson,1968-12-25,789-01-2345,w.anderson@company.com,555-789-0123,2024-01-21,,S52.501A,Dr. Anderson,Orthopedics,INS-007,555-321-0987
+P008,Amanda,Thomas,1995-04-12,890-12-3456,athomas@email.com,555-890-1234,2024-01-22,2024-01-23,J06.9,Dr. Chen,Internal Medicine,INS-008,555-210-9876
+P009,David,Jackson,1945-08-03,901-23-4567,djackson@email.com,555-901-2345,2024-01-23,2024-01-28,N18.3,Dr. Patel,Nephrology,INS-009,555-109-8765
+P010,Lisa,White,1988-01-19,012-34-5678,lisa.white@webmail.com,555-012-3456,2024-01-24,2024-01-24,Z00.00,Dr. Williams,Outpatient,INS-010,555-098-7654
+P011,Christopher,Harris,1972-06-07,111-22-3333,charris@email.com,555-111-2222,2024-01-25,2024-01-30,C34.90,Dr. Kim,Oncology,INS-011,555-222-3333
+P012,Jessica,Martin,2000-10-31,222-33-4444,jmartin@college.edu,555-222-3333,2024-01-26,2024-01-26,F41.1,Dr. Roberts,Psychiatry,INS-012,555-333-4444
+P013,Daniel,Garcia,,333-44-5555,dgarcia@email.com,555-333-4444,2024-01-27,2024-01-29,E11.9,Dr. Patel,Endocrinology,INS-013,555-444-5555
+P014,Michelle,Rodriguez,1983-03-08,444-55-6666,mrodriguez@email.com,555-444-5555,2024-01-28,2024-01-25,G43.909,Dr. Chen,Neurology,INS-014,555-555-6666
+P015,James,Lee,1960-07-04,555-66-7777,jlee@email.com,555-555-6666,2024-01-29,2024-02-05,J44.1,Dr. Williams,Pulmonology,INS-015,555-666-7777
+P016,Ashley,Martinez,1991-11-15,666-77-8888,amartinez@email.com,5551234,2024-01-30,2024-01-31,L40.0,Dr. Anderson,Dermatology,INS-016,555-777-8888
+P017,Matthew,Thompson,1976-04-22,777-88-9999,mthompson@email.com,555-777-8888,2024-02-01,2024-02-03,D64.9,Dr. Kim,Hematology,INS-017,555-888-9999
+P018,Stephanie,Clark,1965-12-10,888-99-0000,sclark@email.com,555-888-9999,2024-02-02,2024-02-02,Z12.11,Dr. Roberts,Oncology,INS-018,555-999-0000
+P019,Andrew,Lewis,1998-08-28,999-00-1111,alewis@email.com,555-999-0000,2024-02-03,2024-02-04,S93.401A,Dr. Anderson,Emergency,INS-019,555-000-1111
+P020,Nicole,Walker,1942-05-17,000-11-2222,nwalker@email.com,555-000-1111,2024-02-04,,I63.9,Dr. Kim,Neurology,INS-020,555-111-2222
+P021,invalid,Test,-invalid-,not-a-ssn,invalid-email,not-a-phone,not-a-date,2024-02-05,INVALID,Unknown,Unknown,,555-222-3333

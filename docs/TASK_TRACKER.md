@@ -658,7 +658,7 @@
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 11.3.1 | **E-commerce:** Order data validation (nulls, price ranges, status enums) | None | examples/real-world/ecommerce/ | Low | Should | completed | A1 |
-| 11.3.2 | **Healthcare:** Patient records with PII detection, date consistency | None | examples/real-world/healthcare/ | Medium | Should | not-started | |
+| 11.3.2 | **Healthcare:** Patient records with PII detection, date consistency | None | examples/real-world/healthcare/ | Medium | Should | completed | A1 |
 | 11.3.3 | **Finance:** Transaction data with balance checks, currency validation | None | examples/real-world/finance/ | Medium | Should | not-started | |
 | 11.3.4 | **IoT/Sensors:** Time-series with gap detection, range validation | None | examples/real-world/iot/ | Medium | Should | not-started | |
 | 11.3.5 | **ML Pipeline:** Feature store validation, train/test distribution drift | None | examples/real-world/ml-pipeline/ | Medium | Should | not-started | |

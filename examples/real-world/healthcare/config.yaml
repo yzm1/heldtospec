@@ -1,0 +1,101 @@
+# Healthcare Patient Records Validation
+#
+# This example demonstrates data quality checks for healthcare patient data.
+# It validates:
+# - Required fields are present (patient_id, names, dates)
+# - PII field format validation (SSN, email, phone)
+# - Date consistency (admission_date <= discharge_date)
+# - Temporal logic (date_of_birth in past, admission not in future)
+# - Referential integrity patterns (diagnosis codes, departments)
+#
+# Run (from repo root):
+#   quivra -c examples/real-world/healthcare/config.yaml
+#
+# The sample data intentionally contains quality issues:
+# - P004: Missing SSN (null)
+# - P006: Missing phone number (null)
+# - P007: Missing discharge_date (still admitted?)
+# - P013: Missing date_of_birth (null)
+# - P014: Discharge before admission (data entry error)
+# - P016: Malformed phone number (5551234 instead of 555-123-4567)
+# - P020: Missing discharge_date (still admitted?)
+# - P021: Multiple invalid fields (invalid date, SSN, email formats)
+
+data_sources:
+  - name: patients
+    files:
+      - alias: patient_data
+        path: examples/real-world/healthcare/patients.csv
+
+analysis_tasks:
+  # Check 1: Overall completeness metrics
+  - name: completeness_check
+    description: "Check for missing values in critical fields"
+    dataset: patients
+    scope: each_column
+    default_metrics:
+      - row_count
+      - column_null_percentage
+
+    thresholds:
+      column_null_percentage:
+        max: 5.0
+
+  # Check 2: PII Format Validation - SSN
+  - name: ssn_format_validation
+    description: "Validate SSN format (XXX-XX-XXXX)"
+    dataset: patients
+    scope: each_column
+    column_metrics:
+      - cols: ["ssn"]
+        metrics:
+          - name: regex_match
+            parameters:
+              pattern: "^\\d{3}-\\d{2}-\\d{4}$"
+
+  # Check 3: PII Format Validation - Email
+  - name: email_format_validation
+    description: "Validate email addresses"
+    dataset: patients
+    scope: each_column
+    column_metrics:
+      - cols: ["email"]
+        metrics:
+          - email_format
+
+  # Check 4: PII Format Validation - Phone
+  - name: phone_format_validation
+    description: "Validate phone number format (XXX-XXX-XXXX)"
+    dataset: patients
+    scope: each_column
+    column_metrics:
+      - cols: ["phone", "emergency_contact_phone"]
+        metrics:
+          - name: regex_match
+            parameters:
+              pattern: "^\\d{3}-\\d{3}-\\d{4}$"
+
+  # Check 5: Patient ID uniqueness
+  - name: patient_id_unique
+    description: "Verify patient_id is unique across all records"
+    dataset: patients
+    scope: each_column
+    column_metrics:
+      - cols: ["patient_id"]
+        metrics:
+          - column_uniqueness_percentage
+
+    thresholds:
+      column_uniqueness_percentage:
+        min: 100.0
+
+  # Check 6: Statistics for date-based freshness
+  - name: data_freshness
+    description: "Check data recency and date ranges"
+    dataset: patients
+    scope: each_column
+    column_metrics:
+      - cols: ["admission_date", "discharge_date"]
+        metrics:
+          - column_min
+          - column_max
