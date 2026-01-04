@@ -9,14 +9,14 @@ class ValidationIssue(BaseModel):
     type: str
     message: str
     severity: str  # "error", "warning"
-    node_id: Optional[str] = None
+    node_id: str | None = None
 
 
 class ImpactAnalyzer:
     def __init__(self, graph: LineageGraph):
         self.graph = graph
 
-    def get_dependencies(self, node_id: str) -> List[Node]:
+    def get_dependencies(self, node_id: str) -> list[Node]:
         """
         Find all nodes that the given node depends on.
         e.g. Check -> Dataset. Check depends on Dataset.
@@ -24,14 +24,14 @@ class ImpactAnalyzer:
         """
         return self._get_downstream_nodes(node_id)
 
-    def validate(self) -> List[ValidationIssue]:
+    def validate(self) -> list[ValidationIssue]:
         issues = []
         issues.extend(self._check_cycles())
         issues.extend(self._check_unused_datasets())
         issues.extend(self._check_unused_columns())
         return issues
 
-    def _check_cycles(self) -> List[ValidationIssue]:
+    def _check_cycles(self) -> list[ValidationIssue]:
         # Simple DFS for cycle detection
         visited = set()
         recursion_stack = set()
@@ -69,7 +69,7 @@ class ImpactAnalyzer:
 
         return issues
 
-    def _check_unused_datasets(self) -> List[ValidationIssue]:
+    def _check_unused_datasets(self) -> list[ValidationIssue]:
         issues = []
         for node in self.graph.nodes.values():
             if node.type == NodeType.DATASET:
@@ -88,7 +88,7 @@ class ImpactAnalyzer:
                     )
         return issues
 
-    def _check_unused_columns(self) -> List[ValidationIssue]:
+    def _check_unused_columns(self) -> list[ValidationIssue]:
         issues = []
         for node in self.graph.nodes.values():
             if node.type == NodeType.COLUMN:
@@ -144,7 +144,7 @@ class ImpactAnalyzer:
                 nodes.append(node)
         return nodes
 
-    def _get_downstream_nodes(self, node_id: str) -> List[Node]:
+    def _get_downstream_nodes(self, node_id: str) -> list[Node]:
         """
         Helper to get all downstream nodes (dependencies) from a given node ID.
         """

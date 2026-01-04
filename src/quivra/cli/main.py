@@ -31,6 +31,7 @@ from ..validator import validate_config
 from ..views.strategies import get_view_strategy_instance
 from .contract import lint_contract, register_contract_commands, verify_contract
 from .errors import format_config_error, format_data_error, print_error
+from .generate import handle_generate_command, register_generate_commands
 from .help_text import (
     DESCRIPTION,
     EPILOG,
@@ -516,6 +517,7 @@ def main() -> None:
     register_contract_commands(subparsers)
     register_watch_commands(subparsers)
     register_lineage_commands(subparsers)
+    register_generate_commands(subparsers)
 
     args = parser.parse_args()
 
@@ -542,6 +544,10 @@ def main() -> None:
 
     if args.command == "lineage":
         handle_lineage_command(args)
+        sys.exit(0)
+
+    if args.command == "generate":
+        handle_generate_command(args)
         sys.exit(0)
 
     if args.migrate_config:

@@ -960,13 +960,13 @@
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 16.5.1 | ✅ **Create PLAN_test_data_generation.md** | None | docs/plans/PLAN_test_data_generation.md | Medium | Should | done | |
-| 16.5.2 | Define ColumnSpec, TableSpec, GenerationPlan models | 16.5.1 | src/quivra/generate/models.py | Medium | Should | not-started | |
-| 16.5.3 | Implement numeric column generator (uniform, normal) | 16.5.2 | src/quivra/generate/strategies/ | Medium | Should | not-started | |
-| 16.5.4 | Implement string column generator (random, regex) | 16.5.2 | src/quivra/generate/strategies/ | Medium | Should | not-started | |
-| 16.5.5 | Implement datetime column generator | 16.5.2 | src/quivra/generate/strategies/ | Low | Should | not-started | |
-| 16.5.6 | Implement boolean column generator | 16.5.2 | src/quivra/generate/strategies/ | Low | Should | not-started | |
-| 16.5.7 | Implement generation planner from config | 16.5.2 | src/quivra/generate/planner.py | Medium | Should | not-started | |
-| 16.5.8 | Implement `quivra generate` CLI command | 16.5.7 | CLI | Medium | Should | not-started | |
+| 16.5.2 | Define ColumnSpec, TableSpec, GenerationPlan models | 16.5.1 | src/quivra/generate/models.py | Medium | Should | completed | A1 |
+| 16.5.3 | Implement numeric column generator (uniform, normal) | 16.5.2 | src/quivra/generate/strategies/ | Medium | Should | completed | A1 |
+| 16.5.4 | Implement string column generator (random, regex) | 16.5.2 | src/quivra/generate/strategies/ | Medium | Should | completed | A1 |
+| 16.5.5 | Implement datetime column generator | 16.5.2 | src/quivra/generate/strategies/ | Low | Should | completed | A1 |
+| 16.5.6 | Implement boolean column generator | 16.5.2 | src/quivra/generate/strategies/ | Low | Should | completed | A1 |
+| 16.5.7 | Implement generation planner from config | 16.5.2 | src/quivra/generate/planner.py | Medium | Should | completed | A1 |
+| 16.5.8 | Implement `quivra generate` CLI command | 16.5.7 | CLI | Medium | Should | completed | A1 |
 | 16.5.9 | Implement FK-aware generation (parent → child order) | 16.5.7, 13.1 | Topological sort | High | Could | not-started | |
 | 16.5.10 | Implement `--fail-check` flag for negative tests | 16.5.7 | Constraint inversion | High | Could | not-started | |
 | 16.5.11 | Implement `--edge-cases` flag for boundary values | 16.5.7 | Edge case strategies | Medium | Could | not-started | |
