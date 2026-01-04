@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from typing import Any, Optional, Set, Tuple, Type
 
 import polars as pl
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, model_validator
 from pydantic import ValidationError as PydanticValidationError
 
 from ..capabilities import ViewCapability
@@ -30,6 +30,27 @@ class PartitionedOptions(BaseStrategyOptions):
     partition_by: str = Field(
         description="Column name to partition by.",
     )
+
+
+class SampledOptions(BaseStrategyOptions):
+    n: int | None = Field(default=None, description="Number of rows to sample.")
+    fraction: float | None = Field(
+        default=None, description="Fraction of rows to sample (0.0 to 1.0)."
+    )
+    seed: int | None = Field(
+        default=None, description="Random seed for reproducibility."
+    )
+    with_replacement: bool = Field(
+        default=False, description="Sample with replacement."
+    )
+
+    @model_validator(mode="after")
+    def validate_sample_params(self) -> "SampledOptions":
+        if self.n is None and self.fraction is None:
+            raise ValueError("Must specify either 'n' or 'fraction'.")
+        if self.n is not None and self.fraction is not None:
+            raise ValueError("Cannot specify both 'n' and 'fraction'.")
+        return self
 
 
 class GroupedColumnIterativeOptions(BaseStrategyOptions):
@@ -713,6 +734,69 @@ class PartitionedStrategy(ViewStrategy):
             logger.error(f"Error during partitioned iteration: {e}", exc_info=True)
             raise ViewError(
                 f"Task '{task.name}', {self.strategy_name}: Error processing partitions: {e}"
+            ) from e
+
+
+class SampledStrategy(ViewStrategy):
+    strategy_name = "sampled"
+    options_model = SampledOptions
+    provides_capabilities: set[ViewCapability] = {
+        ViewCapability.PROVIDES_FULL_DATASOURCE,
+    }
+
+    def validate_options_against_schema(
+        self,
+        parsed_options: BaseStrategyOptions,
+        available_columns: list[str],
+        task_name: str,
+    ) -> None:
+        # Options validation is handled by Pydantic model validator
+        pass
+
+    def generate_slices(
+        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseStrategyOptions
+    ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
+        if not isinstance(opts, SampledOptions):
+            raise ViewError("Internal: options type mismatch for SampledStrategy.")
+
+        logger.info(
+            f"Task '{task.name}', {self.strategy_name}: Sampling (n={opts.n}, fraction={opts.fraction}, seed={opts.seed})."
+        )
+
+        # Apply column filters if any
+        final_columns = self.resolve_columns(
+            df, opts.columns, opts.exclude_columns
+        )
+        df_filtered = df.select(final_columns)
+
+        try:
+            # LazyFrame does not support sample() directly.
+            # We must collect, sample, and convert back to lazy.
+            # Warning: This materializes the dataset in memory.
+            df_collected = df_filtered.collect()
+
+            sampled_df_eager = df_collected.sample(
+                n=opts.n,
+                fraction=opts.fraction,
+                with_replacement=opts.with_replacement,
+                seed=opts.seed,
+            )
+
+            sampled_df = sampled_df_eager.lazy()
+
+            meta = {
+                "view_strategy": self.strategy_name,
+                "task_name": task.name,
+                "sample_n": opts.n,
+                "sample_fraction": opts.fraction,
+                "sample_seed": opts.seed,
+            }
+            yield sampled_df, meta
+
+        except Exception as e:
+            logger.error(f"Error during sampling: {e}", exc_info=True)
+            raise ViewError(
+                f"Task '{task.name}', {self.strategy_name}: Error during sampling: {e}"
             ) from e
 
 

@@ -128,6 +128,7 @@ class AnalysisTask(BaseModel):
         "each_row",
         "per_group",
         "partitioned",
+        "sampled",
         "table",
         "column_range",
         "correlation",
@@ -149,6 +150,8 @@ class AnalysisTask(BaseModel):
     strategy_options: dict[str, Any] = Field(default_factory=dict)
     group_by: str | list[str] | None = None
     order_by: str | list[str] | None = None
+    sample_size: int | None = None
+    sample_seed: int | None = None
     expr: str | None = None
     columns: dict[str, list[MetricSpec]] | None = None
     table: list[MetricSpec] | None = None
@@ -161,6 +164,12 @@ class AnalysisTask(BaseModel):
         if self.order_by is not None:
             if "order_by" not in self.strategy_options:
                 self.strategy_options["order_by"] = self.order_by
+        if self.sample_size is not None:
+            if "n" not in self.strategy_options:
+                self.strategy_options["n"] = self.sample_size
+        if self.sample_seed is not None:
+            if "seed" not in self.strategy_options:
+                self.strategy_options["seed"] = self.sample_seed
 
         if self.expr:
             # Convert shorthand 'expr' to a parameterized metric

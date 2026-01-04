@@ -16,6 +16,8 @@ from quivra.views.strategies import (
     GroupedColumnIterativeStrategy,
     PartitionedOptions,
     PartitionedStrategy,
+    SampledOptions,
+    SampledStrategy,
     PredictorTargetCorrelationOptions,
     PredictorTargetCorrelationStrategy,
     SliceAggregateOptions,
@@ -429,3 +431,70 @@ def test_partitioned_strategy(
     )
     with pytest.raises(ConfigError, match="not found"):
         strategy.get_validated_options(task_invalid, available_cols_for_strategies)
+
+
+def test_sampled_strategy(
+    sample_lazyframe_for_strategies: pl.LazyFrame,
+    available_cols_for_strategies: list[str],
+):
+    strategy = SampledStrategy()
+    assert strategy.strategy_name == "sampled"
+    assert ViewCapability.PROVIDES_FULL_DATASOURCE in strategy.provides_capabilities
+
+    # Test valid options (n)
+    task_n = create_task_for_strategy("sampled", {"n": 2, "seed": 42})
+    opts_n = strategy.get_validated_options(task_n, available_cols_for_strategies)
+    assert isinstance(opts_n, SampledOptions)
+    assert opts_n.n == 2
+
+    slices_n = list(
+        strategy.generate_slices(sample_lazyframe_for_strategies, task_n, opts_n)
+    )
+    assert len(slices_n) == 1
+    df_n = slices_n[0][0].collect()
+    assert df_n.height == 2
+
+    # Test valid options (fraction)
+    task_frac = create_task_for_strategy("sampled", {"fraction": 0.4, "seed": 42})
+    opts_frac = strategy.get_validated_options(task_frac, available_cols_for_strategies)
+    assert opts_frac.fraction == 0.4
+
+    slices_frac = list(
+        strategy.generate_slices(sample_lazyframe_for_strategies, task_frac, opts_frac)
+    )
+    assert len(slices_frac) == 1
+    df_frac = slices_frac[0][0].collect()
+    # 5 rows * 0.4 = 2 rows
+    assert df_frac.height == 2
+
+    # Test invalid options (both n and fraction)
+    task_both = create_task_for_strategy("sampled", {"n": 2, "fraction": 0.5})
+    with pytest.raises(ConfigError, match="Cannot specify both"):
+        strategy.get_validated_options(task_both, available_cols_for_strategies)
+
+    # Test invalid options (neither n nor fraction)
+    task_none = create_task_for_strategy("sampled", {})
+    with pytest.raises(ConfigError, match="Must specify either"):
+        strategy.get_validated_options(task_none, available_cols_for_strategies)
+
+
+def test_sampled_strategy_shorthands(
+    sample_lazyframe_for_strategies: pl.LazyFrame,
+    available_cols_for_strategies: list[str],
+):
+    strategy = SampledStrategy()
+    # Create task with shorthands
+    task = AnalysisTask(
+        name="task_shorthand",
+        dataset="ds",
+        scope="sampled",
+        sample_size=3,
+        sample_seed=123,
+    )
+    # normalize_shorthands runs automatically
+
+    opts = strategy.get_validated_options(task, available_cols_for_strategies)
+    assert opts.n == 3
+    assert opts.seed == 123
+
+
