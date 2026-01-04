@@ -174,16 +174,30 @@ class AnalysisTask(BaseModel):
 
         if self.expr:
             # Convert shorthand 'expr' to a parameterized metric
-            metric = ParameterizedMetric(
-                name="expr_check", parameters={"expression": self.expr}
+            # Check if already added to avoid duplication on re-validation
+            has_expr = any(
+                isinstance(m, ParameterizedMetric)
+                and m.name == "expr_check"
+                and m.parameters.get("expression") == self.expr
+                for m in self.default_metrics
             )
-            self.default_metrics.append(metric)
+            if not has_expr:
+                metric = ParameterizedMetric(
+                    name="expr_check", parameters={"expression": self.expr}
+                )
+                self.default_metrics.append(metric)
 
         if self.columns:
             for col_name, metrics in self.columns.items():
-                self.column_metrics.append(
-                    ColumnMetricRule(cols=[col_name], metrics=metrics)
+                # Check if already added to avoid duplication
+                exists = any(
+                    rule.cols == [col_name] and rule.metrics == metrics
+                    for rule in self.column_metrics
                 )
+                if not exists:
+                    self.column_metrics.append(
+                        ColumnMetricRule(cols=[col_name], metrics=metrics)
+                    )
 
         return self
 
