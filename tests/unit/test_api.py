@@ -1,0 +1,192 @@
+# tests/unit/test_api.py
+"""Tests for the Quivra Python API."""
+
+import tempfile
+from pathlib import Path
+
+import polars as pl
+import pytest
+
+from quivra import ValidationResult, validate, validate_config
+from quivra.config import RootConfig
+from quivra.errors import ConfigError
+
+
+class TestValidationResult:
+    """Tests for ValidationResult dataclass."""
+
+    def test_repr(self):
+        """Test string representation."""
+        result = ValidationResult(
+            passed=True,
+            results=pl.DataFrame({"a": [1, 2, 3]}),
+            violations=[],
+            exit_code=0,
+        )
+        repr_str = repr(result)
+        assert "passed=True" in repr_str
+        assert "results=3 rows" in repr_str
+        assert "violations=0" in repr_str
+
+    def test_to_dict(self):
+        """Test conversion to dictionary."""
+        df = pl.DataFrame({"metric": ["test"], "value": [1.0]})
+        violations = [{"metric": "test", "value": 1.0}]
+        result = ValidationResult(
+            passed=False,
+            results=df,
+            violations=violations,
+            exit_code=3,
+        )
+        d = result.to_dict()
+        assert d["passed"] is False
+        assert d["exit_code"] == 3
+        assert d["total_results"] == 1
+        assert d["violations"] == violations
+        assert len(d["results"]) == 1
+
+    def test_to_json(self):
+        """Test JSON serialization."""
+        result = ValidationResult(
+            passed=True,
+            results=pl.DataFrame({"x": [1]}),
+            violations=[],
+            exit_code=0,
+        )
+        json_str = result.to_json()
+        assert '"passed": true' in json_str
+        assert '"exit_code": 0' in json_str
+
+
+class TestValidate:
+    """Tests for the validate function."""
+
+    def test_validate_with_path_string(self, tmp_path):
+        """Test validate with a string path."""
+        # Create minimal config
+        config_file = tmp_path / "config.yaml"
+        data_file = tmp_path / "data.csv"
+
+        data_file.write_text("id,value\n1,100\n2,200\n")
+        config_file.write_text(
+            f"""
+data_sources:
+  - name: test
+    files:
+      - alias: data
+        path: {data_file}
+
+analysis_tasks:
+  - name: check_values
+    dataset: test
+    scope: each_column
+    column_metrics:
+      - cols: [value]
+        metrics:
+          - column_min
+"""
+        )
+
+        result = validate(str(config_file))
+        assert isinstance(result, ValidationResult)
+        assert result.results.shape[0] > 0
+
+    def test_validate_with_path_object(self, tmp_path):
+        """Test validate with a Path object."""
+        config_file = tmp_path / "config.yaml"
+        data_file = tmp_path / "data.csv"
+
+        data_file.write_text("id,value\n1,100\n")
+        config_file.write_text(
+            f"""
+data_sources:
+  - name: test
+    files:
+      - alias: data
+        path: {data_file}
+
+analysis_tasks: []
+"""
+        )
+
+        result = validate(config_file)
+        assert isinstance(result, ValidationResult)
+        assert result.passed is True  # No tasks = no failures
+
+    def test_validate_with_threshold_violations(self, tmp_path):
+        """Test that violations are correctly extracted."""
+        config_file = tmp_path / "config.yaml"
+        data_file = tmp_path / "data.csv"
+
+        # Create data with a null value
+        data_file.write_text("id,value\n1,100\n2,\n3,300\n")
+        config_file.write_text(
+            f"""
+data_sources:
+  - name: test
+    files:
+      - alias: data
+        path: {data_file}
+
+analysis_tasks:
+  - name: check_nulls
+    dataset: test
+    scope: each_column
+    column_metrics:
+      - cols: [value]
+        metrics:
+          - column_null_percentage
+    thresholds:
+      column_null_percentage:
+        max: 10.0
+"""
+        )
+
+        result = validate(str(config_file))
+        assert isinstance(result, ValidationResult)
+        # 1 out of 3 = 33.33% null, should violate max 10%
+        assert result.passed is False
+        assert len(result.violations) == 1
+        assert result.violations[0]["metric"] == "column_null_percentage"
+
+    def test_validate_with_invalid_path(self):
+        """Test error handling for missing config file."""
+        with pytest.raises(ConfigError, match="Config file not found"):
+            validate("/nonexistent/config.yaml")
+
+    def test_validate_with_invalid_type(self):
+        """Test error handling for invalid config type."""
+        with pytest.raises(ConfigError, match="config must be"):
+            validate(12345)  # type: ignore
+
+
+class TestValidateConfig:
+    """Tests for the validate_config function."""
+
+    def test_validate_config_valid(self, tmp_path):
+        """Test config validation with valid config."""
+        config_file = tmp_path / "config.yaml"
+        data_file = tmp_path / "data.csv"
+
+        data_file.write_text("id,value\n1,100\n")
+        config_file.write_text(
+            f"""
+data_sources:
+  - name: test
+    files:
+      - alias: data
+        path: {data_file}
+
+analysis_tasks: []
+"""
+        )
+
+        assert validate_config(str(config_file)) is True
+
+    def test_validate_config_invalid_yaml(self, tmp_path):
+        """Test config validation with invalid YAML."""
+        config_file = tmp_path / "config.yaml"
+        config_file.write_text("invalid: yaml: syntax: ::::")
+
+        with pytest.raises(ConfigError):
+            validate_config(str(config_file))

@@ -647,7 +647,7 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 11.2.1 | Ensure clean Python API entry point: `quivra.validate(config_path) -> Results` | None | src/quivra/api.py | Low | Must | not-started | |
+| 11.2.1 | Ensure clean Python API entry point: `quivra.validate(config_path) -> Results` | None | src/quivra/api.py | Low | Must | completed | A1 |
 | 11.2.2 | **quivra-airflow:** Create separate package with `QuivraValidateOperator` | 11.2.1 | packages/quivra-airflow/ | Medium | Could | not-started | |
 | 11.2.3 | **quivra-dagster:** Create separate package with `quivra_resource` and `@quivra_asset` | 11.2.1 | packages/quivra-dagster/ | Medium | Could | not-started | |
 | 11.2.4 | **quivra-prefect:** Create separate package with `@task` wrapper | 11.2.1 | packages/quivra-prefect/ | Medium | Could | not-started | |
