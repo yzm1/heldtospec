@@ -590,7 +590,7 @@
 | 10.4.5 | Add `columns:` shorthand for per-column checks | 10.4.1 | src/quivra/config/models.py | Medium | Should | completed | A1 |
 | 10.4.6 | Add `table:` section for aggregate/full-dataset checks | 10.4.1 | src/quivra/config/models.py | Medium | Should | completed | A1 |
 | 10.4.7 | Add `document:` section for non-tabular JSON/document validation | 10.4.1 | src/quivra/config/models.py | Medium | Could | not-started | |
-| 10.4.8 | Update migrate-config CLI to handle vocabulary changes | 10.4.2, 10.4.3, 10.4.4 | src/quivra/cli/migrate.py | Medium | Should | not-started | |
+| 10.4.8 | Update migrate-config CLI to handle vocabulary changes | 10.4.2, 10.4.3, 10.4.4 | src/quivra/cli/migrate.py | Medium | Should | completed | A1 |
 | 10.4.9 | Update all example configs to new vocabulary | 10.4.2-10.4.6 | examples/*.yaml | Low | Should | completed | A1 |
 
 ### 10.5 dbt Integration
@@ -871,7 +871,7 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 15.1 | Implement `each_row` scope for row-level expr validation | None | src/quivra/views/strategies.py | Medium | Must | not-started | |
+| 15.1 | Implement `each_row` scope for row-level expr validation | None | src/quivra/views/strategies.py | Medium | Must | completed | A1 |
 | 15.2 | Implement `partitioned` scope - run checks per partition value | None | src/quivra/views/strategies.py | Medium | Should | not-started | |
 | 15.3 | Implement `sampled` scope - random sample for expensive checks | None | src/quivra/views/strategies.py | Medium | Should | not-started | |
 | 15.4 | Implement `windowed` scope - rolling time windows | None | src/quivra/views/strategies.py | High | Could | not-started | |
