@@ -669,7 +669,7 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 11.4.1 | Research 1BRC challenge format and data characteristics | None | github.com/gunnarmorling/1brc | Low | Should | not-started | |
+| 11.4.1 | Research 1BRC challenge format and data characteristics | None | github.com/gunnarmorling/1brc | Low | Should | completed | A1 |
 | 11.4.2 | Generate 1B row test dataset (weather station format or custom) | 11.4.1 | benchmarks/generate_1b_data.py | Medium | Should | not-started | |
 | 11.4.3 | Run core metrics suite on 1B rows, document memory and time | 11.4.2 | benchmarks/bench_1b.py | Medium | Should | not-started | |
 | 11.4.4 | Profile and optimize any bottlenecks found at 1B scale | 11.4.3 | May need streaming/chunked processing | High | Could | not-started | |
