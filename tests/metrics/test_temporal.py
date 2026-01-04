@@ -3,7 +3,11 @@ from datetime import datetime, time
 import polars as pl
 import pytest
 
-from metrics.temporal import business_hours_check
+from metrics.temporal import (
+    DuplicateTimestamps,
+    TimestampOrdering,
+    business_hours_check,
+)
 
 
 def test_business_hours_check_datetime():
@@ -77,3 +81,45 @@ def test_business_hours_check_invalid_type():
     df = pl.LazyFrame({"s": ["a", "b"]})
     result = business_hours_check(df)
     assert result.value is None
+
+
+def test_duplicate_timestamps():
+    df = pl.LazyFrame(
+        {
+            "ts": [
+                datetime(2023, 1, 1, 10, 0),
+                datetime(2023, 1, 1, 10, 0),  # Duplicate
+                datetime(2023, 1, 1, 11, 0),
+                datetime(2023, 1, 1, 12, 0),
+                datetime(2023, 1, 1, 12, 0),  # Duplicate
+                datetime(2023, 1, 1, 12, 0),  # Duplicate (2nd)
+            ]
+        }
+    )
+    # Total 6 rows. Unique values: 10:00, 11:00, 12:00 (3 unique).
+    # Duplicates = 6 - 3 = 3.
+
+    metric = DuplicateTimestamps()
+    result = metric(df)
+    assert result.value == 3
+
+
+def test_timestamp_ordering():
+    df = pl.LazyFrame(
+        {
+            "created_at": [
+                datetime(2023, 1, 1, 10, 0),
+                datetime(2023, 1, 1, 10, 0),
+                datetime(2023, 1, 1, 12, 0),  # Invalid: created > updated
+            ],
+            "updated_at": [
+                datetime(2023, 1, 1, 11, 0),
+                datetime(2023, 1, 1, 10, 0),
+                datetime(2023, 1, 1, 11, 0),
+            ],
+        }
+    )
+
+    metric = TimestampOrdering()
+    result = metric(df)
+    assert result.value == 1  # Only the 3rd row is invalid

@@ -820,17 +820,17 @@
 | 14.1.6 | Implement `leading_trailing_whitespace` - detect untrimmed strings | None | src/metrics/validity_checks.py | Low | Should | completed | A1 |
 | 14.1.7 | Implement `numeric_precision` - decimal places check | None | src/metrics/validity_checks.py | Medium | Could | completed | A2 |
 | 14.1.8 | Implement `date_format_consistency` - all dates same format | None | src/metrics/validity_checks.py | Medium | Should | not-started | |
-| 14.1.9 | Implement `future_date_check` - dates not in the future | None | src/metrics/validity_checks.py | Low | Should | not-started | |
-| 14.1.10 | Implement `business_hours_check` - timestamps in expected range | None | src/metrics/temporal.py | Medium | Could | completed | A2 |
+| 14.1.9 | Implement `future_date_check` - dates not in the future | None | src/metrics/validity_checks.py | Low | Should | completed | A1 |
+| 14.1.10 | Implement `business_hours_check` - timestamps in expected range | None | src/metrics/temporal.py | Medium | Could | completed | A1 |
 
 ### 14.2 Table-Level Metrics
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 14.2.1 | Implement `schema_match` - columns match expected schema exactly | None | src/metrics/table_checks.py | Medium | Must | completed | A1 |
-| 14.2.2 | Implement `column_order_check` - columns in expected order | None | src/metrics/table_checks.py | Low | Could | completed | A2 |
+| 14.2.2 | Implement `column_order_check` - columns in expected order | None | src/metrics/table_checks.py | Low | Could | completed | A1 |
 | 14.2.3 | Implement `no_extra_columns` - no unexpected columns | None | src/metrics/table_checks.py | Low | Should | completed | A1 |
-| 14.2.4 | Implement `primary_key_valid` - composite PK unique and non-null | None | src/metrics/table_checks.py | Medium | Must | not-started | |
+| 14.2.4 | Implement `primary_key_valid` - composite PK unique and non-null | None | src/metrics/table_checks.py | Medium | Must | completed | A1 |
 | 14.2.5 | Implement `row_count_range` - expected row count bounds | None | src/metrics/table_checks.py | Low | Must | completed | A1 |
 | 14.2.6 | Implement `freshness_check` - max timestamp within window | None | src/metrics/table_checks.py | Medium | Must | not-started | |
 | 14.2.7 | Implement `partition_balance` - groups roughly equal sized | None | src/metrics/table_checks.py | Medium | Should | not-started | |
@@ -840,10 +840,10 @@
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 14.3.1 | Implement `gap_detection` - find missing time intervals | None | src/metrics/temporal.py | Medium | Should | not-started | |
-| 14.3.2 | Implement `duplicate_timestamps` - same timestamp appears twice | None | src/metrics/temporal.py | Low | Should | not-started | |
+| 14.3.2 | Implement `duplicate_timestamps` - same timestamp appears twice | None | src/metrics/temporal.py | Low | Should | completed | A1 |
 | 14.3.3 | Implement `sequence_gaps` - missing sequence numbers | None | src/metrics/temporal.py | Medium | Should | not-started | |
 | 14.3.4 | Implement `late_arriving_data` - data after expected cutoff | None | src/metrics/temporal.py | Medium | Could | not-started | |
-| 14.3.5 | Implement `timestamp_ordering` - logical ordering (created <= updated) | None | src/metrics/temporal.py | Low | Should | not-started | |
+| 14.3.5 | Implement `timestamp_ordering` - logical ordering (created <= updated) | None | src/metrics/temporal.py | Low | Should | completed | A1 |
 
 ### 14.4 Statistical Metrics (Core)
 

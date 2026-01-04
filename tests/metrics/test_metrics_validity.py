@@ -1,9 +1,12 @@
+from datetime import datetime, timedelta
+
 import polars as pl
 import pytest
 
 from metrics.validity_checks import (
     AllowedValues,
     ForbiddenValues,
+    FutureDateCheck,
     LeadingTrailingWhitespace,
     StringLengthRange,
     ValueRange,
@@ -71,3 +74,30 @@ def test_leading_trailing_whitespace():
 
     result = metric(df)
     assert result.value == 4  # All except "clean"
+
+
+def test_future_date_check():
+    now = datetime.now()
+    future = now + timedelta(days=1)
+    past = now - timedelta(days=1)
+
+    df = pl.LazyFrame({"d": [now, future, past]})
+    metric = FutureDateCheck()
+
+    # Test with default (now)
+    # future is > now (invalid)
+    # now is not > now (valid)
+    # past is < now (valid)
+    # So 1 invalid
+    result = metric(df)
+    assert result.value == 1
+
+    # Test with explicit reference date
+    # Set ref to future + 1 day
+    ref = future + timedelta(days=1)
+    result = metric(df, reference_date=ref)
+    assert result.value == 0  # All are before ref
+
+    # Set ref to past
+    result = metric(df, reference_date=past)
+    assert result.value == 2  # now and future are > past

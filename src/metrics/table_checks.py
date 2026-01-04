@@ -64,3 +64,143 @@ def column_order_check(
                 value=0.0,
                 error=f"Relative column order mismatch. Expected sequence: {present_expected}, Actual sequence: {present_actual}",
             )
+
+
+@register
+class PrimaryKeyValid:
+    """Checks if a set of columns forms a valid primary key (unique and non-null).
+
+    Parameters:
+        key_columns: List of column names forming the primary key.
+
+    Returns:
+        Count of invalid rows (rows with nulls in PK columns OR duplicate PK combinations).
+        Note: For duplicates, all occurrences are counted as invalid?
+        Actually, usually we count duplicates as (total - unique).
+        And nulls as count of rows with any null in key.
+
+        Let's return total invalid rows.
+        If a row has nulls, it's invalid.
+        If a row is a duplicate, it's invalid (except maybe one instance, but usually PK violation means the set is invalid).
+
+        Let's return:
+        - count of rows with nulls in key columns
+        - count of duplicate key combinations (total rows - unique key combinations)
+
+        Value = sum of these? Or just return 0 if valid, >0 if invalid?
+        Let's return the count of "problematic" rows.
+
+        Problematic rows = Rows with Nulls + (Total Rows - Unique Rows)
+        (Assuming rows with nulls are also counted in total/unique logic, which might be tricky.
+         Polars unique() handles nulls as values.
+         But PK usually forbids nulls.
+         So first check nulls.
+         Then check uniqueness.)
+    """
+
+    name = "primary_key_valid"
+
+    def __call__(self, df: pl.LazyFrame, key_columns: list[str]) -> MetricResult:
+        schema = df.collect_schema()
+        existing_cols = set(schema.names())
+
+        missing = [col for col in key_columns if col not in existing_cols]
+        if missing:
+            return MetricResult(value=None, error=f"Missing key columns: {missing}")
+
+        try:
+            # 1. Check for Nulls
+            # Filter rows where ANY key column is null
+            null_condition = pl.any_horizontal(
+                [pl.col(c).is_null() for c in key_columns]
+            )
+            null_count = df.filter(null_condition).collect().height
+
+            # 2. Check for Duplicates
+            # We want to check uniqueness of the key combination
+            total_rows = df.collect().height
+            unique_rows = df.select(key_columns).unique().collect().height
+            duplicate_count = total_rows - unique_rows
+
+            total_invalid = null_count + duplicate_count
+
+            details = {}
+            if null_count > 0:
+                details["null_count"] = null_count
+            if duplicate_count > 0:
+                details["duplicate_count"] = duplicate_count
+
+            return MetricResult(value=total_invalid, details=details)
+
+        except Exception as e:
+            logger.error(f"Error calculating {self.name}: {e}")
+            return MetricResult(value=None, error=str(e))
+
+@register(
+    description="Check if the latest timestamp in a column is within a specified window",
+    parameters={
+        "timestamp_col": {
+            "type": str,
+            "required": True,
+            "description": "Name of the timestamp column",
+        },
+        "max_age_seconds": {
+            "type": int,
+            "required": True,
+            "description": "Maximum allowed age in seconds",
+        },
+    },
+)
+def freshness_check(
+    df: pl.LazyFrame, timestamp_col: str, max_age_seconds: int
+) -> MetricResult:
+    """Check if data is fresh enough.
+
+    Args:
+        df: LazyFrame to check.
+        timestamp_col: Name of the timestamp column.
+        max_age_seconds: Maximum allowed age in seconds (relative to now).
+
+    Returns:
+        100.0 if fresh, 0.0 if stale.
+        Details include 'age_seconds'.
+    """
+    from datetime import datetime, timezone
+
+    schema = df.collect_schema()
+    if timestamp_col not in schema:
+        return MetricResult(
+            value=None, error=f"Column '{timestamp_col}' not found in DataFrame"
+        )
+
+    try:
+        # Get max timestamp
+        max_ts = df.select(pl.col(timestamp_col).max()).collect().item(0, 0)
+
+        if max_ts is None:
+            return MetricResult(value=None, error="Timestamp column is empty or all null")
+
+        # Ensure max_ts is timezone-aware or naive consistent with now()
+        # Polars datetimes are usually naive or UTC.
+        # Let's assume UTC if naive, or compare with UTC now.
+        
+        now = datetime.now(timezone.utc)
+        
+        # If max_ts is naive, assume it's UTC? Or local?
+        # Polars often returns python datetime objects.
+        if max_ts.tzinfo is None:
+             # Assume UTC for comparison if naive
+             max_ts = max_ts.replace(tzinfo=timezone.utc)
+        
+        age = (now - max_ts).total_seconds()
+        
+        is_fresh = age <= max_age_seconds
+        
+        return MetricResult(
+            value=100.0 if is_fresh else 0.0,
+            details={"age_seconds": age, "max_timestamp": str(max_ts)}
+        )
+
+    except Exception as e:
+        logger.error(f"Error calculating freshness_check: {e}")
+        return MetricResult(value=None, error=str(e))

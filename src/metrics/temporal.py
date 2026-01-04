@@ -105,3 +105,61 @@ def business_hours_check(
         return MetricResult(value=100.0)
 
     return MetricResult(value=(valid_count / total_count) * 100.0)
+
+
+@register
+class DuplicateTimestamps:
+    """Counts duplicate timestamps in a column.
+
+    Returns the count of rows that have a duplicate timestamp (excluding the first occurrence).
+    """
+
+    name = "duplicate_timestamps"
+
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
+        schema = df.collect_schema()
+        col_names = schema.names()
+        if not col_names:
+            return MetricResult(value=None, error="No columns in DataFrame")
+
+        col_name = col_names[0]
+
+        try:
+            total_rows = df.collect().height
+            unique_rows = df.select(pl.col(col_name)).unique().collect().height
+
+            duplicate_count = total_rows - unique_rows
+            return MetricResult(value=duplicate_count)
+        except Exception as e:
+            logger.error(f"Error calculating {self.name} for {col_name}: {e}")
+            return MetricResult(value=None, error=str(e))
+
+
+@register
+class TimestampOrdering:
+    """Checks if timestamp_a <= timestamp_b for all rows.
+
+    Requires two columns in the input DataFrame.
+    Returns the count of rows where timestamp_a > timestamp_b.
+    """
+
+    name = "timestamp_ordering"
+
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
+        schema = df.collect_schema()
+        col_names = schema.names()
+        if len(col_names) < 2:
+            return MetricResult(
+                value=None, error="TimestampOrdering requires at least 2 columns"
+            )
+
+        col_a = col_names[0]
+        col_b = col_names[1]
+
+        try:
+            # Count rows where col_a > col_b
+            invalid_count = df.filter(pl.col(col_a) > pl.col(col_b)).collect().height
+            return MetricResult(value=invalid_count)
+        except Exception as e:
+            logger.error(f"Error calculating {self.name} for {col_a}, {col_b}: {e}")
+            return MetricResult(value=None, error=str(e))
