@@ -819,7 +819,7 @@
 | 14.1.5 | Implement `string_length_range` - min/max string length | None | src/metrics/validity_checks.py | Low | Should | completed | A1 |
 | 14.1.6 | Implement `leading_trailing_whitespace` - detect untrimmed strings | None | src/metrics/validity_checks.py | Low | Should | completed | A1 |
 | 14.1.7 | Implement `numeric_precision` - decimal places check | None | src/metrics/validity_checks.py | Medium | Could | completed | A2 |
-| 14.1.8 | Implement `date_format_consistency` - all dates same format | None | src/metrics/validity_checks.py | Medium | Should | not-started | |
+| 14.1.8 | Implement `date_format_consistency` - all dates same format | None | src/metrics/validity_checks.py | Medium | Should | completed | A2 |
 | 14.1.9 | Implement `future_date_check` - dates not in the future | None | src/metrics/validity_checks.py | Low | Should | completed | A1 |
 | 14.1.10 | Implement `business_hours_check` - timestamps in expected range | None | src/metrics/temporal.py | Medium | Could | completed | A1 |
 

@@ -132,3 +132,36 @@ def test_monotonic_check_decreasing():
 
     result = monotonic_check(df, direction="decreasing", strict=False)
     assert result.value == 0  # 4->4 is non-increasing
+from metrics.validity_checks import date_format_consistency
+
+
+def test_date_format_consistency_valid():
+    df = pl.LazyFrame({"date": ["2023-01-01", "2023-01-02"]})
+    result = date_format_consistency(df, format="%Y-%m-%d")
+    assert result.value == 100.0
+
+
+def test_date_format_consistency_invalid():
+    df = pl.LazyFrame({"date": ["2023-01-01", "01/02/2023"]})
+    # 1 valid, 1 invalid
+    result = date_format_consistency(df, format="%Y-%m-%d")
+    assert result.value == 50.0
+
+
+def test_date_format_consistency_mixed_nulls():
+    df = pl.LazyFrame({"date": ["2023-01-01", None, "invalid"]})
+    # Total non-null: 2. Valid: 1.
+    result = date_format_consistency(df, format="%Y-%m-%d")
+    assert result.value == 50.0
+
+
+def test_date_format_consistency_datetime():
+    df = pl.LazyFrame({"ts": ["2023-01-01 10:00:00", "2023-01-01 11:00:00"]})
+    result = date_format_consistency(df, format="%Y-%m-%d %H:%M:%S")
+    assert result.value == 100.0
+
+
+def test_date_format_consistency_wrong_type():
+    df = pl.LazyFrame({"num": [1, 2]})
+    result = date_format_consistency(df, format="%Y-%m-%d")
+    assert result.value is None
