@@ -34,12 +34,14 @@ All metrics operate on Polars LazyFrames and handle missing values gracefully. M
 | Metric Name | Category | Parameterized | Returns |
 |------------|----------|---------------|---------|
 | `AdoptionCategoryCheck` | Validity | No | float (%) |
+| `business_hours_check` | Temporal | **Yes** | float (%) |
 | `column_cardinality` | Completeness | No | int |
 | `column_max` | Basic Stats | No | float\|None |
 | `column_mean` | Basic Stats | No | float\|None |
 | `column_median` | Basic Stats | No | float\|None |
 | `column_min` | Basic Stats | No | float\|None |
 | `column_null_percentage` | Basic Stats | No | float\|None |
+| `column_order_check` | Table | **Yes** | float (0/100) |
 | `column_percentile` | Basic Stats | **Yes** | float\|None |
 | `column_stddev` | Basic Stats | No | float\|None |
 | `column_uniqueness_percentage` | Basic Stats | No | float\|None |
@@ -781,3 +783,68 @@ metrics:
 - [CUSTOM_METRICS.md](CUSTOM_METRICS.md) - Guide for implementing your own metrics
 - [ROADMAP_v1.md](ROADMAP_v1.md) - Future metrics planned for development
 - [examples/](../examples/) - Configuration examples using built-in metrics
+
+---
+
+## Table Checks
+
+Metrics that operate on the entire table structure or schema.
+
+### `column_order_check` ⚙️
+
+Checks if columns appear in the expected order.
+
+- **Returns:** `100.0` if correct, `0.0` otherwise
+- **Applies to:** Table scope
+- **Parameterized:** Yes
+
+**Parameters:**
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `expected_columns` | list | Yes | - | List of column names in expected order |
+| `strict` | bool | No | `true` | If true, columns must match exactly. If false, checks relative order of present columns. |
+
+**Example:**
+```yaml
+tasks:
+  - name: validate_schema_order
+    scope: table
+    metrics:
+      - column_order_check:
+          expected_columns: [id, name, created_at, updated_at]
+          strict: true
+```
+
+---
+
+## Temporal Metrics
+
+Metrics for validating date and time values.
+
+### `business_hours_check` ⚙️
+
+Calculates percentage of timestamps falling within business hours.
+
+- **Returns:** `float` (0-100)
+- **Applies to:** Datetime/Time columns
+- **Parameterized:** Yes
+
+**Parameters:**
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `start_hour` | int | No | 9 | Start hour of business day (inclusive) |
+| `end_hour` | int | No | 17 | End hour of business day (exclusive) |
+| `weekdays_only` | bool | No | `true` | If true, exclude weekends (Sat, Sun) |
+
+**Example:**
+```yaml
+tasks:
+  - name: validate_timestamps
+    scope: each_column
+    columns: [created_at]
+    metrics:
+      - business_hours_check:
+          start_hour: 8
+          end_hour: 18
+          weekdays_only: true
+```
