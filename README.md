@@ -2,11 +2,11 @@
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
-[![Status](https://img.shields.io/badge/status-development-orange)](https://github.com/yourusername/quivra)
+[![Status](https://img.shields.io/badge/status-development-orange)](https://github.com/yzm1/quivra)
 
 *Aim fast. Measure true.*
 
-> **Quivra** bundles every file, join, and metric you need into one lightning-fast quality-scoring pipeline—powered by [Polars](https://www.pola.rs/) and declared in plain YAML. (Version 0.2.0+)
+> **Quivra** bundles every file, join, and metric you need into one lightning-fast quality-scoring pipeline—powered by [Polars](https://www.pola.rs/) and declared in plain YAML.
 
 ---
 
@@ -15,69 +15,11 @@
 | What you get | How it helps |
 |--------------|--------------|
 | **One-file config** | Swap data sources or metrics without touching Python. |
-| **Lazy, columnar engine** | Handles multi-GB CSV/JSON on a laptop using Polars + Apache Arrow. |
+| **Lazy, columnar engine** | Handles multi-GB CSV/JSON/Parquet on a laptop using Polars + Apache Arrow. |
 | **Extensible plug-ins** | Add a new quality metric with `@register`—no core patching. |
-| **Flexible Data View Strategies** | Slice and dice your data for various analyses: global column checks, grouped iterative analysis, horizontal slices (per-column or aggregate), and predictor-target correlations. |
+| **Flexible scopes** | Slice and dice your data: per-column checks, grouped analysis, table-wide aggregates, and correlations. |
 | **Solid logs & dry-run validation** | Catch schema mistakes and configuration errors before you wait for compute. |
 | **Apache 2.0-licensed & lightweight** | Zero vendor lock-in, install via `pip` in under 10 s. |
-
----
-
-## Supported Data Sources
-
-- **Local Files**: CSV, JSON, Parquet
-- **Remote Files**: S3, HTTP/HTTPS (via Polars)
-- **Databases**: PostgreSQL (via `connectorx`, requires `quivra[db]`)
-
-### Database Support
-
-To use database sources, install with the `db` extra:
-```bash
-pip install "quivra[db]"
-```
-
-Configure a database source in your YAML:
-```yaml
-data_sources:
-  - name: my_db_source
-    files:
-      - alias: users
-        path: "postgresql://user:password@localhost:5432/mydb"
-        query: "SELECT * FROM users WHERE active = true"
-```
-
-### Remote File Support (S3, HTTP)
-
-Quivra supports reading files directly from S3 or HTTP(S) URLs using Polars' built-in capabilities.
-
-**S3 Configuration:**
-To read from S3 (`s3://bucket/key`), ensure your environment is configured with AWS credentials. Polars uses the `aws-sdk-rust` default credential chain.
-
-Set environment variables before running Quivra:
-```bash
-export AWS_ACCESS_KEY_ID=your_access_key
-export AWS_SECRET_ACCESS_KEY=your_secret_key
-export AWS_REGION=us-east-1
-# Optional:
-# export AWS_SESSION_TOKEN=your_session_token
-```
-
-**Example Config:**
-```yaml
-data_sources:
-  - name: cloud_data
-    files:
-      - alias: remote_csv
-        path: "s3://my-bucket/data/file.csv"
-      - alias: public_data
-        path: "https://example.com/data.parquet"
-```
-
-## Extending Quivra
-
-Quivra is designed to be extensible. You can add support for custom file formats using plugins.
-
-- **Custom Data Loaders**: See [docs/plugins.md](docs/plugins.md) for instructions on how to create and register custom file loaders.
 
 ---
 
@@ -87,303 +29,273 @@ Quivra is designed to be extensible. You can add support for custom file formats
 # 1. Install
 pip install quivra
 
-# Or, from source (dev):
-# git clone https://github.com/yzm1/quivra.git && cd quivra
-# pip install -e .
-
-# 2. Create a sample data file (e.g., data/my_data.csv)
-# id,group,value
-# 1,A,10
-# 2,A,12
-# 3,B,100
-
-# 3. Create a configuration (e.g., my_config.yaml)
-# See "Minimal Config" below.
-
-# 4. Run Quivra
-quivra -c my_config.yaml
-
-# Optional: validate config only (no execution)
-# quivra -c my_config.yaml --validate
+# 2. Create a config file (my_config.yaml)
 ```
-
-For a fuller walkthrough (thresholds, formats, S3/HTTP tips), see docs/GETTING_STARTED.md.
-
-You’ll see a tidy Markdown table like (example output):
-
-```markdown
-| analysis_task   | column   | metric                   |   value |
-|:----------------|:---------|:-------------------------|--------:|
-| basic_checks    | id       | column_null_percentage   |       0 |
-| basic_checks    | group    | column_null_percentage   |       0 |
-| basic_checks    | value    | column_null_percentage   |       0 |
-| stability_check | value    | cross_run_output_stability | { ... } |
-```
-
----
-## Example Configurations
-
-### Example 1: Local CSV with Basic Metrics
 
 ```yaml
-# example_csv.yaml
-data_sources:
-  - name: sales_data
+# my_config.yaml
+sources:
+  - name: my_data
     files:
-      - alias: sales
-        path: "data/sales.csv"
+      - alias: main
+        path: data/sales.csv
 
-analysis_tasks:
-  - name: basic_checks
-    dataset: sales_data
+validate:
+  - name: quality_checks
+    dataset: my_data
     scope: each_column
     checks:
+      - row_count
       - column_null_percentage
-      - column_mean
-      - column_std
-    thresholds:
-      column_null_percentage: 0.05  # Alert if >5% nulls
+      - column_uniqueness_percentage
 ```
-
-Run: `quivra -c example_csv.yaml --out results.csv`
-
-### Example 2: Local Parquet with Column Slicing
-
-```yaml
-# example_parquet.yaml
-data_sources:
-  - name: timeseries_features
-    files:
-      - alias: features
-        path: "data/model_features.parquet"
-
-analysis_tasks:
-  - name: feature_slice_analysis
-    dataset: timeseries_features
-    scope: table
-    strategy_options:
-      column_range: "feature_1,feature_10"  # Analyze columns feature_1 through feature_10
-    checks:
-      - slice_mean
-      - slice_std
-    thresholds:
-      slice_mean: [0.0, 100.0]  # Warn if mean outside range
-```
-
-Run: `quivra -c example_parquet.yaml`
-
-### Example 3: S3 Remote File with AWS Credentials
 
 ```bash
-# Set AWS credentials first
-export AWS_ACCESS_KEY_ID=your_access_key
-export AWS_SECRET_ACCESS_KEY=your_secret_key
+# 3. Run Quivra
+quivra -c my_config.yaml
+```
+
+You'll see output like:
+
+```
+| task           | column | metric                       |   value |
+|:---------------|:-------|:-----------------------------|--------:|
+| quality_checks | id     | row_count                    |     100 |
+| quality_checks | id     | column_null_percentage       |       0 |
+| quality_checks | id     | column_uniqueness_percentage |     1.0 |
+| quality_checks | name   | column_null_percentage       |    0.02 |
+...
+```
+
+For more details, see [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
+
+---
+
+## Supported Data Sources
+
+- **Local Files**: CSV, JSON, Parquet
+- **Remote Files**: S3, HTTP/HTTPS (via Polars)
+- **Databases**: PostgreSQL, MySQL, SQLite, and more (via `connectorx`, requires `quivra[db]`)
+
+### Database Support
+
+```bash
+pip install "quivra[db]"
+```
+
+```yaml
+sources:
+  - name: db_source
+    files:
+      - alias: users
+        connection_uri: "postgresql://user:pass@localhost:5432/mydb"
+        query: "SELECT * FROM users WHERE active = true"
+```
+
+### Remote File Support (S3, HTTP)
+
+```bash
+export AWS_ACCESS_KEY_ID=your_key
+export AWS_SECRET_ACCESS_KEY=your_secret
 export AWS_REGION=us-east-1
 ```
 
 ```yaml
-# example_s3.yaml
-data_sources:
-  - name: production_logs
+sources:
+  - name: remote_data
     files:
-      - alias: logs
-        path: "s3://my-company-data/logs/2024/production.parquet"
-
-analysis_tasks:
-  - name: log_completeness
-    dataset: production_logs
-    scope: each_column
-    checks:
-      - column_null_percentage
-      - column_unique_count
-    thresholds:
-      column_null_percentage: 0.01  # Production data should be near-complete
-
+      - alias: s3_file
+        path: "s3://my-bucket/data/file.parquet"
+      - alias: http_file
+        path: "https://example.com/data.csv"
 ```
 
-Run: `quivra -c example_s3.yaml --out s3_results.csv`
-
-**Note:** S3 URLs also support query parameters (e.g., `s3://bucket/file.parquet?version=2`), which Quivra handles transparently.
-
 ---
-## Key Concepts (v0.6.0+)
+
+## Key Concepts
 
 | Term | Description |
-|------|-----------|
-| **Data Source Definition** (`data_sources`) | A logical table defined in your YAML, built by loading and optionally joining one or more source files (CSV, JSON). |
-| **Analysis Task** (`analysis_tasks`) | A specific analysis to perform. It links a `DataSourceDefinition` with a `DataViewStrategy` and a set of metrics. |
-| **Scope** (`scope` in an Analysis Task) | Defines *how* data from the source is sliced, grouped, or prepared before metrics are applied. Examples: `each_column`, `per_group`, `table`. |
-| **Strategy Options** (`strategy_options` in an Analysis Task) | A dictionary of parameters specific to the chosen `scope` (e.g., `id_col` for `per_group`, or `column_range` for slice strategies). |
-| **Metric** | A Python callable (function or class instance) that takes a Polars LazyFrame (or specific structure for some strategies) and returns a result (scalar, dict, list). Registered via `@register`. Metrics can declare `requires_capabilities` to ensure compatibility with view strategies. |
-| **Capability** (`ViewCapability`) | A feature or characteristic of the data slice that a View Strategy provides (e.g., `ITERATES_OVER_COLUMNS`, `PROVIDES_AGGREGATE_SLICE`). Metrics declare capabilities they require. |
-
+|------|-------------|
+| **sources** | Data source definitions—load and optionally join CSV, JSON, Parquet, or database tables. |
+| **validate** | Analysis tasks that apply metrics to your data sources. |
+| **scope** | How data is sliced for analysis: `each_column`, `per_group`, `table`, `column_range`, or `correlation`. |
+| **checks** | List of metrics to run (e.g., `row_count`, `column_null_percentage`). |
 
 ---
 
-## Minimal Config (`example.yaml` for v0.6.0+)
+## Example Configurations
+
+### Basic: Per-Column Quality Checks
 
 ```yaml
-# example.yaml
-# Ensure 'data/intermediate.csv' and 'data/final.json' exist relative to where you run Quivra.
-
-data_sources:
-  - name: fusion_demo
+sources:
+  - name: sales
     files:
-      - alias: mid
-        path: data/intermediate.csv # Example content: item,iteration,score_A,score_B
-        cols: [item, iteration, score_A, score_B]
-      - alias: fin
-        path: data/final.json       # Example content: item_id,final_metric_N2
-        cols: [item_id, final_metric_N2]
-        rename: {item_id: item} # Ensure join key 'item' matches
-    join:
-      - {left: mid.item, right: fin.item, how: inner}
+      - alias: data
+        path: data/sales.csv
 
-analysis_tasks:
-  - name: convergence_analysis
-    dataset: fusion_demo # Alias for data_source_name
+validate:
+  - name: basic_quality
+    dataset: sales
+    scope: each_column
+    checks:
+      - row_count
+      - column_null_percentage
+      - column_mean
+    thresholds:
+      column_null_percentage: 0.05  # Fail if >5% nulls
+```
+
+### Grouped Analysis
+
+```yaml
+sources:
+  - name: timeseries
+    files:
+      - alias: metrics
+        path: data/metrics.csv
+
+validate:
+  - name: stability_per_entity
+    dataset: timeseries
     scope: per_group
     strategy_options:
-      id_col: "item"
-      order_col: "iteration"
-    checks: [column_null_percentage] # Applied to all columns in each group
-    column_metrics:
-      - cols: ["^score_.*$"] # Regex for score_A, score_B
-        metrics: [cross_run_output_stability] # Needs grouped, ordered data
+      group_by: entity_id
+      order_by: timestamp
+    checks:
+      - column_null_percentage
+      - cross_run_output_stability
+```
 
-  - name: correlation_study
-    dataset: fusion_demo
+### Multi-File Join
+
+```yaml
+sources:
+  - name: joined_data
+    files:
+      - alias: orders
+        path: data/orders.csv
+      - alias: customers
+        path: data/customers.csv
+    join:
+      - left: orders.customer_id
+        right: customers.id
+        how: inner
+
+validate:
+  - name: join_quality
+    dataset: joined_data
+    scope: each_column
+    checks:
+      - row_count
+      - duplicate_row_count
+```
+
+### Correlation Analysis
+
+```yaml
+validate:
+  - name: feature_correlation
+    dataset: my_data
     scope: correlation
     strategy_options:
-      predictor_cols: [score_A, score_B] 
-      target_cols: [final_metric_N2]
-    checks: [pearson_r] # Assumes pearson_r metric is registered
+      predictor_cols: [feature_a, feature_b]
+      target_cols: [outcome]
+    checks:
+      - pearson_r
 ```
 
-Run:
+---
+
+## Scopes Reference
+
+| Scope | Description | Required Options |
+|-------|-------------|------------------|
+| `each_column` | Apply metrics to each column independently | None |
+| `per_group` | Group by a column, order within groups, then apply metrics | `group_by`, `order_by` |
+| `table` | Apply metrics to an entire column slice as one unit | `column_range` |
+| `column_range` | Apply metrics to each column in a specified range | `column_range` |
+| `correlation` | Analyze predictor-target relationships | `predictor_cols`, `target_cols` |
+
+---
+
+## CLI Reference
 
 ```bash
-python -m quivra -c example.yaml --out report.csv
+quivra -c config.yaml                    # Run pipeline
+quivra -c config.yaml --out results.csv  # Save to CSV
+quivra -c config.yaml --validate         # Dry-run validation only
+quivra --list-metrics                    # Show available metrics
+quivra --version                         # Show version
+quivra --build-config                    # Interactive config builder
 ```
 
 ---
 
-## CLI Cheatsheet
-
-| Command | What it does |
-|---------|--------------|
-| `python -m quivra -c cfg.yaml` | Execute pipeline, print table to console. |
-| `--out results.csv` | Write results to a CSV file. |
-| `--validate-only`   | Parse YAML, build data source DAGs, validate strategy options and metric capabilities, but do not run metrics. |
-| `--list-metrics`    | Show every registered metric, its description, and required capabilities. |
-| `--log-level DEBUG` | Verbose logging for troubleshooting. |
-| `--version`         | Display Quivra version. |
-| `--build-config`    | Start interactive YAML configuration builder (experimental). |
-
-
----
-
-## Adding Your Own Metric
-
-1.  Create a Python file (e.g., `my_company_metrics/custom_checks.py`).
-2.  Define your metric as a class or function.
-3.  Decorate it with `@register` from `quivra.registry`.
-4.  (Recommended) Add a `requires_capabilities: set[ViewCapability]` attribute to your metric class/function.
-5.  Ensure this module/package is importable (e.g., in `PYTHONPATH` or installed).
-6.  Specify the package in your Quivra YAML under `metric_packages` or use entry points.
+## Adding Custom Metrics
 
 ```python
-# my_company_metrics/custom_checks.py
+# my_metrics.py
 import polars as pl
 from quivra.registry import register
-from quivra.capabilities import ViewCapability # Import capabilities
-from typing import Set
 
 @register
-class MyCustomRowCount:
-    name = "my_custom_row_count"
-    # This metric can operate on any slice where it just needs to count rows.
-    # If it iterates columns, it would need ITERATES_OVER_COLUMNS.
-    # If it expects the full data source, it might require PROVIDES_FULL_DATASOURCE.
-    requires_capabilities: Set[ViewCapability] = { 
-        ViewCapability.PROVIDES_FULL_DATASOURCE, 
-        ViewCapability.PROVIDES_AGGREGATE_SLICE 
-    } # Example: works on full data or an aggregate slice
+def my_custom_check(lf: pl.LazyFrame) -> float:
+    """Calculate custom quality score."""
+    df = lf.collect()
+    return df.height / 1000  # Example calculation
 
-    def __call__(self, df: pl.LazyFrame) -> int:
-        return df.collect().height
+# Or as a class:
+@register
+class MyMetric:
+    name = "my_metric"
+    
+    def __call__(self, lf: pl.LazyFrame) -> dict:
+        return {"result": lf.collect().height}
+```
 
-# In your Quivra YAML:
-# metric_packages:
-#  - my_company_metrics 
-#  - my_company_metrics.custom_checks # More specific if needed
+Reference in your config:
+
+```yaml
+metric_packages:
+  - my_metrics
+
+validate:
+  - name: custom_analysis
+    dataset: my_data
+    scope: each_column
+    checks:
+      - my_custom_check
+      - my_metric
 ```
 
 ---
 
-## Data View Strategies & Their Options
+## Extending Quivra
 
-Quivra uses different strategies to prepare data for your metrics. You specify these in an `AnalysisTask` under `scope` (or `view`), and provide parameters under `strategy_options`.
-
-| Scope (`scope`) | Description & Key Capabilities | Required `strategy_options` |
-|-----------------|--------------------------------|-----------------------------|
-| `each_column`   | Applies metrics to each column globally across all rows. (Caps: `PROVIDES_FULL_DATASOURCE`, `ITERATES_OVER_COLUMNS`) | None |
-| `per_group`     | Groups data by `id_col`, orders by `order_col` within groups, then applies metrics per column. (Caps: `ACCEPTS_DATASOURCE_GROUPING`, `ACCEPTS_DATASOURCE_ORDERING`, `ITERATES_OVER_COLUMNS`) | `id_col`, `order_col` |
-| `column_range`  | Selects a horizontal range of columns (`column_range`). Metrics are then applied *iteratively to each individual column* within that slice. (Caps: `ACCEPTS_COLUMN_RANGE_SLICING`, `ITERATES_OVER_COLUMNS`) | `column_range` (e.g., "start_col,end_col") |
-| `table`         | Selects a horizontal range of columns (`column_range`). Metrics are applied *once to the entire multi-column slice*. (Caps: `ACCEPTS_COLUMN_RANGE_SLICING`, `PROVIDES_AGGREGATE_SLICE`) | `column_range` |
-| `correlation`   | Analyzes relationships between `predictor_cols` and `target_cols`, optionally grouped by `group_by_cols`. (Caps: `PROVIDES_PREDICTOR_TARGET_PAIR`, `ACCEPTS_DATASOURCE_GROUPING`) | `predictor_cols`, `target_cols`. Optional: `group_by_cols`. |
-
----
-
-## Migration Guide
-
-### Upgrading from v0.1 to v0.2
-
-Version 0.2 introduces simplified view strategy names (scopes) and field updates.
-
-**Field Renames:**
-- `task_id` -> `name`
-- `data_source` -> `dataset`
-- `data_view_strategy` -> `scope`
-- `metrics` -> `checks` (or `default_metrics`)
-
-**Scope Renames:**
-- `column_global` -> `each_column`
-- `grouped_column_iterative` -> `per_group`
-- `slice_column_iterative` -> `column_range`
-- `slice_aggregate` -> `table`
-
-You can automatically migrate your configuration files using the CLI:
-
-```bash
-quivra --migrate-config old_config.yaml
-```
-
-This will update the file in-place. To preview changes without saving, use `--validate` (dry-run):
-
-```bash
-quivra --migrate-config old_config.yaml --validate
-```
+- **Custom Data Loaders**: See [docs/plugins.md](docs/plugins.md) for custom file format support.
+- **Custom Metrics**: See [docs/CUSTOM_METRICS.md](docs/CUSTOM_METRICS.md) for advanced metric development.
 
 ---
 
 ## Documentation
 
-*   [Getting Started](docs/GETTING_STARTED.md): Setup and first steps.
-*   [Configuration Reference](docs/CONFIG_REFERENCE.md): Detailed YAML schema.
-*   [Custom Metrics](docs/CUSTOM_METRICS.md): How to write your own metrics.
-*   [Performance Guide](docs/PERFORMANCE.md): Optimization tips.
-*   [Plugin System](docs/plugins.md): Adding custom data loaders.
-*   [Architecture Decisions](docs/ADR/): Key design choices.
+- [Getting Started](docs/GETTING_STARTED.md): Setup and first steps
+- [Configuration Reference](docs/CONFIG_REFERENCE.md): Complete YAML schema
+- [Custom Metrics](docs/CUSTOM_METRICS.md): Writing your own metrics
+- [Performance Guide](docs/PERFORMANCE.md): Optimization tips
+- [Plugin System](docs/plugins.md): Custom data loaders
+
+---
 
 ## Contributing
 
-1.  Fork & `git clone`
-2.  `pip install -e ".[dev]"`  
-3.  `pytest` – ensure all tests pass.
-4.  Submit a PR; small, focused changes are reviewed fastest.
+1. Fork & clone: `git clone https://github.com/yzm1/quivra.git`
+2. Install dev dependencies: `pip install -e ".[dev]"`
+3. Run tests: `pytest`
+4. Submit a PR
 
-We use **Ruff** for formatting and linting. Pre-commit hooks can help automate this.
+We use **Ruff** for formatting and linting.
 
 ---
 
@@ -391,18 +303,13 @@ We use **Ruff** for formatting and linting. Pre-commit hooks can help automate t
 
 **Quivra** is developed and maintained by **Yali Zak-Malkin** (yalizakmalkin@gmail.com).
 
-*   GitHub: [yzm1](https://github.com/yzm1)
-*   LinkedIn: [yzm-sw](https://www.linkedin.com/in/yzm-sw/)
+- GitHub: [yzm1](https://github.com/yzm1)
+- LinkedIn: [yzm-sw](https://www.linkedin.com/in/yzm-sw/)
 
-Special thanks to the open-source community and the Polars team for their excellent work.
+---
 
 ## License
 
-Quivra is distributed under the **Apache License 2.0**.  
-You may freely use, modify, and distribute it—commercially or otherwise—provided you comply with the terms in `LICENSE` and keep the accompanying `NOTICE` file.
-
-**Tip:** add `# SPDX-License-Identifier: Apache-2.0` to new source files.
-
----
+Apache License 2.0. See [LICENSE](LICENSE) for details.
 
 *© 2025-2026 — Quivra project.*
