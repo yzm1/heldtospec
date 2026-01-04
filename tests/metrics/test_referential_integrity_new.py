@@ -4,7 +4,12 @@ import polars as pl
 import pytest
 
 from quivra.metric_result import MetricResult
-from src.metrics.cross_table import referential_integrity, orphan_count, lookup_coverage
+from src.metrics.cross_table import (
+    referential_integrity,
+    orphan_count,
+    lookup_coverage,
+    foreign_key_null_rate,
+)
 
 
 def test_referential_integrity_all_valid():
@@ -452,5 +457,66 @@ def test_lookup_coverage_empty_child():
     assert result.value == 0.0  # No parent values used
     assert result.details["used_count"] == 0
     assert result.details["total_parent_count"] == 3
+
+
+# ===== Tests for foreign_key_null_rate metric =====
+
+
+def test_foreign_key_null_rate_no_nulls():
+    """Test foreign_key_null_rate when no nulls exist."""
+    df = pl.LazyFrame({"customer_id": [1, 2, 3, 4, 5]})
+
+    result = foreign_key_null_rate(df=df, column="customer_id")
+
+    assert result.value == 0.0
+    assert result.details["null_count"] == 0
+    assert result.details["total_count"] == 5
+    assert result.details["null_percentage"] == 0.0
+
+
+def test_foreign_key_null_rate_some_nulls():
+    """Test foreign_key_null_rate with partial nulls."""
+    df = pl.LazyFrame({"customer_id": [1, 2, None, 4, None]})
+
+    result = foreign_key_null_rate(df=df, column="customer_id")
+
+    assert result.value == 0.4  # 2 out of 5 = 40%
+    assert result.details["null_count"] == 2
+    assert result.details["total_count"] == 5
+    assert result.details["null_percentage"] == 40.0
+
+
+def test_foreign_key_null_rate_all_nulls():
+    """Test foreign_key_null_rate when all values are null."""
+    df = pl.LazyFrame({"customer_id": [None, None, None]})
+
+    result = foreign_key_null_rate(df=df, column="customer_id")
+
+    assert result.value == 1.0  # 100% null
+    assert result.details["null_count"] == 3
+    assert result.details["total_count"] == 3
+    assert result.details["null_percentage"] == 100.0
+
+
+def test_foreign_key_null_rate_empty_table():
+    """Test foreign_key_null_rate with empty table."""
+    df = pl.LazyFrame({"customer_id": []}, schema={"customer_id": pl.Int64})
+
+    result = foreign_key_null_rate(df=df, column="customer_id")
+
+    assert result.value == 0.0  # No rows = 0% null
+    assert result.details["null_count"] == 0
+    assert result.details["total_count"] == 0
+
+
+def test_foreign_key_null_rate_missing_column():
+    """Test foreign_key_null_rate with missing column."""
+    df = pl.LazyFrame({"order_id": [1, 2, 3]})
+
+    result = foreign_key_null_rate(df=df, column="customer_id")
+
+    assert result.value is None
+    assert "not found in table" in result.error
+
 
 

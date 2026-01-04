@@ -519,6 +519,80 @@ def lookup_coverage(
         return MetricResult(value=None, error=f"{type(e).__name__}: {str(e)}")
 
 
+@register(
+    description="Calculate percentage of foreign key column values that are NULL (optional relationship validation)",
+    parameters={
+        "column": {
+            "type": str,
+            "required": True,
+            "description": "The foreign key column to check for nulls",
+        },
+    },
+)
+def foreign_key_null_rate(df: pl.LazyFrame, column: str) -> MetricResult:
+    """Calculate percentage of FK column values that are NULL.
+
+    Useful for validating optional vs required relationships. Unlike other cross-table
+    metrics, this doesn't need references - it just counts nulls in the FK column.
+
+    Example YAML config:
+        analysis_tasks:
+          - name: validate_orders
+            dataset: orders
+            scope: each_column
+
+            column_metrics:
+              - cols: [customer_id]
+                metrics:
+                  - name: foreign_key_null_rate
+                    parameters:
+                      column: customer_id
+                    threshold:
+                      max: 0.05  # Fail if >5% nulls (mostly required)
+
+    Args:
+        df: The table containing the FK column
+        column: FK column name to check
+
+    Returns:
+        MetricResult with:
+          - value: Ratio of null values (0.0 to 1.0)
+          - details: null_count, total_count, null_percentage
+    """
+    schema = df.collect_schema()
+    if column not in schema.names():
+        return MetricResult(
+            value=None, error=f"Column '{column}' not found in table"
+        )
+
+    try:
+        # Count total and null rows
+        counts = df.select(
+            pl.len().alias("total"), pl.col(column).is_null().sum().alias("nulls")
+        ).collect()
+
+        total_count = counts.item(0, "total")
+        null_count = counts.item(0, "nulls")
+
+        # Calculate null rate
+        null_rate = null_count / total_count if total_count > 0 else 0.0
+        null_pct = null_rate * 100
+
+        return MetricResult(
+            value=null_rate,
+            details={
+                "null_count": null_count,
+                "total_count": total_count,
+                "null_percentage": round(null_pct, 2),
+                "fk_column": column,
+            },
+        )
+
+    except Exception as e:
+        return MetricResult(value=None, error=f"{type(e).__name__}: {str(e)}")
+
+
+
 # Legacy version using parent_values list (backward compatibility)
 @register(
     description="Check referential integrity - count foreign key values that don't exist in the parent table's key column (legacy version)",
