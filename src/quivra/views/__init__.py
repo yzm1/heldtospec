@@ -22,6 +22,8 @@ from .strategies import (
     EachRowStrategy,
     GroupedColumnIterativeOptions,
     GroupedColumnIterativeStrategy,
+    PartitionedOptions,
+    PartitionedStrategy,
     PredictorTargetCorrelationOptions,
     PredictorTargetCorrelationStrategy,
     SliceAggregateOptions,

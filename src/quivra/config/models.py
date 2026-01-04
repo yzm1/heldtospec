@@ -127,6 +127,7 @@ class AnalysisTask(BaseModel):
         "each_column",
         "each_row",
         "per_group",
+        "partitioned",
         "table",
         "column_range",
         "correlation",

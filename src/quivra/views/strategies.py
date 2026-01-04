@@ -26,6 +26,12 @@ class EachRowOptions(BaseStrategyOptions):
     pass
 
 
+class PartitionedOptions(BaseStrategyOptions):
+    partition_by: str = Field(
+        description="Column name to partition by.",
+    )
+
+
 class GroupedColumnIterativeOptions(BaseStrategyOptions):
     group_by: str = Field(
         description="Column name to group by.",
@@ -632,6 +638,82 @@ class PredictorTargetCorrelationStrategy(ViewStrategy):
                 raise ViewError(
                     f"Task '{task.name}', {self.strategy_name}: Error for target '{t_col}' in group {grp_key_val}: {e}"
                 ) from e
+
+
+class PartitionedStrategy(ViewStrategy):
+    strategy_name = "partitioned"
+    options_model = PartitionedOptions
+    provides_capabilities: set[ViewCapability] = {
+        ViewCapability.PROVIDES_AGGREGATE_SLICE,
+    }
+
+    def validate_options_against_schema(
+        self,
+        parsed_options: BaseStrategyOptions,
+        available_columns: list[str],
+        task_name: str,
+    ) -> None:
+        opts = parsed_options
+        if not isinstance(opts, PartitionedOptions):
+            raise ViewError("Internal: options type mismatch for PartitionedStrategy.")
+
+        if opts.partition_by not in available_columns:
+            raise ConfigError(
+                f"Task '{task_name}', {self.strategy_name}: partition_by column '{opts.partition_by}' not found in dataset."
+            )
+
+    def generate_slices(
+        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseStrategyOptions
+    ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
+        if not isinstance(opts, PartitionedOptions):
+            raise ViewError("Internal: options type mismatch for PartitionedStrategy.")
+
+        logger.info(
+            f"Task '{task.name}', {self.strategy_name}: Partitioning by '{opts.partition_by}'."
+        )
+
+        # Apply column filters if any
+        final_columns = self.resolve_columns(
+            df,
+            opts.columns,
+            opts.exclude_columns,
+            protected_columns={opts.partition_by},
+        )
+        df_filtered = df.select(final_columns)
+
+        try:
+            # Collect unique partition keys
+            partition_keys_df = (
+                df_filtered.select(opts.partition_by)
+                .unique()
+                .sort(opts.partition_by)
+                .collect()
+            )
+
+            if partition_keys_df.is_empty():
+                logger.warning(
+                    f"Task '{task.name}', {self.strategy_name}: No unique keys found for '{opts.partition_by}'. No slices generated."
+                )
+                return
+
+            partition_keys = partition_keys_df[opts.partition_by].to_list()
+
+            for p_val in partition_keys:
+                logger.debug(f"Processing partition: {p_val}")
+                p_df = df_filtered.filter(pl.col(opts.partition_by) == p_val)
+                meta = {
+                    "view_strategy": self.strategy_name,
+                    "task_name": task.name,
+                    opts.partition_by: p_val,
+                    "partition_value": p_val,
+                }
+                yield p_df, meta
+
+        except Exception as e:
+            logger.error(f"Error during partitioned iteration: {e}", exc_info=True)
+            raise ViewError(
+                f"Task '{task.name}', {self.strategy_name}: Error processing partitions: {e}"
+            ) from e
 
 
 def _get_all_subclasses(cls: type) -> set[type]:
