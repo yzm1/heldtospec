@@ -7,6 +7,7 @@ from quivra.metric_result import MetricResult
 from src.metrics.cross_table import (
     referential_integrity,
     orphan_count,
+    orphan_rows,
     lookup_coverage,
     foreign_key_null_rate,
 )
@@ -316,6 +317,114 @@ def test_orphan_count_error_missing_column():
 
     assert result.value is None
     assert "not found in table" in result.error
+
+
+# ===== Tests for orphan_rows metric =====
+
+
+def test_orphan_rows_with_orphans():
+    """Test orphan_rows returns actual row data for orphans."""
+    parent = pl.LazyFrame({"id": [1, 2, 3]})
+    child = pl.LazyFrame(
+        {
+            "order_id": [101, 102, 103, 104, 105],
+            "customer_id": [1, 2, 99, 999, 1],
+            "amount": [100.0, 200.0, 150.0, 300.0, 50.0],
+        }
+    )
+
+    references = {"customers": parent}
+
+    result = orphan_rows(
+        df=child,
+        column="customer_id",
+        references=references,
+        parent="customers",
+        parent_column="id",
+        sample_size=10,
+    )
+
+    assert result.value == 2  # 2 orphan rows
+    assert result.details["orphan_count"] == 2
+    assert result.details["sample_size"] == 2
+    assert len(result.details["sample_rows"]) == 2
+
+    # Check that we got actual row data
+    sample_rows = result.details["sample_rows"]
+    orphan_customer_ids = [row["customer_id"] for row in sample_rows]
+    assert set(orphan_customer_ids) == {99, 999}
+
+    # Verify all columns are present
+    assert "order_id" in sample_rows[0]
+    assert "amount" in sample_rows[0]
+
+
+def test_orphan_rows_no_orphans():
+    """Test orphan_rows when there are no orphans."""
+    parent = pl.LazyFrame({"id": [1, 2, 3]})
+    child = pl.LazyFrame({"order_id": [101, 102, 103], "customer_id": [1, 2, 3]})
+
+    references = {"customers": parent}
+
+    result = orphan_rows(
+        df=child,
+        column="customer_id",
+        references=references,
+        parent="customers",
+        parent_column="id",
+    )
+
+    assert result.value == 0
+    assert result.details["orphan_count"] == 0
+    assert result.details["sample_size"] == 0
+    assert result.details["sample_rows"] == []
+
+
+def test_orphan_rows_custom_sample_size():
+    """Test orphan_rows respects sample_size parameter."""
+    parent = pl.LazyFrame({"id": [1, 2]})
+    child = pl.LazyFrame(
+        {
+            "order_id": [101, 102, 103, 104, 105],
+            "customer_id": [99, 100, 101, 102, 103],  # All orphans
+        }
+    )
+
+    references = {"customers": parent}
+
+    result = orphan_rows(
+        df=child,
+        column="customer_id",
+        references=references,
+        parent="customers",
+        parent_column="id",
+        sample_size=3,  # Request only 3 samples
+    )
+
+    assert result.value == 5  # Total orphan count
+    assert result.details["orphan_count"] == 5
+    assert result.details["sample_size"] == 3  # But only 3 samples returned
+    assert len(result.details["sample_rows"]) == 3
+
+
+def test_orphan_rows_error_missing_column():
+    """Test orphan_rows with missing FK column."""
+    parent = pl.LazyFrame({"id": [1, 2, 3]})
+    child = pl.LazyFrame({"order_id": [101, 102]})
+
+    references = {"customers": parent}
+
+    result = orphan_rows(
+        df=child,
+        column="customer_id",
+        references=references,
+        parent="customers",
+        parent_column="id",
+    )
+
+    assert result.value is None
+    assert "not found in table" in result.error
+
 
 
 # ===== Tests for lookup_coverage metric =====

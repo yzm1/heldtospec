@@ -367,6 +367,149 @@ def orphan_count(
 
 
 @register(
+    description="Return sample rows with orphan FK values for debugging (rows that fail referential integrity)",
+    parameters={
+        "column": {
+            "type": str,
+            "required": True,
+            "description": "The foreign key column in the current table to validate",
+        },
+        "parent": {
+            "type": str,
+            "required": True,
+            "description": "The alias of the parent table from the 'references:' block",
+        },
+        "parent_column": {
+            "type": str,
+            "required": True,
+            "description": "The primary key column name in the parent table",
+        },
+        "sample_size": {
+            "type": int,
+            "required": False,
+            "default": 10,
+            "description": "Number of sample orphan rows to return. Default is 10.",
+        },
+        "ignore_nulls": {
+            "type": bool,
+            "required": False,
+            "default": True,
+            "description": "If True, null FK values are ignored. Default is True.",
+        },
+    },
+)
+def orphan_rows(
+    df: pl.LazyFrame,
+    column: str,
+    references: dict[str, pl.LazyFrame],
+    parent: str,
+    parent_column: str,
+    sample_size: int = 10,
+    ignore_nulls: bool = True,
+) -> MetricResult:
+    """Return sample rows with orphan FK values for debugging.
+
+    Unlike orphan_count which just returns a count, this metric returns the actual
+    rows that have orphan FK values. Useful for debugging referential integrity issues.
+
+    Example YAML config:
+        analysis_tasks:
+          - name: debug_orders
+            dataset: orders
+            scope: table
+
+            references:
+              customers: customers_source
+
+            table_metrics:
+              - name: orphan_rows
+                parameters:
+                  column: customer_id
+                  parent: customers
+                  parent_column: id
+                  sample_size: 20
+
+    Args:
+        df: The child table (as LazyFrame)
+        column: FK column name in child table
+        references: Dict of {alias: LazyFrame} injected by evaluator
+        parent: Alias of parent table (from references dict)
+        parent_column: PK column name in parent table
+        sample_size: Number of sample rows to return
+        ignore_nulls: Whether to ignore null FK values
+
+    Returns:
+        MetricResult with:
+          - value: Number of orphan rows
+          - details: orphan_count, sample_rows (list of dicts), columns
+    """
+    # Validate inputs
+    schema = df.collect_schema()
+    if column not in schema.names():
+        return MetricResult(
+            value=None, error=f"FK column '{column}' not found in table"
+        )
+
+    if not references:
+        return MetricResult(
+            value=None,
+            error="No references provided. Add 'references:' block to analysis_tasks config.",
+        )
+
+    if parent not in references:
+        return MetricResult(
+            value=None,
+            error=f"Parent table '{parent}' not found in references. "
+            f"Available: {list(references.keys())}",
+        )
+
+    parent_df = references[parent]
+
+    # Validate parent column exists
+    parent_schema = parent_df.collect_schema()
+    if parent_column not in parent_schema.names():
+        return MetricResult(
+            value=None,
+            error=f"Parent column '{parent_column}' not found in parent table '{parent}'",
+        )
+
+    try:
+        # Get parent values
+        parent_values = parent_df.select(pl.col(parent_column)).unique()
+
+        # Filter child table if needed
+        child_df = df
+        if ignore_nulls:
+            child_df = child_df.filter(pl.col(column).is_not_null())
+
+        # Anti-join to find orphan rows (not just values)
+        orphan_rows_df = child_df.join(
+            parent_values, left_on=column, right_on=parent_column, how="anti"
+        )
+
+        # Collect sample
+        orphan_count_total = orphan_rows_df.select(pl.count()).collect().item()
+        sample_df = orphan_rows_df.limit(sample_size).collect()
+        sample_rows = sample_df.to_dicts()
+
+        return MetricResult(
+            value=orphan_count_total,
+            details={
+                "orphan_count": orphan_count_total,
+                "sample_size": len(sample_rows),
+                "sample_rows": sample_rows,
+                "columns": list(schema.names()),
+                "parent_table": parent,
+                "parent_column": parent_column,
+                "fk_column": column,
+            },
+        )
+
+    except Exception as e:
+        return MetricResult(value=None, error=f"{type(e).__name__}: {str(e)}")
+
+
+@register(
     description="Measure percentage of parent table values that are referenced by child table (lookup coverage)",
     parameters={
         "column": {
