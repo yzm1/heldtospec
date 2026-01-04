@@ -899,7 +899,7 @@
 | 16.1.11 | Implement backward compatibility layer for v1 configs | 16.1.2-16.1.9 | Auto-detect version | High | Must | completed | A1 |
 | 16.1.12 | Create `quivra config migrate` CLI command | 16.1.11 | v1 → v2 conversion | Medium | Should | completed | A1 |
 | 16.1.13 | Document DSL v2 with comprehensive examples | 16.1.2-16.1.9 | docs/CONFIG_REFERENCE_V2.md | Medium | Must | completed | A1 |
-| 16.1.14 | Create ADR for DSL v2 design decisions | 16.1.1 | docs/ADR/0023-dsl-v2.md | Low | Should | not-started | |
+| 16.1.14 | Create ADR for DSL v2 design decisions | 16.1.1 | docs/ADR/0023-dsl-v2.md | Low | Should | completed | A1 |
 
 ### 16.2 Data Contracts
 
