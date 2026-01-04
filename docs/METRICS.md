@@ -52,9 +52,12 @@ All metrics operate on Polars LazyFrames and handle missing values gracefully. M
 | `expr_check` | Validity | **Yes** | float\|None |
 | `freshness_check` | Table | **Yes** | float (0/100) |
 | `future_date_check` | Validity | No | float (%) |
+| `freshness_check` | Table | **Yes** | float (0/100) |
+| `future_date_check` | Validity | No | float (%) |
 | `judge_expert_score_consistency` | Consistency | No | dict |
 | `numeric_precision` | Validity | **Yes** | float (%) |
 | `pearson_r` | Correlation | No | dict |
+| `primary_key_valid` | Table | **Yes** | int |
 | `primary_key_valid` | Table | **Yes** | int |
 | `range_check` | Validity | **Yes** | float\|None (%) |
 | `regex_match` | Validity | **Yes** | float (%) |
@@ -444,6 +447,28 @@ tasks:
 
 ---
 
+
+### `future_date_check`
+
+Calculates percentage of dates that are NOT in the future (i.e., <= current time).
+
+- **Returns:** `float` (0-100)
+- **Applies to:** Date/Datetime columns
+- **Parameterized:** No
+
+**Example:**
+```yaml
+tasks:
+  - name: validate_dates
+    view_strategy: slice_column_iterative
+    columns:
+      - created_at
+    metrics:
+      - future_date_check
+    thresholds:
+      future_date_check:
+        min: 100.0  # No future dates allowed
+```
 ### `enum_check` ⚙️
 
 Calculates percentage of values in an allowed set.
