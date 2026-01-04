@@ -21,6 +21,7 @@ from pydantic import (
 
 # from ..errors import ConfigError # Not directly used here anymore for model validation
 from ..log import logger
+from .anomaly import AnomalyDetectionConfig
 
 
 class ParameterizedMetric(BaseModel):
@@ -208,6 +209,10 @@ class AnalysisTask(BaseModel):
     column_metrics: list[ColumnMetricRule] = Field(default_factory=list)
     thresholds: dict[str, ThresholdRule] = Field(default_factory=dict)
     column_thresholds: dict[str, dict[str, ThresholdRule]] = Field(default_factory=dict)
+    anomaly_detection: AnomalyDetectionConfig | None = Field(
+        default=None,
+        validation_alias=AliasChoices("anomaly_detection", "anomaly"),
+    )
 
     model_config = ConfigDict(populate_by_name=True)
 

@@ -218,28 +218,29 @@ def run_detection(args):
     store = BaselineStore()
     anomalies: list[AnomalyResult] = []
 
-    # Default config
-    anomaly_config = AnomalyConfig(
+    # Create lookup for task configs
+    task_configs = {t.name: t for t in config.analysis_tasks}
+
+    # Default config from CLI args
+    default_anomaly_config = AnomalyConfig(
         sensitivity=args.sensitivity, algorithm=args.algorithm
     )
 
-    detector = get_detector(anomaly_config.algorithm)
-
     for res in results:
         dataset = res.get("dataset")
-        task = res.get("task")
+        task_name = res.get("task")
         metric = res.get("metric")
         column = res.get("column")
         value = res.get("value")
 
-        if not (dataset and task and metric):
+        if not (dataset and task_name and metric):
             continue
 
         if not isinstance(value, (int, float)) or isinstance(value, bool):
             continue
 
         identity = MetricIdentity(
-            dataset=dataset, check_name=task, metric_name=metric, column=column
+            dataset=dataset, check_name=task_name, metric_name=metric, column=column
         )
 
         baseline = store.load(identity)
@@ -247,7 +248,35 @@ def run_detection(args):
             # No baseline found
             continue
 
-        result = detector.detect(float(value), baseline, anomaly_config)
+        # Determine effective config
+        effective_config = default_anomaly_config
+        task_def = task_configs.get(task_name)
+
+        if task_def and task_def.anomaly_detection:
+            # If task has specific anomaly config, use it
+            # Note: This overrides CLI args completely for this task.
+            # If we wanted CLI to override config, we'd need more complex logic.
+            # Usually config > defaults, but CLI > config?
+            # For now, let's say Config > CLI defaults, but if user explicitly passed CLI args...
+            # Actually, args.sensitivity has a default "medium". We don't know if user typed it or it's default.
+            # Let's assume Task Config takes precedence if present.
+
+            # Map config model to anomaly model (they are slightly different classes/locations)
+            # src.quivra.config.anomaly.AnomalyDetectionConfig vs src.quivra.anomaly.models.AnomalyConfig
+            # They have same fields.
+            ad = task_def.anomaly_detection
+            if ad.enabled:
+                effective_config = AnomalyConfig(
+                    sensitivity=ad.sensitivity,
+                    algorithm=ad.algorithm,
+                    min_samples=ad.min_samples,
+                )
+            else:
+                # Anomaly detection disabled for this task
+                continue
+
+        detector = get_detector(effective_config.algorithm)
+        result = detector.detect(float(value), baseline, effective_config)
         if result.is_anomaly:
             anomalies.append(result)
 
