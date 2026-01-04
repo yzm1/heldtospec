@@ -764,9 +764,7 @@ class SampledStrategy(ViewStrategy):
         )
 
         # Apply column filters if any
-        final_columns = self.resolve_columns(
-            df, opts.columns, opts.exclude_columns
-        )
+        final_columns = self.resolve_columns(df, opts.columns, opts.exclude_columns)
         df_filtered = df.select(final_columns)
 
         try:

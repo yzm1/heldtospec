@@ -16,10 +16,10 @@ from quivra.views.strategies import (
     GroupedColumnIterativeStrategy,
     PartitionedOptions,
     PartitionedStrategy,
-    SampledOptions,
-    SampledStrategy,
     PredictorTargetCorrelationOptions,
     PredictorTargetCorrelationStrategy,
+    SampledOptions,
+    SampledStrategy,
     SliceAggregateOptions,
     SliceAggregateStrategy,
     SliceColumnIterativeOptions,
@@ -496,5 +496,3 @@ def test_sampled_strategy_shorthands(
     opts = strategy.get_validated_options(task, available_cols_for_strategies)
     assert opts.n == 3
     assert opts.seed == 123
-
-

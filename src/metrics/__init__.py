@@ -22,6 +22,9 @@ from . import (
     network as network,
 )
 from . import (
+    schema_checks as schema_checks,
+)
+from . import (
     stability_checks as stability_checks,
 )
 from . import (

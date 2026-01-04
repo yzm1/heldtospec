@@ -1,0 +1,84 @@
+import polars as pl
+from quivra.metric_result import MetricResult
+from quivra.registry import register
+
+@register
+class SchemaMatch:
+    """Checks if the DataFrame schema matches the expected schema.
+    Parameters:
+        expected_schema: A dictionary mapping column names to expected type strings.
+                         Example: {"col1": "Int64", "col2": "Utf8"}
+                         Supported types: Int64, Int32, Float64, Float32, Utf8, Boolean, Date, Datetime, etc.
+                         (Case insensitive matching for type names)
+    Returns:
+        1.0 if schema matches, 0.0 otherwise.
+    """
+    name = "schema_match"
+
+    def __call__(self, df: pl.LazyFrame, expected_schema: dict[str, str]) -> MetricResult:
+        # We need to collect schema to check types
+        schema = df.collect_schema()
+        
+        # Normalize expected schema
+        expected_schema_norm = {k: v.lower() for k, v in expected_schema.items()}
+        
+        missing_cols = []
+        type_mismatches = []
+        
+        for col, expected_type_str in expected_schema_norm.items():
+            if col not in schema:
+                missing_cols.append(col)
+                continue
+            
+            actual_type = schema[col]
+            actual_type_str = str(actual_type).lower()
+            
+            # Handle some common variations
+            if expected_type_str == "string":
+                expected_type_str = "utf8"
+            if expected_type_str == "int":
+                expected_type_str = "int64"
+            if expected_type_str == "float":
+                expected_type_str = "float64"
+            if expected_type_str == "bool":
+                expected_type_str = "boolean"
+
+            if actual_type_str == "string":
+                actual_type_str = "utf8"
+            
+            if expected_type_str != actual_type_str:
+                type_mismatches.append(f"{col}: expected {expected_type_str}, got {actual_type_str}")
+
+        if missing_cols or type_mismatches:
+            details = {}
+            if missing_cols:
+                details["missing_columns"] = missing_cols
+            if type_mismatches:
+                details["type_mismatches"] = type_mismatches
+            return MetricResult(value=0.0, details=details)
+
+        return MetricResult(value=1.0)
+
+@register
+class ColumnExistence:
+    """Checks if the specified columns exist in the DataFrame.
+    Parameters:
+        required_columns: A list of column names that must exist.
+    Returns:
+        1.0 if all columns exist, 0.0 otherwise.
+    """
+    name = "column_existence"
+
+    def __call__(self, df: pl.LazyFrame, required_columns: list[str]) -> MetricResult:
+        schema = df.collect_schema()
+        existing_cols = set(schema.names())
+        
+        missing = [col for col in required_columns if col not in existing_cols]
+        
+        if missing:
+            return MetricResult(
+                value=0.0, 
+                details={"missing_columns": missing}
+            )
+            
+        return MetricResult(value=1.0)
