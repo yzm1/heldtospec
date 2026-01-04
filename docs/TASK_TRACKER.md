@@ -859,7 +859,7 @@
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 14.5.1 | Implement `email_format` - valid email structure | None | src/metrics/string_checks.py | Low | Should | completed | A1 |
-| 14.5.2 | Implement `url_format` - valid URL structure | None | src/metrics/string_checks.py | Low | Should | not-started | |
+| 14.5.2 | Implement `url_format` - valid URL structure | None | src/metrics/string_checks.py | Low | Should | completed | A1 |
 | 14.5.3 | Implement `phone_format` - valid phone number (parameterized by country) | None | src/metrics/string_checks.py | Medium | Could | not-started | |
 | 14.5.4 | Implement `uuid_format` - valid UUID v4 | None | src/metrics/string_checks.py | Low | Should | not-started | |
 | 14.5.5 | Implement `json_parseable` - string contains valid JSON | None | src/metrics/string_checks.py | Low | Should | not-started | |
