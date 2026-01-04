@@ -989,7 +989,7 @@
 | 16.6.10 | Implement `--key` flag for row matching | 16.6.9 | CLI option | Low | Could | not-started | |
 | 16.6.11 | Implement directory diff (multiple tables) | 16.6.3 | Match files by name | Medium | Could | not-started | |
 | 16.6.12 | Implement HTML diff report | 16.6.4 | Interactive | High | Could | not-started | |
-| 16.6.13 | Document diff mode | 16.6.6 | docs/DIFF.md | Low | Should | not-started | |
+| 16.6.13 | Document diff mode | 16.6.6 | docs/DIFF.md | Low | Should | completed | A1 |
 
 ### 16.7 Profile Mode
 
@@ -1009,7 +1009,7 @@
 | 16.7.12 | Implement HTML profile report | 16.7.2 | With histograms | High | Could | not-started | |
 | 16.7.13 | Implement `--minimal` flag for fast profiling | 16.7.10 | Skip expensive ops | Low | Should | completed | A1 |
 | 16.7.14 | Integration: profile → infer config | 16.7.2, 12.4 | Pipeline | Medium | Should | not-started | |
-| 16.7.15 | Document profile mode | 16.7.10 | docs/PROFILING.md | Low | Should | not-started | |
+| 16.7.15 | Document profile mode | 16.7.10 | docs/PROFILING.md | Low | Should | completed | A1 |
 
 ### 16.8 Great Expectations Migration
 
