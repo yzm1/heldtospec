@@ -942,18 +942,18 @@
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 16.4.1 | ✅ **Create PLAN_lineage.md** | None | docs/plans/PLAN_lineage.md | Medium | Should | done | |
-| 16.4.2 | Define Node, Edge, LineageGraph models | 16.4.1 | src/quivra/lineage/models.py | Medium | Should | not-started | |
-| 16.4.3 | Implement graph builder from config | 16.4.2 | src/quivra/lineage/builder.py | Medium | Should | not-started | |
-| 16.4.4 | Implement Mermaid renderer | 16.4.3 | src/quivra/lineage/renderers/ | Low | Should | not-started | |
-| 16.4.5 | Implement DOT (Graphviz) renderer | 16.4.3 | src/quivra/lineage/renderers/ | Low | Should | not-started | |
-| 16.4.6 | Implement `quivra lineage show` CLI command | 16.4.4, 16.4.5 | CLI | Low | Should | not-started | |
+| 16.4.2 | Define Node, Edge, LineageGraph models | 16.4.1 | src/quivra/lineage/models.py | Medium | Should | completed | A1 |
+| 16.4.3 | Implement graph builder from config | 16.4.2 | src/quivra/lineage/builder.py | Medium | Should | completed | A1 |
+| 16.4.4 | Implement Mermaid renderer | 16.4.3 | src/quivra/lineage/renderers/ | Low | Should | completed | A1 |
+| 16.4.5 | Implement DOT (Graphviz) renderer | 16.4.3 | src/quivra/lineage/renderers/ | Low | Should | completed | A1 |
+| 16.4.6 | Implement `quivra lineage show` CLI command | 16.4.4, 16.4.5 | CLI | Low | Should | completed | A1 |
 | 16.4.7 | Implement impact analysis - column removal | 16.4.3 | src/quivra/lineage/analyzer.py | Medium | Should | not-started | |
 | 16.4.8 | Implement impact analysis - dataset removal | 16.4.7 | src/quivra/lineage/analyzer.py | Low | Should | not-started | |
 | 16.4.9 | Implement `quivra lineage impact` CLI command | 16.4.7 | CLI | Low | Should | not-started | |
 | 16.4.10 | Implement `quivra lineage deps` - reverse dependency lookup | 16.4.3 | CLI | Low | Could | not-started | |
 | 16.4.11 | Implement `quivra lineage validate` - detect broken refs | 16.4.3 | CLI | Medium | Should | not-started | |
 | 16.4.12 | Implement HTML interactive renderer | 16.4.3 | D3.js or Cytoscape | High | Could | not-started | |
-| 16.4.13 | Document lineage features | 16.4.6, 16.4.9 | docs/LINEAGE.md | Low | Should | not-started | |
+| 16.4.13 | Document lineage features | 16.4.6, 16.4.9 | docs/LINEAGE.md | Low | Should | completed | A1 |
 
 ### 16.5 Test Data Generation
 

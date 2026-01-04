@@ -42,6 +42,7 @@ from .help_text import (
     HELP_OUT,
     HELP_VALIDATE,
 )
+from .lineage import handle_lineage_command, register_lineage_commands
 from .migrate import migrate_config
 from .output import OutputFormat, output_results, stream_results_to_parquet
 from .watch import learn_baselines, register_watch_commands, run_detection, show_status
@@ -514,6 +515,7 @@ def main() -> None:
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
     register_contract_commands(subparsers)
     register_watch_commands(subparsers)
+    register_lineage_commands(subparsers)
 
     args = parser.parse_args()
 
@@ -537,6 +539,10 @@ def main() -> None:
         elif args.watch_command == "run":
             run_detection(args)
             # run_detection exits internally
+
+    if args.command == "lineage":
+        handle_lineage_command(args)
+        sys.exit(0)
 
     if args.migrate_config:
         exit_code = migrate_config(args.migrate_config, dry_run=args.validate_only)
