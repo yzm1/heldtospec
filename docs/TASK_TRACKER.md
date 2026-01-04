@@ -1001,8 +1001,8 @@
 | 16.7.4 | Implement string column analyzer | 16.7.2 | src/quivra/profile/analyzers/ | Medium | Should | completed | A1 |
 | 16.7.5 | Implement datetime column analyzer | 16.7.2 | src/quivra/profile/analyzers/ | Medium | Should | completed | A1 |
 | 16.7.6 | Implement boolean column analyzer | 16.7.2 | src/quivra/profile/analyzers/ | Low | Should | completed | A1 |
-| 16.7.7 | Implement pattern detection (email, URL, phone) | 16.7.4 | src/quivra/profile/patterns.py | Medium | Should | not-started | |
-| 16.7.8 | Implement insights/warnings generator | 16.7.3-16.7.6 | src/quivra/profile/insights.py | Medium | Should | not-started | |
+| 16.7.7 | Implement pattern detection (email, URL, phone) | 16.7.4 | src/quivra/profile/patterns.py | Medium | Should | completed | A1 |
+| 16.7.8 | Implement insights/warnings generator | 16.7.3-16.7.6 | src/quivra/profile/insights.py | Medium | Should | completed | A1 |
 | 16.7.9 | Implement console renderer for profile | 16.7.2 | Pretty tables | Low | Should | completed | A1 |
 | 16.7.10 | Implement `quivra profile` CLI command | 16.7.9 | CLI | Low | Should | completed | A1 |
 | 16.7.11 | Implement JSON output format | 16.7.2 | Machine-readable | Low | Should | completed | A1 |

@@ -1,6 +1,7 @@
 import polars as pl
 
 from quivra.profile.models import StringStats
+from quivra.profile.patterns import detect_patterns
 
 
 def analyze_string(series: pl.Series) -> StringStats:
@@ -20,10 +21,14 @@ def analyze_string(series: pl.Series) -> StringStats:
     top_counts = clean.value_counts(sort=True).head(5)
     top_values = {str(row[series.name]): row["count"] for row in top_counts.to_dicts()}
 
+    # Pattern detection
+    patterns = detect_patterns(clean)
+
     return StringStats(
         min_length=int(min_len) if min_len is not None else 0,
         max_length=int(max_len) if max_len is not None else 0,
         avg_length=float(avg_len) if avg_len is not None else 0.0,
         distinct_count=distinct_count,
         top_values=top_values,
+        patterns=patterns,
     )

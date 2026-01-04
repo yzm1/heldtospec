@@ -54,6 +54,7 @@ class ColumnProfile:
     temporal_stats: TemporalStats | None = None
     boolean_stats: BooleanStats | None = None
     samples: list[Any] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
 
 @dataclass

@@ -32,6 +32,16 @@ def render_profile(
     console.print(grid)
     console.print()
 
+    if profile.warnings:
+        console.print(
+            Panel(
+                "\n".join([f"⚠️  {w}" for w in profile.warnings]),
+                title="[bold yellow]Table Warnings[/bold yellow]",
+                style="yellow",
+            )
+        )
+        console.print()
+
     for col_name, col_prof in profile.columns.items():
         _render_column(col_prof, console)
         console.print()
@@ -86,3 +96,8 @@ def _render_column(col: ColumnProfile, console: Console):
     if col.boolean_stats:
         stats = col.boolean_stats
         console.print(f"True: {stats.true_count}, False: {stats.false_count}")
+
+    if col.warnings:
+        console.print("[bold yellow]Warnings:[/bold yellow]")
+        for w in col.warnings:
+            console.print(f"  ⚠️  {w}")
