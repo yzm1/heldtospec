@@ -1,0 +1,187 @@
+# Finance Transaction Data Validation
+#
+# This example demonstrates data quality checks for financial transaction data.
+# It validates:
+# - Transaction ID presence and uniqueness
+# - Transaction type enumeration
+# - Currency code format validation (ISO 4217)
+# - Amount ranges and negative balance detection
+# - Fraud flag rate monitoring
+#
+# Run (from repo root):
+#   quivra -c examples/real-world/finance/config.yaml
+#
+# The sample data intentionally contains quality issues:
+# - TXN012: Negative amount (-50.00) for a refund (may be data model issue)
+# - TXN017: Zero amount transaction (monthly fee waived?)
+# - TXN023: Negative balance after transaction (-12500.00) - OVERDRAFT
+# - TXN024: Invalid currency code (XXX instead of USD/EUR/GBP)
+# - TXN025: Missing transaction_type
+# - TXN008, TXN023: Fraud flags set to true
+
+data_sources:
+  - name: transactions
+    files:
+      - alias: txn_data
+        path: examples/real-world/finance/transactions.csv
+
+analysis_tasks:
+  # ============================================
+  # DATA COMPLETENESS CHECKS
+  # ============================================
+  - name: transaction_id_completeness
+    description: "All transactions must have a transaction ID"
+    dataset: transactions
+    scope: each_column
+    column_metrics:
+      - cols: ["transaction_id"]
+        metrics:
+          - column_null_percentage
+    thresholds:
+      column_null_percentage:
+        max: 0.0
+
+  - name: transaction_type_completeness
+    description: "Transaction type should be present for all records"
+    dataset: transactions
+    scope: each_column
+    column_metrics:
+      - cols: ["transaction_type"]
+        metrics:
+          - column_null_percentage
+    thresholds:
+      column_null_percentage:
+        max: 2.0
+
+  # ============================================
+  # TRANSACTION ID UNIQUENESS
+  # ============================================
+  - name: transaction_id_uniqueness
+    description: "Each transaction must have a unique ID"
+    dataset: transactions
+    scope: each_column
+    column_metrics:
+      - cols: ["transaction_id"]
+        metrics:
+          - column_uniqueness_percentage
+    thresholds:
+      column_uniqueness_percentage:
+        min: 100.0
+
+  # ============================================
+  # CURRENCY VALIDATION
+  # ============================================
+  - name: currency_code_format
+    description: "Currency codes must be valid ISO 4217 format (3 uppercase letters)"
+    dataset: transactions
+    scope: each_column
+    column_metrics:
+      - cols: ["currency"]
+        metrics:
+          - name: regex_match
+            parameters:
+              pattern: "^(USD|EUR|GBP|JPY|CHF|CAD|AUD|CNY)$"
+    thresholds:
+      regex_match:
+        min: 95.0
+
+  # ============================================
+  # TRANSACTION TYPE VALIDATION
+  # ============================================
+  - name: valid_transaction_types
+    description: "Transaction types must be one of the allowed values"
+    dataset: transactions
+    scope: each_column
+    column_metrics:
+      - cols: ["transaction_type"]
+        metrics:
+          - name: regex_match
+            parameters:
+              pattern: "^(DEBIT|CREDIT|WITHDRAWAL|DEPOSIT|TRANSFER|FEE|REFUND)$"
+    thresholds:
+      regex_match:
+        min: 95.0
+
+  # ============================================
+  # AMOUNT RANGE VALIDATION
+  # ============================================
+  - name: amount_range_check
+    description: "Transaction amounts should be within reasonable bounds"
+    dataset: transactions
+    scope: each_column
+    column_metrics:
+      - cols: ["amount"]
+        metrics:
+          - column_min
+          - column_max
+    thresholds:
+      column_min:
+        min: -10000.0
+      column_max:
+        max: 100000.0
+
+  # ============================================
+  # NEGATIVE BALANCE DETECTION (FRAUD INDICATOR)
+  # ============================================
+  - name: negative_balance_check
+    description: "Balance after transaction should not be negative (overdraft protection)"
+    dataset: transactions
+    scope: each_column
+    column_metrics:
+      - cols: ["balance_after"]
+        metrics:
+          - column_min
+    thresholds:
+      column_min:
+        min: 0.0
+
+  # ============================================
+  # STATUS VALIDATION
+  # ============================================
+  - name: transaction_status_valid
+    description: "Transaction status must be a known value"
+    dataset: transactions
+    scope: each_column
+    column_metrics:
+      - cols: ["status"]
+        metrics:
+          - name: regex_match
+            parameters:
+              pattern: "^(COMPLETED|PENDING|FAILED|CANCELLED|REVERSED)$"
+    thresholds:
+      regex_match:
+        min: 100.0
+
+  # ============================================
+  # FRAUD FLAG MONITORING
+  # ============================================
+  - name: fraud_flag_rate
+    description: "Monitor the percentage of transactions flagged for fraud"
+    dataset: transactions
+    scope: each_column
+    column_metrics:
+      - cols: ["fraud_flag"]
+        metrics:
+          - name: regex_match
+            parameters:
+              pattern: "^true$"
+    thresholds:
+      regex_match:
+        max: 5.0
+
+  # ============================================
+  # ACCOUNT ID FORMAT
+  # ============================================
+  - name: account_id_format
+    description: "Account IDs must follow the standard format"
+    dataset: transactions
+    scope: each_column
+    column_metrics:
+      - cols: ["account_id"]
+        metrics:
+          - name: regex_match
+            parameters:
+              pattern: "^ACC[0-9]{3}$"
+    thresholds:
+      regex_match:
+        min: 100.0

@@ -1,0 +1,224 @@
+# ML Pipeline Feature Store Validation
+#
+# This example demonstrates data quality checks for ML feature stores.
+# It validates:
+# - Feature completeness (critical for model training)
+# - Feature value ranges (detect data leakage or encoding errors)
+# - Credit score validity (FICO range 300-850)
+# - Categorical feature validation
+# - Train/test split labeling
+#
+# Run (from repo root):
+#   quivra -c examples/real-world/ml-pipeline/config.yaml
+#
+# The sample data intentionally contains quality issues:
+# - F008: Missing credit_score (null value in numeric feature)
+# - F009: is_active=0 but has transactions (inconsistency)
+# - F017: credit_score=-50 (impossible FICO score)
+# - F017, F009: Very recent customers with low engagement
+
+data_sources:
+  - name: features
+    files:
+      - alias: feature_data
+        path: examples/real-world/ml-pipeline/features.csv
+
+analysis_tasks:
+  # ============================================
+  # FEATURE COMPLETENESS
+  # ============================================
+  - name: feature_id_completeness
+    description: "All records must have a feature ID"
+    dataset: features
+    scope: each_column
+    column_metrics:
+      - cols: ["feature_id"]
+        metrics:
+          - column_null_percentage
+    thresholds:
+      column_null_percentage:
+        max: 0.0
+
+  - name: critical_features_completeness
+    description: "Critical features should have minimal nulls"
+    dataset: features
+    scope: each_column
+    column_metrics:
+      - cols: ["age", "income", "credit_score", "total_balance"]
+        metrics:
+          - column_null_percentage
+    thresholds:
+      column_null_percentage:
+        max: 2.0 # Allow up to 2% missing in critical features
+
+  # ============================================
+  # FEATURE ID UNIQUENESS
+  # ============================================
+  - name: feature_id_uniqueness
+    description: "Each feature record must have a unique ID"
+    dataset: features
+    scope: each_column
+    column_metrics:
+      - cols: ["feature_id"]
+        metrics:
+          - column_uniqueness_percentage
+    thresholds:
+      column_uniqueness_percentage:
+        min: 100.0
+
+  # ============================================
+  # CREDIT SCORE RANGE (FICO: 300-850)
+  # ============================================
+  - name: credit_score_validity
+    description: "Credit scores must be in valid FICO range (300-850)"
+    dataset: features
+    scope: each_column
+    column_metrics:
+      - cols: ["credit_score"]
+        metrics:
+          - column_min
+          - column_max
+    thresholds:
+      column_min:
+        min: 300.0 # Minimum FICO score
+      column_max:
+        max: 850.0 # Maximum FICO score
+
+  # ============================================
+  # AGE RANGE VALIDATION
+  # ============================================
+  - name: age_range_check
+    description: "Customer age must be reasonable (18-120)"
+    dataset: features
+    scope: each_column
+    column_metrics:
+      - cols: ["age"]
+        metrics:
+          - column_min
+          - column_max
+    thresholds:
+      column_min:
+        min: 18.0 # Minimum legal age
+      column_max:
+        max: 120.0 # Maximum plausible age
+
+  # ============================================
+  # INCOME VALIDATION
+  # ============================================
+  - name: income_positive
+    description: "Income should be positive"
+    dataset: features
+    scope: each_column
+    column_metrics:
+      - cols: ["income"]
+        metrics:
+          - column_min
+    thresholds:
+      column_min:
+        min: 0.0
+
+  # ============================================
+  # BOOLEAN FEATURE VALIDATION
+  # ============================================
+  - name: boolean_features_valid
+    description: "Boolean features must be 0 or 1"
+    dataset: features
+    scope: each_column
+    column_metrics:
+      - cols: ["is_active", "email_verified", "phone_verified"]
+        metrics:
+          - column_min
+          - column_max
+    thresholds:
+      column_min:
+        min: 0.0
+      column_max:
+        max: 1.0
+
+  # ============================================
+  # SEGMENT VALIDATION
+  # ============================================
+  - name: segment_values_valid
+    description: "Customer segment must be a known value"
+    dataset: features
+    scope: each_column
+    column_metrics:
+      - cols: ["segment"]
+        metrics:
+          - name: regex_match
+            parameters:
+              pattern: "^(BASIC|STANDARD|PREMIUM|VIP)$"
+    thresholds:
+      regex_match:
+        min: 100.0
+
+  # ============================================
+  # REGION VALIDATION
+  # ============================================
+  - name: region_values_valid
+    description: "Region must be a known value"
+    dataset: features
+    scope: each_column
+    column_metrics:
+      - cols: ["region"]
+        metrics:
+          - name: regex_match
+            parameters:
+              pattern: "^(NORTH|SOUTH|EAST|WEST)$"
+    thresholds:
+      regex_match:
+        min: 100.0
+
+  # ============================================
+  # TRAIN/TEST SPLIT VALIDATION
+  # ============================================
+  - name: split_labels_valid
+    description: "Split column must be train or test"
+    dataset: features
+    scope: each_column
+    column_metrics:
+      - cols: ["split"]
+        metrics:
+          - name: regex_match
+            parameters:
+              pattern: "^(train|test|validation)$"
+    thresholds:
+      regex_match:
+        min: 100.0
+
+  # ============================================
+  # FEATURE STATISTICS
+  # ============================================
+  - name: numeric_feature_stats
+    description: "Calculate statistics for numeric features"
+    dataset: features
+    scope: each_column
+    column_metrics:
+      - cols:
+          [
+            "age",
+            "income",
+            "credit_score",
+            "total_balance",
+            "transaction_count_30d",
+          ]
+        metrics:
+          - column_mean
+          - column_stddev
+          - column_min
+          - column_max
+
+  # ============================================
+  # ZERO VARIANCE CHECK (Constant Features)
+  # ============================================
+  - name: feature_variance_check
+    description: "Features should have variance (detect constant features)"
+    dataset: features
+    scope: each_column
+    column_metrics:
+      - cols: ["age", "income", "credit_score"]
+        metrics:
+          - column_stddev
+    thresholds:
+      column_stddev:
+        min: 1.0 # Should have at least some variance

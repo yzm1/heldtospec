@@ -1,0 +1,200 @@
+# IoT Sensor Data Validation
+#
+# This example demonstrates data quality checks for IoT/sensor time-series data.
+# It validates:
+# - Sensor ID presence and format
+# - Temperature values within physical limits
+# - Humidity percentage in valid range (0-100)
+# - Battery level warnings for low power sensors
+# - Data completeness for critical readings
+# - Status field validation
+#
+# Run (from repo root):
+#   quivra -c examples/real-world/iot/config.yaml
+#
+# The sample data intentionally contains quality issues:
+# - SENS001 row 5: Missing 00:20:00 reading (5-minute gap becomes 10-minute gap)
+# - SENS002 00:25: Temperature spike to 150°C (sensor malfunction)
+# - SENS003: Low/critical battery, missing temperature at 00:25
+# - SENS005 00:15: Temperature drop to -40°C (invalid reading)
+# - SENS006 00:00: Missing battery_level
+# - SENS007: All readings identical (zero variance - stuck sensor?)
+
+data_sources:
+  - name: sensors
+    files:
+      - alias: readings
+        path: examples/real-world/iot/sensor_readings.csv
+
+analysis_tasks:
+  # ============================================
+  # DATA COMPLETENESS CHECKS
+  # ============================================
+  - name: sensor_id_completeness
+    description: "All readings must have a sensor ID"
+    dataset: sensors
+    scope: each_column
+    column_metrics:
+      - cols: ["sensor_id"]
+        metrics:
+          - column_null_percentage
+    thresholds:
+      column_null_percentage:
+        max: 0.0
+
+  - name: temperature_completeness
+    description: "Temperature readings should be present"
+    dataset: sensors
+    scope: each_column
+    column_metrics:
+      - cols: ["temperature"]
+        metrics:
+          - column_null_percentage
+    thresholds:
+      column_null_percentage:
+        max: 2.0
+
+  - name: battery_completeness
+    description: "Battery level should be present for power monitoring"
+    dataset: sensors
+    scope: each_column
+    column_metrics:
+      - cols: ["battery_level"]
+        metrics:
+          - column_null_percentage
+    thresholds:
+      column_null_percentage:
+        max: 1.0
+
+  # ============================================
+  # SENSOR ID FORMAT VALIDATION
+  # ============================================
+  - name: sensor_id_format
+    description: "Sensor IDs must follow SENSXXX format"
+    dataset: sensors
+    scope: each_column
+    column_metrics:
+      - cols: ["sensor_id"]
+        metrics:
+          - name: regex_match
+            parameters:
+              pattern: "^SENS[0-9]{3}$"
+    thresholds:
+      regex_match:
+        min: 100.0
+
+  # ============================================
+  # TEMPERATURE RANGE VALIDATION
+  # ============================================
+  - name: temperature_physical_range
+    description: "Temperature must be within physically plausible range"
+    dataset: sensors
+    scope: each_column
+    column_metrics:
+      - cols: ["temperature"]
+        metrics:
+          - column_min
+          - column_max
+    thresholds:
+      column_min:
+        min: -30.0 # Industrial sensors can go low but not -40
+      column_max:
+        max: 60.0 # Indoor/industrial limit
+
+  # ============================================
+  # HUMIDITY RANGE VALIDATION
+  # ============================================
+  - name: humidity_percentage_range
+    description: "Humidity must be 0-100%"
+    dataset: sensors
+    scope: each_column
+    column_metrics:
+      - cols: ["humidity"]
+        metrics:
+          - column_min
+          - column_max
+    thresholds:
+      column_min:
+        min: 0.0
+      column_max:
+        max: 100.0
+
+  # ============================================
+  # BATTERY LEVEL VALIDATION
+  # ============================================
+  - name: battery_level_range
+    description: "Battery level must be 0-100%"
+    dataset: sensors
+    scope: each_column
+    column_metrics:
+      - cols: ["battery_level"]
+        metrics:
+          - column_min
+          - column_max
+    thresholds:
+      column_min:
+        min: 0.0
+      column_max:
+        max: 100.0
+
+  # ============================================
+  # STATUS VALIDATION
+  # ============================================
+  - name: status_values_valid
+    description: "Status must be a known value"
+    dataset: sensors
+    scope: each_column
+    column_metrics:
+      - cols: ["status"]
+        metrics:
+          - name: regex_match
+            parameters:
+              pattern: "^(ACTIVE|INACTIVE|LOW_BATTERY|CRITICAL|MAINTENANCE|ERROR)$"
+    thresholds:
+      regex_match:
+        min: 100.0
+
+  # ============================================
+  # LOCATION ZONE VALIDATION
+  # ============================================
+  - name: location_zone_format
+    description: "Location zones must follow ZONE_X format"
+    dataset: sensors
+    scope: each_column
+    column_metrics:
+      - cols: ["location"]
+        metrics:
+          - name: regex_match
+            parameters:
+              pattern: "^ZONE_[A-Z]$"
+    thresholds:
+      regex_match:
+        min: 100.0
+
+  # ============================================
+  # ZERO VARIANCE DETECTION (Stuck Sensors)
+  # ============================================
+  - name: temperature_variance
+    description: "Temperature should have some variance (detect stuck sensors)"
+    dataset: sensors
+    scope: each_column
+    column_metrics:
+      - cols: ["temperature"]
+        metrics:
+          - column_stddev
+    thresholds:
+      column_stddev:
+        min: 0.1 # Should have at least some variance
+
+  # ============================================
+  # DATA STATISTICS
+  # ============================================
+  - name: readings_statistics
+    description: "General statistics about sensor readings"
+    dataset: sensors
+    scope: each_column
+    column_metrics:
+      - cols: ["temperature", "humidity", "pressure", "battery_level"]
+        metrics:
+          - column_mean
+          - column_stddev
