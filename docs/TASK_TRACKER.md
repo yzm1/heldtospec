@@ -779,23 +779,44 @@
 
 ## Phase 13: Cross-Table Validation
 
-### 13.1 Referential Integrity
+> **Design Docs:** 
+> - [PLAN_cross_table_option_h.md](plans/PLAN_cross_table_option_h.md) - Task-level references (recommended first)
+> - [PLAN_cross_table_option_i.md](plans/PLAN_cross_table_option_i.md) - Global relationships block
+
+### 13.0 Architecture Foundation (Option H: Task-Level References)
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 13.1.1 | Implement `referential_integrity` metric - FK exists in parent table | None | src/metrics/cross_table.py | Medium | Must | not-started | |
-| 13.1.2 | Add config syntax for cross-table checks (`references:` field) | 13.1.1 | src/quivra/config/models.py | Medium | Must | not-started | |
-| 13.1.3 | Implement `orphan_count` metric - rows that fail to join | 13.1.1 | Anti-join based | Low | Should | not-started | |
-| 13.1.4 | Implement `lookup_coverage` metric - % rows that join successfully | 13.1.1 | src/metrics/cross_table.py | Low | Should | not-started | |
-| 13.1.5 | Add detailed orphan row reporting (first N orphans in details) | 13.1.3 | Debugging aid | Low | Could | not-started | |
+| 13.0.1 | ✅ **Create PLAN_cross_table_option_h.md** - task-level references design | None | docs/plans/PLAN_cross_table_option_h.md | Medium | Must | done | A1 |
+| 13.0.2 | ✅ **Create PLAN_cross_table_option_i.md** - global relationships design | None | docs/plans/PLAN_cross_table_option_i.md | Medium | Must | done | A1 |
+| 13.0.3 | Add `references: dict[str, str]` field to `AnalysisTask` model | 13.0.1 | src/quivra/config/models.py | Low | Must | not-started | |
+| 13.0.4 | Add validation: references point to valid data_sources | 13.0.3 | src/quivra/config/validation.py | Low | Must | not-started | |
+| 13.0.5 | Update evaluator to build references dict from task config | 13.0.4 | src/quivra/evaluator.py | Medium | Must | not-started | |
+| 13.0.6 | Update evaluator to detect `references` param in metrics and inject | 13.0.5 | inspect.signature | Medium | Must | not-started | |
+| 13.0.7 | Add JSON Schema generation for `references` field | 13.0.3 | IDE autocomplete | Low | Should | not-started | |
+| 13.0.8 | Add "did you mean" suggestions for typos in references | 13.0.4 | difflib.get_close_matches | Low | Should | not-started | |
+| 13.0.9 | Document references syntax in CONFIG_REFERENCE.md | 13.0.6 | docs/CONFIG_REFERENCE.md | Low | Must | not-started | |
+
+### 13.1 Referential Integrity Metrics
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 13.1.1 | Implement `referential_integrity` metric - FK exists in parent table | 13.0.6 | src/metrics/cross_table.py | Medium | Must | not-started | |
+| 13.1.2 | Implement `orphan_count` metric - count rows that fail to join | 13.1.1 | Anti-join based | Low | Should | not-started | |
+| 13.1.3 | Implement `orphan_rows` metric - return first N orphan rows | 13.1.2 | Debugging aid, sample_size param | Low | Should | not-started | |
+| 13.1.4 | Implement `lookup_coverage` metric - % of parent values used | 13.1.1 | Reverse of orphan | Low | Should | not-started | |
+| 13.1.5 | Implement `foreign_key_null_rate` metric - % of FK column that is null | 13.0.6 | Optional FK validation | Low | Could | not-started | |
+| 13.1.6 | Add integration test: star schema with 5 dimension tables | 13.1.1 | tests/integration/test_cross_table.py | Medium | Must | not-started | |
+| 13.1.7 | Add example: data-lake multi-table validation | 13.1.1 | examples/cross-table/ | Low | Should | not-started | |
 
 ### 13.2 Join Cardinality
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 13.2.1 | Implement `join_cardinality` metric - verify 1:1, 1:N, N:1, N:M | None | src/metrics/cross_table.py | Medium | Should | not-started | |
-| 13.2.2 | Add config syntax for expected cardinality | 13.2.1 | `cardinality: one_to_many` | Low | Should | not-started | |
-| 13.2.3 | Report cardinality violations (which keys have multiple matches) | 13.2.1 | Debugging | Medium | Could | not-started | |
+| 13.2.1 | Implement `join_cardinality` metric - detect 1:1, 1:N, N:1, N:M | 13.0.6 | src/metrics/cross_table.py | Medium | Should | not-started | |
+| 13.2.2 | Implement `cardinality_match` metric - verify matches expected | 13.2.1 | `expected: one_to_many` param | Low | Should | not-started | |
+| 13.2.3 | Implement `cardinality_violations` metric - which keys break expectation | 13.2.2 | Returns violating keys | Medium | Could | not-started | |
+| 13.2.4 | Add unit tests for cardinality detection | 13.2.1 | tests/metrics/test_cardinality.py | Low | Should | not-started | |
 
 ### 13.3 Cross-Table Uniqueness
 
@@ -803,6 +824,28 @@
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 13.3.1 | Implement `composite_key_unique` for joined data | None | src/metrics/cross_table.py | Medium | Should | completed | A1 |
 | 13.3.2 | Support multi-column key specification | 13.3.1 | `key: [source, id]` | Low | Should | completed | A1 |
+
+### 13.4 Cross-Table Consistency (Advanced)
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 13.4.1 | Implement `aggregate_match` metric - SUM(child) = parent.total | 13.0.6 | Balance reconciliation | High | Could | not-started | |
+| 13.4.2 | Implement `date_ordering_cross` - child.date >= parent.created | 13.0.6 | Temporal consistency | Medium | Could | not-started | |
+| 13.4.3 | Implement `hierarchy_valid` - all levels of hierarchy valid | 13.1.1 | Self-referential FK | High | Could | not-started | |
+
+### 13.5 Global Relationships (Option I - Future)
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 13.5.1 | Add `Relationship` and `RelationshipEndpoint` Pydantic models | 13.0.9 | src/quivra/config/models.py | Medium | Could | not-started | |
+| 13.5.2 | Add `relationships: list[Relationship]` to RootConfig | 13.5.1 | Global relationship block | Low | Could | not-started | |
+| 13.5.3 | Implement `RelationshipRegistry` class | 13.5.2 | src/quivra/relationships.py | Medium | Could | not-started | |
+| 13.5.4 | Update evaluator to build RelationshipRegistry | 13.5.3 | src/quivra/evaluator.py | Medium | Could | not-started | |
+| 13.5.5 | Implement `all_relationships_valid` metric | 13.5.4 | Validates all FKs at once | Medium | Could | not-started | |
+| 13.5.6 | Implement `quivra relationship list` CLI command | 13.5.3 | List all relationships | Low | Could | not-started | |
+| 13.5.7 | Implement `quivra relationship diagram` - Mermaid/DOT output | 13.5.3 | ERD visualization | Medium | Could | not-started | |
+| 13.5.8 | Integrate relationships with lineage graph builder | 13.5.3, 16.4.3 | Auto-add edges | Medium | Could | not-started | |
+| 13.5.9 | Document global relationships in CONFIG_REFERENCE.md | 13.5.2 | docs/CONFIG_REFERENCE.md | Low | Could | not-started | |
 
 ---
 
