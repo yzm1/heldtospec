@@ -80,152 +80,96 @@ class UrlFormatCheck:
         score = match_count / total_count
         return MetricResult(value=score)
 
-@register
-class UuidFormatCheck:
-    """Calculates the percentage of values that match a valid UUID v4 format.
-    Ignores nulls.
+
+@register(
+    description="Check percentage of values that are valid UUIDs",
+    parameters={
+        "version": {
+            "type": int,
+            "required": False,
+            "default": 4,
+            "description": "UUID version to check (currently only 4 is strictly checked by regex, others use generic)",
+        }
+    },
+)
+def uuid_format(df: pl.LazyFrame, version: int = 4) -> MetricResult:
+    """Check percentage of values that are valid UUIDs.
+
+    Args:
+        df: LazyFrame with one string column.
+        version: UUID version (default 4).
+
+    Returns:
+        Percentage of valid UUIDs (0-100).
     """
+    schema = df.collect_schema()
+    col_names = schema.names()
+    if not col_names:
+        return MetricResult(value=100.0)
 
-    name = "uuid_format"
-    # UUID v4 regex
-    UUID_REGEX = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
+    col_name = col_names[0]
 
-    def __call__(self, df: pl.LazyFrame) -> MetricResult:
-        schema = df.collect_schema()
-        col_names = schema.names()
-        if not col_names:
-            return MetricResult(value=0.0)
-        col_name = col_names[0]
+    # UUID regex
+    # v4: xxxxxxxx-xxxx-4xxx-[89ab]xxx-xxxxxxxxxxxx
+    # Generic: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
 
-        total_count = df.select(pl.col(col_name).drop_nulls().count()).collect().item()
-        if total_count == 0:
-            return MetricResult(value=1.0)
+    if version == 4:
+        pattern = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
+    else:
+        # Generic UUID
+        pattern = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 
-        match_count = (
-            df.select(pl.col(col_name).drop_nulls().str.contains(self.UUID_REGEX).sum())
-            .collect()
-            .item()
-        )
+    total_count = df.select(pl.col(col_name).drop_nulls().count()).collect().item()
 
-        return MetricResult(value=match_count / total_count)
+    if total_count == 0:
+        return MetricResult(value=100.0)
+
+    match_count = (
+        df.select(pl.col(col_name).drop_nulls().str.contains(pattern).sum())
+        .collect()
+        .item()
+    )
+
+    return MetricResult(value=(match_count / total_count) * 100.0)
 
 
-@register
-class JsonParseableCheck:
-    """Calculates the percentage of values that are valid JSON strings.
-    Ignores nulls.
+@register(description="Check percentage of values that are valid JSON strings")
+def json_parseable(df: pl.LazyFrame) -> MetricResult:
+    """Check percentage of values that are valid JSON strings.
+
+    Args:
+        df: LazyFrame with one string column.
+
+    Returns:
+        Percentage of valid JSON strings (0-100).
     """
+    schema = df.collect_schema()
+    col_names = schema.names()
+    if not col_names:
+        return MetricResult(value=100.0)
 
-    name = "json_parseable"
+    col_name = col_names[0]
 
-    def __call__(self, df: pl.LazyFrame) -> MetricResult:
-        schema = df.collect_schema()
-        col_names = schema.names()
-        if not col_names:
-            return MetricResult(value=0.0)
-        col_name = col_names[0]
+    def is_valid_json(val):
+        if val is None:
+            return False
+        try:
+            json.loads(val)
+            return True
+        except (json.JSONDecodeError, TypeError):
+            return False
 
-        def is_valid_json(x):
-            if x is None:
-                return True
-            try:
-                json.loads(x)
-                return True
-            except (ValueError, TypeError):
-                return False
+    try:
+        data = df.select(col_name).collect()
+        values = data[col_name].to_list()
+        non_null = [v for v in values if v is not None]
 
-        # Filter nulls first
-        df_clean = df.select(pl.col(col_name).drop_nulls())
-        total_count = df_clean.select(pl.len()).collect().item()
+        if not non_null:
+            return MetricResult(value=100.0)
 
-        if total_count == 0:
-            return MetricResult(value=1.0)
+        valid_count = sum(1 for v in non_null if is_valid_json(v))
 
-        # Use map_elements with return_dtype=pl.Boolean
-        valid_count = (
-            df_clean.select(
-                pl.col(col_name)
-                .map_elements(is_valid_json, return_dtype=pl.Boolean)
-                .sum()
-            )
-            .collect()
-            .item()
-        )
+        return MetricResult(value=(valid_count / len(non_null)) * 100.0)
 
-        return MetricResult(value=valid_count / total_count)
-
-
-@register
-class PhoneFormatCheck:
-    """Calculates the percentage of values that match a valid phone number format.
-    Parameters:
-        country: "US", "E164", or "Generic" (default: "Generic")
-    """
-
-    name = "phone_format"
-
-    PATTERNS = {
-        "US": r"^\+?1?[-. ]?\(?\d{3}\)?[-. ]?\d{3}[-. ]?\d{4}$",  # Loose US matching
-        "E164": r"^\+[1-9]\d{1,14}$",
-        "Generic": r"^\+?[\d\-\(\) ]{7,20}$",  # Very loose generic
-    }
-
-    def __init__(self, country: str = "Generic"):
-        self.country = country
-        self.regex = self.PATTERNS.get(country, self.PATTERNS["Generic"])
-
-    def __call__(self, df: pl.LazyFrame) -> MetricResult:
-        schema = df.collect_schema()
-        col_names = schema.names()
-        if not col_names:
-            return MetricResult(value=0.0)
-        col_name = col_names[0]
-
-        total_count = df.select(pl.col(col_name).drop_nulls().count()).collect().item()
-        if total_count == 0:
-            return MetricResult(value=1.0)
-
-        match_count = (
-            df.select(pl.col(col_name).drop_nulls().str.contains(self.regex).sum())
-            .collect()
-            .item()
-        )
-
-        return MetricResult(value=match_count / total_count)
-
-@register
-class EncodingCheck:
-    """Calculates the percentage of values that do NOT contain the Unicode replacement character (U+FFFD).
-    This indicates potential encoding issues during ingestion.
-    Ignores nulls.
-    """
-
-    name = "encoding_check"
-    REPLACEMENT_CHAR = "\ufffd"
-
-    def __call__(self, df: pl.LazyFrame) -> MetricResult:
-        schema = df.collect_schema()
-        col_names = schema.names()
-        if not col_names:
-            return MetricResult(value=0.0)
-        col_name = col_names[0]
-
-        total_count = df.select(pl.col(col_name).drop_nulls().count()).collect().item()
-        if total_count == 0:
-            return MetricResult(value=1.0)
-
-        # Count rows containing the replacement char
-        bad_count = (
-            df.select(
-                pl.col(col_name)
-                .drop_nulls()
-                .str.contains(self.REPLACEMENT_CHAR, literal=True)
-                .sum()
-            )
-            .collect()
-            .item()
-        )
-
-        # Score is percentage of GOOD rows
-        score = 1.0 - (bad_count / total_count)
-        return MetricResult(value=score)
+    except Exception as e:
+        return MetricResult(value=None, error=str(e))
