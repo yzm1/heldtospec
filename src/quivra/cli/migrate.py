@@ -39,21 +39,55 @@ def migrate_config(
         logger.error(f"Failed to load config file: {e}")
         return 1
 
-    if not config_data or "analysis_tasks" not in config_data:
-        logger.info("No analysis_tasks found in config. Nothing to migrate.")
+    if not config_data:
+        logger.info("Empty config file. Nothing to migrate.")
         return 0
 
     changes_made = False
-    tasks = config_data.get("analysis_tasks", [])
+
+    # 1. Top-level renames
+    if "data_sources" in config_data:
+        logger.info("Migrating top-level key 'data_sources' -> 'sources'")
+        config_data["sources"] = config_data.pop("data_sources")
+        changes_made = True
+
+    if "analysis_tasks" in config_data:
+        logger.info("Migrating top-level key 'analysis_tasks' -> 'validate'")
+        config_data["validate"] = config_data.pop("analysis_tasks")
+        changes_made = True
+
+    # 2. Task-level renames and value updates
+    # We look in 'validate' (whether it was just renamed or already existed)
+    tasks = config_data.get("validate", [])
+
+    # Also check 'analysis_tasks' if for some reason both existed (unlikely but safe)
+    # But we just popped it, so we only check 'validate'
 
     for task in tasks:
-        view = task.get("view")
-        if view in DEPRECATED_STRATEGIES:
-            new_view = DEPRECATED_STRATEGIES[view]
+        # Rename default_metrics -> checks
+        if "default_metrics" in task:
             logger.info(
-                f"Task '{task.get('name', 'unnamed')}': Migrating view '{view}' -> '{new_view}'"
+                f"Task '{task.get('name', 'unnamed')}': Migrating key 'default_metrics' -> 'checks'"
             )
-            task["view"] = new_view
+            task["checks"] = task.pop("default_metrics")
+            changes_made = True
+
+        # Rename view -> scope
+        if "view" in task:
+            logger.info(
+                f"Task '{task.get('name', 'unnamed')}': Migrating key 'view' -> 'scope'"
+            )
+            task["scope"] = task.pop("view")
+            changes_made = True
+
+        # Update scope values (formerly view values)
+        scope = task.get("scope")
+        if scope in DEPRECATED_STRATEGIES:
+            new_scope = DEPRECATED_STRATEGIES[scope]
+            logger.info(
+                f"Task '{task.get('name', 'unnamed')}': Migrating scope value '{scope}' -> '{new_scope}'"
+            )
+            task["scope"] = new_scope
             changes_made = True
 
     if not changes_made:
