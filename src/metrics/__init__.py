@@ -25,6 +25,12 @@ from . import (
     stability_checks as stability_checks,
 )
 from . import (
+    stats as stats,
+)
+from . import (
+    string_checks as string_checks,
+)
+from . import (
     validity_checks as validity_checks,
 )
 
