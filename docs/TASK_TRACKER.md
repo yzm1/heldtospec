@@ -815,7 +815,7 @@
 | 14.1.1 | Implement `value_range` - parameterized min/max check | None | src/metrics/validity_checks.py | Low | Must | completed | A1 |
 | 14.1.2 | Implement `allowed_values` - enum/whitelist validation | None | src/metrics/validity_checks.py | Low | Must | completed | A1 |
 | 14.1.3 | Implement `forbidden_values` - blacklist validation | None | src/metrics/validity_checks.py | Low | Should | completed | A1 |
-| 14.1.4 | Implement `monotonic_check` - always increasing/decreasing | None | src/metrics/validity_checks.py | Medium | Should | not-started | |
+| 14.1.4 | Implement `monotonic_check` - always increasing/decreasing | None | src/metrics/validity_checks.py | Medium | Should | in-progress | A1 |
 | 14.1.5 | Implement `string_length_range` - min/max string length | None | src/metrics/validity_checks.py | Low | Should | completed | A1 |
 | 14.1.6 | Implement `leading_trailing_whitespace` - detect untrimmed strings | None | src/metrics/validity_checks.py | Low | Should | completed | A1 |
 | 14.1.7 | Implement `numeric_precision` - decimal places check | None | src/metrics/validity_checks.py | Medium | Could | completed | A2 |
@@ -832,16 +832,16 @@
 | 14.2.3 | Implement `no_extra_columns` - no unexpected columns | None | src/metrics/table_checks.py | Low | Should | completed | A1 |
 | 14.2.4 | Implement `primary_key_valid` - composite PK unique and non-null | None | src/metrics/table_checks.py | Medium | Must | completed | A1 |
 | 14.2.5 | Implement `row_count_range` - expected row count bounds | None | src/metrics/table_checks.py | Low | Must | completed | A1 |
-| 14.2.6 | Implement `freshness_check` - max timestamp within window | None | src/metrics/table_checks.py | Medium | Must | completed | A2 |
+| 14.2.6 | Implement `freshness_check` - max timestamp within window | None | src/metrics/table_checks.py | Medium | Must | completed | A1 |
 | 14.2.7 | Implement `partition_balance` - groups roughly equal sized | None | src/metrics/table_checks.py | Medium | Should | not-started | |
 
 ### 14.3 Temporal/Time-Series Metrics
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 14.3.1 | Implement `gap_detection` - find missing time intervals | None | src/metrics/temporal.py | Medium | Should | not-started | |
+| 14.3.1 | Implement `gap_detection` - find missing time intervals | None | src/metrics/temporal.py | Medium | Should | in-progress | A1 |
 | 14.3.2 | Implement `duplicate_timestamps` - same timestamp appears twice | None | src/metrics/temporal.py | Low | Should | completed | A1 |
-| 14.3.3 | Implement `sequence_gaps` - missing sequence numbers | None | src/metrics/temporal.py | Medium | Should | not-started | |
+| 14.3.3 | Implement `sequence_gaps` - missing sequence numbers | None | src/metrics/temporal.py | Medium | Should | in-progress | A1 |
 | 14.3.4 | Implement `late_arriving_data` - data after expected cutoff | None | src/metrics/temporal.py | Medium | Could | not-started | |
 | 14.3.5 | Implement `timestamp_ordering` - logical ordering (created <= updated) | None | src/metrics/temporal.py | Low | Should | completed | A1 |
 
