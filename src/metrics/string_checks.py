@@ -173,3 +173,46 @@ def json_parseable(df: pl.LazyFrame) -> MetricResult:
 
     except Exception as e:
         return MetricResult(value=None, error=str(e))
+
+@register(
+    description="Check for valid UTF-8 encoding (absence of replacement characters)",
+    parameters={},
+)
+def encoding_check(df: pl.LazyFrame) -> MetricResult:
+    """Check for valid UTF-8 encoding (absence of replacement characters).
+
+    Returns:
+        Percentage of rows that do NOT contain the Unicode replacement character (\uFFFD).
+    """
+    schema = df.collect_schema()
+    col_names = schema.names()
+    if not col_names:
+        return MetricResult(value=100.0)
+
+    col_name = col_names[0]
+    if schema[col_name] != pl.String:
+        return MetricResult(value=None, error=f"Column {col_name} is not String")
+
+    try:
+        # Count rows with replacement char
+        # \uFFFD is the replacement char
+        
+        # We want % of valid rows.
+        # Valid = NOT contains \uFFFD
+        
+        stats = df.select(
+            pl.col(col_name).is_not_null().sum().alias("non_null"),
+            pl.col(col_name).str.contains("\uFFFD", literal=True).sum().alias("invalid_count")
+        ).collect()
+        
+        non_null = stats.item(0, "non_null")
+        invalid_count = stats.item(0, "invalid_count")
+        
+        if non_null == 0:
+            return MetricResult(value=100.0)
+            
+        valid_count = non_null - invalid_count
+        return MetricResult(value=(valid_count / non_null) * 100.0)
+
+    except Exception as e:
+        return MetricResult(value=None, error=str(e))

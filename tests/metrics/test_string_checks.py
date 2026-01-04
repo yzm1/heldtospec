@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from metrics.string_checks import json_parseable, uuid_format
+from metrics.string_checks import encoding_check, json_parseable, uuid_format
 
 
 def test_uuid_format():
@@ -35,3 +35,21 @@ def test_json_parseable():
     # 2 valid out of 4 non-nulls. 50%
     result = json_parseable(df)
     assert result.value == 50.0
+
+def test_encoding_check():
+    # \uFFFD is the replacement character
+    df = pl.LazyFrame({"a": ["valid", "invalid\uFFFD", "also valid", None]})
+    
+    # 3 non-nulls.
+    # 1 invalid.
+    # 2 valid.
+    # Result = 2/3 = 66.66%
+    
+    result = encoding_check(df)
+    assert result.value == pytest.approx(66.66666666666666)
+    
+    df_all_valid = pl.LazyFrame({"a": ["valid", "valid2"]})
+    assert encoding_check(df_all_valid).value == 100.0
+    
+    df_all_invalid = pl.LazyFrame({"a": ["\uFFFD", "\uFFFD"]})
+    assert encoding_check(df_all_invalid).value == 0.0

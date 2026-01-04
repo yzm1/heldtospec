@@ -801,8 +801,8 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 13.3.1 | Implement `composite_key_unique` for joined data | None | src/metrics/cross_table.py | Medium | Should | not-started | |
-| 13.3.2 | Support multi-column key specification | 13.3.1 | `key: [source, id]` | Low | Should | not-started | |
+| 13.3.1 | Implement `composite_key_unique` for joined data | None | src/metrics/cross_table.py | Medium | Should | completed | A1 |
+| 13.3.2 | Support multi-column key specification | 13.3.1 | `key: [source, id]` | Low | Should | completed | A1 |
 
 ---
 
@@ -863,7 +863,7 @@
 | 14.5.3 | Implement `phone_format` - valid phone number (parameterized by country) | None | src/metrics/string_checks.py | Medium | Could | not-started | |
 | 14.5.4 | Implement `uuid_format` - valid UUID v4 | None | src/metrics/string_checks.py | Low | Should | completed | A1 |
 | 14.5.5 | Implement `json_parseable` - string contains valid JSON | None | src/metrics/string_checks.py | Low | Should | completed | A1 |
-| 14.5.6 | Implement `encoding_check` - valid UTF-8 (no replacement chars) | None | src/metrics/string_checks.py | Medium | Could | not-started | |
+| 14.5.6 | Implement `encoding_check` - valid UTF-8 (no replacement chars) | None | src/metrics/string_checks.py | Medium | Could | completed | A1 |
 
 ---
 

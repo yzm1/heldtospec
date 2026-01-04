@@ -11,12 +11,11 @@ from . import (
 
 # Import modules containing metrics
 # Add imports for other files containing metrics if they exist:
-from . import completeness, convergence
-
-# from . import linreg_r2
-# from . import pearson_r
 from . import (
-    consistency_checks as consistency_checks,
+    completeness,
+    consistency_checks,
+    convergence,
+    cross_table,
 )
 from . import (
     network as network,
