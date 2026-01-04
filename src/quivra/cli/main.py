@@ -30,6 +30,7 @@ from ..metric_loader import discover_and_load_all_metrics
 from ..validator import validate_config
 from ..views.strategies import get_view_strategy_instance
 from .contract import lint_contract, register_contract_commands, verify_contract
+from .diff import handle_diff_command, register_diff_commands
 from .errors import format_config_error, format_data_error, print_error
 from .generate import handle_generate_command, register_generate_commands
 from .help_text import (
@@ -518,6 +519,7 @@ def main() -> None:
     register_watch_commands(subparsers)
     register_lineage_commands(subparsers)
     register_generate_commands(subparsers)
+    register_diff_commands(subparsers)
 
     args = parser.parse_args()
 
@@ -548,6 +550,10 @@ def main() -> None:
 
     if args.command == "generate":
         handle_generate_command(args)
+        sys.exit(0)
+
+    if args.command == "diff":
+        handle_diff_command(args)
         sys.exit(0)
 
     if args.migrate_config:

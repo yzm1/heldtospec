@@ -978,13 +978,13 @@
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 16.6.1 | ✅ **Create PLAN_diff_mode.md** | None | docs/plans/PLAN_diff_mode.md | Medium | Should | done | |
-| 16.6.2 | Define SchemaDiff, StatsDiff, RowDiff models | 16.6.1 | src/quivra/diff/models.py | Medium | Should | not-started | |
-| 16.6.3 | Implement schema comparison | 16.6.2 | src/quivra/diff/schema.py | Medium | Should | not-started | |
-| 16.6.4 | Implement statistical comparison (row count, aggregates) | 16.6.2 | src/quivra/diff/stats.py | Medium | Should | not-started | |
-| 16.6.5 | Implement console renderer for diff output | 16.6.3, 16.6.4 | Colored output | Low | Should | not-started | |
-| 16.6.6 | Implement `quivra diff` CLI command | 16.6.5 | CLI | Low | Should | not-started | |
-| 16.6.7 | Implement `--schema-only` flag for fast comparison | 16.6.3 | CLI option | Low | Should | not-started | |
-| 16.6.8 | Implement JSON output format | 16.6.2 | Machine-readable | Low | Should | not-started | |
+| 16.6.2 | Define SchemaDiff, StatsDiff, RowDiff models | 16.6.1 | src/quivra/diff/models.py | Medium | Should | completed | A1 |
+| 16.6.3 | Implement schema comparison | 16.6.2 | src/quivra/diff/schema.py | Medium | Should | completed | A1 |
+| 16.6.4 | Implement statistical comparison (row count, aggregates) | 16.6.2 | src/quivra/diff/stats.py | Medium | Should | completed | A1 |
+| 16.6.5 | Implement console renderer for diff output | 16.6.3, 16.6.4 | Colored output | Low | Should | completed | A1 |
+| 16.6.6 | Implement `quivra diff` CLI command | 16.6.5 | CLI | Low | Should | completed | A1 |
+| 16.6.7 | Implement `--schema-only` flag for fast comparison | 16.6.3 | CLI option | Low | Should | completed | A1 |
+| 16.6.8 | Implement JSON output format | 16.6.2 | Machine-readable | Low | Should | completed | A1 |
 | 16.6.9 | Implement row-level diff with key matching | 16.6.2 | src/quivra/diff/rows.py | High | Could | not-started | |
 | 16.6.10 | Implement `--key` flag for row matching | 16.6.9 | CLI option | Low | Could | not-started | |
 | 16.6.11 | Implement directory diff (multiple tables) | 16.6.3 | Match files by name | Medium | Could | not-started | |
