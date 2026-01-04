@@ -19,7 +19,7 @@ data_sources:
 analysis_tasks:
   - name: s3_parquet_quality_gate
     dataset: s3_parquet
-    view: column_global
+    scope: each_column
     default_metrics:
       - row_count
       - column_null_percentage

@@ -47,6 +47,7 @@ All metrics operate on Polars LazyFrames and handle missing values gracefully. M
 | `data_exists_in_slice` | Basic Stats | No | int (0 or 1) |
 | `duplicate_row_count` | Completeness | No | int |
 | `enum_check` | Validity | **Yes** | float\|None (%) |
+| `expr_check` | Validity | **Yes** | float\|None |
 | `judge_expert_score_consistency` | Consistency | No | dict |
 | `pearson_r` | Correlation | No | dict |
 | `range_check` | Validity | **Yes** | float\|None (%) |
@@ -521,6 +522,47 @@ tasks:
     thresholds:
       AdoptionCategoryCheck:
         min: 95.0
+```
+
+---
+
+### `expr_check` ⚙️
+
+Evaluates a custom Polars SQL expression against the data.
+
+- **Returns:** 
+  - `float` (0-100) for boolean expressions (percentage of true values)
+  - `float` for scalar expressions (e.g., `MEAN(a)`)
+  - `None` on error
+- **Applies to:** Any scope providing columns referenced in the expression
+- **Parameterized:** Yes
+
+**Parameters:**
+| Name | Type | Required | Description |
+|------|------|----------|-------------|
+| `expression` | string | Yes | Polars SQL expression (e.g., `"a > 0"`, `"MEAN(a)"`) |
+| `mode` | string | No | `"auto"` | `"boolean"` (returns %), `"scalar"` (returns value), or `"auto"` (infer) |
+
+**Example:**
+```yaml
+tasks:
+  - name: check_positive_values
+    scope: table
+    metrics:
+      - expr_check:
+          expression: "revenue > 0"
+          mode: boolean
+    thresholds:
+      expr_check:
+        min: 100.0
+```
+
+**Shorthand:**
+You can use the `expr` field in `AnalysisTask` as a shorthand for this metric:
+```yaml
+tasks:
+  - name: check_positive
+    expr: "revenue > 0"
 ```
 
 ---

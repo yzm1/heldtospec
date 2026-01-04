@@ -4,27 +4,22 @@
 # when the 'metrics' package is imported.
 from quivra.log import logger  # Import the logger
 
-# Import modules containing metrics
-# Add imports for other files containing metrics if they exist:
-# from . import completeness
-# from . import convergence
-# from . import linreg_r2
-# from . import pearson_r
 # Import subpackages if they contain modules with registered metrics
 from . import (
     basic_stats as basic_stats,
 )
+
+# Import modules containing metrics
+# Add imports for other files containing metrics if they exist:
+from . import completeness, convergence
+
+# from . import linreg_r2
+# from . import pearson_r
 from . import (
     consistency_checks as consistency_checks,
 )
 from . import (
-    ml as ml,
-)
-from . import (
     network as network,
-)
-from . import (
-    pearson_r as pearson_r,
 )
 from . import (
     stability_checks as stability_checks,

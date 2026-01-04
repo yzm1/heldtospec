@@ -6,11 +6,12 @@ import polars as pl
 import pytest
 
 # Add src to path to allow imports
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../src")))
 sys.path.append(
     os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../src"))
 )
 
-from metrics.ml.reasoning_checks import (
+from quivra_llm.reasoning_checks import (
     ReasoningConsistencyHeuristic,
     ReasoningQualityAssessmentLLM,
 )

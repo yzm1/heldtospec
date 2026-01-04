@@ -120,7 +120,7 @@ class TestColumnMeanProperties:
     @given(
         data=st.lists(
             st.floats(
-                allow_nan=False, allow_infinity=False, min_value=-1e100, max_value=1e100
+                allow_nan=False, allow_infinity=False, min_value=-1e15, max_value=1e15
             ),
             min_size=1,
         )

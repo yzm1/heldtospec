@@ -1,6 +1,8 @@
 # metrics/validity_checks.py
 
 
+from typing import Literal
+
 import polars as pl
 
 from quivra.log import logger  # Import logger
@@ -21,7 +23,7 @@ class TRLValueRangeCheck:
         schema = df.collect_schema()
         col_names = schema.names()
         if not col_names:
-            return MetricResult(value=100.0)
+            return MetricResult(value=100.0, details={"passed": 0, "total": 0})
         col_name = col_names[0]
         try:
             if col_name not in schema or not schema[col_name].is_numeric():
@@ -48,7 +50,7 @@ class TRLValueRangeCheck:
             in_range_count = stats.item(0, "in_range_count")
 
             if non_null_count == 0:
-                return MetricResult(value=100.0)
+                return MetricResult(value=100.0, details={"passed": 0, "total": 0})
 
             return MetricResult(value=(in_range_count / non_null_count) * 100.0)
         except Exception as e:
@@ -75,7 +77,7 @@ class AdoptionCategoryCheck:
         schema = column_lf.collect_schema()
         col_names = schema.names()
         if not col_names:
-            return MetricResult(value=100.0)
+            return MetricResult(value=100.0, details={"passed": 0, "total": 0})
 
         col_name = col_names[0]
         try:
@@ -91,7 +93,7 @@ class AdoptionCategoryCheck:
             non_null_count = len(non_null_series)
 
             if non_null_count == 0:
-                return MetricResult(value=100.0)
+                return MetricResult(value=100.0, details={"passed": 0, "total": 0})
 
             # FIXED: Access class variable using self.valid_categories
             valid_count = non_null_series.is_in(list(self.valid_categories)).sum()
@@ -108,7 +110,7 @@ class AdoptionCategoryCheck:
 
 @register(
     description="Check percentage of values matching regex pattern",
-    param_schema={
+    parameters={
         "pattern": {
             "type": str,
             "required": True,
@@ -164,7 +166,7 @@ def regex_match(
 
 @register(
     description="Check percentage of values within an inclusive numeric range",
-    param_schema={
+    parameters={
         "min": {
             "type": float,
             "required": True,
@@ -213,14 +215,14 @@ def range_check(df_slice: pl.LazyFrame, min: float, max: float) -> MetricResult:
     in_range_count = stats.item(0, "in_range_count")
 
     if non_null_count == 0:
-        return MetricResult(value=100.0)
+        return MetricResult(value=100.0, details={"passed": 0, "total": 0})
 
     return MetricResult(value=(in_range_count / non_null_count) * 100.0)
 
 
 @register(
     description="Check percentage of values in an allowed set",
-    param_schema={
+    parameters={
         "allowed": {
             "type": list,
             "required": True,
@@ -242,7 +244,7 @@ def enum_check(df_slice: pl.LazyFrame, allowed: list) -> MetricResult:
 
     non_null_values = [v for v in values if v is not None]
     if not non_null_values:
-        return MetricResult(value=100.0)
+        return MetricResult(value=100.0, details={"passed": 0, "total": 0})
 
     allowed_set = {str(v) for v in allowed}
     matches = sum(1 for v in non_null_values if str(v) in allowed_set)
@@ -252,7 +254,7 @@ def enum_check(df_slice: pl.LazyFrame, allowed: list) -> MetricResult:
 
 @register(
     description="Check uniqueness of specified key columns (primary key constraint)",
-    param_schema={
+    parameters={
         "columns": {
             "type": list,
             "required": True,
@@ -293,7 +295,7 @@ def unique_key_check(df: pl.LazyFrame, columns: list) -> MetricResult:
 
     rows_with_keys = len(non_null_key_data)
     if rows_with_keys == 0:
-        return MetricResult(value=100.0)
+        return MetricResult(value=100.0, details={"passed": 0, "total": 0})
 
     unique_keys = non_null_key_data.unique(subset=columns).height
 
@@ -350,3 +352,73 @@ def type_mismatch_check(df_slice: pl.LazyFrame) -> MetricResult:
     # Other types: not applicable
     else:
         return MetricResult(value=None)
+
+@register(
+    description="Evaluate a Polars expression (SQL syntax)",
+    parameters={
+        "expression": {
+            "type": str,
+            "required": True,
+            "description": "Polars/SQL expression string",
+        },
+        "mode": {
+            "type": str,
+            "required": False,
+            "default": "auto",
+            "description": "Evaluation mode: 'boolean', 'scalar', or 'auto'",
+        },
+    },
+)
+def expr_check(df: pl.LazyFrame, expression: str, mode: str = "auto") -> MetricResult:
+    """Evaluate a Polars SQL expression."""
+    try:
+        expr = pl.sql_expr(expression)
+    except Exception as e:
+        raise ValueError(f"Invalid Polars expression '{expression}': {e}") from e
+
+    try:
+        if mode == "scalar":
+            result = df.select(expr).collect().item()
+            try:
+                val = float(result) if result is not None else None
+                return MetricResult(value=val)
+            except (ValueError, TypeError):
+                return MetricResult(value=None, error=f"Scalar result '{result}' is not numeric")
+        
+        elif mode == "boolean":
+            stats = df.select([
+                pl.len().alias("total"),
+                expr.sum().alias("matches")
+            ]).collect()
+            
+            total = stats.item(0, "total")
+            matches = stats.item(0, "matches")
+            
+            if total == 0:
+                return MetricResult(value=100.0, details={"passed": 0, "total": 0})
+            
+            matches = matches or 0
+            return MetricResult(value=(matches / total) * 100.0, details={"passed": matches, "total": total})
+            
+        else: # auto
+            res_df = df.select(expr).collect()
+            col_name = res_df.columns[0]
+            dtype = res_df.schema[col_name]
+            
+            if dtype == pl.Boolean:
+                total = res_df.height
+                matches = res_df[col_name].sum() or 0
+                if total == 0: return MetricResult(value=100.0, details={"passed": 0, "total": 0})
+                return MetricResult(value=(matches / total) * 100.0, details={"passed": matches, "total": total})
+            else:
+                if res_df.height == 1:
+                    val = res_df.item()
+                    try:
+                        return MetricResult(value=float(val) if val is not None else None)
+                    except (ValueError, TypeError):
+                         return MetricResult(value=None, error=f"Result '{val}' is not numeric")
+                else:
+                    return MetricResult(value=None, error="Expression returned multiple rows but not boolean")
+
+    except Exception as e:
+        return MetricResult(value=None, error=str(e))

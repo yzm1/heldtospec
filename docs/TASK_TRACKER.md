@@ -3,7 +3,7 @@
 **Status**: In Progress (v0.2.0 Development)
 **Last Updated**: 2026-01-03
 
-**Progress**: 251/455 tasks complete (55.2%)
+**Progress**: 251/561 tasks complete (44.7%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -551,47 +551,47 @@
 | 10.1.2 | Update config model to accept `scope:` as alias for `view:` | 10.1.1 | src/quivra/config/models.py | Medium | Should | completed | A1 |
 | 10.1.3 | Update config model to accept `group_by:` and `order_by:` as top-level options | 10.1.2 | src/quivra/config/models.py | Medium | Should | completed | A1 |
 | 10.1.4 | Add deprecation warnings for old `view:` terminology | 10.1.2 | src/quivra/config/loader.py | Low | Should | completed | A1 |
-| 10.1.5 | Update all example configs to use new `scope:` vocabulary | 10.1.2 | examples/*.yaml | Low | Should | not-started | |
-| 10.1.6 | Update documentation with new `scope:` terminology | 10.1.5 | docs/CONFIG_REFERENCE.md, docs/GETTING_STARTED.md | Low | Should | not-started | |
+| 10.1.5 | Update all example configs to use new `scope:` vocabulary | 10.1.2 | examples/*.yaml | Low | Should | completed | A1 |
+| 10.1.6 | Update documentation with new `scope:` terminology | 10.1.5 | docs/CONFIG_REFERENCE.md, docs/GETTING_STARTED.md | Low | Should | completed | A1 |
 
 ### 10.2 Add `expr:` Check for Inline Polars Expressions
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 10.2.1 | Implement `expr_check` metric using `pl.sql_expr()` | None | src/metrics/validity_checks.py | Medium | Should | not-started | |
-| 10.2.2 | Support boolean expressions (all rows must match) | 10.2.1 | src/metrics/validity_checks.py | Medium | Should | not-started | |
-| 10.2.3 | Support scalar expressions (return computed value) | 10.2.1 | src/metrics/validity_checks.py | Medium | Should | not-started | |
-| 10.2.4 | Add `expr:` shorthand syntax in YAML config | 10.2.1 | src/quivra/config/models.py | Medium | Should | not-started | |
-| 10.2.5 | Add security documentation for `expr:` (same model as `row_query`) | 10.2.1 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
-| 10.2.6 | Write tests for expr_check with various expression types | 10.2.1 | tests/unit/test_expr_check.py | Medium | Should | not-started | |
-| 10.2.7 | Add examples showing common expr patterns | 10.2.1 | examples/ex_expr_checks.yaml | Low | Should | not-started | |
+| 10.2.1 | Implement `expr_check` metric using `pl.sql_expr()` | None | src/metrics/validity_checks.py | Medium | Should | completed | A1 |
+| 10.2.2 | Support boolean expressions (all rows must match) | 10.2.1 | src/metrics/validity_checks.py | Medium | Should | completed | A1 |
+| 10.2.3 | Support scalar expressions (return computed value) | 10.2.1 | src/metrics/validity_checks.py | Medium | Should | completed | A1 |
+| 10.2.4 | Add `expr:` shorthand syntax in YAML config | 10.2.1 | src/quivra/config/models.py | Medium | Should | completed | A1 |
+| 10.2.5 | Add security documentation for `expr:` (same model as `row_query`) | 10.2.1 | docs/CONFIG_REFERENCE.md | Low | Should | completed | A1 |
+| 10.2.6 | Write tests for expr_check with various expression types | 10.2.1 | tests/unit/test_expr_check.py | Medium | Should | completed | A1 |
+| 10.2.7 | Add examples showing common expr patterns | 10.2.1 | examples/ex_expr_checks.yaml | Low | Should | completed | A1 |
 
 ### 10.3 Split LLM/ML/Stats into Optional Packages
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 10.3.1 | Create `quivra-ml` package structure with linreg_r2, pearson_r, sklearn checks | None | packages/quivra-ml/ | Medium | Should | not-started | |
-| 10.3.2 | Move `src/metrics/ml/` to `quivra-ml` package | 10.3.1 | src/metrics/ml/ → packages/quivra-ml/ | Low | Should | not-started | |
-| 10.3.3 | Move `src/metrics/pearson_r.py`, `linreg_r2.py` to `quivra-ml` | 10.3.1 | src/metrics/ | Low | Should | not-started | |
-| 10.3.4 | Create `quivra-llm` package structure | None | packages/quivra-llm/ | Medium | Should | not-started | |
-| 10.3.5 | Move `src/metrics/llm/` to `quivra-llm` package | 10.3.4 | src/metrics/llm/ → packages/quivra-llm/ | Low | Should | not-started | |
-| 10.3.6 | Update pyproject.toml to define optional dependencies for ML/LLM | 10.3.2, 10.3.5 | pyproject.toml | Low | Should | not-started | |
-| 10.3.7 | Ensure core quivra works without ML/LLM packages installed | 10.3.6 | tests/unit/test_optional_deps.py | Medium | Should | not-started | |
-| 10.3.8 | Document installation of optional packages | 10.3.6 | docs/GETTING_STARTED.md | Low | Should | not-started | |
+| 10.3.1 | Create `quivra-ml` package structure with linreg_r2, pearson_r, sklearn checks | None | packages/quivra-ml/ | Medium | Should | completed | A1 |
+| 10.3.2 | Move `src/metrics/ml/` to `quivra-ml` package | 10.3.1 | src/metrics/ml/ → packages/quivra-ml/ | Low | Should | completed | A1 |
+| 10.3.3 | Move `src/metrics/pearson_r.py`, `linreg_r2.py` to `quivra-ml` | 10.3.1 | src/metrics/ | Low | Should | completed | A1 |
+| 10.3.4 | Create `quivra-llm` package structure | None | packages/quivra-llm/ | Medium | Should | completed | A1 |
+| 10.3.5 | Move `src/metrics/llm/` to `quivra-llm` package | 10.3.4 | src/metrics/llm/ → packages/quivra-llm/ | Low | Should | completed | A1 |
+| 10.3.6 | Update pyproject.toml to define optional dependencies for ML/LLM | 10.3.2, 10.3.5 | pyproject.toml | Low | Should | completed | A1 |
+| 10.3.7 | Ensure core quivra works without ML/LLM packages installed | 10.3.6 | tests/unit/test_optional_deps.py | Medium | Should | completed | A1 |
+| 10.3.8 | Document installation of optional packages | 10.3.6 | docs/GETTING_STARTED.md | Low | Should | completed | A1 |
 
 ### 10.4 Unify Config Vocabulary
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 10.4.1 | Design canonical config format (ADR document) | None | docs/ADR/config-vocabulary.md | Medium | Should | not-started | |
-| 10.4.2 | Rename `data_sources` → `sources` (keep alias for backward compat) | 10.4.1 | src/quivra/config/models.py | Low | Should | not-started | |
-| 10.4.3 | Rename `analysis_tasks` → `validate` (keep alias for backward compat) | 10.4.1 | src/quivra/config/models.py | Low | Should | not-started | |
-| 10.4.4 | Rename `default_metrics` → `checks` or `measure` (keep alias) | 10.4.1 | src/quivra/config/models.py | Low | Should | not-started | |
-| 10.4.5 | Add `columns:` shorthand for per-column checks | 10.4.1 | src/quivra/config/models.py | Medium | Should | not-started | |
-| 10.4.6 | Add `table:` section for aggregate/full-dataset checks | 10.4.1 | src/quivra/config/models.py | Medium | Should | not-started | |
+| 10.4.1 | Design canonical config format (ADR document) | None | docs/ADR/config-vocabulary.md | Medium | Should | completed | A1 |
+| 10.4.2 | Rename `data_sources` → `sources` (keep alias for backward compat) | 10.4.1 | src/quivra/config/models.py | Low | Should | completed | A1 |
+| 10.4.3 | Rename `analysis_tasks` → `validate` (keep alias for backward compat) | 10.4.1 | src/quivra/config/models.py | Low | Should | completed | A1 |
+| 10.4.4 | Rename `default_metrics` → `checks` or `measure` (keep alias) | 10.4.1 | src/quivra/config/models.py | Low | Should | completed | A1 |
+| 10.4.5 | Add `columns:` shorthand for per-column checks | 10.4.1 | src/quivra/config/models.py | Medium | Should | completed | A1 |
+| 10.4.6 | Add `table:` section for aggregate/full-dataset checks | 10.4.1 | src/quivra/config/models.py | Medium | Should | completed | A1 |
 | 10.4.7 | Add `document:` section for non-tabular JSON/document validation | 10.4.1 | src/quivra/config/models.py | Medium | Could | not-started | |
 | 10.4.8 | Update migrate-config CLI to handle vocabulary changes | 10.4.2, 10.4.3, 10.4.4 | src/quivra/cli/migrate.py | Medium | Should | not-started | |
-| 10.4.9 | Update all example configs to new vocabulary | 10.4.2-10.4.6 | examples/*.yaml | Low | Should | not-started | |
+| 10.4.9 | Update all example configs to new vocabulary | 10.4.2-10.4.6 | examples/*.yaml | Low | Should | completed | A1 |
 
 ### 10.5 dbt Integration
 
@@ -617,13 +617,13 @@
 | 10.6.3 | Move `docs/PLAN_*.md` files to `docs/archive/plans/` | None | docs/PLAN_*.md | Low | Should | completed | A1 |
 | 10.6.4 | Create ADR template and document key architectural decisions | None | docs/ADR/template.md | Medium | Should | completed | A1 |
 | 10.6.5 | Fix typo: rename `examples/biews_condig.yaml` → `examples/views_config.yaml` | None | examples/ | Low | Should | completed | A1 |
-| 10.6.6 | Review and consolidate duplicate example configs | None | examples/ | Low | Could | not-started | |
+| 10.6.6 | Review and consolidate duplicate example configs | None | examples/ | Low | Could | completed | A1 |
 | 10.6.7 | Delete `src/quivra/view_strategies.py` deprecated shim module | None | Deprecated re-export wrapper | Low | Must | completed | A1 |
-| 10.6.8 | Delete `src/quivra/views/legacy.py` deprecated compat module | None | Duplicate of view_strategies.py | Low | Must | not-started | |
-| 10.6.9 | Remove `DEPRECATED_STRATEGIES` dict and deprecation warnings from `views/strategies.py` | 10.1 | Lines 608-627 | Low | Must | not-started | |
-| 10.6.10 | Remove `param_schema` deprecated alias from `@register` decorator in `registry.py` | None | Line 241 | Low | Must | not-started | |
-| 10.6.11 | Delete or repurpose `cli/migrate.py` (uses DEPRECATED_STRATEGIES) | 10.6.9 | May keep for future migrations | Low | Should | not-started | |
-| 10.6.12 | Remove `STRATEGY_ALIASES` if vocabulary is unified (or keep if useful shortcuts) | 10.1, 10.4 | Evaluate if aliases still needed | Low | Should | not-started | |
+| 10.6.8 | Delete `src/quivra/views/legacy.py` deprecated compat module | None | Duplicate of view_strategies.py | Low | Must | completed | A1 |
+| 10.6.9 | Remove `DEPRECATED_STRATEGIES` dict and deprecation warnings from `views/strategies.py` | 10.1 | Lines 608-627 | Low | Must | completed | A1 |
+| 10.6.10 | Remove `param_schema` deprecated alias from `@register` decorator in `registry.py` | None | Line 241 | Low | Must | completed | A1 |
+| 10.6.11 | Delete or repurpose `cli/migrate.py` (uses DEPRECATED_STRATEGIES) | 10.6.9 | May keep for future migrations | Low | Should | completed | A1 |
+| 10.6.12 | Remove `STRATEGY_ALIASES` if vocabulary is unified (or keep if useful shortcuts) | 10.1, 10.4 | Evaluate if aliases still needed | Low | Should | completed | A1 |
 | 10.6.13 | Audit and update all internal projects using old quivra API | 10.6.7-10.6.12 | User's other repos | Medium | Must | not-started | |
 
 ---
@@ -675,6 +675,48 @@
 | 11.4.4 | Profile and optimize any bottlenecks found at 1B scale | 11.4.3 | May need streaming/chunked processing | High | Could | not-started | |
 | 11.4.5 | Document 1B benchmark results in RESULTS_1B.md | 11.4.3 | benchmarks/RESULTS_1B.md | Low | Should | not-started | |
 | 11.4.6 | Compare against other validation tools at 1B scale if possible | 11.4.5 | Great Expectations, Pandera | Medium | Could | not-started | |
+
+### 11.5 Extensible Data Sources
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 11.5.1 | Define `DataSourcePlugin` protocol/base class | None | src/quivra/ingest/base.py | Medium | Should | not-started | |
+| 11.5.2 | Create `@register_source` decorator | 11.5.1 | src/quivra/ingest/registry.py | Low | Should | not-started | |
+| 11.5.3 | Refactor `FileSource` and `DatabaseSource` to use plugin system | 11.5.2 | src/quivra/ingest/ | Medium | Should | not-started | |
+| 11.5.4 | Update `load_source` to dispatch to registered plugins | 11.5.3 | src/quivra/ingest/core.py | Medium | Should | not-started | |
+| 11.5.5 | **Example:** REST API Source Plugin | 11.5.4 | examples/custom_sources/api.py | Medium | Could | not-started | |
+| 11.5.6 | **Example:** S3/GCS Source Plugin (using fsspec) | 11.5.4 | examples/custom_sources/cloud.py | Medium | Could | not-started | |
+
+### 11.6 Extensible Scopes (View Strategies)
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 11.6.1 | Expose `ViewStrategy` registry via public API | 10.1 | src/quivra/views/registry.py | Low | Should | not-started | |
+| 11.6.2 | Create `@register_scope` decorator | 11.6.1 | src/quivra/api.py | Low | Should | not-started | |
+| 11.6.3 | Document how to implement custom scopes | 11.6.2 | docs/CUSTOM_SCOPES.md | Low | Should | not-started | |
+| 11.6.4 | **Example:** Geospatial Bounding Box Scope | 11.6.3 | examples/custom_scopes/geo.py | Medium | Could | not-started | |
+| 11.6.5 | **Example:** Time-Window Scope (rolling windows) | 11.6.3 | examples/custom_scopes/time.py | Medium | Could | not-started | |
+
+### 11.7 Extensible Secrets & Config Providers
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 11.7.1 | Refactor `substitute_env_vars` to use a provider registry | None | src/quivra/config/utils.py | Medium | Should | not-started | |
+| 11.7.2 | Define `ConfigProvider` protocol (e.g. `get(key) -> str`) | 11.7.1 | src/quivra/config/providers.py | Low | Should | not-started | |
+| 11.7.3 | Implement `EnvVarProvider` (default) | 11.7.2 | src/quivra/config/providers.py | Low | Should | not-started | |
+| 11.7.4 | **Example:** HashiCorp Vault Provider | 11.7.3 | examples/custom_providers/vault.py | Medium | Could | not-started | |
+| 11.7.5 | **Example:** AWS Secrets Manager Provider | 11.7.3 | examples/custom_providers/aws.py | Medium | Could | not-started | |
+
+### 11.8 Extensible Validators (Conditions)
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 11.8.1 | Define `Validator` protocol for checking metric results | None | src/quivra/validation/base.py | Medium | Should | not-started | |
+| 11.8.2 | Create `@register_validator` decorator | 11.8.1 | src/quivra/validation/registry.py | Low | Should | not-started | |
+| 11.8.3 | Refactor `ThresholdRule` (min/max/eq) as standard validators | 11.8.2 | src/quivra/validation/defaults.py | Medium | Should | not-started | |
+| 11.8.4 | Update `AnalysisTask` to accept list of validators | 11.8.3 | src/quivra/config/models.py | High | Should | not-started | |
+| 11.8.5 | **Example:** Relative Change Validator (vs previous run) | 11.8.4 | examples/custom_validators/drift.py | Medium | Could | not-started | |
+| 11.8.6 | **Example:** Statistical Test Validator (p-value check) | 11.8.4 | examples/custom_validators/stats.py | Medium | Could | not-started | |
 
 ---
 
@@ -735,6 +777,258 @@
 
 ---
 
+## Phase 13: Cross-Table Validation
+
+### 13.1 Referential Integrity
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 13.1.1 | Implement `referential_integrity` metric - FK exists in parent table | None | src/metrics/cross_table.py | Medium | Must | not-started | |
+| 13.1.2 | Add config syntax for cross-table checks (`references:` field) | 13.1.1 | src/quivra/config/models.py | Medium | Must | not-started | |
+| 13.1.3 | Implement `orphan_count` metric - rows that fail to join | 13.1.1 | Anti-join based | Low | Should | not-started | |
+| 13.1.4 | Implement `lookup_coverage` metric - % rows that join successfully | 13.1.1 | src/metrics/cross_table.py | Low | Should | not-started | |
+| 13.1.5 | Add detailed orphan row reporting (first N orphans in details) | 13.1.3 | Debugging aid | Low | Could | not-started | |
+
+### 13.2 Join Cardinality
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 13.2.1 | Implement `join_cardinality` metric - verify 1:1, 1:N, N:1, N:M | None | src/metrics/cross_table.py | Medium | Should | not-started | |
+| 13.2.2 | Add config syntax for expected cardinality | 13.2.1 | `cardinality: one_to_many` | Low | Should | not-started | |
+| 13.2.3 | Report cardinality violations (which keys have multiple matches) | 13.2.1 | Debugging | Medium | Could | not-started | |
+
+### 13.3 Cross-Table Uniqueness
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 13.3.1 | Implement `composite_key_unique` for joined data | None | src/metrics/cross_table.py | Medium | Should | not-started | |
+| 13.3.2 | Support multi-column key specification | 13.3.1 | `key: [source, id]` | Low | Should | not-started | |
+
+---
+
+## Phase 14: Core Metrics Expansion
+
+### 14.1 Column-Level Metrics
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 14.1.1 | Implement `value_range` - parameterized min/max check | None | src/metrics/validity_checks.py | Low | Must | not-started | |
+| 14.1.2 | Implement `allowed_values` - enum/whitelist validation | None | src/metrics/validity_checks.py | Low | Must | not-started | |
+| 14.1.3 | Implement `forbidden_values` - blacklist validation | None | src/metrics/validity_checks.py | Low | Should | not-started | |
+| 14.1.4 | Implement `monotonic_check` - always increasing/decreasing | None | src/metrics/validity_checks.py | Medium | Should | not-started | |
+| 14.1.5 | Implement `string_length_range` - min/max string length | None | src/metrics/validity_checks.py | Low | Should | not-started | |
+| 14.1.6 | Implement `leading_trailing_whitespace` - detect untrimmed strings | None | src/metrics/validity_checks.py | Low | Should | not-started | |
+| 14.1.7 | Implement `numeric_precision` - decimal places check | None | src/metrics/validity_checks.py | Medium | Could | not-started | |
+| 14.1.8 | Implement `date_format_consistency` - all dates same format | None | src/metrics/validity_checks.py | Medium | Should | not-started | |
+| 14.1.9 | Implement `future_date_check` - dates not in the future | None | src/metrics/validity_checks.py | Low | Should | not-started | |
+| 14.1.10 | Implement `business_hours_check` - timestamps in expected range | None | src/metrics/validity_checks.py | Medium | Could | not-started | |
+
+### 14.2 Table-Level Metrics
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 14.2.1 | Implement `schema_match` - columns match expected schema exactly | None | src/metrics/table_checks.py | Medium | Must | not-started | |
+| 14.2.2 | Implement `column_order_check` - columns in expected order | None | src/metrics/table_checks.py | Low | Could | not-started | |
+| 14.2.3 | Implement `no_extra_columns` - no unexpected columns | None | src/metrics/table_checks.py | Low | Should | not-started | |
+| 14.2.4 | Implement `primary_key_valid` - composite PK unique and non-null | None | src/metrics/table_checks.py | Medium | Must | not-started | |
+| 14.2.5 | Implement `row_count_range` - expected row count bounds | None | src/metrics/table_checks.py | Low | Must | not-started | |
+| 14.2.6 | Implement `freshness_check` - max timestamp within window | None | src/metrics/table_checks.py | Medium | Must | not-started | |
+| 14.2.7 | Implement `partition_balance` - groups roughly equal sized | None | src/metrics/table_checks.py | Medium | Should | not-started | |
+
+### 14.3 Temporal/Time-Series Metrics
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 14.3.1 | Implement `gap_detection` - find missing time intervals | None | src/metrics/temporal.py | Medium | Should | not-started | |
+| 14.3.2 | Implement `duplicate_timestamps` - same timestamp appears twice | None | src/metrics/temporal.py | Low | Should | not-started | |
+| 14.3.3 | Implement `sequence_gaps` - missing sequence numbers | None | src/metrics/temporal.py | Medium | Should | not-started | |
+| 14.3.4 | Implement `late_arriving_data` - data after expected cutoff | None | src/metrics/temporal.py | Medium | Could | not-started | |
+| 14.3.5 | Implement `timestamp_ordering` - logical ordering (created <= updated) | None | src/metrics/temporal.py | Low | Should | not-started | |
+
+### 14.4 Statistical Metrics (Core)
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 14.4.1 | Implement `outlier_count` - IQR or z-score based | None | src/metrics/stats.py | Medium | Should | not-started | |
+| 14.4.2 | Implement `zero_variance_check` - column has only one value | None | src/metrics/stats.py | Low | Should | not-started | |
+| 14.4.3 | Implement `percentile_bounds` - P95/P99 within range | None | src/metrics/stats.py | Medium | Should | not-started | |
+| 14.4.4 | Implement `correlation_bounds` - two columns within expected correlation | None | src/metrics/stats.py | Medium | Could | not-started | |
+
+### 14.5 Text/String Metrics
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 14.5.1 | Implement `email_format` - valid email structure | None | src/metrics/string_checks.py | Low | Should | not-started | |
+| 14.5.2 | Implement `url_format` - valid URL structure | None | src/metrics/string_checks.py | Low | Should | not-started | |
+| 14.5.3 | Implement `phone_format` - valid phone number (parameterized by country) | None | src/metrics/string_checks.py | Medium | Could | not-started | |
+| 14.5.4 | Implement `uuid_format` - valid UUID v4 | None | src/metrics/string_checks.py | Low | Should | not-started | |
+| 14.5.5 | Implement `json_parseable` - string contains valid JSON | None | src/metrics/string_checks.py | Low | Should | not-started | |
+| 14.5.6 | Implement `encoding_check` - valid UTF-8 (no replacement chars) | None | src/metrics/string_checks.py | Medium | Could | not-started | |
+
+---
+
+## Phase 15: Additional Scopes
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 15.1 | Implement `each_row` scope for row-level expr validation | None | src/quivra/views/strategies.py | Medium | Must | not-started | |
+| 15.2 | Implement `partitioned` scope - run checks per partition value | None | src/quivra/views/strategies.py | Medium | Should | not-started | |
+| 15.3 | Implement `sampled` scope - random sample for expensive checks | None | src/quivra/views/strategies.py | Medium | Should | not-started | |
+| 15.4 | Implement `windowed` scope - rolling time windows | None | src/quivra/views/strategies.py | High | Could | not-started | |
+| 15.5 | Add `sample_size` and `sample_seed` config options for sampled scope | 15.3 | Config | Low | Should | not-started | |
+| 15.6 | Add `window_size` and `window_unit` config for windowed scope | 15.4 | Config | Low | Could | not-started | |
+
+---
+
+## Phase 16: DSL Unification & Killer Features
+
+### 16.1 Config DSL v2 Redesign
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 16.1.1 | ✅ **Create PLAN_dsl_v2.md** - unified DSL supporting all features | None | docs/plans/PLAN_dsl_v2.md | High | Must | done | |
+| 16.1.2 | Define v2 Pydantic models with unified vocabulary | 16.1.1 | src/quivra/config/v2/ | High | Must | not-started | |
+| 16.1.3 | Implement `datasets:` block with inline source definitions | 16.1.2 | Simpler than v1 | Medium | Must | not-started | |
+| 16.1.4 | Implement `checks:` block replacing analysis_tasks | 16.1.2 | Clearer naming | Medium | Must | not-started | |
+| 16.1.5 | Implement `expect:` condition syntax replacing thresholds | 16.1.2 | More expressive | Medium | Must | not-started | |
+| 16.1.6 | Implement `by_column:` syntax for per-column metrics | 16.1.4 | Cleaner than column_metrics | Medium | Should | not-started | |
+| 16.1.7 | Implement cross-table `references:` syntax for RI checks | 16.1.2, 13.1 | FK validation | Medium | Should | not-started | |
+| 16.1.8 | Implement `output:` block for result destinations | 16.1.2 | Replace CLI flags | Medium | Should | not-started | |
+| 16.1.9 | Implement `settings:` block for global options | 16.1.2 | fail_fast, parallel, etc. | Low | Should | not-started | |
+| 16.1.10 | Generate JSON Schema from v2 Pydantic models | 16.1.2 | IDE autocomplete | Medium | Should | not-started | |
+| 16.1.11 | Implement backward compatibility layer for v1 configs | 16.1.2-16.1.9 | Auto-detect version | High | Must | not-started | |
+| 16.1.12 | Create `quivra config migrate` CLI command | 16.1.11 | v1 → v2 conversion | Medium | Should | not-started | |
+| 16.1.13 | Document DSL v2 with comprehensive examples | 16.1.2-16.1.9 | docs/CONFIG_REFERENCE_V2.md | Medium | Must | not-started | |
+| 16.1.14 | Create ADR for DSL v2 design decisions | 16.1.1 | docs/ADR/0023-dsl-v2.md | Low | Should | not-started | |
+
+### 16.2 Data Contracts
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 16.2.1 | ✅ **Create PLAN_data_contracts.md** | None | docs/plans/PLAN_data_contracts.md | Medium | Should | done | |
+| 16.2.2 | Define Contract Pydantic models (schema, SLAs, ownership) | 16.2.1 | src/quivra/contracts/models.py | Medium | Should | not-started | |
+| 16.2.3 | Implement contract YAML parser | 16.2.2 | src/quivra/contracts/parser.py | Medium | Should | not-started | |
+| 16.2.4 | Implement `quivra contract lint` - validate contract syntax | 16.2.3 | CLI | Low | Should | not-started | |
+| 16.2.5 | Map contract constraints to Quivra metrics | 16.2.2 | src/quivra/contracts/mapper.py | Medium | Should | not-started | |
+| 16.2.6 | Implement `quivra contract verify` - validate data against contract | 16.2.5 | CLI | Medium | Should | not-started | |
+| 16.2.7 | Implement `quivra contract init` - generate contract from data | 16.2.2, 12.4 | Uses inference | Medium | Should | not-started | |
+| 16.2.8 | Implement contract version diffing - detect breaking changes | 16.2.2 | src/quivra/contracts/differ.py | High | Could | not-started | |
+| 16.2.9 | Implement `quivra contract diff` CLI command | 16.2.8 | CLI | Low | Could | not-started | |
+| 16.2.10 | Implement `quivra contract docs` - generate markdown from contract | 16.2.2 | Documentation | Low | Could | not-started | |
+| 16.2.11 | Add `contract:` reference in dataset config | 16.2.3, 16.1.3 | Link datasets to contracts | Low | Should | not-started | |
+| 16.2.12 | Document contract workflow with examples | 16.2.6, 16.2.7 | docs/CONTRACTS.md | Low | Should | not-started | |
+
+### 16.3 Anomaly Detection
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 16.3.1 | ✅ **Create PLAN_anomaly_detection.md** | None | docs/plans/PLAN_anomaly_detection.md | High | Should | done | |
+| 16.3.2 | Define Baseline and AnomalyResult models | 16.3.1 | src/quivra/anomaly/models.py | Medium | Should | not-started | |
+| 16.3.3 | Implement BaselineStore - persist/load baselines | 16.3.2 | src/quivra/anomaly/baseline.py | Medium | Should | not-started | |
+| 16.3.4 | Implement ZScoreDetector | 16.3.2 | src/quivra/anomaly/detectors.py | Medium | Should | not-started | |
+| 16.3.5 | Implement IQRDetector | 16.3.4 | src/quivra/anomaly/detectors.py | Low | Should | not-started | |
+| 16.3.6 | Implement MADDetector | 16.3.4 | src/quivra/anomaly/detectors.py | Low | Could | not-started | |
+| 16.3.7 | Implement `quivra watch learn` - build baseline from runs | 16.3.3, 16.3.4 | CLI | Medium | Should | not-started | |
+| 16.3.8 | Implement `quivra watch run` - detect anomalies | 16.3.7 | CLI | Medium | Should | not-started | |
+| 16.3.9 | Implement `quivra watch status` - show baseline stats | 16.3.3 | CLI | Low | Should | not-started | |
+| 16.3.10 | Add `anomaly:` block to check config | 16.3.4, 16.1.4 | Config integration | Medium | Should | not-started | |
+| 16.3.11 | Implement sensitivity levels (low/medium/high) | 16.3.4 | Configurable thresholds | Low | Should | not-started | |
+| 16.3.12 | Implement trend detection (gradual drift) | 16.3.3 | Linear regression | High | Could | not-started | |
+| 16.3.13 | Implement baseline expiry and rolling windows | 16.3.3 | Recency weighting | Medium | Could | not-started | |
+| 16.3.14 | Document anomaly detection workflow | 16.3.7, 16.3.8 | docs/ANOMALY_DETECTION.md | Low | Should | not-started | |
+
+### 16.4 Lineage & Impact Analysis
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 16.4.1 | ✅ **Create PLAN_lineage.md** | None | docs/plans/PLAN_lineage.md | Medium | Should | done | |
+| 16.4.2 | Define Node, Edge, LineageGraph models | 16.4.1 | src/quivra/lineage/models.py | Medium | Should | not-started | |
+| 16.4.3 | Implement graph builder from config | 16.4.2 | src/quivra/lineage/builder.py | Medium | Should | not-started | |
+| 16.4.4 | Implement Mermaid renderer | 16.4.3 | src/quivra/lineage/renderers/ | Low | Should | not-started | |
+| 16.4.5 | Implement DOT (Graphviz) renderer | 16.4.3 | src/quivra/lineage/renderers/ | Low | Should | not-started | |
+| 16.4.6 | Implement `quivra lineage show` CLI command | 16.4.4, 16.4.5 | CLI | Low | Should | not-started | |
+| 16.4.7 | Implement impact analysis - column removal | 16.4.3 | src/quivra/lineage/analyzer.py | Medium | Should | not-started | |
+| 16.4.8 | Implement impact analysis - dataset removal | 16.4.7 | src/quivra/lineage/analyzer.py | Low | Should | not-started | |
+| 16.4.9 | Implement `quivra lineage impact` CLI command | 16.4.7 | CLI | Low | Should | not-started | |
+| 16.4.10 | Implement `quivra lineage deps` - reverse dependency lookup | 16.4.3 | CLI | Low | Could | not-started | |
+| 16.4.11 | Implement `quivra lineage validate` - detect broken refs | 16.4.3 | CLI | Medium | Should | not-started | |
+| 16.4.12 | Implement HTML interactive renderer | 16.4.3 | D3.js or Cytoscape | High | Could | not-started | |
+| 16.4.13 | Document lineage features | 16.4.6, 16.4.9 | docs/LINEAGE.md | Low | Should | not-started | |
+
+### 16.5 Test Data Generation
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 16.5.1 | ✅ **Create PLAN_test_data_generation.md** | None | docs/plans/PLAN_test_data_generation.md | Medium | Should | done | |
+| 16.5.2 | Define ColumnSpec, TableSpec, GenerationPlan models | 16.5.1 | src/quivra/generate/models.py | Medium | Should | not-started | |
+| 16.5.3 | Implement numeric column generator (uniform, normal) | 16.5.2 | src/quivra/generate/strategies/ | Medium | Should | not-started | |
+| 16.5.4 | Implement string column generator (random, regex) | 16.5.2 | src/quivra/generate/strategies/ | Medium | Should | not-started | |
+| 16.5.5 | Implement datetime column generator | 16.5.2 | src/quivra/generate/strategies/ | Low | Should | not-started | |
+| 16.5.6 | Implement boolean column generator | 16.5.2 | src/quivra/generate/strategies/ | Low | Should | not-started | |
+| 16.5.7 | Implement generation planner from config | 16.5.2 | src/quivra/generate/planner.py | Medium | Should | not-started | |
+| 16.5.8 | Implement `quivra generate` CLI command | 16.5.7 | CLI | Medium | Should | not-started | |
+| 16.5.9 | Implement FK-aware generation (parent → child order) | 16.5.7, 13.1 | Topological sort | High | Could | not-started | |
+| 16.5.10 | Implement `--fail-check` flag for negative tests | 16.5.7 | Constraint inversion | High | Could | not-started | |
+| 16.5.11 | Implement `--edge-cases` flag for boundary values | 16.5.7 | Edge case strategies | Medium | Could | not-started | |
+| 16.5.12 | Add Faker integration for realistic data (optional dep) | 16.5.4 | Names, addresses, etc. | Medium | Could | not-started | |
+| 16.5.13 | Document test data generation | 16.5.8 | docs/TEST_DATA.md | Low | Should | not-started | |
+
+### 16.6 Diff Mode
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 16.6.1 | ✅ **Create PLAN_diff_mode.md** | None | docs/plans/PLAN_diff_mode.md | Medium | Should | done | |
+| 16.6.2 | Define SchemaDiff, StatsDiff, RowDiff models | 16.6.1 | src/quivra/diff/models.py | Medium | Should | not-started | |
+| 16.6.3 | Implement schema comparison | 16.6.2 | src/quivra/diff/schema.py | Medium | Should | not-started | |
+| 16.6.4 | Implement statistical comparison (row count, aggregates) | 16.6.2 | src/quivra/diff/stats.py | Medium | Should | not-started | |
+| 16.6.5 | Implement console renderer for diff output | 16.6.3, 16.6.4 | Colored output | Low | Should | not-started | |
+| 16.6.6 | Implement `quivra diff` CLI command | 16.6.5 | CLI | Low | Should | not-started | |
+| 16.6.7 | Implement `--schema-only` flag for fast comparison | 16.6.3 | CLI option | Low | Should | not-started | |
+| 16.6.8 | Implement JSON output format | 16.6.2 | Machine-readable | Low | Should | not-started | |
+| 16.6.9 | Implement row-level diff with key matching | 16.6.2 | src/quivra/diff/rows.py | High | Could | not-started | |
+| 16.6.10 | Implement `--key` flag for row matching | 16.6.9 | CLI option | Low | Could | not-started | |
+| 16.6.11 | Implement directory diff (multiple tables) | 16.6.3 | Match files by name | Medium | Could | not-started | |
+| 16.6.12 | Implement HTML diff report | 16.6.4 | Interactive | High | Could | not-started | |
+| 16.6.13 | Document diff mode | 16.6.6 | docs/DIFF.md | Low | Should | not-started | |
+
+### 16.7 Profile Mode
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 16.7.1 | ✅ **Create PLAN_profile_mode.md** | None | docs/plans/PLAN_profile_mode.md | Medium | Should | done | |
+| 16.7.2 | Define TableProfile, ColumnProfile models | 16.7.1 | src/quivra/profile/models.py | Medium | Should | not-started | |
+| 16.7.3 | Implement numeric column analyzer | 16.7.2 | src/quivra/profile/analyzers/ | Medium | Should | not-started | |
+| 16.7.4 | Implement string column analyzer | 16.7.2 | src/quivra/profile/analyzers/ | Medium | Should | not-started | |
+| 16.7.5 | Implement datetime column analyzer | 16.7.2 | src/quivra/profile/analyzers/ | Medium | Should | not-started | |
+| 16.7.6 | Implement boolean column analyzer | 16.7.2 | src/quivra/profile/analyzers/ | Low | Should | not-started | |
+| 16.7.7 | Implement pattern detection (email, URL, phone) | 16.7.4 | src/quivra/profile/patterns.py | Medium | Should | not-started | |
+| 16.7.8 | Implement insights/warnings generator | 16.7.3-16.7.6 | src/quivra/profile/insights.py | Medium | Should | not-started | |
+| 16.7.9 | Implement console renderer for profile | 16.7.2 | Pretty tables | Low | Should | not-started | |
+| 16.7.10 | Implement `quivra profile` CLI command | 16.7.9 | CLI | Low | Should | not-started | |
+| 16.7.11 | Implement JSON output format | 16.7.2 | Machine-readable | Low | Should | not-started | |
+| 16.7.12 | Implement HTML profile report | 16.7.2 | With histograms | High | Could | not-started | |
+| 16.7.13 | Implement `--minimal` flag for fast profiling | 16.7.10 | Skip expensive ops | Low | Should | not-started | |
+| 16.7.14 | Integration: profile → infer config | 16.7.2, 12.4 | Pipeline | Medium | Should | not-started | |
+| 16.7.15 | Document profile mode | 16.7.10 | docs/PROFILING.md | Low | Should | not-started | |
+
+### 16.8 Great Expectations Migration
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 16.8.1 | ✅ **Create PLAN_gx_migration.md** | None | docs/plans/PLAN_gx_migration.md | Medium | Should | done | |
+| 16.8.2 | Implement GX suite JSON parser | 16.8.1 | src/quivra/migrate/gx/parser.py | Medium | Should | not-started | |
+| 16.8.3 | Create expectation → metric mapping registry | 16.8.1 | src/quivra/migrate/gx/mappings.py | Medium | Should | not-started | |
+| 16.8.4 | Implement core expectation mappings (15 most common) | 16.8.3 | See PLAN_gx_migration.md | Medium | Should | not-started | |
+| 16.8.5 | Implement Quivra config generator from mappings | 16.8.4 | src/quivra/migrate/gx/generator.py | Medium | Should | not-started | |
+| 16.8.6 | Implement `quivra migrate from-gx` CLI command | 16.8.5 | CLI | Low | Should | not-started | |
+| 16.8.7 | Implement migration report (success, partial, unsupported) | 16.8.5 | Console output | Low | Should | not-started | |
+| 16.8.8 | Implement extended expectation mappings | 16.8.4 | Additional expectations | Medium | Could | not-started | |
+| 16.8.9 | Implement `--preview` flag for dry run | 16.8.6 | CLI option | Low | Should | not-started | |
+| 16.8.10 | Document GX migration path | 16.8.6 | docs/MIGRATING_FROM_GX.md | Low | Must | not-started | |
+| 16.8.11 | Add GX migration examples | 16.8.10 | examples/migrate/ | Low | Should | not-started | |
+
+---
+
 ---
 
 ## Summary Statistics (Final - Full Coverage)
@@ -754,10 +1048,14 @@
 | **8: Release** | 35 | 14 | 21 | 0 | 0 |
 | **9: Code Audit** | 30 | 6 | 17 | 7 | 0 |
 | **10: API Simplification** | 55 | 8 | 35 | 12 | 0 |
-| **11: Extensibility** | 27 | 1 | 17 | 9 | 0 |
+| **11: Extensibility** | 49 | 1 | 31 | 17 | 0 |
 | **12: Package Splits** | 40 | 1 | 36 | 3 | 0 |
+| **13: Cross-Table** | 10 | 2 | 6 | 2 | 0 |
+| **14: Core Metrics** | 33 | 6 | 22 | 5 | 0 |
+| **15: Scopes** | 6 | 1 | 4 | 1 | 0 |
+| **16: DSL & Killer Features** | 108 | 8 | 77 | 23 | 0 |
 | **X: Cross-Cutting** | 34 | 3 | 22 | 9 | 0 |
-| **TOTAL** | **455** | **71** | **318** | **65** | **0** |
+| **TOTAL** | **634** | **88** | **461** | **104** | **0** |
 
 ### By Complexity
 

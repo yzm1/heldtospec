@@ -117,7 +117,7 @@ def test_multiple_requirements_unmet():
 def test_parameterized_metric_validation():
     @registry.register(
         capabilities={ViewCapability.ITERATES_OVER_COLUMNS},
-        param_schema={"p": {"type": int, "required": True}},
+        parameters={"p": {"type": int, "required": True}},
     )
     def metric_param(df, p):
         pass

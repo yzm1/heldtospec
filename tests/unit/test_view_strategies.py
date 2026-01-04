@@ -115,14 +115,14 @@ def test_grouped_column_iterative_missing_cols(
     task_bad_id = create_task_for_strategy(
         "grouped_column_iterative", {"id_col": "bad_id", "order_col": "order_val"}
     )
-    expected_error_pattern = r"Task 'task_strat_grouped_column_iterative', grouped_column_iterative: id_col 'bad_id' not in \['id', 'order_val', 'col_a', 'col_b', 'col_c'\]"
+    expected_error_pattern = r"Task 'task_strat_grouped_column_iterative', per_group: group_by 'bad_id' not in \['id', 'order_val', 'col_a', 'col_b', 'col_c'\]"
     with pytest.raises(ConfigError, match=expected_error_pattern):
         strategy.get_validated_options(task_bad_id, available_cols_for_strategies)
 
     task_bad_order = create_task_for_strategy(
         "grouped_column_iterative", {"id_col": "id", "order_col": "bad_order"}
     )
-    expected_error_pattern_order = r"Task 'task_strat_grouped_column_iterative', grouped_column_iterative: order_col 'bad_order' not in \['id', 'order_val', 'col_a', 'col_b', 'col_c'\]"
+    expected_error_pattern_order = r"Task 'task_strat_grouped_column_iterative', per_group: order_by 'bad_order' not in \['id', 'order_val', 'col_a', 'col_b', 'col_c'\]"
     with pytest.raises(ConfigError, match=expected_error_pattern_order):
         strategy.get_validated_options(task_bad_order, available_cols_for_strategies)
 
@@ -161,7 +161,7 @@ def test_slice_column_iterative_invalid_range(
     validated_options = strategy.get_validated_options(
         task_bad_range, available_cols_for_strategies
     )
-    expected_error_pattern = r"Task 'task_strat_slice_column_iterative', Strategy 'slice_column_iterative': Columns not found: \['non_existent'\]"
+    expected_error_pattern = r"Task 'task_strat_slice_column_iterative', Strategy 'column_range': Columns not found: \['non_existent'\]"
     with pytest.raises(ConfigError, match=expected_error_pattern):
         list(
             strategy.generate_slices(
@@ -251,7 +251,7 @@ def test_predictor_target_missing_cols(
         "predictor_target_correlation",
         {"predictor_cols": ["non_existent"], "target_cols": ["col_a"]},
     )
-    expected_error_pattern = r"Task 'task_strat_predictor_target_correlation', predictor_target_correlation: Missing columns specified in strategy_options: \['non_existent'\] \(available: \['id', 'order_val', 'col_a', 'col_b', 'col_c'\]\)"
+    expected_error_pattern = r"Task 'task_strat_predictor_target_correlation', correlation: Missing columns specified in strategy_options: \['non_existent'\] \(available: \['id', 'order_val', 'col_a', 'col_b', 'col_c'\]\)"
     with pytest.raises(ConfigError, match=expected_error_pattern):
         strategy.get_validated_options(task_bad_preds, available_cols_for_strategies)
 
@@ -259,7 +259,7 @@ def test_predictor_target_missing_cols(
         "predictor_target_correlation",
         {"predictor_cols": ["col_a"], "target_cols": ["non_existent"]},
     )
-    expected_error_pattern_target = r"Task 'task_strat_predictor_target_correlation', predictor_target_correlation: Missing columns specified in strategy_options: \['non_existent'\] \(available: \['id', 'order_val', 'col_a', 'col_b', 'col_c'\]\)"
+    expected_error_pattern_target = r"Task 'task_strat_predictor_target_correlation', correlation: Missing columns specified in strategy_options: \['non_existent'\] \(available: \['id', 'order_val', 'col_a', 'col_b', 'col_c'\]\)"
     with pytest.raises(ConfigError, match=expected_error_pattern_target):
         strategy.get_validated_options(task_bad_target, available_cols_for_strategies)
 
@@ -273,17 +273,23 @@ def test_get_view_strategy_instance_invalid():
     error_msg = str(exc_info.value)
     assert "Unknown view strategy name: 'invalid_strategy_name'" in error_msg
     assert "Available:" in error_msg
-    # Check that both old names and aliases are present
-    assert "column_global" in error_msg
-    assert "columns" in error_msg or "slice_column_iterative" in error_msg
+    # Check that new names are present
+    assert "each_column" in error_msg
 
 
 def test_all_strategies_have_unique_names_and_are_testable():
-    names = [s.strategy_name for s in ALL_VIEW_STRATEGIES.values()]
-    assert len(names) == len(set(names)), "Strategy names are not unique"
-    for name in names:
+    # We only care that unique strategy classes have unique names.
+    # Aliases in ALL_VIEW_STRATEGIES mean the same class appears multiple times.
+    unique_strategies = set(ALL_VIEW_STRATEGIES.values())
+    names = [s.strategy_name for s in unique_strategies]
+    assert len(names) == len(set(names)), (
+        "Strategy names are not unique among unique strategy classes"
+    )
+
+    # Test instantiation for all registered names (including aliases)
+    for name in ALL_VIEW_STRATEGIES.keys():
         instance = get_view_strategy_instance(name)
-        assert isinstance(instance, tuple(ALL_VIEW_STRATEGIES.values()))
+        assert isinstance(instance, tuple(unique_strategies))
 
 
 # --- Additional coverage tests for edge cases ---

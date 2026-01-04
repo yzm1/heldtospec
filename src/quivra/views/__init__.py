@@ -14,7 +14,6 @@ from .helpers import (
 # Import and re-export from strategies for convenient access
 from .strategies import (
     ALL_VIEW_STRATEGIES,
-    STRATEGY_ALIASES,
     # Option models
     ColumnGlobalOptions,
     # Strategy classes

@@ -5,7 +5,20 @@ from pathlib import Path
 import yaml
 
 from ..log import logger
-from ..views.strategies import DEPRECATED_STRATEGIES
+
+# Hardcoded mapping of deprecated strategies for migration
+DEPRECATED_STRATEGIES: dict[str, str] = {
+    # Internal names -> New Scopes
+    "column_global": "each_column",
+    "grouped_column_iterative": "per_group",
+    "slice_column_iterative": "column_range",
+    "slice_aggregate": "table",
+    "predictor_target_correlation": "correlation",
+    # Old Aliases -> New Scopes
+    "columns": "each_column",
+    "grouped": "per_group",
+    "aggregate": "table",
+}
 
 
 def migrate_config(

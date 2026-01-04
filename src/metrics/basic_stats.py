@@ -251,7 +251,7 @@ class ColumnMedian:
 
 @register(
     description="Compute the pth percentile (0-100) of a numeric column",
-    param_schema={
+    parameters={
         "p": {
             "type": int,
             "required": True,

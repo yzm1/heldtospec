@@ -23,7 +23,7 @@ data_sources:
 analysis_tasks:
   - name: test_task
     dataset: test_ds
-    view: column_global
+    view: each_column
     default_metrics: [row_count]
 """
     # Create a simple CSV file
@@ -57,7 +57,7 @@ data_sources:
 analysis_tasks:
   - name: test_task
     dataset: test_ds
-    view: column_global
+    view: each_column
     default_metrics: [row_count]
 """
     config_file = tmp_path / "config.yaml"
@@ -135,7 +135,7 @@ data_sources:
 analysis_tasks:
   - name: test_task
     dataset: test_ds
-    view: column_global
+    view: each_column
     default_metrics: [nonexistent_metric]
 """
     config_file = tmp_path / "config.yaml"
@@ -173,7 +173,7 @@ data_sources:
 analysis_tasks:
   - name: task1
     dataset: test_ds
-    view: column_global
+    view: each_column
     default_metrics: [column_null_percentage]
     thresholds:
       column_null_percentage:
@@ -257,7 +257,7 @@ data_sources:
 analysis_tasks:
   - name: task1
     dataset: test_ds
-    view: column_global
+    view: each_column
     default_metrics: [column_null_percentage]
     column_thresholds:
       val1:

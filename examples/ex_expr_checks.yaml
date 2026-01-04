@@ -1,0 +1,49 @@
+# Example: Using Inline Polars Expressions (expr_check)
+
+sources:
+  - name: sales_data
+    files:
+      - alias: sales
+        path: tests/data/sample_basic.csv
+
+validate:
+  # 1. Boolean Check (Shorthand)
+  # Checks if all values in 'revenue' are positive
+  - name: check_positive_revenue
+    dataset: sales_data
+    scope: table
+    expr: "revenue > 0"
+
+  # 2. Boolean Check (Explicit Metric)
+  # Checks if 'discount' is between 0 and 1
+  - name: check_valid_discount
+    dataset: sales_data
+    scope: table
+    metrics:
+      - expr_check:
+          expression: "discount >= 0 AND discount <= 1"
+          mode: boolean
+    thresholds:
+      expr_check:
+        min: 100.0
+
+  # 3. Scalar Check (Aggregate)
+  # Computes the average revenue
+  - name: compute_avg_revenue
+    dataset: sales_data
+    scope: table
+    metrics:
+      - expr_check:
+          expression: "AVG(revenue)"
+          mode: scalar
+    thresholds:
+      expr_check:
+        min: 1000.0 # Expecting at least 1000 average revenue
+
+  # 4. Complex Expression
+  # Checks if profit margin is healthy (revenue - cost > 0)
+  # Assuming 'cost' column exists, or we can simulate it
+  - name: check_profit_margin
+    dataset: sales_data
+    scope: table
+    expr: "(revenue - cost) > 0"

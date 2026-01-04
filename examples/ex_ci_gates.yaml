@@ -16,7 +16,7 @@ data_sources:
 analysis_tasks:
   - name: ci_gate
     dataset: ci_ds
-    view: column_global
+    scope: each_column
     default_metrics:
       - row_count
       - column_null_percentage

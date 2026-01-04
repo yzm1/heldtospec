@@ -16,7 +16,7 @@ data_sources:
 analysis_tasks:
   - name: param_checks
     dataset: param_ds
-    view: column_global
+    scope: each_column
     default_metrics:
       - column_null_percentage
 

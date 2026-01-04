@@ -44,12 +44,10 @@ dependencies = [
 [project.optional-dependencies]
 # Optional dependencies for advanced metrics
 ml = [
-    "scikit-learn", # e.g., for LinRegR2 metric or other ML checks
-    # Add other ML libs like "transformers[torch]", "torch", "spacy" etc. if needed
+    "quivra-ml",
 ]
 llm = [
-    "openai>=1.0",    # Example LLM client
-    # "anthropic",
+    "quivra-llm",
 ]
 db = [
     "connectorx>=0.3",

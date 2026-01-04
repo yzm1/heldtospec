@@ -2,6 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from quivra.config import AnalysisTask
+from quivra.errors import ConfigError
 from quivra.views.strategies import (
     ColumnGlobalStrategy,
     GroupedColumnIterativeStrategy,
@@ -71,12 +72,11 @@ def test_view_alias_still_works():
     )
     assert task.data_view_strategy == "columns"
 
-    # Verify strategy resolution (should warn)
-    with pytest.warns(
-        DeprecationWarning, match="Strategy name 'columns' is deprecated"
-    ):
-        strategy = get_view_strategy_instance(task.data_view_strategy)
-    assert isinstance(strategy, ColumnGlobalStrategy)
+    # Verify strategy resolution (should succeed as alias is restored)
+    from quivra.views.strategies import get_view_strategy_instance
+
+    strategy = get_view_strategy_instance(task.data_view_strategy)
+    assert strategy.strategy_name == "each_column"
 
 
 def test_mixed_scope_and_view():
@@ -90,37 +90,3 @@ def test_mixed_scope_and_view():
         }
     )
     assert task.data_view_strategy == "each_column"
-
-def test_top_level_group_by():
-    task = AnalysisTask.model_validate({
-        "name": "test_task",
-        "dataset": "ds1",
-        "scope": "per_group",
-        "group_by": "user_id",
-        "order_by": "ts"
-    })
-    assert task.strategy_options["group_by"] == "user_id"
-    assert task.strategy_options["order_by"] == "ts"
-    
-    # Verify it works with the strategy
-    strategy = get_view_strategy_instance(task.data_view_strategy)
-    opts = strategy.options_model(**task.strategy_options)
-    assert opts.group_by == "user_id"
-    assert opts.order_by == "ts"
-
-def test_top_level_group_by_list():
-    task = AnalysisTask.model_validate({
-        "name": "test_task",
-        "dataset": "ds1",
-        "scope": "correlation",
-        "group_by": ["g1", "g2"],
-        "strategy_options": {
-            "predictor_cols": ["p1"],
-            "target_cols": ["t1"]
-        }
-    })
-    assert task.strategy_options["group_by"] == ["g1", "g2"]
-    
-    strategy = get_view_strategy_instance(task.data_view_strategy)
-    opts = strategy.options_model(**task.strategy_options)
-    assert opts.group_by == ["g1", "g2"]

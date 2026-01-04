@@ -30,7 +30,7 @@ def test_metrics_for_col_parses_default_metrics():
 
 def test_evaluate_iterative_column_metrics_passes_parameters():
     @registry.register(
-        param_schema={"x": {"type": int, "required": True, "description": "Echo value"}}
+        parameters={"x": {"type": int, "required": True, "description": "Echo value"}}
     )
     def echo_param(_df: pl.LazyFrame, x: int) -> int:
         return x
@@ -77,7 +77,7 @@ def test_mixed_metrics_simple_and_parameterized():
         return df.select(pl.len()).collect().item()
 
     @registry.register(
-        param_schema={
+        parameters={
             "multiplier": {
                 "type": int,
                 "required": True,

@@ -561,7 +561,7 @@ def test_run_analysis_task_slice_evaluation_exception(caplog, registry_cleanup):
     task = AnalysisTask(
         name="test_task",
         data_source_name="test_source",
-        data_view_strategy="slice_aggregate",
+        data_view_strategy="table",
         default_metrics=["test_metric_exception"],
     )
 
@@ -575,7 +575,7 @@ def test_run_analysis_task_slice_evaluation_exception(caplog, registry_cleanup):
         mock_eval = unittest.mock.Mock(
             side_effect=RuntimeError("Slice evaluation failed")
         )
-        mock_handlers["slice_aggregate"] = mock_eval
+        mock_handlers["table"] = mock_eval
 
         with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
             results, exit_code = run_analysis_task(task, lf, iterator())
@@ -601,7 +601,7 @@ def test_run_analysis_task_threshold_violation(caplog, registry_cleanup):
     task = AnalysisTask(
         name="test_task",
         data_source_name="test_source",
-        data_view_strategy="slice_aggregate",
+        data_view_strategy="table",
         default_metrics=["test_metric_threshold"],
         thresholds={"test_metric_threshold": ThresholdRule(min=10.0)},
     )

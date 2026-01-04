@@ -171,7 +171,7 @@ def test_validate_metric_parameters_required_provided():
     """Test validation passes when required parameters are provided."""
 
     @register(
-        param_schema={
+        parameters={
             "pattern": {"type": str, "required": True, "description": "Regex pattern"}
         }
     )
@@ -186,7 +186,7 @@ def test_validate_metric_parameters_required_missing():
     """Test validation fails when required parameter is missing."""
 
     @register(
-        param_schema={
+        parameters={
             "threshold": {
                 "type": int,
                 "required": True,
@@ -205,7 +205,7 @@ def test_validate_metric_parameters_unknown_param():
     """Test validation fails when unknown parameter is provided."""
 
     @register(
-        param_schema={
+        parameters={
             "pattern": {"type": str, "required": True, "description": "Pattern"}
         }
     )
@@ -220,7 +220,7 @@ def test_validate_metric_parameters_type_mismatch():
     """Test validation fails when parameter type doesn't match."""
 
     @register(
-        param_schema={"count": {"type": int, "required": True, "description": "Count"}}
+        parameters={"count": {"type": int, "required": True, "description": "Count"}}
     )
     def count_metric(_df, count):
         return count
@@ -233,7 +233,7 @@ def test_validate_metric_parameters_optional_with_default():
     """Test validation passes when optional parameter is omitted."""
 
     @register(
-        param_schema={
+        parameters={
             "threshold": {
                 "type": int,
                 "required": False,
@@ -256,7 +256,7 @@ def test_validate_metric_parameters_multiple_params():
     """Test validation with multiple parameters."""
 
     @register(
-        param_schema={
+        parameters={
             "pattern": {"type": str, "required": True, "description": "Pattern"},
             "case_sensitive": {
                 "type": bool,

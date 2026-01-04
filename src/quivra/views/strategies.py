@@ -285,7 +285,7 @@ class ViewStrategy(ABC):
 
 # --- Concrete Strategy Implementations ---
 class ColumnGlobalStrategy(ViewStrategy):
-    strategy_name = "column_global"
+    strategy_name = "each_column"
     options_model = ColumnGlobalOptions
     provides_capabilities: set[ViewCapability] = {
         ViewCapability.PROVIDES_FULL_DATASOURCE,
@@ -329,7 +329,7 @@ class ColumnGlobalStrategy(ViewStrategy):
 
 
 class GroupedColumnIterativeStrategy(ViewStrategy):
-    strategy_name = "grouped_column_iterative"
+    strategy_name = "per_group"
     options_model = GroupedColumnIterativeOptions
     provides_capabilities: set[ViewCapability] = {
         ViewCapability.ACCEPTS_DATASOURCE_GROUPING,
@@ -467,7 +467,7 @@ class BaseRangeSliceStrategy(ViewStrategy):
 
 
 class SliceColumnIterativeStrategy(BaseRangeSliceStrategy):
-    strategy_name = "slice_column_iterative"
+    strategy_name = "column_range"
     options_model = SliceColumnIterativeOptions
     provides_capabilities: set[ViewCapability] = {
         ViewCapability.ACCEPTS_COLUMN_RANGE_SLICING,
@@ -484,7 +484,7 @@ class SliceColumnIterativeStrategy(BaseRangeSliceStrategy):
 
 
 class SliceAggregateStrategy(BaseRangeSliceStrategy):
-    strategy_name = "slice_aggregate"
+    strategy_name = "table"
     options_model = SliceAggregateOptions
     provides_capabilities: set[ViewCapability] = {
         ViewCapability.ACCEPTS_COLUMN_RANGE_SLICING,
@@ -501,7 +501,7 @@ class SliceAggregateStrategy(BaseRangeSliceStrategy):
 
 
 class PredictorTargetCorrelationStrategy(ViewStrategy):
-    strategy_name = "predictor_target_correlation"
+    strategy_name = "correlation"
     options_model = PredictorTargetCorrelationOptions
     provides_capabilities: set[ViewCapability] = {
         ViewCapability.PROVIDES_PREDICTOR_TARGET_PAIR,
@@ -600,54 +600,28 @@ ALL_VIEW_STRATEGIES: dict[str, type[ViewStrategy]] = {
     if not inspect.isabstract(s_class)
 }
 
-# Strategy aliases for simpler naming
-STRATEGY_ALIASES: dict[str, str] = {
-    # New Scope Mappings
-    "each_column": "column_global",
-    "per_group": "grouped_column_iterative",
-    "table": "slice_aggregate",
-    "column_range": "slice_column_iterative",
-    "correlation": "predictor_target_correlation",
-    # Old Aliases (kept for backward compatibility)
-    "columns": "column_global",
-    "grouped": "grouped_column_iterative",
-    "aggregate": "slice_aggregate",
-}
-
-# Old strategy names that should trigger deprecation warnings
-DEPRECATED_STRATEGIES: dict[str, str] = {
-    # Internal names -> New Scopes
+# Add aliases for backward compatibility
+_ALIASES = {
     "column_global": "each_column",
     "grouped_column_iterative": "per_group",
-    "slice_column_iterative": "column_range",
     "slice_aggregate": "table",
+    "slice_column_iterative": "column_range",
     "predictor_target_correlation": "correlation",
-    # Old Aliases -> New Scopes
+    # Also older aliases
     "columns": "each_column",
     "grouped": "per_group",
     "aggregate": "table",
 }
 
+for alias, target in _ALIASES.items():
+    if target in ALL_VIEW_STRATEGIES:
+        ALL_VIEW_STRATEGIES[alias] = ALL_VIEW_STRATEGIES[target]
+
 
 def get_view_strategy_instance(strategy_name: str) -> ViewStrategy:
-    # Check if using deprecated strategy name
-    if strategy_name in DEPRECATED_STRATEGIES:
-        new_name = DEPRECATED_STRATEGIES[strategy_name]
-        msg = (
-            f"Strategy name '{strategy_name}' is deprecated. Use '{new_name}' instead. "
-            f"Old names will be removed in a future version."
-        )
-        # Log the warning for visibility in output
-        logger.warning(msg)
-        # Also issue Python deprecation warning for tooling
-        warnings.warn(msg, DeprecationWarning, stacklevel=2)
-
-    # Resolve alias if present
-    resolved_name = STRATEGY_ALIASES.get(strategy_name, strategy_name)
-
-    s_class = ALL_VIEW_STRATEGIES.get(resolved_name)
+    s_class = ALL_VIEW_STRATEGIES.get(strategy_name)
     if not s_class:
-        available = list(ALL_VIEW_STRATEGIES.keys()) + list(STRATEGY_ALIASES.keys())
+        available = list(ALL_VIEW_STRATEGIES.keys())
         raise ConfigError(
             f"Unknown view strategy name: '{strategy_name}' (Available: {sorted(set(available))})"
         )

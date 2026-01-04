@@ -166,14 +166,14 @@ def validate_config(config: RootConfig) -> bool:
 
 
 def validate_metric_parameters(metric_name: str, parameters: dict[str, Any]) -> None:
-    """Validate provided parameters against metric's param_schema.
+    """Validate provided parameters against metric's parameters schema.
 
     Args:
         metric_name: Name of the metric to validate parameters for
         parameters: Parameters provided in config
 
     Raises:
-        ConfigError: If parameters are invalid or don't match param_schema
+        ConfigError: If parameters are invalid or don't match schema
 
     Examples:
         >>> validate_metric_parameters("row_count", {})
@@ -192,8 +192,8 @@ def validate_metric_parameters(metric_name: str, parameters: dict[str, Any]) -> 
         # Metric doesn't exist - this is checked elsewhere
         raise ConfigError(f"Unknown metric: '{metric_name}'") from err
 
-    # If metric has no param_schema, it shouldn't receive parameters
-    if metadata.param_schema is None:
+    # If metric has no parameters schema, it shouldn't receive parameters
+    if metadata.parameters is None:
         if parameters:
             raise ConfigError(
                 f"Metric '{metric_name}' does not accept parameters, "
@@ -201,7 +201,7 @@ def validate_metric_parameters(metric_name: str, parameters: dict[str, Any]) -> 
             )
         return
 
-    schema = metadata.param_schema
+    schema = metadata.parameters
 
     # Check for unknown parameters
     unknown = set(parameters.keys()) - set(schema.keys())

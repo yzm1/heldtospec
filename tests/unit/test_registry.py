@@ -300,7 +300,7 @@ def test_register_with_param_schema():
 
     @registry.register(
         description="Test parameterized metric",
-        param_schema={
+        parameters={
             "threshold": {
                 "type": int,
                 "required": True,
@@ -312,30 +312,30 @@ def test_register_with_param_schema():
         return threshold
 
     metadata = registry.get_metric_metadata("test_metric")
-    assert metadata.param_schema is not None
-    assert "threshold" in metadata.param_schema
-    assert metadata.param_schema["threshold"]["type"] is int
-    assert metadata.param_schema["threshold"]["required"] is True
-    assert metadata.param_schema["threshold"]["description"] == "Threshold value"
+    assert metadata.parameters is not None
+    assert "threshold" in metadata.parameters
+    assert metadata.parameters["threshold"]["type"] is int
+    assert metadata.parameters["threshold"]["required"] is True
+    assert metadata.parameters["threshold"]["description"] == "Threshold value"
 
 
-def test_param_schema_validation_missing_type():
+def test_parameters_validation_missing_type():
     """Test that schema validation catches missing 'type' field."""
     with pytest.raises(ConfigError, match="missing 'type'"):
 
         @registry.register(
-            param_schema={"bad_param": {"required": True}}  # Missing 'type'
+            parameters={"bad_param": {"required": True}}  # Missing 'type'
         )
         def bad_metric(_df):
             pass
 
 
-def test_param_schema_validation_invalid_type():
+def test_parameters_validation_invalid_type():
     """Test that schema validation rejects invalid types."""
     with pytest.raises(ConfigError, match="invalid type"):
 
         @registry.register(
-            param_schema={
+            parameters={
                 "bad_param": {"type": bytes, "required": True}  # bytes not supported
             }
         )
@@ -343,32 +343,32 @@ def test_param_schema_validation_invalid_type():
             pass
 
 
-def test_param_schema_validation_not_dict():
+def test_parameters_validation_not_dict():
     """Test that schema validation rejects non-dict schemas."""
-    with pytest.raises(ConfigError, match="param_schema must be a dict"):
+    with pytest.raises(ConfigError, match="parameters must be a dict"):
 
-        @registry.register(param_schema="not a dict")  # Invalid type
+        @registry.register(parameters="not a dict")  # Invalid type
         def bad_metric(_df):
             pass
 
 
-def test_param_schema_validation_param_def_not_dict():
+def test_parameters_validation_param_def_not_dict():
     """Test that schema validation rejects non-dict parameter definitions."""
     with pytest.raises(ConfigError, match="must be a dict"):
 
         @registry.register(
-            param_schema={"bad_param": "not a dict"}  # Param def must be dict
+            parameters={"bad_param": "not a dict"}  # Param def must be dict
         )
         def bad_metric(_df):
             pass
 
 
-def test_param_schema_validation_required_not_bool():
+def test_parameters_validation_required_not_bool():
     """Test that schema validation requires 'required' to be bool."""
     with pytest.raises(ConfigError, match="'required' field must be bool"):
 
         @registry.register(
-            param_schema={
+            parameters={
                 "bad_param": {
                     "type": int,
                     "required": "yes",  # Must be bool
@@ -379,12 +379,12 @@ def test_param_schema_validation_required_not_bool():
             pass
 
 
-def test_param_schema_optional_without_default():
+def test_parameters_optional_without_default():
     """Test that optional params must have defaults."""
     with pytest.raises(ConfigError, match="optional but has no 'default'"):
 
         @registry.register(
-            param_schema={
+            parameters={
                 "opt_param": {"type": int, "required": False}  # No default
             }
         )
@@ -392,11 +392,11 @@ def test_param_schema_optional_without_default():
             pass
 
 
-def test_param_schema_required_parameter():
+def test_parameters_required_parameter():
     """Test required parameter specification."""
 
     @registry.register(
-        param_schema={
+        parameters={
             "value": {"type": str, "required": True, "description": "Required value"}
         }
     )
@@ -404,15 +404,15 @@ def test_param_schema_required_parameter():
         return value
 
     metadata = registry.get_metric_metadata("req_metric")
-    assert metadata.param_schema["value"]["required"] is True
-    assert "default" not in metadata.param_schema["value"]
+    assert metadata.parameters["value"]["required"] is True
+    assert "default" not in metadata.parameters["value"]
 
 
-def test_param_schema_optional_with_default():
+def test_parameters_optional_with_default():
     """Test optional parameter with default value."""
 
     @registry.register(
-        param_schema={
+        parameters={
             "size": {
                 "type": int,
                 "required": False,
@@ -425,15 +425,15 @@ def test_param_schema_optional_with_default():
         return size
 
     metadata = registry.get_metric_metadata("opt_metric")
-    assert metadata.param_schema["size"]["required"] is False
-    assert metadata.param_schema["size"]["default"] == 10
+    assert metadata.parameters["size"]["required"] is False
+    assert metadata.parameters["size"]["default"] == 10
 
 
-def test_param_schema_multiple_parameters():
+def test_parameters_multiple_parameters():
     """Test metric with multiple parameters of different types."""
 
     @registry.register(
-        param_schema={
+        parameters={
             "threshold": {
                 "type": float,
                 "required": True,
@@ -457,28 +457,28 @@ def test_param_schema_multiple_parameters():
         return (threshold, direction, inclusive)
 
     metadata = registry.get_metric_metadata("multi_param_metric")
-    assert len(metadata.param_schema) == 3
-    assert metadata.param_schema["threshold"]["required"] is True
-    assert metadata.param_schema["direction"]["default"] == "above"
-    assert metadata.param_schema["inclusive"]["type"] is bool
+    assert len(metadata.parameters) == 3
+    assert metadata.parameters["threshold"]["required"] is True
+    assert metadata.parameters["direction"]["default"] == "above"
+    assert metadata.parameters["inclusive"]["type"] is bool
 
 
-def test_param_schema_backward_compatibility():
-    """Test that metrics without param_schema still work."""
+def test_parameters_none():
+    """Test that metrics without parameters still work."""
 
     @registry.register
     def simple_metric(_df):
         return 42
 
     metadata = registry.get_metric_metadata("simple_metric")
-    assert metadata.param_schema is None
+    assert metadata.parameters is None
 
 
-def test_param_schema_all_supported_types():
+def test_parameters_all_supported_types():
     """Test that all supported types are accepted."""
 
     @registry.register(
-        param_schema={
+        parameters={
             "str_param": {"type": str, "required": True, "description": "String"},
             "int_param": {"type": int, "required": True, "description": "Int"},
             "float_param": {"type": float, "required": True, "description": "Float"},
@@ -509,9 +509,9 @@ def test_param_schema_all_supported_types():
         return True
 
     metadata = registry.get_metric_metadata("all_types_metric")
-    assert len(metadata.param_schema) == 6
+    assert len(metadata.parameters) == 6
     assert all(
-        param in metadata.param_schema
+        param in metadata.parameters
         for param in [
             "str_param",
             "int_param",

@@ -199,14 +199,14 @@ data_sources:
 
 ## Analysis Tasks
 
-An **analysis task** defines a specific analysis to perform on a data source using a data view strategy and a set of metrics.
+An **analysis task** defines a specific analysis to perform on a data source using a data scope and a set of metrics.
 
 ```yaml
 analysis_tasks:
   - name: my_analysis                    # Required: unique task identifier
     dataset: my_dataset                  # Required: data source name (alias for data_source_name)
-    view: column_global                  # Required: data view strategy (alias for data_view_strategy)
-    strategy_options: {}                 # Required for some strategies
+    scope: each_column                   # Required: data scope (alias for data_view_strategy)
+    strategy_options: {}                 # Required for some scopes
     default_metrics: []                  # Metrics applied to all columns by default
     column_metrics: []                   # Column-specific metric rules
     thresholds: {}                       # Global thresholds for metrics
@@ -219,75 +219,69 @@ analysis_tasks:
 |-------|------|----------|-------|---------|-------------|
 | `name` | string | Yes | - | - | Unique identifier for this analysis task |
 | `data_source_name` | string | Yes | `dataset` | - | Name of the data source to analyze |
-| `data_view_strategy` | string | Yes | `view` | - | Strategy for preparing data (see [strategies](#data-view-strategies)) |
-| `strategy_options` | dict | No* | - | `{}` | Strategy-specific options (*required for some strategies) |
+| `data_view_strategy` | string | Yes | `scope` | - | Scope for preparing data (see [scopes](#data-scopes)) |
+| `strategy_options` | dict | No* | - | `{}` | Scope-specific options (*required for some scopes) |
+| `group_by` | string \| list[string] | No | - | - | Top-level option for grouping (moved to strategy_options) |
+| `order_by` | string \| list[string] | No | - | - | Top-level option for ordering (moved to strategy_options) |
+| `expr` | string | No | - | - | Shorthand for `expr_check` metric. Polars SQL expression (e.g., `"a > 0"`). |
 | `default_metrics` | list[string] | No | - | `[]` | Metrics to apply to all columns (unless overridden by column_metrics) |
 | `column_metrics` | list[[ColumnMetricRule](#column-metric-rules)] | No | - | `[]` | Column-specific metric rules (by column name or regex) |
 | `thresholds` | dict[string, [ThresholdRule](#thresholds)] | No | - | `{}` | Global thresholds for metrics |
 | `column_thresholds` | dict[string, dict[string, [ThresholdRule](#thresholds)]] | No | - | `{}` | Column-specific thresholds |
 
----
-
-### Data View Strategies
-
-A **data view strategy** determines how data is prepared and presented to metrics.
-
-| Strategy | Description | Required Options | Capabilities |
-|----------|-------------|------------------|--------------|
-| `column_global` | Apply metrics to each column independently across all rows | None | `PROVIDES_FULL_DATASOURCE`, `ITERATES_OVER_COLUMNS` |
-| `grouped_column_iterative` | Group by ID, order within groups, apply metrics per column | `id_col`, `order_col` | `ACCEPTS_DATASOURCE_GROUPING`, `ACCEPTS_DATASOURCE_ORDERING`, `ITERATES_OVER_COLUMNS` |
-| `slice_column_iterative` | Select column range, apply metrics to each column individually | `column_range` | `ACCEPTS_COLUMN_RANGE_SLICING`, `ITERATES_OVER_COLUMNS` |
-| `slice_aggregate` | Select column range, apply metrics to entire multi-column slice | `column_range` | `ACCEPTS_COLUMN_RANGE_SLICING`, `PROVIDES_AGGREGATE_SLICE` |
-| `predictor_target_correlation` | Analyze relationships between predictor and target columns | `predictor_cols`, `target_cols` | `PROVIDES_PREDICTOR_TARGET_PAIR`, `ACCEPTS_DATASOURCE_GROUPING` |
-
-**New Strategy Aliases (v0.2.0+):**
-
-For improved clarity, new strategy aliases are available:
-- `columns` → replaces `column_global`, `slice_column_iterative`
-- `grouped` → replaces `grouped_column_iterative`
-- `aggregate` → replaces `slice_aggregate`
-
-Old names are deprecated but still work for backward compatibility. Use new names in new configurations:
-
-```yaml
-# New style (recommended)
-view: columns
-
-# Old style (deprecated)
-view: column_global
-```
+> **Note:** `view` is a deprecated alias for `scope`. Please update your configurations to use `scope`.
 
 ---
 
-### Strategy Options
+### Data Scopes
 
-#### column_global
+A **data scope** (formerly "view strategy") determines how data is prepared and presented to metrics.
+
+| Scope | Description | Required Options | Capabilities |
+|-------|-------------|------------------|--------------|
+| `each_column` | Apply metrics to each column independently across all rows | None | `PROVIDES_FULL_DATASOURCE`, `ITERATES_OVER_COLUMNS` |
+| `per_group` | Group by ID, order within groups, apply metrics per column | `group_by`, `order_by` | `ACCEPTS_DATASOURCE_GROUPING`, `ACCEPTS_DATASOURCE_ORDERING`, `ITERATES_OVER_COLUMNS` |
+| `column_range` | Select column range, apply metrics to each column individually | `column_range` | `ACCEPTS_COLUMN_RANGE_SLICING`, `ITERATES_OVER_COLUMNS` |
+| `table` | Select column range, apply metrics to entire multi-column slice | `column_range` | `ACCEPTS_COLUMN_RANGE_SLICING`, `PROVIDES_AGGREGATE_SLICE` |
+| `correlation` | Analyze relationships between predictor and target columns | `predictor_cols`, `target_cols` | `PROVIDES_PREDICTOR_TARGET_PAIR`, `ACCEPTS_DATASOURCE_GROUPING` |
+
+**Deprecated Names:**
+- `column_global`, `columns` → use `each_column`
+- `grouped_column_iterative`, `grouped` → use `per_group`
+- `slice_aggregate`, `aggregate` → use `table`
+- `slice_column_iterative` → use `column_range`
+- `predictor_target_correlation` → use `correlation`
+
+---
+
+### Scope Options
+
+#### each_column
 
 No options required.
 
 ```yaml
-view: column_global
+scope: each_column
 strategy_options: {}  # Empty or omit
 ```
 
-#### grouped_column_iterative
+#### per_group
 
 ```yaml
-view: grouped_column_iterative
-strategy_options:
-  id_col: "group"      # Required: column to group by
-  order_col: "timestamp"  # Required: column to order by within groups
+scope: per_group
+group_by: "group"      # Required: column to group by
+order_by: "timestamp"  # Required: column to order by within groups
 ```
 
 | Option | Type | Required | Description |
 |--------|------|----------|-------------|
-| `id_col` | string | Yes | Column name to group by (e.g., user ID, session ID) |
-| `order_col` | string | Yes | Column name to order by within each group (e.g., timestamp, sequence number) |
+| `group_by` | string | Yes | Column name to group by (e.g., user ID, session ID) |
+| `order_by` | string | Yes | Column name to order by within each group (e.g., timestamp, sequence number) |
 
-#### slice_column_iterative
+#### column_range
 
 ```yaml
-view: slice_column_iterative
+scope: column_range
 strategy_options:
   column_range: "feature_1,feature_10"  # Required: start_col,end_col
 ```
@@ -296,10 +290,10 @@ strategy_options:
 |--------|------|----------|-------------|
 | `column_range` | string | Yes | Column range in format `"start_col,end_col"` (inclusive). Metrics applied to each column individually. |
 
-#### slice_aggregate
+#### table
 
 ```yaml
-view: slice_aggregate
+scope: table
 strategy_options:
   column_range: "score_1,score_5"  # Required: start_col,end_col
 ```
@@ -308,21 +302,21 @@ strategy_options:
 |--------|------|----------|-------------|
 | `column_range` | string | Yes | Column range in format `"start_col,end_col"` (inclusive). Metrics applied to entire slice as a single entity. |
 
-#### predictor_target_correlation
+#### correlation
 
 ```yaml
-view: predictor_target_correlation
+scope: correlation
 strategy_options:
   predictor_cols: [feature_a, feature_b]  # Required: predictor columns
   target_cols: [outcome]                  # Required: target columns
-  group_by_cols: []                       # Optional: grouping columns
+  # group_by: []                          # Optional: grouping columns (can be top-level too)
 ```
 
 | Option | Type | Required | Default | Description |
 |--------|------|----------|---------|-------------|
 | `predictor_cols` | list[string] | Yes | - | List of predictor/independent variable columns (min 1) |
 | `target_cols` | list[string] | Yes | - | List of target/dependent variable columns (min 1) |
-| `group_by_cols` | list[string] | No | `[]` | Optional columns to group by before computing correlations |
+| `group_by` | list[string] | No | `[]` | Optional columns to group by before computing correlations |
 
 ---
 

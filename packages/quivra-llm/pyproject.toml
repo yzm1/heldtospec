@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "quivra-llm"
+version = "0.1.0"
+description = "LLM-based metrics for Quivra"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "quivra>=0.2.0",
+    "openai>=1.0.0",
+    "polars>=0.19.0",
+]
+
+[project.entry-points."quivra.metrics"]
+quivra_llm = "quivra_llm"

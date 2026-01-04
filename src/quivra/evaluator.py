@@ -15,7 +15,6 @@ from .errors import ExitCode, MetricError
 from .log import logger
 from .metric_result import MetricResult
 from .registry import metrics as get_metric_funcs
-from .views.strategies import STRATEGY_ALIASES
 
 
 @dataclass(frozen=True)
@@ -447,11 +446,20 @@ def _evaluate_predictor_target(
 # Dispatch table mapping data_view_strategy name to its evaluation handler function
 # The key is the strategy_name (e.g., "column_global")
 EVALUATION_HANDLERS: dict[str, Callable[..., list[dict[str, Any]]]] = {
+    "table": _evaluate_slice_aggregate,
+    "each_column": _evaluate_iterative_column_metrics,
+    "per_group": _evaluate_iterative_column_metrics,
+    "column_range": _evaluate_iterative_column_metrics,
+    "correlation": _evaluate_predictor_target,
+    # Aliases
     "slice_aggregate": _evaluate_slice_aggregate,
     "column_global": _evaluate_iterative_column_metrics,
     "grouped_column_iterative": _evaluate_iterative_column_metrics,
     "slice_column_iterative": _evaluate_iterative_column_metrics,
     "predictor_target_correlation": _evaluate_predictor_target,
+    "columns": _evaluate_iterative_column_metrics,
+    "grouped": _evaluate_iterative_column_metrics,
+    "aggregate": _evaluate_slice_aggregate,
 }
 
 
@@ -509,14 +517,11 @@ def yield_analysis_task_results(
             continue
         # -------------------------------------------
 
-        # Resolve strategy alias if present
-        strategy_name = STRATEGY_ALIASES.get(
-            task_config.data_view_strategy, task_config.data_view_strategy
-        )
+        strategy_name = task_config.data_view_strategy
         evaluation_func = EVALUATION_HANDLERS.get(strategy_name)
         if not evaluation_func:
             logger.error(
-                f"AnalysisTask '{task_config.name}': No evaluation handler for strategy '{task_config.data_view_strategy}' (resolved to '{strategy_name}'). Skipping slice."
+                f"AnalysisTask '{task_config.name}': No evaluation handler for strategy '{strategy_name}'. Skipping slice."
             )
             yield {
                 **meta_info,

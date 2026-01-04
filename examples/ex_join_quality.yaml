@@ -5,7 +5,7 @@
 #
 # This example joins the repo's sample CSV and JSON on `id`.
 
-data_sources:
+sources:
   - name: joined_sample
     files:
       - alias: left_csv
@@ -17,11 +17,11 @@ data_sources:
         right: right_json.id
         how: inner
 
-analysis_tasks:
+validate:
   - name: join_quality
     dataset: joined_sample
-    view: column_global
-    default_metrics:
+    scope: each_column
+    checks:
       - row_count
       - column_null_percentage
       - duplicate_row_count

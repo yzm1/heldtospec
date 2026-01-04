@@ -18,7 +18,7 @@ metric_packages:
 analysis_tasks:
   - name: custom_metric_task
     dataset: custom_metric_ds
-    view: column_global
+    scope: each_column
     default_metrics:
       - always_pass
       - row_count

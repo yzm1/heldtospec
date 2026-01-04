@@ -9,11 +9,12 @@ import polars as pl
 import pytest
 
 # Add src to path to allow imports
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../src")))
 sys.path.append(
     os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../src"))
 )
 
-from metrics.pearson_r import PearsonR
+from quivra_ml.pearson_r import PearsonR
 
 
 class TestPearsonR:

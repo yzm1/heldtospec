@@ -367,8 +367,8 @@ def run_pipeline(
     return results_df, pipeline_exit_code
 
 
-def _format_param_schema(schema: dict[str, Any] | None) -> str:
-    """Format param_schema for display.
+def _format_parameters(schema: dict[str, Any] | None) -> str:
+    """Format parameters schema for display.
 
     Args:
         schema: Parameter schema dictionary or None
@@ -425,7 +425,7 @@ def _print_available_metrics() -> None:
         description = metadata.description
 
         # Format parameter schema
-        params_str = _format_param_schema(metadata.param_schema)
+        params_str = _format_parameters(metadata.parameters)
 
         # Get required capabilities
         req_caps = getattr(orig_item, "requires_capabilities", None)

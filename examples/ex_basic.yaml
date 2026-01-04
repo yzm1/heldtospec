@@ -8,20 +8,24 @@
 #
 # What it does:
 # 1. Loads the sample CSV file
-# 2. Applies metrics to each column globally
+# 2. Applies metrics to each column globally (scope: each_column)
 # 3. Reports row count, null percentage, and uniqueness for each column
 
-data_sources:
+sources:
   - name: my_data
     files:
       - alias: main
         path: tests/data/sample_basic.csv
+        # Optional: Select only specific columns
+        # cols: [id, group, value1]
+        # Optional: Rename columns
+        # rename: { value1: ValueOne }
 
-analysis_tasks:
+validate:
   - name: quality_checks
     dataset: my_data
-    view: column_global
-    default_metrics:
+    scope: each_column
+    checks:
       - row_count
       - column_null_percentage
       - column_uniqueness_percentage

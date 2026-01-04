@@ -31,9 +31,9 @@ def test_migrate_config_deprecated_views(tmp_path):
         new_config = yaml.safe_load(f)
 
     tasks = new_config["analysis_tasks"]
-    assert tasks[0]["view"] == "columns"
-    assert tasks[1]["view"] == "grouped"
-    assert tasks[2]["view"] == "columns"
+    assert tasks[0]["view"] == "column_range"
+    assert tasks[1]["view"] == "per_group"
+    assert tasks[2]["view"] == "each_column"
 
 
 def test_migrate_config_dry_run(tmp_path):
@@ -62,7 +62,7 @@ def test_migrate_config_dry_run(tmp_path):
 def test_migrate_config_no_changes_needed(tmp_path):
     config_file = tmp_path / "new_config.yaml"
     config_content = {
-        "analysis_tasks": [{"name": "task1", "view": "columns", "dataset": "ds1"}]
+        "analysis_tasks": [{"name": "task1", "view": "each_column", "dataset": "ds1"}]
     }
     with open(config_file, "w") as f:
         yaml.dump(config_content, f)
@@ -74,4 +74,4 @@ def test_migrate_config_no_changes_needed(tmp_path):
     # Verify content is same
     with open(config_file) as f:
         new_config = yaml.safe_load(f)
-    assert new_config["analysis_tasks"][0]["view"] == "columns"
+    assert new_config["analysis_tasks"][0]["view"] == "each_column"

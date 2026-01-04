@@ -65,11 +65,6 @@ class MetricMetadata:
     returns: str = "MetricResult"
     parameters: dict[str, dict[str, Any]] | None = None
 
-    @property
-    def param_schema(self) -> dict[str, dict[str, Any]] | None:
-        """Backward compatibility property for accessing parameters as param_schema."""
-        return self.parameters
-
     def __post_init__(self) -> None:
         """Normalize category to string value."""
         if isinstance(self.category, MetricCategory):
@@ -85,8 +80,8 @@ def clear_registry() -> None:
     _REGISTRY.clear()
 
 
-def _validate_param_schema(schema: dict[str, dict[str, Any]], metric_name: str) -> None:
-    """Validate param_schema structure and contents.
+def _validate_parameters(schema: dict[str, dict[str, Any]], metric_name: str) -> None:
+    """Validate parameters schema structure and contents.
 
     Args:
         schema: Parameter schema dictionary to validate
@@ -106,20 +101,20 @@ def _validate_param_schema(schema: dict[str, dict[str, Any]], metric_name: str) 
         }
     """
     if not isinstance(schema, dict):
-        raise ConfigError(f"Metric '{metric_name}': param_schema must be a dict")
+        raise ConfigError(f"Metric '{metric_name}': parameters must be a dict")
 
     valid_types = (str, int, float, bool, list, dict)
 
     for param_name, param_def in schema.items():
         if not isinstance(param_def, dict):
             raise ConfigError(
-                f"Metric '{metric_name}': param_schema['{param_name}'] must be a dict"
+                f"Metric '{metric_name}': parameters['{param_name}'] must be a dict"
             )
 
         # Check required 'type' field
         if "type" not in param_def:
             raise ConfigError(
-                f"Metric '{metric_name}': param_schema['{param_name}'] missing 'type' field"
+                f"Metric '{metric_name}': parameters['{param_name}'] missing 'type' field"
             )
 
         # Validate type is a valid Python type
@@ -175,8 +170,6 @@ def register(
     capabilities: set[ViewCapability] | None = None,
     returns: str = "MetricResult",
     parameters: dict[str, dict[str, Any]] | None = None,
-    param_schema: dict[str, dict[str, Any]]
-    | None = None,  # Backward compatibility alias
 ) -> Any:
     """
     Decorator to register a metric class or function with optional metadata.
@@ -238,7 +231,6 @@ def register(
         returns: Type description of the metric's return value (default: "MetricResult")
         parameters: Optional parameter schema for parameterized metrics.
                    Format: {"param_name": {"type": <type>, "required": bool, ...}}
-        param_schema: Deprecated alias for 'parameters' (for backward compatibility)
 
     Returns:
         Either the registered class/function or a decorator function
@@ -285,12 +277,9 @@ def register(
                 f"Metric object for '{metric_name}' must be callable (e.g., implement __call__)."
             )
 
-        # Handle backward compatibility: param_schema is an alias for parameters
-        final_parameters = parameters if parameters is not None else param_schema
-
         # Validate parameters if provided
-        if final_parameters is not None:
-            _validate_param_schema(final_parameters, metric_name)
+        if parameters is not None:
+            _validate_parameters(parameters, metric_name)
 
         # Determine description: explicit parameter > docstring > placeholder
         metric_description = description
@@ -324,7 +313,7 @@ def register(
                 and existing_metadata.category == category
                 and existing_metadata.capabilities == final_capabilities
                 and existing_metadata.returns == returns
-                and existing_metadata.parameters == final_parameters
+                and existing_metadata.parameters == parameters
             ):
                 logger.debug(
                     f"Re-registering identical metric '{metric_name}' (likely module reload)."
@@ -345,7 +334,7 @@ def register(
             category=category,
             capabilities=final_capabilities,
             returns=returns,
-            parameters=final_parameters,
+            parameters=parameters,
         )
         logger.debug(
             f"Registered metric: '{metric_name}' [category={category}] with description: '{metric_description}'"

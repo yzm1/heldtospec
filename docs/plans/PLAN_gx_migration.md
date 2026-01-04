@@ -1,0 +1,313 @@
+# Plan: Great Expectations Migration
+
+## Overview
+
+Provide a smooth migration path for Great Expectations (GX) users who want:
+- Faster validation (Polars vs pandas)
+- Simpler configuration (YAML vs Python/JSON)
+- Lighter dependencies
+
+## Goals
+
+1. Parse GX expectation suite JSON files
+2. Map GX expectations to Quivra metrics
+3. Generate Quivra config from GX suite
+4. Document migration path with examples
+
+## Non-Goals
+
+- Full GX compatibility (some expectations won't map)
+- Runtime GX integration
+- Supporting GX data sources (use Quivra's)
+
+## CLI Interface
+
+```bash
+# Convert GX suite to Quivra config
+quivra migrate from-gx my_suite.json --output config.yaml
+
+# Convert with data source mapping
+quivra migrate from-gx my_suite.json \
+  --datasource orders=data/orders.parquet \
+  --output config.yaml
+
+# Preview without writing
+quivra migrate from-gx my_suite.json --preview
+
+# Validate conversion (run both and compare)
+quivra migrate from-gx my_suite.json --validate-against-gx
+```
+
+## GX Expectation Suite Format
+
+```json
+{
+  "expectation_suite_name": "orders_suite",
+  "expectations": [
+    {
+      "expectation_type": "expect_column_to_exist",
+      "kwargs": {
+        "column": "order_id"
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": {
+        "column": "order_id"
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_between",
+      "kwargs": {
+        "column": "amount",
+        "min_value": 0,
+        "max_value": 10000
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_in_set",
+      "kwargs": {
+        "column": "status",
+        "value_set": ["pending", "shipped", "delivered"]
+      }
+    }
+  ]
+}
+```
+
+## Expectation Mapping
+
+### Fully Supported (Direct Mapping)
+
+| GX Expectation | Quivra Metric | Notes |
+|----------------|---------------|-------|
+| `expect_column_to_exist` | `schema_match` | Part of schema check |
+| `expect_column_values_to_not_be_null` | `completeness` = 100% | |
+| `expect_column_values_to_be_null` | `completeness` = 0% | Rare but valid |
+| `expect_column_values_to_be_unique` | `uniqueness` = 100% | |
+| `expect_column_values_to_be_between` | `value_range` | |
+| `expect_column_values_to_be_in_set` | `allowed_values` | |
+| `expect_column_values_to_not_be_in_set` | `forbidden_values` | |
+| `expect_column_values_to_match_regex` | `regex_match` | |
+| `expect_column_value_lengths_to_be_between` | `string_length_range` | |
+| `expect_table_row_count_to_be_between` | `row_count_range` | |
+| `expect_table_row_count_to_equal` | `row_count_range` min=max | |
+| `expect_column_mean_to_be_between` | `column_mean` + threshold | |
+| `expect_column_median_to_be_between` | `column_median` + threshold | |
+| `expect_column_min_to_be_between` | `column_min` + threshold | |
+| `expect_column_max_to_be_between` | `column_max` + threshold | |
+
+### Partially Supported (With Caveats)
+
+| GX Expectation | Quivra Approach | Caveat |
+|----------------|-----------------|--------|
+| `expect_column_values_to_be_of_type` | `type_check` | Type names differ |
+| `expect_column_values_to_be_dateutil_parseable` | Date type check | Less flexible |
+| `expect_column_pair_values_to_be_equal` | `expr:` check | Manual conversion |
+| `expect_column_pair_values_A_to_be_greater_than_B` | `expr:` check | Manual conversion |
+| `expect_multicolumn_sum_to_equal` | `expr:` check | Manual conversion |
+| `expect_compound_columns_to_be_unique` | `primary_key_valid` | |
+
+### Not Supported (No Direct Equivalent)
+
+| GX Expectation | Reason | Alternative |
+|----------------|--------|-------------|
+| `expect_column_kl_divergence_to_be_less_than` | Statistical complexity | quivra-stats package (future) |
+| `expect_column_quantile_values_to_be_between` | Multiple quantiles | Multiple threshold checks |
+| `expect_column_values_to_be_json_parseable` | Requires parsing | `json_parseable` metric |
+| `expect_column_values_to_match_json_schema` | Complex validation | Custom metric |
+| `expect_column_pair_cramers_phi_value_to_be_less_than` | Statistical complexity | quivra-stats package |
+| `expect_table_columns_to_match_ordered_list` | Order-sensitive | `column_order_check` (future) |
+
+## Generated Config Example
+
+**Input GX Suite:**
+```json
+{
+  "expectation_suite_name": "orders_suite",
+  "expectations": [
+    {"expectation_type": "expect_column_values_to_not_be_null", "kwargs": {"column": "order_id"}},
+    {"expectation_type": "expect_column_values_to_be_unique", "kwargs": {"column": "order_id"}},
+    {"expectation_type": "expect_column_values_to_be_between", "kwargs": {"column": "amount", "min_value": 0, "max_value": 10000}},
+    {"expectation_type": "expect_column_values_to_be_in_set", "kwargs": {"column": "status", "value_set": ["pending", "shipped", "delivered"]}}
+  ]
+}
+```
+
+**Output Quivra Config:**
+```yaml
+# Generated by: quivra migrate from-gx orders_suite.json
+# Source: orders_suite.json
+# Migrated: 2026-01-04
+# Note: Review and customize before use
+
+datasets:
+  - name: orders
+    files:
+      - alias: orders
+        path: <SET_YOUR_PATH>  # TODO: Update with actual path
+
+checks:
+  - name: orders_suite
+    dataset: orders
+    scope: each_column
+    default_metrics:
+      - completeness
+      - uniqueness
+    column_metrics:
+      - cols: [order_id]
+        metrics:
+          - completeness
+          - uniqueness
+      - cols: [amount]
+        metrics:
+          - name: value_range
+            parameters:
+              min: 0
+              max: 10000
+      - cols: [status]
+        metrics:
+          - name: allowed_values
+            parameters:
+              values: ["pending", "shipped", "delivered"]
+    thresholds:
+      completeness:
+        eq: 1.0  # From expect_column_values_to_not_be_null
+      uniqueness:
+        eq: 1.0  # From expect_column_values_to_be_unique
+```
+
+## Architecture
+
+```
+src/quivra/migrate/
+├── __init__.py
+├── models.py          # GXExpectation, MappingResult
+├── gx/
+│   ├── parser.py      # Parse GX suite JSON
+│   ├── mapper.py      # Map expectations to Quivra
+│   └── mappings.py    # Expectation → Metric mappings
+├── generator.py       # Generate Quivra config
+└── cli.py             # CLI commands
+```
+
+## Mapping Registry
+
+```python
+# mappings.py
+
+EXPECTATION_MAPPINGS = {
+    "expect_column_values_to_not_be_null": {
+        "metric": "completeness",
+        "threshold": {"eq": 1.0},
+        "scope": "column",
+    },
+    "expect_column_values_to_be_unique": {
+        "metric": "uniqueness",
+        "threshold": {"eq": 1.0},
+        "scope": "column",
+    },
+    "expect_column_values_to_be_between": {
+        "metric": "value_range",
+        "parameters_mapping": {
+            "min_value": "min",
+            "max_value": "max",
+        },
+        "scope": "column",
+    },
+    # ... more mappings
+}
+
+def map_expectation(gx_exp: dict) -> QuivraCheck | None:
+    exp_type = gx_exp["expectation_type"]
+    kwargs = gx_exp["kwargs"]
+    
+    if exp_type not in EXPECTATION_MAPPINGS:
+        return None  # Unsupported
+    
+    mapping = EXPECTATION_MAPPINGS[exp_type]
+    # ... apply mapping logic
+```
+
+## Migration Report
+
+```
+Migration Summary: orders_suite.json
+════════════════════════════════════════
+Total expectations:     25
+Successfully migrated:  22 (88%)
+Partially migrated:     2 (8%)
+Not supported:          1 (4%)
+
+Fully Migrated:
+  ✓ expect_column_values_to_not_be_null (5)
+  ✓ expect_column_values_to_be_unique (2)
+  ✓ expect_column_values_to_be_between (8)
+  ✓ expect_column_values_to_be_in_set (4)
+  ✓ expect_table_row_count_to_be_between (3)
+
+Partially Migrated (review needed):
+  ⚠ expect_column_pair_values_to_be_equal → expr: check (requires manual review)
+  ⚠ expect_column_values_to_be_of_type → type_check (type name may differ)
+
+Not Supported:
+  ✗ expect_column_kl_divergence_to_be_less_than (no equivalent)
+    Suggestion: Use quivra-stats package or custom metric
+
+Output written to: config.yaml
+```
+
+## Implementation Phases
+
+### Phase 1: Parser (Must)
+- Parse GX suite JSON format
+- Validate structure
+- Extract expectations
+
+### Phase 2: Core Mappings (Must)
+- Map 15 most common expectations
+- Generate basic Quivra config
+- CLI: `quivra migrate from-gx`
+
+### Phase 3: Extended Mappings (Should)
+- Map additional expectations
+- Column pair/multi-column checks
+- Statistical expectations
+
+### Phase 4: Migration Report (Should)
+- Summary of what migrated
+- Warnings for partial/unsupported
+- Suggestions for manual fixes
+
+### Phase 5: Validation (Could)
+- Run both GX and Quivra on same data
+- Compare results
+- Report discrepancies
+
+### Phase 6: Documentation (Must)
+- Comprehensive mapping table
+- Migration guide
+- Common pitfalls
+
+## Success Metrics
+
+- 80%+ of common GX expectations map directly
+- Migration < 5 seconds for 100-expectation suite
+- Zero data loss (all expectations attempted)
+
+## Open Questions
+
+1. Handle GX runtime parameters?
+   - **Decision**: Convert to Quivra parameters, note in comments
+
+2. Support checkpoint files in addition to suites?
+   - **Decision**: Phase 2, focus on suites first
+
+3. Handle custom expectations?
+   - **Decision**: Skip with warning, suggest custom metric
+
+## References
+
+- [GX Core Expectations](https://docs.greatexpectations.io/docs/reference/expectations/)
+- [GX Suite JSON Schema](https://docs.greatexpectations.io/docs/reference/expectation_suite_json_schema/)
+- [GX → Soda Migration](https://docs.soda.io/soda/migrate-from-gx.html) - Competitor approach

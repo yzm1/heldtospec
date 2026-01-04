@@ -27,6 +27,24 @@ cd quivra
 pip install -e .
 ```
 
+### Optional Features
+
+Quivra has optional packages for ML and LLM metrics.
+
+**ML Metrics (scikit-learn, etc.):**
+```bash
+pip install -e ".[ml]"
+# or manually:
+pip install -e packages/quivra-ml
+```
+
+**LLM Metrics (OpenAI, etc.):**
+```bash
+pip install -e ".[llm]"
+# or manually:
+pip install -e packages/quivra-llm
+```
+
 ## Quick Start: Your First Quality Check
 
 ### Step 1: Prepare Sample Data
@@ -55,7 +73,7 @@ data_sources:  # `datasets` is accepted as an alias
 analysis_tasks:
   - name: basic_quality
     dataset: my_data
-    view: column_global
+    scope: each_column
     default_metrics:
       - row_count
       - column_null_percentage
@@ -96,7 +114,7 @@ Update your config to fail when null percentage exceeds 10%:
 analysis_tasks:
   - name: basic_quality
     dataset: my_data
-    view: column_global
+    scope: each_column
     default_metrics:
       - column_null_percentage
     thresholds:

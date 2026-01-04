@@ -147,19 +147,37 @@ class AnalysisTask(BaseModel):
     strategy_options: dict[str, Any] = Field(default_factory=dict)
     group_by: str | list[str] | None = None
     order_by: str | list[str] | None = None
+    expr: str | None = None
+    columns: dict[str, list[MetricSpec]] | None = None
+    table: list[MetricSpec] | None = None
 
     @model_validator(mode="after")
-    def move_top_level_options(self) -> "AnalysisTask":
+    def normalize_shorthands(self) -> "AnalysisTask":
         if self.group_by is not None:
             if "group_by" not in self.strategy_options:
                 self.strategy_options["group_by"] = self.group_by
         if self.order_by is not None:
             if "order_by" not in self.strategy_options:
                 self.strategy_options["order_by"] = self.order_by
+
+        if self.expr:
+            # Convert shorthand 'expr' to a parameterized metric
+            metric = ParameterizedMetric(
+                name="expr_check", parameters={"expression": self.expr}
+            )
+            self.default_metrics.append(metric)
+
+        if self.columns:
+            for col_name, metrics in self.columns.items():
+                self.column_metrics.append(
+                    ColumnMetricRule(cols=[col_name], metrics=metrics)
+                )
+
         return self
 
     default_metrics: list[MetricSpec] = Field(
-        default_factory=list
+        default_factory=list,
+        validation_alias=AliasChoices("default_metrics", "checks"),
     )  # Changed to support parameterized metrics
     column_metrics: list[ColumnMetricRule] = Field(default_factory=list)
     thresholds: dict[str, ThresholdRule] = Field(default_factory=dict)
@@ -171,15 +189,30 @@ class AnalysisTask(BaseModel):
 class RootConfig(BaseModel):
     data_sources: list[DataSourceDefinition] = Field(
         default_factory=list,
-        serialization_alias="datasets",
-        validation_alias="datasets",
+        validation_alias=AliasChoices("data_sources", "sources", "datasets"),
     )
     analysis_tasks: list[AnalysisTask] = Field(
         default_factory=list,
-        serialization_alias="estimators",
-        validation_alias="estimators",
+        validation_alias=AliasChoices("analysis_tasks", "validate", "estimators"),
     )
     metric_packages: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def expand_table_shorthands(self) -> "RootConfig":
+        new_tasks = []
+        for task in self.analysis_tasks:
+            new_tasks.append(task)
+            if task.table:
+                # Create a new task for table-level checks
+                table_task = AnalysisTask(
+                    name=f"{task.name}_table_checks",
+                    dataset=task.data_source_name,
+                    scope="table",
+                    checks=task.table,
+                )
+                new_tasks.append(table_task)
+        self.analysis_tasks = new_tasks
+        return self
 
     @staticmethod
     def merge(*configs: "RootConfig") -> "RootConfig":

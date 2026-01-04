@@ -5,7 +5,7 @@
 #
 # Uses the repo's shipped sample data so it validates out-of-the-box.
 
-data_sources:
+sources:
   - name: fusion_demo
     files:
       - alias: mid
@@ -15,22 +15,13 @@ data_sources:
     join:
       - { left: mid.id, right: fin.id, how: inner }
 
-analysis_tasks:
+validate:
   - name: convergence_analysis
     dataset: fusion_demo
-    view: grouped_column_iterative
-    strategy_options:
-      id_col: "group"
-      order_col: "id"
-    default_metrics: [column_null_percentage]
+    scope: per_group
+    group_by: "group"
+    order_by: "id"
+    checks: [column_null_percentage]
     column_metrics:
       - cols: ["value1"]
         metrics: [cross_run_output_stability]
-
-  - name: impact_drivers_analysis
-    dataset: fusion_demo
-    view: predictor_target_correlation
-    strategy_options:
-      predictor_cols: [value1]
-      target_cols: [value2]
-    default_metrics: [pearson_r]
