@@ -4,7 +4,7 @@ import polars as pl
 import pytest
 
 from quivra.metric_result import MetricResult
-from src.metrics.cross_table import referential_integrity, orphan_count
+from src.metrics.cross_table import referential_integrity, orphan_count, lookup_coverage
 
 
 def test_referential_integrity_all_valid():
@@ -311,4 +311,146 @@ def test_orphan_count_error_missing_column():
 
     assert result.value is None
     assert "not found in table" in result.error
+
+
+# ===== Tests for lookup_coverage metric =====
+
+
+def test_lookup_coverage_full_coverage():
+    """Test lookup_coverage when all parent values are used by child."""
+    parent = pl.LazyFrame({"id": [1, 2, 3], "name": ["Alice", "Bob", "Carol"]})
+    child = pl.LazyFrame(
+        {"order_id": [101, 102, 103, 104], "customer_id": [1, 2, 3, 1]}
+    )  # All parent IDs used
+
+    references = {"customers": parent}
+
+    result = lookup_coverage(
+        df=child,
+        column="customer_id",
+        references=references,
+        parent="customers",
+        parent_column="id",
+    )
+
+    assert result.value == 1.0  # 100% coverage
+    assert result.details["used_count"] == 3
+    assert result.details["total_parent_count"] == 3
+    assert result.details["unused_count"] == 0
+    assert result.details["coverage_percentage"] == 100.0
+    assert result.details["sample_unused"] == []
+
+
+def test_lookup_coverage_partial_coverage():
+    """Test lookup_coverage when some parent values are unused."""
+    parent = pl.LazyFrame(
+        {"id": [1, 2, 3, 4, 5], "name": ["Alice", "Bob", "Carol", "Dave", "Eve"]}
+    )
+    child = pl.LazyFrame(
+        {"order_id": [101, 102, 103], "customer_id": [1, 2, 1]}
+    )  # Only IDs 1,2 used
+
+    references = {"customers": parent}
+
+    result = lookup_coverage(
+        df=child,
+        column="customer_id",
+        references=references,
+        parent="customers",
+        parent_column="id",
+    )
+
+    assert result.value == 0.4  # 2 out of 5 = 40%
+    assert result.details["used_count"] == 2
+    assert result.details["total_parent_count"] == 5
+    assert result.details["unused_count"] == 3
+    assert result.details["coverage_percentage"] == 40.0
+    assert set(result.details["sample_unused"]) == {3, 4, 5}
+
+
+def test_lookup_coverage_no_coverage():
+    """Test lookup_coverage when no parent values are used."""
+    parent = pl.LazyFrame({"id": [1, 2, 3]})
+    child = pl.LazyFrame(
+        {"order_id": [101, 102], "customer_id": [99, 100]}
+    )  # No valid IDs
+
+    references = {"customers": parent}
+
+    result = lookup_coverage(
+        df=child,
+        column="customer_id",
+        references=references,
+        parent="customers",
+        parent_column="id",
+    )
+
+    assert result.value == 0.0  # 0% coverage
+    assert result.details["used_count"] == 0
+    assert result.details["unused_count"] == 3
+    assert result.details["coverage_percentage"] == 0.0
+    assert set(result.details["sample_unused"]) == {1, 2, 3}
+
+
+def test_lookup_coverage_with_nulls():
+    """Test lookup_coverage ignores nulls by default."""
+    parent = pl.LazyFrame({"id": [1, 2, 3]})
+    child = pl.LazyFrame(
+        {"customer_id": [1, 2, None, None]}
+    )  # Nulls shouldn't affect coverage
+
+    references = {"customers": parent}
+
+    result = lookup_coverage(
+        df=child,
+        column="customer_id",
+        references=references,
+        parent="customers",
+        parent_column="id",
+    )
+
+    assert result.value == 0.666666666 or abs(result.value - 0.6666666666666666) < 0.01  # 2 out of 3
+    assert result.details["used_count"] == 2
+    assert result.details["total_parent_count"] == 3
+    assert result.details["unused_count"] == 1
+
+
+def test_lookup_coverage_error_missing_column():
+    """Test lookup_coverage with missing FK column."""
+    parent = pl.LazyFrame({"id": [1, 2, 3]})
+    child = pl.LazyFrame({"order_id": [101, 102]})
+
+    references = {"customers": parent}
+
+    result = lookup_coverage(
+        df=child,
+        column="customer_id",
+        references=references,
+        parent="customers",
+        parent_column="id",
+    )
+
+    assert result.value is None
+    assert "not found in table" in result.error
+
+
+def test_lookup_coverage_empty_child():
+    """Test lookup_coverage with empty child table."""
+    parent = pl.LazyFrame({"id": [1, 2, 3]})
+    child = pl.LazyFrame({"customer_id": []}, schema={"customer_id": pl.Int64})
+
+    references = {"customers": parent}
+
+    result = lookup_coverage(
+        df=child,
+        column="customer_id",
+        references=references,
+        parent="customers",
+        parent_column="id",
+    )
+
+    assert result.value == 0.0  # No parent values used
+    assert result.details["used_count"] == 0
+    assert result.details["total_parent_count"] == 3
+
 

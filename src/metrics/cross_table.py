@@ -366,6 +366,159 @@ def orphan_count(
         return MetricResult(value=None, error=f"{type(e).__name__}: {str(e)}")
 
 
+@register(
+    description="Measure percentage of parent table values that are referenced by child table (lookup coverage)",
+    parameters={
+        "column": {
+            "type": str,
+            "required": True,
+            "description": "The foreign key column in the child table",
+        },
+        "parent": {
+            "type": str,
+            "required": True,
+            "description": "The alias of the parent table from the 'references:' block",
+        },
+        "parent_column": {
+            "type": str,
+            "required": True,
+            "description": "The primary key column name in the parent table",
+        },
+        "ignore_nulls": {
+            "type": bool,
+            "required": False,
+            "default": True,
+            "description": "If True, null FK values are ignored. Default is True.",
+        },
+    },
+)
+def lookup_coverage(
+    df: pl.LazyFrame,
+    column: str,
+    references: dict[str, pl.LazyFrame],
+    parent: str,
+    parent_column: str,
+    ignore_nulls: bool = True,
+) -> MetricResult:
+    """Measure what percentage of parent table values are actually used by child table.
+
+    This is the reverse of orphan checking - it finds unused/unreferenced parent records.
+    Useful for detecting stale dimension table entries or incomplete lookups.
+
+    Example YAML config:
+        analysis_tasks:
+          - name: check_customer_usage
+            dataset: orders
+            scope: each_column
+
+            references:
+              customers: customers_source
+
+            column_metrics:
+              - cols: [customer_id]
+                metrics:
+                  - name: lookup_coverage
+                    parameters:
+                      column: customer_id
+                      parent: customers
+                      parent_column: id
+                    threshold:
+                      min: 0.8  # Warn if <80% of customers have orders
+
+    Args:
+        df: The child table (as LazyFrame)
+        column: FK column name in child table
+        references: Dict of {alias: LazyFrame} injected by evaluator
+        parent: Alias of parent table (from references dict)
+        parent_column: PK column name in parent table
+        ignore_nulls: Whether to ignore null FK values
+
+    Returns:
+        MetricResult with:
+          - value: Ratio of parent values that are referenced (0.0 to 1.0)
+          - details: used_count, total_parent_count, unused_count, coverage_percentage, sample_unused
+    """
+    # Validate inputs
+    schema = df.collect_schema()
+    if column not in schema.names():
+        return MetricResult(
+            value=None, error=f"FK column '{column}' not found in table"
+        )
+
+    if not references:
+        return MetricResult(
+            value=None,
+            error="No references provided. Add 'references:' block to analysis_tasks config.",
+        )
+
+    if parent not in references:
+        return MetricResult(
+            value=None,
+            error=f"Parent table '{parent}' not found in references. "
+            f"Available: {list(references.keys())}",
+        )
+
+    parent_df = references[parent]
+
+    # Validate parent column exists
+    parent_schema = parent_df.collect_schema()
+    if parent_column not in parent_schema.names():
+        return MetricResult(
+            value=None,
+            error=f"Parent column '{parent_column}' not found in parent table '{parent}'",
+        )
+
+    try:
+        # Get unique FK values from child
+        fk_df = df.select(column)
+        if ignore_nulls:
+            fk_df = fk_df.drop_nulls()
+        fk_values = fk_df.unique()
+
+        # Get all parent values
+        parent_values = parent_df.select(pl.col(parent_column)).unique()
+
+        # Anti-join: find parent values NOT in child (unused parent keys)
+        unused_parent_keys = parent_values.join(
+            fk_values, left_on=parent_column, right_on=column, how="anti"
+        )
+
+        # Collect counts
+        unused_count = unused_parent_keys.select(pl.count()).collect().item()
+        total_parent_count = parent_values.select(pl.count()).collect().item()
+
+        # Calculate coverage
+        used_count = total_parent_count - unused_count
+        coverage_ratio = (
+            used_count / total_parent_count if total_parent_count > 0 else 0.0
+        )
+        coverage_pct = coverage_ratio * 100
+
+        # Get sample unused values
+        sample_unused = []
+        if unused_count > 0:
+            sample_unused = (
+                unused_parent_keys.limit(10).collect().to_series().to_list()
+            )
+
+        return MetricResult(
+            value=coverage_ratio,
+            details={
+                "used_count": used_count,
+                "total_parent_count": total_parent_count,
+                "unused_count": unused_count,
+                "coverage_percentage": round(coverage_pct, 2),
+                "sample_unused": sample_unused,
+                "parent_table": parent,
+                "parent_column": parent_column,
+                "fk_column": column,
+            },
+        )
+
+    except Exception as e:
+        return MetricResult(value=None, error=f"{type(e).__name__}: {str(e)}")
+
+
 # Legacy version using parent_values list (backward compatibility)
 @register(
     description="Check referential integrity - count foreign key values that don't exist in the parent table's key column (legacy version)",
