@@ -801,7 +801,7 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 13.1.1 | Implement `referential_integrity` metric - FK exists in parent table | 13.0.6 | src/metrics/cross_table.py | Medium | Must | not-started | |
+| 13.1.1 | Implement `referential_integrity` metric - FK exists in parent table | 13.0.6 | src/metrics/cross_table.py | Medium | Must | not-started | A1 |
 | 13.1.2 | Implement `orphan_count` metric - count rows that fail to join | 13.1.1 | Anti-join based | Low | Should | not-started | |
 | 13.1.3 | Implement `orphan_rows` metric - return first N orphan rows | 13.1.2 | Debugging aid, sample_size param | Low | Should | not-started | |
 | 13.1.4 | Implement `lookup_coverage` metric - % of parent values used | 13.1.1 | Reverse of orphan | Low | Should | not-started | |

@@ -1,0 +1,210 @@
+"""Unit tests for referential_integrity metric."""
+
+import polars as pl
+import pytest
+
+from quivra.metric_result import MetricResult
+from src.metrics.cross_table import referential_integrity
+
+
+def test_referential_integrity_all_valid():
+    """Test when all FK values exist in parent."""
+    # Parent table
+    parent = pl.LazyFrame(
+        {"id": [1, 2, 3, 4, 5], "name": ["Alice", "Bob", "Carol", "Dave", "Eve"]}
+    )
+
+    # Child table - all FKs valid
+    child = pl.LazyFrame({"order_id": [101, 102, 103], "customer_id": [1, 2, 3]})
+
+    references = {"customers": parent}
+
+    result = referential_integrity(
+        df=child,
+        column="customer_id",
+        references=references,
+        parent="customers",
+        parent_column="id",
+    )
+
+    assert result.value == 1.0
+    assert result.details["orphan_count"] == 0
+    assert result.details["total_count"] == 3
+
+
+def test_referential_integrity_with_orphans():
+    """Test when some FK values don't exist in parent."""
+    parent = pl.LazyFrame({"id": [1, 2, 3], "name": ["Alice", "Bob", "Carol"]})
+
+    # Child has orphan customer_ids: 99 and 999
+    child = pl.LazyFrame(
+        {"order_id": [101, 102, 103, 104, 105], "customer_id": [1, 2, 99, 3, 999]}
+    )
+
+    references = {"customers": parent}
+
+    result = referential_integrity(
+        df=child,
+        column="customer_id",
+        references=references,
+        parent="customers",
+        parent_column="id",
+    )
+
+    assert result.value == 0.6  # 3 valid out of 5
+    assert result.details["orphan_count"] == 2
+    assert result.details["total_count"] == 5
+    assert result.details["orphan_percentage"] == 40.0
+    assert set(result.details["sample_orphans"]) == {99, 999}
+
+
+def test_referential_integrity_with_nulls_ignored():
+    """Test that null FK values are ignored by default."""
+    parent = pl.LazyFrame({"id": [1, 2, 3], "name": ["Alice", "Bob", "Carol"]})
+
+    child = pl.LazyFrame(
+        {"order_id": [101, 102, 103, 104], "customer_id": [1, 2, None, 3]}
+    )
+
+    references = {"customers": parent}
+
+    result = referential_integrity(
+        df=child,
+        column="customer_id",
+        references=references,
+        parent="customers",
+        parent_column="id",
+        ignore_nulls=True,
+    )
+
+    assert result.value == 1.0  # Only non-null FKs counted
+    assert result.details["total_count"] == 3  # Null excluded
+
+
+def test_referential_integrity_missing_references():
+    """Test error handling when references not provided."""
+    child = pl.LazyFrame({"order_id": [101], "customer_id": [1]})
+
+    result = referential_integrity(
+        df=child,
+        column="customer_id",
+        references=None,
+        parent="customers",
+        parent_column="id",
+    )
+
+    assert result.value is None
+    assert "No references provided" in result.error
+
+
+def test_referential_integrity_unknown_parent():
+    """Test error handling when parent table not in references."""
+    parent = pl.LazyFrame({"id": [1, 2, 3], "name": ["Alice", "Bob", "Carol"]})
+
+    child = pl.LazyFrame({"order_id": [101], "customer_id": [1]})
+
+    references = {"customers": parent}
+
+    result = referential_integrity(
+        df=child,
+        column="customer_id",
+        references=references,
+        parent="unknown_table",  # Wrong parent name
+        parent_column="id",
+    )
+
+    assert result.value is None
+    assert "not found in references" in result.error
+    assert "customers" in result.error  # Should show available
+
+
+def test_referential_integrity_missing_fk_column():
+    """Test error handling when FK column doesn't exist."""
+    parent = pl.LazyFrame({"id": [1, 2, 3]})
+    child = pl.LazyFrame({"order_id": [101, 102]})
+
+    references = {"customers": parent}
+
+    result = referential_integrity(
+        df=child,
+        column="nonexistent_column",
+        references=references,
+        parent="customers",
+        parent_column="id",
+    )
+
+    assert result.value is None
+    assert "not found in table" in result.error
+
+
+def test_referential_integrity_missing_parent_column():
+    """Test error handling when parent column doesn't exist."""
+    parent = pl.LazyFrame({"id": [1, 2, 3]})
+    child = pl.LazyFrame({"customer_id": [1, 2]})
+
+    references = {"customers": parent}
+
+    result = referential_integrity(
+        df=child,
+        column="customer_id",
+        references=references,
+        parent="customers",
+        parent_column="nonexistent_column",
+    )
+
+    assert result.value is None
+    assert "not found in parent table" in result.error
+
+
+def test_referential_integrity_empty_child_table():
+    """Test with empty child table."""
+    parent = pl.LazyFrame({"id": [1, 2, 3]})
+    child = pl.LazyFrame({"customer_id": []}, schema={"customer_id": pl.Int64})
+
+    references = {"customers": parent}
+
+    result = referential_integrity(
+        df=child,
+        column="customer_id",
+        references=references,
+        parent="customers",
+        parent_column="id",
+    )
+
+    assert result.value == 1.0  # No orphans in empty table
+
+    assert result.details["total_count"] == 0
+
+
+def test_referential_integrity_duplicate_fks():
+    """Test that duplicate FK values are handled correctly."""
+    parent = pl.LazyFrame({"id": [1, 2, 3]})
+
+    # Child has duplicate customer_ids
+    child = pl.LazyFrame(
+        {
+            "order_id": [101, 102, 103, 104, 105],
+            "customer_id": [
+                1,
+                1,
+                2,
+                99,
+                99,
+            ],  # Duplicates: 1 appears twice, 99 (orphan) appears twice
+        }
+    )
+
+    references = {"customers": parent}
+
+    result = referential_integrity(
+        df=child,
+        column="customer_id",
+        references=references,
+        parent="customers",
+        parent_column="id",
+    )
+
+    # 3 valid (1, 1, 2) out of 5 total
+    assert result.value == 0.6
+    assert result.details["orphan_count"] == 2  # Two rows with orphan value
+    assert result.details["total_count"] == 5
