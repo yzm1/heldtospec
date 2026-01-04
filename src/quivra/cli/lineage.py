@@ -42,12 +42,33 @@ def register_lineage_commands(subparsers):
     group.add_argument("--dataset", help="Dataset name")
     group.add_argument("--file", help="File path")
 
+    # Deps command
+    deps_parser = lineage_subparsers.add_parser(
+        "deps", help="Show dependencies of a node"
+    )
+    deps_parser.add_argument(
+        "-c", "--config", required=True, help="Path to config file(s)", nargs="+"
+    )
+    deps_parser.add_argument("--check", required=True, help="Check name")
+
+    # Validate command
+    validate_parser = lineage_subparsers.add_parser(
+        "validate", help="Validate lineage graph"
+    )
+    validate_parser.add_argument(
+        "-c", "--config", required=True, help="Path to config file(s)", nargs="+"
+    )
+
 
 def handle_lineage_command(args):
     if args.lineage_command == "show":
         _handle_show(args)
     elif args.lineage_command == "impact":
         _handle_impact(args)
+    elif args.lineage_command == "deps":
+        _handle_deps(args)
+    elif args.lineage_command == "validate":
+        _handle_validate(args)
 
 
 def _handle_show(args):
@@ -98,9 +119,7 @@ def _handle_impact(args):
         affected_nodes = analyzer.get_impact_dataset(args.dataset)
     elif args.file:
         target = f"File '{args.file}'"
-        print(f"Analyzing impact for file: {args.file}")
         affected_nodes = analyzer.get_impact_file(args.file)
-        print(f"Analysis complete. Found {len(affected_nodes)} nodes.")
 
     if not affected_nodes:
         print(f"No impact found for {target}.")
@@ -120,3 +139,51 @@ def _handle_impact(args):
         print(f"\n[{ntype.value.upper()}]")
         for node in nodes:
             print(f"  - {node.label} ({node.id})")
+
+
+def _handle_deps(args):
+    config_paths = [Path(p) for p in args.config]
+    loader = ConfigLoader()
+    try:
+        config = loader.load_configs(config_paths)
+    except ConfigError as e:
+        print(f"Error loading config: {e}")
+        return
+
+    builder = LineageBuilder(config)
+    graph = builder.build()
+    analyzer = ImpactAnalyzer(graph)
+
+    if args.check:
+        check_id = f"check:{args.check}"
+        deps = analyzer.get_dependencies(check_id)
+        if not deps:
+            print(f"No dependencies found for check '{args.check}'.")
+            return
+
+        print(f"Dependencies for Check '{args.check}':")
+        for node in deps:
+            print(f"  - [{node.type.value.upper()}] {node.label}")
+
+
+def _handle_validate(args):
+    config_paths = [Path(p) for p in args.config]
+    loader = ConfigLoader()
+    try:
+        config = loader.load_configs(config_paths)
+    except ConfigError as e:
+        print(f"Error loading config: {e}")
+        return
+
+    builder = LineageBuilder(config)
+    graph = builder.build()
+    analyzer = ImpactAnalyzer(graph)
+
+    issues = analyzer.validate()
+    if not issues:
+        print("Lineage validation passed. No issues found.")
+        return
+
+    print(f"Found {len(issues)} issues:")
+    for issue in issues:
+        print(f"[{issue.severity.upper()}] {issue.message}")

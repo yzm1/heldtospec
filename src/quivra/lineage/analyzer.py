@@ -1,11 +1,111 @@
 from typing import Dict, List, Optional, Set
 
-from quivra.lineage.models import LineageGraph, Node, NodeType
+from pydantic import BaseModel
+
+from quivra.lineage.models import EdgeType, LineageGraph, Node, NodeType
+
+
+class ValidationIssue(BaseModel):
+    type: str
+    message: str
+    severity: str  # "error", "warning"
+    node_id: Optional[str] = None
 
 
 class ImpactAnalyzer:
     def __init__(self, graph: LineageGraph):
         self.graph = graph
+
+    def get_dependencies(self, node_id: str) -> List[Node]:
+        """
+        Find all nodes that the given node depends on.
+        e.g. Check -> Dataset. Check depends on Dataset.
+        So we want downstream nodes (targets of outgoing edges).
+        """
+        return self._get_downstream_nodes(node_id)
+
+    def validate(self) -> List[ValidationIssue]:
+        issues = []
+        issues.extend(self._check_cycles())
+        issues.extend(self._check_unused_datasets())
+        issues.extend(self._check_unused_columns())
+        return issues
+
+    def _check_cycles(self) -> List[ValidationIssue]:
+        # Simple DFS for cycle detection
+        visited = set()
+        recursion_stack = set()
+        issues = []
+
+        def dfs(node_id, path):
+            visited.add(node_id)
+            recursion_stack.add(node_id)
+            path.append(node_id)
+
+            # Get children (targets of outgoing edges)
+            children = [e.target for e in self.graph.edges if e.source == node_id]
+
+            for child in children:
+                if child not in visited:
+                    dfs(child, path)
+                elif child in recursion_stack:
+                    # Cycle detected
+                    cycle_path = " -> ".join(path[path.index(child) :] + [child])
+                    issues.append(
+                        ValidationIssue(
+                            type="cycle_detected",
+                            message=f"Circular dependency detected: {cycle_path}",
+                            severity="error",
+                            node_id=node_id,
+                        )
+                    )
+
+            recursion_stack.remove(node_id)
+            path.pop()
+
+        for node_id in self.graph.nodes:
+            if node_id not in visited:
+                dfs(node_id, [])
+
+        return issues
+
+    def _check_unused_datasets(self) -> List[ValidationIssue]:
+        issues = []
+        for node in self.graph.nodes.values():
+            if node.type == NodeType.DATASET:
+                # Check if any Check or Column depends on this dataset
+                # In our model: Check -> Dataset, Column -> Dataset
+                # So we look for incoming edges to the Dataset
+                incoming = [e for e in self.graph.edges if e.target == node.id]
+                if not incoming:
+                    issues.append(
+                        ValidationIssue(
+                            type="unused_dataset",
+                            message=f"Dataset '{node.label}' is defined but has no checks or columns associated.",
+                            severity="warning",
+                            node_id=node.id,
+                        )
+                    )
+        return issues
+
+    def _check_unused_columns(self) -> List[ValidationIssue]:
+        issues = []
+        for node in self.graph.nodes.values():
+            if node.type == NodeType.COLUMN:
+                # Check if any Check depends on this column
+                # In our model: Check -> Column
+                # So we look for incoming edges to the Column
+                incoming = [e for e in self.graph.edges if e.target == node.id]
+                if not incoming:
+                    issues.append(
+                        ValidationIssue(
+                            type="unused_column",
+                            message=f"Column '{node.label}' is defined but has no checks.",
+                            severity="warning",
+                            node_id=node.id,
+                        )
+                    )
+        return issues
 
     def get_impact_column(self, dataset: str, column: str) -> list[Node]:
         """
@@ -44,9 +144,17 @@ class ImpactAnalyzer:
                 nodes.append(node)
         return nodes
 
-    def get_dependency_chain(self, node_id: str) -> list[str]:
+    def _get_downstream_nodes(self, node_id: str) -> List[Node]:
         """
-        Get the chain of dependencies for a node (upstream).
+        Helper to get all downstream nodes (dependencies) from a given node ID.
         """
-        # This is for 'deps' command later, but good to have.
-        return list(self.graph.get_all_upstream(node_id))
+        if node_id not in self.graph.nodes:
+            return []
+
+        downstream_ids = self.graph.get_all_downstream(node_id)
+        nodes = []
+        for nid in downstream_ids:
+            node = self.graph.get_node(nid)
+            if node:
+                nodes.append(node)
+        return nodes
