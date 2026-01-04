@@ -132,6 +132,7 @@ class AnalysisTask(BaseModel):
         "table",
         "column_range",
         "correlation",
+        "windowed",
         # Old Strategies (Deprecated)
         "column_global",
         "grouped_column_iterative",

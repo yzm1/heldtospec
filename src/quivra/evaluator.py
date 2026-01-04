@@ -460,6 +460,7 @@ EVALUATION_HANDLERS: dict[str, Callable[..., list[dict[str, Any]]]] = {
     "columns": _evaluate_iterative_column_metrics,
     "grouped": _evaluate_iterative_column_metrics,
     "aggregate": _evaluate_slice_aggregate,
+    "windowed": _evaluate_iterative_column_metrics,
 }
 
 

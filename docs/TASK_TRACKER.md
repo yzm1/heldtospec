@@ -874,9 +874,9 @@
 | 15.1 | Implement `each_row` scope for row-level expr validation | None | src/quivra/views/strategies.py | Medium | Must | completed | A1 |
 | 15.2 | Implement `partitioned` scope - run checks per partition value | None | src/quivra/views/strategies.py | Medium | Should | completed | A1 |
 | 15.3 | Implement `sampled` scope - random sample for expensive checks | None | src/quivra/views/strategies.py | Medium | Should | completed | A1 |
-| 15.4 | Implement `windowed` scope - rolling time windows | None | src/quivra/views/strategies.py | High | Could | not-started | |
+| 15.4 | Implement `windowed` scope - rolling time windows | None | src/quivra/views/strategies.py, docs/plans/PLAN_windowed_scope.md | High | Could | completed | A1 |
 | 15.5 | Add `sample_size` and `sample_seed` config options for sampled scope | 15.3 | Config | Low | Should | completed | A1 |
-| 15.6 | Add `window_size` and `window_unit` config for windowed scope | 15.4 | Config | Low | Could | not-started | |
+| 15.6 | Add `window_size` and `window_unit` config for windowed scope | 15.4 | Config | Low | Could | completed | A1 |
 
 ---
 
