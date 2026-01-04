@@ -887,9 +887,9 @@
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 16.1.1 | ✅ **Create PLAN_dsl_v2.md** - unified DSL supporting all features | None | docs/plans/PLAN_dsl_v2.md | High | Must | done | |
-| 16.1.2 | Define v2 Pydantic models with unified vocabulary | 16.1.1 | src/quivra/config/v2/ | High | Must | not-started | |
-| 16.1.3 | Implement `datasets:` block with inline source definitions | 16.1.2 | Simpler than v1 | Medium | Must | not-started | |
-| 16.1.4 | Implement `checks:` block replacing analysis_tasks | 16.1.2 | Clearer naming | Medium | Must | not-started | |
+| 16.1.2 | Define v2 Pydantic models with unified vocabulary | 16.1.1 | src/quivra/config/v2/ | High | Must | completed | A1 |
+| 16.1.3 | Implement `datasets:` block with inline source definitions | 16.1.2 | Simpler than v1 | Medium | Must | completed | A1 |
+| 16.1.4 | Implement `checks:` block replacing analysis_tasks | 16.1.2 | Clearer naming | Medium | Must | completed | A1 |
 | 16.1.5 | Implement `expect:` condition syntax replacing thresholds | 16.1.2 | More expressive | Medium | Must | not-started | |
 | 16.1.6 | Implement `by_column:` syntax for per-column metrics | 16.1.4 | Cleaner than column_metrics | Medium | Should | not-started | |
 | 16.1.7 | Implement cross-table `references:` syntax for RI checks | 16.1.2, 13.1 | FK validation | Medium | Should | not-started | |
