@@ -1,0 +1,29 @@
+import polars as pl
+
+from quivra.profile.models import StringStats
+
+
+def analyze_string(series: pl.Series) -> StringStats:
+    clean = series.drop_nulls()
+
+    if clean.len() == 0:
+        return StringStats(min_length=0, max_length=0, avg_length=0.0, distinct_count=0)
+
+    lengths = clean.str.len_bytes()
+    min_len = lengths.min()
+    max_len = lengths.max()
+    avg_len = lengths.mean()
+
+    distinct_count = clean.n_unique()
+
+    # Top values
+    top_counts = clean.value_counts(sort=True).head(5)
+    top_values = {str(row[series.name]): row["count"] for row in top_counts.to_dicts()}
+
+    return StringStats(
+        min_length=int(min_len) if min_len is not None else 0,
+        max_length=int(max_len) if max_len is not None else 0,
+        avg_length=float(avg_len) if avg_len is not None else 0.0,
+        distinct_count=distinct_count,
+        top_values=top_values,
+    )

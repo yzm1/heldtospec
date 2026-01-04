@@ -47,6 +47,7 @@ from .help_text import (
 from .lineage import handle_lineage_command, register_lineage_commands
 from .migrate import migrate_config
 from .output import OutputFormat, output_results, stream_results_to_parquet
+from .profile import handle_profile_command, register_profile_commands
 from .watch import learn_baselines, register_watch_commands, run_detection, show_status
 
 # Builder is implemented and enabled (Phase 5).
@@ -520,6 +521,7 @@ def main() -> None:
     register_lineage_commands(subparsers)
     register_generate_commands(subparsers)
     register_diff_commands(subparsers)
+    register_profile_commands(subparsers)
 
     args = parser.parse_args()
 
@@ -554,6 +556,10 @@ def main() -> None:
 
     if args.command == "diff":
         handle_diff_command(args)
+        sys.exit(0)
+
+    if args.command == "profile":
+        handle_profile_command(args)
         sys.exit(0)
 
     if args.migrate_config:

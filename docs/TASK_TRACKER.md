@@ -996,18 +996,18 @@
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 16.7.1 | ✅ **Create PLAN_profile_mode.md** | None | docs/plans/PLAN_profile_mode.md | Medium | Should | done | |
-| 16.7.2 | Define TableProfile, ColumnProfile models | 16.7.1 | src/quivra/profile/models.py | Medium | Should | not-started | |
-| 16.7.3 | Implement numeric column analyzer | 16.7.2 | src/quivra/profile/analyzers/ | Medium | Should | not-started | |
-| 16.7.4 | Implement string column analyzer | 16.7.2 | src/quivra/profile/analyzers/ | Medium | Should | not-started | |
-| 16.7.5 | Implement datetime column analyzer | 16.7.2 | src/quivra/profile/analyzers/ | Medium | Should | not-started | |
-| 16.7.6 | Implement boolean column analyzer | 16.7.2 | src/quivra/profile/analyzers/ | Low | Should | not-started | |
+| 16.7.2 | Define TableProfile, ColumnProfile models | 16.7.1 | src/quivra/profile/models.py | Medium | Should | completed | A1 |
+| 16.7.3 | Implement numeric column analyzer | 16.7.2 | src/quivra/profile/analyzers/ | Medium | Should | completed | A1 |
+| 16.7.4 | Implement string column analyzer | 16.7.2 | src/quivra/profile/analyzers/ | Medium | Should | completed | A1 |
+| 16.7.5 | Implement datetime column analyzer | 16.7.2 | src/quivra/profile/analyzers/ | Medium | Should | completed | A1 |
+| 16.7.6 | Implement boolean column analyzer | 16.7.2 | src/quivra/profile/analyzers/ | Low | Should | completed | A1 |
 | 16.7.7 | Implement pattern detection (email, URL, phone) | 16.7.4 | src/quivra/profile/patterns.py | Medium | Should | not-started | |
 | 16.7.8 | Implement insights/warnings generator | 16.7.3-16.7.6 | src/quivra/profile/insights.py | Medium | Should | not-started | |
-| 16.7.9 | Implement console renderer for profile | 16.7.2 | Pretty tables | Low | Should | not-started | |
-| 16.7.10 | Implement `quivra profile` CLI command | 16.7.9 | CLI | Low | Should | not-started | |
-| 16.7.11 | Implement JSON output format | 16.7.2 | Machine-readable | Low | Should | not-started | |
+| 16.7.9 | Implement console renderer for profile | 16.7.2 | Pretty tables | Low | Should | completed | A1 |
+| 16.7.10 | Implement `quivra profile` CLI command | 16.7.9 | CLI | Low | Should | completed | A1 |
+| 16.7.11 | Implement JSON output format | 16.7.2 | Machine-readable | Low | Should | completed | A1 |
 | 16.7.12 | Implement HTML profile report | 16.7.2 | With histograms | High | Could | not-started | |
-| 16.7.13 | Implement `--minimal` flag for fast profiling | 16.7.10 | Skip expensive ops | Low | Should | not-started | |
+| 16.7.13 | Implement `--minimal` flag for fast profiling | 16.7.10 | Skip expensive ops | Low | Should | completed | A1 |
 | 16.7.14 | Integration: profile → infer config | 16.7.2, 12.4 | Pipeline | Medium | Should | not-started | |
 | 16.7.15 | Document profile mode | 16.7.10 | docs/PROFILING.md | Low | Should | not-started | |
 
