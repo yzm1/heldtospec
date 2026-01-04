@@ -789,10 +789,10 @@
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 13.0.1 | ✅ **Create PLAN_cross_table_option_h.md** - task-level references design | None | docs/plans/PLAN_cross_table_option_h.md | Medium | Must | done | A1 |
 | 13.0.2 | ✅ **Create PLAN_cross_table_option_i.md** - global relationships design | None | docs/plans/PLAN_cross_table_option_i.md | Medium | Must | done | A1 |
-| 13.0.3 | Add `references: dict[str, str]` field to `AnalysisTask` model | 13.0.1 | src/quivra/config/models.py | Low | Must | not-started | A1 |
-| 13.0.4 | Add validation: references point to valid data_sources | 13.0.3 | src/quivra/config/validation.py | Low | Must | not-started | A1 |
-| 13.0.5 | Update evaluator to build references dict from task config | 13.0.4 | src/quivra/evaluator.py | Medium | Must | not-started | A1 |
-| 13.0.6 | Update evaluator to detect `references` param in metrics and inject | 13.0.5 | inspect.signature | Medium | Must | not-started | A1 |
+| 13.0.3 | Add `references: dict[str, str]` field to `AnalysisTask` model | 13.0.1 | src/quivra/config/models.py | Low | Must | completed | A1 |
+| 13.0.4 | Add validation: references point to valid data_sources | 13.0.3 | src/quivra/config/validation.py | Low | Must | completed | A1 |
+| 13.0.5 | Update evaluator to build references dict from task config | 13.0.4 | src/quivra/evaluator.py | Medium | Must | completed | A1 |
+| 13.0.6 | Update evaluator to detect `references` param in metrics and inject | 13.0.5 | inspect.signature | Medium | Must | completed | A1 |
 | 13.0.7 | Add JSON Schema generation for `references` field | 13.0.3 | IDE autocomplete | Low | Should | not-started | |
 | 13.0.8 | Add "did you mean" suggestions for typos in references | 13.0.4 | difflib.get_close_matches | Low | Should | not-started | |
 | 13.0.9 | Document references syntax in CONFIG_REFERENCE.md | 13.0.6 | docs/CONFIG_REFERENCE.md | Low | Must | not-started | |
