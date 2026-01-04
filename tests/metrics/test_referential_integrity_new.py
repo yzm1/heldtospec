@@ -4,7 +4,7 @@ import polars as pl
 import pytest
 
 from quivra.metric_result import MetricResult
-from src.metrics.cross_table import referential_integrity
+from src.metrics.cross_table import referential_integrity, orphan_count
 
 
 def test_referential_integrity_all_valid():
@@ -208,3 +208,107 @@ def test_referential_integrity_duplicate_fks():
     assert result.value == 0.6
     assert result.details["orphan_count"] == 2  # Two rows with orphan value
     assert result.details["total_count"] == 5
+
+
+# ===== Tests for orphan_count metric =====
+
+
+def test_orphan_count_no_orphans():
+    """Test orphan_count when all FK values are valid."""
+    parent = pl.LazyFrame({"id": [1, 2, 3], "name": ["Alice", "Bob", "Carol"]})
+    child = pl.LazyFrame({"order_id": [101, 102, 103], "customer_id": [1, 2, 3]})
+
+    references = {"customers": parent}
+
+    result = orphan_count(
+        df=child,
+        column="customer_id",
+        references=references,
+        parent="customers",
+        parent_column="id",
+    )
+
+    assert result.value == 0
+    assert result.details["total_count"] == 3
+    assert result.details["orphan_percentage"] == 0.0
+    assert result.details["sample_orphans"] == []
+
+
+def test_orphan_count_with_orphans():
+    """Test orphan_count when some FK values are invalid."""
+    parent = pl.LazyFrame({"id": [1, 2, 3]})
+    child = pl.LazyFrame({"customer_id": [1, 1, 2, 99, 999]})
+
+    references = {"customers": parent}
+
+    result = orphan_count(
+        df=child,
+        column="customer_id",
+        references=references,
+        parent="customers",
+        parent_column="id",
+    )
+
+    assert result.value == 2  # 99 and 999
+    assert result.details["total_count"] == 5
+    assert result.details["orphan_percentage"] == 40.0
+    assert set(result.details["sample_orphans"]) == {99, 999}
+
+
+def test_orphan_count_all_orphans():
+    """Test orphan_count when all FK values are invalid."""
+    parent = pl.LazyFrame({"id": [1, 2, 3]})
+    child = pl.LazyFrame({"customer_id": [99, 100, 101]})
+
+    references = {"customers": parent}
+
+    result = orphan_count(
+        df=child,
+        column="customer_id",
+        references=references,
+        parent="customers",
+        parent_column="id",
+    )
+
+    assert result.value == 3
+    assert result.details["total_count"] == 3
+    assert result.details["orphan_percentage"] == 100.0
+
+
+def test_orphan_count_with_nulls():
+    """Test orphan_count ignores nulls by default."""
+    parent = pl.LazyFrame({"id": [1, 2]})
+    child = pl.LazyFrame({"customer_id": [1, 2, None, None]})
+
+    references = {"customers": parent}
+
+    result = orphan_count(
+        df=child,
+        column="customer_id",
+        references=references,
+        parent="customers",
+        parent_column="id",
+    )
+
+    assert result.value == 0
+    assert result.details["total_count"] == 2  # Nulls excluded
+
+
+def test_orphan_count_error_missing_column():
+    """Test orphan_count with missing FK column."""
+    parent = pl.LazyFrame({"id": [1, 2, 3]})
+    child = pl.LazyFrame({"order_id": [101, 102]})
+
+    references = {"customers": parent}
+
+    result = orphan_count(
+        df=child,
+        column="customer_id",
+        references=references,
+        parent="customers",
+        parent_column="id",
+    )
+
+    assert result.value is None
+    assert "not found in table" in result.error
+

@@ -222,6 +222,150 @@ def referential_integrity(
         return MetricResult(value=None, error=f"{type(e).__name__}: {str(e)}")
 
 
+@register(
+    description="Count foreign key values that don't exist in parent table (orphan rows)",
+    parameters={
+        "column": {
+            "type": str,
+            "required": True,
+            "description": "The foreign key column in the current table to validate",
+        },
+        "parent": {
+            "type": str,
+            "required": True,
+            "description": "The alias of the parent table from the 'references:' block",
+        },
+        "parent_column": {
+            "type": str,
+            "required": True,
+            "description": "The primary key column name in the parent table",
+        },
+        "ignore_nulls": {
+            "type": bool,
+            "required": False,
+            "default": True,
+            "description": "If True, null FK values are ignored. Default is True.",
+        },
+    },
+)
+def orphan_count(
+    df: pl.LazyFrame,
+    column: str,
+    references: dict[str, pl.LazyFrame],
+    parent: str,
+    parent_column: str,
+    ignore_nulls: bool = True,
+) -> MetricResult:
+    """Count foreign key values that don't exist in parent table.
+
+    Simpler version of referential_integrity that returns the raw orphan count
+    instead of a ratio. Useful for absolute thresholds (e.g., fail if orphan_count > 10).
+
+    Example YAML config:
+        analysis_tasks:
+          - name: validate_orders
+            dataset: orders
+            scope: each_column
+
+            references:
+              customers: customers_source
+
+            column_metrics:
+              - cols: [customer_id]
+                metrics:
+                  - name: orphan_count
+                    parameters:
+                      column: customer_id
+                      parent: customers
+                      parent_column: id
+                    threshold:
+                      max: 0  # Fail if any orphans
+
+    Args:
+        df: The child table (as LazyFrame)
+        column: FK column name in child table
+        references: Dict of {alias: LazyFrame} injected by evaluator
+        parent: Alias of parent table (from references dict)
+        parent_column: PK column name in parent table
+        ignore_nulls: Whether to ignore null FK values
+
+    Returns:
+        MetricResult with:
+          - value: Number of orphan FK rows
+          - details: total_count, orphan_percentage, sample_orphans
+    """
+    # Validate inputs
+    schema = df.collect_schema()
+    if column not in schema.names():
+        return MetricResult(
+            value=None, error=f"FK column '{column}' not found in table"
+        )
+
+    if not references:
+        return MetricResult(
+            value=None,
+            error="No references provided. Add 'references:' block to analysis_tasks config.",
+        )
+
+    if parent not in references:
+        return MetricResult(
+            value=None,
+            error=f"Parent table '{parent}' not found in references. "
+            f"Available: {list(references.keys())}",
+        )
+
+    parent_df = references[parent]
+
+    # Validate parent column exists
+    parent_schema = parent_df.collect_schema()
+    if parent_column not in parent_schema.names():
+        return MetricResult(
+            value=None,
+            error=f"Parent column '{parent_column}' not found in parent table '{parent}'",
+        )
+
+    try:
+        # Get unique FK values
+        fk_df = df.select(column)
+        if ignore_nulls:
+            fk_df = fk_df.drop_nulls()
+
+        # Get unique parent values
+        parent_values = parent_df.select(pl.col(parent_column)).unique()
+
+        # Anti-join to find orphans
+        orphans = fk_df.join(
+            parent_values, left_on=column, right_on=parent_column, how="anti"
+        )
+
+        # Collect counts
+        orphan_count = orphans.select(pl.count()).collect().item()
+        total_count = fk_df.select(pl.count()).collect().item()
+
+        # Calculate percentage
+        orphan_pct = (orphan_count / total_count * 100) if total_count > 0 else 0.0
+
+        # Get sample orphan values
+        sample_orphans = []
+        if orphan_count > 0:
+            sample_orphans = orphans.unique().limit(10).collect().to_series().to_list()
+
+        return MetricResult(
+            value=orphan_count,
+            details={
+                "total_count": total_count,
+                "orphan_percentage": round(orphan_pct, 2),
+                "sample_orphans": sample_orphans,
+                "parent_table": parent,
+                "parent_column": parent_column,
+                "fk_column": column,
+            },
+        )
+
+    except Exception as e:
+        return MetricResult(value=None, error=f"{type(e).__name__}: {str(e)}")
+
+
 # Legacy version using parent_values list (backward compatibility)
 @register(
     description="Check referential integrity - count foreign key values that don't exist in the parent table's key column (legacy version)",
