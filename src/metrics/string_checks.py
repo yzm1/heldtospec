@@ -216,3 +216,62 @@ def encoding_check(df: pl.LazyFrame) -> MetricResult:
 
     except Exception as e:
         return MetricResult(value=None, error=str(e))
+
+@register(
+    description="Check if strings are valid phone numbers",
+    parameters={
+        "country": {
+            "type": str,
+            "required": False,
+            "default": "Generic",
+            "description": "Country code for validation (e.g., 'US', 'Generic').",
+        },
+    },
+)
+def phone_format(df: pl.LazyFrame, country: str = "Generic") -> MetricResult:
+    """Check if strings are valid phone numbers.
+
+    Args:
+        df: LazyFrame with one string column.
+        country: 'US' or 'Generic'.
+
+    Returns:
+        Percentage of valid phone numbers.
+    """
+    schema = df.collect_schema()
+    col_names = schema.names()
+    if not col_names:
+        return MetricResult(value=100.0)
+
+    col_name = col_names[0]
+    
+    # Regex patterns
+    # US: Optional +1, then 3 digits (area code), 3 digits, 4 digits. Separators allowed: - . space
+    # Simplified US regex: ^(\+1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}$
+    # Generic: E.164-ish. Optional +, then 7-15 digits.
+    
+    if country.upper() == "US":
+        pattern = r"^(\+1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}$"
+    else:
+        # Generic: Allow + at start, then digits, spaces, dashes, dots.
+        # Must have at least 7 digits.
+        # This is hard to do purely with regex without stripping.
+        # Let's use a simpler regex for Generic: ^\+?[\d\s.-]{7,20}$
+        pattern = r"^\+?[\d\s.-]{7,20}$"
+
+    try:
+        stats = df.select(
+            pl.col(col_name).is_not_null().sum().alias("total"),
+            pl.col(col_name).str.contains(pattern).sum().alias("valid_count")
+        ).collect()
+        
+        total = stats.item(0, "total")
+        valid_count = stats.item(0, "valid_count")
+        
+        if total == 0:
+            return MetricResult(value=100.0)
+            
+        return MetricResult(value=(valid_count / total) * 100.0)
+
+    except Exception as e:
+        return MetricResult(value=None, error=str(e))

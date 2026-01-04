@@ -418,3 +418,58 @@ def gap_detection(
     except Exception as e:
         logger.error(f"Error calculating gap_detection: {e}")
         return MetricResult(value=None, error=str(e))
+
+@register(
+    description="Check for data arriving after an expected cutoff timestamp",
+    parameters={
+        "cutoff_timestamp": {
+            "type": str,
+            "required": True,
+            "description": "ISO format timestamp. Rows with timestamp > cutoff are considered late.",
+        },
+    },
+)
+def late_arriving_data(df: pl.LazyFrame, cutoff_timestamp: str) -> MetricResult:
+    """Check for data arriving after an expected cutoff timestamp.
+
+    Args:
+        df: LazyFrame with one temporal column.
+        cutoff_timestamp: ISO string (e.g. '2023-01-01T00:00:00').
+
+    Returns:
+        Percentage of rows that are NOT late (i.e. timestamp <= cutoff).
+    """
+    schema = df.collect_schema()
+    col_names = schema.names()
+    if not col_names:
+        return MetricResult(value=100.0)
+
+    col_name = col_names[0]
+    
+    try:
+        # Parse cutoff
+        # We rely on Polars string-to-datetime casting or python datetime parsing
+        from datetime import datetime
+        cutoff_dt = datetime.fromisoformat(cutoff_timestamp)
+        
+        # We need to ensure the column is comparable.
+        # If it's a string, we might need to cast.
+        # But usually we expect temporal column.
+        
+        # Count late rows
+        stats = df.select(
+            pl.col(col_name).is_not_null().sum().alias("total"),
+            pl.col(col_name).filter(pl.col(col_name) > cutoff_dt).count().alias("late_count")
+        ).collect()
+        
+        total = stats.item(0, "total")
+        late_count = stats.item(0, "late_count")
+        
+        if total == 0:
+            return MetricResult(value=100.0)
+            
+        # We return % of "good" data (not late)
+        return MetricResult(value=((total - late_count) / total) * 100.0, details={"late_count": late_count})
+
+    except Exception as e:
+        return MetricResult(value=None, error=str(e))

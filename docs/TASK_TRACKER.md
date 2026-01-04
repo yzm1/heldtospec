@@ -842,7 +842,7 @@
 | 14.3.1 | Implement `gap_detection` - find missing time intervals | None | src/metrics/temporal.py | Medium | Should | completed | A2 |
 | 14.3.2 | Implement `duplicate_timestamps` - same timestamp appears twice | None | src/metrics/temporal.py | Low | Should | completed | A1 |
 | 14.3.3 | Implement `sequence_gaps` - missing sequence numbers | None | src/metrics/temporal.py | Medium | Should | completed | A1 |
-| 14.3.4 | Implement `late_arriving_data` - data after expected cutoff | None | src/metrics/temporal.py | Medium | Could | not-started | |
+| 14.3.4 | Implement `late_arriving_data` - data after expected cutoff | None | src/metrics/temporal.py | Medium | Could | completed | A1 |
 | 14.3.5 | Implement `timestamp_ordering` - logical ordering (created <= updated) | None | src/metrics/temporal.py | Low | Should | completed | A1 |
 
 ### 14.4 Statistical Metrics (Core)
@@ -860,7 +860,7 @@
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 14.5.1 | Implement `email_format` - valid email structure | None | src/metrics/string_checks.py | Low | Should | completed | A1 |
 | 14.5.2 | Implement `url_format` - valid URL structure | None | src/metrics/string_checks.py | Low | Should | completed | A1 |
-| 14.5.3 | Implement `phone_format` - valid phone number (parameterized by country) | None | src/metrics/string_checks.py | Medium | Could | not-started | |
+| 14.5.3 | Implement `phone_format` - valid phone number (parameterized by country) | None | src/metrics/string_checks.py | Medium | Could | completed | A1 |
 | 14.5.4 | Implement `uuid_format` - valid UUID v4 | None | src/metrics/string_checks.py | Low | Should | completed | A1 |
 | 14.5.5 | Implement `json_parseable` - string contains valid JSON | None | src/metrics/string_checks.py | Low | Should | completed | A1 |
 | 14.5.6 | Implement `encoding_check` - valid UTF-8 (no replacement chars) | None | src/metrics/string_checks.py | Medium | Could | completed | A1 |

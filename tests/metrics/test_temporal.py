@@ -8,8 +8,30 @@ from metrics.temporal import (
     TimestampOrdering,
     business_hours_check,
     gap_detection,
+    late_arriving_data,
     sequence_gaps,
 )
+
+
+def test_late_arriving_data():
+    cutoff = "2023-01-01T12:00:00"
+    df = pl.LazyFrame(
+        {
+            "ts": [
+                datetime(2023, 1, 1, 10, 0),  # OK
+                datetime(
+                    2023, 1, 1, 12, 0
+                ),  # OK (inclusive? logic was > cutoff, so <= is OK)
+                datetime(2023, 1, 1, 12, 0, 1),  # Late
+                datetime(2023, 1, 2, 10, 0),  # Late
+            ]
+        }
+    )
+
+    # 2 OK, 2 Late. 50%.
+    result = late_arriving_data(df, cutoff_timestamp=cutoff)
+    assert result.value == 50.0
+    assert result.details["late_count"] == 2
 
 
 def test_business_hours_check_datetime():
@@ -177,69 +199,3 @@ def test_timestamp_ordering():
     metric = TimestampOrdering()
     result = metric(df)
     assert result.value == 1  # Only the 3rd row is invalid
-
-from datetime import datetime, timedelta
-
-import polars as pl
-import pytest
-
-from metrics.temporal import gap_detection
-
-
-def test_gap_detection_no_gaps():
-    start = datetime(2023, 1, 1, 10, 0, 0)
-    # 1 hour intervals
-    dates = [start + timedelta(hours=i) for i in range(5)]
-    df = pl.LazyFrame({"ts": dates})
-
-    # Expected 1h, tolerance 0
-    result = gap_detection(df, frequency="1h")
-    assert result.value == 0
-
-
-def test_gap_detection_with_gaps():
-    start = datetime(2023, 1, 1, 10, 0, 0)
-    # 0, 1, 3, 4 (Gap between 1 and 3)
-    dates = [start + timedelta(hours=i) for i in [0, 1, 3, 4]]
-    df = pl.LazyFrame({"ts": dates})
-
-    result = gap_detection(df, frequency="1h")
-    # Diff between 1 and 3 is 2h > 1h. One gap.
-    assert result.value == 1
-
-
-def test_gap_detection_tolerance():
-    start = datetime(2023, 1, 1, 10, 0, 0)
-    # 0, 1h5m, 2h10m
-    # Diff 1h5m.
-    dates = [
-        start,
-        start + timedelta(hours=1, minutes=5),
-        start + timedelta(hours=2, minutes=10),
-    ]
-    df = pl.LazyFrame({"ts": dates})
-
-    # Freq 1h. Diff 1h5m > 1h. Gap count 2 without tolerance.
-    result_strict = gap_detection(df, frequency="1h")
-    assert result_strict.value == 2
-
-    # With tolerance 10m. 1h5m <= 1h10m. No gaps.
-    result_tol = gap_detection(df, frequency="1h", tolerance="10m")
-    assert result_tol.value == 0
-
-
-def test_gap_detection_dates():
-    start = datetime(2023, 1, 1).date()
-    # 0, 1, 3 (Gap of 2 days)
-    dates = [start + timedelta(days=i) for i in [0, 1, 3]]
-    df = pl.LazyFrame({"dt": dates})
-
-    result = gap_detection(df, frequency="1d")
-    assert result.value == 1
-
-
-def test_gap_detection_invalid_col():
-    df = pl.LazyFrame({"a": [1, 2, 3]})
-    result = gap_detection(df, frequency="1h")
-    assert result.value is None
-    assert "not a Datetime" in result.error
