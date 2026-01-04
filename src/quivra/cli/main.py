@@ -29,6 +29,7 @@ from ..log import logger, set_log_level
 from ..metric_loader import discover_and_load_all_metrics
 from ..validator import validate_config
 from ..views.strategies import get_view_strategy_instance
+from .contract import lint_contract, register_contract_commands, verify_contract
 from .errors import format_config_error, format_data_error, print_error
 from .help_text import (
     DESCRIPTION,
@@ -507,10 +508,22 @@ def main() -> None:
         default=None,
     )
     util_group.add_argument("--version", action="version", version="%(prog)s 0.1.0")
+
+    # Subcommands
+    subparsers = parser.add_subparsers(dest="command", help="Available commands")
+    register_contract_commands(subparsers)
+
     args = parser.parse_args()
 
     if args.log_level:
         set_log_level(args.log_level)
+
+    # Handle subcommands
+    if args.command == "contract":
+        if args.contract_command == "lint":
+            sys.exit(lint_contract(args.path))
+        elif args.contract_command == "verify":
+            sys.exit(verify_contract(args.contract_path, args.data_path))
 
     if args.migrate_config:
         exit_code = migrate_config(args.migrate_config, dry_run=args.validate_only)

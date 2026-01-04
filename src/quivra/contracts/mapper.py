@@ -1,0 +1,239 @@
+import re
+from pathlib import Path
+from typing import Any, Dict, List
+
+from quivra.config import (
+    AnalysisTask,
+    DataSourceDefinition,
+    FileSource,
+    RootConfig,
+    ThresholdRule,
+)
+from quivra.config.models import MetricSpec as MetricSpecV1
+from quivra.config.models import ParameterizedMetric as ParameterizedMetricV1
+from quivra.config.v2.models import (
+    CheckDefinition,
+    Condition,
+    MetricSpec,
+    ParameterizedMetric,
+)
+from quivra.contracts.models import ContractDefinition
+
+
+def parse_duration(duration: str) -> float:
+    """Parse duration string (e.g. '24h', '30m') to seconds."""
+    match = re.match(r"^(\d+)([smhd])$", duration)
+    if not match:
+        # Try parsing as pure number (seconds)
+        try:
+            return float(duration)
+        except ValueError:
+            raise ValueError(f"Invalid duration format: {duration}")
+
+    value = int(match.group(1))
+    unit = match.group(2)
+
+    if unit == "s":
+        return float(value)
+    elif unit == "m":
+        return float(value * 60)
+    elif unit == "h":
+        return float(value * 3600)
+    elif unit == "d":
+        return float(value * 86400)
+    return float(value)
+
+
+def contract_to_checks(
+    contract: ContractDefinition, dataset_name: str
+) -> list[CheckDefinition]:
+    checks = []
+
+    # 1. Schema Checks
+    for col in contract.data_schema.columns:
+        # Nullability
+        if not col.nullable:
+            # Expect 0% nulls
+            checks.append(
+                CheckDefinition(
+                    dataset=dataset_name,
+                    scope="table",
+                    metric=ParameterizedMetric(
+                        name="column_null_percentage", params={"column": col.name}
+                    ),
+                    expect=Condition(eq=0.0),
+                )
+            )
+
+        # Uniqueness
+        if col.unique:
+            # Expect 100% uniqueness
+            checks.append(
+                CheckDefinition(
+                    dataset=dataset_name,
+                    scope="table",
+                    metric=ParameterizedMetric(
+                        name="column_uniqueness_percentage", params={"column": col.name}
+                    ),
+                    expect=Condition(eq=100.0),
+                )
+            )
+
+        # Allowed Values
+        if col.allowed_values:
+            checks.append(
+                CheckDefinition(
+                    dataset=dataset_name,
+                    scope="table",
+                    metric=ParameterizedMetric(
+                        name="allowed_values",
+                        params={
+                            "column": col.name,
+                            "allowed_values": col.allowed_values,
+                        },
+                    ),
+                    expect=Condition(eq=100.0),  # allowed_values returns % valid
+                )
+            )
+
+        # Constraints
+        if col.constraints:
+            constraints = (
+                col.constraints
+                if isinstance(col.constraints, list)
+                else [col.constraints]
+            )
+            for c in constraints:
+                if c.min is not None or c.max is not None:
+                    params = {"column": col.name}
+                    if c.min is not None:
+                        params["min_val"] = c.min
+                    if c.max is not None:
+                        params["max_val"] = c.max
+
+                    checks.append(
+                        CheckDefinition(
+                            dataset=dataset_name,
+                            scope="table",
+                            metric=ParameterizedMetric(
+                                name="value_range", params=params
+                            ),
+                            expect=Condition(eq=100.0),  # value_range returns % valid
+                        )
+                    )
+
+                if c.regex:
+                    checks.append(
+                        CheckDefinition(
+                            dataset=dataset_name,
+                            scope="table",
+                            metric=ParameterizedMetric(
+                                name="regex_match",
+                                params={"column": col.name, "pattern": c.regex},
+                            ),
+                            expect=Condition(eq=100.0),
+                        )
+                    )
+
+    # 2. SLA Checks
+    if contract.sla:
+        if contract.sla.freshness:
+            max_age = parse_duration(contract.sla.freshness.max_age)
+            checks.append(
+                CheckDefinition(
+                    dataset=dataset_name,
+                    scope="table",
+                    metric=ParameterizedMetric(
+                        name="freshness_check",
+                        params={
+                            "timestamp_col": contract.sla.freshness.timestamp_column,
+                            "max_age_seconds": max_age,
+                        },
+                    ),
+                    expect=Condition(eq=100.0),  # freshness_check returns 100.0 on pass
+                )
+            )
+
+        if contract.sla.completeness:
+            if contract.sla.completeness.min_rows is not None:
+                checks.append(
+                    CheckDefinition(
+                        dataset=dataset_name,
+                        scope="table",
+                        metric="row_count",
+                        expect=Condition(min=float(contract.sla.completeness.min_rows)),
+                    )
+                )
+
+    return checks
+
+def checks_to_v1_config(checks: List[CheckDefinition], data_path: Path) -> RootConfig:
+    """
+    Convert a list of v2 CheckDefinitions to a v1 RootConfig for execution.
+    """
+    if not checks:
+        return RootConfig()
+        
+    dataset_name = checks[0].dataset
+    
+    ds = DataSourceDefinition(
+        name=dataset_name,
+        files=[FileSource(path=str(data_path))]
+    )
+    
+    tasks = []
+    for i, check in enumerate(checks):
+        # Convert metric
+        metrics_v1 = []
+        
+        def convert_metric(m: MetricSpec) -> MetricSpecV1:
+            if isinstance(m, str):
+                return m
+            return ParameterizedMetricV1(name=m.name, parameters=m.params)
+
+        if check.metric:
+            metrics_v1.append(convert_metric(check.metric))
+        if check.metrics:
+            for m in check.metrics:
+                metrics_v1.append(convert_metric(m))
+                
+        # Convert expectations to thresholds
+        thresholds = {}
+        if check.expect:
+            if isinstance(check.expect, Condition):
+                # If there is only one metric, use its name.
+                if len(metrics_v1) == 1:
+                    m_name = metrics_v1[0] if isinstance(metrics_v1[0], str) else metrics_v1[0].name
+                    thresholds[m_name] = ThresholdRule(
+                        min=check.expect.min,
+                        max=check.expect.max,
+                        eq=check.expect.eq
+                    )
+            elif isinstance(check.expect, dict):
+                for m_name, cond in check.expect.items():
+                    thresholds[m_name] = ThresholdRule(
+                        min=cond.min,
+                        max=cond.max,
+                        eq=cond.eq
+                    )
+
+        # Determine view
+        # Default to column_global which works for table-level metrics that take a column param
+        # or table-level metrics like row_count.
+        view = "column_global" 
+        if check.scope == "each_row":
+            view = "each_row"
+        
+        task = AnalysisTask(
+            name=f"contract_check_{i}",
+            dataset=check.dataset,
+            metrics=metrics_v1,
+            view=view,
+            thresholds=thresholds
+        )
+        tasks.append(task)
+        
+    return RootConfig(
+        data_sources=[ds],
+        analysis_tasks=tasks
+    )
