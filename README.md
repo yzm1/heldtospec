@@ -134,10 +134,10 @@ data_sources:
         path: "data/sales.csv"
 
 analysis_tasks:
-  - task_id: basic_checks
-    data_source: sales_data
-    data_view_strategy: column_global
-    metrics:
+  - name: basic_checks
+    dataset: sales_data
+    scope: each_column
+    checks:
       - column_null_percentage
       - column_mean
       - column_std
@@ -158,12 +158,12 @@ data_sources:
         path: "data/model_features.parquet"
 
 analysis_tasks:
-  - task_id: feature_slice_analysis
-    data_source: timeseries_features
-    data_view_strategy: slice_aggregate
+  - name: feature_slice_analysis
+    dataset: timeseries_features
+    scope: table
     strategy_options:
       column_range: "feature_1,feature_10"  # Analyze columns feature_1 through feature_10
-    metrics:
+    checks:
       - slice_mean
       - slice_std
     thresholds:
@@ -190,14 +190,15 @@ data_sources:
         path: "s3://my-company-data/logs/2024/production.parquet"
 
 analysis_tasks:
-  - task_id: log_completeness
-    data_source: production_logs
-    data_view_strategy: column_global
-    metrics:
+  - name: log_completeness
+    dataset: production_logs
+    scope: each_column
+    checks:
       - column_null_percentage
       - column_unique_count
     thresholds:
       column_null_percentage: 0.01  # Production data should be near-complete
+
 ```
 
 Run: `quivra -c example_s3.yaml --out s3_results.csv`
@@ -211,8 +212,8 @@ Run: `quivra -c example_s3.yaml --out s3_results.csv`
 |------|-----------|
 | **Data Source Definition** (`data_sources`) | A logical table defined in your YAML, built by loading and optionally joining one or more source files (CSV, JSON). |
 | **Analysis Task** (`analysis_tasks`) | A specific analysis to perform. It links a `DataSourceDefinition` with a `DataViewStrategy` and a set of metrics. |
-| **Data View Strategy** (`data_view_strategy` in an Analysis Task) | Defines *how* data from the source is sliced, grouped, or prepared before metrics are applied. Examples: `column_global`, `grouped_column_iterative`, `slice_aggregate`. |
-| **Strategy Options** (`strategy_options` in an Analysis Task) | A dictionary of parameters specific to the chosen `data_view_strategy` (e.g., `id_col` for `grouped_column_iterative`, or `column_range` for slice strategies). |
+| **Scope** (`scope` in an Analysis Task) | Defines *how* data from the source is sliced, grouped, or prepared before metrics are applied. Examples: `each_column`, `per_group`, `table`. |
+| **Strategy Options** (`strategy_options` in an Analysis Task) | A dictionary of parameters specific to the chosen `scope` (e.g., `id_col` for `per_group`, or `column_range` for slice strategies). |
 | **Metric** | A Python callable (function or class instance) that takes a Polars LazyFrame (or specific structure for some strategies) and returns a result (scalar, dict, list). Registered via `@register`. Metrics can declare `requires_capabilities` to ensure compatibility with view strategies. |
 | **Capability** (`ViewCapability`) | A feature or characteristic of the data slice that a View Strategy provides (e.g., `ITERATES_OVER_COLUMNS`, `PROVIDES_AGGREGATE_SLICE`). Metrics declare capabilities they require. |
 
@@ -241,22 +242,22 @@ data_sources:
 analysis_tasks:
   - name: convergence_analysis
     dataset: fusion_demo # Alias for data_source_name
-    view: grouped_column_iterative # Alias for data_view_strategy
+    scope: per_group
     strategy_options:
       id_col: "item"
       order_col: "iteration"
-    default_metrics: [column_null_percentage] # Applied to all columns in each group
+    checks: [column_null_percentage] # Applied to all columns in each group
     column_metrics:
       - cols: ["^score_.*$"] # Regex for score_A, score_B
         metrics: [cross_run_output_stability] # Needs grouped, ordered data
 
   - name: correlation_study
     dataset: fusion_demo
-    view: predictor_target_correlation
+    scope: correlation
     strategy_options:
       predictor_cols: [score_A, score_B] 
       target_cols: [final_metric_N2]
-    default_metrics: [pearson_r] # Assumes pearson_r metric is registered
+    checks: [pearson_r] # Assumes pearson_r metric is registered
 ```
 
 Run:
@@ -322,15 +323,15 @@ class MyCustomRowCount:
 
 ## Data View Strategies & Their Options
 
-Quivra uses different strategies to prepare data for your metrics. You specify these in an `AnalysisTask` under `data_view_strategy` (or `view`), and provide parameters under `strategy_options`.
+Quivra uses different strategies to prepare data for your metrics. You specify these in an `AnalysisTask` under `scope` (or `view`), and provide parameters under `strategy_options`.
 
-| Strategy Name (`data_view_strategy`) | Description & Key Capabilities | Required `strategy_options` |
-|--------------------------------------|--------------------------------|-----------------------------|
-| `column_global`                      | Applies metrics to each column globally across all rows. (Caps: `PROVIDES_FULL_DATASOURCE`, `ITERATES_OVER_COLUMNS`) | None |
-| `grouped_column_iterative`           | Groups data by `id_col`, orders by `order_col` within groups, then applies metrics per column. (Caps: `ACCEPTS_DATASOURCE_GROUPING`, `ACCEPTS_DATASOURCE_ORDERING`, `ITERATES_OVER_COLUMNS`) | `id_col`, `order_col` |
-| `slice_column_iterative`             | Selects a horizontal range of columns (`column_range`). Metrics are then applied *iteratively to each individual column* within that slice. (Caps: `ACCEPTS_COLUMN_RANGE_SLICING`, `ITERATES_OVER_COLUMNS`) | `column_range` (e.g., "start_col,end_col") |
-| `slice_aggregate`                    | Selects a horizontal range of columns (`column_range`). Metrics are applied *once to the entire multi-column slice*. (Caps: `ACCEPTS_COLUMN_RANGE_SLICING`, `PROVIDES_AGGREGATE_SLICE`) | `column_range` |
-| `predictor_target_correlation`       | Analyzes relationships between `predictor_cols` and `target_cols`, optionally grouped by `group_by_cols`. (Caps: `PROVIDES_PREDICTOR_TARGET_PAIR`, `ACCEPTS_DATASOURCE_GROUPING`) | `predictor_cols`, `target_cols`. Optional: `group_by_cols`. |
+| Scope (`scope`) | Description & Key Capabilities | Required `strategy_options` |
+|-----------------|--------------------------------|-----------------------------|
+| `each_column`   | Applies metrics to each column globally across all rows. (Caps: `PROVIDES_FULL_DATASOURCE`, `ITERATES_OVER_COLUMNS`) | None |
+| `per_group`     | Groups data by `id_col`, orders by `order_col` within groups, then applies metrics per column. (Caps: `ACCEPTS_DATASOURCE_GROUPING`, `ACCEPTS_DATASOURCE_ORDERING`, `ITERATES_OVER_COLUMNS`) | `id_col`, `order_col` |
+| `column_range`  | Selects a horizontal range of columns (`column_range`). Metrics are then applied *iteratively to each individual column* within that slice. (Caps: `ACCEPTS_COLUMN_RANGE_SLICING`, `ITERATES_OVER_COLUMNS`) | `column_range` (e.g., "start_col,end_col") |
+| `table`         | Selects a horizontal range of columns (`column_range`). Metrics are applied *once to the entire multi-column slice*. (Caps: `ACCEPTS_COLUMN_RANGE_SLICING`, `PROVIDES_AGGREGATE_SLICE`) | `column_range` |
+| `correlation`   | Analyzes relationships between `predictor_cols` and `target_cols`, optionally grouped by `group_by_cols`. (Caps: `PROVIDES_PREDICTOR_TARGET_PAIR`, `ACCEPTS_DATASOURCE_GROUPING`) | `predictor_cols`, `target_cols`. Optional: `group_by_cols`. |
 
 ---
 
@@ -338,10 +339,19 @@ Quivra uses different strategies to prepare data for your metrics. You specify t
 
 ### Upgrading from v0.1 to v0.2
 
-Version 0.2 introduces simplified view strategy names.
-- `slice_column_iterative` -> `columns`
-- `grouped_column_iterative` -> `grouped`
-- `slice_aggregate` -> `aggregate`
+Version 0.2 introduces simplified view strategy names (scopes) and field updates.
+
+**Field Renames:**
+- `task_id` -> `name`
+- `data_source` -> `dataset`
+- `data_view_strategy` -> `scope`
+- `metrics` -> `checks` (or `default_metrics`)
+
+**Scope Renames:**
+- `column_global` -> `each_column`
+- `grouped_column_iterative` -> `per_group`
+- `slice_column_iterative` -> `column_range`
+- `slice_aggregate` -> `table`
 
 You can automatically migrate your configuration files using the CLI:
 
