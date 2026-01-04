@@ -849,7 +849,7 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 14.4.1 | Implement `outlier_count` - IQR or z-score based | None | src/metrics/stats.py | Medium | Should | not-started | |
+| 14.4.1 | Implement `outlier_count` - IQR or z-score based | None | src/metrics/stats.py | Medium | Should | completed | A1 |
 | 14.4.2 | Implement `zero_variance_check` - column has only one value | None | src/metrics/stats.py | Low | Should | completed | A1 |
 | 14.4.3 | Implement `percentile_bounds` - P95/P99 within range | None | src/metrics/stats.py | Medium | Should | not-started | |
 | 14.4.4 | Implement `correlation_bounds` - two columns within expected correlation | None | src/metrics/stats.py | Medium | Could | not-started | |
@@ -863,7 +863,7 @@
 | 14.5.3 | Implement `phone_format` - valid phone number (parameterized by country) | None | src/metrics/string_checks.py | Medium | Could | completed | A1 |
 | 14.5.4 | Implement `uuid_format` - valid UUID v4 | None | src/metrics/string_checks.py | Low | Should | completed | A1 |
 | 14.5.5 | Implement `json_parseable` - string contains valid JSON | None | src/metrics/string_checks.py | Low | Should | completed | A1 |
-| 14.5.6 | Implement `encoding_check` - valid UTF-8 (no replacement chars) | None | src/metrics/string_checks.py | Medium | Could | not-started | |
+| 14.5.6 | Implement `encoding_check` - valid UTF-8 (no replacement chars) | None | src/metrics/string_checks.py | Medium | Could | completed | A1 |
 
 ---
 

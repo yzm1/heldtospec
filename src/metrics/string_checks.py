@@ -192,3 +192,40 @@ class PhoneFormatCheck:
         )
 
         return MetricResult(value=match_count / total_count)
+
+@register
+class EncodingCheck:
+    """Calculates the percentage of values that do NOT contain the Unicode replacement character (U+FFFD).
+    This indicates potential encoding issues during ingestion.
+    Ignores nulls.
+    """
+
+    name = "encoding_check"
+    REPLACEMENT_CHAR = "\ufffd"
+
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
+        schema = df.collect_schema()
+        col_names = schema.names()
+        if not col_names:
+            return MetricResult(value=0.0)
+        col_name = col_names[0]
+
+        total_count = df.select(pl.col(col_name).drop_nulls().count()).collect().item()
+        if total_count == 0:
+            return MetricResult(value=1.0)
+
+        # Count rows containing the replacement char
+        bad_count = (
+            df.select(
+                pl.col(col_name)
+                .drop_nulls()
+                .str.contains(self.REPLACEMENT_CHAR, literal=True)
+                .sum()
+            )
+            .collect()
+            .item()
+        )
+
+        # Score is percentage of GOOD rows
+        score = 1.0 - (bad_count / total_count)
+        return MetricResult(value=score)

@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from metrics.stats import ZeroVarianceCheck
+from metrics.stats import OutlierCount, ZeroVarianceCheck
 
 
 def test_zero_variance_check():
@@ -26,3 +26,32 @@ def test_zero_variance_check():
     # Case 5: Empty
     df5 = pl.LazyFrame({"a": []}, schema={"a": pl.Int64})
     assert metric(df5).value == 0.0
+
+def test_outlier_count_iqr():
+    metric = OutlierCount(method="iqr", threshold=1.5)
+
+    # Data: 1, 2, 3, 4, 5, 100
+    # Q1 = 2, Q3 = 5 (approx)
+    # IQR = 3
+    # Upper = 5 + 1.5*3 = 9.5
+    # 100 is outlier
+
+    df = pl.LazyFrame({"val": [1, 2, 3, 4, 5, 100]})
+    assert metric(df).value == 1
+
+    # No outliers
+    df2 = pl.LazyFrame({"val": [1, 2, 3, 4, 5]})
+    assert metric(df2).value == 0
+
+
+def test_outlier_count_zscore():
+    metric = OutlierCount(method="zscore", threshold=2.0)
+
+    # Let's use many points to stabilize mean/std
+    data = [0] * 100 + [100]
+    df = pl.LazyFrame({"val": data})
+    # Mean ~ 1
+    # Std ~ 10
+    # 100 - 1 = 99. 99 / 10 = 9.9. Outlier!
+
+    assert metric(df).value == 1

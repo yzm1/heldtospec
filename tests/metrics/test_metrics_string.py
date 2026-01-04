@@ -3,6 +3,7 @@ import pytest
 
 from metrics.string_checks import (
     EmailFormatCheck,
+    EncodingCheck,
     JsonParseableCheck,
     PhoneFormatCheck,
     UrlFormatCheck,
@@ -88,3 +89,19 @@ def test_phone_format_check():
 
     df3 = pl.LazyFrame({"phone": ["123", "invalid"]})
     assert metric_us(df3).value == 0.0
+
+def test_encoding_check():
+    metric = EncodingCheck()
+
+    # Case 1: Valid UTF-8
+    df1 = pl.LazyFrame({"text": ["hello", "world", "café"]})
+    assert metric(df1).value == 1.0
+
+    # Case 2: With replacement char
+    # \ufffd is the replacement char
+    df2 = pl.LazyFrame({"text": ["hello", "bad\ufffdencoding"]})
+    assert metric(df2).value == 0.5
+
+    # Case 3: All bad
+    df3 = pl.LazyFrame({"text": ["\ufffd", "\ufffd\ufffd"]})
+    assert metric(df3).value == 0.0
