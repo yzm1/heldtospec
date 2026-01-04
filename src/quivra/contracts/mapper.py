@@ -46,7 +46,7 @@ def parse_duration(duration: str) -> float:
 
 def contract_to_checks(
     contract: ContractDefinition, dataset_name: str
-) -> list[CheckDefinition]:
+) -> List[CheckDefinition]:
     checks = []
 
     # 1. Schema Checks
@@ -150,7 +150,9 @@ def contract_to_checks(
                             "max_age_seconds": max_age,
                         },
                     ),
-                    expect=Condition(eq=100.0),  # freshness_check returns 100.0 on pass
+                    expect=Condition(
+                        eq=100.0
+                    ),  # freshness_check returns 100.0 on pass
                 )
             )
 
@@ -167,25 +169,26 @@ def contract_to_checks(
 
     return checks
 
+
 def checks_to_v1_config(checks: List[CheckDefinition], data_path: Path) -> RootConfig:
     """
     Convert a list of v2 CheckDefinitions to a v1 RootConfig for execution.
     """
     if not checks:
         return RootConfig()
-        
+
     dataset_name = checks[0].dataset
-    
+
     ds = DataSourceDefinition(
         name=dataset_name,
-        files=[FileSource(path=str(data_path))]
+        files=[FileSource(path=str(data_path), alias=dataset_name)]
     )
-    
+
     tasks = []
     for i, check in enumerate(checks):
         # Convert metric
         metrics_v1 = []
-        
+
         def convert_metric(m: MetricSpec) -> MetricSpecV1:
             if isinstance(m, str):
                 return m
@@ -196,44 +199,41 @@ def checks_to_v1_config(checks: List[CheckDefinition], data_path: Path) -> RootC
         if check.metrics:
             for m in check.metrics:
                 metrics_v1.append(convert_metric(m))
-                
+
         # Convert expectations to thresholds
         thresholds = {}
         if check.expect:
             if isinstance(check.expect, Condition):
                 # If there is only one metric, use its name.
                 if len(metrics_v1) == 1:
-                    m_name = metrics_v1[0] if isinstance(metrics_v1[0], str) else metrics_v1[0].name
+                    m_name = (
+                        metrics_v1[0]
+                        if isinstance(metrics_v1[0], str)
+                        else metrics_v1[0].name
+                    )
                     thresholds[m_name] = ThresholdRule(
-                        min=check.expect.min,
-                        max=check.expect.max,
-                        eq=check.expect.eq
+                        min=check.expect.min, max=check.expect.max, eq=check.expect.eq
                     )
             elif isinstance(check.expect, dict):
                 for m_name, cond in check.expect.items():
                     thresholds[m_name] = ThresholdRule(
-                        min=cond.min,
-                        max=cond.max,
-                        eq=cond.eq
+                        min=cond.min, max=cond.max, eq=cond.eq
                     )
 
         # Determine view
         # Default to column_global which works for table-level metrics that take a column param
         # or table-level metrics like row_count.
-        view = "column_global" 
+        view = "column_global"
         if check.scope == "each_row":
             view = "each_row"
-        
+
         task = AnalysisTask(
             name=f"contract_check_{i}",
             dataset=check.dataset,
             metrics=metrics_v1,
             view=view,
-            thresholds=thresholds
+            thresholds=thresholds,
         )
         tasks.append(task)
-        
-    return RootConfig(
-        data_sources=[ds],
-        analysis_tasks=tasks
-    )
+
+    return RootConfig(data_sources=[ds], analysis_tasks=tasks)
