@@ -44,6 +44,7 @@ from .help_text import (
 )
 from .migrate import migrate_config
 from .output import OutputFormat, output_results, stream_results_to_parquet
+from .watch import learn_baselines, register_watch_commands, run_detection, show_status
 
 # Builder is implemented and enabled (Phase 5).
 BUILDER_AVAILABLE = True
@@ -512,6 +513,7 @@ def main() -> None:
     # Subcommands
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
     register_contract_commands(subparsers)
+    register_watch_commands(subparsers)
 
     args = parser.parse_args()
 
@@ -524,6 +526,17 @@ def main() -> None:
             sys.exit(lint_contract(args.path))
         elif args.contract_command == "verify":
             sys.exit(verify_contract(args.contract_path, args.data_path))
+
+    if args.command == "watch":
+        if args.watch_command == "learn":
+            learn_baselines(args)
+            sys.exit(0)
+        elif args.watch_command == "status":
+            show_status(args)
+            sys.exit(0)
+        elif args.watch_command == "run":
+            run_detection(args)
+            # run_detection exits internally
 
     if args.migrate_config:
         exit_code = migrate_config(args.migrate_config, dry_run=args.validate_only)
