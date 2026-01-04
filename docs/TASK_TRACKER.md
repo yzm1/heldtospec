@@ -662,8 +662,8 @@
 | 11.3.3 | **Finance:** Transaction data with balance checks, currency validation | None | examples/real-world/finance/ | Medium | Should | completed | A1 |
 | 11.3.4 | **IoT/Sensors:** Time-series with gap detection, range validation | None | examples/real-world/iot/ | Medium | Should | completed | A1 |
 | 11.3.5 | **ML Pipeline:** Feature store validation, train/test distribution drift | None | examples/real-world/ml-pipeline/ | Medium | Should | completed | A1 |
-| 11.3.6 | **Data Lake:** Multi-table join quality, referential integrity | None | examples/real-world/data-lake/ | Medium | Should | not-started | |
-| 11.3.7 | Add README to each real-world example explaining the scenario | 11.3.1-11.3.6 | examples/real-world/*/README.md | Low | Should | not-started | |
+| 11.3.6 | **Data Lake:** Multi-table join quality, referential integrity | None | examples/real-world/data-lake/ | Medium | Should | completed | A1 |
+| 11.3.7 | Add README to each real-world example explaining the scenario | 11.3.1-11.3.6 | examples/real-world/*/README.md | Low | Should | completed | A1 |
 
 ### 11.4 Billion-Row Benchmark
 

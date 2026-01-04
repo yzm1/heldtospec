@@ -1,0 +1,4 @@
+warehouse_id,warehouse_name,location,region,capacity,current_occupancy,is_active
+WH001,Main Distribution Center,New York,NORTH,10000,7500,1
+WH002,Southern Hub,Atlanta,SOUTH,8000,5200,1
+WH003,West Coast Warehouse,Los Angeles,WEST,12000,9800,1

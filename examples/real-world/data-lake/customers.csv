@@ -1,0 +1,14 @@
+customer_id,first_name,last_name,email,phone,created_date,segment,region,is_active
+CUST001,Alice,Johnson,alice.j@email.com,555-123-4567,2022-03-15,GOLD,NORTH,1
+CUST002,Bob,Smith,bob.smith@email.com,555-234-5678,2021-08-20,SILVER,SOUTH,1
+CUST003,Carol,Williams,carol.w@email.com,555-345-6789,2023-01-10,BRONZE,EAST,1
+CUST004,David,Brown,david.b@email.com,555-456-7890,2022-06-25,SILVER,WEST,1
+CUST005,Eve,Davis,eve.davis@email.com,555-567-8901,2020-11-05,GOLD,NORTH,1
+CUST006,Frank,Miller,frank.m@email.com,555-678-9012,2023-05-18,BRONZE,SOUTH,1
+CUST007,Grace,Wilson,grace.w@email.com,555-789-0123,2022-09-30,SILVER,EAST,1
+CUST008,Henry,Moore,henry.m@email.com,555-890-1234,2021-04-12,GOLD,WEST,1
+CUST009,Ivy,Taylor,ivy.t@email.com,555-901-2345,2023-02-28,SILVER,NORTH,1
+CUST010,Jack,Anderson,jack.a@email.com,555-012-3456,2020-07-19,PLATINUM,SOUTH,1
+CUST011,Kate,Thomas,kate.t@email.com,555-123-4568,2022-12-01,BRONZE,EAST,1
+CUST012,Leo,Jackson,leo.j@email.com,555-234-5679,2021-10-15,GOLD,WEST,1
+CUST013,Mia,White,mia.w@email.com,555-345-6790,2023-04-08,SILVER,NORTH,0

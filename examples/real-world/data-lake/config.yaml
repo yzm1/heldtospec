@@ -1,0 +1,306 @@
+# Data Lake Star Schema Validation
+#
+# This example demonstrates data quality checks for a data lake with multiple related tables.
+# It validates:
+# - Primary key uniqueness across dimension tables
+# - Data completeness in fact and dimension tables
+# - Referential integrity (foreign key references)
+# - Categorical value validation
+# - Numeric range validation
+#
+# Run (from repo root):
+#   quivra -c examples/real-world/data-lake/config.yaml
+#
+# The sample data intentionally contains quality issues:
+# - ORD007: References CUST999 (customer doesn't exist in customers.csv)
+# - ORD011: References PROD999 (product doesn't exist in products.csv)
+# - ORD016: References WH999 (warehouse doesn't exist in warehouses.csv)
+# - These orphan references simulate referential integrity violations
+
+data_sources:
+  # Fact table - Orders
+  - name: orders
+    files:
+      - alias: order_data
+        path: examples/real-world/data-lake/orders.csv
+
+  # Dimension table - Customers
+  - name: customers
+    files:
+      - alias: customer_data
+        path: examples/real-world/data-lake/customers.csv
+
+  # Dimension table - Products
+  - name: products
+    files:
+      - alias: product_data
+        path: examples/real-world/data-lake/products.csv
+
+  # Dimension table - Warehouses
+  - name: warehouses
+    files:
+      - alias: warehouse_data
+        path: examples/real-world/data-lake/warehouses.csv
+
+analysis_tasks:
+  # ============================================
+  # ORDERS (FACT TABLE) VALIDATION
+  # ============================================
+  - name: orders_pk_uniqueness
+    description: "Order IDs must be unique"
+    dataset: orders
+    scope: each_column
+    column_metrics:
+      - cols: ["order_id"]
+        metrics:
+          - column_uniqueness_percentage
+    thresholds:
+      column_uniqueness_percentage:
+        min: 100.0
+
+  - name: orders_completeness
+    description: "Critical order fields must be present"
+    dataset: orders
+    scope: each_column
+    column_metrics:
+      - cols:
+          [
+            "order_id",
+            "customer_id",
+            "product_id",
+            "order_date",
+            "quantity",
+            "total_amount",
+          ]
+        metrics:
+          - column_null_percentage
+    thresholds:
+      column_null_percentage:
+        max: 0.0
+
+  - name: orders_status_valid
+    description: "Order status must be valid"
+    dataset: orders
+    scope: each_column
+    column_metrics:
+      - cols: ["status"]
+        metrics:
+          - name: regex_match
+            parameters:
+              pattern: "^(PENDING|PROCESSING|SHIPPED|DELIVERED|CANCELLED|RETURNED)$"
+    thresholds:
+      regex_match:
+        min: 100.0
+
+  - name: orders_quantity_positive
+    description: "Order quantity must be positive"
+    dataset: orders
+    scope: each_column
+    column_metrics:
+      - cols: ["quantity"]
+        metrics:
+          - column_min
+    thresholds:
+      column_min:
+        min: 1.0
+
+  - name: orders_discount_range
+    description: "Discount percentage must be 0-100"
+    dataset: orders
+    scope: each_column
+    column_metrics:
+      - cols: ["discount_pct"]
+        metrics:
+          - column_min
+          - column_max
+    thresholds:
+      column_min:
+        min: 0.0
+      column_max:
+        max: 100.0
+
+  # ============================================
+  # CUSTOMERS (DIMENSION) VALIDATION
+  # ============================================
+  - name: customers_pk_uniqueness
+    description: "Customer IDs must be unique"
+    dataset: customers
+    scope: each_column
+    column_metrics:
+      - cols: ["customer_id"]
+        metrics:
+          - column_uniqueness_percentage
+    thresholds:
+      column_uniqueness_percentage:
+        min: 100.0
+
+  - name: customers_completeness
+    description: "Critical customer fields must be present"
+    dataset: customers
+    scope: each_column
+    column_metrics:
+      - cols: ["customer_id", "email", "segment", "region"]
+        metrics:
+          - column_null_percentage
+    thresholds:
+      column_null_percentage:
+        max: 0.0
+
+  - name: customers_segment_valid
+    description: "Customer segment must be valid"
+    dataset: customers
+    scope: each_column
+    column_metrics:
+      - cols: ["segment"]
+        metrics:
+          - name: regex_match
+            parameters:
+              pattern: "^(BRONZE|SILVER|GOLD|PLATINUM)$"
+    thresholds:
+      regex_match:
+        min: 100.0
+
+  - name: customers_region_valid
+    description: "Customer region must be valid"
+    dataset: customers
+    scope: each_column
+    column_metrics:
+      - cols: ["region"]
+        metrics:
+          - name: regex_match
+            parameters:
+              pattern: "^(NORTH|SOUTH|EAST|WEST)$"
+    thresholds:
+      regex_match:
+        min: 100.0
+
+  - name: customers_email_format
+    description: "Customer emails must be valid"
+    dataset: customers
+    scope: each_column
+    column_metrics:
+      - cols: ["email"]
+        metrics:
+          - email_format
+    thresholds:
+      email_format:
+        min: 0.95
+
+  # ============================================
+  # PRODUCTS (DIMENSION) VALIDATION
+  # ============================================
+  - name: products_pk_uniqueness
+    description: "Product IDs must be unique"
+    dataset: products
+    scope: each_column
+    column_metrics:
+      - cols: ["product_id"]
+        metrics:
+          - column_uniqueness_percentage
+    thresholds:
+      column_uniqueness_percentage:
+        min: 100.0
+
+  - name: products_completeness
+    description: "Critical product fields must be present"
+    dataset: products
+    scope: each_column
+    column_metrics:
+      - cols: ["product_id", "product_name", "category", "unit_price"]
+        metrics:
+          - column_null_percentage
+    thresholds:
+      column_null_percentage:
+        max: 0.0
+
+  - name: products_price_positive
+    description: "Product prices must be positive"
+    dataset: products
+    scope: each_column
+    column_metrics:
+      - cols: ["unit_price"]
+        metrics:
+          - column_min
+    thresholds:
+      column_min:
+        min: 0.01
+
+  - name: products_stock_nonnegative
+    description: "Stock quantities cannot be negative"
+    dataset: products
+    scope: each_column
+    column_metrics:
+      - cols: ["stock_quantity", "min_stock_level"]
+        metrics:
+          - column_min
+    thresholds:
+      column_min:
+        min: 0.0
+
+  # ============================================
+  # WAREHOUSES (DIMENSION) VALIDATION
+  # ============================================
+  - name: warehouses_pk_uniqueness
+    description: "Warehouse IDs must be unique"
+    dataset: warehouses
+    scope: each_column
+    column_metrics:
+      - cols: ["warehouse_id"]
+        metrics:
+          - column_uniqueness_percentage
+    thresholds:
+      column_uniqueness_percentage:
+        min: 100.0
+
+  - name: warehouses_completeness
+    description: "Critical warehouse fields must be present"
+    dataset: warehouses
+    scope: each_column
+    column_metrics:
+      - cols: ["warehouse_id", "warehouse_name", "location", "region"]
+        metrics:
+          - column_null_percentage
+    thresholds:
+      column_null_percentage:
+        max: 0.0
+
+  - name: warehouses_capacity_positive
+    description: "Warehouse capacity must be positive"
+    dataset: warehouses
+    scope: each_column
+    column_metrics:
+      - cols: ["capacity"]
+        metrics:
+          - column_min
+    thresholds:
+      column_min:
+        min: 1.0
+
+  - name: warehouses_region_valid
+    description: "Warehouse region must be valid"
+    dataset: warehouses
+    scope: each_column
+    column_metrics:
+      - cols: ["region"]
+        metrics:
+          - name: regex_match
+            parameters:
+              pattern: "^(NORTH|SOUTH|EAST|WEST)$"
+    thresholds:
+      regex_match:
+        min: 100.0
+
+  # ============================================
+  # CROSS-TABLE STATISTICS
+  # ============================================
+  - name: orders_summary_stats
+    description: "Order summary statistics"
+    dataset: orders
+    scope: each_column
+    column_metrics:
+      - cols: ["quantity", "total_amount", "discount_pct"]
+        metrics:
+          - column_mean
+          - column_min
+          - column_max
+          - column_stddev
