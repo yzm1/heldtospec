@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 import polars as pl
 
 from quivra.log import logger
@@ -136,70 +138,81 @@ class PrimaryKeyValid:
             logger.error(f"Error calculating {self.name}: {e}")
             return MetricResult(value=None, error=str(e))
 
+
 @register(
-    description="Check if the latest timestamp in a column is within a specified window",
+    description="Check if the data is fresh (most recent timestamp is within max_age_seconds)",
     parameters={
         "timestamp_col": {
             "type": str,
             "required": True,
-            "description": "Name of the timestamp column",
+            "description": "Column containing timestamps",
         },
         "max_age_seconds": {
-            "type": int,
+            "type": float,
             "required": True,
             "description": "Maximum allowed age in seconds",
         },
     },
 )
 def freshness_check(
-    df: pl.LazyFrame, timestamp_col: str, max_age_seconds: int
+    df: pl.LazyFrame, timestamp_col: str, max_age_seconds: float
 ) -> MetricResult:
-    """Check if data is fresh enough.
+    """Check if the data is fresh.
+
+    Calculates the age of the most recent timestamp in the column.
+    If age <= max_age_seconds, returns 100.0 (Pass).
+    Otherwise returns 0.0 (Fail).
 
     Args:
         df: LazyFrame to check.
         timestamp_col: Name of the timestamp column.
-        max_age_seconds: Maximum allowed age in seconds (relative to now).
+        max_age_seconds: Threshold in seconds.
 
     Returns:
-        100.0 if fresh, 0.0 if stale.
-        Details include 'age_seconds'.
+        MetricResult with value 100.0 or 0.0.
     """
-    from datetime import datetime, timezone
-
     schema = df.collect_schema()
-    if timestamp_col not in schema:
-        return MetricResult(
-            value=None, error=f"Column '{timestamp_col}' not found in DataFrame"
-        )
+    if timestamp_col not in schema.names():
+        return MetricResult(value=None, error=f"Column {timestamp_col} not found")
 
     try:
-        # Get max timestamp
-        max_ts = df.select(pl.col(timestamp_col).max()).collect().item(0, 0)
+        max_ts = df.select(pl.col(timestamp_col).max()).collect().item()
 
         if max_ts is None:
-            return MetricResult(value=None, error="Timestamp column is empty or all null")
+            return MetricResult(
+                value=None, error=f"Column {timestamp_col} is empty or all null"
+            )
 
-        # Ensure max_ts is timezone-aware or naive consistent with now()
-        # Polars datetimes are usually naive or UTC.
-        # Let's assume UTC if naive, or compare with UTC now.
-        
         now = datetime.now(timezone.utc)
-        
-        # If max_ts is naive, assume it's UTC? Or local?
-        # Polars often returns python datetime objects.
-        if max_ts.tzinfo is None:
-             # Assume UTC for comparison if naive
-             max_ts = max_ts.replace(tzinfo=timezone.utc)
-        
-        age = (now - max_ts).total_seconds()
-        
-        is_fresh = age <= max_age_seconds
-        
-        return MetricResult(
-            value=100.0 if is_fresh else 0.0,
-            details={"age_seconds": age, "max_timestamp": str(max_ts)}
-        )
+
+        if isinstance(max_ts, datetime):
+            if max_ts.tzinfo is None:
+                # Assume UTC if naive
+                max_ts = max_ts.replace(tzinfo=timezone.utc)
+
+            age = (now - max_ts).total_seconds()
+        elif hasattr(max_ts, "isoformat"):  # date
+            # Convert to datetime at midnight UTC?
+            # Or just skip?
+            return MetricResult(
+                value=None,
+                error=f"Column {timestamp_col} is a date, not a datetime. Use a different check or cast it.",
+            )
+        else:
+            return MetricResult(
+                value=None, error=f"Column {timestamp_col} is not a datetime"
+            )
+
+        if age <= max_age_seconds:
+            return MetricResult(
+                value=100.0, details={"age_seconds": age, "max_ts": max_ts}
+            )
+        else:
+            return MetricResult(
+                value=0.0,
+                details={"age_seconds": age, "max_ts": max_ts},
+                error=f"Data is stale. Age: {age}s > {max_age_seconds}s",
+            )
 
     except Exception as e:
         logger.error(f"Error calculating freshness_check: {e}")

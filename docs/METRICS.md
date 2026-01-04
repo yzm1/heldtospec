@@ -815,6 +815,54 @@ tasks:
           strict: true
 ```
 
+### `primary_key_valid` ⚙️
+
+Validates that a set of columns forms a valid primary key (unique and non-null).
+
+- **Returns:** `int` (number of invalid rows: duplicates + nulls)
+- **Applies to:** Table scope
+- **Parameterized:** Yes
+
+**Parameters:**
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `key_columns` | list | Yes | - | List of columns forming the primary key |
+
+**Example:**
+```yaml
+tasks:
+  - name: validate_pk
+    scope: table
+    metrics:
+      - primary_key_valid:
+          key_columns: [order_id, line_item_id]
+```
+
+### `freshness_check` ⚙️
+
+Checks if the most recent timestamp in a column is within a specified age.
+
+- **Returns:** `100.0` if fresh, `0.0` if stale
+- **Applies to:** Table scope
+- **Parameterized:** Yes
+
+**Parameters:**
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `timestamp_col` | str | Yes | - | Name of the timestamp column to check |
+| `max_age_seconds` | int | Yes | - | Maximum allowed age in seconds |
+
+**Example:**
+```yaml
+tasks:
+  - name: check_freshness
+    scope: table
+    metrics:
+      - freshness_check:
+          timestamp_col: updated_at
+          max_age_seconds: 3600  # 1 hour
+```
+
 ---
 
 ## Temporal Metrics

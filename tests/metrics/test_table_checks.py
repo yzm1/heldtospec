@@ -105,3 +105,64 @@ def test_primary_key_valid_both():
     assert result.value == 2
     assert result.details["null_count"] == 1
     assert result.details["duplicate_count"] == 1
+
+from metrics.table_checks import PrimaryKeyValid, freshness_check
+from datetime import datetime, timedelta, timezone
+
+def test_primary_key_valid_success():
+    df = pl.LazyFrame({"id": [1, 2, 3], "val": ["a", "b", "c"]})
+    check = PrimaryKeyValid()
+    result = check(df, key_columns=["id"])
+    assert result.value == 0  # 0 invalid rows
+
+def test_primary_key_valid_duplicates():
+    df = pl.LazyFrame({"id": [1, 1, 2], "val": ["a", "b", "c"]})
+    check = PrimaryKeyValid()
+    result = check(df, key_columns=["id"])
+    # 3 total rows, 2 unique rows (1, 2). 3-2 = 1 duplicate.
+    assert result.value == 1
+    assert result.details["duplicate_count"] == 1
+
+def test_primary_key_valid_nulls():
+    df = pl.LazyFrame({"id": [1, None, 2], "val": ["a", "b", "c"]})
+    check = PrimaryKeyValid()
+    result = check(df, key_columns=["id"])
+    # 1 null row.
+    assert result.value == 1
+    assert result.details["null_count"] == 1
+
+def test_primary_key_valid_composite():
+    df = pl.LazyFrame({
+        "id1": [1, 1, 2, 2],
+        "id2": [1, 2, 1, 1] # (1,1), (1,2), (2,1), (2,1) -> Duplicate (2,1)
+    })
+    check = PrimaryKeyValid()
+    result = check(df, key_columns=["id1", "id2"])
+    # 4 total, 3 unique. 1 duplicate.
+    assert result.value == 1
+
+def test_freshness_check_fresh():
+    now = datetime.now(timezone.utc)
+    df = pl.LazyFrame({
+        "ts": [now - timedelta(minutes=10), now - timedelta(minutes=5)]
+    })
+    # Max age 1 hour (3600s). 5 mins is fresh.
+    result = freshness_check(df, timestamp_col="ts", max_age_seconds=3600)
+    assert result.value == 100.0
+    assert result.details["age_seconds"] < 3600
+
+def test_freshness_check_stale():
+    now = datetime.now(timezone.utc)
+    df = pl.LazyFrame({
+        "ts": [now - timedelta(hours=2)]
+    })
+    # Max age 1 hour. 2 hours is stale.
+    result = freshness_check(df, timestamp_col="ts", max_age_seconds=3600)
+    assert result.value == 0.0
+    assert result.details["age_seconds"] > 3600
+
+def test_freshness_check_missing_col():
+    df = pl.LazyFrame({"a": [1]})
+    result = freshness_check(df, timestamp_col="ts", max_age_seconds=3600)
+    assert result.value is None
+    assert "not found" in result.error
