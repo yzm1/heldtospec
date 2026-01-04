@@ -906,33 +906,33 @@
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 16.2.1 | ✅ **Create PLAN_data_contracts.md** | None | docs/plans/PLAN_data_contracts.md | Medium | Should | done | |
-| 16.2.2 | Define Contract Pydantic models (schema, SLAs, ownership) | 16.2.1 | src/quivra/contracts/models.py | Medium | Should | not-started | |
-| 16.2.3 | Implement contract YAML parser | 16.2.2 | src/quivra/contracts/parser.py | Medium | Should | not-started | |
-| 16.2.4 | Implement `quivra contract lint` - validate contract syntax | 16.2.3 | CLI | Low | Should | not-started | |
-| 16.2.5 | Map contract constraints to Quivra metrics | 16.2.2 | src/quivra/contracts/mapper.py | Medium | Should | not-started | |
-| 16.2.6 | Implement `quivra contract verify` - validate data against contract | 16.2.5 | CLI | Medium | Should | not-started | |
+| 16.2.2 | Define Contract Pydantic models (schema, SLAs, ownership) | 16.2.1 | src/quivra/contracts/models.py | Medium | Should | completed | A1 |
+| 16.2.3 | Implement contract YAML parser | 16.2.2 | src/quivra/contracts/parser.py | Medium | Should | completed | A1 |
+| 16.2.4 | Implement `quivra contract lint` - validate contract syntax | 16.2.3 | CLI | Low | Should | completed | A1 |
+| 16.2.5 | Map contract constraints to Quivra metrics | 16.2.2 | src/quivra/contracts/mapper.py | Medium | Should | completed | A1 |
+| 16.2.6 | Implement `quivra contract verify` - validate data against contract | 16.2.5 | CLI | Medium | Should | completed | A1 |
 | 16.2.7 | Implement `quivra contract init` - generate contract from data | 16.2.2, 12.4 | Uses inference | Medium | Should | not-started | |
 | 16.2.8 | Implement contract version diffing - detect breaking changes | 16.2.2 | src/quivra/contracts/differ.py | High | Could | not-started | |
 | 16.2.9 | Implement `quivra contract diff` CLI command | 16.2.8 | CLI | Low | Could | not-started | |
 | 16.2.10 | Implement `quivra contract docs` - generate markdown from contract | 16.2.2 | Documentation | Low | Could | not-started | |
 | 16.2.11 | Add `contract:` reference in dataset config | 16.2.3, 16.1.3 | Link datasets to contracts | Low | Should | not-started | |
-| 16.2.12 | Document contract workflow with examples | 16.2.6, 16.2.7 | docs/CONTRACTS.md | Low | Should | not-started | |
+| 16.2.12 | Document contract workflow with examples | 16.2.6, 16.2.7 | docs/CONTRACTS.md | Low | Should | completed | A1 |
 
 ### 16.3 Anomaly Detection
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 16.3.1 | ✅ **Create PLAN_anomaly_detection.md** | None | docs/plans/PLAN_anomaly_detection.md | High | Should | done | |
-| 16.3.2 | Define Baseline and AnomalyResult models | 16.3.1 | src/quivra/anomaly/models.py | Medium | Should | not-started | |
-| 16.3.3 | Implement BaselineStore - persist/load baselines | 16.3.2 | src/quivra/anomaly/baseline.py | Medium | Should | not-started | |
-| 16.3.4 | Implement ZScoreDetector | 16.3.2 | src/quivra/anomaly/detectors.py | Medium | Should | not-started | |
-| 16.3.5 | Implement IQRDetector | 16.3.4 | src/quivra/anomaly/detectors.py | Low | Should | not-started | |
-| 16.3.6 | Implement MADDetector | 16.3.4 | src/quivra/anomaly/detectors.py | Low | Could | not-started | |
-| 16.3.7 | Implement `quivra watch learn` - build baseline from runs | 16.3.3, 16.3.4 | CLI | Medium | Should | not-started | |
-| 16.3.8 | Implement `quivra watch run` - detect anomalies | 16.3.7 | CLI | Medium | Should | not-started | |
-| 16.3.9 | Implement `quivra watch status` - show baseline stats | 16.3.3 | CLI | Low | Should | not-started | |
+| 16.3.2 | Define Baseline and AnomalyResult models | 16.3.1 | src/quivra/anomaly/models.py | Medium | Should | completed | A1 |
+| 16.3.3 | Implement BaselineStore - persist/load baselines | 16.3.2 | src/quivra/anomaly/baseline.py | Medium | Should | completed | A1 |
+| 16.3.4 | Implement ZScoreDetector | 16.3.2 | src/quivra/anomaly/detectors.py | Medium | Should | completed | A1 |
+| 16.3.5 | Implement IQRDetector | 16.3.4 | src/quivra/anomaly/detectors.py | Low | Should | completed | A1 |
+| 16.3.6 | Implement MADDetector | 16.3.4 | src/quivra/anomaly/detectors.py | Low | Could | completed | A1 |
+| 16.3.7 | Implement `quivra watch learn` - build baseline from runs | 16.3.3, 16.3.4 | CLI | Medium | Should | completed | A1 |
+| 16.3.8 | Implement `quivra watch run` - detect anomalies | 16.3.7 | CLI | Medium | Should | completed | A1 |
+| 16.3.9 | Implement `quivra watch status` - show baseline stats | 16.3.3 | CLI | Low | Should | completed | A1 |
 | 16.3.10 | Add `anomaly:` block to check config | 16.3.4, 16.1.4 | Config integration | Medium | Should | not-started | |
-| 16.3.11 | Implement sensitivity levels (low/medium/high) | 16.3.4 | Configurable thresholds | Low | Should | not-started | |
+| 16.3.11 | Implement sensitivity levels (low/medium/high) | 16.3.4 | Configurable thresholds | Low | Should | completed | A1 |
 | 16.3.12 | Implement trend detection (gradual drift) | 16.3.3 | Linear regression | High | Could | not-started | |
 | 16.3.13 | Implement baseline expiry and rolling windows | 16.3.3 | Recency weighting | Medium | Could | not-started | |
 | 16.3.14 | Document anomaly detection workflow | 16.3.7, 16.3.8 | docs/ANOMALY_DETECTION.md | Low | Should | not-started | |
