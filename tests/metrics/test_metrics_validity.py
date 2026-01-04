@@ -10,6 +10,7 @@ from metrics.validity_checks import (
     LeadingTrailingWhitespace,
     StringLengthRange,
     ValueRange,
+    monotonic_check,
 )
 from quivra.metric_result import MetricResult
 
@@ -101,3 +102,33 @@ def test_future_date_check():
     # Set ref to past
     result = metric(df, reference_date=past)
     assert result.value == 2  # now and future are > past
+
+
+def test_monotonic_check_increasing():
+    df = pl.LazyFrame({"a": [1, 2, 3, 4, 5]})
+    result = monotonic_check(df, direction="increasing", strict=True)
+    assert result.value == 0
+
+    df = pl.LazyFrame({"a": [1, 2, 2, 3]})
+    result = monotonic_check(df, direction="increasing", strict=True)
+    assert result.value == 1  # 2->2 is not strictly increasing
+
+    result = monotonic_check(df, direction="increasing", strict=False)
+    assert result.value == 0  # 2->2 is non-decreasing
+
+    df = pl.LazyFrame({"a": [1, 3, 2, 4]})
+    result = monotonic_check(df, direction="increasing", strict=True)
+    assert result.value == 1  # 3->2 is decreasing
+
+
+def test_monotonic_check_decreasing():
+    df = pl.LazyFrame({"a": [5, 4, 3, 2, 1]})
+    result = monotonic_check(df, direction="decreasing", strict=True)
+    assert result.value == 0
+
+    df = pl.LazyFrame({"a": [5, 4, 4, 3]})
+    result = monotonic_check(df, direction="decreasing", strict=True)
+    assert result.value == 1  # 4->4 is not strictly decreasing
+
+    result = monotonic_check(df, direction="decreasing", strict=False)
+    assert result.value == 0  # 4->4 is non-increasing

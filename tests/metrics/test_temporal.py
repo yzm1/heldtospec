@@ -7,6 +7,8 @@ from metrics.temporal import (
     DuplicateTimestamps,
     TimestampOrdering,
     business_hours_check,
+    gap_detection,
+    sequence_gaps,
 )
 
 
@@ -98,10 +100,60 @@ def test_duplicate_timestamps():
     )
     # Total 6 rows. Unique values: 10:00, 11:00, 12:00 (3 unique).
     # Duplicates = 6 - 3 = 3.
-
     metric = DuplicateTimestamps()
     result = metric(df)
     assert result.value == 3
+
+
+def test_gap_detection():
+    df = pl.LazyFrame(
+        {
+            "ts": [
+                datetime(2023, 1, 1, 10, 0),
+                datetime(2023, 1, 1, 11, 0),  # 1h gap (OK if freq=1h, diff is 1h, not > 1h)
+                datetime(2023, 1, 1, 13, 0),  # 2h gap (Gap > 1h)
+                datetime(2023, 1, 1, 14, 0),  # 1h gap
+            ]
+        }
+    )
+
+    # Freq 1h. Gaps > 1h.
+    # 10->11: 1h (Not > 1h)
+    # 11->13: 2h (Gap)
+    # 13->14: 1h (Not > 1h)
+    # Total 1 gap.
+
+    result = gap_detection(df, frequency="1h")
+    assert result.value == 1
+
+    # Freq 30m.
+    # 10->11: 1h (> 30m) -> Gap
+    # 11->13: 2h (> 30m) -> Gap
+    # 13->14: 1h (> 30m) -> Gap
+    # Total 3 gaps.
+    result = gap_detection(df, frequency="30m")
+    assert result.value == 3
+
+
+def test_sequence_gaps():
+    df = pl.LazyFrame({"id": [1, 2, 4, 5]})
+    # 1->2: diff 1 (OK)
+    # 2->4: diff 2 (Gap > 1)
+    # 4->5: diff 1 (OK)
+    # Total 1 gap.
+    result = sequence_gaps(df, step=1)
+    assert result.value == 1
+
+    df = pl.LazyFrame({"id": [1, 3, 5]})
+    # 1->3: diff 2 (Gap)
+    # 3->5: diff 2 (Gap)
+    # Total 2 gaps.
+    result = sequence_gaps(df, step=1)
+    assert result.value == 2
+
+    # Step 2
+    result = sequence_gaps(df, step=2)
+    assert result.value == 0  # diffs are 2, not > 2.
 
 
 def test_timestamp_ordering():

@@ -163,3 +163,146 @@ class TimestampOrdering:
         except Exception as e:
             logger.error(f"Error calculating {self.name} for {col_a}, {col_b}: {e}")
             return MetricResult(value=None, error=str(e))
+
+
+@register(
+    description="Detect gaps in time series data larger than a specified frequency",
+    parameters={
+        "frequency": {
+            "type": str,
+            "required": True,
+            "description": "Expected frequency (e.g., '1h', '1d'). Gaps larger than this are counted.",
+        }
+    },
+)
+def gap_detection(df: pl.LazyFrame, frequency: str) -> MetricResult:
+    """Detect gaps in time series data.
+
+    Sorts the data by timestamp and calculates the difference between consecutive timestamps.
+    Returns the count of intervals that are strictly larger than the specified frequency.
+    """
+    schema = df.collect_schema()
+    col_names = schema.names()
+    if not col_names:
+        return MetricResult(value=None, error="No columns in DataFrame")
+
+    col_name = col_names[0]
+
+    # Check if temporal
+    col_type = schema[col_name]
+    if not (col_type == pl.Datetime or col_type == pl.Date):
+        return MetricResult(value=None, error=f"Column {col_name} is not temporal")
+
+    try:
+        # Sort and calculate diff
+        # We need to parse frequency to a duration string that Polars understands, or use it directly if valid.
+        # Polars duration strings: "1h", "1d", etc.
+
+        # We want to check if diff > frequency.
+        # Polars doesn't support direct comparison of Duration with string in all versions,
+        # but usually `pl.duration(hours=1)` etc. is needed.
+        # Or we can cast string to duration?
+
+        # Actually, `pl.col("ts").diff() > pl.duration(hours=1)` works if we construct the duration.
+        # But parsing "1h" to `pl.duration` args is manual.
+
+        # Alternative: Convert diff to total seconds/milliseconds and compare?
+        # Or use `pl.col().diff().dt.total_seconds()`.
+
+        # But `frequency` is a string like "1h".
+        # Polars has `pl.duration` but it takes kwargs.
+
+        # Let's try to use `str_to_duration` helper or just assume simple format?
+        # Or maybe we can use `pl.lit(frequency).str.to_duration()`? No.
+
+        # Let's assume the user passes a duration string that we can parse or use.
+        # Actually, if we use `dt.truncate` or similar, we use these strings.
+
+        # Let's try to parse simple strings: "1d", "1h", "30m", "10s".
+        import re
+
+        match = re.match(r"(\d+)([dhms])", frequency)
+        if not match:
+            return MetricResult(
+                value=None,
+                error=f"Invalid frequency format: {frequency}. Use '1d', '1h', '30m', '10s'.",
+            )
+
+        val = int(match.group(1))
+        unit = match.group(2)
+
+        duration_kwargs = {}
+        if unit == "d":
+            duration_kwargs["days"] = val
+        elif unit == "h":
+            duration_kwargs["hours"] = val
+        elif unit == "m":
+            duration_kwargs["minutes"] = val
+        elif unit == "s":
+            duration_kwargs["seconds"] = val
+
+        threshold = pl.duration(**duration_kwargs)
+
+        # Sort is expensive but necessary for gap detection
+        sorted_df = df.sort(col_name)
+
+        gap_count = (
+            sorted_df.select((pl.col(col_name).diff() > threshold).sum())
+            .collect()
+            .item()
+        )
+
+        return MetricResult(value=gap_count)
+
+    except Exception as e:
+        logger.error(f"Error calculating gap_detection for {col_name}: {e}")
+        return MetricResult(value=None, error=str(e))
+
+
+@register(
+    description="Detect gaps in integer sequences",
+    parameters={
+        "step": {
+            "type": int,
+            "required": False,
+            "default": 1,
+            "description": "Expected step size between sequence numbers",
+        }
+    },
+)
+def sequence_gaps(df: pl.LazyFrame, step: int = 1) -> MetricResult:
+    """Detect gaps in integer sequences.
+
+    Sorts the data and checks if the difference between consecutive values is equal to `step`.
+    Returns the count of gaps (where diff > step).
+    Note: Duplicate values (diff == 0) are NOT considered gaps in this metric (unless step=0?).
+    If step=1, diff=0 is a duplicate, diff=2 is a gap.
+    We count occurrences where diff > step.
+    """
+    schema = df.collect_schema()
+    col_names = schema.names()
+    if not col_names:
+        return MetricResult(value=None, error="No columns in DataFrame")
+
+    col_name = col_names[0]
+
+    if not schema[col_name].is_numeric():
+        return MetricResult(value=None, error=f"Column {col_name} is not numeric")
+
+    try:
+        sorted_df = df.sort(col_name)
+
+        # diff > step implies a gap.
+        # diff < step implies duplicate or disorder (but we sorted).
+        # If diff == 0 and step == 1, it's a duplicate. Is that a sequence gap? No.
+        # So we strictly look for diff > step.
+
+        gap_count = (
+            sorted_df.select((pl.col(col_name).diff() > step).sum()).collect().item()
+        )
+
+        return MetricResult(value=gap_count)
+
+    except Exception as e:
+        logger.error(f"Error calculating sequence_gaps for {col_name}: {e}")
+        return MetricResult(value=None, error=str(e))

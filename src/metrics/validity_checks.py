@@ -658,3 +658,79 @@ class FutureDateCheck:
         except Exception as e:
             logger.error(f"Error calculating {self.name} for {col_name}: {e}")
             return MetricResult(value=None, error=str(e))
+
+
+@register(
+    description="Check if column values are monotonically increasing or decreasing",
+    parameters={
+        "direction": {
+            "type": str,
+            "required": False,
+            "default": "increasing",
+            "description": "Direction of monotonicity: 'increasing' or 'decreasing'",
+        },
+        "strict": {
+            "type": bool,
+            "required": False,
+            "default": True,
+            "description": "If True, values must be strictly increasing/decreasing (no duplicates).",
+        },
+    },
+)
+def monotonic_check(
+    df: pl.LazyFrame, direction: str = "increasing", strict: bool = True
+) -> MetricResult:
+    """Check if column values are monotonically increasing or decreasing.
+
+    Returns the count of rows that violate the monotonicity constraint.
+    The first row is always considered valid (diff is null).
+    """
+    schema = df.collect_schema()
+    col_names = schema.names()
+    if not col_names:
+        return MetricResult(value=None, error="No columns in DataFrame")
+
+    col_name = col_names[0]
+
+    try:
+        # Calculate diff
+        # We need to ensure order is preserved. Polars LazyFrame doesn't guarantee order unless sorted?
+        # But usually we assume input order is meaningful for monotonic check.
+        # If the user wants to check if *sorted* data is monotonic, that's trivial (it is).
+        # So we assume the physical order matters.
+
+        # Note: Polars `diff` works on the physical order.
+
+        diff_expr = pl.col(col_name).diff()
+
+        condition = None
+        if direction == "increasing":
+            if strict:
+                # Violation: diff <= 0
+                condition = diff_expr <= 0
+            else:
+                # Violation: diff < 0
+                condition = diff_expr < 0
+        elif direction == "decreasing":
+            if strict:
+                # Violation: diff >= 0
+                condition = diff_expr >= 0
+            else:
+                # Violation: diff > 0
+                condition = diff_expr > 0
+        else:
+            return MetricResult(value=None, error=f"Invalid direction: {direction}")
+
+        # Filter where condition is true
+        # Note: diff() returns null for first element. Comparison with null is null (false-y in filter usually, or null).
+        # We want to ignore the first element (null diff).
+        # Polars: (null <= 0) is null. filter(null) drops the row.
+        # So we are good.
+
+        invalid_count = df.filter(condition).collect().height
+
+        return MetricResult(value=invalid_count)
+
+    except Exception as e:
+        logger.error(f"Error calculating monotonic_check for {col_name}: {e}")
+        return MetricResult(value=None, error=str(e))
