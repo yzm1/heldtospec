@@ -890,11 +890,11 @@
 | 16.1.2 | Define v2 Pydantic models with unified vocabulary | 16.1.1 | src/quivra/config/v2/ | High | Must | completed | A1 |
 | 16.1.3 | Implement `datasets:` block with inline source definitions | 16.1.2 | Simpler than v1 | Medium | Must | completed | A1 |
 | 16.1.4 | Implement `checks:` block replacing analysis_tasks | 16.1.2 | Clearer naming | Medium | Must | completed | A1 |
-| 16.1.5 | Implement `expect:` condition syntax replacing thresholds | 16.1.2 | More expressive | Medium | Must | not-started | |
-| 16.1.6 | Implement `by_column:` syntax for per-column metrics | 16.1.4 | Cleaner than column_metrics | Medium | Should | not-started | |
-| 16.1.7 | Implement cross-table `references:` syntax for RI checks | 16.1.2, 13.1 | FK validation | Medium | Should | not-started | |
-| 16.1.8 | Implement `output:` block for result destinations | 16.1.2 | Replace CLI flags | Medium | Should | not-started | |
-| 16.1.9 | Implement `settings:` block for global options | 16.1.2 | fail_fast, parallel, etc. | Low | Should | not-started | |
+| 16.1.5 | Implement `expect:` condition syntax replacing thresholds | 16.1.2 | More expressive | Medium | Must | completed | A1 |
+| 16.1.6 | Implement `by_column:` syntax for per-column metrics | 16.1.4 | Cleaner than column_metrics | Medium | Should | completed | A1 |
+| 16.1.7 | Implement cross-table `references:` syntax for RI checks | 16.1.2, 13.1 | FK validation | Medium | Should | completed | A1 |
+| 16.1.8 | Implement `output:` block for result destinations | 16.1.2 | Replace CLI flags | Medium | Should | completed | A1 |
+| 16.1.9 | Implement `settings:` block for global options | 16.1.2 | fail_fast, parallel, etc. | Low | Should | completed | A1 |
 | 16.1.10 | Generate JSON Schema from v2 Pydantic models | 16.1.2 | IDE autocomplete | Medium | Should | not-started | |
 | 16.1.11 | Implement backward compatibility layer for v1 configs | 16.1.2-16.1.9 | Auto-detect version | High | Must | not-started | |
 | 16.1.12 | Create `quivra config migrate` CLI command | 16.1.11 | v1 → v2 conversion | Medium | Should | not-started | |
