@@ -9,7 +9,20 @@ from ..errors import ConfigError, DataIngestError, RemoteSourceError
 from ..log import logger
 
 # Import loaders to trigger registration
-from . import arrow, avro, csv, delta, excel, iceberg, jsonl, parquet, sqlite, toml, tsv, xml
+from . import (
+    arrow,
+    avro,
+    csv,
+    delta,
+    excel,
+    iceberg,
+    jsonl,
+    parquet,
+    sqlite,
+    toml,
+    tsv,
+    xml,
+)
 from .cache import SCHEMA_CACHE
 from .db import _read_database
 from .json import _read_json_base, _read_json_remote

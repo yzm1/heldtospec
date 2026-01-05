@@ -604,6 +604,10 @@
 | 9.6.2 | Remove deprecated `view_strategies.py` shim after updating internal imports | 9.6.3 | src/quivra/view_strategies.py | Low | Should | completed | A1 |
 | 9.6.3 | Update `validator.py` to import from `views.strategies` instead of `view_strategies` | None | src/quivra/validator.py:12 | Low | Must | completed | A1 |
 | 9.6.4 | Remove `views/legacy.py` after deprecation period (v1.0 or later) | None | src/quivra/views/legacy.py | Low | Could | not-started | |
+| 9.6.5 | **Library-First:** Move `profile/renderer.py` → `cli/profile_renderer.py` | None | Rich dependency in library | Low | Must | not-started | |
+| 9.6.6 | **Library-First:** Move `diff/renderer.py` → `cli/diff_renderer.py` | 9.6.5 | Rich dependency in library | Low | Must | not-started | |
+| 9.6.7 | Update CLI commands to import from new renderer locations | 9.6.6 | src/quivra/cli/ | Low | Must | not-started | |
+| 9.6.8 | Remove empty renderer.py stubs or add deprecation shim | 9.6.7 | Backwards compatibility | Low | Should | not-started | |
 
 ### Documentation Cleanup
 
@@ -1158,139 +1162,92 @@
 
 This phase addresses 18 design gaps identified during the architecture audit, focusing on production-readiness, operational resilience, and developer experience.
 
-### 17.1 Signal Handling
+### 17.1 Cancellation Support (Library-First)
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.1.1 | Create `src/quivra/signals/` package | None | PLAN_signal_handling.md | Low | Must | not-started | |
-| 17.1.2 | Implement SignalManager singleton | 17.1.1 | Core signal handling | Medium | Must | not-started | |
-| 17.1.3 | Implement cleanup callback registration | 17.1.2 | Callback management | Medium | Must | not-started | |
-| 17.1.4 | Implement safe shutdown state machine | 17.1.2 | State transitions | Medium | Must | not-started | |
-| 17.1.5 | Add Windows CTRL_C_EVENT support | 17.1.2 | Cross-platform | Medium | Should | not-started | |
-| 17.1.6 | Integrate signal handling with CLI entry | 17.1.2 | src/quivra/cli.py | Low | Must | not-started | |
-| 17.1.7 | Add graceful timeout for cleanup | 17.1.4 | Force exit fallback | Low | Should | not-started | |
-| 17.1.8 | Integrate with database connections | 17.1.3 | Close on signal | Medium | Should | not-started | |
-| 17.1.9 | Integrate with temp file cleanup | 17.1.3 | Delete on signal | Low | Should | not-started | |
-| 17.1.10 | Write unit tests for signal manager | 17.1.4 | tests/unit/ | Medium | Must | not-started | |
-| 17.1.11 | Write integration tests for shutdown | 17.1.6 | tests/integration/ | Medium | Should | not-started | |
-| 17.1.12 | Document signal handling behavior | 17.1.6 | docs/DEBUGGING.md | Low | Should | not-started | |
+| 17.1.1 | Create `src/quivra/cancellation/` package | None | PLAN_signal_handling.md | Low | Must | not-started | |
+| 17.1.2 | Implement `CancellationToken` class (is_cancelled, cancel()) | 17.1.1 | Core cancellation logic | Low | Must | not-started | |
+| 17.1.3 | Update `evaluator.py` to accept optional `CancellationToken` | 17.1.2 | Library support | Medium | Must | not-started | |
+| 17.1.4 | Update `ingest.py` to accept optional `CancellationToken` | 17.1.2 | Library support | Medium | Must | not-started | |
+| 17.1.5 | **CLI:** Implement `SignalHandler` in `src/quivra/cli/signals.py` | 17.1.2 | CLI integration | Medium | Must | not-started | |
+| 17.1.6 | **CLI:** Integrate signal handler with CLI entry point | 17.1.5 | CLI integration | Low | Must | not-started | |
+| 17.1.7 | Write unit tests for CancellationToken | 17.1.2 | tests/unit/ | Low | Must | not-started | |
+| 17.1.8 | Write integration tests for CLI signal handling | 17.1.6 | tests/integration/ | Medium | Should | not-started | |
+| 17.1.9 | Document cancellation usage for library users | 17.1.2 | docs/LIBRARY_USAGE.md | Low | Should | not-started | |
 
-### 17.2 Progress Indicators
+### 17.2 Progress Reporting (Library-First)
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.2.1 | Add Rich library to optional dependencies | None | pyproject.toml | Low | Must | not-started | |
-| 17.2.2 | Create `src/quivra/progress/` package | 17.2.1 | PLAN_progress_indicators.md | Low | Must | not-started | |
-| 17.2.3 | Implement ProgressManager singleton | 17.2.2 | Core progress tracking | Medium | Must | not-started | |
-| 17.2.4 | Implement TTY detection | 17.2.2 | isatty() checks | Low | Must | not-started | |
-| 17.2.5 | Implement silent mode fallback | 17.2.4 | CI/pipe mode | Low | Must | not-started | |
-| 17.2.6 | Implement source loading progress | 17.2.3 | File loading bars | Medium | Should | not-started | |
-| 17.2.7 | Implement metric evaluation progress | 17.2.3 | Per-metric progress | Medium | Should | not-started | |
-| 17.2.8 | Implement output writing progress | 17.2.3 | Report generation | Low | Should | not-started | |
-| 17.2.9 | Add `--progress` / `--no-progress` flags | 17.2.3 | CLI options | Low | Should | not-started | |
-| 17.2.10 | Add `runtime.progress` config option | 17.2.3 | YAML config | Low | Should | not-started | |
-| 17.2.11 | Write unit tests for progress manager | 17.2.3 | tests/unit/ | Medium | Should | not-started | |
-| 17.2.12 | Write integration tests for progress | 17.2.6 | tests/integration/ | Low | Should | not-started | |
-| 17.2.13 | Document progress indicators | 17.2.9 | docs/CLI.md | Low | Should | not-started | |
+| 17.2.1 | Define `ProgressCallback` protocol (Callable[[int, int], None]) | None | PLAN_progress_indicators.md | Low | Must | not-started | |
+| 17.2.2 | Update `ingest.py` to accept optional `on_progress` callback | 17.2.1 | Library support | Medium | Must | not-started | |
+| 17.2.3 | Update `evaluator.py` to accept optional `on_progress` callback | 17.2.1 | Library support | Medium | Must | not-started | |
+| 17.2.4 | **CLI:** Create `RichProgressAdapter` in `src/quivra/cli/progress.py` | 17.2.1 | CLI integration | Medium | Must | not-started | |
+| 17.2.5 | **CLI:** Integrate adapter with CLI commands | 17.2.4 | CLI integration | Low | Must | not-started | |
+| 17.2.6 | Write unit tests for progress callbacks | 17.2.3 | tests/unit/ | Low | Should | not-started | |
+| 17.2.7 | Document progress callback usage | 17.2.1 | docs/LIBRARY_USAGE.md | Low | Should | not-started | |
 
-### 17.3 Timeout Configuration
+### 17.3 Timeout Management (Library-First)
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.3.1 | Create `src/quivra/timeout/` package | None | PLAN_timeout_config.md | Low | Must | not-started | |
-| 17.3.2 | Implement TimeoutConfig Pydantic model | 17.3.1 | Config schema | Low | Must | not-started | |
-| 17.3.3 | Implement timeout context manager | 17.3.2 | SIGALRM-based | Medium | Must | not-started | |
-| 17.3.4 | Implement Windows threading fallback | 17.3.3 | Cross-platform | High | Should | not-started | |
-| 17.3.5 | Implement TimeoutError with context | 17.3.3 | Error messages | Low | Must | not-started | |
-| 17.3.6 | Add source-level timeout config | 17.3.2 | Per-source YAML | Low | Should | not-started | |
-| 17.3.7 | Add metric-level timeout config | 17.3.2 | Per-metric YAML | Low | Should | not-started | |
-| 17.3.8 | Integrate timeouts with data loading | 17.3.3 | src/quivra/ingest.py | Medium | Must | not-started | |
-| 17.3.9 | Integrate timeouts with metric eval | 17.3.3 | src/quivra/evaluator.py | Medium | Must | not-started | |
-| 17.3.10 | Add `--timeout` CLI flag | 17.3.2 | Global timeout | Low | Should | not-started | |
-| 17.3.11 | Add `runtime.timeouts` config section | 17.3.2 | YAML schema | Low | Should | not-started | |
-| 17.3.12 | Write unit tests for timeouts | 17.3.3 | tests/unit/ | Medium | Must | not-started | |
-| 17.3.13 | Write integration tests for timeouts | 17.3.8 | tests/integration/ | Medium | Should | not-started | |
-| 17.3.14 | Document timeout configuration | 17.3.10 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
+| 17.3.1 | Define `TimeoutContext` class (wrapping `signal.setitimer` or threading) | None | PLAN_timeout_config.md | Medium | Must | not-started | |
+| 17.3.2 | Update `ingest.py` to accept `timeout_ctx` | 17.3.1 | Library support | Medium | Must | not-started | |
+| 17.3.3 | Update `evaluator.py` to accept `timeout_ctx` | 17.3.1 | Library support | Medium | Must | not-started | |
+| 17.3.4 | **CLI:** Add `--timeout` flag to CLI commands | 17.3.1 | CLI integration | Low | Must | not-started | |
+| 17.3.5 | **CLI:** Pass timeout context from CLI to library | 17.3.4 | CLI integration | Low | Must | not-started | |
+| 17.3.6 | Write unit tests for timeout context | 17.3.1 | tests/unit/ | Medium | Must | not-started | |
+| 17.3.7 | Document timeout usage | 17.3.1 | docs/LIBRARY_USAGE.md | Low | Should | not-started | |
 
-### 17.4 Parallel Execution
+### 17.4 Parallel Execution (Library-First)
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.4.1 | Create `src/quivra/parallel/` package | None | PLAN_parallel_execution.md | Low | Should | not-started | |
-| 17.4.2 | Define ParallelMode enum | 17.4.1 | sequential/thread/process | Low | Should | not-started | |
-| 17.4.3 | Implement ExecutionConfig model | 17.4.1 | Config schema | Low | Should | not-started | |
-| 17.4.4 | Implement ExecutionManager | 17.4.3 | Core parallel engine | High | Should | not-started | |
-| 17.4.5 | Implement source preloading | 17.4.4 | Parallel data loading | Medium | Should | not-started | |
-| 17.4.6 | Implement parallel metric evaluation | 17.4.4 | ThreadPoolExecutor | High | Should | not-started | |
-| 17.4.7 | Implement result aggregation | 17.4.6 | Merge parallel results | Medium | Should | not-started | |
-| 17.4.8 | Implement error isolation | 17.4.6 | One failure doesn't crash all | Medium | Should | not-started | |
-| 17.4.9 | Add `--parallel` CLI flag | 17.4.4 | CLI option | Low | Should | not-started | |
-| 17.4.10 | Add `--workers` CLI flag | 17.4.4 | Thread count | Low | Should | not-started | |
-| 17.4.11 | Add `runtime.parallel` config section | 17.4.3 | YAML schema | Low | Should | not-started | |
-| 17.4.12 | Auto-detect optimal worker count | 17.4.4 | CPU-based default | Low | Could | not-started | |
-| 17.4.13 | Write unit tests for parallel exec | 17.4.6 | tests/unit/ | Medium | Should | not-started | |
-| 17.4.14 | Write integration tests for parallel | 17.4.6 | tests/integration/ | High | Should | not-started | |
-| 17.4.15 | Benchmark parallel vs sequential | 17.4.6 | benchmarks/ | Medium | Could | not-started | |
-| 17.4.16 | Document parallel execution | 17.4.9 | docs/PERFORMANCE.md | Low | Should | not-started | |
+| 17.4.1 | Update `ingest.py` to accept optional `concurrent.futures.Executor` | None | Library support | Medium | Should | not-started | |
+| 17.4.2 | Update `evaluator.py` to accept optional `concurrent.futures.Executor` | None | Library support | Medium | Should | not-started | |
+| 17.4.3 | Implement parallel source loading logic | 17.4.1 | Use executor.map | Medium | Should | not-started | |
+| 17.4.4 | Implement parallel metric evaluation logic | 17.4.2 | Use executor.submit | Medium | Should | not-started | |
+| 17.4.5 | **CLI:** Configure `ProcessPoolExecutor` based on flags | 17.4.3 | CLI integration | Low | Should | not-started | |
+| 17.4.6 | **CLI:** Add `--parallel` and `--workers` flags | 17.4.5 | CLI option | Low | Should | not-started | |
+| 17.4.7 | Write unit tests for parallel execution | 17.4.4 | tests/unit/ | Medium | Should | not-started | |
+| 17.4.8 | Document parallel execution usage | 17.4.1 | docs/PERFORMANCE.md | Low | Should | not-started | |
 
-### 17.5 Retry Logic
+### 17.5 Retry Logic (Library-First)
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.5.1 | Create `src/quivra/retry/` package | None | PLAN_retry_logic.md | Low | Should | not-started | |
-| 17.5.2 | Implement RetryConfig Pydantic model | 17.5.1 | Config schema | Low | Should | not-started | |
-| 17.5.3 | Define BackoffStrategy enum | 17.5.1 | constant/linear/exponential | Low | Should | not-started | |
-| 17.5.4 | Implement @retriable decorator | 17.5.2 | Core retry logic | Medium | Should | not-started | |
-| 17.5.5 | Implement exponential backoff with jitter | 17.5.4 | Backoff calculation | Medium | Should | not-started | |
-| 17.5.6 | Implement error classification | 17.5.4 | Retryable vs permanent | Medium | Should | not-started | |
-| 17.5.7 | Integrate retry with remote sources | 17.5.4 | S3/HTTP loading | Medium | Should | not-started | |
-| 17.5.8 | Integrate retry with DB connections | 17.5.4 | Connection retry | Medium | Should | not-started | |
-| 17.5.9 | Add source-level retry config | 17.5.2 | Per-source YAML | Low | Should | not-started | |
-| 17.5.10 | Add `runtime.retry` config section | 17.5.2 | Global defaults | Low | Should | not-started | |
-| 17.5.11 | Implement retry event logging | 17.5.4 | Observability | Low | Should | not-started | |
-| 17.5.12 | Implement circuit breaker pattern | 17.5.6 | Fail-fast after N | High | Could | not-started | |
-| 17.5.13 | Write unit tests for retry logic | 17.5.4 | tests/unit/ | Medium | Should | not-started | |
-| 17.5.14 | Write integration tests for retry | 17.5.7 | tests/integration/ | Medium | Should | not-started | |
-| 17.5.15 | Test retry with flaky connections | 17.5.14 | Mock network errors | Medium | Should | not-started | |
-| 17.5.16 | Document retry configuration | 17.5.9 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
+| 17.5.1 | Define `RetryPolicy` dataclass (attempts, backoff, exceptions) | None | PLAN_retry_logic.md | Low | Should | not-started | |
+| 17.5.2 | Implement simple retry decorator using `RetryPolicy` | 17.5.1 | Core logic | Low | Should | not-started | |
+| 17.5.3 | Update `ingest.py` (remote sources) to accept `retry_policy` | 17.5.2 | Library support | Medium | Should | not-started | |
+| 17.5.4 | **CLI:** Configure default retry policy from flags | 17.5.3 | CLI integration | Low | Should | not-started | |
+| 17.5.5 | **CLI:** Add `--retry-attempts` flag | 17.5.4 | CLI option | Low | Should | not-started | |
+| 17.5.6 | Write unit tests for retry logic | 17.5.2 | tests/unit/ | Medium | Should | not-started | |
+| 17.5.7 | Document retry usage | 17.5.1 | docs/LIBRARY_USAGE.md | Low | Should | not-started | |
 
-### 17.6 Log Redaction
+### 17.6 Log Redaction (Library-First)
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.6.1 | Create `src/quivra/redact/` package | None | PLAN_log_redaction.md | Low | Should | not-started | |
-| 17.6.2 | Define SecretPattern dataclass | 17.6.1 | Pattern registry | Low | Should | not-started | |
-| 17.6.3 | Implement default secret patterns | 17.6.2 | AWS keys, passwords, etc. | Medium | Should | not-started | |
-| 17.6.4 | Implement LogRedactor class | 17.6.3 | Core redaction engine | Medium | Should | not-started | |
-| 17.6.5 | Implement RedactingHandler for logging | 17.6.4 | logging.Handler | Medium | Should | not-started | |
-| 17.6.6 | Integrate with existing loggers | 17.6.5 | Replace handlers | Low | Should | not-started | |
-| 17.6.7 | Implement exception redaction | 17.6.4 | Sanitize tracebacks | Medium | Should | not-started | |
-| 17.6.8 | Add `runtime.logging.redact` config | 17.6.4 | YAML config | Low | Should | not-started | |
-| 17.6.9 | Add custom pattern configuration | 17.6.2 | User-defined patterns | Low | Should | not-started | |
-| 17.6.10 | Add `--redact-secrets` CLI flag | 17.6.4 | Enable/disable | Low | Should | not-started | |
-| 17.6.11 | Write unit tests for redaction | 17.6.4 | tests/unit/ | Medium | Should | not-started | |
-| 17.6.12 | Test all default patterns | 17.6.3 | Pattern coverage | Medium | Should | not-started | |
-| 17.6.13 | Test exception redaction | 17.6.7 | Error path testing | Low | Should | not-started | |
-| 17.6.14 | Document log redaction | 17.6.10 | docs/SECURITY.md | Low | Should | not-started | |
+| 17.6.1 | Create `src/quivra/logging/` package | None | PLAN_log_redaction.md | Low | Should | not-started | |
+| 17.6.2 | Define `SecretPattern` dataclass | 17.6.1 | Pattern registry | Low | Should | not-started | |
+| 17.6.3 | Implement `RedactingFilter(logging.Filter)` | 17.6.2 | Standard logging filter | Medium | Should | not-started | |
+| 17.6.4 | Implement default secret patterns (AWS, passwords) | 17.6.2 | Regex patterns | Medium | Should | not-started | |
+| 17.6.5 | **CLI:** Configure logger with `RedactingFilter` | 17.6.3 | CLI integration | Low | Should | not-started | |
+| 17.6.6 | **CLI:** Add `--redact-secrets` flag | 17.6.5 | CLI option | Low | Should | not-started | |
+| 17.6.7 | Write unit tests for RedactingFilter | 17.6.3 | tests/unit/ | Medium | Should | not-started | |
+| 17.6.8 | Document `RedactingFilter` usage | 17.6.3 | docs/SECURITY.md | Low | Should | not-started | |
 
-### 17.7 Quiet Flag
+### 17.7 Output Control (Library-First)
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.7.1 | Create `src/quivra/output/` package | None | PLAN_quiet_flag.md | Low | Should | not-started | |
-| 17.7.2 | Define Verbosity enum | 17.7.1 | silent/quiet/normal/verbose | Low | Should | not-started | |
-| 17.7.3 | Implement OutputManager singleton | 17.7.2 | Central output control | Medium | Should | not-started | |
-| 17.7.4 | Integrate with Rich console | 17.7.3 | Conditional output | Low | Should | not-started | |
-| 17.7.5 | Add `--quiet` CLI flag | 17.7.3 | Suppress non-essential | Low | Should | not-started | |
-| 17.7.6 | Add `--verbose` CLI flag | 17.7.3 | Extra detail | Low | Should | not-started | |
-| 17.7.7 | Add `--silent` CLI flag | 17.7.3 | Only errors/exit code | Low | Should | not-started | |
-| 17.7.8 | Add `runtime.verbosity` config | 17.7.2 | YAML config | Low | Should | not-started | |
-| 17.7.9 | Implement log level mapping | 17.7.2 | Verbosity → logging | Low | Should | not-started | |
-| 17.7.10 | Update all print/console calls | 17.7.3 | Use OutputManager | Medium | Should | not-started | |
-| 17.7.11 | Write unit tests for output control | 17.7.3 | tests/unit/ | Medium | Should | not-started | |
-| 17.7.12 | Test CI/CD quiet mode | 17.7.5 | Integration test | Low | Should | not-started | |
-| 17.7.13 | Test JSON output with quiet | 17.7.5 | Compatibility | Low | Should | not-started | |
-| 17.7.14 | Document verbosity options | 17.7.5 | docs/CLI.md | Low | Should | not-started | |
+| 17.7.1 | Audit library for `print()` calls (replace with `logger`) | None | Code cleanup | Low | Should | not-started | |
+| 17.7.2 | **CLI:** Implement `configure_logging(verbosity)` | 17.7.1 | src/quivra/cli/log.py | Low | Should | not-started | |
+| 17.7.3 | **CLI:** Map `--quiet`/`--verbose` to log levels | 17.7.2 | CLI integration | Low | Should | not-started | |
+| 17.7.4 | **CLI:** Integrate `RichHandler` for console output | 17.7.2 | Pretty logging | Low | Should | not-started | |
+| 17.7.5 | Write unit tests for log configuration | 17.7.2 | tests/unit/ | Low | Should | not-started | |
+| 17.7.6 | Document verbosity flags | 17.7.3 | docs/CLI.md | Low | Should | not-started | |
 
 ### 17.8 Auto-Sampling
 

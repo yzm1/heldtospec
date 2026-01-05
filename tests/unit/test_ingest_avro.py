@@ -5,8 +5,8 @@ import fastavro
 import polars as pl
 import pytest
 
-from quivra.ingest.avro import read_avro
 from quivra.errors import DataIngestError
+from quivra.ingest.avro import read_avro
 
 
 @pytest.fixture
@@ -26,11 +26,11 @@ def avro_file():
         {"station": "011990-99999", "time": -619524000000, "temp": 0},
         {"station": "011990-99999", "time": -619506000000, "temp": 22},
     ]
-    
+
     with tempfile.NamedTemporaryFile(suffix=".avro", delete=False) as tmp:
         fastavro.writer(tmp, schema, records)
         tmp_path = tmp.name
-        
+
     yield tmp_path
     os.remove(tmp_path)
 

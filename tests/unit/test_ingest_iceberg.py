@@ -1,17 +1,20 @@
 import os
 import tempfile
-import pytest
+
 import polars as pl
-from quivra.ingest.iceberg import read_iceberg
+import pytest
+
 from quivra.errors import DataIngestError
+from quivra.ingest.iceberg import read_iceberg
 
 try:
+    import pyarrow as pa
     from pyiceberg.catalog.sql import SqlCatalog
     from pyiceberg.schema import Schema
-    from pyiceberg.types import NestedField, StringType, IntegerType
-    import pyarrow as pa
+    from pyiceberg.types import IntegerType, NestedField, StringType
 except ImportError:
     SqlCatalog = None
+
 
 @pytest.mark.skipif(SqlCatalog is None, reason="pyiceberg not installed")
 def test_read_iceberg():
@@ -25,9 +28,9 @@ def test_read_iceberg():
         **{
             "uri": f"sqlite:///{db_path}",
             "warehouse": f"file://{warehouse_path}",
-        }
+        },
     )
-    
+
     # Create table
     schema = Schema(
         NestedField(1, "id", IntegerType(), required=True),
@@ -37,27 +40,31 @@ def test_read_iceberg():
     try:
         catalog.create_namespace("default")
         table = catalog.create_table(table_name, schema=schema)
-        
+
         # Append data using PyArrow
         df = pa.Table.from_pydict({"id": [1, 2], "data": ["a", "b"]})
-        
+
         # Cast to match schema (id: int32 required, data: string optional)
-        pa_schema = pa.schema([
-            pa.field("id", pa.int32(), nullable=False),
-            pa.field("data", pa.string(), nullable=True)
-        ])
+        pa_schema = pa.schema(
+            [
+                pa.field("id", pa.int32(), nullable=False),
+                pa.field("data", pa.string(), nullable=True),
+            ]
+        )
         df = df.cast(pa_schema)
-        
+
         table.append(df)
-        
+
         # Get table location
         # table_location = table.location()
         # Use metadata location directly as Polars seems to prefer it or needs version-hint otherwise
         metadata_location = table.metadata_location
-        
+
         # Ensure it starts with file:// for local paths if pyiceberg returns that
-        if not metadata_location.startswith("file://") and not metadata_location.startswith("s3://"):
-             metadata_location = f"file://{metadata_location}"
+        if not metadata_location.startswith(
+            "file://"
+        ) and not metadata_location.startswith("s3://"):
+            metadata_location = f"file://{metadata_location}"
 
         # Polars scan_iceberg should handle this
         lf = read_iceberg(metadata_location)
@@ -65,11 +72,13 @@ def test_read_iceberg():
         res = lf.collect()
         assert res.shape == (2, 2)
         assert res["id"][0] == 1
-        
+
     finally:
         # Cleanup
         import shutil
+
         shutil.rmtree(warehouse_path)
+
 
 def test_read_iceberg_not_found():
     # scan_iceberg is lazy and might not check existence until collect.
