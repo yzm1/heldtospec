@@ -100,14 +100,17 @@ def _validate_column_names(columns: list[str], file_alias: str) -> None:
         )
 
 
-def _apply_data_path(df: pl.DataFrame, data_path: str) -> pl.DataFrame:
-    """Navigates nested data structure in an eager DataFrame based on a dot-path."""
-    if df.is_empty():
-        logger.warning(f"Cannot apply data_path '{data_path}' to empty DataFrame.")
-        return df
+def _apply_data_path(lf: pl.LazyFrame, data_path: str) -> pl.LazyFrame:
+    """Navigates nested data structure in a LazyFrame based on a dot-path."""
+    # Schema check requires collect_schema()
+    try:
+        schema = lf.collect_schema()
+    except Exception as e:
+        logger.warning(f"Could not collect schema for data_path application: {e}")
+        return lf
 
     logger.debug(
-        f"Applying data_path: '{data_path}' to DataFrame with schema: {df.schema}"
+        f"Applying data_path: '{data_path}' to LazyFrame with schema: {schema}"
     )
     current_expr: pl.Expr = pl.struct(pl.all())
 
@@ -117,17 +120,19 @@ def _apply_data_path(df: pl.DataFrame, data_path: str) -> pl.DataFrame:
             current_expr = current_expr.struct.field(part)
 
         final_col_name = path_parts[-1]
-        # Use select_seq for eager execution
-        df_nested = df.select(current_expr.alias(final_col_name))
 
-        if final_col_name not in df_nested.columns:
+        lf_nested = lf.select(current_expr.alias(final_col_name))
+
+        nested_schema = lf_nested.collect_schema()
+
+        if final_col_name not in nested_schema.names():
             logger.warning(
                 f"Data path '{data_path}' resulted in missing column '{final_col_name}'. Returning original frame."
             )
-            return df  # Return original if path is invalid
+            return lf  # Return original if path is invalid
 
-        df_result = df_nested
-        final_col_type = df_result.schema[final_col_name]
+        lf_result = lf_nested
+        final_col_type = nested_schema[final_col_name]
 
         # Handle List of Structs
         if isinstance(final_col_type, pl.List) and isinstance(
@@ -136,31 +141,34 @@ def _apply_data_path(df: pl.DataFrame, data_path: str) -> pl.DataFrame:
             logger.debug(
                 f"Exploding list of structs in column '{final_col_name}' from data_path."
             )
-            # Explode works on eager frames
-            df_exploded = df_result.explode(final_col_name)
+            lf_exploded = lf_result.explode(final_col_name)
+            # Drop nulls that resulted from empty lists (Polars explode behavior)
+            lf_exploded = lf_exploded.drop_nulls(subset=[final_col_name])
+
+            exploded_schema = lf_exploded.collect_schema()
 
             # Check if the column still exists and is a struct after exploding
-            if final_col_name in df_exploded.columns and isinstance(
-                df_exploded.schema[final_col_name], pl.Struct
+            if final_col_name in exploded_schema.names() and isinstance(
+                exploded_schema[final_col_name], pl.Struct
             ):
-                struct_type = cast(pl.Struct, df_exploded.schema[final_col_name])
+                struct_type = cast(pl.Struct, exploded_schema[final_col_name])
                 if struct_type.fields:  # Check if struct is not empty
-                    df_result = df_exploded.unnest(final_col_name)
+                    lf_result = lf_exploded.unnest(final_col_name)
                 else:  # Drop empty struct column
-                    df_result = df_exploded.drop(final_col_name)
+                    lf_result = lf_exploded.drop(final_col_name)
             else:
                 # If column is gone or not a struct after explode (e.g., all nulls exploded)
-                df_result = df_exploded
+                lf_result = lf_exploded
 
         # Handle single Struct
         elif isinstance(final_col_type, pl.Struct):
             logger.debug(f"Column '{final_col_name}' is a struct. Unnesting.")
             if final_col_type.fields:  # Check if struct is not empty
-                df_result = df_result.unnest(final_col_name)
+                lf_result = lf_result.unnest(final_col_name)
             else:  # Drop empty struct column
-                df_result = df_result.drop(final_col_name)
+                lf_result = lf_result.drop(final_col_name)
 
-        return df_result
+        return lf_result
 
     except Exception as e:
         logger.error(
@@ -169,7 +177,7 @@ def _apply_data_path(df: pl.DataFrame, data_path: str) -> pl.DataFrame:
         logger.warning(
             f"Returning original frame for alias due to error in data_path '{data_path}'."
         )
-        return df
+        return lf
 
 
 def _safe_json_loads(json_string: str | None) -> dict[str, Any] | None:

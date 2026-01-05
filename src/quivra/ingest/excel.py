@@ -12,7 +12,7 @@ from .loaders import register_loader
 def read_excel(path: str) -> pl.LazyFrame:
     """
     Reads an Excel file into a Polars LazyFrame.
-    
+
     Note: This reads the first sheet by default.
     Requires 'quivra[excel]' extra dependencies (fastexcel, openpyxl, or xlrd).
     """

@@ -63,10 +63,14 @@ def load_source(source: FileSource | DatabaseSource) -> pl.LazyFrame:
                     df_eager = _read_json_remote(fs.path)
                 else:
                     df_eager = _read_json_base(str(file_path))
-
-                if fs.data_path:
-                    df_eager = _apply_data_path(df_eager, fs.data_path)
                 lf = df_eager.lazy()
+
+            elif file_suffix in [".yaml", ".yml"]:
+                from .yaml import read_yaml
+
+                df_eager = read_yaml(fs.path)
+                lf = df_eager.lazy()
+
             else:
                 loader = get_loader(file_suffix)
                 if loader:
@@ -117,6 +121,11 @@ def load_source(source: FileSource | DatabaseSource) -> pl.LazyFrame:
                     raise ConfigError(
                         f"Unsupported file type '{file_suffix}' for: {fs.path} (alias: '{fs.alias}')"
                     )
+
+            # --- Apply Data Path (if applicable) ---
+            if lf is not None and fs.data_path:
+                lf = _apply_data_path(lf, fs.data_path)
+
         except FileNotFoundError:
             raise
         except ConfigError:

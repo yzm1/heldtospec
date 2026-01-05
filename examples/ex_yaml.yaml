@@ -1,0 +1,21 @@
+sources:
+  - name: yaml_dataset
+    files:
+      - alias: users
+        path: "examples/data/sample.yaml"
+        data_path: "users"
+
+validate:
+  - name: check_scores
+    dataset: yaml_dataset
+    scope: each_column
+    strategy_options:
+      columns: ["score"]
+    checks:
+      - column_min
+      - column_max
+    thresholds:
+      column_min:
+        min: 80
+      column_max:
+        max: 100

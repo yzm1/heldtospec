@@ -115,14 +115,14 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 1.9.1 | **Implement YAML data loader using PyYAML** | 1.5.1 | src/quivra/ingest/yaml.py | Medium | Should | not-started | |
-| 1.9.2 | Add PyYAML to core dependencies (already common) | 1.9.1 | pyproject.toml | Low | Should | not-started | |
-| 1.9.3 | Register `.yaml` and `.yml` extensions in loader registry | 1.9.1 | src/quivra/ingest/yaml.py | Low | Should | not-started | |
-| 1.9.4 | Support YAML list-of-dicts format (records) | 1.9.1 | Standard tabular format | Low | Should | not-started | |
-| 1.9.5 | Support nested YAML with path extraction | 1.9.1 | `data_path: "results.items"` | Medium | Should | not-started | |
-| 1.9.6 | Write unit tests for YAML loading | 1.9.3 | tests/unit/test_ingest_yaml.py | Medium | Should | not-started | |
-| 1.9.7 | Add YAML example to examples/ directory | 1.9.3 | examples/data/sample.yaml | Low | Should | not-started | |
-| 1.9.8 | Document YAML format support in CONFIG_REFERENCE | 1.9.3 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
+| 1.9.1 | **Implement YAML data loader using PyYAML** | 1.5.1 | src/quivra/ingest/yaml.py | Medium | Should | completed | A1 |
+| 1.9.2 | Add PyYAML to core dependencies (already common) | 1.9.1 | pyproject.toml | Low | Should | completed | A1 |
+| 1.9.3 | Register `.yaml` and `.yml` extensions in loader registry | 1.9.1 | src/quivra/ingest/yaml.py | Low | Should | completed | A1 |
+| 1.9.4 | Support YAML list-of-dicts format (records) | 1.9.1 | Standard tabular format | Low | Should | completed | A1 |
+| 1.9.5 | Support nested YAML with path extraction | 1.9.1 | `data_path: "results.items"` | Medium | Should | completed | A1 |
+| 1.9.6 | Write unit tests for YAML loading | 1.9.3 | tests/unit/test_ingest_yaml.py | Medium | Should | completed | A1 |
+| 1.9.7 | Add YAML example to examples/ directory | 1.9.3 | examples/data/sample.yaml | Low | Should | completed | A1 |
+| 1.9.8 | Document YAML format support in CONFIG_REFERENCE | 1.9.3 | docs/CONFIG_REFERENCE.md | Low | Should | completed | A1 |
 
 ### 1.10 XML Data Format Support
 
