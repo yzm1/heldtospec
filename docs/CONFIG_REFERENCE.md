@@ -1,19 +1,19 @@
-# Quivra Configuration Reference (v0.2.0)
+# Quivra Configuration Reference
 
 This document provides a complete reference for all configuration options available in Quivra YAML files.
 
 ## Table of Contents
 
 1. [Root Configuration](#root-configuration)
-2. [Data Sources](#data-sources)
+2. [Sources](#sources)
    - [File Sources](#file-sources)
    - [Database Sources](#database-sources)
    - [Join Rules](#join-rules)
-3. [Analysis Tasks](#analysis-tasks)
+3. [Validate (Analysis Tasks)](#validate)
    - [Cross-Table References](#cross-table-references)
-   - [Data View Strategies](#data-view-strategies)
-   - [Strategy Options](#strategy-options)
-   - [Metrics Configuration](#metrics-configuration)
+   - [Scopes](#scopes)
+   - [Scope Options](#scope-options)
+   - [Checks Configuration](#checks-configuration)
    - [Thresholds](#thresholds)
 4. [Metric Packages](#metric-packages)
 5. [Complete Example](#complete-example)
@@ -25,9 +25,9 @@ This document provides a complete reference for all configuration options availa
 The root level of a Quivra configuration file contains three main sections:
 
 ```yaml
-data_sources:    # List of data source definitions (alias: datasets)
+sources:         # Define your data sources
   - ...
-analysis_tasks:  # List of analysis tasks to execute (alias: estimators)
+validate:        # Define validation checks to run
   - ...
 metric_packages: # Optional: custom metric packages to load
   - ...
@@ -35,23 +35,23 @@ metric_packages: # Optional: custom metric packages to load
 
 ### Fields
 
-| Field | Type | Required | Alias | Description |
-|-------|------|----------|-------|-------------|
-| `data_sources` | list[[DataSourceDefinition](#data-sources)] | Yes | `datasets` | Defines logical datasets from files or databases |
-| `analysis_tasks` | list[[AnalysisTask](#analysis-tasks)] | Yes | `estimators` | Defines analyses to perform on data sources |
+| Field | Type | Required | Aliases | Description |
+|-------|------|----------|---------|-------------|
+| `sources` | list[[SourceDefinition](#sources)] | Yes | `data_sources`, `datasets` | Defines logical datasets from files or databases |
+| `validate` | list[[ValidationTask](#validate)] | Yes | `analysis_tasks`, `estimators` | Defines validation checks to run on data sources |
 | `metric_packages` | list[string] | No | - | Python packages/modules containing custom metrics |
 
 ---
 
-## Data Sources
+## Sources
 
-A **data source** is a logical dataset constructed by loading and optionally joining one or more files or database queries.
+A **source** is a logical dataset constructed by loading and optionally joining one or more files or database queries.
 
 ```yaml
-data_sources:
-  - name: my_dataset              # Unique identifier for this data source
+sources:
+  - name: my_dataset              # Unique identifier for this source
     files:                        # List of files or database sources
-      - alias: source1            # Unique alias within this data source
+      - alias: source1            # Unique alias within this source
         path: "data/file.csv"     # File path (local or remote)
         cols: All                 # Columns to select (default: All)
         rename: {}                # Column renaming map (default: {})
@@ -61,11 +61,11 @@ data_sources:
     join: []                      # Optional join rules
 ```
 
-### DataSourceDefinition Fields
+### SourceDefinition Fields
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `name` | string | Yes | Unique name for this data source (referenced by analysis tasks) |
+| `name` | string | Yes | Unique name for this source (referenced by validation tasks) |
 | `files` | list[[FileSource](#file-sources) \| [DatabaseSource](#database-sources)] | Yes | One or more sources to load and optionally join |
 | `join` | list[[JoinRule](#join-rules)] | No | Join rules to combine multiple files (default: []) |
 
@@ -183,7 +183,7 @@ join:
 #### Join Example
 
 ```yaml
-data_sources:
+sources:
   - name: user_with_orders
     files:
       - alias: users
@@ -198,35 +198,35 @@ data_sources:
 
 ---
 
-## Analysis Tasks
+## Validate
 
-An **analysis task** defines a specific analysis to perform on a data source using a data scope and a set of metrics.
+A **validation task** defines checks to perform on a data source using a scope and a set of metrics.
 
 ```yaml
-analysis_tasks:
-  - name: my_analysis                    # Required: unique task identifier
-    dataset: my_dataset                  # Required: data source name (alias for data_source_name)
-    scope: each_column                   # Required: data scope (alias for data_view_strategy)
+validate:
+  - name: my_checks                      # Required: unique task identifier
+    dataset: my_dataset                  # Required: source name to validate
+    scope: each_column                   # Required: how to slice the data
     strategy_options: {}                 # Required for some scopes
-    default_metrics: []                  # Metrics applied to all columns by default
+    checks: []                           # Metrics applied to all columns by default
     column_metrics: []                   # Column-specific metric rules
     thresholds: {}                       # Global thresholds for metrics
     column_thresholds: {}                # Column-specific thresholds
 ```
 
-### AnalysisTask Fields
+### ValidationTask Fields
 
-| Field | Type | Required | Alias | Default | Description |
-|-------|------|----------|-------|---------|-------------|
-| `name` | string | Yes | - | - | Unique identifier for this analysis task |
-| `data_source_name` | string | Yes | `dataset` | - | Name of the data source to analyze |
-| `data_view_strategy` | string | Yes | `scope` | - | Scope for preparing data (see [scopes](#data-scopes)) |
+| Field | Type | Required | Aliases | Default | Description |
+|-------|------|----------|---------|---------|-------------|
+| `name` | string | Yes | - | - | Unique identifier for this validation task |
+| `dataset` | string | Yes | `data_source_name` | - | Name of the source to validate |
+| `scope` | string | Yes | `view`, `data_view_strategy` | - | How to prepare data (see [Scopes](#scopes)) |
 | `strategy_options` | dict | No* | - | `{}` | Scope-specific options (*required for some scopes) |
 | `references` | dict[string, string] | No | - | `{}` | Cross-table references for referential integrity metrics (see [Cross-Table References](#cross-table-references)) |
 | `group_by` | string \| list[string] | No | - | - | Top-level option for grouping (moved to strategy_options) |
 | `order_by` | string \| list[string] | No | - | - | Top-level option for ordering (moved to strategy_options) |
 | `expr` | string | No | - | - | Shorthand for `expr_check` metric. Polars SQL expression (e.g., `"a > 0"`). |
-| `default_metrics` | list[string] | No | - | `[]` | Metrics to apply to all columns (unless overridden by column_metrics) |
+| `checks` | list[string] | No | `default_metrics` | `[]` | Metrics to apply to all columns (unless overridden by column_metrics) |
 | `column_metrics` | list[[ColumnMetricRule](#column-metric-rules)] | No | - | `[]` | Column-specific metric rules (by column name or regex) |
 | `thresholds` | dict[string, [ThresholdRule](#thresholds)] | No | - | `{}` | Global thresholds for metrics |
 | `column_thresholds` | dict[string, dict[string, [ThresholdRule](#thresholds)]] | No | - | `{}` | Column-specific thresholds |
@@ -242,7 +242,7 @@ The `references` field enables cross-table validation by mapping alias names to 
 **Syntax:**
 
 ```yaml
-analysis_tasks:
+validate:
   - name: validate_orders
     dataset: orders
     scope: each_column
@@ -330,9 +330,9 @@ column_metrics:
 
 ---
 
-### Data Scopes
+### Scopes
 
-A **data scope** (formerly "view strategy") determines how data is prepared and presented to metrics.
+A **scope** determines how data is prepared and presented to metrics.
 
 | Scope | Description | Required Options | Capabilities |
 |-------|-------------|------------------|--------------|
@@ -417,27 +417,27 @@ strategy_options:
 
 ---
 
-### Metrics Configuration
+### Checks Configuration
 
-#### default_metrics
+#### checks
 
-List of metric names to apply to all columns (or slices, depending on strategy).
+List of metric names to apply to all columns (or slices, depending on scope).
 
 ```yaml
-default_metrics:
+checks:
   - column_null_percentage
   - column_mean
   - row_count
 ```
 
-Metrics in `default_metrics` are applied unless overridden by `column_metrics` for specific columns.
+Metrics in `checks` are applied unless overridden by `column_metrics` for specific columns.
 
 #### Parameterized Metrics
 
 Metrics can accept runtime parameters. Parameters are specified using a dict/object format:
 
 ```yaml
-default_metrics:
+checks:
   # Simple metric (string)
   - row_count
   
@@ -593,8 +593,8 @@ metric_packages:
 metric_packages:
   - my_company.metrics
 
-# Data source definitions
-data_sources:
+# Source definitions
+sources:
   # Example 1: Single CSV file
   - name: sales_data
     files:
@@ -628,19 +628,19 @@ data_sources:
         connection_uri: "postgresql://user:pwd@db.example.com:5432/logs"
         query: "SELECT timestamp, severity, message FROM error_logs WHERE timestamp > NOW() - INTERVAL '24 hours'"
 
-# Analysis tasks
-analysis_tasks:
+# Validation tasks
+validate:
   # Task 1: Basic column checks
   - name: sales_quality_checks
     dataset: sales_data
-    view: column_global
-    default_metrics:
+    scope: each_column
+    checks:
       - row_count
       - column_null_percentage
       - column_unique_count
     column_metrics:
       - cols: [revenue, units]
-        metrics: [column_mean, column_std, column_min, column_max]
+        metrics: [column_mean, column_stddev, column_min, column_max]
     thresholds:
       column_null_percentage:
         max: 0.01  # Max 1% nulls globally
@@ -654,10 +654,9 @@ analysis_tasks:
   # Task 2: Grouped analysis for stability checks
   - name: user_stability_analysis
     dataset: user_analysis
-    view: grouped_column_iterative
-    strategy_options:
-      id_col: user_id
-      order_col: signup_date
+    scope: per_group
+    group_by: user_id
+    order_by: signup_date
     column_metrics:
       - cols: [plan_type]
         metrics: [cross_run_output_stability]
@@ -665,23 +664,23 @@ analysis_tasks:
   # Task 3: Correlation analysis
   - name: revenue_drivers
     dataset: sales_data
-    view: predictor_target_correlation
+    scope: correlation
     strategy_options:
       predictor_cols: [units]
       target_cols: [revenue]
-      group_by_cols: [region]
-    default_metrics: [pearson_r]
+      group_by: [region]
+    checks: [pearson_r]
     thresholds:
       pearson_r:
         min: 0.5  # Expect strong correlation (≥0.5)
 
-  # Task 4: Slice analysis
+  # Task 4: Table-level analysis
   - name: check_feature_consistency
     dataset: sales_data
-    view: slice_aggregate
+    scope: table
     strategy_options:
       column_range: "revenue,units"
-    default_metrics: [slice_mean, data_exists_in_slice]
+    checks: [data_exists_in_slice]
 ```
 
 ---
@@ -697,4 +696,4 @@ analysis_tasks:
 
 ---
 
-*Configuration Reference for Quivra v0.2.0 | Updated: 2026-01-02 | [Project Home](../README.md)*
+*Configuration Reference for Quivra | Updated: 2026-01-05 | [Project Home](../README.md)*

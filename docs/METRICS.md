@@ -123,7 +123,7 @@ Calculates the percentage of null values in a column.
 ```yaml
 tasks:
   - name: completeness_check
-    view_strategy: slice_column_iterative
+    scope: each_column
     metrics:
       - column_null_percentage
     thresholds:
@@ -146,7 +146,7 @@ Calculates the percentage of unique values in a column.
 ```yaml
 tasks:
   - name: check_primary_keys
-    view_strategy: slice_column_iterative
+    scope: each_column
     columns:
       - user_id
       - session_id
@@ -171,7 +171,7 @@ Calculates the mean of a numeric column, ignoring nulls.
 ```yaml
 tasks:
   - name: average_scores
-    view_strategy: slice_column_iterative
+    scope: each_column
     columns:
       - score
       - rating
@@ -217,7 +217,7 @@ Calculates the maximum value of a numeric column.
 ```yaml
 tasks:
   - name: validate_ranges
-    view_strategy: slice_column_iterative
+    scope: each_column
     columns:
       - temperature_celsius
     metrics:
@@ -259,7 +259,7 @@ Computes the pth percentile of a numeric column.
 ```yaml
 tasks:
   - name: response_time_sla
-    view_strategy: slice_column_iterative
+    scope: each_column
     columns:
       - response_time_ms
     metrics:
@@ -290,7 +290,7 @@ Counts the number of duplicate rows in the dataset.
 ```yaml
 tasks:
   - name: check_duplicates
-    view_strategy: all_rows
+    scope: table
     metrics:
       - duplicate_row_count
     thresholds:
@@ -312,7 +312,7 @@ Counts the number of unique (distinct) values in a column.
 ```yaml
 tasks:
   - name: category_diversity
-    view_strategy: slice_column_iterative
+    scope: each_column
     columns:
       - product_category
       - customer_segment
@@ -347,7 +347,7 @@ Calculates percentage of non-null values matching a regex pattern.
 ```yaml
 tasks:
   - name: validate_ids
-    view_strategy: slice_column_iterative
+    scope: each_column
     columns:
       - order_id
     metrics:
@@ -379,7 +379,7 @@ Calculates percentage of values within an inclusive numeric range.
 ```yaml
 tasks:
   - name: validate_scores
-    view_strategy: slice_column_iterative
+    scope: each_column
     columns:
       - confidence_score
     metrics:
@@ -410,7 +410,7 @@ Calculates percentage of values respecting a maximum number of decimal places.
 ```yaml
 tasks:
   - name: validate_currency
-    view_strategy: slice_column_iterative
+    scope: each_column
     columns:
       - price
     metrics:
@@ -435,7 +435,7 @@ Calculates percentage of dates that are NOT in the future (i.e., <= current time
 ```yaml
 tasks:
   - name: validate_dates
-    view_strategy: slice_column_iterative
+    scope: each_column
     columns:
       - created_at
     metrics:
@@ -464,7 +464,7 @@ Calculates percentage of values in an allowed set.
 ```yaml
 tasks:
   - name: validate_statuses
-    view_strategy: slice_column_iterative
+    scope: each_column
     columns:
       - order_status
     metrics:
@@ -499,7 +499,7 @@ Checks percentage of rows with unique key combinations (primary key constraint).
 ```yaml
 tasks:
   - name: validate_composite_key
-    view_strategy: all_rows
+    scope: table
     metrics:
       - unique_key_check:
           columns:
@@ -527,7 +527,7 @@ Detects type mismatches in a column (e.g., numeric strings in String columns).
 ```yaml
 tasks:
   - name: detect_type_errors
-    view_strategy: slice_column_iterative
+    scope: each_column
     columns:
       - user_name
       - product_description
@@ -552,7 +552,7 @@ Checks percentage of numeric TRL scores within [1, 9] inclusive.
 ```yaml
 tasks:
   - name: validate_trl_scores
-    view_strategy: slice_column_iterative
+    scope: each_column
     columns:
       - trl_score
     metrics:
@@ -577,7 +577,7 @@ Checks percentage of values that are valid adoption categories.
 ```yaml
 tasks:
   - name: validate_adoption_stages
-    view_strategy: slice_column_iterative
+    scope: each_column
     columns:
       - adoption_stage
     metrics:
@@ -651,7 +651,7 @@ Calculates statistics on the difference between Judge score and mean Expert scor
 ```yaml
 tasks:
   - name: scoring_consistency
-    view_strategy: all_rows
+    scope: table
     metrics:
       - judge_expert_score_consistency
     thresholds:
@@ -695,24 +695,26 @@ Analyzes stability of a numeric/temporal column across multiple data points.
 
 **Example:**
 ```yaml
-data_sources:
+sources:
   - name: model_runs
-    file: runs/*.json
-    order_by: run_timestamp
+    files:
+      - alias: runs
+        path: runs/*.json
 
-tasks:
+validate:
   - name: output_stability
-    view_strategy: slice_column_iterative
-    columns:
-      - prediction_score
-    metrics:
+    dataset: model_runs
+    scope: per_group
+    order_by: run_timestamp
+    checks:
       - cross_run_output_stability
+    column_metrics:
+      - cols: [prediction_score]
+        metrics: [cross_run_output_stability]
     thresholds:
       cross_run_output_stability:
         stddev:
           max: 0.1  # Low variance required
-        drift:
-          max: 0.5  # Limited drift from first to last
 ```
 
 ---
@@ -731,15 +733,18 @@ Computes Pearson correlation between each predictor column and a target variable
 
 **Example:**
 ```yaml
-tasks:
+validate:
   - name: feature_correlations
-    view_strategy: custom_predictor_target_strategy
-    metrics:
+    dataset: my_data
+    scope: correlation
+    strategy_options:
+      predictor_cols: [feature_1, feature_2, feature_3]
+      target_cols: [outcome]
+    checks:
       - pearson_r
     thresholds:
       pearson_r:
-        min_correlation:
-          min: 0.3  # Minimum correlation threshold
+        min: 0.3  # Minimum correlation threshold
 ```
 
 **Return value example:**

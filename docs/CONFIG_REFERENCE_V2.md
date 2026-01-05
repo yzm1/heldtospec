@@ -1,4 +1,12 @@
-# Quivra Configuration DSL v2 Reference
+# Quivra Configuration DSL v2 Reference (Draft)
+
+> ⚠️ **Status: Draft/Experimental**
+> 
+> This document describes a future configuration format that is **not yet fully implemented**.
+> For the current configuration format, see [CONFIG_REFERENCE.md](CONFIG_REFERENCE.md).
+>
+> The current implementation uses `sources` / `validate` / `checks` terminology which is
+> documented in the main CONFIG_REFERENCE.md.
 
 Quivra v2 introduces a unified, expressive configuration language designed to handle complex data quality workflows, including cross-table checks, anomaly detection, and data contracts.
 

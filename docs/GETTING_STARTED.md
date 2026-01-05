@@ -64,17 +64,17 @@ id,name,score
 Create `config.yaml`:
 
 ```yaml
-data_sources:  # `datasets` is accepted as an alias
+sources:  # Define your data sources (aliases: data_sources, datasets)
   - name: my_data
     files:
       - alias: csv_file
         path: data.csv
 
-analysis_tasks:
+validate:  # Define validation checks (aliases: analysis_tasks)
   - name: basic_quality
     dataset: my_data
     scope: each_column
-    default_metrics:
+    checks:
       - row_count
       - column_null_percentage
       - column_mean
@@ -111,11 +111,11 @@ quivra -c config.yaml
 Update your config to fail when null percentage exceeds 10%:
 
 ```yaml
-analysis_tasks:
+validate:
   - name: basic_quality
     dataset: my_data
     scope: each_column
-    default_metrics:
+    checks:
       - column_null_percentage
     thresholds:
       column_null_percentage:
