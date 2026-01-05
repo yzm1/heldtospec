@@ -1,0 +1,33 @@
+from functools import lru_cache
+
+import polars as pl
+
+from ..errors import DataIngestError
+from .cache import CACHE_SIZE
+from .loaders import register_loader
+
+try:
+    import deltalake
+except ImportError:
+    deltalake = None
+
+
+@register_loader([".delta"])
+@lru_cache(maxsize=CACHE_SIZE)
+def read_delta(path: str) -> pl.LazyFrame:
+    """
+    Reads a Delta Lake table into a Polars LazyFrame.
+
+    Args:
+        path: Path to the Delta table directory.
+    """
+    if deltalake is None:
+        raise ImportError(
+            "deltalake is required for Delta Lake support. Install with 'pip install quivra[delta]'"
+        )
+
+    try:
+        # Polars supports scan_delta for lazy loading
+        return pl.scan_delta(path)
+    except Exception as e:
+        raise DataIngestError(f"Error reading Delta table '{path}': {e}") from e

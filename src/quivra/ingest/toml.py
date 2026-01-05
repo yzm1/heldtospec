@@ -24,7 +24,7 @@ else:
 def read_toml(path: str) -> pl.LazyFrame:
     """
     Reads a TOML file into a Polars LazyFrame.
-    
+
     Supports local and remote paths via fsspec.
     """
     if tomllib is None:

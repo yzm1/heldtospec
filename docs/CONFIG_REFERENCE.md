@@ -73,7 +73,7 @@ sources:
 
 ### File Sources
 
-Defines a file-based data source (CSV, TSV, JSON, JSONL, Parquet, Arrow/Feather, Excel, YAML). Supports local paths and remote URLs (S3, HTTP/HTTPS).
+Defines a file-based data source (CSV, TSV, JSON, JSONL, Parquet, Arrow/Feather, Excel, YAML, TOML, XML, SQLite, Avro, Delta Lake, Iceberg). Supports local paths and remote URLs (S3, HTTP/HTTPS).
 
 ```yaml
 - alias: my_file                        # Required: unique identifier within data source
@@ -83,6 +83,9 @@ Defines a file-based data source (CSV, TSV, JSON, JSONL, Parquet, Arrow/Feather,
   row_query: "value > 100"              # Optional: Polars filter expression
   data_path: "records"                  # Optional: JSON path for nested data
   json_columns_to_normalize: [metadata] # Optional: expand JSON string columns
+  xpath: "//record"                     # Optional: XPath for XML files
+  table: "users"                        # Optional: Table name for SQLite files
+  query: "SELECT * FROM users"          # Optional: SQL query for SQLite files
 ```
 
 #### FileSource Fields
@@ -90,7 +93,7 @@ Defines a file-based data source (CSV, TSV, JSON, JSONL, Parquet, Arrow/Feather,
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `alias` | string | Yes | - | Unique identifier for this file within the data source |
-| `path` | string | Yes | - | File path (local or remote: `s3://`, `http://`, `https://`, `gs://`, `abfs://`). Query parameters supported (e.g., `?version=2`) |
+| `path` | string | Yes | - | File path (local or remote: `s3://`, `http://`, `https://`, `gs://`, `abfs://`). Query parameters supported (e.g., `?version=2`). For Delta Lake, point to the table directory. For Iceberg, point to the metadata file or table directory (if version-hint exists). |
 | `cols` | list[string] \| `"All"` \| `"None"` | No | `"All"` | Columns to select. `"All"` = all columns, `"None"` = no columns, `[...]` = specific columns |
 | `rename` | dict[string, string] | No | `{}` | Map of `{old_name: new_name}` for column renaming |
 | `row_query` | string \| null | No | `null` | Polars SQL-style filter expression (e.g., `"age > 18 AND status = 'active'"`) |
@@ -98,6 +101,9 @@ Defines a file-based data source (CSV, TSV, JSON, JSONL, Parquet, Arrow/Feather,
 > **Security Warning:** The `row_query` field executes SQL expressions directly against your data. While Polars expressions are generally safe, avoid using untrusted input in `row_query` strings, especially if constructing configurations dynamically.
 
 | `data_path` | string \| null | No | `null` | For JSON files: JSONPath to extract nested data (e.g., `"data.records"`) |
+| `xpath` | string \| null | No | `null` | For XML files: XPath expression to select elements (e.g., `"//book"`) |
+| `table` | string \| null | No | `null` | For SQLite files: Table name to read |
+| `query` | string \| null | No | `null` | For SQLite files: SQL query to execute |
 | `xpath` | string \| null | No | `null` | For XML files: XPath expression to select elements (e.g., `"//book"`). Requires `quivra[xml]`. |
 | `table` | string \| null | No | `null` | For SQLite files: Name of the table to read. |
 | `query` | string \| null | No | `null` | For SQLite files: SQL query to execute. Takes precedence over `table`. |

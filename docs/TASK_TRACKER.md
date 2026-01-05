@@ -87,8 +87,8 @@
 | 1.7.5 | **Implement TSV support using `scan_csv(separator='\\t')`** | 1.5.1 | src/quivra/ingest/tsv.py | Low | Should | completed | A1 |
 | 1.7.6 | Register `.tsv` and `.tab` extensions | 1.7.5 | src/quivra/ingest/tsv.py | Low | Should | completed | A1 |
 | 1.7.7 | Write unit tests for TSV loading | 1.7.6 | tests/unit/test_ingest_tsv.py | Low | Should | completed | A1 |
-| 1.7.8 | Investigate Avro support - check if Polars bundles or needs dependency | 1.5.1 | Research task | Low | Could | not-started | |
-| 1.7.9 | Implement Avro loader if native Polars support available | 1.7.8 | src/quivra/ingest/avro.py | Medium | Could | not-started | |
+| 1.7.8 | Investigate Avro support - check if Polars bundles or needs dependency | 1.5.1 | Research task | Low | Could | completed | |
+| 1.7.9 | Implement Avro loader if native Polars support available | 1.7.8 | src/quivra/ingest/avro.py | Medium | Could | completed | |
 | 1.7.10 | Document native file format support in README | 1.6.2, 1.7.2, 1.7.6 | README.md | Low | Must | completed | A1 |
 | 1.8.1 | **Create `quivra[excel]` optional dependency group** | 12.1.1 | pyproject.toml | Low | Must | completed | A1 |
 | 1.8.2 | Add `openpyxl` and `xlrd` to `quivra[excel]` extras | 1.8.1 | pyproject.toml | Low | Must | completed | A1 |
@@ -96,17 +96,17 @@
 | 1.8.4 | Register `.xlsx` and `.xls` extensions (requires excel extra) | 1.8.3 | src/quivra/ingest/excel.py | Low | Must | completed | A1 |
 | 1.8.5 | Write unit tests for Excel loading (mock Excel files) | 1.8.4 | tests/unit/test_ingest_excel.py | Medium | Must | completed | A1 |
 | 1.8.6 | Document Excel support and installation in README | 1.8.4 | README.md, docs/CONFIG_REFERENCE.md | Low | Must | completed | A1 |
-| 1.8.7 | **Create `quivra[delta]` optional dependency group** | 12.1.1 | pyproject.toml | Low | Should | not-started | |
-| 1.8.8 | Add `deltalake` to `quivra[delta]` extras | 1.8.7 | pyproject.toml | Low | Should | not-started | |
-| 1.8.9 | Implement Delta Lake loader using `pl.read_delta()` or `scan_delta()` | 1.8.8 | src/quivra/ingest/delta.py | High | Should | not-started | |
-| 1.8.10 | Register Delta Lake path detection (directory-based) | 1.8.9 | src/quivra/ingest/delta.py | Medium | Should | not-started | |
-| 1.8.11 | Write integration tests for Delta Lake loading | 1.8.10 | tests/integration/test_delta.py | High | Should | not-started | |
-| 1.8.12 | Document Delta Lake support (time travel, versions) | 1.8.10 | docs/CONFIG_REFERENCE.md | Medium | Should | not-started | |
-| 1.8.13 | **Create `quivra[iceberg]` optional dependency group** | 12.1.1 | pyproject.toml | Low | Should | not-started | |
-| 1.8.14 | Add `pyiceberg` to `quivra[iceberg]` extras | 1.8.13 | pyproject.toml | Low | Should | not-started | |
-| 1.8.15 | Implement Iceberg loader using `pyiceberg` + Polars | 1.8.14 | src/quivra/ingest/iceberg.py | High | Should | not-started | |
-| 1.8.16 | Write integration tests for Iceberg tables | 1.8.15 | tests/integration/test_iceberg.py | High | Should | not-started | |
-| 1.8.17 | Document Iceberg support (catalogs, snapshots) | 1.8.15 | docs/CONFIG_REFERENCE.md | Medium | Should | not-started | |
+| 1.8.7 | **Create `quivra[delta]` optional dependency group** | 12.1.1 | pyproject.toml | Low | Should | completed | |
+| 1.8.8 | Add `deltalake` to `quivra[delta]` extras | 1.8.7 | pyproject.toml | Low | Should | completed | |
+| 1.8.9 | Implement Delta Lake loader using `pl.read_delta()` or `scan_delta()` | 1.8.8 | src/quivra/ingest/delta.py | High | Should | completed | |
+| 1.8.10 | Register Delta Lake path detection (directory-based) | 1.8.9 | src/quivra/ingest/delta.py | Medium | Should | completed | |
+| 1.8.11 | Write integration tests for Delta Lake loading | 1.8.10 | tests/integration/test_delta.py | High | Should | completed | |
+| 1.8.12 | Document Delta Lake support (time travel, versions) | 1.8.10 | docs/CONFIG_REFERENCE.md | Medium | Should | completed | |
+| 1.8.13 | **Create `quivra[iceberg]` optional dependency group** | 12.1.1 | pyproject.toml | Low | Should | completed | |
+| 1.8.14 | Add `pyiceberg` to `quivra[iceberg]` extras | 1.8.13 | pyproject.toml | Low | Should | completed | |
+| 1.8.15 | Implement Iceberg loader using `pyiceberg` + Polars | 1.8.14 | src/quivra/ingest/iceberg.py | High | Should | completed | |
+| 1.8.16 | Write integration tests for Iceberg tables | 1.8.15 | tests/integration/test_iceberg.py | High | Should | completed | |
+| 1.8.17 | Document Iceberg support (catalogs, snapshots) | 1.8.15 | docs/CONFIG_REFERENCE.md | Medium | Should | completed | |
 | 1.8.18 | Create `quivra[orc]` optional dependency (if requested) | 12.1.1 | pyproject.toml | Low | Could | not-started | |
 | 1.8.19 | Create `quivra[hudi]` optional dependency (if requested) | 12.1.1 | pyproject.toml | Low | Could | not-started | |
 | 1.8.20 | Create ADR documenting file format support strategy | 1.8.17 | docs/ADR/0024-file-formats.md | Low | Should | not-started | |
@@ -133,7 +133,7 @@
 | 1.10.3 | Register `.xml` extension in loader registry | 1.10.1 | src/quivra/ingest/xml.py | Low | Could | completed | A1 |
 | 1.10.4 | Support XPath-based record extraction | 1.10.1 | `xpath: "//record"` config | High | Could | completed | A1 |
 | 1.10.5 | Write unit tests for XML loading | 1.10.3 | tests/unit/test_ingest_xml.py | Medium | Could | completed | A1 |
-| 1.10.6 | Document XML format support | 1.10.3 | docs/CONFIG_REFERENCE.md | Low | Could | not-started | |
+| 1.10.6 | Document XML format support | 1.10.3 | docs/CONFIG_REFERENCE.md | Low | Could | completed | |
 
 ### 1.11 SQLite File Database Support
 

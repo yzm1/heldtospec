@@ -1,9 +1,11 @@
-import pytest
-import polars as pl
-from quivra.ingest.toml import read_toml
-from quivra.ingest.core import load_source
-from quivra.config import FileSource
 import sys
+
+import polars as pl
+import pytest
+
+from quivra.config import FileSource
+from quivra.ingest.core import load_source
+from quivra.ingest.toml import read_toml
 
 # Skip tests if tomli is not installed on Python < 3.11
 if sys.version_info < (3, 11):
@@ -11,6 +13,7 @@ if sys.version_info < (3, 11):
         import tomli
     except ImportError:
         pytest.skip("tomli not installed", allow_module_level=True)
+
 
 def test_read_toml_basic(tmp_path):
     toml_content = """
@@ -22,14 +25,15 @@ def test_read_toml_basic(tmp_path):
     """
     f = tmp_path / "example.toml"
     f.write_text(toml_content)
-    
+
     lf = read_toml(str(f))
     df = lf.collect()
-    
+
     assert df.height == 1
     assert df["title"][0] == "TOML Example"
     # Nested table becomes a struct or dict
     assert df["owner"][0]["name"] == "Tom Preston-Werner"
+
 
 def test_read_toml_array_of_tables(tmp_path):
     toml_content = """
@@ -43,17 +47,18 @@ def test_read_toml_array_of_tables(tmp_path):
     """
     f = tmp_path / "products.toml"
     f.write_text(toml_content)
-    
+
     # By default, read_toml returns the root object.
     # So we expect a column "products" which is a list of structs.
     lf = read_toml(str(f))
     df = lf.collect()
-    
+
     assert df.height == 1
     assert "products" in df.columns
     products = df["products"][0]
     assert len(products) == 2
     assert products[0]["name"] == "Hammer"
+
 
 def test_load_source_toml_with_datapath(tmp_path):
     toml_content = """
@@ -67,16 +72,16 @@ def test_load_source_toml_with_datapath(tmp_path):
     """
     f = tmp_path / "servers.toml"
     f.write_text(toml_content)
-    
+
     source = FileSource(
         alias="servers",
         path=str(f),
-        data_path="servers" # Should explode the 'servers' list
+        data_path="servers",  # Should explode the 'servers' list
     )
-    
+
     lf = load_source(source)
     df = lf.collect()
-    
+
     assert df.height == 2
     assert "ip" in df.columns
     assert "role" in df.columns
