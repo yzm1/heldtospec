@@ -579,6 +579,7 @@
 | 9.3.1 | Change `logger.info("DEBUG: ...")` to `logger.debug(...)` in metric_loader.py | None | src/quivra/metric_loader.py:70,73,162,166 | Low | Should | completed | A1 |
 | 9.3.2 | Add public API exports to empty `src/quivra/__init__.py` | None | src/quivra/__init__.py | Low | Could | completed | A1 |
 | 9.3.3 | Investigate/fix metric double-registration warnings during test collection | None | src/quivra/registry.py, tests/ | Medium | Could | completed | A1 |
+| 9.3.4 | **Bug:** Fix `tests/metrics/test_metrics_stats.py` import errors (OutlierCount class vs outlier_count func) | None | tests/metrics/test_metrics_stats.py | Low | Must | completed | A1 |
 
 ### Security & Documentation
 

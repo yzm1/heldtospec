@@ -5,6 +5,7 @@ This shim is maintained for backwards compatibility.
 Please update your imports to use:
     from quivra.cli.profile_renderer import render_profile
 """
+
 import warnings
 
 warnings.warn(
@@ -15,6 +16,6 @@ warnings.warn(
 )
 
 # Re-export for backwards compatibility
-from quivra.cli.profile_renderer import render_profile, _render_column
+from quivra.cli.profile_renderer import _render_column, render_profile
 
 __all__ = ["render_profile", "_render_column"]

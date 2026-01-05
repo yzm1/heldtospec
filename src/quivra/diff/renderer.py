@@ -5,6 +5,7 @@ This shim is maintained for backwards compatibility.
 Please update your imports to use:
     from quivra.cli.diff_renderer import render_diff
 """
+
 import warnings
 
 warnings.warn(
