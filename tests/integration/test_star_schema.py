@@ -4,13 +4,18 @@ Integration test for star schema cross-table validation.
 Tests multi-table referential integrity in a retail data warehouse scenario.
 """
 
+import sys
 import tempfile
 from pathlib import Path
 
 import polars as pl
 import pytest
 
+# Add src/metrics to Python path so metrics can be discovered
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "src"))
+
 from quivra.cli.main import load_configs_from_paths, run_pipeline
+from quivra.metric_loader import discover_and_load_all_metrics
 
 
 @pytest.fixture
@@ -358,16 +363,28 @@ def test_star_schema_referential_integrity(tmp_path, star_schema_data):
     """
     config_yaml = f"""
 data_sources:
-  - name: dimensions
+  - name: customers
     files:
       - alias: customers
         path: {star_schema_data["customers_path"]}
+  
+  - name: products
+    files:
       - alias: products
         path: {star_schema_data["products_path"]}
+  
+  - name: stores
+    files:
       - alias: stores
         path: {star_schema_data["stores_path"]}
+  
+  - name: dates
+    files:
       - alias: dates
         path: {star_schema_data["dates_path"]}
+  
+  - name: promotions
+    files:
       - alias: promotions
         path: {star_schema_data["promotions_path"]}
   
@@ -462,6 +479,7 @@ analysis_tasks:
 
     # Load and run pipeline
     config = load_configs_from_paths([config_path])
+    discover_and_load_all_metrics(current_config=config)
     results_df, exit_code = run_pipeline(config)
 
     # Verify all checks ran
@@ -489,35 +507,33 @@ analysis_tasks:
         & (pl.col("metric") == "referential_integrity")
     )
 
-    # Verify referential integrity percentages
-    # Customer FK: 13 valid out of 15 = 86.67%
-    customer_integrity = customer_result["value"][0]
-    assert 86.0 < customer_integrity < 87.0, (
-        f"Expected ~86.67% customer integrity, got {customer_integrity}"
+    # Verify referential integrity percentages (returned as ratios 0-1)
+    # Customer FK: 13 valid out of 15 = 0.8667 ratio
+    customer_integrity = float(customer_result["value"][0])
+    assert 0.86 < customer_integrity < 0.87, (
+        f"Expected ~0.8667 customer integrity, got {customer_integrity}"
     )
 
-    # Product FK: 14 valid out of 15 = 93.33%
-    product_integrity = product_result["value"][0]
-    assert 93.0 < product_integrity < 94.0, (
-        f"Expected ~93.33% product integrity, got {product_integrity}"
+    # Product FK: 14 valid out of 15 = 0.9333 ratio
+    product_integrity = float(product_result["value"][0])
+    assert 0.93 < product_integrity < 0.94, (
+        f"Expected ~0.9333 product integrity, got {product_integrity}"
     )
 
-    # Store FK: 14 valid out of 15 = 93.33%
-    store_integrity = store_result["value"][0]
-    assert 93.0 < store_integrity < 94.0, (
-        f"Expected ~93.33% store integrity, got {store_integrity}"
+    # Store FK: 14 valid out of 15 = 0.9333 ratio
+    store_integrity = float(store_result["value"][0])
+    assert 0.93 < store_integrity < 0.94, (
+        f"Expected ~0.9333 store integrity, got {store_integrity}"
     )
 
-    # Date FK: 15 valid out of 15 = 100%
-    date_integrity = date_result["value"][0]
-    assert date_integrity == 100.0, (
-        f"Expected 100% date integrity, got {date_integrity}"
-    )
+    # Date FK: 15 valid out of 15 = 1.0 ratio
+    date_integrity = float(date_result["value"][0])
+    assert date_integrity == 1.0, f"Expected 1.0 date integrity, got {date_integrity}"
 
-    # Promo FK: nulls are allowed, should be 100% for non-null values
-    promo_integrity = promo_result["value"][0]
-    assert promo_integrity == 100.0, (
-        f"Expected 100% promo integrity (nulls allowed), got {promo_integrity}"
+    # Promo FK: nulls are allowed, should be 1.0 for non-null values
+    promo_integrity = float(promo_result["value"][0])
+    assert promo_integrity == 1.0, (
+        f"Expected 1.0 promo integrity (nulls allowed), got {promo_integrity}"
     )
 
 
@@ -567,36 +583,41 @@ analysis_tasks:
   
   - name: find_product_orphans
     dataset: sales
-    scope: table
+    scope: each_column
     
     references:
       dim_products: products
     
-    checks:
-      - name: orphan_count
-        parameters:
-          column: product_id
-          parent: dim_products
-          parent_column: product_id
+    column_metrics:
+      - cols: [product_id]
+        metrics:
+          - name: orphan_count
+            parameters:
+              column: product_id
+              parent: dim_products
+              parent_column: product_id
   
   - name: find_store_orphans
     dataset: sales
-    scope: table
+    scope: each_column
     
     references:
       dim_stores: stores
     
-    checks:
-      - name: orphan_count
-        parameters:
-          column: store_id
-          parent: dim_stores
-          parent_column: store_id
+    column_metrics:
+      - cols: [store_id]
+        metrics:
+          - name: orphan_count
+            parameters:
+              column: store_id
+              parent: dim_stores
+              parent_column: store_id
 """
     config_path = tmp_path / "orphan_config.yaml"
     config_path.write_text(config_yaml)
 
     config = load_configs_from_paths([config_path])
+    discover_and_load_all_metrics(current_config=config)
     results_df, exit_code = run_pipeline(config)
 
     # Verify orphan counts match expected
@@ -690,6 +711,7 @@ analysis_tasks:
     config_path.write_text(config_yaml)
 
     config = load_configs_from_paths([config_path])
+    discover_and_load_all_metrics(current_config=config)
     results_df, exit_code = run_pipeline(config)
 
     # Customer coverage: 7 customers in dim, all 7 used in sales (100%)
@@ -807,6 +829,7 @@ analysis_tasks:
     config_path.write_text(config_yaml)
 
     config = load_configs_from_paths([config_path])
+    discover_and_load_all_metrics(current_config=config)
     results_df, exit_code = run_pipeline(config)
 
     # Should have many results from comprehensive validation
@@ -877,6 +900,7 @@ analysis_tasks:
     config_path.write_text(config_yaml)
 
     config = load_configs_from_paths([config_path])
+    discover_and_load_all_metrics(current_config=config)
     results_df, exit_code = run_pipeline(config)
 
     # Promo FK should be 100% valid (nulls are allowed, no orphans)
