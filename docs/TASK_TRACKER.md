@@ -888,7 +888,7 @@
 | 13.1.3 | Implement `orphan_rows` metric - return first N orphan rows | 13.1.2 | Debugging aid, sample_size param | Low | Should | completed | A1 |
 | 13.1.4 | Implement `lookup_coverage` metric - % of parent values used | 13.1.1 | Reverse of orphan | Low | Should | completed | A1 |
 | 13.1.5 | Implement `foreign_key_null_rate` metric - % of FK column that is null | 13.0.6 | Optional FK validation | Low | Could | completed | A1 |
-| 13.1.6 | Add integration test: star schema with 5 dimension tables | 13.1.1 | tests/integration/test_cross_table.py | Medium | Must | in-progress | A1 |
+| 13.1.6 | Add integration test: star schema with 5 dimension tables | 13.1.1 | tests/integration/test_star_schema.py | Medium | Must | completed | A1 |
 | 13.1.7 | Add example: data-lake multi-table validation | 13.1.1 | examples/cross-table/ | Low | Should | not-started | |
 
 ### 13.2 Join Cardinality
