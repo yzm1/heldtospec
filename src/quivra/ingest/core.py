@@ -4,9 +4,12 @@ from typing import Any, cast
 import polars as pl
 from polars.exceptions import PolarsError
 
+from ..cancellation import CancellationToken
 from ..config import DatabaseSource, FileSource
 from ..errors import ConfigError, DataIngestError, RemoteSourceError
 from ..log import logger
+from ..progress import ProgressCallback
+from ..timeout import NullTimeoutContext, TimeoutContext
 
 # Import loaders to trigger registration
 from . import (
@@ -37,8 +40,32 @@ from .utils import (
 )
 
 
-def load_source(source: FileSource | DatabaseSource) -> pl.LazyFrame:
-    """Loads, processes (select, rename, filter, normalize), and returns a LazyFrame."""
+def load_source(
+    source: FileSource | DatabaseSource,
+    *,
+    cancellation_token: CancellationToken | None = None,
+    on_progress: ProgressCallback | None = None,
+    timeout_ctx: TimeoutContext | NullTimeoutContext | None = None,
+) -> pl.LazyFrame:
+    """Loads, processes (select, rename, filter, normalize), and returns a LazyFrame.
+
+    Args:
+        source: The file or database source configuration
+        cancellation_token: Optional token to check for cancellation requests
+        on_progress: Optional callback for progress updates (current, total)
+        timeout_ctx: Optional timeout context for time-limiting the operation
+
+    Returns:
+        A Polars LazyFrame with the loaded and processed data
+    """
+    # Check for early cancellation
+    if cancellation_token is not None:
+        cancellation_token.raise_if_cancelled()
+
+    # Check for timeout
+    if timeout_ctx is not None:
+        timeout_ctx.check()
+
     lf: pl.LazyFrame | None = None
 
     if isinstance(source, DatabaseSource):

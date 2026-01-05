@@ -1,3 +1,6 @@
+import polars as pl
+
+
 def test_partitioned_strategy(
     sample_lazyframe_for_strategies: pl.LazyFrame,
     available_cols_for_strategies: list[str],

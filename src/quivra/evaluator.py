@@ -9,12 +9,15 @@ from typing import List as TypingList
 
 import polars as pl
 
+from .cancellation import CancellationToken
 from .config import AnalysisTask, ColumnMetricRule, MetricSpec, ThresholdRule
 from .config.utils import parse_metric_spec
 from .errors import ExitCode, MetricError
 from .log import logger
 from .metric_result import MetricResult
+from .progress import ProgressCallback
 from .registry import metrics as get_metric_funcs
+from .timeout import NullTimeoutContext, TimeoutContext
 
 
 @dataclass(frozen=True)
@@ -498,6 +501,10 @@ def yield_analysis_task_results(
     task_config: AnalysisTask,
     view_strategy_iterator: Iterator[tuple[Any, dict[str, Any]]],
     data_sources_cache: dict[str, pl.LazyFrame] | None = None,
+    *,
+    cancellation_token: CancellationToken | None = None,
+    on_progress: ProgressCallback | None = None,
+    timeout_ctx: TimeoutContext | NullTimeoutContext | None = None,
 ) -> Iterator[dict[str, Any]]:
     """
     Yields results for a single AnalysisTask by iterating through data slices.
@@ -506,6 +513,9 @@ def yield_analysis_task_results(
         task_config: The analysis task configuration
         view_strategy_iterator: Iterator yielding (data_slice, meta_info) tuples
         data_sources_cache: Optional dict of all loaded data sources for cross-table metrics
+        cancellation_token: Optional token to check for cancellation requests
+        on_progress: Optional callback for progress updates (current, total)
+        timeout_ctx: Optional timeout context for time-limiting the operation
     """
     # Build references dict from task config if needed
     references_dict: dict[str, pl.LazyFrame] | None = None
@@ -522,7 +532,21 @@ def yield_analysis_task_results(
 
     processed_slices_count = 0
     for data_slice, meta_info in view_strategy_iterator:
+        # --- Check for cancellation ---
+        if cancellation_token is not None:
+            cancellation_token.raise_if_cancelled()
+
+        # --- Check for timeout ---
+        if timeout_ctx is not None:
+            timeout_ctx.check()
+
         processed_slices_count += 1
+
+        # --- Report progress if callback provided ---
+        if on_progress is not None:
+            # Note: total is unknown when using an iterator, pass -1 to signal that
+            on_progress(processed_slices_count, -1)
+
         logger.debug(
             f"AnalysisTask '{task_config.name}': Processing slice {processed_slices_count} with meta: {meta_info}"
         )
@@ -616,22 +640,40 @@ def run_analysis_task(
     input_data_context: pl.LazyFrame,
     view_strategy_iterator: Iterator[tuple[Any, dict[str, Any]]],
     data_sources_cache: dict[str, pl.LazyFrame] | None = None,
+    *,
+    cancellation_token: CancellationToken | None = None,
+    on_progress: ProgressCallback | None = None,
+    timeout_ctx: TimeoutContext | NullTimeoutContext | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
     """
     Runs a single AnalysisTask by iterating through data slices (from view_strategy_iterator)
     and applying metrics using a dispatch mechanism based on the task's data_view_strategy.
 
+    Args:
+        task_config: The analysis task configuration
+        input_data_context: Primary LazyFrame (for logging/context)
+        view_strategy_iterator: Iterator yielding (data_slice, meta_info) tuples
+        data_sources_cache: Optional dict of all loaded data sources
+        cancellation_token: Optional token to check for cancellation requests
+        on_progress: Optional callback for progress updates (current, total)
+        timeout_ctx: Optional timeout context for time-limiting the operation
+
     Returns:
         Tuple of (results_list, exit_code) where exit_code is:
         - ExitCode.SUCCESS if all metrics succeeded
         - ExitCode.METRIC_ERROR if any metric execution errors occurred
-        - ExitCode.THRESHOLD_VIOLATION if thresholds are violated (future implementation)
+        - ExitCode.THRESHOLD_VIOLATION if thresholds are violated
     """
     all_task_results: list[dict[str, Any]] = []
     has_metric_errors = False
 
     for result in yield_analysis_task_results(
-        task_config, view_strategy_iterator, data_sources_cache
+        task_config,
+        view_strategy_iterator,
+        data_sources_cache,
+        cancellation_token=cancellation_token,
+        on_progress=on_progress,
+        timeout_ctx=timeout_ctx,
     ):
         value_str = str(result.get("value", ""))
         if value_str.startswith("ERROR:") or result.get("metric") in (
