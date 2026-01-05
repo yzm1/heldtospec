@@ -144,6 +144,9 @@ def test_main_version(mock_parse_args, mock_exit, capsys):
         format="markdown",
         stream=None,
         migrate_config=None,
+        timeout=None,
+        command=None,
+        workers=1,
     )
 
     main()
@@ -179,10 +182,15 @@ def test_main_list_metrics(
         format="markdown",
         stream=None,
         migrate_config=None,
+        timeout=None,
+        command=None,
+        workers=1,
     )
     mock_get_all.return_value = {}
+    mock_exit.side_effect = SystemExit
 
-    main()
+    with pytest.raises(SystemExit):
+        main()
 
     mock_discover.assert_called_once()
     mock_exit.assert_called_with(ExitCode.SUCCESS)
@@ -210,6 +218,9 @@ def test_main_no_config(mock_parse_args, mock_exit):
         format="markdown",
         stream=None,
         migrate_config=None,
+        timeout=None,
+        command=None,
+        workers=1,
     )
 
     # Mock exit to raise SystemExit so we can catch it
@@ -357,6 +368,9 @@ def test_main_build_config(mock_parse_args, mock_exit, mock_builder, capsys):
         format="markdown",
         stream=None,
         migrate_config=None,
+        timeout=None,
+        command=None,
+        workers=1,
     )
 
     mock_exit.side_effect = SystemExit
@@ -420,10 +434,15 @@ def test_main_config_error(mock_load, mock_parse_args, mock_exit):
         format="markdown",
         stream=None,
         migrate_config=None,
+        timeout=None,
+        command=None,
+        workers=1,
     )
     mock_load.side_effect = ConfigError("Bad config")
+    mock_exit.side_effect = SystemExit
 
-    main()
+    with pytest.raises(SystemExit):
+        main()
 
     mock_exit.assert_called_with(ExitCode.CONFIG_ERROR)
 
@@ -448,10 +467,15 @@ def test_main_unexpected_error(mock_load, mock_parse_args, mock_exit):
         format="markdown",
         stream=None,
         migrate_config=None,
+        timeout=None,
+        command=None,
+        workers=1,
     )
     mock_load.side_effect = Exception("Boom")
+    mock_exit.side_effect = SystemExit
 
-    main()
+    with pytest.raises(SystemExit):
+        main()
 
     mock_exit.assert_called_with(ExitCode.CONFIG_ERROR)
 
@@ -516,11 +540,16 @@ def test_main_validate_success(mock_validate, mock_load, mock_parse_args, mock_e
         format="markdown",
         stream=None,
         migrate_config=None,
+        timeout=None,
+        command=None,
+        workers=1,
     )
     mock_load.return_value = RootConfig()
     mock_validate.return_value = True
+    mock_exit.side_effect = SystemExit
 
-    main()
+    with pytest.raises(SystemExit):
+        main()
 
     mock_exit.assert_called_with(ExitCode.SUCCESS)
 
@@ -546,6 +575,9 @@ def test_main_validate_fail(mock_validate, mock_load, mock_parse_args, mock_exit
         format="markdown",
         stream=None,
         migrate_config=None,
+        timeout=None,
+        command=None,
+        workers=1,
     )
     mock_load.return_value = RootConfig()
     mock_validate.return_value = False

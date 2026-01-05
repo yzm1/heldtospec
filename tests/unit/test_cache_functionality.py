@@ -9,8 +9,8 @@ import polars as pl
 import pytest
 
 from quivra.ingest import clear_file_cache
-from quivra.ingest.json import _read_json_base
 from quivra.ingest.csv import read_csv
+from quivra.ingest.json import _read_json_base
 from quivra.ingest.parquet import read_parquet
 
 
@@ -144,7 +144,7 @@ data_sources:
     
 analysis_tasks:
   - name: basic_test
-    dataset: test_data
+    dataset: test_ds
     data_view_strategy: column_global
     default_metrics:
       - row_count
