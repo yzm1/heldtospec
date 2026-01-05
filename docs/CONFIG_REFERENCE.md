@@ -10,6 +10,7 @@ This document provides a complete reference for all configuration options availa
    - [Database Sources](#database-sources)
    - [Join Rules](#join-rules)
 3. [Analysis Tasks](#analysis-tasks)
+   - [Cross-Table References](#cross-table-references)
    - [Data View Strategies](#data-view-strategies)
    - [Strategy Options](#strategy-options)
    - [Metrics Configuration](#metrics-configuration)
@@ -221,6 +222,7 @@ analysis_tasks:
 | `data_source_name` | string | Yes | `dataset` | - | Name of the data source to analyze |
 | `data_view_strategy` | string | Yes | `scope` | - | Scope for preparing data (see [scopes](#data-scopes)) |
 | `strategy_options` | dict | No* | - | `{}` | Scope-specific options (*required for some scopes) |
+| `references` | dict[string, string] | No | - | `{}` | Cross-table references for referential integrity metrics (see [Cross-Table References](#cross-table-references)) |
 | `group_by` | string \| list[string] | No | - | - | Top-level option for grouping (moved to strategy_options) |
 | `order_by` | string \| list[string] | No | - | - | Top-level option for ordering (moved to strategy_options) |
 | `expr` | string | No | - | - | Shorthand for `expr_check` metric. Polars SQL expression (e.g., `"a > 0"`). |
@@ -230,6 +232,101 @@ analysis_tasks:
 | `column_thresholds` | dict[string, dict[string, [ThresholdRule](#thresholds)]] | No | - | `{}` | Column-specific thresholds |
 
 > **Note:** `view` is a deprecated alias for `scope`. Please update your configurations to use `scope`.
+
+---
+
+### Cross-Table References
+
+The `references` field enables cross-table validation by mapping alias names to data sources. This allows metrics to access multiple tables for referential integrity checks, lookup coverage analysis, and other multi-table validations.
+
+**Syntax:**
+
+```yaml
+analysis_tasks:
+  - name: validate_orders
+    dataset: orders
+    scope: each_column
+    
+    references:
+      customers: customers_source  # alias: data_source_name
+      products: products_source
+      warehouses: warehouse_data
+    
+    column_metrics:
+      - cols: [customer_id]
+        metrics:
+          - name: referential_integrity
+            parameters:
+              column: customer_id
+              parent: customers      # References the alias from 'references'
+              parent_column: id
+```
+
+**How It Works:**
+
+1. The `references` dict maps **alias names** (keys) to **data source names** (values)
+2. Cross-table metrics receive a `references` parameter containing `{alias: LazyFrame}` mappings
+3. The evaluator automatically detects if a metric accepts `references` via signature inspection
+4. Only metrics that declare `references` in their signature receive the injected data
+
+**Validation:**
+
+- Config validation ensures all referenced data sources exist
+- Typos in data source names trigger "did you mean" suggestions using fuzzy matching
+- Missing references are caught at config load time, not at runtime
+
+**Example Use Cases:**
+
+```yaml
+# Foreign key validation
+column_metrics:
+  - cols: [customer_id]
+    metrics:
+      - name: referential_integrity
+        parameters:
+          column: customer_id
+          parent: customers
+          parent_column: id
+          
+  - cols: [product_id]
+    metrics:
+      - name: orphan_count           # Count orphan FK values
+        parameters:
+          column: product_id
+          parent: products
+          parent_column: id
+        threshold:
+          max: 0  # Fail if any orphans
+
+# Lookup coverage (reverse FK check)
+column_metrics:
+  - cols: [warehouse_id]
+    metrics:
+      - name: lookup_coverage         # % of warehouses with orders
+        parameters:
+          column: warehouse_id
+          parent: warehouses
+          parent_column: id
+        threshold:
+          min: 0.8  # Warn if <80% used
+```
+
+**Available Cross-Table Metrics:**
+
+| Metric | Description | Returns |
+|--------|-------------|---------|
+| `referential_integrity` | FK values exist in parent table | Ratio (0.0-1.0) of valid FKs |
+| `orphan_count` | Count of orphan FK rows | Integer count |
+| `orphan_rows` | Sample rows with orphan FKs | Count + sample rows (debugging) |
+| `lookup_coverage` | % of parent values referenced | Ratio (0.0-1.0) of parent usage |
+| `foreign_key_null_rate` | % of FK column that is NULL | Ratio (0.0-1.0) of nulls |
+
+**Notes:**
+
+- References are optional—only needed for cross-table metrics
+- Each analysis task can define its own references
+- References use the data source's lazy frame (efficient, no duplication)
+- The `parent` parameter in metrics refers to the alias, not the data source name
 
 ---
 

@@ -794,8 +794,8 @@
 | 13.0.5 | Update evaluator to build references dict from task config | 13.0.4 | src/quivra/evaluator.py | Medium | Must | completed | A1 |
 | 13.0.6 | Update evaluator to detect `references` param in metrics and inject | 13.0.5 | inspect.signature | Medium | Must | completed | A1 |
 | 13.0.7 | Add JSON Schema generation for `references` field | 13.0.3 | IDE autocomplete | Low | Should | not-started | |
-| 13.0.8 | Add "did you mean" suggestions for typos in references | 13.0.4 | difflib.get_close_matches | Low | Should | not-started | |
-| 13.0.9 | Document references syntax in CONFIG_REFERENCE.md | 13.0.6 | docs/CONFIG_REFERENCE.md | Low | Must | not-started | |
+| 13.0.8 | Add "did you mean" suggestions for typos in references | 13.0.4 | difflib.get_close_matches | Low | Should | completed | A1 |
+| 13.0.9 | Document references syntax in CONFIG_REFERENCE.md | 13.0.6 | docs/CONFIG_REFERENCE.md | Low | Must | completed | A1 |
 
 ### 13.1 Referential Integrity Metrics
 
