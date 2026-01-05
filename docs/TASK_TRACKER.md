@@ -80,6 +80,36 @@
 | 1.6.4 | Write integration test for remote JSONL (S3/HTTP) | 1.6.3 | tests/integration/test_remote_sources.py | Medium | Should | not-started | |
 | 1.6.5 | Update CONFIG_REFERENCE.md to clarify JSON vs JSONL | 1.6.2 | docs/CONFIG_REFERENCE.md | Low | Must | not-started | |
 | 1.6.6 | Add JSONL example to examples/ directory | 1.6.2 | examples/data/sample.jsonl | Low | Should | not-started | |
+| 1.7.1 | **Implement Arrow IPC/Feather support using Polars `scan_ipc()`** | 1.5.1 | src/quivra/ingest/arrow.py | Low | Must | not-started | |
+| 1.7.2 | Register `.arrow`, `.feather`, `.ipc` extensions | 1.7.1 | src/quivra/ingest/arrow.py | Low | Must | not-started | |
+| 1.7.3 | Write unit tests for Arrow IPC loading | 1.7.2 | tests/unit/test_ingest_arrow.py | Medium | Must | not-started | |
+| 1.7.4 | Test remote Arrow IPC files (S3/HTTP) | 1.7.3 | tests/integration/test_remote_sources.py | Low | Should | not-started | |
+| 1.7.5 | **Implement TSV support using `scan_csv(separator='\\t')`** | 1.5.1 | src/quivra/ingest/tsv.py | Low | Should | not-started | |
+| 1.7.6 | Register `.tsv` and `.tab` extensions | 1.7.5 | src/quivra/ingest/tsv.py | Low | Should | not-started | |
+| 1.7.7 | Write unit tests for TSV loading | 1.7.6 | tests/unit/test_ingest_tsv.py | Low | Should | not-started | |
+| 1.7.8 | Investigate Avro support - check if Polars bundles or needs dependency | 1.5.1 | Research task | Low | Could | not-started | |
+| 1.7.9 | Implement Avro loader if native Polars support available | 1.7.8 | src/quivra/ingest/avro.py | Medium | Could | not-started | |
+| 1.7.10 | Document native file format support in README | 1.6.2, 1.7.2, 1.7.6 | README.md | Low | Must | not-started | |
+| 1.8.1 | **Create `quivra[excel]` optional dependency group** | 12.1.1 | pyproject.toml | Low | Must | not-started | |
+| 1.8.2 | Add `openpyxl` and `xlrd` to `quivra[excel]` extras | 1.8.1 | pyproject.toml | Low | Must | not-started | |
+| 1.8.3 | Implement Excel loader using `pl.read_excel()` | 1.8.2 | src/quivra/ingest/excel.py | Medium | Must | not-started | |
+| 1.8.4 | Register `.xlsx` and `.xls` extensions (requires excel extra) | 1.8.3 | src/quivra/ingest/excel.py | Low | Must | not-started | |
+| 1.8.5 | Write unit tests for Excel loading (mock Excel files) | 1.8.4 | tests/unit/test_ingest_excel.py | Medium | Must | not-started | |
+| 1.8.6 | Document Excel support and installation in README | 1.8.4 | README.md, docs/CONFIG_REFERENCE.md | Low | Must | not-started | |
+| 1.8.7 | **Create `quivra[delta]` optional dependency group** | 12.1.1 | pyproject.toml | Low | Should | not-started | |
+| 1.8.8 | Add `deltalake` to `quivra[delta]` extras | 1.8.7 | pyproject.toml | Low | Should | not-started | |
+| 1.8.9 | Implement Delta Lake loader using `pl.read_delta()` or `scan_delta()` | 1.8.8 | src/quivra/ingest/delta.py | High | Should | not-started | |
+| 1.8.10 | Register Delta Lake path detection (directory-based) | 1.8.9 | src/quivra/ingest/delta.py | Medium | Should | not-started | |
+| 1.8.11 | Write integration tests for Delta Lake loading | 1.8.10 | tests/integration/test_delta.py | High | Should | not-started | |
+| 1.8.12 | Document Delta Lake support (time travel, versions) | 1.8.10 | docs/CONFIG_REFERENCE.md | Medium | Should | not-started | |
+| 1.8.13 | **Create `quivra[iceberg]` optional dependency group** | 12.1.1 | pyproject.toml | Low | Should | not-started | |
+| 1.8.14 | Add `pyiceberg` to `quivra[iceberg]` extras | 1.8.13 | pyproject.toml | Low | Should | not-started | |
+| 1.8.15 | Implement Iceberg loader using `pyiceberg` + Polars | 1.8.14 | src/quivra/ingest/iceberg.py | High | Should | not-started | |
+| 1.8.16 | Write integration tests for Iceberg tables | 1.8.15 | tests/integration/test_iceberg.py | High | Should | not-started | |
+| 1.8.17 | Document Iceberg support (catalogs, snapshots) | 1.8.15 | docs/CONFIG_REFERENCE.md | Medium | Should | not-started | |
+| 1.8.18 | Create `quivra[orc]` optional dependency (if requested) | 12.1.1 | pyproject.toml | Low | Could | not-started | |
+| 1.8.19 | Create `quivra[hudi]` optional dependency (if requested) | 12.1.1 | pyproject.toml | Low | Could | not-started | |
+| 1.8.20 | Create ADR documenting file format support strategy | 1.8.17 | docs/ADR/0024-file-formats.md | Low | Should | not-started | |
 
 ---
 
@@ -812,7 +842,7 @@
 | 13.1.3 | Implement `orphan_rows` metric - return first N orphan rows | 13.1.2 | Debugging aid, sample_size param | Low | Should | completed | A1 |
 | 13.1.4 | Implement `lookup_coverage` metric - % of parent values used | 13.1.1 | Reverse of orphan | Low | Should | completed | A1 |
 | 13.1.5 | Implement `foreign_key_null_rate` metric - % of FK column that is null | 13.0.6 | Optional FK validation | Low | Could | completed | A1 |
-| 13.1.6 | Add integration test: star schema with 5 dimension tables | 13.1.1 | tests/integration/test_cross_table.py | Medium | Must | not-started | |
+| 13.1.6 | Add integration test: star schema with 5 dimension tables | 13.1.1 | tests/integration/test_cross_table.py | Medium | Must | in-progress | A1 |
 | 13.1.7 | Add example: data-lake multi-table validation | 13.1.1 | examples/cross-table/ | Low | Should | not-started | |
 
 ### 13.2 Join Cardinality
@@ -1087,7 +1117,7 @@
 | Phase | Total Tasks | Must | Should | Could | Won't |
 |-------|------------|------|--------|-------|-------|
 | **0: Foundation** | 13 | 8 | 4 | 0 | 0 |
-| **1: Data Sources** | 35 | 12 | 15 | 8 | 0 |
+| **1: Data Sources** | 69 | 26 | 32 | 11 | 0 |
 | **2: Robustness** | 43 | 11 | 32 | 0 | 0 |
 | **3: Metrics** | 37 | 4 | 30 | 3 | 0 |
 | **4: Views** | 15 | 0 | 15 | 0 | 0 |
@@ -1104,7 +1134,7 @@
 | **15: Scopes** | 6 | 1 | 4 | 1 | 0 |
 | **16: DSL & Killer Features** | 108 | 8 | 77 | 23 | 0 |
 | **X: Cross-Cutting** | 34 | 3 | 22 | 9 | 0 |
-| **TOTAL** | **640** | **93** | **463** | **104** | **0** |
+| **TOTAL** | **674** | **107** | **480** | **107** | **0** |
 
 ### By Complexity
 
