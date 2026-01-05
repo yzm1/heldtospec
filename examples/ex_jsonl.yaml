@@ -1,0 +1,29 @@
+sources:
+  - name: jsonl_dataset
+    files:
+      - alias: users
+        path: "examples/data/sample.jsonl"
+
+validate:
+  - name: check_rows
+    dataset: jsonl_dataset
+    scope: table
+    checks:
+      - name: row_count_range
+        parameters:
+          min_rows: 3
+          max_rows: 10
+
+  - name: check_score_col
+    dataset: jsonl_dataset
+    scope: each_column
+    strategy_options:
+      columns: ["score"]
+    checks:
+      - column_min
+      - column_max
+    thresholds:
+      column_min:
+        min: 0
+      column_max:
+        max: 100

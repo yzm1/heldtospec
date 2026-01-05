@@ -485,3 +485,27 @@ class TestGCSAndAzureLoading:
 
         error_msg = str(exc_info.value)
         assert "403" in error_msg or "forbidden" in error_msg.lower()
+
+class TestRemoteJSONLLoading:
+    """Tests for loading JSONL files from remote HTTP/HTTPS sources."""
+
+    def test_http_jsonl_basic(self, mocker):
+        """Test loading a basic JSONL file from HTTP URL."""
+        # Mock Polars scan_ndjson to return a test LazyFrame
+        jsonl_data = pl.DataFrame({"col1": [1, 2, 3], "col2": ["a", "b", "c"]})
+        mock_lazy = jsonl_data.lazy()
+
+        mock_scan_ndjson = mocker.patch("polars.scan_ndjson", return_value=mock_lazy)
+
+        fs = FileSource(alias="test_http_jsonl", path="http://example.com/data.jsonl")
+        result = load_source(fs)
+
+        # Verify scan_ndjson was called with the remote path
+        mock_scan_ndjson.assert_called_once()
+        assert "http://example.com/data.jsonl" in str(mock_scan_ndjson.call_args)
+
+        # Verify result is a LazyFrame
+        assert isinstance(result, pl.LazyFrame)
+        df = result.collect()
+        assert df.shape == (3, 2)
+        assert df.columns == ["col1", "col2"]

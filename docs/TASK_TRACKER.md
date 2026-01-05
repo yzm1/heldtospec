@@ -74,12 +74,12 @@
 | 1.5.1 | Create `src/quivra/ingest/loaders.py` with loader registry pattern | 1.1.1, 1.2.3 | src/quivra/ingest/loaders.py | Medium | Should | completed | A2 |
 | 1.5.2 | Implement pluggable loader architecture for custom formats (parquet plugins) | 1.5.1 | src/quivra/ingest/loaders.py | Medium | Could | completed | A1 |
 | 1.5.3 | Document how to write a custom loader plugin | 1.5.2 | docs/plugins.md | Low | Should | completed | A1 |
-| 1.6.1 | **Implement JSONL/NDJSON support using Polars `scan_ndjson()`** | 1.5.1 | src/quivra/ingest/jsonl.py | Low | Must | not-started | |
-| 1.6.2 | Register `.jsonl` and `.ndjson` extensions in loader registry | 1.6.1 | src/quivra/ingest/jsonl.py | Low | Must | not-started | |
-| 1.6.3 | Write unit tests for JSONL loading (local files) | 1.6.2 | tests/unit/test_ingest_jsonl.py | Medium | Must | not-started | |
-| 1.6.4 | Write integration test for remote JSONL (S3/HTTP) | 1.6.3 | tests/integration/test_remote_sources.py | Medium | Should | not-started | |
-| 1.6.5 | Update CONFIG_REFERENCE.md to clarify JSON vs JSONL | 1.6.2 | docs/CONFIG_REFERENCE.md | Low | Must | not-started | |
-| 1.6.6 | Add JSONL example to examples/ directory | 1.6.2 | examples/data/sample.jsonl | Low | Should | not-started | |
+| 1.6.1 | **Implement JSONL/NDJSON support using Polars `scan_ndjson()`** | 1.5.1 | src/quivra/ingest/jsonl.py | Low | Must | completed | A1 |
+| 1.6.2 | Register `.jsonl` and `.ndjson` extensions in loader registry | 1.6.1 | src/quivra/ingest/jsonl.py | Low | Must | completed | A1 |
+| 1.6.3 | Write unit tests for JSONL loading (local files) | 1.6.2 | tests/unit/test_ingest_jsonl.py | Medium | Must | completed | A1 |
+| 1.6.4 | Write integration test for remote JSONL (S3/HTTP) | 1.6.3 | tests/integration/test_remote_sources.py | Medium | Should | completed | A1 |
+| 1.6.5 | Update CONFIG_REFERENCE.md to clarify JSON vs JSONL | 1.6.2 | docs/CONFIG_REFERENCE.md | Low | Must | completed | A1 |
+| 1.6.6 | Add JSONL example to examples/ directory | 1.6.2 | examples/data/sample.jsonl | Low | Should | completed | A1 |
 | 1.7.1 | **Implement Arrow IPC/Feather support using Polars `scan_ipc()`** | 1.5.1 | src/quivra/ingest/arrow.py | Low | Must | not-started | |
 | 1.7.2 | Register `.arrow`, `.feather`, `.ipc` extensions | 1.7.1 | src/quivra/ingest/arrow.py | Low | Must | not-started | |
 | 1.7.3 | Write unit tests for Arrow IPC loading | 1.7.2 | tests/unit/test_ingest_arrow.py | Medium | Must | not-started | |

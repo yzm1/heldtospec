@@ -514,7 +514,7 @@ def main() -> None:
         choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
         default=None,
     )
-    util_group.add_argument("--version", action="version", version="%(prog)s 0.1.0")
+    util_group.add_argument("--version", action="version", version="%(prog)s 0.2.0")
 
     # Subcommands
     subparsers = parser.add_subparsers(dest="command", help="Available commands")

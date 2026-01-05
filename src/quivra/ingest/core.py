@@ -9,7 +9,7 @@ from ..errors import ConfigError, DataIngestError, RemoteSourceError
 from ..log import logger
 
 # Import loaders to trigger registration
-from . import csv, parquet
+from . import csv, jsonl, parquet
 from .cache import SCHEMA_CACHE
 from .db import _read_database
 from .json import _read_json_base, _read_json_remote

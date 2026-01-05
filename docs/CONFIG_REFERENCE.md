@@ -103,7 +103,8 @@ Defines a file-based data source (CSV, JSON, Parquet). Supports local paths and 
 #### Supported File Formats
 
 - **CSV**: `.csv` - standard comma-separated values
-- **JSON**: `.json`, `.jsonl` - JSON or JSON Lines format
+- **JSON**: `.json` - Standard JSON file. Loaded eagerly into memory. Supports `data_path` for nested structures.
+- **JSON Lines**: `.jsonl`, `.ndjson` - Newline Delimited JSON. Loaded lazily (streaming). Efficient for large datasets. Does not support `data_path`.
 - **Parquet**: `.parquet` - columnar format (recommended for large datasets)
 
 #### Remote File Examples
