@@ -1,0 +1,38 @@
+import polars as pl
+import pytest
+
+from quivra.ingest.arrow import read_arrow
+from quivra.ingest.loaders import get_loader
+
+
+def test_read_arrow_simple(tmp_path):
+    """Test reading a simple arrow file."""
+    data = pl.DataFrame({"a": [1, 2, 3], "b": ["x", "y", "z"]})
+    file_path = tmp_path / "test.arrow"
+    data.write_ipc(file_path)
+
+    lazy_df = read_arrow(str(file_path))
+    assert isinstance(lazy_df, pl.LazyFrame)
+
+    result = lazy_df.collect()
+    assert result.equals(data)
+
+
+def test_read_arrow_extensions(tmp_path):
+    """Test that all arrow extensions are registered."""
+    data = pl.DataFrame({"a": [1]})
+
+    for ext in [".arrow", ".feather", ".ipc"]:
+        file_path = tmp_path / f"test{ext}"
+        data.write_ipc(file_path)
+
+        loader = get_loader(ext)
+        assert loader is not None
+        lazy_df = loader(str(file_path))
+        assert lazy_df.collect().equals(data)
+
+
+def test_read_arrow_missing_file():
+    """Test reading a missing arrow file raises error."""
+    with pytest.raises(Exception):
+        read_arrow("non_existent_file.arrow").collect()

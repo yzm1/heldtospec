@@ -73,7 +73,7 @@ sources:
 
 ### File Sources
 
-Defines a file-based data source (CSV, JSON, Parquet). Supports local paths and remote URLs (S3, HTTP/HTTPS).
+Defines a file-based data source (CSV, TSV, JSON, JSONL, Parquet, Arrow/Feather). Supports local paths and remote URLs (S3, HTTP/HTTPS).
 
 ```yaml
 - alias: my_file                        # Required: unique identifier within data source

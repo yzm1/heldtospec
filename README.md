@@ -73,7 +73,7 @@ For more details, see [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
 
 ## Supported Data Sources
 
-- **Local Files**: CSV, JSON, Parquet
+- **Local Files**: CSV, TSV, JSON, JSONL/NDJSON, Parquet, Arrow/Feather
 - **Remote Files**: S3, HTTP/HTTPS (via Polars)
 - **Databases**: PostgreSQL, MySQL, SQLite, and more (via `connectorx`, requires `quivra[db]`)
 

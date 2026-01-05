@@ -509,3 +509,47 @@ class TestRemoteJSONLLoading:
         df = result.collect()
         assert df.shape == (3, 2)
         assert df.columns == ["col1", "col2"]
+
+
+class TestRemoteArrowLoading:
+    """Tests for loading Arrow/IPC files from remote sources."""
+
+    def test_http_arrow_basic(self, mocker):
+        """Test loading a basic Arrow file from HTTP URL."""
+        arrow_data = pl.DataFrame({"col1": [1, 2, 3], "col2": ["a", "b", "c"]})
+        mock_lazy = arrow_data.lazy()
+
+        mock_scan_ipc = mocker.patch("polars.scan_ipc", return_value=mock_lazy)
+
+        fs = FileSource(alias="test_arrow", path="http://example.com/data.arrow")
+        result = load_source(fs)
+
+        mock_scan_ipc.assert_called_once()
+        assert "http://example.com/data.arrow" in str(mock_scan_ipc.call_args)
+
+        assert isinstance(result, pl.LazyFrame)
+        df = result.collect()
+        assert df.equals(arrow_data)
+
+
+class TestRemoteTSVLoading:
+    """Tests for loading TSV files from remote sources."""
+
+    def test_http_tsv_basic(self, mocker):
+        """Test loading a basic TSV file from HTTP URL."""
+        tsv_data = pl.DataFrame({"col1": [1, 2, 3], "col2": ["a", "b", "c"]})
+        mock_lazy = tsv_data.lazy()
+
+        mock_scan_csv = mocker.patch("polars.scan_csv", return_value=mock_lazy)
+
+        fs = FileSource(alias="test_tsv", path="http://example.com/data.tsv")
+        result = load_source(fs)
+
+        mock_scan_csv.assert_called_once()
+        args, kwargs = mock_scan_csv.call_args
+        assert args[0] == "http://example.com/data.tsv"
+        assert kwargs.get("separator") == "\t"
+
+        assert isinstance(result, pl.LazyFrame)
+        df = result.collect()
+        assert df.equals(tsv_data)

@@ -80,16 +80,16 @@
 | 1.6.4 | Write integration test for remote JSONL (S3/HTTP) | 1.6.3 | tests/integration/test_remote_sources.py | Medium | Should | completed | A1 |
 | 1.6.5 | Update CONFIG_REFERENCE.md to clarify JSON vs JSONL | 1.6.2 | docs/CONFIG_REFERENCE.md | Low | Must | completed | A1 |
 | 1.6.6 | Add JSONL example to examples/ directory | 1.6.2 | examples/data/sample.jsonl | Low | Should | completed | A1 |
-| 1.7.1 | **Implement Arrow IPC/Feather support using Polars `scan_ipc()`** | 1.5.1 | src/quivra/ingest/arrow.py | Low | Must | not-started | |
-| 1.7.2 | Register `.arrow`, `.feather`, `.ipc` extensions | 1.7.1 | src/quivra/ingest/arrow.py | Low | Must | not-started | |
-| 1.7.3 | Write unit tests for Arrow IPC loading | 1.7.2 | tests/unit/test_ingest_arrow.py | Medium | Must | not-started | |
-| 1.7.4 | Test remote Arrow IPC files (S3/HTTP) | 1.7.3 | tests/integration/test_remote_sources.py | Low | Should | not-started | |
-| 1.7.5 | **Implement TSV support using `scan_csv(separator='\\t')`** | 1.5.1 | src/quivra/ingest/tsv.py | Low | Should | not-started | |
-| 1.7.6 | Register `.tsv` and `.tab` extensions | 1.7.5 | src/quivra/ingest/tsv.py | Low | Should | not-started | |
-| 1.7.7 | Write unit tests for TSV loading | 1.7.6 | tests/unit/test_ingest_tsv.py | Low | Should | not-started | |
+| 1.7.1 | **Implement Arrow IPC/Feather support using Polars `scan_ipc()`** | 1.5.1 | src/quivra/ingest/arrow.py | Low | Must | completed | A1 |
+| 1.7.2 | Register `.arrow`, `.feather`, `.ipc` extensions | 1.7.1 | src/quivra/ingest/arrow.py | Low | Must | completed | A1 |
+| 1.7.3 | Write unit tests for Arrow IPC loading | 1.7.2 | tests/unit/test_ingest_arrow.py | Medium | Must | completed | A1 |
+| 1.7.4 | Test remote Arrow IPC files (S3/HTTP) | 1.7.3 | tests/integration/test_remote_sources.py | Low | Should | completed | A1 |
+| 1.7.5 | **Implement TSV support using `scan_csv(separator='\\t')`** | 1.5.1 | src/quivra/ingest/tsv.py | Low | Should | completed | A1 |
+| 1.7.6 | Register `.tsv` and `.tab` extensions | 1.7.5 | src/quivra/ingest/tsv.py | Low | Should | completed | A1 |
+| 1.7.7 | Write unit tests for TSV loading | 1.7.6 | tests/unit/test_ingest_tsv.py | Low | Should | completed | A1 |
 | 1.7.8 | Investigate Avro support - check if Polars bundles or needs dependency | 1.5.1 | Research task | Low | Could | not-started | |
 | 1.7.9 | Implement Avro loader if native Polars support available | 1.7.8 | src/quivra/ingest/avro.py | Medium | Could | not-started | |
-| 1.7.10 | Document native file format support in README | 1.6.2, 1.7.2, 1.7.6 | README.md | Low | Must | not-started | |
+| 1.7.10 | Document native file format support in README | 1.6.2, 1.7.2, 1.7.6 | README.md | Low | Must | completed | A1 |
 | 1.8.1 | **Create `quivra[excel]` optional dependency group** | 12.1.1 | pyproject.toml | Low | Must | not-started | |
 | 1.8.2 | Add `openpyxl` and `xlrd` to `quivra[excel]` extras | 1.8.1 | pyproject.toml | Low | Must | not-started | |
 | 1.8.3 | Implement Excel loader using `pl.read_excel()` | 1.8.2 | src/quivra/ingest/excel.py | Medium | Must | not-started | |
