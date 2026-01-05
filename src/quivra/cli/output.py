@@ -160,98 +160,43 @@ def output_results(
     Raises:
         ConfigError: If parquet format is used without output_path
     """
-    if format == OutputFormat.MARKDOWN:
-        _output_markdown(results)
-    elif format == OutputFormat.JSON:
-        _output_json(results, output_path)
-    elif format == OutputFormat.CSV:
-        _output_csv(results, output_path)
-    elif format == OutputFormat.PARQUET:
-        _output_parquet(results, output_path)
-    else:
+    from ..output.registry import output_registry
+
+    # Map CLI format to plugin name
+    plugin_map = {
+        OutputFormat.MARKDOWN: "stdout",
+        OutputFormat.JSON: "json",
+        OutputFormat.CSV: "csv",
+        OutputFormat.PARQUET: "parquet",
+    }
+
+    plugin_name = plugin_map.get(format)
+    if not plugin_name:
         raise ConfigError(f"Unsupported output format: {format}")
 
+    try:
+        plugin_cls = output_registry.get(plugin_name)
+    except KeyError:
+        raise ConfigError(f"Output plugin '{plugin_name}' not found.")
 
-def _output_markdown(results: pl.DataFrame) -> None:
-    """Output results as markdown table to stdout."""
-    if results.is_empty():
-        console.print("[yellow]No results to display.[/yellow]")
-        return
+    plugin = plugin_cls()
 
-    # Ensure 'analysis_task' column is first if it exists
-    cols = results.columns
-    if "analysis_task" in cols:
-        ordered_cols = ["analysis_task"] + [c for c in cols if c != "analysis_task"]
-        results = results.select(ordered_cols)
-
-    # Use tabulate for pretty output - convert to dict for proper header display
-    print(
-        tabulate(
-            results.to_dicts(),
-            headers="keys",
-            tablefmt="psql",
-        )
-    )
-
-
-def _output_json(results: pl.DataFrame, output_path: str | Path | None = None) -> None:
-    """Output results as JSON (row-oriented).
-
-    Args:
-        results: DataFrame to output
-        output_path: Optional file path; if None, writes to stdout
-    """
-    import json
-
-    # Convert to row-oriented JSON manually for better readability
-    json_data = results.to_dicts()
-    json_str = json.dumps(json_data, indent=2)
-
+    # Create config dict
+    config = {}
     if output_path:
-        Path(output_path).write_text(json_str)
-        console.print(f"[green]✓ Results written to {output_path}[/green]")
-    else:
-        print(json_str)
+        config["path"] = str(output_path)
 
+    # Wrap results to match OutputTarget protocol
+    class ResultWrapper:
+        def __init__(self, df):
+            self.results = df
+    
+    result_obj = ResultWrapper(results)
 
-def _output_csv(results: pl.DataFrame, output_path: str | Path | None = None) -> None:
-    """Output results as CSV.
-
-    Args:
-        results: DataFrame to output
-        output_path: Optional file path; if None, writes to stdout
-    """
-    if output_path:
-        output_path = Path(output_path)
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        results.write_csv(output_path)
-        console.print(f"[green]✓ Results written to {output_path}[/green]")
-    else:
-        # Write to stdout
-        csv_str = results.write_csv()
-        print(csv_str, end="")  # CSV already has trailing newline
-
-
-def _output_parquet(results: pl.DataFrame, output_path: str | Path | None) -> None:
-    """Output results as Parquet file.
-
-    Args:
-        results: DataFrame to output
-        output_path: File path (required for parquet)
-
-    Raises:
-        ConfigError: If output_path is not provided
-    """
-    if not output_path:
-        raise ConfigError(
-            "Parquet output requires --out/-o path. "
-            "Example: quivra -c config.yaml --format parquet -o results.parquet"
-        )
-
-    output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    results.write_parquet(output_path)
-    console.print(f"[green]✓ Results written to {output_path}[/green]")
+    try:
+        plugin.write(result_obj, config)
+    except Exception as e:
+        raise ConfigError(f"Failed to write output: {e}") from e
 
 
 def format_metric_list(use_rich: bool = True) -> None:
