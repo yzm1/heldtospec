@@ -74,6 +74,12 @@
 | 1.5.1 | Create `src/quivra/ingest/loaders.py` with loader registry pattern | 1.1.1, 1.2.3 | src/quivra/ingest/loaders.py | Medium | Should | completed | A2 |
 | 1.5.2 | Implement pluggable loader architecture for custom formats (parquet plugins) | 1.5.1 | src/quivra/ingest/loaders.py | Medium | Could | completed | A1 |
 | 1.5.3 | Document how to write a custom loader plugin | 1.5.2 | docs/plugins.md | Low | Should | completed | A1 |
+| 1.6.1 | **Implement JSONL/NDJSON support using Polars `scan_ndjson()`** | 1.5.1 | src/quivra/ingest/jsonl.py | Low | Must | not-started | |
+| 1.6.2 | Register `.jsonl` and `.ndjson` extensions in loader registry | 1.6.1 | src/quivra/ingest/jsonl.py | Low | Must | not-started | |
+| 1.6.3 | Write unit tests for JSONL loading (local files) | 1.6.2 | tests/unit/test_ingest_jsonl.py | Medium | Must | not-started | |
+| 1.6.4 | Write integration test for remote JSONL (S3/HTTP) | 1.6.3 | tests/integration/test_remote_sources.py | Medium | Should | not-started | |
+| 1.6.5 | Update CONFIG_REFERENCE.md to clarify JSON vs JSONL | 1.6.2 | docs/CONFIG_REFERENCE.md | Low | Must | not-started | |
+| 1.6.6 | Add JSONL example to examples/ directory | 1.6.2 | examples/data/sample.jsonl | Low | Should | not-started | |
 
 ---
 
@@ -1081,7 +1087,7 @@
 | Phase | Total Tasks | Must | Should | Could | Won't |
 |-------|------------|------|--------|-------|-------|
 | **0: Foundation** | 13 | 8 | 4 | 0 | 0 |
-| **1: Data Sources** | 29 | 7 | 14 | 8 | 0 |
+| **1: Data Sources** | 35 | 12 | 15 | 8 | 0 |
 | **2: Robustness** | 43 | 11 | 32 | 0 | 0 |
 | **3: Metrics** | 37 | 4 | 30 | 3 | 0 |
 | **4: Views** | 15 | 0 | 15 | 0 | 0 |
@@ -1098,7 +1104,7 @@
 | **15: Scopes** | 6 | 1 | 4 | 1 | 0 |
 | **16: DSL & Killer Features** | 108 | 8 | 77 | 23 | 0 |
 | **X: Cross-Cutting** | 34 | 3 | 22 | 9 | 0 |
-| **TOTAL** | **634** | **88** | **461** | **104** | **0** |
+| **TOTAL** | **640** | **93** | **463** | **104** | **0** |
 
 ### By Complexity
 
