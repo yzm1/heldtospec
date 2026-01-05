@@ -84,6 +84,11 @@ def load_source(source: FileSource | DatabaseSource) -> pl.LazyFrame:
                 query = getattr(fs, "query", None)
                 lf = read_sqlite(fs.path, table=table, query=query)
 
+            elif file_suffix == ".toml":
+                from .toml import read_toml
+
+                lf = read_toml(fs.path)
+
             else:
                 loader = get_loader(file_suffix)
                 if loader:

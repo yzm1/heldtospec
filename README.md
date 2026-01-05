@@ -73,7 +73,7 @@ For more details, see [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
 
 ## Supported Data Sources
 
-- **Local Files**: CSV, TSV, JSON, JSONL/NDJSON, Parquet, Arrow/Feather, Excel (requires `quivra[excel]`), YAML, XML (requires `quivra[xml]`), SQLite (requires `quivra[db]` for speed)
+- **Local Files**: CSV, TSV, JSON, JSONL/NDJSON, Parquet, Arrow/Feather, Excel (requires `quivra[excel]`), YAML, TOML, XML (requires `quivra[xml]`), SQLite (requires `quivra[db]` for speed)
 - **Remote Files**: S3, HTTP/HTTPS (via Polars)
 - **Databases**: PostgreSQL, MySQL, SQLite, and more (via `connectorx`, requires `quivra[db]`)
 

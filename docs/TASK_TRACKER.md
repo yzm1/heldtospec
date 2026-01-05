@@ -151,11 +151,11 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 1.12.1 | **Implement TOML data loader using tomllib (3.11+)** | 1.5.1 | src/quivra/ingest/toml.py | Low | Could | not-started | |
-| 1.12.2 | Register `.toml` extension in loader registry | 1.12.1 | src/quivra/ingest/toml.py | Low | Could | not-started | |
-| 1.12.3 | Support nested TOML with path extraction | 1.12.1 | `data_path: "servers"` | Medium | Could | not-started | |
-| 1.12.4 | Write unit tests for TOML loading | 1.12.2 | tests/unit/test_ingest_toml.py | Low | Could | not-started | |
-| 1.12.5 | Document TOML format support | 1.12.2 | docs/CONFIG_REFERENCE.md | Low | Could | not-started | |
+| 1.12.1 | **Implement TOML data loader using tomllib (3.11+)** | 1.5.1 | src/quivra/ingest/toml.py | Low | Could | completed | A1 |
+| 1.12.2 | Register `.toml` extension in loader registry | 1.12.1 | src/quivra/ingest/toml.py | Low | Could | completed | A1 |
+| 1.12.3 | Support nested TOML with path extraction | 1.12.1 | `data_path: "servers"` | Medium | Could | completed | A1 |
+| 1.12.4 | Write unit tests for TOML loading | 1.12.2 | tests/unit/test_ingest_toml.py | Low | Could | completed | A1 |
+| 1.12.5 | Document TOML format support | 1.12.2 | docs/CONFIG_REFERENCE.md | Low | Could | completed | A1 |
 
 ---
 

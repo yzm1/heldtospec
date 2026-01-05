@@ -113,6 +113,7 @@ Defines a file-based data source (CSV, TSV, JSON, JSONL, Parquet, Arrow/Feather,
 - **Arrow**: `.arrow`, `.feather`, `.ipc` - Arrow IPC format
 - **Excel**: `.xlsx`, `.xls` - Microsoft Excel. Requires `quivra[excel]`.
 - **YAML**: `.yaml`, `.yml` - YAML file. Loaded eagerly. Supports `data_path`.
+- **TOML**: `.toml` - TOML file. Loaded eagerly. Supports `data_path`.
 - **XML**: `.xml` - XML file. Loaded eagerly. Supports `xpath` for element selection. Requires `quivra[xml]`.
 - **SQLite**: `.db`, `.sqlite`, `.sqlite3` - SQLite database file. Supports `table` or `query`. Uses `connectorx` if available (install `quivra[db]`), falls back to `sqlite3`.
 

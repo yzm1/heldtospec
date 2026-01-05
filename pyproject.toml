@@ -40,6 +40,7 @@ dependencies = [
     "rich>=13.0",
     "fsspec>=2023.1.0",  # Required for remote file loading (S3, HTTP, etc.)
     "exrex>=0.11.0",     # Required for test data generation (regex)
+    "tomli>=2.0.1; python_version < '3.11'", # TOML support for Python 3.10
 ]
 
 [project.optional-dependencies]

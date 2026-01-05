@@ -1,3 +1,43 @@
+# Plan: TOML Data Format Support (Task 1.12)
+
+## Objective
+Implement support for reading TOML files as data sources in Quivra.
+
+## Technical Approach
+
+### 1. Library Selection
+- Python 3.11+ includes `tomllib` in the standard library.
+- For Python 3.10 (which Quivra supports), we need `tomli`.
+- **Decision**: Use `tomllib` if available, fallback to `tomli`. Add `tomli` as a dependency for python_version < "3.11".
+
+### 2. Implementation (`src/quivra/ingest/toml.py`)
+- Function `read_toml(path: str) -> pl.LazyFrame`
+- Use `fsspec` for remote file support (consistent with other loaders).
+- Parse TOML into a Python dictionary.
+- Convert dictionary to Polars DataFrame (eagerly), then `.lazy()`.
+- **Nested Data**: TOML is hierarchical. The loader should return the root dictionary as a single-row DataFrame by default, or a list of records if the root is a list (unlikely in TOML spec, usually root is a table/dict).
+- **Data Path**: The `_apply_data_path` utility in `src/quivra/ingest/utils.py` already handles extracting nested data from a LazyFrame. We just need to ensure the initial load structure is compatible.
+
+### 3. Dependency Management
+- `pyproject.toml`: Add `tomli>=2.0.1; python_version < "3.11"` to dependencies.
+
+### 4. Integration
+- Register `.toml` extension in `src/quivra/ingest/toml.py`.
+- Update `src/quivra/ingest/core.py` to import `toml` module.
+
+### 5. Testing
+- `tests/unit/test_ingest_toml.py`:
+  - Test basic TOML loading.
+  - Test nested data extraction (using `data_path` in config/loader).
+  - Test list of tables (array of tables in TOML).
+
+## Steps
+1. Update `pyproject.toml` dependencies.
+2. Create `src/quivra/ingest/toml.py`.
+3. Update `src/quivra/ingest/core.py`.
+4. Create tests.
+5. Update documentation.
+
 # Quivra Road Map
 
 ## Readme
