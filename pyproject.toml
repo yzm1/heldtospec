@@ -53,8 +53,13 @@ llm = [
 db = [
     "connectorx>=0.3",
 ]
+excel = [
+    "openpyxl>=3.1.0",
+    "xlrd>=2.0.1",
+    "fastexcel>=0.10.0", # Recommended for Polars read_excel
+]
 # Convenience extra to install all optional features
-all = ["quivra[ml]", "quivra[llm]", "quivra[db]"]
+all = ["quivra[ml]", "quivra[llm]", "quivra[db]", "quivra[excel]"]
 # Extra for development/testing
 dev = [
     "pytest>=8.3.5",

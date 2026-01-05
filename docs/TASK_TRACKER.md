@@ -90,12 +90,12 @@
 | 1.7.8 | Investigate Avro support - check if Polars bundles or needs dependency | 1.5.1 | Research task | Low | Could | not-started | |
 | 1.7.9 | Implement Avro loader if native Polars support available | 1.7.8 | src/quivra/ingest/avro.py | Medium | Could | not-started | |
 | 1.7.10 | Document native file format support in README | 1.6.2, 1.7.2, 1.7.6 | README.md | Low | Must | completed | A1 |
-| 1.8.1 | **Create `quivra[excel]` optional dependency group** | 12.1.1 | pyproject.toml | Low | Must | not-started | |
-| 1.8.2 | Add `openpyxl` and `xlrd` to `quivra[excel]` extras | 1.8.1 | pyproject.toml | Low | Must | not-started | |
-| 1.8.3 | Implement Excel loader using `pl.read_excel()` | 1.8.2 | src/quivra/ingest/excel.py | Medium | Must | not-started | |
-| 1.8.4 | Register `.xlsx` and `.xls` extensions (requires excel extra) | 1.8.3 | src/quivra/ingest/excel.py | Low | Must | not-started | |
-| 1.8.5 | Write unit tests for Excel loading (mock Excel files) | 1.8.4 | tests/unit/test_ingest_excel.py | Medium | Must | not-started | |
-| 1.8.6 | Document Excel support and installation in README | 1.8.4 | README.md, docs/CONFIG_REFERENCE.md | Low | Must | not-started | |
+| 1.8.1 | **Create `quivra[excel]` optional dependency group** | 12.1.1 | pyproject.toml | Low | Must | completed | A1 |
+| 1.8.2 | Add `openpyxl` and `xlrd` to `quivra[excel]` extras | 1.8.1 | pyproject.toml | Low | Must | completed | A1 |
+| 1.8.3 | Implement Excel loader using `pl.read_excel()` | 1.8.2 | src/quivra/ingest/excel.py | Medium | Must | completed | A1 |
+| 1.8.4 | Register `.xlsx` and `.xls` extensions (requires excel extra) | 1.8.3 | src/quivra/ingest/excel.py | Low | Must | completed | A1 |
+| 1.8.5 | Write unit tests for Excel loading (mock Excel files) | 1.8.4 | tests/unit/test_ingest_excel.py | Medium | Must | completed | A1 |
+| 1.8.6 | Document Excel support and installation in README | 1.8.4 | README.md, docs/CONFIG_REFERENCE.md | Low | Must | completed | A1 |
 | 1.8.7 | **Create `quivra[delta]` optional dependency group** | 12.1.1 | pyproject.toml | Low | Should | not-started | |
 | 1.8.8 | Add `deltalake` to `quivra[delta]` extras | 1.8.7 | pyproject.toml | Low | Should | not-started | |
 | 1.8.9 | Implement Delta Lake loader using `pl.read_delta()` or `scan_delta()` | 1.8.8 | src/quivra/ingest/delta.py | High | Should | not-started | |
