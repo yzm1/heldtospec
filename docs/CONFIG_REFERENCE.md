@@ -98,14 +98,23 @@ Defines a file-based data source (CSV, TSV, JSON, JSONL, Parquet, Arrow/Feather,
 > **Security Warning:** The `row_query` field executes SQL expressions directly against your data. While Polars expressions are generally safe, avoid using untrusted input in `row_query` strings, especially if constructing configurations dynamically.
 
 | `data_path` | string \| null | No | `null` | For JSON files: JSONPath to extract nested data (e.g., `"data.records"`) |
+| `xpath` | string \| null | No | `null` | For XML files: XPath expression to select elements (e.g., `"//book"`). Requires `quivra[xml]`. |
+| `table` | string \| null | No | `null` | For SQLite files: Name of the table to read. |
+| `query` | string \| null | No | `null` | For SQLite files: SQL query to execute. Takes precedence over `table`. |
 | `json_columns_to_normalize` | list[string] \| null | No | `null` | Columns containing JSON strings to expand into separate columns |
 
 #### Supported File Formats
 
 - **CSV**: `.csv` - standard comma-separated values
+- **TSV**: `.tsv`, `.tab` - tab-separated values
 - **JSON**: `.json` - Standard JSON file. Loaded eagerly into memory. Supports `data_path` for nested structures.
 - **JSON Lines**: `.jsonl`, `.ndjson` - Newline Delimited JSON. Loaded lazily (streaming). Efficient for large datasets. Does not support `data_path`.
-- **Parquet**: `.parquet` - columnar format (recommended for large datasets)
+- **Parquet**: `.parquet`, `.pq`, `.parq` - columnar format (recommended for large datasets)
+- **Arrow**: `.arrow`, `.feather`, `.ipc` - Arrow IPC format
+- **Excel**: `.xlsx`, `.xls` - Microsoft Excel. Requires `quivra[excel]`.
+- **YAML**: `.yaml`, `.yml` - YAML file. Loaded eagerly. Supports `data_path`.
+- **XML**: `.xml` - XML file. Loaded eagerly. Supports `xpath` for element selection. Requires `quivra[xml]`.
+- **SQLite**: `.db`, `.sqlite`, `.sqlite3` - SQLite database file. Supports `table` or `query`. Uses `connectorx` if available (install `quivra[db]`), falls back to `sqlite3`.
 
 #### Remote File Examples
 

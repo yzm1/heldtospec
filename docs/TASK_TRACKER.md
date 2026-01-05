@@ -128,24 +128,24 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 1.10.1 | **Implement XML data loader using lxml/ElementTree** | 1.5.1 | src/quivra/ingest/xml.py | Medium | Could | not-started | |
-| 1.10.2 | Create `quivra[xml]` optional dependency group | 1.10.1 | pyproject.toml | Low | Could | not-started | |
-| 1.10.3 | Register `.xml` extension in loader registry | 1.10.1 | src/quivra/ingest/xml.py | Low | Could | not-started | |
-| 1.10.4 | Support XPath-based record extraction | 1.10.1 | `xpath: "//record"` config | High | Could | not-started | |
-| 1.10.5 | Write unit tests for XML loading | 1.10.3 | tests/unit/test_ingest_xml.py | Medium | Could | not-started | |
+| 1.10.1 | **Implement XML data loader using lxml/ElementTree** | 1.5.1 | src/quivra/ingest/xml.py | Medium | Could | completed | A1 |
+| 1.10.2 | Create `quivra[xml]` optional dependency group | 1.10.1 | pyproject.toml | Low | Could | completed | A1 |
+| 1.10.3 | Register `.xml` extension in loader registry | 1.10.1 | src/quivra/ingest/xml.py | Low | Could | completed | A1 |
+| 1.10.4 | Support XPath-based record extraction | 1.10.1 | `xpath: "//record"` config | High | Could | completed | A1 |
+| 1.10.5 | Write unit tests for XML loading | 1.10.3 | tests/unit/test_ingest_xml.py | Medium | Could | completed | A1 |
 | 1.10.6 | Document XML format support | 1.10.3 | docs/CONFIG_REFERENCE.md | Low | Could | not-started | |
 
 ### 1.11 SQLite File Database Support
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 1.11.1 | **Implement SQLite loader using stdlib sqlite3** | 1.5.1 | src/quivra/ingest/sqlite.py | Medium | Should | not-started | |
-| 1.11.2 | Register `.db`, `.sqlite`, `.sqlite3` extensions | 1.11.1 | src/quivra/ingest/sqlite.py | Low | Should | not-started | |
-| 1.11.3 | Support `query` config option for custom SQL | 1.11.1 | SELECT statement support | Medium | Should | not-started | |
-| 1.11.4 | Support `table` config option for direct table read | 1.11.1 | Simple table name | Low | Should | not-started | |
-| 1.11.5 | Write unit tests for SQLite loading | 1.11.2 | tests/unit/test_ingest_sqlite.py | Medium | Should | not-started | |
-| 1.11.6 | Test SQLite with multiple tables | 1.11.4 | Multi-view configs | Low | Should | not-started | |
-| 1.11.7 | Document SQLite file database support | 1.11.2 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
+| 1.11.1 | **Implement SQLite loader using connectorx (preferred) or sqlite3** | 1.5.1 | src/quivra/ingest/sqlite.py | Medium | Should | completed | A1 |
+| 1.11.2 | Register `.db`, `.sqlite`, `.sqlite3` extensions | 1.11.1 | src/quivra/ingest/sqlite.py | Low | Should | completed | A1 |
+| 1.11.3 | Support `query` config option for custom SQL | 1.11.1 | SELECT statement support | Medium | Should | completed | A1 |
+| 1.11.4 | Support `table` config option for direct table read | 1.11.1 | Simple table name | Low | Should | completed | A1 |
+| 1.11.5 | Write unit tests for SQLite loading | 1.11.2 | tests/unit/test_ingest_sqlite.py | Medium | Should | completed | A1 |
+| 1.11.6 | Test SQLite with multiple tables | 1.11.4 | Multi-view configs | Low | Should | completed | A1 |
+| 1.11.7 | Document SQLite file database support | 1.11.2 | docs/CONFIG_REFERENCE.md | Low | Should | completed | A1 |
 
 ### 1.12 TOML Data Format Support
 

@@ -9,7 +9,7 @@ from ..errors import ConfigError, DataIngestError, RemoteSourceError
 from ..log import logger
 
 # Import loaders to trigger registration
-from . import arrow, csv, excel, jsonl, parquet, tsv
+from . import arrow, csv, excel, jsonl, parquet, tsv, xml
 from .cache import SCHEMA_CACHE
 from .db import _read_database
 from .json import _read_json_base, _read_json_remote
@@ -70,6 +70,19 @@ def load_source(source: FileSource | DatabaseSource) -> pl.LazyFrame:
 
                 df_eager = read_yaml(fs.path)
                 lf = df_eager.lazy()
+
+            elif file_suffix == ".xml":
+                from .xml import read_xml
+
+                xpath = getattr(fs, "xpath", None)
+                lf = read_xml(fs.path, xpath=xpath)
+
+            elif file_suffix in [".db", ".sqlite", ".sqlite3"]:
+                from .sqlite import read_sqlite
+
+                table = getattr(fs, "table", None)
+                query = getattr(fs, "query", None)
+                lf = read_sqlite(fs.path, table=table, query=query)
 
             else:
                 loader = get_loader(file_suffix)

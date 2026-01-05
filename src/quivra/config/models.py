@@ -84,7 +84,10 @@ class FileSource(BaseModel):
     rename: dict[str, str] = Field(default_factory=dict)
     row_query: str | None = None
     data_path: str | None = None
+    xpath: str | None = None
     json_columns_to_normalize: list[str] | None = None
+    table: str | None = None
+    query: str | None = None
 
 
 class DatabaseSource(BaseModel):
