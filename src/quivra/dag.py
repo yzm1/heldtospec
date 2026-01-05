@@ -1,6 +1,8 @@
 # --- src/quivra/dag.py ---
 
 
+from concurrent.futures import Executor, as_completed
+
 import polars as pl
 from polars.exceptions import PolarsError
 
@@ -26,7 +28,9 @@ def _split_join_key(alias_dot_col: str, key_role: str) -> tuple[str, str]:
     return alias, col
 
 
-def build_dataset(ds: DataSourceDefinition) -> pl.LazyFrame:
+def build_dataset(
+    ds: DataSourceDefinition, executor: Executor | None = None
+) -> pl.LazyFrame:
     """Loads sources and executes joins defined in a Dataset configuration."""
     logger.info(f"Building dataset: '{ds.name}'")
     if not ds.files:
@@ -37,16 +41,31 @@ def build_dataset(ds: DataSourceDefinition) -> pl.LazyFrame:
 
     # --- Load all sources first ---
     frames: dict[str, pl.LazyFrame] = {}
-    for source in ds.files:
-        try:
-            # load_source handles FileNotFoundError, ConfigError, DataIngestError
-            frames[source.alias] = load_source(source)
-        except Exception as e:
-            # Log and re-raise to halt dataset build if any source fails
-            logger.error(
-                f"Failed to load source for alias '{source.alias}' in dataset '{ds.name}'. Halting build. Error: {e}"
-            )
-            raise
+
+    if executor and len(ds.files) > 1:
+        future_to_alias = {
+            executor.submit(load_source, source): source.alias for source in ds.files
+        }
+        for future in as_completed(future_to_alias):
+            alias = future_to_alias[future]
+            try:
+                frames[alias] = future.result()
+            except Exception as e:
+                logger.error(
+                    f"Failed to load source for alias '{alias}' in dataset '{ds.name}'. Halting build. Error: {e}"
+                )
+                raise
+    else:
+        for source in ds.files:
+            try:
+                # load_source handles FileNotFoundError, ConfigError, DataIngestError
+                frames[source.alias] = load_source(source)
+            except Exception as e:
+                # Log and re-raise to halt dataset build if any source fails
+                logger.error(
+                    f"Failed to load source for alias '{source.alias}' in dataset '{ds.name}'. Halting build. Error: {e}"
+                )
+                raise
 
     # --- Perform joins sequentially ---
     # Start with the frame corresponding to the first file listed

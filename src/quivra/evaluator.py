@@ -3,6 +3,7 @@
 import json
 import re
 from collections.abc import Callable, Iterator
+from concurrent.futures import Executor, as_completed
 from dataclasses import dataclass
 from typing import Any, Dict, Optional, Tuple, Union
 from typing import List as TypingList
@@ -497,6 +498,96 @@ EVALUATION_HANDLERS: dict[str, Callable[..., list[dict[str, Any]]]] = {
 }
 
 
+def _process_slice_safe(
+    data_slice: Any,
+    meta_info: dict[str, Any],
+    task_config: AnalysisTask,
+    references_dict: dict[str, pl.LazyFrame] | None,
+) -> list[dict[str, Any]]:
+    results = []
+
+    # --- Check for and skip empty data slices ---
+    is_slice_empty = False
+    try:
+        if isinstance(data_slice, pl.LazyFrame):
+            slice_schema = data_slice.collect_schema()
+            is_slice_empty = (
+                not slice_schema.names() or data_slice.limit(1).collect().is_empty()
+            )
+        elif (
+            isinstance(data_slice, tuple)
+            and task_config.data_view_strategy == "predictor_target_correlation"
+        ):
+            X_lazy, y_series = data_slice
+            x_schema = X_lazy.collect_schema()
+            is_slice_empty = (
+                not x_schema.names()
+                or X_lazy.limit(1).collect().is_empty()
+                or y_series.is_empty()
+            )
+        else:  # Should not happen with current strategies
+            logger.warning(
+                f"AnalysisTask '{task_config.name}': Unknown data_slice type '{type(data_slice)}'. Assuming not empty."
+            )
+    except Exception as e:
+        logger.warning(
+            f"AnalysisTask '{task_config.name}', meta: {meta_info}: Error checking if slice is empty: {e}. Proceeding.",
+            exc_info=True,
+        )
+
+    if is_slice_empty:
+        logger.warning(
+            f"AnalysisTask '{task_config.name}', meta: {meta_info}: Skipping empty data slice."
+        )
+        return []
+    # -------------------------------------------
+
+    strategy_name = task_config.data_view_strategy
+    evaluation_func = EVALUATION_HANDLERS.get(strategy_name)
+    if not evaluation_func:
+        logger.error(
+            f"AnalysisTask '{task_config.name}': No evaluation handler for strategy '{strategy_name}'. Skipping slice."
+        )
+        return [
+            {
+                **meta_info,
+                "metric": "EVALUATOR_SETUP_ERROR",
+                "value": _serialize_metric_value(
+                    "EVALUATOR_SETUP_ERROR",
+                    task_config.name,
+                    f"No handler for strategy '{task_config.data_view_strategy}'",
+                ),
+                "column": meta_info.get("column"),
+            }
+        ]
+
+    try:
+        slice_results = evaluation_func(
+            data_slice, task_config, meta_info, references_dict
+        )
+        results.extend(slice_results)
+    except Exception as e:
+        logger.error(
+            f"AnalysisTask '{task_config.name}', strategy '{task_config.data_view_strategy}': "
+            f"Unexpected error during slice evaluation: {e}",
+            exc_info=True,
+        )
+        results.append(
+            {
+                **meta_info,
+                "metric": "SLICE_EVALUATION_ERROR",
+                "value": _serialize_metric_value(
+                    "SLICE_EVALUATION_ERROR",
+                    task_config.name,
+                    f"Error in '{task_config.data_view_strategy}' handler: {type(e).__name__} - {e}",
+                ),
+                "column": meta_info.get("column"),
+            }
+        )
+
+    return results
+
+
 def yield_analysis_task_results(
     task_config: AnalysisTask,
     view_strategy_iterator: Iterator[tuple[Any, dict[str, Any]]],
@@ -505,6 +596,7 @@ def yield_analysis_task_results(
     cancellation_token: CancellationToken | None = None,
     on_progress: ProgressCallback | None = None,
     timeout_ctx: TimeoutContext | NullTimeoutContext | None = None,
+    executor: Executor | None = None,
 ) -> Iterator[dict[str, Any]]:
     """
     Yields results for a single AnalysisTask by iterating through data slices.
@@ -516,6 +608,7 @@ def yield_analysis_task_results(
         cancellation_token: Optional token to check for cancellation requests
         on_progress: Optional callback for progress updates (current, total)
         timeout_ctx: Optional timeout context for time-limiting the operation
+        executor: Optional executor for parallel slice processing
     """
     # Build references dict from task config if needed
     references_dict: dict[str, pl.LazyFrame] | None = None
@@ -531,101 +624,69 @@ def yield_analysis_task_results(
     )
 
     processed_slices_count = 0
-    for data_slice, meta_info in view_strategy_iterator:
-        # --- Check for cancellation ---
-        if cancellation_token is not None:
-            cancellation_token.raise_if_cancelled()
 
-        # --- Check for timeout ---
-        if timeout_ctx is not None:
-            timeout_ctx.check()
+    if executor:
+        futures = []
+        # Iterate to submit tasks
+        for data_slice, meta_info in view_strategy_iterator:
+            if cancellation_token:
+                cancellation_token.raise_if_cancelled()
+            if timeout_ctx:
+                timeout_ctx.check()
 
-        processed_slices_count += 1
-
-        # --- Report progress if callback provided ---
-        if on_progress is not None:
-            # Note: total is unknown when using an iterator, pass -1 to signal that
-            on_progress(processed_slices_count, -1)
-
-        logger.debug(
-            f"AnalysisTask '{task_config.name}': Processing slice {processed_slices_count} with meta: {meta_info}"
-        )
-
-        # --- Check for and skip empty data slices ---
-        is_slice_empty = False
-        try:
-            if isinstance(data_slice, pl.LazyFrame):
-                slice_schema = data_slice.collect_schema()
-                is_slice_empty = (
-                    not slice_schema.names() or data_slice.limit(1).collect().is_empty()
+            futures.append(
+                executor.submit(
+                    _process_slice_safe,
+                    data_slice,
+                    meta_info,
+                    task_config,
+                    references_dict,
                 )
-            elif (
-                isinstance(data_slice, tuple)
-                and task_config.data_view_strategy == "predictor_target_correlation"
-            ):
-                X_lazy, y_series = data_slice
-                x_schema = X_lazy.collect_schema()
-                is_slice_empty = (
-                    not x_schema.names()
-                    or X_lazy.limit(1).collect().is_empty()
-                    or y_series.is_empty()
+            )
+
+        for future in as_completed(futures):
+            if cancellation_token:
+                cancellation_token.raise_if_cancelled()
+            if timeout_ctx:
+                timeout_ctx.check()
+
+            processed_slices_count += 1
+            if on_progress:
+                on_progress(processed_slices_count, len(futures))
+
+            try:
+                results = future.result()
+                yield from results
+            except Exception as e:
+                logger.error(
+                    f"AnalysisTask '{task_config.name}': Unexpected error in parallel execution: {e}",
+                    exc_info=True,
                 )
-            else:  # Should not happen with current strategies
-                logger.warning(
-                    f"AnalysisTask '{task_config.name}': Unknown data_slice type '{type(data_slice)}'. Assuming not empty."
-                )
-        except Exception as e:
-            logger.warning(
-                f"AnalysisTask '{task_config.name}', meta: {meta_info}: Error checking if slice is empty: {e}. Proceeding.",
-                exc_info=True,
+
+    else:
+        for data_slice, meta_info in view_strategy_iterator:
+            # --- Check for cancellation ---
+            if cancellation_token is not None:
+                cancellation_token.raise_if_cancelled()
+
+            # --- Check for timeout ---
+            if timeout_ctx is not None:
+                timeout_ctx.check()
+
+            processed_slices_count += 1
+
+            # --- Report progress if callback provided ---
+            if on_progress is not None:
+                # Note: total is unknown when using an iterator, pass -1 to signal that
+                on_progress(processed_slices_count, -1)
+
+            logger.debug(
+                f"AnalysisTask '{task_config.name}': Processing slice {processed_slices_count} with meta: {meta_info}"
             )
 
-        if is_slice_empty:
-            logger.warning(
-                f"AnalysisTask '{task_config.name}', meta: {meta_info}: Skipping empty data slice."
+            yield from _process_slice_safe(
+                data_slice, meta_info, task_config, references_dict
             )
-            continue
-        # -------------------------------------------
-
-        strategy_name = task_config.data_view_strategy
-        evaluation_func = EVALUATION_HANDLERS.get(strategy_name)
-        if not evaluation_func:
-            logger.error(
-                f"AnalysisTask '{task_config.name}': No evaluation handler for strategy '{strategy_name}'. Skipping slice."
-            )
-            yield {
-                **meta_info,
-                "metric": "EVALUATOR_SETUP_ERROR",
-                "value": _serialize_metric_value(
-                    "EVALUATOR_SETUP_ERROR",
-                    task_config.name,
-                    f"No handler for strategy '{task_config.data_view_strategy}'",
-                ),
-                "column": meta_info.get("column"),
-            }
-            continue
-
-        try:
-            slice_results = evaluation_func(
-                data_slice, task_config, meta_info, references_dict
-            )
-            yield from slice_results
-        except Exception as e:
-            logger.error(
-                f"AnalysisTask '{task_config.name}', strategy '{task_config.data_view_strategy}': "
-                f"Unexpected error during slice evaluation: {e}",
-                exc_info=True,
-            )
-            yield {
-                **meta_info,
-                "metric": "SLICE_EVALUATION_ERROR",
-                "value": _serialize_metric_value(
-                    "SLICE_EVALUATION_ERROR",
-                    task_config.name,
-                    f"Error in '{task_config.data_view_strategy}' handler: {type(e).__name__} - {e}",
-                ),
-                "column": meta_info.get("column"),
-            }
 
     if processed_slices_count == 0:
         logger.warning(
@@ -644,6 +705,7 @@ def run_analysis_task(
     cancellation_token: CancellationToken | None = None,
     on_progress: ProgressCallback | None = None,
     timeout_ctx: TimeoutContext | NullTimeoutContext | None = None,
+    executor: Executor | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
     """
     Runs a single AnalysisTask by iterating through data slices (from view_strategy_iterator)
@@ -657,6 +719,7 @@ def run_analysis_task(
         cancellation_token: Optional token to check for cancellation requests
         on_progress: Optional callback for progress updates (current, total)
         timeout_ctx: Optional timeout context for time-limiting the operation
+        executor: Optional executor for parallel slice processing
 
     Returns:
         Tuple of (results_list, exit_code) where exit_code is:
@@ -674,6 +737,7 @@ def run_analysis_task(
         cancellation_token=cancellation_token,
         on_progress=on_progress,
         timeout_ctx=timeout_ctx,
+        executor=executor,
     ):
         value_str = str(result.get("value", ""))
         if value_str.startswith("ERROR:") or result.get("metric") in (

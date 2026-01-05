@@ -105,6 +105,9 @@ def _apply_data_path(lf: pl.LazyFrame, data_path: str) -> pl.LazyFrame:
     # Schema check requires collect_schema()
     try:
         schema = lf.collect_schema()
+        if not schema:
+            logger.warning("Cannot apply data_path to empty DataFrame (no columns).")
+            return lf
     except Exception as e:
         logger.warning(f"Could not collect schema for data_path application: {e}")
         return lf

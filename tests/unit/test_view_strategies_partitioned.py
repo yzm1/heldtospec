@@ -1,4 +1,45 @@
 import polars as pl
+import pytest
+
+from quivra.capabilities import ViewCapability
+from quivra.config import AnalysisTask
+from quivra.errors import ConfigError
+from quivra.views.strategies import PartitionedOptions, PartitionedStrategy
+
+
+# --- Test Data ---
+@pytest.fixture
+def sample_lazyframe_for_strategies() -> pl.LazyFrame:
+    return pl.LazyFrame(
+        {
+            "id": [1, 1, 2, 2, 3],
+            "order_val": [10, 20, 10, 30, 10],
+            "col_a": [100, 101, 200, 201, 300],
+            "col_b": ["x", "y", "x", "z", "y"],
+            "col_c": [1.1, 1.2, 2.1, 2.2, 3.1],
+        }
+    )
+
+
+@pytest.fixture
+def available_cols_for_strategies(
+    sample_lazyframe_for_strategies: pl.LazyFrame,
+) -> list[str]:
+    return sample_lazyframe_for_strategies.collect_schema().names()
+
+
+# --- Helper ---
+def create_task_for_strategy(
+    strategy_name_arg: str, options: dict, data_source_arg: str = "ds_strat_test"
+) -> AnalysisTask:
+    return AnalysisTask(
+        name=f"task_strat_{strategy_name_arg}",
+        data_source_name=data_source_arg,
+        data_view_strategy=strategy_name_arg,
+        strategy_options=options,
+        default_metrics=[],
+        column_metrics=[],
+    )
 
 
 def test_partitioned_strategy(

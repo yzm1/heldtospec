@@ -11,8 +11,10 @@ import time
 from contextlib import contextmanager
 from typing import Any, Callable, Generator, Optional
 
+from ..errors import QuivraError
 
-class TimeoutExpiredError(Exception):
+
+class TimeoutExpiredError(QuivraError):
     """Raised when a timeout expires.
 
     Attributes:
