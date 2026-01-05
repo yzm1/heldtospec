@@ -1,0 +1,118 @@
+# src/quivra/cli/profile_renderer.py
+"""Rich console renderer for table profiles.
+
+This module provides Rich-based rendering for TableProfile data.
+It is part of the CLI layer and should not be imported by library code.
+"""
+
+import json
+from dataclasses import asdict
+
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+from rich.text import Text
+from rich.tree import Tree
+
+from quivra.profile.models import ColumnProfile, TableProfile
+
+
+def render_profile(
+    profile: TableProfile, console: Console = None, output_format: str = "console"
+):
+    """Render a table profile to the console.
+
+    Args:
+        profile: The TableProfile to render.
+        console: Optional Rich Console instance. If None, a new one is created.
+        output_format: Output format - "console" for rich formatting, "json" for JSON.
+    """
+    if console is None:
+        console = Console()
+
+    if output_format == "json":
+        console.print(json.dumps(asdict(profile), indent=2, default=str))
+        return
+
+    # Console Rendering
+    console.print(Panel(f"Table Profile: [bold]{profile.name}[/bold]", style="blue"))
+
+    grid = Table.grid(expand=True)
+    grid.add_column()
+    grid.add_column(justify="right")
+    grid.add_row("Rows:", f"{profile.row_count:,}")
+    grid.add_row("Columns:", str(profile.column_count))
+    grid.add_row("Size:", f"{profile.size_bytes / 1024 / 1024:.2f} MB")
+    console.print(grid)
+    console.print()
+
+    if profile.warnings:
+        console.print(
+            Panel(
+                "\n".join([f"⚠️  {w}" for w in profile.warnings]),
+                title="[bold yellow]Table Warnings[/bold yellow]",
+                style="yellow",
+            )
+        )
+        console.print()
+
+    for col_name, col_prof in profile.columns.items():
+        _render_column(col_prof, console)
+        console.print()
+
+
+def _render_column(col: ColumnProfile, console: Console):
+    """Render a single column profile to the console."""
+    title = f"Column: [bold]{col.name}[/bold] ({col.dtype})"
+    console.print(f"──────── {title} ────────")
+
+    # Basic stats
+    grid = Table.grid(expand=True)
+    grid.add_column()
+    grid.add_column(justify="right")
+
+    non_null = col.total_count - col.null_count
+    grid.add_row("Non-null:", f"{non_null:,} ({100 - col.null_pct:.2f}%)")
+    grid.add_row("Null:", f"{col.null_count:,} ({col.null_pct:.2f}%)")
+
+    console.print(grid)
+
+    # Specific stats
+    if col.numeric_stats:
+        stats = col.numeric_stats
+        t = Table(show_header=False, box=None)
+        t.add_column()
+        t.add_column(justify="right")
+        t.add_row("Mean", f"{stats.mean:.2f}")
+        t.add_row("Std", f"{stats.std:.2f}")
+        t.add_row("Min", f"{stats.min:.2f}")
+        t.add_row("Max", f"{stats.max:.2f}")
+        t.add_row("Zeros", f"{stats.zeros}")
+        console.print(t)
+
+    if col.string_stats:
+        stats = col.string_stats
+        t = Table(show_header=False, box=None)
+        t.add_column()
+        t.add_column(justify="right")
+        t.add_row("Distinct", f"{stats.distinct_count}")
+        t.add_row("Avg Len", f"{stats.avg_length:.2f}")
+        console.print(t)
+
+        if stats.top_values:
+            console.print("[dim]Top Values:[/dim]")
+            for val, count in stats.top_values.items():
+                console.print(f"  {val}: {count}")
+
+    if col.temporal_stats:
+        stats = col.temporal_stats
+        console.print(f"Range: {stats.min} to {stats.max}")
+
+    if col.boolean_stats:
+        stats = col.boolean_stats
+        console.print(f"True: {stats.true_count}, False: {stats.false_count}")
+
+    if col.warnings:
+        console.print("[bold yellow]Warnings:[/bold yellow]")
+        for w in col.warnings:
+            console.print(f"  ⚠️  {w}")

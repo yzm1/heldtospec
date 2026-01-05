@@ -5,8 +5,8 @@ from pathlib import Path
 import polars as pl
 from rich.console import Console
 
+from quivra.cli.profile_renderer import render_profile
 from quivra.profile.core import profile_table
-from quivra.profile.renderer import render_profile
 
 
 def register_profile_commands(subparsers):

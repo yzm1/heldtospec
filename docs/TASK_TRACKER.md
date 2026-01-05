@@ -604,10 +604,10 @@
 | 9.6.2 | Remove deprecated `view_strategies.py` shim after updating internal imports | 9.6.3 | src/quivra/view_strategies.py | Low | Should | completed | A1 |
 | 9.6.3 | Update `validator.py` to import from `views.strategies` instead of `view_strategies` | None | src/quivra/validator.py:12 | Low | Must | completed | A1 |
 | 9.6.4 | Remove `views/legacy.py` after deprecation period (v1.0 or later) | None | src/quivra/views/legacy.py | Low | Could | not-started | |
-| 9.6.5 | **Library-First:** Move `profile/renderer.py` → `cli/profile_renderer.py` | None | Rich dependency in library | Low | Must | not-started | |
-| 9.6.6 | **Library-First:** Move `diff/renderer.py` → `cli/diff_renderer.py` | 9.6.5 | Rich dependency in library | Low | Must | not-started | |
-| 9.6.7 | Update CLI commands to import from new renderer locations | 9.6.6 | src/quivra/cli/ | Low | Must | not-started | |
-| 9.6.8 | Remove empty renderer.py stubs or add deprecation shim | 9.6.7 | Backwards compatibility | Low | Should | not-started | |
+| 9.6.5 | **Library-First:** Move `profile/renderer.py` → `cli/profile_renderer.py` | None | Rich dependency in library | Low | Must | completed | A1 |
+| 9.6.6 | **Library-First:** Move `diff/renderer.py` → `cli/diff_renderer.py` | 9.6.5 | Rich dependency in library | Low | Must | completed | A1 |
+| 9.6.7 | Update CLI commands to import from new renderer locations | 9.6.6 | src/quivra/cli/ | Low | Must | completed | A1 |
+| 9.6.8 | Remove empty renderer.py stubs or add deprecation shim | 9.6.7 | Backwards compatibility | Low | Should | completed | A1 |
 
 ### Documentation Cleanup
 

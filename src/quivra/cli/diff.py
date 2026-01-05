@@ -5,8 +5,8 @@ from pathlib import Path
 import polars as pl
 from rich.console import Console
 
+from quivra.cli.diff_renderer import render_diff
 from quivra.diff.models import DiffResult
-from quivra.diff.renderer import render_diff
 from quivra.diff.schema import compare_schemas
 from quivra.diff.stats import compare_stats
 
