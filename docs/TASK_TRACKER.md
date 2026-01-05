@@ -1181,7 +1181,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.2.1 | Define `ProgressCallback` protocol (Callable[[int, int], None]) | None | PLAN_progress_indicators.md | Low | Must | not-started | |
+| 17.2.1 | Define `ProgressCallback` protocol (Callable[[int, int], None]) | None | PLAN_progress_indicators.md | Low | Must | completed | A1 |
 | 17.2.2 | Update `ingest.py` to accept optional `on_progress` callback | 17.2.1 | Library support | Medium | Must | not-started | |
 | 17.2.3 | Update `evaluator.py` to accept optional `on_progress` callback | 17.2.1 | Library support | Medium | Must | not-started | |
 | 17.2.4 | **CLI:** Create `RichProgressAdapter` in `src/quivra/cli/progress.py` | 17.2.1 | CLI integration | Medium | Must | not-started | |
