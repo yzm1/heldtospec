@@ -1167,13 +1167,13 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.1.1 | Create `src/quivra/cancellation/` package | None | PLAN_signal_handling.md | Low | Must | not-started | |
-| 17.1.2 | Implement `CancellationToken` class (is_cancelled, cancel()) | 17.1.1 | Core cancellation logic | Low | Must | not-started | |
+| 17.1.1 | Create `src/quivra/cancellation/` package | None | PLAN_signal_handling.md | Low | Must | completed | A1 |
+| 17.1.2 | Implement `CancellationToken` class (is_cancelled, cancel()) | 17.1.1 | Core cancellation logic | Low | Must | completed | A1 |
 | 17.1.3 | Update `evaluator.py` to accept optional `CancellationToken` | 17.1.2 | Library support | Medium | Must | not-started | |
 | 17.1.4 | Update `ingest.py` to accept optional `CancellationToken` | 17.1.2 | Library support | Medium | Must | not-started | |
 | 17.1.5 | **CLI:** Implement `SignalHandler` in `src/quivra/cli/signals.py` | 17.1.2 | CLI integration | Medium | Must | not-started | |
 | 17.1.6 | **CLI:** Integrate signal handler with CLI entry point | 17.1.5 | CLI integration | Low | Must | not-started | |
-| 17.1.7 | Write unit tests for CancellationToken | 17.1.2 | tests/unit/ | Low | Must | not-started | |
+| 17.1.7 | Write unit tests for CancellationToken | 17.1.2 | tests/unit/ | Low | Must | completed | A1 |
 | 17.1.8 | Write integration tests for CLI signal handling | 17.1.6 | tests/integration/ | Medium | Should | not-started | |
 | 17.1.9 | Document cancellation usage for library users | 17.1.2 | docs/LIBRARY_USAGE.md | Low | Should | not-started | |
 
