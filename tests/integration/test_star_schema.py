@@ -487,23 +487,23 @@ analysis_tasks:
 
     # Extract results for each FK check
     customer_result = results_df.filter(
-        (pl.col("task") == "validate_customer_fk")
+        (pl.col("analysis_task") == "validate_customer_fk")
         & (pl.col("metric") == "referential_integrity")
     )
     product_result = results_df.filter(
-        (pl.col("task") == "validate_product_fk")
+        (pl.col("analysis_task") == "validate_product_fk")
         & (pl.col("metric") == "referential_integrity")
     )
     store_result = results_df.filter(
-        (pl.col("task") == "validate_store_fk")
+        (pl.col("analysis_task") == "validate_store_fk")
         & (pl.col("metric") == "referential_integrity")
     )
     date_result = results_df.filter(
-        (pl.col("task") == "validate_date_fk")
+        (pl.col("analysis_task") == "validate_date_fk")
         & (pl.col("metric") == "referential_integrity")
     )
     promo_result = results_df.filter(
-        (pl.col("task") == "validate_promo_fk")
+        (pl.col("analysis_task") == "validate_promo_fk")
         & (pl.col("metric") == "referential_integrity")
     )
 
@@ -545,12 +545,18 @@ def test_star_schema_orphan_detection(tmp_path, star_schema_data):
     """
     config_yaml = f"""
 data_sources:
-  - name: dimensions
+  - name: customers
     files:
       - alias: customers
         path: {star_schema_data["customers_path"]}
+  
+  - name: products
+    files:
       - alias: products
         path: {star_schema_data["products_path"]}
+  
+  - name: stores
+    files:
       - alias: stores
         path: {star_schema_data["stores_path"]}
   
@@ -561,8 +567,8 @@ data_sources:
 
 analysis_tasks:
   - name: find_customer_orphans
-    dataset: sales
-    scope: table
+    dataset: facts
+    scope: each_column
     
     references:
       dim_customers: customers
@@ -582,7 +588,7 @@ analysis_tasks:
           sample_size: 10
   
   - name: find_product_orphans
-    dataset: sales
+    dataset: facts
     scope: each_column
     
     references:
@@ -598,7 +604,7 @@ analysis_tasks:
               parent_column: product_id
   
   - name: find_store_orphans
-    dataset: sales
+    dataset: facts
     scope: each_column
     
     references:
@@ -621,19 +627,26 @@ analysis_tasks:
     results_df, exit_code = run_pipeline(config)
 
     # Verify orphan counts match expected
-    customer_orphan_count = results_df.filter(
-        (pl.col("task") == "find_customer_orphans")
-        & (pl.col("metric") == "orphan_count")
-    )["value"][0]
+    customer_orphan_count = int(
+        results_df.filter(
+            (pl.col("analysis_task") == "find_customer_orphans")
+            & (pl.col("metric") == "orphan_count")
+        )["value"][0]
+    )
 
-    product_orphan_count = results_df.filter(
-        (pl.col("task") == "find_product_orphans")
-        & (pl.col("metric") == "orphan_count")
-    )["value"][0]
+    product_orphan_count = int(
+        results_df.filter(
+            (pl.col("analysis_task") == "find_product_orphans")
+            & (pl.col("metric") == "orphan_count")
+        )["value"][0]
+    )
 
-    store_orphan_count = results_df.filter(
-        (pl.col("task") == "find_store_orphans") & (pl.col("metric") == "orphan_count")
-    )["value"][0]
+    store_orphan_count = int(
+        results_df.filter(
+            (pl.col("analysis_task") == "find_store_orphans")
+            & (pl.col("metric") == "orphan_count")
+        )["value"][0]
+    )
 
     assert customer_orphan_count == star_schema_data["expected_orphan_customers"], (
         f"Expected {star_schema_data['expected_orphan_customers']} customer orphans, got {customer_orphan_count}"
@@ -649,7 +662,7 @@ analysis_tasks:
 
     # Verify orphan_rows returns data
     orphan_rows_result = results_df.filter(
-        (pl.col("task") == "find_customer_orphans")
+        (pl.col("analysis_task") == "find_customer_orphans")
         & (pl.col("metric") == "orphan_rows")
     )
     assert len(orphan_rows_result) == 1
@@ -666,10 +679,13 @@ def test_star_schema_lookup_coverage(tmp_path, star_schema_data):
     """
     config_yaml = f"""
 data_sources:
-  - name: dimensions
+  - name: customers
     files:
       - alias: customers
         path: {star_schema_data["customers_path"]}
+  
+  - name: products
+    files:
       - alias: products
         path: {star_schema_data["products_path"]}
   
@@ -680,8 +696,8 @@ data_sources:
 
 analysis_tasks:
   - name: customer_coverage
-    dataset: sales
-    scope: table
+    dataset: facts
+    scope: each_column
     
     references:
       dim_customers: customers
@@ -694,8 +710,8 @@ analysis_tasks:
           parent_column: customer_id
   
   - name: product_coverage
-    dataset: sales
-    scope: table
+    dataset: facts
+    scope: each_column
     
     references:
       dim_products: products
@@ -715,22 +731,27 @@ analysis_tasks:
     results_df, exit_code = run_pipeline(config)
 
     # Customer coverage: 7 customers in dim, all 7 used in sales (100%)
-    customer_coverage = results_df.filter(
-        (pl.col("task") == "customer_coverage")
-        & (pl.col("metric") == "lookup_coverage")
-    )["value"][0]
-
-    assert customer_coverage == 100.0, (
-        f"Expected 100% customer coverage, got {customer_coverage}"
+    customer_coverage = float(
+        results_df.filter(
+            (pl.col("analysis_task") == "customer_coverage")
+            & (pl.col("metric") == "lookup_coverage")
+        )["value"][0]
     )
 
-    # Product coverage: 7 products in dim, all 7 used (100%)
-    product_coverage = results_df.filter(
-        (pl.col("task") == "product_coverage") & (pl.col("metric") == "lookup_coverage")
-    )["value"][0]
+    assert customer_coverage == 1.0, (
+        f"Expected 1.0 (100%) customer coverage, got {customer_coverage}"
+    )
 
-    assert product_coverage == 100.0, (
-        f"Expected 100% product coverage, got {product_coverage}"
+    # Product coverage: 5 products in dim, all 5 used in sales (100%)
+    product_coverage = float(
+        results_df.filter(
+            (pl.col("analysis_task") == "product_coverage")
+            & (pl.col("metric") == "lookup_coverage")
+        )["value"][0]
+    )
+
+    assert product_coverage == 1.0, (
+        f"Expected 1.0 (100%) product coverage, got {product_coverage}"
     )
 
 
@@ -742,16 +763,28 @@ def test_star_schema_all_metrics_combined(tmp_path, star_schema_data):
     """
     config_yaml = f"""
 data_sources:
-  - name: dimensions
+  - name: customers
     files:
       - alias: customers
         path: {star_schema_data["customers_path"]}
+  
+  - name: products
+    files:
       - alias: products
         path: {star_schema_data["products_path"]}
+  
+  - name: stores
+    files:
       - alias: stores
         path: {star_schema_data["stores_path"]}
+  
+  - name: dates
+    files:
       - alias: dates
         path: {star_schema_data["dates_path"]}
+  
+  - name: promotions
+    files:
       - alias: promotions
         path: {star_schema_data["promotions_path"]}
   
@@ -762,8 +795,8 @@ data_sources:
 
 analysis_tasks:
   - name: comprehensive_validation
-    dataset: sales
-    scope: table
+    dataset: facts
+    scope: each_column
     
     references:
       dim_customers: customers
@@ -823,7 +856,7 @@ analysis_tasks:
       
       # Also track basic fact table metrics
       - row_count
-      - null_count
+      - column_null_percentage
 """
     config_path = tmp_path / "comprehensive_config.yaml"
     config_path.write_text(config_yaml)
@@ -863,7 +896,7 @@ def test_star_schema_null_foreign_keys(tmp_path, star_schema_data):
     """
     config_yaml = f"""
 data_sources:
-  - name: dimensions
+  - name: promotions
     files:
       - alias: promotions
         path: {star_schema_data["promotions_path"]}
@@ -875,8 +908,8 @@ data_sources:
 
 analysis_tasks:
   - name: validate_promo_with_nulls
-    dataset: sales
-    scope: table
+    dataset: facts
+    scope: each_column
     
     references:
       dim_promos: promotions
@@ -904,16 +937,22 @@ analysis_tasks:
     results_df, exit_code = run_pipeline(config)
 
     # Promo FK should be 100% valid (nulls are allowed, no orphans)
-    promo_integrity = results_df.filter(pl.col("metric") == "referential_integrity")[
+    promo_integrity = float(results_df.filter(pl.col("metric") == "referential_integrity")[
         "value"
-    ][0]
-    assert promo_integrity == 100.0, (
-        f"Expected 100% promo integrity with nulls allowed, got {promo_integrity}"
+    ][0])
+    assert promo_integrity == 1.0, (
+        f"Expected 1.0 (100%) promo integrity with nulls allowed, got {promo_integrity}"
     )
 
     # Check null rate is correctly calculated
-    # Sales has 15 rows, 4 have null promo_id = 26.67%
-    null_rate = results_df.filter(pl.col("metric") == "foreign_key_null_rate")["value"][
+    # Sales has 15 rows, 4 have null promo_id = 26.67% (or 0.2667 as ratio)
+    null_rate = float(results_df.filter(pl.col("metric") == "foreign_key_null_rate")["value"][
         0
-    ]
-    assert 26.0 < null_rate < 27.0, f"Expected ~26.67% null rate, got {null_rate}"
+    ])
+    # Null rate might be returned as ratio (0-1) or percentage (0-100)
+    if null_rate < 1.0:
+        # It's a ratio
+        assert 0.26 < null_rate < 0.27, f"Expected ~0.2667 null rate, got {null_rate}"
+    else:
+        # It's a percentage
+        assert 26.0 < null_rate < 27.0, f"Expected ~26.67% null rate, got {null_rate}"

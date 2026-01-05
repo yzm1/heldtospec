@@ -1,9 +1,9 @@
 # Quivra Task Tracker
 
 **Status**: In Progress (v0.2.0 Development)
-**Last Updated**: 2026-01-03
+**Last Updated**: 2026-01-05
 
-**Progress**: 251/561 tasks complete (44.7%)
+**Progress**: 251/953 tasks complete (26.3%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -110,6 +110,52 @@
 | 1.8.18 | Create `quivra[orc]` optional dependency (if requested) | 12.1.1 | pyproject.toml | Low | Could | not-started | |
 | 1.8.19 | Create `quivra[hudi]` optional dependency (if requested) | 12.1.1 | pyproject.toml | Low | Could | not-started | |
 | 1.8.20 | Create ADR documenting file format support strategy | 1.8.17 | docs/ADR/0024-file-formats.md | Low | Should | not-started | |
+
+### 1.9 YAML Data Format Support
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 1.9.1 | **Implement YAML data loader using PyYAML** | 1.5.1 | src/quivra/ingest/yaml.py | Medium | Should | not-started | |
+| 1.9.2 | Add PyYAML to core dependencies (already common) | 1.9.1 | pyproject.toml | Low | Should | not-started | |
+| 1.9.3 | Register `.yaml` and `.yml` extensions in loader registry | 1.9.1 | src/quivra/ingest/yaml.py | Low | Should | not-started | |
+| 1.9.4 | Support YAML list-of-dicts format (records) | 1.9.1 | Standard tabular format | Low | Should | not-started | |
+| 1.9.5 | Support nested YAML with path extraction | 1.9.1 | `data_path: "results.items"` | Medium | Should | not-started | |
+| 1.9.6 | Write unit tests for YAML loading | 1.9.3 | tests/unit/test_ingest_yaml.py | Medium | Should | not-started | |
+| 1.9.7 | Add YAML example to examples/ directory | 1.9.3 | examples/data/sample.yaml | Low | Should | not-started | |
+| 1.9.8 | Document YAML format support in CONFIG_REFERENCE | 1.9.3 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
+
+### 1.10 XML Data Format Support
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 1.10.1 | **Implement XML data loader using lxml/ElementTree** | 1.5.1 | src/quivra/ingest/xml.py | Medium | Could | not-started | |
+| 1.10.2 | Create `quivra[xml]` optional dependency group | 1.10.1 | pyproject.toml | Low | Could | not-started | |
+| 1.10.3 | Register `.xml` extension in loader registry | 1.10.1 | src/quivra/ingest/xml.py | Low | Could | not-started | |
+| 1.10.4 | Support XPath-based record extraction | 1.10.1 | `xpath: "//record"` config | High | Could | not-started | |
+| 1.10.5 | Write unit tests for XML loading | 1.10.3 | tests/unit/test_ingest_xml.py | Medium | Could | not-started | |
+| 1.10.6 | Document XML format support | 1.10.3 | docs/CONFIG_REFERENCE.md | Low | Could | not-started | |
+
+### 1.11 SQLite File Database Support
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 1.11.1 | **Implement SQLite loader using stdlib sqlite3** | 1.5.1 | src/quivra/ingest/sqlite.py | Medium | Should | not-started | |
+| 1.11.2 | Register `.db`, `.sqlite`, `.sqlite3` extensions | 1.11.1 | src/quivra/ingest/sqlite.py | Low | Should | not-started | |
+| 1.11.3 | Support `query` config option for custom SQL | 1.11.1 | SELECT statement support | Medium | Should | not-started | |
+| 1.11.4 | Support `table` config option for direct table read | 1.11.1 | Simple table name | Low | Should | not-started | |
+| 1.11.5 | Write unit tests for SQLite loading | 1.11.2 | tests/unit/test_ingest_sqlite.py | Medium | Should | not-started | |
+| 1.11.6 | Test SQLite with multiple tables | 1.11.4 | Multi-view configs | Low | Should | not-started | |
+| 1.11.7 | Document SQLite file database support | 1.11.2 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
+
+### 1.12 TOML Data Format Support
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 1.12.1 | **Implement TOML data loader using tomllib (3.11+)** | 1.5.1 | src/quivra/ingest/toml.py | Low | Could | not-started | |
+| 1.12.2 | Register `.toml` extension in loader registry | 1.12.1 | src/quivra/ingest/toml.py | Low | Could | not-started | |
+| 1.12.3 | Support nested TOML with path extraction | 1.12.1 | `data_path: "servers"` | Medium | Could | not-started | |
+| 1.12.4 | Write unit tests for TOML loading | 1.12.2 | tests/unit/test_ingest_toml.py | Low | Could | not-started | |
+| 1.12.5 | Document TOML format support | 1.12.2 | docs/CONFIG_REFERENCE.md | Low | Could | not-started | |
 
 ---
 
@@ -1108,6 +1154,358 @@
 
 ---
 
+## Phase 17: Runtime Infrastructure (Production Hardening)
+
+This phase addresses 18 design gaps identified during the architecture audit, focusing on production-readiness, operational resilience, and developer experience.
+
+### 17.1 Signal Handling
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 17.1.1 | Create `src/quivra/signals/` package | None | PLAN_signal_handling.md | Low | Must | not-started | |
+| 17.1.2 | Implement SignalManager singleton | 17.1.1 | Core signal handling | Medium | Must | not-started | |
+| 17.1.3 | Implement cleanup callback registration | 17.1.2 | Callback management | Medium | Must | not-started | |
+| 17.1.4 | Implement safe shutdown state machine | 17.1.2 | State transitions | Medium | Must | not-started | |
+| 17.1.5 | Add Windows CTRL_C_EVENT support | 17.1.2 | Cross-platform | Medium | Should | not-started | |
+| 17.1.6 | Integrate signal handling with CLI entry | 17.1.2 | src/quivra/cli.py | Low | Must | not-started | |
+| 17.1.7 | Add graceful timeout for cleanup | 17.1.4 | Force exit fallback | Low | Should | not-started | |
+| 17.1.8 | Integrate with database connections | 17.1.3 | Close on signal | Medium | Should | not-started | |
+| 17.1.9 | Integrate with temp file cleanup | 17.1.3 | Delete on signal | Low | Should | not-started | |
+| 17.1.10 | Write unit tests for signal manager | 17.1.4 | tests/unit/ | Medium | Must | not-started | |
+| 17.1.11 | Write integration tests for shutdown | 17.1.6 | tests/integration/ | Medium | Should | not-started | |
+| 17.1.12 | Document signal handling behavior | 17.1.6 | docs/DEBUGGING.md | Low | Should | not-started | |
+
+### 17.2 Progress Indicators
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 17.2.1 | Add Rich library to optional dependencies | None | pyproject.toml | Low | Must | not-started | |
+| 17.2.2 | Create `src/quivra/progress/` package | 17.2.1 | PLAN_progress_indicators.md | Low | Must | not-started | |
+| 17.2.3 | Implement ProgressManager singleton | 17.2.2 | Core progress tracking | Medium | Must | not-started | |
+| 17.2.4 | Implement TTY detection | 17.2.2 | isatty() checks | Low | Must | not-started | |
+| 17.2.5 | Implement silent mode fallback | 17.2.4 | CI/pipe mode | Low | Must | not-started | |
+| 17.2.6 | Implement source loading progress | 17.2.3 | File loading bars | Medium | Should | not-started | |
+| 17.2.7 | Implement metric evaluation progress | 17.2.3 | Per-metric progress | Medium | Should | not-started | |
+| 17.2.8 | Implement output writing progress | 17.2.3 | Report generation | Low | Should | not-started | |
+| 17.2.9 | Add `--progress` / `--no-progress` flags | 17.2.3 | CLI options | Low | Should | not-started | |
+| 17.2.10 | Add `runtime.progress` config option | 17.2.3 | YAML config | Low | Should | not-started | |
+| 17.2.11 | Write unit tests for progress manager | 17.2.3 | tests/unit/ | Medium | Should | not-started | |
+| 17.2.12 | Write integration tests for progress | 17.2.6 | tests/integration/ | Low | Should | not-started | |
+| 17.2.13 | Document progress indicators | 17.2.9 | docs/CLI.md | Low | Should | not-started | |
+
+### 17.3 Timeout Configuration
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 17.3.1 | Create `src/quivra/timeout/` package | None | PLAN_timeout_config.md | Low | Must | not-started | |
+| 17.3.2 | Implement TimeoutConfig Pydantic model | 17.3.1 | Config schema | Low | Must | not-started | |
+| 17.3.3 | Implement timeout context manager | 17.3.2 | SIGALRM-based | Medium | Must | not-started | |
+| 17.3.4 | Implement Windows threading fallback | 17.3.3 | Cross-platform | High | Should | not-started | |
+| 17.3.5 | Implement TimeoutError with context | 17.3.3 | Error messages | Low | Must | not-started | |
+| 17.3.6 | Add source-level timeout config | 17.3.2 | Per-source YAML | Low | Should | not-started | |
+| 17.3.7 | Add metric-level timeout config | 17.3.2 | Per-metric YAML | Low | Should | not-started | |
+| 17.3.8 | Integrate timeouts with data loading | 17.3.3 | src/quivra/ingest.py | Medium | Must | not-started | |
+| 17.3.9 | Integrate timeouts with metric eval | 17.3.3 | src/quivra/evaluator.py | Medium | Must | not-started | |
+| 17.3.10 | Add `--timeout` CLI flag | 17.3.2 | Global timeout | Low | Should | not-started | |
+| 17.3.11 | Add `runtime.timeouts` config section | 17.3.2 | YAML schema | Low | Should | not-started | |
+| 17.3.12 | Write unit tests for timeouts | 17.3.3 | tests/unit/ | Medium | Must | not-started | |
+| 17.3.13 | Write integration tests for timeouts | 17.3.8 | tests/integration/ | Medium | Should | not-started | |
+| 17.3.14 | Document timeout configuration | 17.3.10 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
+
+### 17.4 Parallel Execution
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 17.4.1 | Create `src/quivra/parallel/` package | None | PLAN_parallel_execution.md | Low | Should | not-started | |
+| 17.4.2 | Define ParallelMode enum | 17.4.1 | sequential/thread/process | Low | Should | not-started | |
+| 17.4.3 | Implement ExecutionConfig model | 17.4.1 | Config schema | Low | Should | not-started | |
+| 17.4.4 | Implement ExecutionManager | 17.4.3 | Core parallel engine | High | Should | not-started | |
+| 17.4.5 | Implement source preloading | 17.4.4 | Parallel data loading | Medium | Should | not-started | |
+| 17.4.6 | Implement parallel metric evaluation | 17.4.4 | ThreadPoolExecutor | High | Should | not-started | |
+| 17.4.7 | Implement result aggregation | 17.4.6 | Merge parallel results | Medium | Should | not-started | |
+| 17.4.8 | Implement error isolation | 17.4.6 | One failure doesn't crash all | Medium | Should | not-started | |
+| 17.4.9 | Add `--parallel` CLI flag | 17.4.4 | CLI option | Low | Should | not-started | |
+| 17.4.10 | Add `--workers` CLI flag | 17.4.4 | Thread count | Low | Should | not-started | |
+| 17.4.11 | Add `runtime.parallel` config section | 17.4.3 | YAML schema | Low | Should | not-started | |
+| 17.4.12 | Auto-detect optimal worker count | 17.4.4 | CPU-based default | Low | Could | not-started | |
+| 17.4.13 | Write unit tests for parallel exec | 17.4.6 | tests/unit/ | Medium | Should | not-started | |
+| 17.4.14 | Write integration tests for parallel | 17.4.6 | tests/integration/ | High | Should | not-started | |
+| 17.4.15 | Benchmark parallel vs sequential | 17.4.6 | benchmarks/ | Medium | Could | not-started | |
+| 17.4.16 | Document parallel execution | 17.4.9 | docs/PERFORMANCE.md | Low | Should | not-started | |
+
+### 17.5 Retry Logic
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 17.5.1 | Create `src/quivra/retry/` package | None | PLAN_retry_logic.md | Low | Should | not-started | |
+| 17.5.2 | Implement RetryConfig Pydantic model | 17.5.1 | Config schema | Low | Should | not-started | |
+| 17.5.3 | Define BackoffStrategy enum | 17.5.1 | constant/linear/exponential | Low | Should | not-started | |
+| 17.5.4 | Implement @retriable decorator | 17.5.2 | Core retry logic | Medium | Should | not-started | |
+| 17.5.5 | Implement exponential backoff with jitter | 17.5.4 | Backoff calculation | Medium | Should | not-started | |
+| 17.5.6 | Implement error classification | 17.5.4 | Retryable vs permanent | Medium | Should | not-started | |
+| 17.5.7 | Integrate retry with remote sources | 17.5.4 | S3/HTTP loading | Medium | Should | not-started | |
+| 17.5.8 | Integrate retry with DB connections | 17.5.4 | Connection retry | Medium | Should | not-started | |
+| 17.5.9 | Add source-level retry config | 17.5.2 | Per-source YAML | Low | Should | not-started | |
+| 17.5.10 | Add `runtime.retry` config section | 17.5.2 | Global defaults | Low | Should | not-started | |
+| 17.5.11 | Implement retry event logging | 17.5.4 | Observability | Low | Should | not-started | |
+| 17.5.12 | Implement circuit breaker pattern | 17.5.6 | Fail-fast after N | High | Could | not-started | |
+| 17.5.13 | Write unit tests for retry logic | 17.5.4 | tests/unit/ | Medium | Should | not-started | |
+| 17.5.14 | Write integration tests for retry | 17.5.7 | tests/integration/ | Medium | Should | not-started | |
+| 17.5.15 | Test retry with flaky connections | 17.5.14 | Mock network errors | Medium | Should | not-started | |
+| 17.5.16 | Document retry configuration | 17.5.9 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
+
+### 17.6 Log Redaction
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 17.6.1 | Create `src/quivra/redact/` package | None | PLAN_log_redaction.md | Low | Should | not-started | |
+| 17.6.2 | Define SecretPattern dataclass | 17.6.1 | Pattern registry | Low | Should | not-started | |
+| 17.6.3 | Implement default secret patterns | 17.6.2 | AWS keys, passwords, etc. | Medium | Should | not-started | |
+| 17.6.4 | Implement LogRedactor class | 17.6.3 | Core redaction engine | Medium | Should | not-started | |
+| 17.6.5 | Implement RedactingHandler for logging | 17.6.4 | logging.Handler | Medium | Should | not-started | |
+| 17.6.6 | Integrate with existing loggers | 17.6.5 | Replace handlers | Low | Should | not-started | |
+| 17.6.7 | Implement exception redaction | 17.6.4 | Sanitize tracebacks | Medium | Should | not-started | |
+| 17.6.8 | Add `runtime.logging.redact` config | 17.6.4 | YAML config | Low | Should | not-started | |
+| 17.6.9 | Add custom pattern configuration | 17.6.2 | User-defined patterns | Low | Should | not-started | |
+| 17.6.10 | Add `--redact-secrets` CLI flag | 17.6.4 | Enable/disable | Low | Should | not-started | |
+| 17.6.11 | Write unit tests for redaction | 17.6.4 | tests/unit/ | Medium | Should | not-started | |
+| 17.6.12 | Test all default patterns | 17.6.3 | Pattern coverage | Medium | Should | not-started | |
+| 17.6.13 | Test exception redaction | 17.6.7 | Error path testing | Low | Should | not-started | |
+| 17.6.14 | Document log redaction | 17.6.10 | docs/SECURITY.md | Low | Should | not-started | |
+
+### 17.7 Quiet Flag
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 17.7.1 | Create `src/quivra/output/` package | None | PLAN_quiet_flag.md | Low | Should | not-started | |
+| 17.7.2 | Define Verbosity enum | 17.7.1 | silent/quiet/normal/verbose | Low | Should | not-started | |
+| 17.7.3 | Implement OutputManager singleton | 17.7.2 | Central output control | Medium | Should | not-started | |
+| 17.7.4 | Integrate with Rich console | 17.7.3 | Conditional output | Low | Should | not-started | |
+| 17.7.5 | Add `--quiet` CLI flag | 17.7.3 | Suppress non-essential | Low | Should | not-started | |
+| 17.7.6 | Add `--verbose` CLI flag | 17.7.3 | Extra detail | Low | Should | not-started | |
+| 17.7.7 | Add `--silent` CLI flag | 17.7.3 | Only errors/exit code | Low | Should | not-started | |
+| 17.7.8 | Add `runtime.verbosity` config | 17.7.2 | YAML config | Low | Should | not-started | |
+| 17.7.9 | Implement log level mapping | 17.7.2 | Verbosity → logging | Low | Should | not-started | |
+| 17.7.10 | Update all print/console calls | 17.7.3 | Use OutputManager | Medium | Should | not-started | |
+| 17.7.11 | Write unit tests for output control | 17.7.3 | tests/unit/ | Medium | Should | not-started | |
+| 17.7.12 | Test CI/CD quiet mode | 17.7.5 | Integration test | Low | Should | not-started | |
+| 17.7.13 | Test JSON output with quiet | 17.7.5 | Compatibility | Low | Should | not-started | |
+| 17.7.14 | Document verbosity options | 17.7.5 | docs/CLI.md | Low | Should | not-started | |
+
+### 17.8 Auto-Sampling
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 17.8.1 | Create `src/quivra/sampling/` package | None | PLAN_auto_sampling.md | Low | Should | not-started | |
+| 17.8.2 | Define SamplingStrategy enum | 17.8.1 | head/tail/random/stratified | Low | Should | not-started | |
+| 17.8.3 | Implement SamplingConfig model | 17.8.2 | Config schema | Low | Should | not-started | |
+| 17.8.4 | Implement DataSampler class | 17.8.3 | Core sampling engine | Medium | Should | not-started | |
+| 17.8.5 | Implement head/tail sampling | 17.8.4 | First/last N rows | Low | Should | not-started | |
+| 17.8.6 | Implement random sampling | 17.8.4 | Random N rows | Medium | Should | not-started | |
+| 17.8.7 | Implement stratified sampling | 17.8.4 | By column values | High | Could | not-started | |
+| 17.8.8 | Integrate with data loading | 17.8.4 | Auto-sample large files | Medium | Should | not-started | |
+| 17.8.9 | Add source-level sampling config | 17.8.3 | Per-source YAML | Low | Should | not-started | |
+| 17.8.10 | Add `--sample` CLI flag | 17.8.4 | Quick sample mode | Low | Should | not-started | |
+| 17.8.11 | Add `--sample-size` CLI flag | 17.8.4 | Row count | Low | Should | not-started | |
+| 17.8.12 | Add warning when sampling active | 17.8.8 | User notification | Low | Should | not-started | |
+| 17.8.13 | Write unit tests for sampling | 17.8.4 | tests/unit/ | Medium | Should | not-started | |
+| 17.8.14 | Test sampling determinism | 17.8.6 | Reproducible results | Medium | Should | not-started | |
+| 17.8.15 | Benchmark sampling performance | 17.8.8 | benchmarks/ | Low | Could | not-started | |
+| 17.8.16 | Document sampling strategies | 17.8.10 | docs/PERFORMANCE.md | Low | Should | not-started | |
+
+### 17.9 Config Schema Versioning
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 17.9.1 | Define SchemaVersion dataclass | None | PLAN_config_versioning.md | Low | Should | not-started | |
+| 17.9.2 | Implement VersionDetector | 17.9.1 | Infer version from config | Medium | Should | not-started | |
+| 17.9.3 | Implement Migration base class | 17.9.1 | Migration interface | Low | Should | not-started | |
+| 17.9.4 | Implement ConfigMigrator | 17.9.3 | Run migrations | Medium | Should | not-started | |
+| 17.9.5 | Implement v1→v2 migration | 17.9.4 | First migration | Medium | Should | not-started | |
+| 17.9.6 | Add version field to config schema | 17.9.1 | Explicit versioning | Low | Should | not-started | |
+| 17.9.7 | Add `quivra migrate` CLI command | 17.9.4 | Upgrade configs | Low | Should | not-started | |
+| 17.9.8 | Add `--backup` flag to migrate | 17.9.7 | Safety copy | Low | Should | not-started | |
+| 17.9.9 | Add version warnings on load | 17.9.2 | Deprecation notices | Low | Should | not-started | |
+| 17.9.10 | Add `--dry-run` to migrate | 17.9.7 | Preview changes | Low | Should | not-started | |
+| 17.9.11 | Write unit tests for versioning | 17.9.4 | tests/unit/ | Medium | Should | not-started | |
+| 17.9.12 | Test migration idempotency | 17.9.5 | Repeated migrations | Low | Should | not-started | |
+| 17.9.13 | Test version detection heuristics | 17.9.2 | Edge cases | Medium | Should | not-started | |
+| 17.9.14 | Document config versioning | 17.9.7 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
+
+### 17.10 Memory Limits
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 17.10.1 | Add psutil to optional dependencies | None | pyproject.toml | Low | Could | not-started | |
+| 17.10.2 | Create `src/quivra/memory/` package | 17.10.1 | PLAN_memory_limits.md | Low | Could | not-started | |
+| 17.10.3 | Implement MemoryConfig model | 17.10.2 | Config schema | Low | Could | not-started | |
+| 17.10.4 | Implement MemoryEstimator | 17.10.2 | Pre-load estimation | Medium | Could | not-started | |
+| 17.10.5 | Implement MemoryMonitor | 17.10.2 | Runtime tracking | Medium | Could | not-started | |
+| 17.10.6 | Implement MemoryManager | 17.10.4, 17.10.5 | Enforce limits | High | Could | not-started | |
+| 17.10.7 | Integrate with data loading | 17.10.6 | Check before load | Medium | Could | not-started | |
+| 17.10.8 | Implement streaming fallback | 17.10.7 | Switch to lazy eval | High | Could | not-started | |
+| 17.10.9 | Add `--max-memory` CLI flag | 17.10.6 | Memory limit | Low | Could | not-started | |
+| 17.10.10 | Add `runtime.memory` config section | 17.10.3 | YAML schema | Low | Could | not-started | |
+| 17.10.11 | Add memory usage to metrics output | 17.10.5 | Observability | Low | Could | not-started | |
+| 17.10.12 | Implement garbage collection hints | 17.10.5 | Manual GC trigger | Low | Could | not-started | |
+| 17.10.13 | Write unit tests for memory | 17.10.6 | tests/unit/ | Medium | Could | not-started | |
+| 17.10.14 | Test memory limit enforcement | 17.10.7 | Integration test | High | Could | not-started | |
+| 17.10.15 | Benchmark memory estimation accuracy | 17.10.4 | benchmarks/ | Medium | Could | not-started | |
+| 17.10.16 | Document memory configuration | 17.10.9 | docs/PERFORMANCE.md | Low | Could | not-started | |
+
+### 17.11 Rate Limiting
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 17.11.1 | Create `src/quivra/ratelimit/` package | None | PLAN_rate_limiting.md | Low | Could | not-started | |
+| 17.11.2 | Implement RateLimitConfig model | 17.11.1 | Config schema | Low | Could | not-started | |
+| 17.11.3 | Implement TokenBucket algorithm | 17.11.1 | Core rate limiter | Medium | Could | not-started | |
+| 17.11.4 | Implement ConcurrentLimiter | 17.11.1 | Max concurrent requests | Medium | Could | not-started | |
+| 17.11.5 | Implement RateLimiter facade | 17.11.3, 17.11.4 | Combined limiter | Medium | Could | not-started | |
+| 17.11.6 | Integrate with remote sources | 17.11.5 | S3/HTTP throttling | Medium | Could | not-started | |
+| 17.11.7 | Integrate with database queries | 17.11.5 | Query throttling | Medium | Could | not-started | |
+| 17.11.8 | Add source-level rate config | 17.11.2 | Per-source YAML | Low | Could | not-started | |
+| 17.11.9 | Add `runtime.rate_limit` config | 17.11.2 | Global defaults | Low | Could | not-started | |
+| 17.11.10 | Add rate limit logging | 17.11.5 | Throttle events | Low | Could | not-started | |
+| 17.11.11 | Write unit tests for rate limiting | 17.11.5 | tests/unit/ | Medium | Could | not-started | |
+| 17.11.12 | Test token bucket behavior | 17.11.3 | Algorithm correctness | Medium | Could | not-started | |
+| 17.11.13 | Test concurrent limiting | 17.11.4 | Threading tests | Medium | Could | not-started | |
+| 17.11.14 | Document rate limiting | 17.11.8 | docs/CONFIG_REFERENCE.md | Low | Could | not-started | |
+
+### 17.12 Shell Completion
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 17.12.1 | Add `quivra --install-completion` command | None | PLAN_shell_completion.md | Low | Could | not-started | |
+| 17.12.2 | Add `quivra --show-completion` command | 17.12.1 | Display script | Low | Could | not-started | |
+| 17.12.3 | Test bash completion installation | 17.12.1 | Manual testing | Low | Could | not-started | |
+| 17.12.4 | Test zsh completion installation | 17.12.1 | Manual testing | Low | Could | not-started | |
+| 17.12.5 | Test fish completion installation | 17.12.1 | Manual testing | Low | Could | not-started | |
+| 17.12.6 | Implement config file autocompletion | 17.12.1 | Glob patterns | Medium | Could | not-started | |
+| 17.12.7 | Implement output format completion | 17.12.1 | Enum values | Low | Could | not-started | |
+| 17.12.8 | Add completion to installation docs | 17.12.1 | docs/GETTING_STARTED.md | Low | Could | not-started | |
+| 17.12.9 | Add completion scripts to repo | 17.12.1 | completions/ dir | Low | Could | not-started | |
+| 17.12.10 | Test completion with special chars | 17.12.6 | Edge cases | Low | Could | not-started | |
+| 17.12.11 | Document shell completion setup | 17.12.8 | docs/CLI.md | Low | Could | not-started | |
+
+### 17.13 Validation Output
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 17.13.1 | Define ValidationError code scheme | None | PLAN_validation_output.md | Low | Should | not-started | |
+| 17.13.2 | Define ValidationResult model | 17.13.1 | Result structure | Low | Should | not-started | |
+| 17.13.3 | Implement JSON error formatter | 17.13.2 | Machine-readable | Medium | Should | not-started | |
+| 17.13.4 | Implement YAML error formatter | 17.13.2 | Human-readable | Low | Should | not-started | |
+| 17.13.5 | Implement JUnit XML formatter | 17.13.2 | CI integration | Medium | Should | not-started | |
+| 17.13.6 | Implement SARIF formatter | 17.13.2 | GitHub integration | High | Could | not-started | |
+| 17.13.7 | Add `--format` flag for validate | 17.13.3 | Output format | Low | Should | not-started | |
+| 17.13.8 | Add `--output` flag for validate | 17.13.3 | Write to file | Low | Should | not-started | |
+| 17.13.9 | Add error codes to all validators | 17.13.1 | Consistent codes | Medium | Should | not-started | |
+| 17.13.10 | Add fix suggestions to errors | 17.13.2 | Actionable messages | Medium | Should | not-started | |
+| 17.13.11 | Add context to error messages | 17.13.2 | Line numbers, etc. | Medium | Should | not-started | |
+| 17.13.12 | Write unit tests for formatters | 17.13.3 | tests/unit/ | Medium | Should | not-started | |
+| 17.13.13 | Test JUnit integration with CI | 17.13.5 | Integration test | Low | Should | not-started | |
+| 17.13.14 | Test SARIF with GitHub | 17.13.6 | Integration test | Medium | Could | not-started | |
+| 17.13.15 | Document validation output | 17.13.7 | docs/CLI.md | Low | Should | not-started | |
+
+### 17.14 Dry-Run Mode
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 17.14.1 | Define DryRunLevel enum | None | PLAN_dry_run.md | Low | Should | not-started | |
+| 17.14.2 | Implement DryRunConfig model | 17.14.1 | Config schema | Low | Should | not-started | |
+| 17.14.3 | Implement DryRunExecutor | 17.14.2 | Core dry-run engine | Medium | Should | not-started | |
+| 17.14.4 | Implement config validation only | 17.14.3 | Parse without execute | Low | Should | not-started | |
+| 17.14.5 | Implement source checking (exists) | 17.14.3 | Verify sources exist | Medium | Should | not-started | |
+| 17.14.6 | Implement metric discovery | 17.14.3 | List metrics to run | Low | Should | not-started | |
+| 17.14.7 | Add `--dry-run` CLI flag | 17.14.3 | CLI option | Low | Should | not-started | |
+| 17.14.8 | Add `--plan` CLI alias | 17.14.7 | Terraform-style | Low | Should | not-started | |
+| 17.14.9 | Implement execution plan output | 17.14.6 | What would run | Medium | Should | not-started | |
+| 17.14.10 | Write unit tests for dry-run | 17.14.3 | tests/unit/ | Medium | Should | not-started | |
+| 17.14.11 | Test dry-run with missing sources | 17.14.5 | Error handling | Low | Should | not-started | |
+| 17.14.12 | Document dry-run mode | 17.14.7 | docs/CLI.md | Low | Should | not-started | |
+
+### 17.15 Config Inheritance
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 17.15.1 | Define extends/includes config fields | None | PLAN_config_inheritance.md | Low | Could | not-started | |
+| 17.15.2 | Implement ConfigResolver | 17.15.1 | Resolve references | Medium | Could | not-started | |
+| 17.15.3 | Implement deep merge logic | 17.15.2 | Merge configs | High | Could | not-started | |
+| 17.15.4 | Implement cycle detection | 17.15.2 | Prevent infinite loops | Medium | Could | not-started | |
+| 17.15.5 | Implement remote config fetching | 17.15.2 | HTTP/S3 configs | High | Could | not-started | |
+| 17.15.6 | Add inheritance to config schema | 17.15.1 | Pydantic model | Low | Could | not-started | |
+| 17.15.7 | Implement override precedence | 17.15.3 | Child overrides parent | Medium | Could | not-started | |
+| 17.15.8 | Add `--show-resolved` CLI flag | 17.15.2 | Debug merged config | Low | Could | not-started | |
+| 17.15.9 | Write unit tests for inheritance | 17.15.3 | tests/unit/ | Medium | Could | not-started | |
+| 17.15.10 | Test cycle detection | 17.15.4 | Error handling | Low | Could | not-started | |
+| 17.15.11 | Test remote config loading | 17.15.5 | Integration test | Medium | Could | not-started | |
+| 17.15.12 | Test deep merge edge cases | 17.15.3 | Complex configs | Medium | Could | not-started | |
+| 17.15.13 | Document config inheritance | 17.15.8 | docs/CONFIG_REFERENCE.md | Low | Could | not-started | |
+
+### 17.16 Health Check Endpoint
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 17.16.1 | Create `src/quivra/health/` package | None | PLAN_health_check.md | Low | Should | not-started | |
+| 17.16.2 | Implement HealthStatus singleton | 17.16.1 | Status tracking | Medium | Should | not-started | |
+| 17.16.3 | Implement ServiceState enum | 17.16.1 | Service states | Low | Should | not-started | |
+| 17.16.4 | Implement minimal HTTP server | 17.16.2 | Background server | Medium | Should | not-started | |
+| 17.16.5 | Add /health liveness endpoint | 17.16.4 | Kubernetes liveness | Low | Should | not-started | |
+| 17.16.6 | Add /ready readiness endpoint | 17.16.4 | Kubernetes readiness | Low | Should | not-started | |
+| 17.16.7 | Add /metrics Prometheus endpoint | 17.16.4 | Monitoring | Medium | Could | not-started | |
+| 17.16.8 | Add /status JSON endpoint | 17.16.4 | Detailed status | Low | Could | not-started | |
+| 17.16.9 | Add `--health-port` CLI flag | 17.16.4 | CLI option | Low | Should | not-started | |
+| 17.16.10 | Integrate with watch mode | 17.16.4 | Long-running mode | Medium | Could | not-started | |
+| 17.16.11 | Add `runtime.health` config schema | 17.16.2 | YAML config | Low | Could | not-started | |
+| 17.16.12 | Write unit tests for health endpoints | 17.16.4 | tests/unit/ | Medium | Should | not-started | |
+| 17.16.13 | Document Kubernetes integration | 17.16.9 | docs/DEPLOYMENT.md | Low | Should | not-started | |
+
+### 17.17 Graceful Degradation
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 17.17.1 | Define ExecutionStatus enum | None | PLAN_graceful_degradation.md | Low | Should | not-started | |
+| 17.17.2 | Implement SourceResult dataclass | 17.17.1 | Result model | Low | Should | not-started | |
+| 17.17.3 | Implement MetricResult dataclass | 17.17.1 | Result model | Low | Should | not-started | |
+| 17.17.4 | Implement ViewResult dataclass | 17.17.1 | Result model | Low | Should | not-started | |
+| 17.17.5 | Implement RunResult with aggregations | 17.17.4 | Aggregated results | Medium | Should | not-started | |
+| 17.17.6 | Implement DegradationMode enum | 17.17.1 | Mode options | Low | Should | not-started | |
+| 17.17.7 | Implement DegradationConfig | 17.17.6 | Config schema | Low | Should | not-started | |
+| 17.17.8 | Implement DegradationController | 17.17.7 | Core controller | High | Should | not-started | |
+| 17.17.9 | Add threshold checking logic | 17.17.8 | Failure limits | Medium | Should | not-started | |
+| 17.17.10 | Implement ResilientExecutor | 17.17.8 | Execution wrapper | High | Should | not-started | |
+| 17.17.11 | Integrate degradation with source loading | 17.17.10 | src/quivra/ingest.py | Medium | Should | not-started | |
+| 17.17.12 | Integrate degradation with metric eval | 17.17.10 | src/quivra/evaluator.py | Medium | Should | not-started | |
+| 17.17.13 | Add `--degradation` CLI flag | 17.17.8 | CLI option | Low | Should | not-started | |
+| 17.17.14 | Update output formatters for partial | 17.17.5 | Partial result output | Medium | Should | not-started | |
+| 17.17.15 | Implement partial success exit codes | 17.17.5 | 0/1/2 codes | Low | Should | not-started | |
+| 17.17.16 | Write unit tests for degradation | 17.17.8 | tests/unit/ | Medium | Should | not-started | |
+| 17.17.17 | Write integration tests for partial | 17.17.11 | tests/integration/ | Medium | Should | not-started | |
+| 17.17.18 | Document degradation modes | 17.17.13 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
+
+### 17.18 Resource Cleanup
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 17.18.1 | Implement CleanupPriority enum | None | PLAN_resource_cleanup.md | Low | Should | not-started | |
+| 17.18.2 | Implement CleanupEntry dataclass | 17.18.1 | Cleanup registration | Low | Should | not-started | |
+| 17.18.3 | Implement CleanupRegistry singleton | 17.18.2 | Central registry | Medium | Should | not-started | |
+| 17.18.4 | Add atexit registration for cleanup | 17.18.3 | Guaranteed cleanup | Low | Should | not-started | |
+| 17.18.5 | Implement ManagedResource base class | 17.18.3 | Resource interface | Medium | Should | not-started | |
+| 17.18.6 | Implement ManagedTempFile | 17.18.5 | Temp file cleanup | Medium | Should | not-started | |
+| 17.18.7 | Implement ManagedFileHandle | 17.18.5 | File handle cleanup | Low | Should | not-started | |
+| 17.18.8 | Implement ManagedDBConnection | 17.18.5 | DB connection cleanup | Medium | Should | not-started | |
+| 17.18.9 | Implement ManagedDataFrame | 17.18.5 | Memory cleanup | Low | Should | not-started | |
+| 17.18.10 | Implement cleanup_scope context manager | 17.18.3 | Scoped cleanup | Medium | Should | not-started | |
+| 17.18.11 | Implement @ensure_cleanup decorator | 17.18.10 | Function cleanup | Low | Should | not-started | |
+| 17.18.12 | Integrate cleanup with signal handlers | 17.18.3, 17.1.3 | Signal cleanup | Medium | Should | not-started | |
+| 17.18.13 | Update data loaders to use managed resources | 17.18.6 | src/quivra/ingest.py | High | Should | not-started | |
+| 17.18.14 | Add cleanup action logging | 17.18.3 | Observability | Low | Should | not-started | |
+| 17.18.15 | Write unit tests for cleanup registry | 17.18.3 | tests/unit/ | Medium | Should | not-started | |
+| 17.18.16 | Write integration tests for cleanup | 17.18.12 | tests/integration/ | Medium | Should | not-started | |
+| 17.18.17 | Document resource cleanup patterns | 17.18.11 | docs/DEBUGGING.md | Low | Should | not-started | |
+
 ---
 
 ## Summary Statistics (Final - Full Coverage)
@@ -1117,7 +1515,7 @@
 | Phase | Total Tasks | Must | Should | Could | Won't |
 |-------|------------|------|--------|-------|-------|
 | **0: Foundation** | 13 | 8 | 4 | 0 | 0 |
-| **1: Data Sources** | 69 | 26 | 32 | 11 | 0 |
+| **1: Data Sources** | 95 | 26 | 50 | 19 | 0 |
 | **2: Robustness** | 43 | 11 | 32 | 0 | 0 |
 | **3: Metrics** | 37 | 4 | 30 | 3 | 0 |
 | **4: Views** | 15 | 0 | 15 | 0 | 0 |
@@ -1133,8 +1531,9 @@
 | **14: Core Metrics** | 33 | 6 | 22 | 5 | 0 |
 | **15: Scopes** | 6 | 1 | 4 | 1 | 0 |
 | **16: DSL & Killer Features** | 108 | 8 | 77 | 23 | 0 |
+| **17: Runtime Infrastructure** | 253 | 14 | 171 | 68 | 0 |
 | **X: Cross-Cutting** | 34 | 3 | 22 | 9 | 0 |
-| **TOTAL** | **674** | **107** | **480** | **107** | **0** |
+| **TOTAL** | **953** | **121** | **669** | **183** | **0** |
 
 ### By Complexity
 
@@ -1149,26 +1548,26 @@
 
 | Priority | Count | Estimated Effort |
 |----------|-------|------------------|
-| **Must** | 63 | ~17% of roadmap |
-| **Should** | 265 | ~69% of roadmap |
-| **Could** | 53 | ~14% of roadmap |
+| **Must** | 121 | ~13% of roadmap |
+| **Should** | 669 | ~70% of roadmap |
+| **Could** | 183 | ~19% of roadmap |
 | **Won't** | 0 | N/A |
 
 ### Effort Estimation (Revised for Full Coverage)
 
 **Solo Developer**:
-- Must-Have (55 tasks): ~2-3 weeks
-- Should-Have (205 tasks): ~6-9 weeks  
-- Could-Have (34 tasks): ~1-2 weeks
-- **Total: 9-14 weeks** (extended due to comprehensive coverage)
+- Must-Have (121 tasks): ~3-4 weeks
+- Should-Have (651 tasks): ~12-16 weeks  
+- Could-Have (175 tasks): ~3-4 weeks
+- **Total: 18-24 weeks** (extended due to comprehensive coverage)
 
 **Two Developers (Parallel)**:
 - Can parallelize by phase, domain, or test/feature split
-- Estimated **5-7 weeks** with good coordination
+- Estimated **10-13 weeks** with good coordination
 
 **Three Developers**:
 - Full feature/test/doc parallelization possible
-- Estimated **3-4 weeks**
+- Estimated **6-8 weeks**
 
 ### Task Distribution by Complexity
 
