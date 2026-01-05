@@ -486,6 +486,7 @@ class TestGCSAndAzureLoading:
         error_msg = str(exc_info.value)
         assert "403" in error_msg or "forbidden" in error_msg.lower()
 
+
 class TestRemoteJSONLLoading:
     """Tests for loading JSONL files from remote HTTP/HTTPS sources."""
 
