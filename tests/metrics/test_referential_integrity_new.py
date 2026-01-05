@@ -5,11 +5,11 @@ import pytest
 
 from quivra.metric_result import MetricResult
 from src.metrics.cross_table import (
-    referential_integrity,
+    foreign_key_null_rate,
+    lookup_coverage,
     orphan_count,
     orphan_rows,
-    lookup_coverage,
-    foreign_key_null_rate,
+    referential_integrity,
 )
 
 
@@ -426,7 +426,6 @@ def test_orphan_rows_error_missing_column():
     assert "not found in table" in result.error
 
 
-
 # ===== Tests for lookup_coverage metric =====
 
 
@@ -523,7 +522,9 @@ def test_lookup_coverage_with_nulls():
         parent_column="id",
     )
 
-    assert result.value == 0.666666666 or abs(result.value - 0.6666666666666666) < 0.01  # 2 out of 3
+    assert (
+        result.value == 0.666666666 or abs(result.value - 0.6666666666666666) < 0.01
+    )  # 2 out of 3
     assert result.details["used_count"] == 2
     assert result.details["total_parent_count"] == 3
     assert result.details["unused_count"] == 1
@@ -626,6 +627,3 @@ def test_foreign_key_null_rate_missing_column():
 
     assert result.value is None
     assert "not found in table" in result.error
-
-
-

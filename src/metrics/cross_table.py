@@ -640,9 +640,7 @@ def lookup_coverage(
         # Get sample unused values
         sample_unused = []
         if unused_count > 0:
-            sample_unused = (
-                unused_parent_keys.limit(10).collect().to_series().to_list()
-            )
+            sample_unused = unused_parent_keys.limit(10).collect().to_series().to_list()
 
         return MetricResult(
             value=coverage_ratio,
@@ -704,9 +702,7 @@ def foreign_key_null_rate(df: pl.LazyFrame, column: str) -> MetricResult:
     """
     schema = df.collect_schema()
     if column not in schema.names():
-        return MetricResult(
-            value=None, error=f"Column '{column}' not found in table"
-        )
+        return MetricResult(value=None, error=f"Column '{column}' not found in table")
 
     try:
         # Count total and null rows
@@ -733,7 +729,6 @@ def foreign_key_null_rate(df: pl.LazyFrame, column: str) -> MetricResult:
 
     except Exception as e:
         return MetricResult(value=None, error=f"{type(e).__name__}: {str(e)}")
-
 
 
 # Legacy version using parent_values list (backward compatibility)
