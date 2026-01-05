@@ -1,0 +1,38 @@
+# Example configuration using custom output plugins
+#
+# To run this example, you need to ensure the plugin modules are imported.
+# Since they are not in the core library, you would typically run a script that imports them
+# or install them as a package with entry points.
+#
+# For demonstration, you can run:
+# python examples/custom_outputs/run_example.py
+
+version: 1
+
+data_sources:
+  - name: my_data
+    files:
+      - path: tests/data/sample_basic.csv
+        alias: main
+
+analysis_tasks:
+  - name: quality_checks
+    dataset: my_data
+    scope: each_column
+    checks:
+      - row_count
+      - column_null_percentage
+
+outputs:
+  # Standard output
+  - type: stdout
+
+  # Custom Webhook Output
+  - type: webhook
+    url: "https://httpbin.org/post" # Echo service for testing
+
+
+  # Custom Slack Output (commented out to avoid errors without real URL)
+  # - type: slack
+  #   webhook_url: "https://hooks.slack.com/services/..."
+  #   channel: "#data-quality"

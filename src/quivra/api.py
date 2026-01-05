@@ -110,13 +110,21 @@ def validate(
         )
 
     # Run the pipeline
-    results_df, exit_code = run_pipeline(cfg, validate_only=validate_config_only)
+    results_df, exit_code, raw_violations = run_pipeline(cfg, validate_only=validate_config_only)
 
-    # Extract violations by checking thresholds on all tasks
-    violations = _extract_violations(results_df, cfg)
+    # Convert ThresholdViolation objects to dicts
+    violations = []
+    for v in raw_violations:
+        violations.append({
+            "metric": v.metric,
+            "column": v.column,
+            "value": v.value,
+            "threshold_type": v.threshold_type,
+            "threshold": v.threshold,
+        })
 
     # Exit code reflects threshold violations
-    passed = exit_code == ExitCode.SUCCESS and len(violations) == 0
+    passed = exit_code == ExitCode.SUCCESS
 
     return ValidationResult(
         passed=passed,
@@ -125,47 +133,6 @@ def validate(
         exit_code=exit_code,
         config=cfg,
     )
-
-
-def _extract_violations(
-    results_df: pl.DataFrame, cfg: RootConfig
-) -> list[dict[str, Any]]:
-    """Extract threshold violations by checking thresholds for each task."""
-    if results_df.is_empty():
-        return []
-
-    all_violations: list[dict[str, Any]] = []
-
-    # Convert results to list of dicts for check_thresholds
-    results_list = results_df.to_dicts()
-
-    # Check thresholds for each analysis task
-    for task in cfg.analysis_tasks or []:
-        # Filter results for this task
-        task_results = [r for r in results_list if r.get("analysis_task") == task.name]
-
-        if not task_results:
-            continue
-
-        # Call check_thresholds with task's threshold configuration
-        violations = check_thresholds(
-            task_results, task.thresholds, task.column_thresholds
-        )
-
-        # Convert ThresholdViolation objects to dicts
-        for v in violations:
-            all_violations.append(
-                {
-                    "task": task.name,
-                    "metric": v.metric,
-                    "column": v.column,
-                    "value": v.value,
-                    "threshold_type": v.threshold_type,
-                    "threshold": v.threshold,
-                }
-            )
-
-    return all_violations
 
 
 def validate_config(config: str | Path | RootConfig) -> bool:

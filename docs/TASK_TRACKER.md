@@ -725,10 +725,10 @@
 | 11.1.2 | Define `OutputTarget` base class/protocol with `write(results, config)` interface | 11.1.1 | src/quivra/output/base.py | Medium | Should | completed | A1 |
 | 11.1.3 | Create `@register_output` decorator for output plugins | 11.1.2 | src/quivra/output/registry.py | Medium | Should | completed | A1 |
 | 11.1.4 | Refactor existing outputs (json, csv, parquet, stdout) as built-in plugins | 11.1.3 | src/quivra/output/ | Medium | Should | completed | A1 |
-| 11.1.5 | Add output plugin discovery from entry points | 11.1.3 | pyproject.toml entry_points | Medium | Could | not-started | |
-| 11.1.6 | Document how to create custom output plugins | 11.1.4 | docs/CUSTOM_OUTPUTS.md | Low | Should | not-started | |
-| 11.1.7 | **Example plugin:** Webhook output (POST results to URL) | 11.1.4 | examples/custom_outputs/ | Low | Could | not-started | |
-| 11.1.8 | **Example plugin:** Slack notification output | 11.1.7 | examples/custom_outputs/ | Low | Could | not-started | |
+| 11.1.5 | Add output plugin discovery from entry points | 11.1.3 | pyproject.toml entry_points | Medium | Could | completed | A1 |
+| 11.1.6 | Document how to create custom output plugins | 11.1.4 | docs/CUSTOM_OUTPUTS.md | Low | Should | completed | A1 |
+| 11.1.7 | **Example plugin:** Webhook output (POST results to URL) | 11.1.4 | examples/custom_outputs/ | Low | Could | completed | A1 |
+| 11.1.8 | **Example plugin:** Slack notification output | 11.1.7 | examples/custom_outputs/ | Low | Could | completed | A1 |
 
 ### 11.2 Workflow Orchestrator Packages
 

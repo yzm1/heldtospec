@@ -237,6 +237,7 @@ class RootConfig(BaseModel):
         validation_alias=AliasChoices("analysis_tasks", "validate", "estimators"),
     )
     metric_packages: list[str] = Field(default_factory=list)
+    outputs: list[dict[str, Any]] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def expand_table_shorthands(self) -> "RootConfig":
@@ -259,6 +260,7 @@ class RootConfig(BaseModel):
     def merge(*configs: "RootConfig") -> "RootConfig":
         merged_data_sources: dict[str, DataSourceDefinition] = {}
         merged_analysis_tasks: list[AnalysisTask] = []
+        merged_outputs: list[dict[str, Any]] = []
         temp_metric_packages: set[str] = set()
 
         for cfg_idx, cfg in enumerate(configs):
@@ -272,6 +274,8 @@ class RootConfig(BaseModel):
                 merged_data_sources[ds_def.name] = ds_def
             if cfg.analysis_tasks:
                 merged_analysis_tasks.extend(cfg.analysis_tasks)
+            if cfg.outputs:
+                merged_outputs.extend(cfg.outputs)
             if cfg.metric_packages:
                 for pkg_name in cfg.metric_packages:
                     if isinstance(pkg_name, str) and pkg_name:
@@ -281,6 +285,7 @@ class RootConfig(BaseModel):
             data_sources=list(merged_data_sources.values()),
             analysis_tasks=merged_analysis_tasks,
             metric_packages=sorted(list(temp_metric_packages)),
+            outputs=merged_outputs,
         )
 
     model_config = ConfigDict(populate_by_name=True)

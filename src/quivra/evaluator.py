@@ -706,7 +706,7 @@ def run_analysis_task(
     on_progress: ProgressCallback | None = None,
     timeout_ctx: TimeoutContext | NullTimeoutContext | None = None,
     executor: Executor | None = None,
-) -> tuple[list[dict[str, Any]], int]:
+) -> tuple[list[dict[str, Any]], int, list[ThresholdViolation]]:
     """
     Runs a single AnalysisTask by iterating through data slices (from view_strategy_iterator)
     and applying metrics using a dispatch mechanism based on the task's data_view_strategy.
@@ -722,7 +722,7 @@ def run_analysis_task(
         executor: Optional executor for parallel slice processing
 
     Returns:
-        Tuple of (results_list, exit_code) where exit_code is:
+        Tuple of (results_list, exit_code, violations) where exit_code is:
         - ExitCode.SUCCESS if all metrics succeeded
         - ExitCode.METRIC_ERROR if any metric execution errors occurred
         - ExitCode.THRESHOLD_VIOLATION if thresholds are violated
@@ -764,4 +764,4 @@ def run_analysis_task(
                 f"Threshold violation: {v.metric} on {v.column}: {v.value} {v.threshold_type} {v.threshold}"
             )
 
-    return all_task_results, exit_code
+    return all_task_results, exit_code, violations

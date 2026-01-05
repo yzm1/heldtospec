@@ -26,7 +26,12 @@ from ..config import AnalysisTask, RootConfig
 from ..config.utils import substitute_env_vars
 from ..dag import build_dataset
 from ..errors import ConfigError, ExitCode, MetricError, QuivraError
-from ..evaluator import check_thresholds, run_analysis_task, yield_analysis_task_results
+from ..evaluator import (
+    ThresholdViolation,
+    check_thresholds,
+    run_analysis_task,
+    yield_analysis_task_results,
+)
 from ..log import logger, set_log_level
 from ..metric_loader import discover_and_load_all_metrics
 from ..progress import ProgressCallback
@@ -137,8 +142,8 @@ def run_pipeline(
     cancellation_token: CancellationToken | None = None,
     timeout_ctx: TimeoutContext | None = None,
     executor: Executor | None = None,
-) -> tuple[pl.DataFrame, int]:
-    """Run the pipeline and return (results_df, exit_code)."""
+) -> tuple[pl.DataFrame, int, list[ThresholdViolation]]:
+    """Run the pipeline and return (results_df, exit_code, violations)."""
     data_sources_cache: dict[str, pl.LazyFrame] = {}
     pipeline_exit_code = ExitCode.SUCCESS  # Track highest severity exit code
 
@@ -207,9 +212,10 @@ def run_pipeline(
         logger.info(
             "Configuration, data sources, and analysis tasks validated successfully. No execution requested."
         )
-        return pl.DataFrame(), ExitCode.SUCCESS
+        return pl.DataFrame(), ExitCode.SUCCESS, []
 
     all_results: list[dict[str, Any]] = []
+    all_violations: list[ThresholdViolation] = []
     logger.info("Running analysis tasks...")
     if not cfg.analysis_tasks:
         logger.warning("No analysis tasks for execution.")
@@ -564,7 +570,7 @@ def run_pipeline(
                 # For now we don't have a slice-level progress bar in the main view,
                 # but we could add one
 
-                task_res, task_exit_code = run_analysis_task(
+                task_res, task_exit_code, task_violations = run_analysis_task(
                     task_config,
                     df_input,
                     iterator,
@@ -576,6 +582,9 @@ def run_pipeline(
                 # Track the highest severity exit code
                 if task_exit_code > pipeline_exit_code:
                     pipeline_exit_code = task_exit_code
+                
+                all_violations.extend(task_violations)
+
                 for r in task_res:
                     r["analysis_task"] = task_name
                 all_results.extend(task_res)
@@ -630,7 +639,7 @@ def run_pipeline(
         logger.info("Pipeline run: no results (no tasks defined/run).")
 
     results_df = pl.DataFrame(all_results) if all_results else pl.DataFrame()
-    return results_df, pipeline_exit_code
+    return results_df, pipeline_exit_code, all_violations
 
 
 def _format_parameters(schema: dict[str, Any] | None) -> str:
@@ -928,7 +937,7 @@ def main() -> None:
 
         try:
             logger.info("Starting Quivra pipeline...")
-            results_df, exit_code = run_pipeline(
+            results_df, exit_code, violations = run_pipeline(
                 final_config,
                 validate_only=args.validate_only,
                 stream_output_path=args.stream,
@@ -956,6 +965,8 @@ def main() -> None:
                 logger.info("Pipeline finished. No results.")
             else:
                 logger.info(f"Outputting {results_df.height} results...")
+                
+                # 1. CLI Output (Legacy/Flag-based)
                 try:
                     output_format = OutputFormat(args.format)
                     output_results(results_df, output_format, args.out)
@@ -968,6 +979,31 @@ def main() -> None:
                     )
                     print_error(error)
                     sys.exit(ExitCode.DATA_ERROR)
+                
+                # 2. Configured Outputs (New Plugin System)
+                if final_config.outputs:
+                    from ..output.registry import output_registry
+                    
+                    # Wrap results for protocol
+                    class ResultWrapper:
+                        def __init__(self, df, passed, violations):
+                            self.results = df
+                            self.passed = passed
+                            self.violations = violations
+                    
+                    passed = exit_code == ExitCode.SUCCESS
+                    result_obj = ResultWrapper(results_df, passed, violations)
+                    
+                    for out_cfg in final_config.outputs:
+                        out_type = out_cfg.get("type")
+                        if not out_type:
+                            continue
+                        try:
+                            plugin_cls = output_registry.get(out_type)
+                            plugin = plugin_cls()
+                            plugin.write(result_obj, out_cfg)
+                        except Exception as e:
+                            logger.error(f"Configured output '{out_type}' failed: {e}")
 
             # Exit with the appropriate code from the pipeline
             if exit_code != ExitCode.SUCCESS:

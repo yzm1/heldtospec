@@ -190,7 +190,7 @@ def output_results(
     class ResultWrapper:
         def __init__(self, df):
             self.results = df
-    
+
     result_obj = ResultWrapper(results)
 
     try:
