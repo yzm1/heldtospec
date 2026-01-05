@@ -1193,12 +1193,12 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.3.1 | Define `TimeoutContext` class (wrapping `signal.setitimer` or threading) | None | PLAN_timeout_config.md | Medium | Must | not-started | |
+| 17.3.1 | Define `TimeoutContext` class (wrapping `signal.setitimer` or threading) | None | PLAN_timeout_config.md | Medium | Must | completed | A1 |
 | 17.3.2 | Update `ingest.py` to accept `timeout_ctx` | 17.3.1 | Library support | Medium | Must | not-started | |
 | 17.3.3 | Update `evaluator.py` to accept `timeout_ctx` | 17.3.1 | Library support | Medium | Must | not-started | |
 | 17.3.4 | **CLI:** Add `--timeout` flag to CLI commands | 17.3.1 | CLI integration | Low | Must | not-started | |
 | 17.3.5 | **CLI:** Pass timeout context from CLI to library | 17.3.4 | CLI integration | Low | Must | not-started | |
-| 17.3.6 | Write unit tests for timeout context | 17.3.1 | tests/unit/ | Medium | Must | not-started | |
+| 17.3.6 | Write unit tests for timeout context | 17.3.1 | tests/unit/ | Medium | Must | completed | A1 |
 | 17.3.7 | Document timeout usage | 17.3.1 | docs/LIBRARY_USAGE.md | Low | Should | not-started | |
 
 ### 17.4 Parallel Execution (Library-First)

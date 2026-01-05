@@ -21,18 +21,18 @@ Example usage (CLI code):
 
     with Progress() as progress:
         task = progress.add_task("Processing", total=100)
-        
+
         def update_progress(current: int, total: int) -> None:
             progress.update(task, completed=current, total=total)
-        
+
         process_items(items, on_progress=update_progress)
 """
 
 from quivra.progress.callback import (
-    ProgressCallback,
-    ProgressInfo,
     DetailedProgressCallback,
     NullProgressCallback,
+    ProgressCallback,
+    ProgressInfo,
 )
 
 __all__ = [

@@ -4,10 +4,10 @@
 import pytest
 
 from quivra.progress import (
-    ProgressCallback,
-    ProgressInfo,
     DetailedProgressCallback,
     NullProgressCallback,
+    ProgressCallback,
+    ProgressInfo,
 )
 
 
@@ -23,7 +23,9 @@ class TestProgressInfo:
 
     def test_optional_message(self):
         """ProgressInfo should accept optional message."""
-        info = ProgressInfo(operation="Loading", current=1, total=10, message="file.csv")
+        info = ProgressInfo(
+            operation="Loading", current=1, total=10, message="file.csv"
+        )
         assert info.message == "file.csv"
 
     def test_optional_details(self):
@@ -32,7 +34,7 @@ class TestProgressInfo:
             operation="Loading",
             current=1,
             total=10,
-            details={"file": "data.csv", "size": 1024}
+            details={"file": "data.csv", "size": 1024},
         )
         assert info.details["file"] == "data.csv"
         assert info.details["size"] == 1024
@@ -89,23 +91,25 @@ class TestProgressCallback:
     def test_lambda_is_valid(self):
         """A lambda matching the signature should work as ProgressCallback."""
         results = []
-        callback: ProgressCallback = lambda current, total: results.append((current, total))
-        
+        callback: ProgressCallback = lambda current, total: results.append(
+            (current, total)
+        )
+
         callback(1, 10)
         callback(5, 10)
-        
+
         assert results == [(1, 10), (5, 10)]
 
     def test_function_is_valid(self):
         """A function matching the signature should work as ProgressCallback."""
         results = []
-        
+
         def my_callback(current: int, total: int) -> None:
             results.append(f"{current}/{total}")
-        
+
         callback: ProgressCallback = my_callback
         callback(3, 10)
-        
+
         assert results == ["3/10"]
 
 
@@ -114,34 +118,36 @@ class TestDetailedProgressCallback:
 
     def test_protocol_check(self):
         """Classes implementing the protocol should pass isinstance check."""
-        
+
         class MyCallback:
             def __init__(self):
                 self.calls = []
-            
+
             def __call__(self, info: ProgressInfo) -> None:
                 self.calls.append(info)
-        
+
         callback = MyCallback()
-        
+
         # Should satisfy the protocol
         assert isinstance(callback, DetailedProgressCallback)
 
     def test_protocol_usage(self):
         """DetailedProgressCallback should work with ProgressInfo."""
-        
+
         class CollectingCallback:
             def __init__(self):
                 self.infos = []
-            
+
             def __call__(self, info: ProgressInfo) -> None:
                 self.infos.append(info)
-        
+
         callback = CollectingCallback()
-        
+
         callback(ProgressInfo(operation="Load", current=1, total=5))
-        callback(ProgressInfo(operation="Load", current=2, total=5, message="file2.csv"))
-        
+        callback(
+            ProgressInfo(operation="Load", current=2, total=5, message="file2.csv")
+        )
+
         assert len(callback.infos) == 2
         assert callback.infos[0].current == 1
         assert callback.infos[1].message == "file2.csv"

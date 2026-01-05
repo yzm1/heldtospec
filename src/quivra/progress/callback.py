@@ -10,7 +10,6 @@ provides the actual rendering implementation.
 from dataclasses import dataclass, field
 from typing import Any, Callable, Protocol, runtime_checkable
 
-
 # Simple callback: (current, total) -> None
 # This is the basic progress callback - just reports count progress
 ProgressCallback = Callable[[int, int], None]
