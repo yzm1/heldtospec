@@ -70,26 +70,28 @@ def build_dataset(
     # Note: map yields results of *successes* only
     # But we need to map result to alias. map yields R.
     # We can wrap _load_task to return (alias, lf)
-    
+
     def _load_with_alias(source):
         return source.alias, _load_task(source)
 
     try:
         # We process ALL files
         results = res_exec.map(
-            _load_with_alias, 
-            ds.files, 
+            _load_with_alias,
+            ds.files,
             executor=executor if len(ds.files) > 1 else None,
-            task_name_fn=_task_name
+            task_name_fn=_task_name,
         )
-        
+
         for alias, lf in results:
             frames[alias] = lf
-            
+
     except Exception as e:
         # If strict policy or max failures reached, ResilientExecutor raises.
         # We catch and re-raise to stop dataset build.
-        logger.error(f"Dataset '{ds.name}' build aborted due to source load failures: {e}")
+        logger.error(
+            f"Dataset '{ds.name}' build aborted due to source load failures: {e}"
+        )
         raise
 
     # Check if we have enough data to proceed
@@ -97,19 +99,19 @@ def build_dataset(
         msg = f"Dataset '{ds.name}': All sources failed to load."
         logger.error(msg)
         if policy.continue_on_error:
-             return pl.LazyFrame()
+            return pl.LazyFrame()
         raise DataJoinError(msg)
 
     # --- Perform joins sequentially ---
     # Start with the frame corresponding to the first file listed
     # If the first file failed, we must try to find the next valid "base"?
     # Joins are typically defined relative to aliases.
-    # If 'files[0]' (base) is missing, but 'files[1]' exists, we can't just swap them 
+    # If 'files[0]' (base) is missing, but 'files[1]' exists, we can't just swap them
     # unless 'files[1]' is the left side of a join.
     # But typically the DAG starts with files[0].
-    
+
     base_source_alias = ds.files[0].alias
-    
+
     if base_source_alias not in frames:
         # If the primary base is missing, we can't easily proceed with the defined join sequence
         # unless we skip joins that depend on it.
@@ -117,12 +119,15 @@ def build_dataset(
         # If base is gone, the whole chain is broken.
         msg = f"Dataset '{ds.name}': Primary source '{base_source_alias}' failed to load. Cannot build dataset."
         if policy.continue_on_error:
-            logger.error(msg + " (Policy allows continuation, but dataset is effectively broken).")
-            # Return empty or raise? 
+            logger.error(
+                msg
+                + " (Policy allows continuation, but dataset is effectively broken)."
+            )
+            # Return empty or raise?
             # If we return empty, tasks depending on it will skip.
             return pl.LazyFrame()
         else:
-             raise DataJoinError(msg)
+            raise DataJoinError(msg)
 
     current_frame_alias = base_source_alias
     current_lf = frames[current_frame_alias]
@@ -140,10 +145,10 @@ def build_dataset(
         # Actually, the logic below (lines 80+) joins `current_lf` with `frames[r_alias]`.
         # It verifies `l_alias` matches `current_frame_alias` OR previous joins?
         # Let's inspect the existing logic.
-        
+
         l_alias, l_col = _split_join_key(jr.left, "Left")
         r_alias, r_col = _split_join_key(jr.right, "Right")
-        
+
         # Verify right side availability
         if r_alias not in frames:
             msg = f"Dataset '{ds.name}': Join skipped. Right dependency '{r_alias}' missing."
@@ -152,13 +157,12 @@ def build_dataset(
             # If we are here, strict is passed or irrelevant (files loaded ok or policy is partial).
             # But if a file failed and we are partial-mode, we just skip the join.
             continue
-            
+
         # Verify left side (must be in the accumulated state)
         # Note: current logic validation might need `l_alias` to be one of the *previously joined* aliases.
         # But we just check if we can join.
-        
-        # ... logic continues ...
 
+        # ... logic continues ...
 
         # Check if aliases involved in the join exist (should always pass if file loading succeeded)
         if l_alias not in frames:
