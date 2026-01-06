@@ -15,7 +15,8 @@ quivra [command] [options]
 | `-c, --config <file>` | Path to a YAML config file. Can be repeated to merge configs. |
 | `--out <path>` | Output file path (defaults to stdout). |
 | `--format <fmt>` | Output format: `markdown`, `json`, `csv`, `parquet`. |
-| `--validate`, `--dry-run` | Validate config and exit without running. |
+| `--validate` | Validate config and check metrics availability. |
+| `--plan`, `--dry-run` | Show detailed execution plan without running. |
 | `--no-cache` | Disable file caching. |
 | `--timeout <sec>` | Global timeout in seconds. |
 | `-j, --workers <n>` | Number of parallel workers (default: 1). |
@@ -42,9 +43,9 @@ quivra -c config.yaml -q
 quivra -c config.yaml -v
 ```
 
-**Explicit level**:
+**Dry run (Plan)**:
 ```bash
-quivra -c config.yaml --log-level WARNING
+quivra -c config.yaml --plan
 ```
 
 ## Commands

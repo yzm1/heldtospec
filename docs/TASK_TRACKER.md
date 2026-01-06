@@ -1398,7 +1398,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 17.14.9 | Implement execution plan output | 17.14.6 | What would run | Medium | Should | completed | A1 |
 | 17.14.10 | Write unit tests for dry-run | 17.14.3 | tests/unit/ | Medium | Should | completed | A1 |
 | 17.14.11 | Test dry-run with missing sources | 17.14.5 | Error handling | Low | Should | completed | A1 |
-| 17.14.12 | Document dry-run mode | 17.14.7 | docs/CLI.md | Low | Should | not-started | |
+| 17.14.12 | Document dry-run mode | 17.14.7 | docs/CLI.md | Low | Should | completed | A1 |
 
 ### 17.15 Config Inheritance
 
