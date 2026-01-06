@@ -1,5 +1,6 @@
 import io
 import json
+import xml.etree.ElementTree as ET
 from datetime import datetime
 
 import pytest
@@ -7,6 +8,7 @@ import yaml
 
 from quivra.validation import (
     JsonFormatter,
+    JunitFormatter,
     MetricValidationResult,
     ValidationErrorCode,
     ValidationIssue,
@@ -71,3 +73,29 @@ def test_yaml_formatter(sample_result):
     assert data["summary"]["status"] == "failed"
     assert len(data["metrics"]) == 1
     assert data["metrics"][0]["issue"]["code"] == "E1001"
+
+
+def test_junit_formatter(sample_result):
+    formatter = JunitFormatter()
+    stream = io.StringIO()
+    formatter.write(sample_result, stream)
+
+    output = stream.getvalue()
+
+    # Simple XML validation
+    root = ET.fromstring(output)
+    assert root.tag == "testsuites"
+    assert root.attrib["tests"] == "2"
+    assert root.attrib["failures"] == "1"
+
+    ts = root.find("testsuite")
+    assert ts is not None
+    assert ts.attrib["name"] == "test_source"
+
+    tc = ts.find("testcase")
+    assert tc is not None
+    assert tc.attrib["name"] == "test_metric"
+
+    failure = tc.find("failure")
+    assert failure is not None
+    assert "Invalid config" in failure.attrib["message"]

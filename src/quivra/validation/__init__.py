@@ -1,5 +1,10 @@
 from .codes import ValidationErrorCode
-from .formatters import JsonFormatter, ValidationFormatter, YamlFormatter
+from .formatters import (
+    JsonFormatter,
+    JunitFormatter,
+    ValidationFormatter,
+    YamlFormatter,
+)
 from .models import (
     MetricValidationResult,
     SourceValidationInfo,
@@ -18,4 +23,5 @@ __all__ = [
     "ValidationFormatter",
     "JsonFormatter",
     "YamlFormatter",
+    "JunitFormatter",
 ]
