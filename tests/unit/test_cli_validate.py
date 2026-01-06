@@ -44,7 +44,7 @@ def test_validate_config_success(
     )
     mock_get_metadata.return_value = mock_metadata
 
-    assert validate_config(valid_config) is True
+    assert validate_config(valid_config).summary.status == "passed"
 
 
 @patch("quivra.validator.build_dataset")
@@ -60,7 +60,7 @@ def test_validate_config_dataset_fail(
     mock_get_metadata.return_value = mock_metadata
     mock_build.side_effect = DataIngestError("File not found")
 
-    assert validate_config(valid_config) is False
+    assert validate_config(valid_config).summary.status != "passed"
 
 
 @patch("quivra.validator.build_dataset")
@@ -89,7 +89,7 @@ def test_validate_config_unknown_dataset(
         )
     )
 
-    assert validate_config(valid_config) is False
+    assert validate_config(valid_config).summary.status != "passed"
 
 
 @patch("quivra.validator.build_dataset")
@@ -106,7 +106,7 @@ def test_validate_config_unknown_metric(
     # Mock metric registry to fail for 'metric1'
     mock_get_metrics.return_value = {}  # Empty registry
 
-    assert validate_config(valid_config) is False
+    assert validate_config(valid_config).summary.status != "passed"
 
 
 @patch("quivra.validator.build_dataset")

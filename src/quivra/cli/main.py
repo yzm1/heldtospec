@@ -25,6 +25,7 @@ from ..capabilities import ScopeCapability
 from ..config import AnalysisTask, RootConfig
 from ..config.utils import substitute_env_vars
 from ..dag import build_dataset
+from ..dry_run import DryRunConfig, DryRunExecutor, DryRunLevel, ExecutionPlan
 from ..errors import ConfigError, ExitCode, MetricError, QuivraError
 from ..evaluator import (
     ThresholdViolation,
@@ -141,6 +142,30 @@ def _validate_metric_capabilities(
             raise ConfigError(
                 f"Error validating capabilities for metric '{metric_name}' in task '{task_config.name}': {e}"
             ) from e
+
+
+def _print_execution_plan(plan: ExecutionPlan):
+    console = Console()
+    console.print(
+        f"\n[bold green]Execution Plan[/bold green] ({plan.metric_count} metrics to compute)"
+    )
+
+    table = Table(show_header=True, header_style="bold magenta")
+    table.add_column("Step ID")
+    table.add_column("Type")
+    table.add_column("Description")
+    table.add_column("Depends On")
+
+    for step in plan.steps:
+        deps = ", ".join(step.depends_on) if step.depends_on else "-"
+        table.add_row(step.id, step.type, step.description, deps)
+
+    console.print(table)
+
+    if not plan.valid:
+        console.print(
+            "\n[bold red]Plan is invalid due to validation errors.[/bold red]"
+        )
 
 
 def run_pipeline(
@@ -756,6 +781,11 @@ def main() -> None:
         help=HELP_VALIDATE,
     )
     exec_group.add_argument(
+        "--plan",
+        action="store_true",
+        help="Generate an execution plan without running analysis.",
+    )
+    exec_group.add_argument(
         "--no-cache",
         action="store_true",
         help=HELP_NO_CACHE,
@@ -901,11 +931,36 @@ def main() -> None:
         _print_available_metrics()
         sys.exit(0)
 
-    if args.validate_only:
+    if args.validate_only or args.plan:
         if not final_config.data_sources and not final_config.analysis_tasks:
             pass
 
-        result = validate_config(final_config)
+        dry_run_level = DryRunLevel.PLAN if args.plan else DryRunLevel.PLAN
+        # Defaulting both to PLAN level for now to ensure metrics are checked,
+        # as validate_config used to check metrics too.
+
+        executor = DryRunExecutor(final_config, DryRunConfig(level=dry_run_level))
+        plan = executor.create_plan()
+
+        if args.plan and args.format == "markdown":
+            _print_execution_plan(plan)
+
+        # Create ValidationResult for formatters/exit code
+        from ..validation.models import ValidationResult, ValidationSummary
+
+        status = "passed" if plan.valid else "failed"
+        result = ValidationResult(
+            summary=ValidationSummary(
+                status=status,
+                total_metrics=plan.metric_count,
+                passed=plan.metric_count if plan.valid else 0,
+                failed=len(plan.issues),
+                skipped=0,
+                error=0,
+                duration_seconds=0.0,
+            ),
+            errors=plan.issues,
+        )
 
         if args.format in ["json", "yaml", "junit"]:
             formatter: ValidationFormatter
@@ -916,15 +971,25 @@ def main() -> None:
             elif args.format == "junit":
                 formatter = JunitFormatter()
 
-            # For validation mode, we write to stdout unless --out is specified
-            # We assume logs go to stderr (default logging config)
             if args.out:
                 with open(args.out, "w") as f:
                     formatter.write(result, f)
             else:
                 formatter.write(result, sys.stdout)
+        elif args.format == "markdown":
+            # For markdown/console output, we print issues if there are any
+            # and we haven't already seen logs (DryRunExecutor parts might not log everything)
+            if plan.issues:
+                console = Console()
+                console.print("\n[bold red]Validation Issues:[/bold red]")
+                for issue in plan.issues:
+                    console.print(f" - [{issue.severity.upper()}] {issue.message}")
+                    if issue.suggestion:
+                        console.print(
+                            f"   Suggestion: {issue.suggestion}", style="italic dim"
+                        )
 
-        sys.exit(0 if result.summary.status == "passed" else 1)
+        sys.exit(0 if plan.valid else 1)
 
     if args.build_config:
         if not BUILDER_AVAILABLE:

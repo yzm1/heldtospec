@@ -23,7 +23,7 @@ def test_validate_data_source_success(mock_build, mock_schema):
     mock_build.return_value = mock_lf
 
     # Execute
-    result = validate_data_source(ds)
+    result = validate_data_source(ds, [])
 
     # Verify
     assert result == mock_schema
@@ -37,7 +37,7 @@ def test_validate_data_source_failure(mock_build):
     mock_build.side_effect = DataIngestError("File not found")
 
     # Execute
-    result = validate_data_source(ds)
+    result = validate_data_source(ds, [])
 
     # Verify
     assert result is None
@@ -64,7 +64,7 @@ def test_validate_analysis_task_success(
     )
 
     # Execute
-    result = validate_analysis_task(task, dataset_schemas, all_ds_names)
+    result = validate_analysis_task(task, dataset_schemas, all_ds_names, [])
 
     # Verify
     assert result is True
@@ -85,7 +85,7 @@ def test_validate_analysis_task_unknown_dataset(mock_get_metrics):
     ]  # Dataset exists in config but failed validation or something
 
     # Execute
-    result = validate_analysis_task(task, dataset_schemas, all_ds_names)
+    result = validate_analysis_task(task, dataset_schemas, all_ds_names, [])
 
     # Verify
     assert result is False
@@ -109,7 +109,7 @@ def test_validate_analysis_task_unknown_metric(
     mock_get_metrics.return_value = {"metric1": MagicMock()}  # unknown_metric not here
 
     # Execute
-    result = validate_analysis_task(task, dataset_schemas, all_ds_names)
+    result = validate_analysis_task(task, dataset_schemas, all_ds_names, [])
 
     # Verify
     assert result is False
@@ -137,7 +137,7 @@ def test_validate_analysis_task_missing_column(
     )
 
     # Execute
-    result = validate_analysis_task(task, dataset_schemas, all_ds_names)
+    result = validate_analysis_task(task, dataset_schemas, all_ds_names, [])
 
     # Verify
     assert result is False

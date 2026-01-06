@@ -1377,7 +1377,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 17.13.8 | Add `--output` flag for validate | 17.13.3 | Write to file | Low | Should | completed | A1 |
 | 17.13.9 | Add error codes to all validators | 17.13.1 | Consistent codes | Medium | Should | completed | A1 |
 | 17.13.10 | Add fix suggestions to errors | 17.13.2 | Actionable messages | Medium | Should | completed | A1 |
-| 17.13.11 | Add context to error messages | 17.13.2 | Line numbers, etc. | Medium | Should | in-progress | A1 |
+| 17.13.11 | Add context to error messages | 17.13.2 | Line numbers, etc. | Medium | Should | completed | A1 |
 | 17.13.12 | Write unit tests for formatters | 17.13.3 | tests/unit/ | Medium | Should | completed | A1 |
 | 17.13.13 | Test JUnit integration with CI | 17.13.5 | Integration test | Low | Should | not-started | |
 | 17.13.14 | Test SARIF with GitHub | 17.13.6 | Integration test | Medium | Could | not-started | |
@@ -1387,17 +1387,17 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.14.1 | Define DryRunLevel enum | None | PLAN_dry_run.md | Low | Should | not-started | |
-| 17.14.2 | Implement DryRunConfig model | 17.14.1 | Config schema | Low | Should | not-started | |
-| 17.14.3 | Implement DryRunExecutor | 17.14.2 | Core dry-run engine | Medium | Should | not-started | |
-| 17.14.4 | Implement config validation only | 17.14.3 | Parse without execute | Low | Should | not-started | |
-| 17.14.5 | Implement source checking (exists) | 17.14.3 | Verify sources exist | Medium | Should | not-started | |
-| 17.14.6 | Implement metric discovery | 17.14.3 | List metrics to run | Low | Should | not-started | |
-| 17.14.7 | Add `--dry-run` CLI flag | 17.14.3 | CLI option | Low | Should | not-started | |
-| 17.14.8 | Add `--plan` CLI alias | 17.14.7 | Terraform-style | Low | Should | not-started | |
-| 17.14.9 | Implement execution plan output | 17.14.6 | What would run | Medium | Should | not-started | |
-| 17.14.10 | Write unit tests for dry-run | 17.14.3 | tests/unit/ | Medium | Should | not-started | |
-| 17.14.11 | Test dry-run with missing sources | 17.14.5 | Error handling | Low | Should | not-started | |
+| 17.14.1 | Define DryRunLevel enum | None | PLAN_dry_run.md | Low | Should | completed | A1 |
+| 17.14.2 | Implement DryRunConfig model | 17.14.1 | Config schema | Low | Should | completed | A1 |
+| 17.14.3 | Implement DryRunExecutor | 17.14.2 | Core dry-run engine | Medium | Should | completed | A1 |
+| 17.14.4 | Implement config validation only | 17.14.3 | Parse without execute | Low | Should | completed | A1 |
+| 17.14.5 | Implement source checking (exists) | 17.14.3 | Verify sources exist | Medium | Should | completed | A1 |
+| 17.14.6 | Implement metric discovery | 17.14.3 | List metrics to run | Low | Should | completed | A1 |
+| 17.14.7 | Add `--dry-run` CLI flag | 17.14.3 | CLI option | Low | Should | completed | A1 |
+| 17.14.8 | Add `--plan` CLI alias | 17.14.7 | Terraform-style | Low | Should | completed | A1 |
+| 17.14.9 | Implement execution plan output | 17.14.6 | What would run | Medium | Should | completed | A1 |
+| 17.14.10 | Write unit tests for dry-run | 17.14.3 | tests/unit/ | Medium | Should | completed | A1 |
+| 17.14.11 | Test dry-run with missing sources | 17.14.5 | Error handling | Low | Should | completed | A1 |
 | 17.14.12 | Document dry-run mode | 17.14.7 | docs/CLI.md | Low | Should | not-started | |
 
 ### 17.15 Config Inheritance

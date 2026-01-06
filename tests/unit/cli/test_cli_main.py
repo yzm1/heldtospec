@@ -147,6 +147,7 @@ def test_main_version(mock_parse_args, mock_exit, capsys):
         timeout=None,
         command=None,
         workers=1,
+        plan=False,
     )
 
     main()
@@ -185,6 +186,7 @@ def test_main_list_metrics(
         timeout=None,
         command=None,
         workers=1,
+        plan=False,
     )
     mock_get_all.return_value = {}
     mock_exit.side_effect = SystemExit
@@ -221,6 +223,7 @@ def test_main_no_config(mock_parse_args, mock_exit):
         timeout=None,
         command=None,
         workers=1,
+        plan=False,
     )
 
     # Mock exit to raise SystemExit so we can catch it
@@ -375,6 +378,7 @@ def test_main_build_config(mock_parse_args, mock_exit, mock_builder, capsys):
         timeout=None,
         command=None,
         workers=1,
+        plan=False,
     )
 
     mock_exit.side_effect = SystemExit
@@ -441,6 +445,7 @@ def test_main_config_error(mock_load, mock_parse_args, mock_exit):
         timeout=None,
         command=None,
         workers=1,
+        plan=False,
     )
     mock_load.side_effect = ConfigError("Bad config")
     mock_exit.side_effect = SystemExit
@@ -474,6 +479,7 @@ def test_main_unexpected_error(mock_load, mock_parse_args, mock_exit):
         timeout=None,
         command=None,
         workers=1,
+        plan=False,
     )
     mock_load.side_effect = Exception("Boom")
     mock_exit.side_effect = SystemExit
@@ -526,8 +532,10 @@ def test_run_pipeline_task_missing_ds(mock_build_ds):
 @patch("quivra.cli.main.sys.exit")
 @patch("quivra.cli.main.argparse.ArgumentParser.parse_args")
 @patch("quivra.cli.main.load_configs_from_paths")
-@patch("quivra.cli.main.validate_config")
-def test_main_validate_success(mock_validate, mock_load, mock_parse_args, mock_exit):
+@patch("quivra.cli.main.DryRunExecutor")
+def test_main_validate_success(
+    mock_executor_cls, mock_load, mock_parse_args, mock_exit
+):
     mock_parse_args.return_value = argparse.Namespace(
         version=False,
         config=["c.yaml"],
@@ -547,9 +555,18 @@ def test_main_validate_success(mock_validate, mock_load, mock_parse_args, mock_e
         timeout=None,
         command=None,
         workers=1,
+        plan=False,
     )
     mock_load.return_value = RootConfig()
-    mock_validate.return_value = True
+
+    # Mock executor
+    mock_plan = MagicMock()
+    mock_plan.valid = True
+    mock_plan.issues = []
+    mock_plan.metric_count = 0
+    mock_plan.sources = []
+    mock_executor_cls.return_value.create_plan.return_value = mock_plan
+
     mock_exit.side_effect = SystemExit
 
     with pytest.raises(SystemExit):
@@ -561,8 +578,8 @@ def test_main_validate_success(mock_validate, mock_load, mock_parse_args, mock_e
 @patch("quivra.cli.main.sys.exit")
 @patch("quivra.cli.main.argparse.ArgumentParser.parse_args")
 @patch("quivra.cli.main.load_configs_from_paths")
-@patch("quivra.cli.main.validate_config")
-def test_main_validate_fail(mock_validate, mock_load, mock_parse_args, mock_exit):
+@patch("quivra.cli.main.DryRunExecutor")
+def test_main_validate_fail(mock_executor_cls, mock_load, mock_parse_args, mock_exit):
     mock_parse_args.return_value = argparse.Namespace(
         version=False,
         config=["c.yaml"],
@@ -582,9 +599,17 @@ def test_main_validate_fail(mock_validate, mock_load, mock_parse_args, mock_exit
         timeout=None,
         command=None,
         workers=1,
+        plan=False,
     )
     mock_load.return_value = RootConfig()
-    mock_validate.return_value = False
+
+    # Mock executor
+    mock_plan = MagicMock()
+    mock_plan.valid = False
+    mock_plan.issues = [MagicMock(severity="error", message="fail")]
+    mock_plan.metric_count = 0
+    mock_plan.sources = []
+    mock_executor_cls.return_value.create_plan.return_value = mock_plan
 
     # Stop execution when exit is called
     mock_exit.side_effect = SystemExit
