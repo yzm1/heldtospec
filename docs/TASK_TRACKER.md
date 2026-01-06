@@ -1361,10 +1361,10 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.13.1 | Define ValidationError code scheme | None | PLAN_validation_output.md | Low | Should | not-started | |
-| 17.13.2 | Define ValidationResult model | 17.13.1 | Result structure | Low | Should | not-started | |
-| 17.13.3 | Implement JSON error formatter | 17.13.2 | Machine-readable | Medium | Should | not-started | |
-| 17.13.4 | Implement YAML error formatter | 17.13.2 | Human-readable | Low | Should | not-started | |
+| 17.13.1 | Define ValidationError code scheme | None | PLAN_validation_output.md | Low | Should | completed | A1 |
+| 17.13.2 | Define ValidationResult model | 17.13.1 | Result structure | Low | Should | completed | A1 |
+| 17.13.3 | Implement JSON error formatter | 17.13.2 | Machine-readable | Medium | Should | completed | A1 |
+| 17.13.4 | Implement YAML error formatter | 17.13.2 | Human-readable | Low | Should | completed | A1 |
 | 17.13.5 | Implement JUnit XML formatter | 17.13.2 | CI integration | Medium | Should | not-started | |
 | 17.13.6 | Implement SARIF formatter | 17.13.2 | GitHub integration | High | Could | not-started | |
 | 17.13.7 | Add `--format` flag for validate | 17.13.3 | Output format | Low | Should | not-started | |
