@@ -22,6 +22,18 @@ This document provides a complete reference for all configuration options availa
 
 ## Root Configuration
 
+### Versioning
+Quivra uses explicit versioning to ensure backward compatibility. It is recommended to specify the version at the top of your configuration file.
+
+```yaml
+version: "v0.2"
+sources: ...
+```
+
+If no version is specified, Quivra attempts to detect it. You can upgrade legacy configurations using the CLI:
+`quivra migrate config.yaml`
+
+### Main Sections
 The root level of a Quivra configuration file contains three main sections:
 
 ```yaml

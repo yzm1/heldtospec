@@ -1298,14 +1298,14 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 17.9.4 | Implement ConfigMigrator | 17.9.3 | Run migrations | Medium | Should | completed | A1 |
 | 17.9.5 | Implement v1→v2 migration | 17.9.4 | First migration | Medium | Should | completed | A1 |
 | 17.9.6 | Add version field to config schema | 17.9.1 | Explicit versioning | Low | Should | completed | A1 |
-| 17.9.7 | Add `quivra migrate` CLI command | 17.9.4 | Upgrade configs | Low | Should | pending | |
-| 17.9.8 | Add `--backup` flag to migrate | 17.9.7 | Safety copy | Low | Should | pending | |
+| 17.9.7 | Add `quivra migrate` CLI command | 17.9.4 | Upgrade configs | Low | Should | completed | A1 |
+| 17.9.8 | Add `--backup` flag to migrate | 17.9.7 | Safety copy | Low | Should | completed | A1 |
 | 17.9.9 | Add version warnings on load | 17.9.2 | Deprecation notices | Low | Should | completed | A1 |
-| 17.9.10 | Add `--dry-run` to migrate | 17.9.7 | Preview changes | Low | Should | pending | |
+| 17.9.10 | Add `--dry-run` to migrate | 17.9.7 | Preview changes | Low | Should | completed | A1 |
 | 17.9.11 | Write unit tests for versioning | 17.9.4 | tests/unit/ | Medium | Should | completed | A1 |
 | 17.9.12 | Test migration idempotency | 17.9.5 | Repeated migrations | Low | Should | completed | A1 |
 | 17.9.13 | Test version detection heuristics | 17.9.2 | Edge cases | Medium | Should | completed | A1 |
-| 17.9.14 | Document config versioning | 17.9.7 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
+| 17.9.14 | Document config versioning | 17.9.7 | docs/CONFIG_REFERENCE.md | Low | Should | completed | A1 |
 
 ### 17.10 Memory Limits
 

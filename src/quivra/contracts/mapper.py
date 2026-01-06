@@ -1,7 +1,46 @@
 import re
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Union
 
+# Re-implementing simplified models here to support contract mapping
+# until contracts are fully updated to the main config model
+from pydantic import BaseModel, Field
+
+from quivra.config.models import (
+    AnalysisTask,
+    MetricSpec,
+)
+from quivra.config.models import (
+    ParameterizedMetric as ParameterizedMetricV1,  # The import had alias V1?
+    # Actually, mapper seems to use V1 and V2 to differentiate?
+    # Let's import the current models and alias them to V2 if needed,
+    # but the mapper logic seems to be creating V2 objects.
+    # If V2 models are gone, we should use AnalysisTask/etc. but they structure might differ.
+    # CheckDefinition(dataset, scope, metric, expect)
+    # AnalysisTask(name, dataset, scope, checks=...)
+)
+from quivra.contracts.models import ContractDefinition
+
+
+class Condition(BaseModel):
+    min: float | None = None
+    max: float | None = None
+    eq: float | None = None
+
+
+class ParameterizedMetric(BaseModel):
+    name: str
+    params: dict[str, Any] = {}
+
+
+class CheckDefinition(BaseModel):
+    dataset: str
+    scope: str
+    metric: str | ParameterizedMetric
+    expect: Condition | None = None
+
+
+# ... old imports ...
 from quivra.config import (
     AnalysisTask,
     DataSourceDefinition,
@@ -9,15 +48,10 @@ from quivra.config import (
     RootConfig,
     ThresholdRule,
 )
-from quivra.config.models import MetricSpec as MetricSpecV1
-from quivra.config.models import ParameterizedMetric as ParameterizedMetricV1
-from quivra.config.v2.models import (
-    CheckDefinition,
-    Condition,
-    MetricSpec,
-    ParameterizedMetric,
-)
-from quivra.contracts.models import ContractDefinition
+
+# from quivra.config.v2.models import ... # REMOVED
+# from quivra.config.models import MetricSpec as MetricSpecV1
+# from quivra.config.models import ParameterizedMetric as ParameterizedMetricV1
 
 
 def parse_duration(duration: str) -> float:
@@ -46,7 +80,7 @@ def parse_duration(duration: str) -> float:
 
 def contract_to_checks(
     contract: ContractDefinition, dataset_name: str
-) -> List[CheckDefinition]:
+) -> list[CheckDefinition]:
     checks = []
 
     # 1. Schema Checks
@@ -150,9 +184,7 @@ def contract_to_checks(
                             "max_age_seconds": max_age,
                         },
                     ),
-                    expect=Condition(
-                        eq=100.0
-                    ),  # freshness_check returns 100.0 on pass
+                    expect=Condition(eq=100.0),  # freshness_check returns 100.0 on pass
                 )
             )
 
@@ -170,7 +202,7 @@ def contract_to_checks(
     return checks
 
 
-def checks_to_v1_config(checks: List[CheckDefinition], data_path: Path) -> RootConfig:
+def checks_to_v1_config(checks: list[CheckDefinition], data_path: Path) -> RootConfig:
     """
     Convert a list of v2 CheckDefinitions to a v1 RootConfig for execution.
     """
@@ -180,8 +212,7 @@ def checks_to_v1_config(checks: List[CheckDefinition], data_path: Path) -> RootC
     dataset_name = checks[0].dataset
 
     ds = DataSourceDefinition(
-        name=dataset_name,
-        files=[FileSource(path=str(data_path), alias=dataset_name)]
+        name=dataset_name, files=[FileSource(path=str(data_path), alias=dataset_name)]
     )
 
     tasks = []
