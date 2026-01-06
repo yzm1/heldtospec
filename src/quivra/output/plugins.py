@@ -68,6 +68,23 @@ class StdoutOutput(OutputTarget):
     def write(self, result: Any, config: dict[str, Any]) -> None:
         df = result.results
 
+        # Sort columns to put analysis_task, metric, column, value first
+        desired_order = ["analysis_task", "metric", "column", "value"]
+        cols = df.columns
+        new_order = []
+        for c in desired_order:
+            if c in cols:
+                new_order.append(c)
+        for c in cols:
+            if c not in new_order:
+                new_order.append(c)
+
+        df = df.select(new_order)
+
+        if df.is_empty():
+            console.print("No results.")
+            return
+
         # Use rich table
         table = Table(title="Validation Results")
 

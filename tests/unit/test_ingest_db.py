@@ -81,7 +81,7 @@ def test_load_source_database():
 
     mock_df = pl.DataFrame({"a": [1, 2], "b": [3, 4]})
 
-    with patch("quivra.ingest.core._read_database") as mock_read_db:
+    with patch("quivra.ingest.plugins._read_database") as mock_read_db:
         mock_read_db.return_value = mock_df.lazy()
 
         lf = load_source(source)
@@ -106,7 +106,7 @@ def test_load_source_database_rename():
 
     mock_df = pl.DataFrame({"a": [1, 2]})
 
-    with patch("quivra.ingest.core._read_database") as mock_read_db:
+    with patch("quivra.ingest.plugins._read_database") as mock_read_db:
         mock_read_db.return_value = mock_df.lazy()
 
         lf = load_source(source)

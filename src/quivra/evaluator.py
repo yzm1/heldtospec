@@ -477,7 +477,7 @@ def _evaluate_predictor_target(
     return results
 
 
-# Dispatch table mapping data_view_strategy name to its evaluation handler function
+# Dispatch table mapping scope name to its evaluation handler function
 # The key is the strategy_name (e.g., "column_global")
 EVALUATION_HANDLERS: dict[str, Callable[..., list[dict[str, Any]]]] = {
     "table": _evaluate_slice_aggregate,
@@ -516,7 +516,7 @@ def _process_slice_safe(
             )
         elif (
             isinstance(data_slice, tuple)
-            and task_config.data_view_strategy == "predictor_target_correlation"
+            and task_config.scope == "predictor_target_correlation"
         ):
             X_lazy, y_series = data_slice
             x_schema = X_lazy.collect_schema()
@@ -542,11 +542,11 @@ def _process_slice_safe(
         return []
     # -------------------------------------------
 
-    strategy_name = task_config.data_view_strategy
-    evaluation_func = EVALUATION_HANDLERS.get(strategy_name)
+    scope_name = task_config.scope
+    evaluation_func = EVALUATION_HANDLERS.get(scope_name)
     if not evaluation_func:
         logger.error(
-            f"AnalysisTask '{task_config.name}': No evaluation handler for strategy '{strategy_name}'. Skipping slice."
+            f"AnalysisTask '{task_config.name}': No evaluation handler for scope '{scope_name}'. Skipping slice."
         )
         return [
             {
@@ -555,7 +555,7 @@ def _process_slice_safe(
                 "value": _serialize_metric_value(
                     "EVALUATOR_SETUP_ERROR",
                     task_config.name,
-                    f"No handler for strategy '{task_config.data_view_strategy}'",
+                    f"No handler for scope '{task_config.scope}'",
                 ),
                 "column": meta_info.get("column"),
             }
@@ -568,7 +568,7 @@ def _process_slice_safe(
         results.extend(slice_results)
     except Exception as e:
         logger.error(
-            f"AnalysisTask '{task_config.name}', strategy '{task_config.data_view_strategy}': "
+            f"AnalysisTask '{task_config.name}', scope '{task_config.scope}': "
             f"Unexpected error during slice evaluation: {e}",
             exc_info=True,
         )
@@ -579,7 +579,7 @@ def _process_slice_safe(
                 "value": _serialize_metric_value(
                     "SLICE_EVALUATION_ERROR",
                     task_config.name,
-                    f"Error in '{task_config.data_view_strategy}' handler: {type(e).__name__} - {e}",
+                    f"Error in '{task_config.scope}' handler: {type(e).__name__} - {e}",
                 ),
                 "column": meta_info.get("column"),
             }
@@ -590,7 +590,7 @@ def _process_slice_safe(
 
 def yield_analysis_task_results(
     task_config: AnalysisTask,
-    view_strategy_iterator: Iterator[tuple[Any, dict[str, Any]]],
+    scope_iterator: Iterator[tuple[Any, dict[str, Any]]],
     data_sources_cache: dict[str, pl.LazyFrame] | None = None,
     *,
     cancellation_token: CancellationToken | None = None,
@@ -603,7 +603,7 @@ def yield_analysis_task_results(
 
     Args:
         task_config: The analysis task configuration
-        view_strategy_iterator: Iterator yielding (data_slice, meta_info) tuples
+        scope_strategy_iterator: Iterator yielding (data_slice, meta_info) tuples
         data_sources_cache: Optional dict of all loaded data sources for cross-table metrics
         cancellation_token: Optional token to check for cancellation requests
         on_progress: Optional callback for progress updates (current, total)
@@ -620,7 +620,7 @@ def yield_analysis_task_results(
         }
 
     logger.info(
-        f"Running AnalysisTask '{task_config.name}' (DataSource: '{task_config.data_source_name}', Strategy: '{task_config.data_view_strategy}')"
+        f"Running AnalysisTask '{task_config.name}' (DataSource: '{task_config.data_source_name}', Scope: '{task_config.scope}')"
     )
 
     processed_slices_count = 0
@@ -628,7 +628,7 @@ def yield_analysis_task_results(
     if executor:
         futures = []
         # Iterate to submit tasks
-        for data_slice, meta_info in view_strategy_iterator:
+        for data_slice, meta_info in scope_iterator:
             if cancellation_token:
                 cancellation_token.raise_if_cancelled()
             if timeout_ctx:
@@ -664,7 +664,7 @@ def yield_analysis_task_results(
                 )
 
     else:
-        for data_slice, meta_info in view_strategy_iterator:
+        for data_slice, meta_info in scope_iterator:
             # --- Check for cancellation ---
             if cancellation_token is not None:
                 cancellation_token.raise_if_cancelled()
@@ -690,7 +690,7 @@ def yield_analysis_task_results(
 
     if processed_slices_count == 0:
         logger.warning(
-            f"AnalysisTask '{task_config.name}': View strategy iterator yielded no data slices."
+            f"AnalysisTask '{task_config.name}': Scope strategy iterator yielded no data slices."
         )
 
 
@@ -699,7 +699,7 @@ def run_analysis_task(
     # input_data_context is primarily for logging or context if needed at this top level.
     # The actual data slices come from view_strategy_iterator.
     input_data_context: pl.LazyFrame,
-    view_strategy_iterator: Iterator[tuple[Any, dict[str, Any]]],
+    scope_iterator: Iterator[tuple[Any, dict[str, Any]]],
     data_sources_cache: dict[str, pl.LazyFrame] | None = None,
     *,
     cancellation_token: CancellationToken | None = None,
@@ -708,13 +708,13 @@ def run_analysis_task(
     executor: Executor | None = None,
 ) -> tuple[list[dict[str, Any]], int, list[ThresholdViolation]]:
     """
-    Runs a single AnalysisTask by iterating through data slices (from view_strategy_iterator)
-    and applying metrics using a dispatch mechanism based on the task's data_view_strategy.
+    Runs a single AnalysisTask by iterating through data slices (from scope_strategy_iterator)
+    and applying metrics using a dispatch mechanism based on the task's scope.
 
     Args:
         task_config: The analysis task configuration
         input_data_context: Primary LazyFrame (for logging/context)
-        view_strategy_iterator: Iterator yielding (data_slice, meta_info) tuples
+        scope_strategy_iterator: Iterator yielding (data_slice, meta_info) tuples
         data_sources_cache: Optional dict of all loaded data sources
         cancellation_token: Optional token to check for cancellation requests
         on_progress: Optional callback for progress updates (current, total)
@@ -732,7 +732,7 @@ def run_analysis_task(
 
     for result in yield_analysis_task_results(
         task_config,
-        view_strategy_iterator,
+        scope_iterator,
         data_sources_cache,
         cancellation_token=cancellation_token,
         on_progress=on_progress,

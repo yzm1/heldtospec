@@ -21,7 +21,7 @@ from tabulate import tabulate
 
 from .. import registry
 from ..cancellation import CancellationToken
-from ..capabilities import ViewCapability
+from ..capabilities import ScopeCapability
 from ..config import AnalysisTask, RootConfig
 from ..config.utils import substitute_env_vars
 from ..dag import build_dataset
@@ -35,9 +35,9 @@ from ..evaluator import (
 from ..log import logger, set_log_level
 from ..metric_loader import discover_and_load_all_metrics
 from ..progress import ProgressCallback
+from ..scopes.strategies import get_scope
 from ..timeout import TimeoutContext
 from ..validator import validate_config
-from ..views.strategies import get_view_strategy_instance
 from .contract import lint_contract, register_contract_commands, verify_contract
 from .diff import handle_diff_command, register_diff_commands
 from .errors import format_config_error, format_data_error, print_error
@@ -100,7 +100,7 @@ from ..config.utils import get_all_metrics_from_task
 
 
 def _validate_metric_capabilities(
-    task_config: AnalysisTask, strategy_capabilities: set[ViewCapability]
+    task_config: AnalysisTask, strategy_capabilities: set[ScopeCapability]
 ) -> None:
     for metric_name, _ in get_all_metrics_from_task(task_config):
         try:
@@ -186,15 +186,13 @@ def run_pipeline(
         input_df_val = data_sources_cache[task_config.data_source_name]
         avail_cols = input_df_val.collect_schema().names()
         try:
-            strategy = get_view_strategy_instance(task_config.data_view_strategy)
-            _ = strategy.get_validated_options(task_config, avail_cols)
-            _validate_metric_capabilities(task_config, strategy.provides_capabilities)
+            scope = get_scope(task_config.scope)
+            _ = scope.get_validated_options(task_config, avail_cols)
+            _validate_metric_capabilities(task_config, scope.provides_capabilities)
             logger.info(
-                f"Task '{task_config.name}' (strategy: '{task_config.data_view_strategy}') validated."
+                f"Task '{task_config.name}' (scope: '{task_config.scope}') validated."
             )
-        except (
-            ConfigError
-        ) as e:  # Catch config errors from strategy or metric validation
+        except ConfigError as e:  # Catch config errors from scope or metric validation
             error_msg = f"Validation failed for Task '{task_config.name}': {e}"
             logger.error(error_msg)  # Log error
             if validate_only:
@@ -526,7 +524,7 @@ def run_pipeline(
             task_name, ds_name, strat_name = (
                 task_config.name,
                 task_config.data_source_name,
-                task_config.data_view_strategy,
+                task_config.scope,
             )
 
             if progress and progress_adapter and progress_adapter._task_id is not None:
@@ -554,17 +552,13 @@ def run_pipeline(
             avail_cols = df_input.collect_schema().names()
 
             try:
-                strategy = get_view_strategy_instance(strat_name)
+                scope = get_scope(strat_name)
                 # It's good practice to re-validate before execution, even if validate_only was run.
                 # This catches issues if the state changed or if validate_only was skipped.
-                val_strat_opts = strategy.get_validated_options(task_config, avail_cols)
-                _validate_metric_capabilities(
-                    task_config, strategy.provides_capabilities
-                )
+                val_scopes_opts = scope.get_validated_options(task_config, avail_cols)
+                _validate_metric_capabilities(task_config, scope.provides_capabilities)
 
-                iterator = strategy.generate_slices(
-                    df_input, task_config, val_strat_opts
-                )
+                iterator = scope.generate_slices(df_input, task_config, val_scopes_opts)
 
                 # Pass progress callback if available
                 # For now we don't have a slice-level progress bar in the main view,
@@ -582,7 +576,7 @@ def run_pipeline(
                 # Track the highest severity exit code
                 if task_exit_code > pipeline_exit_code:
                     pipeline_exit_code = task_exit_code
-                
+
                 all_violations.extend(task_violations)
 
                 for r in task_res:
@@ -965,7 +959,7 @@ def main() -> None:
                 logger.info("Pipeline finished. No results.")
             else:
                 logger.info(f"Outputting {results_df.height} results...")
-                
+
                 # 1. CLI Output (Legacy/Flag-based)
                 try:
                     output_format = OutputFormat(args.format)
@@ -979,21 +973,21 @@ def main() -> None:
                     )
                     print_error(error)
                     sys.exit(ExitCode.DATA_ERROR)
-                
+
                 # 2. Configured Outputs (New Plugin System)
                 if final_config.outputs:
                     from ..output.registry import output_registry
-                    
+
                     # Wrap results for protocol
                     class ResultWrapper:
                         def __init__(self, df, passed, violations):
                             self.results = df
                             self.passed = passed
                             self.violations = violations
-                    
+
                     passed = exit_code == ExitCode.SUCCESS
                     result_obj = ResultWrapper(results_df, passed, violations)
-                    
+
                     for out_cfg in final_config.outputs:
                         out_type = out_cfg.get("type")
                         if not out_type:

@@ -57,7 +57,7 @@ class LineageBuilder:
                 id=check_id,
                 type=NodeType.CHECK,
                 label=task.name,
-                metadata={"scope": task.data_view_strategy},
+                metadata={"scope": task.scope},
             )
             self.graph.add_node(check_node)
 

@@ -37,11 +37,11 @@ def setup_test_environment_for_loader(tmp_path_factory, monkeypatch):
     (core_metrics_pkg_dir / "core_defs.py").write_text(
         """
 from quivra.registry import register
-from quivra.capabilities import ViewCapability
+from quivra.capabilities import ScopeCapability
 @register
 class CoreMetricInLoaderTest: # Changed name for clarity
     name = "core_metric_loader_test_v2"
-    requires_capabilities = {ViewCapability.PROVIDES_FULL_DATASOURCE}
+    requires_capabilities = {ScopeCapability.PROVIDES_FULL_DATASOURCE}
     def __call__(self, df): return "core_loader_v2_works"
 """
     )
@@ -54,11 +54,11 @@ class CoreMetricInLoaderTest: # Changed name for clarity
     (plugin_pkg_dir / "plugin_metric_defs.py").write_text(
         """
 from quivra.registry import register
-from quivra.capabilities import ViewCapability
+from quivra.capabilities import ScopeCapability
 @register
 class PluginMetricInLoaderTest: # Changed name
     name = "plugin_metric_loader_test_v2"
-    requires_capabilities = {ViewCapability.ITERATES_OVER_COLUMNS}
+    requires_capabilities = {ScopeCapability.ITERATES_OVER_COLUMNS}
     def __call__(self, df): return "plugin_loader_v2_works"
 """
     )

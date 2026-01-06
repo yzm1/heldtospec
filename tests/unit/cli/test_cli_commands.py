@@ -17,36 +17,36 @@ def test_analysistask_basic_structure_with_aliases():
     task = AnalysisTask(
         name="task1",
         data_source_name="ds1",
-        data_view_strategy="column_global",
-        strategy_options={},
+        scope="column_global",
+        scope_options={},
         default_metrics=["metric1"],
     )
     assert task.name == "task1"
     assert task.data_source_name == "ds1"
-    assert task.data_view_strategy == "column_global"
+    assert task.scope == "column_global"
 
 
 def test_analysistask_basic_structure_direct_names():
     task = AnalysisTask(
         name="task_direct",
         data_source_name="ds_direct",
-        data_view_strategy="slice_aggregate",
-        strategy_options={"column_range": "a,b"},
+        scope="slice_aggregate",
+        scope_options={"column_range": "a,b"},
         default_metrics=["metric2"],
     )
     assert task.data_source_name == "ds_direct"
-    assert task.data_view_strategy == "slice_aggregate"
+    assert task.scope == "slice_aggregate"
 
 
-def test_analysistask_with_strategy_options():
+def test_analysistask_with_scope_options():
     task = AnalysisTask(
         name="task_grouped",
         data_source_name="ds1",
-        data_view_strategy="grouped_column_iterative",
-        strategy_options={"id_col": "user_id", "order_col": "timestamp"},
+        scope="grouped_column_iterative",
+        scope_options={"id_col": "user_id", "order_col": "timestamp"},
         default_metrics=["metric1"],
     )
-    assert task.strategy_options["id_col"] == "user_id"
+    assert task.scope_options["id_col"] == "user_id"
 
 
 def test_analysistask_invalid_view_name():
@@ -54,13 +54,13 @@ def test_analysistask_invalid_view_name():
         AnalysisTask(
             name="task_invalid_view",
             data_source_name="ds1",
-            data_view_strategy="non_existent_view_strategy",
-            strategy_options={},
+            scope="non_existent_view_strategy",
+            scope_options={},
             default_metrics=[],
             column_metrics=[],
         )
     error_str = str(excinfo.value)
-    assert "data_view_strategy" in error_str
+    assert "scope" in error_str
     assert "Input should be" in error_str
     assert "input_value='non_existent_view_strategy'" in error_str
 
@@ -121,7 +121,7 @@ def test_rootconfig_merge():
             AnalysisTask(
                 name="e1",
                 data_source_name="d1",
-                data_view_strategy="column_global",
+                scope="column_global",
                 default_metrics=[],
                 column_metrics=[],
             )
@@ -137,7 +137,7 @@ def test_rootconfig_merge():
             AnalysisTask(
                 name="e2",
                 data_source_name="d2",
-                data_view_strategy="column_global",
+                scope="column_global",
                 default_metrics=[],
                 column_metrics=[],
             )
@@ -181,5 +181,5 @@ metric_packages: [pkg_yaml]
     assert loaded_cfg.data_sources[0].name == "ds_from_yaml"
     assert loaded_cfg.analysis_tasks[0].name == "est_from_yaml"
     assert loaded_cfg.analysis_tasks[0].data_source_name == "ds_from_yaml"
-    assert loaded_cfg.analysis_tasks[0].data_view_strategy == "column_global"
+    assert loaded_cfg.analysis_tasks[0].scope == "column_global"
     assert loaded_cfg.metric_packages == ["pkg_yaml"]

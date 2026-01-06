@@ -247,7 +247,7 @@ from quivra.config import DataSourceDefinition
 
 
 @patch("quivra.cli.main.build_dataset")
-@patch("quivra.cli.main.get_view_strategy_instance")
+@patch("quivra.cli.main.get_scope")
 @patch("quivra.cli.main.run_analysis_task")
 @patch("quivra.cli.main._validate_metric_capabilities")
 def test_run_pipeline_success(
@@ -263,17 +263,21 @@ def test_run_pipeline_success(
     mock_strat.provides_capabilities = set()
     mock_get_strat.return_value = mock_strat
 
-    mock_run_task.return_value = ([{"metric": "m1", "value": 1.0}], ExitCode.SUCCESS)
+    mock_run_task.return_value = (
+        [{"metric": "m1", "value": 1.0}],
+        ExitCode.SUCCESS,
+        [],
+    )
 
     # Create config
     ds_def = DataSourceDefinition(name="ds1", files=[])
     task = AnalysisTask(
-        name="t1", dataset="ds1", default_metrics=["m1"], view="columns"
+        name="t1", dataset="ds1", default_metrics=["m1"], scope="columns"
     )
     cfg = RootConfig(data_sources=[ds_def], analysis_tasks=[task])
 
     # Run pipeline
-    results_df, exit_code = run_pipeline(cfg)
+    results_df, exit_code, violations = run_pipeline(cfg)
 
     assert exit_code == ExitCode.SUCCESS
     assert not results_df.is_empty()
@@ -289,7 +293,7 @@ def test_run_pipeline_no_tasks(mock_build_ds):
     ds_def = DataSourceDefinition(name="ds1", files=[])
     cfg = RootConfig(data_sources=[ds_def], analysis_tasks=[])
 
-    results_df, exit_code = run_pipeline(cfg)
+    results_df, exit_code, violations = run_pipeline(cfg)
 
     assert exit_code == ExitCode.SUCCESS
     assert results_df.is_empty()
@@ -309,13 +313,13 @@ def test_run_pipeline_validate_only(mock_validate_caps, mock_build_ds):
     cfg = RootConfig(data_sources=[ds_def], analysis_tasks=[task])
 
     # Mock strategy validation to pass
-    with patch("quivra.cli.main.get_view_strategy_instance") as mock_get_strat:
+    with patch("quivra.cli.main.get_scope") as mock_get_strat:
         mock_strat = MagicMock()
         mock_strat.get_validated_options.return_value = {}
         mock_strat.provides_capabilities = set()
         mock_get_strat.return_value = mock_strat
 
-        results_df, exit_code = run_pipeline(cfg, validate_only=True)
+        results_df, exit_code, violations = run_pipeline(cfg, validate_only=True)
 
         assert exit_code == ExitCode.SUCCESS
         assert results_df.is_empty()
@@ -400,13 +404,13 @@ def test_run_pipeline_validation_fail_skip(mock_validate_caps, mock_build_ds):
     cfg = RootConfig(data_sources=[ds_def], analysis_tasks=[task])
 
     # Mock strategy validation to fail
-    with patch("quivra.cli.main.get_view_strategy_instance") as mock_get_strat:
+    with patch("quivra.cli.main.get_scope") as mock_get_strat:
         mock_strat = MagicMock()
         mock_strat.get_validated_options.side_effect = ConfigError("Validation failed")
         mock_get_strat.return_value = mock_strat
 
         # Should not raise, but skip task and record error
-        results_df, exit_code = run_pipeline(cfg, validate_only=False)
+        results_df, exit_code, violations = run_pipeline(cfg, validate_only=False)
 
         assert exit_code == ExitCode.SUCCESS
         assert not results_df.is_empty()
@@ -491,7 +495,7 @@ def test_run_pipeline_ds_build_fail(mock_build_ds):
     ds_def = DataSourceDefinition(name="ds1", files=[])
     cfg = RootConfig(data_sources=[ds_def], analysis_tasks=[])
 
-    results_df, exit_code = run_pipeline(cfg)
+    results_df, exit_code, violations = run_pipeline(cfg)
 
     # Should handle error gracefully
     assert (
@@ -511,7 +515,7 @@ def test_run_pipeline_task_missing_ds(mock_build_ds):
     )
     cfg = RootConfig(data_sources=[ds_def], analysis_tasks=[task])
 
-    results_df, exit_code = run_pipeline(cfg)
+    results_df, exit_code, violations = run_pipeline(cfg)
 
     # Task skipped because DS missing
     assert exit_code == ExitCode.SUCCESS

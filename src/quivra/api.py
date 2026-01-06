@@ -18,7 +18,6 @@ from typing import Any
 
 import polars as pl
 
-from .cli.main import load_configs_from_paths, run_pipeline
 from .config import RootConfig
 from .errors import ConfigError, ExitCode, QuivraError
 from .evaluator import check_thresholds
@@ -95,6 +94,8 @@ def validate(
         ...     for v in result.violations:
         ...         print(f"{v['metric']}: {v['value']} violated {v['threshold']}")
     """
+    from .cli.main import load_configs_from_paths, run_pipeline
+
     # Discover and load all metrics
     discover_and_load_all_metrics()
 
@@ -110,18 +111,22 @@ def validate(
         )
 
     # Run the pipeline
-    results_df, exit_code, raw_violations = run_pipeline(cfg, validate_only=validate_config_only)
+    results_df, exit_code, raw_violations = run_pipeline(
+        cfg, validate_only=validate_config_only
+    )
 
     # Convert ThresholdViolation objects to dicts
     violations = []
     for v in raw_violations:
-        violations.append({
-            "metric": v.metric,
-            "column": v.column,
-            "value": v.value,
-            "threshold_type": v.threshold_type,
-            "threshold": v.threshold,
-        })
+        violations.append(
+            {
+                "metric": v.metric,
+                "column": v.column,
+                "value": v.value,
+                "threshold_type": v.threshold_type,
+                "threshold": v.threshold,
+            }
+        )
 
     # Exit code reflects threshold violations
     passed = exit_code == ExitCode.SUCCESS

@@ -405,3 +405,83 @@ class ColumnLengthStats:
         except Exception as e:
             logger.error(f"Error calculating {self.name} for column '{col_name}': {e}")
             return MetricResult(value=None, error=str(e))
+
+
+@register
+class ColumnSum:
+    """Calculates the sum of a numeric column, ignoring nulls."""
+
+    name = "column_sum"
+
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
+        schema = df.collect_schema()
+        col_names = schema.names()
+        if not col_names:
+            return MetricResult(value=None)
+        col_name = col_names[0]
+        try:
+            if col_name not in schema or not schema[col_name].is_numeric():
+                logger.warning(
+                    f"Metric '{self.name}' applied to non-numeric or missing column '{col_name}'. Returning None."
+                )
+                return MetricResult(value=None)
+            sum_series = df.select(pl.col(col_name).sum()).collect().to_series()
+            val = (
+                float(sum_series[0])
+                if not sum_series.is_empty() and sum_series[0] is not None
+                else None
+            )
+            return MetricResult(value=val)
+        except Exception as e:
+            logger.error(f"Error calculating sum for column '{col_name}': {e}")
+            return MetricResult(value=None, error=str(e))
+
+
+@register
+class ColumnMinLength:
+    """Calculates the minimum string length of a text column, ignoring nulls."""
+
+    name = "column_min_length"
+
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
+        schema = df.collect_schema()
+        col_names = schema.names()
+        if not col_names:
+            return MetricResult(value=None)
+        col_name = col_names[0]
+        col_type = schema.get(col_name)
+        if col_type not in (pl.String, pl.Utf8, pl.Null):
+            return MetricResult(value=None, error=f"Column {col_name} is not string")
+
+        try:
+            min_len = df.select(pl.col(col_name).str.len_bytes().min()).collect().item()
+
+            return MetricResult(value=float(min_len) if min_len is not None else None)
+        except Exception as e:
+            logger.error(f"Error calculating min length for column '{col_name}': {e}")
+            return MetricResult(value=None, error=str(e))
+
+
+@register
+class ColumnMaxLength:
+    """Calculates the maximum string length of a text column, ignoring nulls."""
+
+    name = "column_max_length"
+
+    def __call__(self, df: pl.LazyFrame) -> MetricResult:
+        schema = df.collect_schema()
+        col_names = schema.names()
+        if not col_names:
+            return MetricResult(value=None)
+        col_name = col_names[0]
+        col_type = schema.get(col_name)
+        if col_type not in (pl.String, pl.Utf8, pl.Null):
+            return MetricResult(value=None, error=f"Column {col_name} is not string")
+
+        try:
+            max_len = df.select(pl.col(col_name).str.len_bytes().max()).collect().item()
+
+            return MetricResult(value=float(max_len) if max_len is not None else None)
+        except Exception as e:
+            logger.error(f"Error calculating max length for column '{col_name}': {e}")
+            return MetricResult(value=None, error=str(e))

@@ -6,7 +6,7 @@ import polars as pl
 from polars.exceptions import PolarsError
 
 from quivra.capabilities import (
-    ViewCapability,
+    ScopeCapability,
 )
 from quivra.log import logger
 from quivra.metric_result import MetricResult
@@ -16,10 +16,10 @@ from quivra.registry import register
 @register
 class CrossRunOutputStability:
     name = "cross_run_output_stability"
-    requires_capabilities: set[ViewCapability] = {
-        ViewCapability.ACCEPTS_DATASOURCE_GROUPING,
-        ViewCapability.ACCEPTS_DATASOURCE_ORDERING,
-        ViewCapability.ITERATES_OVER_COLUMNS,
+    requires_capabilities: set[ScopeCapability] = {
+        ScopeCapability.ACCEPTS_DATASOURCE_GROUPING,
+        ScopeCapability.ACCEPTS_DATASOURCE_ORDERING,
+        ScopeCapability.ITERATES_OVER_COLUMNS,
     }
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
@@ -237,9 +237,9 @@ class CrossRunOutputStability:
 @register
 class ValueAnomalyZScore:
     name = "value_anomaly_zscore"
-    requires_capabilities: set[ViewCapability] = {
-        ViewCapability.ACCEPTS_DATASOURCE_ORDERING,
-        ViewCapability.ITERATES_OVER_COLUMNS,
+    requires_capabilities: set[ScopeCapability] = {
+        ScopeCapability.ACCEPTS_DATASOURCE_ORDERING,
+        ScopeCapability.ITERATES_OVER_COLUMNS,
     }
 
     def _parse_threshold(self, metric_instance_name: str) -> float:

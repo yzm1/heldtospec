@@ -108,10 +108,10 @@ def test_table_shorthand():
     
     task1 = config.analysis_tasks[0]
     assert task1.name == "task1"
-    assert task1.data_view_strategy == "each_column"
+    assert task1.scope == "each_column"
     assert "null_percentage" in task1.default_metrics
     
     task2 = config.analysis_tasks[1]
     assert task2.name == "task1_table_checks"
-    assert task2.data_view_strategy == "table"
+    assert task2.scope == "table"
     assert "row_count" in task2.default_metrics

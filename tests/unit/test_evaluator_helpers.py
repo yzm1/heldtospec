@@ -398,7 +398,7 @@ def test_evaluate_slice_aggregate_no_default_metrics(caplog):
     task = AnalysisTask(
         name="test_task",
         data_source_name="test_source",
-        data_view_strategy="slice_aggregate",
+        scope="slice_aggregate",
         default_metrics=[],
     )
     lf = pl.LazyFrame({"a": [1, 2, 3]})
@@ -419,7 +419,7 @@ def test_evaluate_iterative_column_metrics_no_columns(caplog):
     task = AnalysisTask(
         name="test_task",
         data_source_name="test_source",
-        data_view_strategy="column_global",
+        scope="column_global",
         default_metrics=["test_metric"],
     )
     lf = pl.LazyFrame()  # Empty DataFrame
@@ -438,7 +438,7 @@ def test_evaluate_predictor_target_no_default_metrics(caplog):
     task = AnalysisTask(
         name="test_task",
         data_source_name="test_source",
-        data_view_strategy="predictor_target_correlation",
+        scope="predictor_target_correlation",
         default_metrics=[],
     )
     X = pl.LazyFrame({"feature": [1, 2, 3]})
@@ -465,7 +465,7 @@ def test_run_analysis_task_empty_lazyframe(caplog, registry_cleanup):
     task = AnalysisTask(
         name="test_task",
         data_source_name="test_source",
-        data_view_strategy="slice_aggregate",
+        scope="slice_aggregate",
         default_metrics=["test_metric_for_empty"],
     )
 
@@ -476,7 +476,7 @@ def test_run_analysis_task_empty_lazyframe(caplog, registry_cleanup):
         yield empty_lf, {"slice_id": 1}
 
     with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
-        results, exit_code = run_analysis_task(task, empty_lf, iterator())
+        results, exit_code, _ = run_analysis_task(task, empty_lf, iterator())
 
     assert len(results) == 0
     assert exit_code == ExitCode.SUCCESS
@@ -496,7 +496,7 @@ def test_run_analysis_task_empty_predictor_target(caplog, registry_cleanup):
     task = AnalysisTask(
         name="test_task",
         data_source_name="test_source",
-        data_view_strategy="predictor_target_correlation",
+        scope="predictor_target_correlation",
         default_metrics=["test_correlation_metric"],
     )
 
@@ -508,7 +508,7 @@ def test_run_analysis_task_empty_predictor_target(caplog, registry_cleanup):
         yield (empty_X, empty_y), {"target_column": "target"}
 
     with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
-        results, exit_code = run_analysis_task(task, empty_X, iterator())
+        results, exit_code, _ = run_analysis_task(task, empty_X, iterator())
 
     assert len(results) == 0
     assert exit_code == ExitCode.SUCCESS
@@ -528,7 +528,7 @@ def test_run_analysis_task_unknown_strategy(caplog, registry_cleanup):
     task = AnalysisTask.model_construct(
         name="test_task",
         data_source_name="test_source",
-        data_view_strategy="unknown_strategy",
+        scope="unknown_strategy",
         default_metrics=["test_metric_unknown"],
     )
 
@@ -538,7 +538,7 @@ def test_run_analysis_task_unknown_strategy(caplog, registry_cleanup):
         yield lf, {"slice_id": 1}
 
     with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
-        results, exit_code = run_analysis_task(task, lf, iterator())
+        results, exit_code, _ = run_analysis_task(task, lf, iterator())
 
     assert len(results) == 1
     assert exit_code == ExitCode.METRIC_ERROR
@@ -561,7 +561,7 @@ def test_run_analysis_task_slice_evaluation_exception(caplog, registry_cleanup):
     task = AnalysisTask(
         name="test_task",
         data_source_name="test_source",
-        data_view_strategy="table",
+        scope="table",
         default_metrics=["test_metric_exception"],
     )
 
@@ -578,7 +578,7 @@ def test_run_analysis_task_slice_evaluation_exception(caplog, registry_cleanup):
         mock_handlers["table"] = mock_eval
 
         with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
-            results, exit_code = run_analysis_task(task, lf, iterator())
+            results, exit_code, _ = run_analysis_task(task, lf, iterator())
 
     assert len(results) == 1
     assert exit_code == ExitCode.METRIC_ERROR
@@ -601,7 +601,7 @@ def test_run_analysis_task_threshold_violation(caplog, registry_cleanup):
     task = AnalysisTask(
         name="test_task",
         data_source_name="test_source",
-        data_view_strategy="table",
+        scope="table",
         default_metrics=["test_metric_threshold"],
         thresholds={"test_metric_threshold": ThresholdRule(min=10.0)},
     )
@@ -612,7 +612,7 @@ def test_run_analysis_task_threshold_violation(caplog, registry_cleanup):
         yield lf, {"slice_id": 1}
 
     with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
-        results, exit_code = run_analysis_task(task, lf, iterator())
+        results, exit_code, _ = run_analysis_task(task, lf, iterator())
 
     assert len(results) == 1
     assert exit_code == ExitCode.THRESHOLD_VIOLATION
@@ -635,7 +635,7 @@ def test_run_analysis_task_no_slices(caplog, registry_cleanup):
     task = AnalysisTask(
         name="test_task",
         data_source_name="test_source",
-        data_view_strategy="slice_aggregate",
+        scope="slice_aggregate",
         default_metrics=["test_metric_no_slices"],
     )
 
@@ -646,7 +646,7 @@ def test_run_analysis_task_no_slices(caplog, registry_cleanup):
         yield  # Generator that yields nothing
 
     with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
-        results, exit_code = run_analysis_task(task, lf, iterator())
+        results, exit_code, _ = run_analysis_task(task, lf, iterator())
 
     assert len(results) == 0
     assert exit_code == ExitCode.SUCCESS

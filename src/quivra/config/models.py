@@ -48,11 +48,11 @@ class ParameterizedMetric(BaseModel):
 MetricSpec = str | ParameterizedMetric
 
 
-class BaseStrategyOptions(BaseModel):
-    """Base model for strategy-specific options with optional column filtering.
+class BaseScopeOptions(BaseModel):
+    """Base model for scope-specific options with optional column filtering.
 
-    Strategies will subclass this to add their own specific options.
-    Column filtering is available to all strategies.
+    Scopes will subclass this to add their own specific options.
+    Column filtering is available to all scopes.
     """
 
     columns: list[str] | str | None = Field(
@@ -126,7 +126,7 @@ class AnalysisTask(BaseModel):
     data_source_name: str = Field(
         serialization_alias="dataset", validation_alias="dataset"
     )
-    data_view_strategy: Literal[
+    scope: Literal[
         # New Scopes
         "each_column",
         "each_row",
@@ -152,7 +152,10 @@ class AnalysisTask(BaseModel):
         validation_alias=AliasChoices("scope", "view"),
     )
 
-    strategy_options: dict[str, Any] = Field(default_factory=dict)
+    scope_options: dict[str, Any] = Field(
+        default_factory=dict,
+        validation_alias=AliasChoices("scope_options", "strategy_options"),
+    )
     group_by: str | list[str] | None = None
     order_by: str | list[str] | None = None
     sample_size: int | None = None
@@ -171,17 +174,17 @@ class AnalysisTask(BaseModel):
     @model_validator(mode="after")
     def normalize_shorthands(self) -> "AnalysisTask":
         if self.group_by is not None:
-            if "group_by" not in self.strategy_options:
-                self.strategy_options["group_by"] = self.group_by
+            if "group_by" not in self.scope_options:
+                self.scope_options["group_by"] = self.group_by
         if self.order_by is not None:
-            if "order_by" not in self.strategy_options:
-                self.strategy_options["order_by"] = self.order_by
+            if "order_by" not in self.scope_options:
+                self.scope_options["order_by"] = self.order_by
         if self.sample_size is not None:
-            if "n" not in self.strategy_options:
-                self.strategy_options["n"] = self.sample_size
+            if "n" not in self.scope_options:
+                self.scope_options["n"] = self.sample_size
         if self.sample_seed is not None:
-            if "seed" not in self.strategy_options:
-                self.strategy_options["seed"] = self.sample_seed
+            if "seed" not in self.scope_options:
+                self.scope_options["seed"] = self.sample_seed
 
         if self.expr:
             # Convert shorthand 'expr' to a parameterized metric

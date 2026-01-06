@@ -17,7 +17,7 @@ def test_metrics_for_col_parses_default_metrics():
     task = AnalysisTask(
         name="t",
         data_source_name="ds",
-        data_view_strategy="column_global",
+        scope="column_global",
         default_metrics=[
             "simple_metric",
             {"name": "param_metric", "parameters": {"x": 7}},
@@ -38,7 +38,7 @@ def test_evaluate_iterative_column_metrics_passes_parameters():
     task = AnalysisTask(
         name="t",
         data_source_name="ds",
-        data_view_strategy="column_global",
+        scope="column_global",
         default_metrics=[{"name": "echo_param", "parameters": {"x": 42}}],
     )
 
@@ -59,7 +59,7 @@ def test_parameter_fallback_when_metric_rejects_kwargs():
     task = AnalysisTask(
         name="t",
         data_source_name="ds",
-        data_view_strategy="column_global",
+        scope="column_global",
         default_metrics=[{"name": "no_kwargs_metric", "parameters": {"unused": True}}],
     )
 
@@ -92,7 +92,7 @@ def test_mixed_metrics_simple_and_parameterized():
     task = AnalysisTask(
         name="t",
         data_source_name="ds",
-        data_view_strategy="column_global",
+        scope="column_global",
         default_metrics=[
             "count_rows",
             {"name": "multiply_count", "parameters": {"multiplier": 10}},

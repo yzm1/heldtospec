@@ -578,12 +578,12 @@ def _prompt_estimator(config: RootConfig) -> AnalysisTask | None:
     select_prompt = questionary.select(
         "Select view type:",
         choices=[
-            "columns (Global Column View)",
-            "grouped (Grouped Iterative View)",
-            "aggregate (Slice Aggregate View)",
-            "predictor_target_correlation (Impact View)",
+            "columns (Global Column Scope)",
+            "grouped (Grouped Iterative Scope)",
+            "aggregate (Slice Aggregate Scope)",
+            "predictor_target_correlation (Impact Scope)",
         ],
-        default="columns (Global Column View)",
+        default="columns (Global Column Scope)",
     )
     view_choice = select_prompt.ask()
     if view_choice is None:
@@ -884,7 +884,7 @@ def run_interactive_builder(output_config_path: Path | None = None):
                 if config.analysis_tasks:
                     for i, est in enumerate(config.analysis_tasks):
                         print_result = questionary.print(
-                            f" {i + 1}. {est.name} (dataset: {est.data_source_name}, view: {est.data_view_strategy})",
+                            f" {i + 1}. {est.name} (dataset: {est.data_source_name}, scope: {est.scope})",
                             style="fg:cyan",
                         )
                         if print_result is not None:

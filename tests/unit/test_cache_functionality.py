@@ -145,7 +145,7 @@ data_sources:
 analysis_tasks:
   - name: basic_test
     dataset: test_ds
-    data_view_strategy: column_global
+    scope: column_global
     default_metrics:
       - row_count
 """)
@@ -176,7 +176,7 @@ analysis_tasks:
             [sys.executable, "-m", "quivra.cli", "--list-metrics", "--no-cache"],
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=30,
         )
 
         # Should succeed

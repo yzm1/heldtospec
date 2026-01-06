@@ -3,13 +3,13 @@ from pydantic import ValidationError
 
 from quivra.config import AnalysisTask
 from quivra.errors import ConfigError
-from quivra.views.strategies import (
-    ColumnGlobalStrategy,
-    GroupedColumnIterativeStrategy,
-    PredictorTargetCorrelationStrategy,
-    SliceAggregateStrategy,
-    SliceColumnIterativeStrategy,
-    get_view_strategy_instance,
+from quivra.scopes.strategies import (
+    ColumnGlobalScope,
+    GroupedColumnIterativeScope,
+    PredictorTargetCorrelationScope,
+    SliceAggregateScope,
+    SliceColumnIterativeScope,
+    get_scope,
 )
 
 
@@ -18,51 +18,51 @@ def test_scope_alias_each_column():
     task = AnalysisTask.model_validate(
         {"name": "test_task", "dataset": "ds1", "scope": "each_column"}
     )
-    assert task.data_view_strategy == "each_column"
+    assert task.scope == "each_column"
 
     # Verify strategy resolution
-    strategy = get_view_strategy_instance(task.data_view_strategy)
-    assert isinstance(strategy, ColumnGlobalStrategy)
+    strategy = get_scope(task.scope)
+    assert isinstance(strategy, ColumnGlobalScope)
 
 
 def test_scope_alias_table():
     task = AnalysisTask.model_validate(
         {"name": "test_task", "dataset": "ds1", "scope": "table"}
     )
-    assert task.data_view_strategy == "table"
+    assert task.scope == "table"
 
-    strategy = get_view_strategy_instance(task.data_view_strategy)
-    assert isinstance(strategy, SliceAggregateStrategy)
+    strategy = get_scope(task.scope)
+    assert isinstance(strategy, SliceAggregateScope)
 
 
 def test_scope_alias_per_group():
     task = AnalysisTask.model_validate(
         {"name": "test_task", "dataset": "ds1", "scope": "per_group"}
     )
-    assert task.data_view_strategy == "per_group"
+    assert task.scope == "per_group"
 
-    strategy = get_view_strategy_instance(task.data_view_strategy)
-    assert isinstance(strategy, GroupedColumnIterativeStrategy)
+    strategy = get_scope(task.scope)
+    assert isinstance(strategy, GroupedColumnIterativeScope)
 
 
 def test_scope_alias_column_range():
     task = AnalysisTask.model_validate(
         {"name": "test_task", "dataset": "ds1", "scope": "column_range"}
     )
-    assert task.data_view_strategy == "column_range"
+    assert task.scope == "column_range"
 
-    strategy = get_view_strategy_instance(task.data_view_strategy)
-    assert isinstance(strategy, SliceColumnIterativeStrategy)
+    strategy = get_scope(task.scope)
+    assert isinstance(strategy, SliceColumnIterativeScope)
 
 
 def test_scope_alias_correlation():
     task = AnalysisTask.model_validate(
         {"name": "test_task", "dataset": "ds1", "scope": "correlation"}
     )
-    assert task.data_view_strategy == "correlation"
+    assert task.scope == "correlation"
 
-    strategy = get_view_strategy_instance(task.data_view_strategy)
-    assert isinstance(strategy, PredictorTargetCorrelationStrategy)
+    strategy = get_scope(task.scope)
+    assert isinstance(strategy, PredictorTargetCorrelationScope)
 
 
 def test_view_alias_still_works():
@@ -70,13 +70,11 @@ def test_view_alias_still_works():
     task = AnalysisTask.model_validate(
         {"name": "test_task", "dataset": "ds1", "view": "columns"}
     )
-    assert task.data_view_strategy == "columns"
+    assert task.scope == "columns"
 
     # Verify strategy resolution (should succeed as alias is restored)
-    from quivra.views.strategies import get_view_strategy_instance
-
-    strategy = get_view_strategy_instance(task.data_view_strategy)
-    assert strategy.strategy_name == "each_column"
+    strategy = get_scope(task.scope)
+    assert strategy.scope_name == "each_column"
 
 
 def test_mixed_scope_and_view():
@@ -89,4 +87,4 @@ def test_mixed_scope_and_view():
             "view": "columns",
         }
     )
-    assert task.data_view_strategy == "each_column"
+    assert task.scope == "each_column"

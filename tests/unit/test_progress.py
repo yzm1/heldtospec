@@ -46,7 +46,7 @@ def test_evaluator_progress_callback():
     task = AnalysisTask(
         name="test_task",
         dataset="test_ds",
-        data_view_strategy="each_column",
+        scope="each_column",
         metrics=["row_count"],
     )
 
@@ -54,7 +54,7 @@ def test_evaluator_progress_callback():
     slices = [(df, {"column": "a"}), (df, {"column": "b"})]
 
     # Run analysis task
-    results, exit_code = run_analysis_task(
+    results, exit_code, _ = run_analysis_task(
         task, df, iter(slices), {"test_ds": df}, on_progress=progress_cb
     )
 

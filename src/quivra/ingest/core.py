@@ -12,6 +12,7 @@ from ..progress import ProgressCallback
 from ..timeout import NullTimeoutContext, TimeoutContext
 
 # Import loaders to trigger registration
+# Import plugins to ensure they are registered
 from . import (
     arrow,
     avro,
@@ -21,15 +22,14 @@ from . import (
     iceberg,
     jsonl,
     parquet,
+    plugins,
     sqlite,
     toml,
     tsv,
     xml,
 )
 from .cache import SCHEMA_CACHE
-from .db import _read_database
-from .json import _read_json_base, _read_json_remote
-from .loaders import get_loader
+from .registry import registry
 from .utils import (
     _apply_data_path,
     _get_extension,
@@ -68,11 +68,8 @@ def load_source(
 
     lf: pl.LazyFrame | None = None
 
-    if isinstance(source, DatabaseSource):
-        logger.info(f"Loading database source (alias: '{source.alias}')")
-        lf = _read_database(source.connection_uri, source.query)
-
-    elif isinstance(source, FileSource):
+    # Common validation for FileSource
+    if isinstance(source, FileSource):
         fs = source
         logger.info(f"Loading file (alias: '{fs.alias}') from path: '{fs.path}'")
 
@@ -93,114 +90,41 @@ def load_source(
                     f"Path is not a file: {file_path} (alias: '{fs.alias}')"
                 )
 
-        file_suffix = _get_extension(fs.path)
+    # Find a plugin to handle the source
+    plugin = registry.get_plugin(source)
+    if not plugin:
+        if isinstance(source, FileSource):
+            file_suffix = _get_extension(source.path)
+            raise ConfigError(
+                f"Unsupported file type '{file_suffix}' for: {source.path} (alias: '{source.alias}')"
+            )
+        else:
+            raise ConfigError(f"Unknown source type: {type(source)}")
 
-        try:
-            # --- Initial Load ---
-            if file_suffix == ".json":
-                # JSON loading requires eager read for both local and remote
-                if is_remote:
-                    df_eager = _read_json_remote(fs.path)
-                else:
-                    df_eager = _read_json_base(str(file_path))
-                lf = df_eager.lazy()
+    try:
+        # --- Initial Load via Plugin ---
+        lf = plugin.load(source)
 
-            elif file_suffix in [".yaml", ".yml"]:
-                from .yaml import read_yaml
+        # --- Apply Data Path (if applicable) ---
+        if isinstance(source, FileSource) and source.data_path:
+            lf = _apply_data_path(lf, source.data_path)
 
-                df_eager = read_yaml(fs.path)
-                lf = df_eager.lazy()
-
-            elif file_suffix == ".xml":
-                from .xml import read_xml
-
-                xpath = getattr(fs, "xpath", None)
-                lf = read_xml(fs.path, xpath=xpath)
-
-            elif file_suffix in [".db", ".sqlite", ".sqlite3"]:
-                from .sqlite import read_sqlite
-
-                table = getattr(fs, "table", None)
-                query = getattr(fs, "query", None)
-                lf = read_sqlite(fs.path, table=table, query=query)
-
-            elif file_suffix == ".toml":
-                from .toml import read_toml
-
-                lf = read_toml(fs.path)
-
-            else:
-                loader = get_loader(file_suffix)
-                if loader:
-                    # Polars handles remote URLs for CSV and Parquet automatically
-                    try:
-                        lf = loader(fs.path)
-                    except Exception as remote_err:
-                        # Handle network/remote access errors specifically
-                        if is_remote:
-                            error_msg = f"Failed to load remote file: {fs.path} (alias: '{fs.alias}')"
-                            error_msg += f"\nError: {remote_err}"
-
-                            # Add helpful retry guidance based on error type
-                            error_str = str(remote_err).lower()
-                            if "timeout" in error_str or "timed out" in error_str:
-                                error_msg += "\n\nRetry suggestions:"
-                                error_msg += "\n  - Check your network connection"
-                                error_msg += (
-                                    "\n  - The remote server may be slow or overloaded"
-                                )
-                                error_msg += "\n  - Consider increasing timeout settings if available"
-                            elif "403" in error_str or "forbidden" in error_str:
-                                error_msg += "\n\nAuthentication issue detected:"
-                                error_msg += "\n  - Verify you have permission to access this resource"
-                                error_msg += "\n  - Check if authentication credentials are properly configured"
-                                error_msg += "\n  - For S3: verify AWS credentials and bucket permissions"
-                            elif "404" in error_str or "not found" in error_str:
-                                error_msg += "\n\nResource not found:"
-                                error_msg += "\n  - Verify the URL is correct"
-                                error_msg += "\n  - Check if the file still exists at the remote location"
-                                error_msg += "\n  - Ensure the path doesn't require authentication"
-                            elif "connection" in error_str or "network" in error_str:
-                                error_msg += "\n\nNetwork connectivity issue:"
-                                error_msg += "\n  - Check your internet connection"
-                                error_msg += "\n  - Verify firewall settings aren't blocking the request"
-                                error_msg += "\n  - Try accessing the URL in a browser to test connectivity"
-                            else:
-                                error_msg += "\n\nTroubleshooting tips:"
-                                error_msg += "\n  - Verify the URL is accessible"
-                                error_msg += "\n  - Check if authentication/credentials are needed"
-                                error_msg += "\n  - Try downloading the file manually to test access"
-
-                            raise RemoteSourceError(error_msg) from remote_err
-                        else:
-                            # Re-raise for local files
-                            raise
-                else:
-                    raise ConfigError(
-                        f"Unsupported file type '{file_suffix}' for: {fs.path} (alias: '{fs.alias}')"
-                    )
-
-            # --- Apply Data Path (if applicable) ---
-            if lf is not None and fs.data_path:
-                lf = _apply_data_path(lf, fs.data_path)
-
-        except FileNotFoundError:
-            raise
-        except ConfigError:
-            raise
-        except DataIngestError:
-            raise
-        except PolarsError as e:
-            raise DataIngestError(
-                f"Polars error processing {fs.path} ('{fs.alias}'): {e}"
-            ) from e
-        except Exception as e:
-            raise DataIngestError(
-                f"Unexpected error loading {fs.path} ('{fs.alias}'): {e}"
-            ) from e
-
-    else:
-        raise ConfigError(f"Unknown source type: {type(source)}")
+    except FileNotFoundError:
+        raise
+    except ConfigError:
+        raise
+    except DataIngestError:
+        raise
+    except PolarsError as e:
+        alias = source.alias if hasattr(source, "alias") else "unknown"
+        path = source.path if hasattr(source, "path") else "unknown"
+        raise DataIngestError(f"Polars error processing {path} ('{alias}'): {e}") from e
+    except Exception as e:
+        alias = source.alias if hasattr(source, "alias") else "unknown"
+        path = source.path if hasattr(source, "path") else "unknown"
+        raise DataIngestError(
+            f"Unexpected error loading {path} ('{alias}'): {e}"
+        ) from e
 
     if lf is None:
         raise DataIngestError(

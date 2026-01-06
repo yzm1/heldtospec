@@ -1,10 +1,10 @@
 import polars as pl
 import pytest
 
-from quivra.capabilities import ViewCapability
+from quivra.capabilities import ScopeCapability
 from quivra.config import AnalysisTask
 from quivra.errors import ConfigError
-from quivra.views.strategies import PartitionedOptions, PartitionedStrategy
+from quivra.scopes.strategies import PartitionedScopeOptions, PartitionedScope
 
 
 # --- Test Data ---
@@ -30,13 +30,13 @@ def available_cols_for_strategies(
 
 # --- Helper ---
 def create_task_for_strategy(
-    strategy_name_arg: str, options: dict, data_source_arg: str = "ds_strat_test"
+    scope_name_arg: str, options: dict, data_source_arg: str = "ds_strat_test"
 ) -> AnalysisTask:
     return AnalysisTask(
-        name=f"task_strat_{strategy_name_arg}",
+        name=f"task_strat_{scope_name_arg}",
         data_source_name=data_source_arg,
-        data_view_strategy=strategy_name_arg,
-        strategy_options=options,
+        scope=scope_name_arg,
+        scope_options=options,
         default_metrics=[],
         column_metrics=[],
     )
@@ -46,14 +46,14 @@ def test_partitioned_strategy(
     sample_lazyframe_for_strategies: pl.LazyFrame,
     available_cols_for_strategies: list[str],
 ):
-    strategy = PartitionedStrategy()
-    assert strategy.strategy_name == "partitioned"
-    assert ViewCapability.PROVIDES_AGGREGATE_SLICE in strategy.provides_capabilities
+    strategy = PartitionedScope()
+    assert strategy.scope_name == "partitioned"
+    assert ScopeCapability.PROVIDES_AGGREGATE_SLICE in strategy.provides_capabilities
 
     # Test valid options
     task = create_task_for_strategy("partitioned", {"partition_by": "col_b"})
     opts = strategy.get_validated_options(task, available_cols_for_strategies)
-    assert isinstance(opts, PartitionedOptions)
+    assert isinstance(opts, PartitionedScopeOptions)
     assert opts.partition_by == "col_b"
 
     # Test slice generation

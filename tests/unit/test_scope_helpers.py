@@ -1,10 +1,10 @@
-# tests/unit/test_views_helpers.py
+# tests/unit/test_scope_helpers.py
 import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from quivra.errors import ConfigError, ViewError
-from quivra.views import (
+from quivra.errors import ConfigError, ScopeError
+from quivra.scopes.helpers import (
     _range,
     horizontal,
     horizontal_slice_aggregate,
@@ -125,7 +125,7 @@ def test_vertical_iter_error_propagation(sample_df_vertical):
         def select(self, *args):
             raise ValueError("Boom")
 
-    with pytest.raises(ViewError, match="Error in 'vertical-iter': Boom"):
+    with pytest.raises(ScopeError, match="Error in 'vertical-iter': Boom"):
         list(vertical_iter(BrokenLF(), "id", "order"))
 
 
@@ -159,7 +159,7 @@ def test_horizontal_config_error(sample_df_for_range):
 
 def test_horizontal_generic_error():
     # Mock _range to raise generic exception
-    with pytest.raises(ViewError, match="Error in 'horizontal' view: Boom"):
+    with pytest.raises(ScopeError, match="Error in 'horizontal' scope: Boom"):
         # We can't easily mock _range since it's imported in the module under test.
         # But we can pass an invalid dataframe that causes _range to fail with something other than ConfigError
         # _range calls df.collect_schema().names(). If we pass something that fails there...
@@ -192,7 +192,7 @@ def test_horizontal_slice_aggregate_generic_error():
             raise ValueError("Boom")
 
     with pytest.raises(
-        ViewError, match="Error in 'horizontal_slice_aggregate' view: Boom"
+        ScopeError, match="Error in 'horizontal_slice_aggregate' scope: Boom"
     ):
         list(horizontal_slice_aggregate(BrokenLF(), "A,B"))
 
@@ -288,6 +288,7 @@ def test_impact_generic_error():
             raise ValueError("Boom")
 
     with pytest.raises(
-        ViewError, match="Error in impact view group 'all_data', target 'unknown': Boom"
+        ScopeError,
+        match="Error in impact view group 'all_data', target 'unknown': Boom",
     ):
         list(impact(BrokenLF(), ["p"], ["t"], []))

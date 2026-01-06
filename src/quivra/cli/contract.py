@@ -59,7 +59,7 @@ def verify_contract(contract_path: Path, data_path: Path) -> int:
     Verify a dataset against a contract.
     """
     logger.info(f"Verifying contract {contract_path} against data {data_path}")
-    
+
     try:
         contract_file = load_contract(contract_path)
     except ConfigError as e:
@@ -70,36 +70,43 @@ def verify_contract(contract_path: Path, data_path: Path) -> int:
     # Use a generic dataset name since we are verifying a single file
     dataset_name = "verified_dataset"
     checks = contract_to_checks(contract_file.contract, dataset_name=dataset_name)
-    
+
     if not checks:
         console.print("[yellow]No checks generated from contract.[/yellow]")
         return ExitCode.SUCCESS
-        
+
     # Convert to v1 config
     config = checks_to_v1_config(checks, data_path)
-    
+
     # Run pipeline
     try:
         from quivra.cli.main import run_pipeline
-        results, exit_code = run_pipeline(config)
-        
+
+        results, exit_code, _ = run_pipeline(config)
+
         if exit_code == ExitCode.SUCCESS:
-            console.print(Panel(
-                f"[green]✓ Data matches contract '{contract_file.contract.name}'[/green]",
-                title="Contract Verification Success",
-                border_style="green"
-            ))
+            console.print(
+                Panel(
+                    f"[green]✓ Data matches contract '{contract_file.contract.name}'[/green]",
+                    title="Contract Verification Success",
+                    border_style="green",
+                )
+            )
         else:
-            console.print(Panel(
-                f"[red]✗ Data failed contract verification[/red]",
-                title="Contract Verification Failed",
-                border_style="red"
-            ))
-            
+            console.print(
+                Panel(
+                    "[red]✗ Data failed contract verification[/red]",
+                    title="Contract Verification Failed",
+                    border_style="red",
+                )
+            )
+
         return exit_code
-        
+
     except Exception as e:
-        console.print(Panel(f"[red]Verification execution failed:[/red] {e}", style="red"))
+        console.print(
+            Panel(f"[red]Verification execution failed:[/red] {e}", style="red")
+        )
         return ExitCode.UNEXPECTED_ERROR
 
 
@@ -119,6 +126,12 @@ def register_contract_commands(subparsers):
     lint_parser.add_argument("path", type=Path, help="Path to the contract YAML file")
 
     # verify command
-    verify_parser = contract_subparsers.add_parser("verify", help="Verify data against a contract")
-    verify_parser.add_argument("contract_path", type=Path, help="Path to the contract YAML file")
-    verify_parser.add_argument("data_path", type=Path, help="Path to the data file (CSV, Parquet, JSON)")
+    verify_parser = contract_subparsers.add_parser(
+        "verify", help="Verify data against a contract"
+    )
+    verify_parser.add_argument(
+        "contract_path", type=Path, help="Path to the contract YAML file"
+    )
+    verify_parser.add_argument(
+        "data_path", type=Path, help="Path to the data file (CSV, Parquet, JSON)"
+    )

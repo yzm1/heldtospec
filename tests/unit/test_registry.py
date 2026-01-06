@@ -598,12 +598,12 @@ def test_get_metric_metadata_not_found():
 
 def test_register_with_category_and_capabilities():
     """Test registering metric with category and capabilities fields."""
-    from quivra.capabilities import ViewCapability
+    from quivra.capabilities import ScopeCapability
 
     @registry.register(
         description="Test metric with metadata",
         category="completeness",
-        capabilities={ViewCapability.ITERATES_OVER_COLUMNS},
+        capabilities={ScopeCapability.ITERATES_OVER_COLUMNS},
         returns="MetricResult",
     )
     def test_metric_with_metadata(_df):
@@ -611,7 +611,7 @@ def test_register_with_category_and_capabilities():
 
     metadata = registry.get_metric_metadata("test_metric_with_metadata")
     assert metadata.category == "completeness"
-    assert metadata.capabilities == {ViewCapability.ITERATES_OVER_COLUMNS}
+    assert metadata.capabilities == {ScopeCapability.ITERATES_OVER_COLUMNS}
     assert metadata.returns == "MetricResult"
 
 
@@ -628,16 +628,16 @@ def test_register_default_category():
 
 def test_register_capabilities_from_class_attribute():
     """Test that capabilities can be inferred from class attribute."""
-    from quivra.capabilities import ViewCapability
+    from quivra.capabilities import ScopeCapability
 
     @registry.register(category="validity")
     class MetricWithCapabilities:
         name = "metric_with_caps"
-        requires_capabilities = {ViewCapability.PROVIDES_AGGREGATE_SLICE}
+        requires_capabilities = {ScopeCapability.PROVIDES_AGGREGATE_SLICE}
 
         def __call__(self, _df):
             return True
 
     metadata = registry.get_metric_metadata("metric_with_caps")
-    assert metadata.capabilities == {ViewCapability.PROVIDES_AGGREGATE_SLICE}
+    assert metadata.capabilities == {ScopeCapability.PROVIDES_AGGREGATE_SLICE}
     assert metadata.category == "validity"

@@ -1,0 +1,13 @@
+version: 1
+data_sources:
+  - name: api_data
+    files:
+      - alias: users
+        path: "https://jsonplaceholder.typicode.com/users.json-api"
+
+analysis_tasks:
+  - name: count_users
+    dataset: api_data
+    scope: table
+    table:
+      - row_count

@@ -1,10 +1,10 @@
 from enum import Enum, auto
 
 
-class ViewCapability(Enum):
+class ScopeCapability(Enum):
     """
     Defines the features or characteristics of the data slice that a
-    ViewStrategy provides and that a Metric might require.
+    ScopeStrategy provides and that a Metric might require.
     """
 
     # --- Data Structure & Granularity ---

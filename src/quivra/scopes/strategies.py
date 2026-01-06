@@ -1,4 +1,4 @@
-# src/quivra/views/strategies.py
+# src/quivra/scopes/strategies.py
 
 import inspect
 import re
@@ -11,28 +11,28 @@ import polars as pl
 from pydantic import AliasChoices, Field, model_validator
 from pydantic import ValidationError as PydanticValidationError
 
-from ..capabilities import ViewCapability
-from ..config import AnalysisTask, BaseStrategyOptions
-from ..errors import ConfigError, ViewError
+from ..capabilities import ScopeCapability
+from ..config import AnalysisTask, BaseScopeOptions
+from ..errors import ConfigError, ScopeError
 from ..log import logger
 
 
 # --- Strategy-Specific Option Models ---
-class ColumnGlobalOptions(BaseStrategyOptions):
+class ColumnGlobalScopeOptions(BaseScopeOptions):
     pass
 
 
-class EachRowOptions(BaseStrategyOptions):
+class EachRowScopeOptions(BaseScopeOptions):
     pass
 
 
-class PartitionedOptions(BaseStrategyOptions):
+class PartitionedScopeOptions(BaseScopeOptions):
     partition_by: str = Field(
         description="Column name to partition by.",
     )
 
 
-class SampledOptions(BaseStrategyOptions):
+class SampledScopeOptions(BaseScopeOptions):
     n: int | None = Field(default=None, description="Number of rows to sample.")
     fraction: float | None = Field(
         default=None, description="Fraction of rows to sample (0.0 to 1.0)."
@@ -45,7 +45,7 @@ class SampledOptions(BaseStrategyOptions):
     )
 
     @model_validator(mode="after")
-    def validate_sample_params(self) -> "SampledOptions":
+    def validate_sample_params(self) -> "SampledScopeOptions":
         if self.n is None and self.fraction is None:
             raise ValueError("Must specify either 'n' or 'fraction'.")
         if self.n is not None and self.fraction is not None:
@@ -53,7 +53,7 @@ class SampledOptions(BaseStrategyOptions):
         return self
 
 
-class WindowedOptions(BaseStrategyOptions):
+class WindowedScopeOptions(BaseScopeOptions):
     timestamp_col: str = Field(
         description="Column containing timestamps for windowing.",
     )
@@ -66,7 +66,7 @@ class WindowedOptions(BaseStrategyOptions):
     )
 
 
-class GroupedColumnIterativeOptions(BaseStrategyOptions):
+class GroupedColumnIterativeScopeOptions(BaseScopeOptions):
     group_by: str = Field(
         description="Column name to group by.",
         validation_alias=AliasChoices("group_by", "id_col"),
@@ -77,20 +77,20 @@ class GroupedColumnIterativeOptions(BaseStrategyOptions):
     )
 
 
-class SliceColumnIterativeOptions(BaseStrategyOptions):
+class SliceColumnIterativeScopeOptions(BaseScopeOptions):
     column_range: str = Field(
         description="Column range (e.g., 'start_col,end_col') for the slice."
     )
 
 
-class SliceAggregateOptions(BaseStrategyOptions):
+class SliceAggregateScopeOptions(BaseScopeOptions):
     column_range: str | None = Field(
         default=None,
         description="Column range (e.g., 'start_col,end_col') for the aggregate slice. If None, uses all columns.",
     )
 
 
-class PredictorTargetCorrelationOptions(BaseStrategyOptions):
+class PredictorTargetCorrelationScopeOptions(BaseScopeOptions):
     predictor_cols: list[str] = Field(min_length=1)
     target_cols: list[str] = Field(min_length=1)
     group_by: list[str] = Field(
@@ -98,28 +98,28 @@ class PredictorTargetCorrelationOptions(BaseStrategyOptions):
     )
 
 
-# --- Base ViewStrategy Class ---
-class ViewStrategy(ABC):
-    strategy_name: str
-    options_model: type[BaseStrategyOptions]
+# --- Base Scope Class ---
+class Scope(ABC):
+    scope_name: str
+    options_model: type[BaseScopeOptions]
     provides_capabilities: set[
-        ViewCapability
+        ScopeCapability
     ]  # Use set for Python 3.9+ hints, or typing.Set
 
     def _parse_and_validate_options_structure(
         self, strategy_options_dict: dict[str, Any], task_name_for_error: str
-    ) -> BaseStrategyOptions:
+    ) -> BaseScopeOptions:
         try:
             return self.options_model(**strategy_options_dict)
         except PydanticValidationError as e:
             raise ConfigError(
-                f"Invalid 'strategy_options' for '{self.strategy_name}' strategy in task '{task_name_for_error}'. Details: {e}"
+                f"Invalid 'scope_options' for '{self.scope_name}' scope in task '{task_name_for_error}'. Details: {e}"
             ) from e
 
     @abstractmethod
     def validate_options_against_schema(
         self,
-        parsed_options: BaseStrategyOptions,
+        parsed_options: BaseScopeOptions,
         available_columns: list[str],
         task_name: str,
     ) -> None:
@@ -127,9 +127,9 @@ class ViewStrategy(ABC):
 
     def get_validated_options(
         self, task_config: AnalysisTask, available_columns: list[str]
-    ) -> BaseStrategyOptions:
+    ) -> BaseScopeOptions:
         parsed_opts = self._parse_and_validate_options_structure(
-            task_config.strategy_options, task_config.name
+            task_config.scope_options, task_config.name
         )
         self.validate_options_against_schema(
             parsed_opts, available_columns, task_config.name
@@ -141,7 +141,7 @@ class ViewStrategy(ABC):
         self,
         dataframe: pl.LazyFrame,
         task_config: AnalysisTask,
-        validated_options: BaseStrategyOptions,
+        validated_options: BaseScopeOptions,
     ) -> Iterator[tuple[Any, dict[str, Any]]]:
         pass
 
@@ -295,7 +295,7 @@ class ViewStrategy(ABC):
         self, df: pl.LazyFrame, column_range_str: str, task_name: str
     ) -> pl.LazyFrame:
         logger.debug(
-            f"Task '{task_name}', Strategy '{self.strategy_name}': Slicing by range '{column_range_str}'"
+            f"Task '{task_name}', Scope '{self.scope_name}': Slicing by range '{column_range_str}'"
         )
         try:
             start_col, end_col = (s.strip() for s in column_range_str.split(",", 1))
@@ -309,57 +309,57 @@ class ViewStrategy(ABC):
         all_cols = df.collect_schema().names()
         if not all_cols:
             logger.warning(
-                f"Task '{task_name}', Strategy '{self.strategy_name}': DataFrame has no columns."
+                f"Task '{task_name}', Scope '{self.scope_name}': DataFrame has no columns."
             )
             return df.select([])
 
         missing = [c for c in (start_col, end_col) if c not in all_cols]
         if missing:
             raise ConfigError(
-                f"Task '{task_name}', Strategy '{self.strategy_name}': Columns not found: {missing}"
+                f"Task '{task_name}', Scope '{self.scope_name}': Columns not found: {missing}"
             )
 
         s_idx, e_idx = all_cols.index(start_col), all_cols.index(end_col)
         if s_idx > e_idx:
             logger.warning(
-                f"Task '{task_name}', Strategy '{self.strategy_name}': Start '{start_col}' after end '{end_col}'. Slice empty."
+                f"Task '{task_name}', Scope '{self.scope_name}': Start '{start_col}' after end '{end_col}'. Slice empty."
             )
             return df.select([])
         return df.select(all_cols[s_idx : e_idx + 1])
 
 
 # --- Concrete Strategy Implementations ---
-class ColumnGlobalStrategy(ViewStrategy):
-    strategy_name = "each_column"
-    options_model = ColumnGlobalOptions
-    provides_capabilities: set[ViewCapability] = {
-        ViewCapability.PROVIDES_FULL_DATASOURCE,
-        ViewCapability.ITERATES_OVER_COLUMNS,
+class ColumnGlobalScope(Scope):
+    scope_name = "each_column"
+    options_model = ColumnGlobalScopeOptions
+    provides_capabilities: set[ScopeCapability] = {
+        ScopeCapability.PROVIDES_FULL_DATASOURCE,
+        ScopeCapability.ITERATES_OVER_COLUMNS,
     }
 
     def validate_options_against_schema(
         self,
-        _parsed_options: BaseStrategyOptions,
+        _parsed_options: BaseScopeOptions,
         _available_columns: list[str],
         _task_name: str,
     ) -> None:
         pass
 
     def generate_slices(
-        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseStrategyOptions
+        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseScopeOptions
     ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
         # Apply column filters using helper
         filtered_columns = self.resolve_columns(df, opts.columns, opts.exclude_columns)
 
         if not filtered_columns:
             logger.warning(
-                f"Task '{task.name}', Strategy '{self.strategy_name}': "
+                f"Task '{task.name}', Scope '{self.scope_name}': "
                 f"Column filters resulted in no columns. No metrics will be computed."
             )
             # Yield empty dataframe to maintain consistent behavior
             yield (
                 df.select([]),
-                {"view_strategy": self.strategy_name, "task_name": task.name},
+                {"scope": self.scope_name, "task_name": task.name},
             )
             return
 
@@ -367,42 +367,42 @@ class ColumnGlobalStrategy(ViewStrategy):
         df_filtered = df.select(filtered_columns)
 
         logger.info(
-            f"Task '{task.name}', Strategy '{self.strategy_name}': "
+            f"Task '{task.name}', Scope '{self.scope_name}': "
             f"Yielding full DataFrame with {len(filtered_columns)} columns."
         )
-        yield df_filtered, {"view_strategy": self.strategy_name, "task_name": task.name}
+        yield df_filtered, {"scope": self.scope_name, "task_name": task.name}
 
 
-class EachRowStrategy(ViewStrategy):
-    strategy_name = "each_row"
-    options_model = EachRowOptions
-    provides_capabilities: set[ViewCapability] = {
-        ViewCapability.PROVIDES_FULL_DATASOURCE,
+class EachRowScope(Scope):
+    scope_name = "each_row"
+    options_model = EachRowScopeOptions
+    provides_capabilities: set[ScopeCapability] = {
+        ScopeCapability.PROVIDES_FULL_DATASOURCE,
     }
 
     def validate_options_against_schema(
         self,
-        _parsed_options: BaseStrategyOptions,
+        _parsed_options: BaseScopeOptions,
         _available_columns: list[str],
         _task_name: str,
     ) -> None:
         pass
 
     def generate_slices(
-        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseStrategyOptions
+        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseScopeOptions
     ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
         # Apply column filters using helper
         filtered_columns = self.resolve_columns(df, opts.columns, opts.exclude_columns)
 
         if not filtered_columns:
             logger.warning(
-                f"Task '{task.name}', Strategy '{self.strategy_name}': "
+                f"Task '{task.name}', Scope '{self.scope_name}': "
                 f"Column filters resulted in no columns. No metrics will be computed."
             )
             # Yield empty dataframe to maintain consistent behavior
             yield (
                 df.select([]),
-                {"view_strategy": self.strategy_name, "task_name": task.name},
+                {"scope": self.scope_name, "task_name": task.name},
             )
             return
 
@@ -410,46 +410,46 @@ class EachRowStrategy(ViewStrategy):
         df_filtered = df.select(filtered_columns)
 
         logger.info(
-            f"Task '{task.name}', Strategy '{self.strategy_name}': "
+            f"Task '{task.name}', Scope '{self.scope_name}': "
             f"Yielding full DataFrame with {len(filtered_columns)} columns."
         )
-        yield df_filtered, {"view_strategy": self.strategy_name, "task_name": task.name}
+        yield df_filtered, {"scope": self.scope_name, "task_name": task.name}
 
 
-class GroupedColumnIterativeStrategy(ViewStrategy):
-    strategy_name = "per_group"
-    options_model = GroupedColumnIterativeOptions
-    provides_capabilities: set[ViewCapability] = {
-        ViewCapability.ACCEPTS_DATASOURCE_GROUPING,
-        ViewCapability.ACCEPTS_DATASOURCE_ORDERING,
-        ViewCapability.ITERATES_OVER_COLUMNS,
+class GroupedColumnIterativeScope(Scope):
+    scope_name = "per_group"
+    options_model = GroupedColumnIterativeScopeOptions
+    provides_capabilities: set[ScopeCapability] = {
+        ScopeCapability.ACCEPTS_DATASOURCE_GROUPING,
+        ScopeCapability.ACCEPTS_DATASOURCE_ORDERING,
+        ScopeCapability.ITERATES_OVER_COLUMNS,
     }
 
     def validate_options_against_schema(
-        self, opts: BaseStrategyOptions, avail_cols: list[str], task_name: str
+        self, opts: BaseScopeOptions, avail_cols: list[str], task_name: str
     ) -> None:
-        if not isinstance(opts, GroupedColumnIterativeOptions):
+        if not isinstance(opts, GroupedColumnIterativeScopeOptions):
             raise TypeError(
                 "Internal error: incorrect options type for GroupedColumnIterative."
             )
         if opts.group_by not in avail_cols:
             raise ConfigError(
-                f"Task '{task_name}', {self.strategy_name}: group_by '{opts.group_by}' not in {avail_cols}"
+                f"Task '{task_name}', {self.scope_name}: group_by '{opts.group_by}' not in {avail_cols}"
             )
         if opts.order_by not in avail_cols:
             raise ConfigError(
-                f"Task '{task_name}', {self.strategy_name}: order_by '{opts.order_by}' not in {avail_cols}"
+                f"Task '{task_name}', {self.scope_name}: order_by '{opts.order_by}' not in {avail_cols}"
             )
 
     def generate_slices(
-        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseStrategyOptions
+        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseScopeOptions
     ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
-        if not isinstance(opts, GroupedColumnIterativeOptions):
-            raise ViewError(
+        if not isinstance(opts, GroupedColumnIterativeScopeOptions):
+            raise ScopeError(
                 "Internal: options type mismatch for GroupedColumnIterative."
             )
         logger.info(
-            f"Task '{task.name}', {self.strategy_name}: Group by '{opts.group_by}', order by '{opts.order_by}'."
+            f"Task '{task.name}', {self.scope_name}: Group by '{opts.group_by}', order by '{opts.order_by}'."
         )
 
         # Apply column filters using helper, protecting structural columns
@@ -460,7 +460,7 @@ class GroupedColumnIterativeStrategy(ViewStrategy):
 
         if len(final_columns) == len(structural_cols):
             logger.warning(
-                f"Task '{task.name}', Strategy '{self.strategy_name}': "
+                f"Task '{task.name}', Scope '{self.scope_name}': "
                 f"Column filters excluded all non-structural columns. "
                 f"Only structural columns ({structural_cols}) will be present."
             )
@@ -475,7 +475,7 @@ class GroupedColumnIterativeStrategy(ViewStrategy):
             )
             if group_keys_df.is_empty():
                 logger.warning(
-                    f"Task '{task.name}', {self.strategy_name}: No unique group keys found for '{opts.group_by}'. No slices generated."
+                    f"Task '{task.name}', {self.scope_name}: No unique group keys found for '{opts.group_by}'. No slices generated."
                 )
                 return
 
@@ -485,7 +485,7 @@ class GroupedColumnIterativeStrategy(ViewStrategy):
                 logger.debug(f"Processing group key: {grp_id_val}")
                 grp_df = df_filtered.filter(pl.col(opts.group_by) == grp_id_val)
                 meta = {
-                    "view_strategy": self.strategy_name,
+                    "scope": self.scope_name,
                     "task_name": task.name,
                     opts.group_by: grp_id_val,
                     "columns_after_filter": len(final_columns),
@@ -493,36 +493,36 @@ class GroupedColumnIterativeStrategy(ViewStrategy):
                 yield grp_df.sort(opts.order_by), meta
         except Exception as e:
             logger.error(f"Error during grouped iteration: {e}", exc_info=True)
-            raise ViewError(
-                f"Task '{task.name}', {self.strategy_name}: Error processing groups: {e}"
+            raise ScopeError(
+                f"Task '{task.name}', {self.scope_name}: Error processing groups: {e}"
             ) from e
 
 
-class BaseRangeSliceStrategy(ViewStrategy):
+class BaseRangeSliceScope(Scope):
     """Base class for strategies that slice by column range."""
 
     def generate_slices(
-        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseStrategyOptions
+        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseScopeOptions
     ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
         # Ensure opts has the required attribute (duck typing or explicit check)
         if not hasattr(opts, "column_range"):
-            raise ViewError(
-                f"Internal: Strategy '{self.strategy_name}' options missing 'column_range'."
+            raise ScopeError(
+                f"Internal: Scope '{self.scope_name}' options missing 'column_range'."
             )
 
         # Type narrowing: we know opts must be one of the range-based option types
-        range_opts = opts  # Keep as BaseStrategyOptions for type checker
+        range_opts = opts  # Keep as BaseScopeOptions for type checker
         column_range_str = getattr(opts, "column_range", None)
 
         if column_range_str:
             logger.info(
-                f"Task '{task.name}', {self.strategy_name}: Using range '{column_range_str}'."
+                f"Task '{task.name}', {self.scope_name}: Using range '{column_range_str}'."
             )
             # First, get the column range slice
             slice_df = self._get_column_range_slice(df, column_range_str, task.name)
         else:
             logger.debug(
-                f"Task '{task.name}', {self.strategy_name}: No range specified, using all columns."
+                f"Task '{task.name}', {self.scope_name}: No range specified, using all columns."
             )
             slice_df = df
 
@@ -537,7 +537,7 @@ class BaseRangeSliceStrategy(ViewStrategy):
 
         if not filtered_columns:
             logger.warning(
-                f"Task '{task.name}', Strategy '{self.strategy_name}': "
+                f"Task '{task.name}', Scope '{self.scope_name}': "
                 f"Column filters resulted in no columns from range '{column_range_str}'. "
                 f"No metrics will be computed."
             )
@@ -551,7 +551,7 @@ class BaseRangeSliceStrategy(ViewStrategy):
             )
 
         meta = {
-            "view_strategy": self.strategy_name,
+            "scope": self.scope_name,
             "task_name": task.name,
             "column_range_applied": column_range_str,
             "columns_after_filter": len(filtered_columns),
@@ -559,52 +559,52 @@ class BaseRangeSliceStrategy(ViewStrategy):
         yield slice_df, meta
 
 
-class SliceColumnIterativeStrategy(BaseRangeSliceStrategy):
-    strategy_name = "column_range"
-    options_model = SliceColumnIterativeOptions
-    provides_capabilities: set[ViewCapability] = {
-        ViewCapability.ACCEPTS_COLUMN_RANGE_SLICING,
-        ViewCapability.ITERATES_OVER_COLUMNS,
+class SliceColumnIterativeScope(BaseRangeSliceScope):
+    scope_name = "column_range"
+    options_model = SliceColumnIterativeScopeOptions
+    provides_capabilities: set[ScopeCapability] = {
+        ScopeCapability.ACCEPTS_COLUMN_RANGE_SLICING,
+        ScopeCapability.ITERATES_OVER_COLUMNS,
     }
 
     def validate_options_against_schema(
-        self, opts: BaseStrategyOptions, _available_columns: list[str], _task_name: str
+        self, opts: BaseScopeOptions, _available_columns: list[str], _task_name: str
     ) -> None:
-        if not isinstance(opts, SliceColumnIterativeOptions):
+        if not isinstance(opts, SliceColumnIterativeScopeOptions):
             raise TypeError(
                 "Internal error: incorrect options type for SliceColumnIterative."
             )
 
 
-class SliceAggregateStrategy(BaseRangeSliceStrategy):
-    strategy_name = "table"
-    options_model = SliceAggregateOptions
-    provides_capabilities: set[ViewCapability] = {
-        ViewCapability.ACCEPTS_COLUMN_RANGE_SLICING,
-        ViewCapability.PROVIDES_AGGREGATE_SLICE,
+class SliceAggregateScope(BaseRangeSliceScope):
+    scope_name = "table"
+    options_model = SliceAggregateScopeOptions
+    provides_capabilities: set[ScopeCapability] = {
+        ScopeCapability.ACCEPTS_COLUMN_RANGE_SLICING,
+        ScopeCapability.PROVIDES_AGGREGATE_SLICE,
     }
 
     def validate_options_against_schema(
-        self, opts: BaseStrategyOptions, _available_columns: list[str], _task_name: str
+        self, opts: BaseScopeOptions, _available_columns: list[str], _task_name: str
     ) -> None:
-        if not isinstance(opts, SliceAggregateOptions):
+        if not isinstance(opts, SliceAggregateScopeOptions):
             raise TypeError(
                 "Internal error: incorrect options type for SliceAggregate."
             )
 
 
-class PredictorTargetCorrelationStrategy(ViewStrategy):
-    strategy_name = "correlation"
-    options_model = PredictorTargetCorrelationOptions
-    provides_capabilities: set[ViewCapability] = {
-        ViewCapability.PROVIDES_PREDICTOR_TARGET_PAIR,
-        ViewCapability.ACCEPTS_DATASOURCE_GROUPING,
+class PredictorTargetCorrelationScope(Scope):
+    scope_name = "correlation"
+    options_model = PredictorTargetCorrelationScopeOptions
+    provides_capabilities: set[ScopeCapability] = {
+        ScopeCapability.PROVIDES_PREDICTOR_TARGET_PAIR,
+        ScopeCapability.ACCEPTS_DATASOURCE_GROUPING,
     }
 
     def validate_options_against_schema(
-        self, opts: BaseStrategyOptions, avail_cols: list[str], task_name: str
+        self, opts: BaseScopeOptions, avail_cols: list[str], task_name: str
     ) -> None:
-        if not isinstance(opts, PredictorTargetCorrelationOptions):
+        if not isinstance(opts, PredictorTargetCorrelationScopeOptions):
             raise TypeError(
                 "Internal error: incorrect options type for PredictorTargetCorrelation."
             )
@@ -615,18 +615,18 @@ class PredictorTargetCorrelationStrategy(ViewStrategy):
         ]
         if missing:
             raise ConfigError(
-                f"Task '{task_name}', {self.strategy_name}: Missing columns specified in strategy_options: {missing} (available: {avail_cols})"
+                f"Task '{task_name}', {self.scope_name}: Missing columns specified in scope_options: {missing} (available: {avail_cols})"
             )
 
     def generate_slices(
-        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseStrategyOptions
+        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseScopeOptions
     ) -> Iterator[tuple[tuple[pl.LazyFrame, pl.Series], dict[str, Any]]]:
-        if not isinstance(opts, PredictorTargetCorrelationOptions):
-            raise ViewError(
+        if not isinstance(opts, PredictorTargetCorrelationScopeOptions):
+            raise ScopeError(
                 "Internal: options type mismatch for PredictorTargetCorrelation."
             )
         logger.info(
-            f"Task '{task.name}', {self.strategy_name}: Preds={opts.predictor_cols}, Targets={opts.target_cols}, Groups={opts.group_by}"
+            f"Task '{task.name}', {self.scope_name}: Preds={opts.predictor_cols}, Targets={opts.target_cols}, Groups={opts.group_by}"
         )
 
         group_keys_list: list[Any] = [None]
@@ -637,7 +637,7 @@ class PredictorTargetCorrelationStrategy(ViewStrategy):
             )
             if group_keys_df.is_empty():
                 logger.warning(
-                    f"Task '{task.name}', {self.strategy_name}: No unique group keys found for {opts.group_by}. No slices generated."
+                    f"Task '{task.name}', {self.scope_name}: No unique group keys found for {opts.group_by}. No slices generated."
                 )
                 return
             if len(opts.group_by) == 1:
@@ -646,7 +646,7 @@ class PredictorTargetCorrelationStrategy(ViewStrategy):
                 group_keys_list = [tuple(row) for row in group_keys_df.iter_rows()]
 
         for grp_key_val in group_keys_list:
-            meta = {"view_strategy": self.strategy_name, "task_name": task.name}
+            meta = {"scope": self.scope_name, "task_name": task.name}
             grp_df = df
 
             if opts.group_by:
@@ -675,41 +675,41 @@ class PredictorTargetCorrelationStrategy(ViewStrategy):
                     f"Error processing target '{t_col}' for group {grp_key_val}: {e}",
                     exc_info=True,
                 )
-                raise ViewError(
-                    f"Task '{task.name}', {self.strategy_name}: Error for target '{t_col}' in group {grp_key_val}: {e}"
+                raise ScopeError(
+                    f"Task '{task.name}', {self.scope_name}: Error for target '{t_col}' in group {grp_key_val}: {e}"
                 ) from e
 
 
-class PartitionedStrategy(ViewStrategy):
-    strategy_name = "partitioned"
-    options_model = PartitionedOptions
-    provides_capabilities: set[ViewCapability] = {
-        ViewCapability.PROVIDES_AGGREGATE_SLICE,
+class PartitionedScope(Scope):
+    scope_name = "partitioned"
+    options_model = PartitionedScopeOptions
+    provides_capabilities: set[ScopeCapability] = {
+        ScopeCapability.PROVIDES_AGGREGATE_SLICE,
     }
 
     def validate_options_against_schema(
         self,
-        parsed_options: BaseStrategyOptions,
+        parsed_options: BaseScopeOptions,
         available_columns: list[str],
         task_name: str,
     ) -> None:
         opts = parsed_options
-        if not isinstance(opts, PartitionedOptions):
-            raise ViewError("Internal: options type mismatch for PartitionedStrategy.")
+        if not isinstance(opts, PartitionedScopeOptions):
+            raise ScopeError("Internal: options type mismatch for PartitionedScope.")
 
         if opts.partition_by not in available_columns:
             raise ConfigError(
-                f"Task '{task_name}', {self.strategy_name}: partition_by column '{opts.partition_by}' not found in dataset."
+                f"Task '{task_name}', {self.scope_name}: partition_by column '{opts.partition_by}' not found in dataset."
             )
 
     def generate_slices(
-        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseStrategyOptions
+        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseScopeOptions
     ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
-        if not isinstance(opts, PartitionedOptions):
-            raise ViewError("Internal: options type mismatch for PartitionedStrategy.")
+        if not isinstance(opts, PartitionedScopeOptions):
+            raise ScopeError("Internal: options type mismatch for PartitionedScope.")
 
         logger.info(
-            f"Task '{task.name}', {self.strategy_name}: Partitioning by '{opts.partition_by}'."
+            f"Task '{task.name}', {self.scope_name}: Partitioning by '{opts.partition_by}'."
         )
 
         # Apply column filters if any
@@ -732,7 +732,7 @@ class PartitionedStrategy(ViewStrategy):
 
             if partition_keys_df.is_empty():
                 logger.warning(
-                    f"Task '{task.name}', {self.strategy_name}: No unique keys found for '{opts.partition_by}'. No slices generated."
+                    f"Task '{task.name}', {self.scope_name}: No unique keys found for '{opts.partition_by}'. No slices generated."
                 )
                 return
 
@@ -742,7 +742,7 @@ class PartitionedStrategy(ViewStrategy):
                 logger.debug(f"Processing partition: {p_val}")
                 p_df = df_filtered.filter(pl.col(opts.partition_by) == p_val)
                 meta = {
-                    "view_strategy": self.strategy_name,
+                    "scope": self.scope_name,
                     "task_name": task.name,
                     opts.partition_by: p_val,
                     "partition_value": p_val,
@@ -751,21 +751,21 @@ class PartitionedStrategy(ViewStrategy):
 
         except Exception as e:
             logger.error(f"Error during partitioned iteration: {e}", exc_info=True)
-            raise ViewError(
-                f"Task '{task.name}', {self.strategy_name}: Error processing partitions: {e}"
+            raise ScopeError(
+                f"Task '{task.name}', {self.scope_name}: Error processing partitions: {e}"
             ) from e
 
 
-class SampledStrategy(ViewStrategy):
-    strategy_name = "sampled"
-    options_model = SampledOptions
-    provides_capabilities: set[ViewCapability] = {
-        ViewCapability.PROVIDES_FULL_DATASOURCE,
+class SampledScope(Scope):
+    scope_name = "sampled"
+    options_model = SampledScopeOptions
+    provides_capabilities: set[ScopeCapability] = {
+        ScopeCapability.PROVIDES_FULL_DATASOURCE,
     }
 
     def validate_options_against_schema(
         self,
-        parsed_options: BaseStrategyOptions,
+        parsed_options: BaseScopeOptions,
         available_columns: list[str],
         task_name: str,
     ) -> None:
@@ -773,13 +773,13 @@ class SampledStrategy(ViewStrategy):
         pass
 
     def generate_slices(
-        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseStrategyOptions
+        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseScopeOptions
     ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
-        if not isinstance(opts, SampledOptions):
-            raise ViewError("Internal: options type mismatch for SampledStrategy.")
+        if not isinstance(opts, SampledScopeOptions):
+            raise ScopeError("Internal: options type mismatch for SampledScope.")
 
         logger.info(
-            f"Task '{task.name}', {self.strategy_name}: Sampling (n={opts.n}, fraction={opts.fraction}, seed={opts.seed})."
+            f"Task '{task.name}', {self.scope_name}: Sampling (n={opts.n}, fraction={opts.fraction}, seed={opts.seed})."
         )
 
         # Apply column filters if any
@@ -802,7 +802,7 @@ class SampledStrategy(ViewStrategy):
             sampled_df = sampled_df_eager.lazy()
 
             meta = {
-                "view_strategy": self.strategy_name,
+                "scope": self.scope_name,
                 "task_name": task.name,
                 "sample_n": opts.n,
                 "sample_fraction": opts.fraction,
@@ -812,8 +812,8 @@ class SampledStrategy(ViewStrategy):
 
         except Exception as e:
             logger.error(f"Error during sampling: {e}", exc_info=True)
-            raise ViewError(
-                f"Task '{task.name}', {self.strategy_name}: Error during sampling: {e}"
+            raise ScopeError(
+                f"Task '{task.name}', {self.scope_name}: Error during sampling: {e}"
             ) from e
 
 
@@ -824,10 +824,10 @@ def _get_all_subclasses(cls: type) -> set[type]:
     )
 
 
-ALL_VIEW_STRATEGIES: dict[str, type[ViewStrategy]] = {
-    s_class.strategy_name: s_class  # type: ignore[attr-defined]
-    for s_class in _get_all_subclasses(ViewStrategy)
-    if not inspect.isabstract(s_class)
+ALL_SCOPES: dict[str, type[Scope]] = {
+    s_class.scope_name: s_class  # type: ignore[attr-defined]
+    for s_class in _get_all_subclasses(Scope)
+    if not inspect.isabstract(s_class) and getattr(s_class, "scope_name", None)
 }
 
 # Add aliases for backward compatibility
@@ -844,35 +844,35 @@ _ALIASES = {
 }
 
 for alias, target in _ALIASES.items():
-    if target in ALL_VIEW_STRATEGIES:
-        ALL_VIEW_STRATEGIES[alias] = ALL_VIEW_STRATEGIES[target]
+    if target in ALL_SCOPES:
+        ALL_SCOPES[alias] = ALL_SCOPES[target]
 
 
-def get_view_strategy_instance(strategy_name: str) -> ViewStrategy:
-    s_class = ALL_VIEW_STRATEGIES.get(strategy_name)
+def get_scope(scope_name: str) -> Scope:
+    s_class = ALL_SCOPES.get(scope_name)
     if not s_class:
-        available = list(ALL_VIEW_STRATEGIES.keys())
+        available = list(ALL_SCOPES.keys())
         raise ConfigError(
-            f"Unknown view strategy name: '{strategy_name}' (Available: {sorted(set(available))})"
+            f"Unknown scope name: '{scope_name}' (Available: {sorted(set(available))})"
         )
     return s_class()
 
 
-class WindowedStrategy(ViewStrategy):
-    strategy_name = "windowed"
-    options_model = WindowedOptions
-    provides_capabilities: set[ViewCapability] = {
-        ViewCapability.PROVIDES_FULL_DATASOURCE,
+class WindowedScope(Scope):
+    scope_name = "windowed"
+    options_model = WindowedScopeOptions
+    provides_capabilities: set[ScopeCapability] = {
+        ScopeCapability.PROVIDES_FULL_DATASOURCE,
     }
 
     def validate_options_against_schema(
         self,
-        parsed_options: BaseStrategyOptions,
+        parsed_options: BaseScopeOptions,
         available_columns: list[str],
         task_name: str,
     ) -> None:
-        if not isinstance(parsed_options, WindowedOptions):
-            raise ViewError("Internal: options type mismatch")
+        if not isinstance(parsed_options, WindowedScopeOptions):
+            raise ScopeError("Internal: options type mismatch")
 
         if parsed_options.timestamp_col not in available_columns:
             raise ConfigError(
@@ -880,10 +880,10 @@ class WindowedStrategy(ViewStrategy):
             )
 
     def generate_slices(
-        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseStrategyOptions
+        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseScopeOptions
     ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
-        if not isinstance(opts, WindowedOptions):
-            raise ViewError("Internal: options type mismatch")
+        if not isinstance(opts, WindowedScopeOptions):
+            raise ScopeError("Internal: options type mismatch")
 
         ts_col = opts.timestamp_col
 
@@ -905,7 +905,7 @@ class WindowedStrategy(ViewStrategy):
                 return
 
         except Exception as e:
-            raise ViewError(
+            raise ScopeError(
                 f"Error getting timestamp bounds for '{ts_col}': {e}"
             ) from e
 
@@ -955,7 +955,7 @@ class WindowedStrategy(ViewStrategy):
                 slice_df = slice_df.select(final_columns)
 
                 meta = {
-                    "view_strategy": self.strategy_name,
+                    "view_strategy": self.scope_name,
                     "task_name": task.name,
                     "window_start": start,
                     "window_end": end,
@@ -965,4 +965,4 @@ class WindowedStrategy(ViewStrategy):
 
         except Exception as e:
             logger.error(f"Error generating windows: {e}", exc_info=True)
-            raise ViewError(f"Error generating windows: {e}") from e
+            raise ScopeError(f"Error generating windows: {e}") from e

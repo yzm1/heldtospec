@@ -50,7 +50,7 @@ def test_yield_analysis_task_results_parallel(executor):
     task = AnalysisTask(
         name="test_task",
         dataset="test_ds",
-        view="per_group",
+        scope="per_group",
         columns={"val": ["basic_stats"]},
         group_by=["group"],
     )
@@ -86,7 +86,7 @@ def test_yield_analysis_task_results_parallel_exception(executor):
     task = AnalysisTask(
         name="test_task",
         dataset="test_ds",
-        view="per_group",
+        scope="per_group",
         columns={"val": ["basic_stats"]},
         group_by=["group"],
     )

@@ -6,7 +6,7 @@ from functools import wraps
 from typing import Any, Callable, Dict, Optional, cast
 from typing import List as TypingList
 
-from .capabilities import ViewCapability
+from .capabilities import ScopeCapability
 from .errors import ConfigError, MetricError
 
 # Import the configured logger instance directly
@@ -51,7 +51,7 @@ class MetricMetadata:
         name: The metric's registered name
         description: Optional human-readable description
         category: Metric category (use MetricCategory enum values or string)
-        capabilities: Set of ViewCapability requirements for this metric
+        capabilities: Set of ScopeCapability requirements for this metric
         returns: Type description of the metric's return value (for documentation)
         parameters: Optional parameter schema for parameterized metrics.
                    Schema format: {"param_name": {"type": <type>, "required": bool, ...}}
@@ -61,7 +61,7 @@ class MetricMetadata:
     name: str
     description: str | None = None
     category: str | MetricCategory = MetricCategory.OTHER
-    capabilities: set[ViewCapability] | None = None
+    capabilities: set[ScopeCapability] | None = None
     returns: str = "MetricResult"
     parameters: dict[str, dict[str, Any]] | None = None
 
@@ -167,7 +167,7 @@ def register(
     *,
     description: str | None = None,
     category: str | MetricCategory = MetricCategory.OTHER,
-    capabilities: set[ViewCapability] | None = None,
+    capabilities: set[ScopeCapability] | None = None,
     returns: str = "MetricResult",
     parameters: dict[str, dict[str, Any]] | None = None,
 ) -> Any:
@@ -189,7 +189,7 @@ def register(
         @register(
             category=MetricCategory.COMPLETENESS,
             description="Percentage of null values",
-            capabilities={ViewCapability.ITERATES_OVER_COLUMNS}
+            capabilities={ScopeCapability.ITERATES_OVER_COLUMNS}
         )
         class ColumnNullPercentage:
             ...
@@ -227,7 +227,7 @@ def register(
         cls_or_fn: The metric class or function to register (when used without parentheses)
         description: Optional explicit description for the metric
         category: Metric category (use MetricCategory enum or string, default: MetricCategory.OTHER)
-        capabilities: Set of ViewCapability requirements for the metric
+        capabilities: Set of ScopeCapability requirements for the metric
         returns: Type description of the metric's return value (default: "MetricResult")
         parameters: Optional parameter schema for parameterized metrics.
                    Format: {"param_name": {"type": <type>, "required": bool, ...}}

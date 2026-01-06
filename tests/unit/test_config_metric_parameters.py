@@ -85,7 +85,7 @@ def test_get_all_metrics_simple_strings():
     task = AnalysisTask(
         name="test_task",
         data_source_name="ds1",
-        data_view_strategy="column_global",
+        scope="column_global",
         default_metrics=["row_count", "column_mean"],
     )
     metrics = get_all_metrics_from_task(task)
@@ -97,7 +97,7 @@ def test_get_all_metrics_mixed_format():
     task = AnalysisTask(
         name="test_task",
         data_source_name="ds1",
-        data_view_strategy="column_global",
+        scope="column_global",
         default_metrics=[
             "row_count",
             {"name": "regex_match", "parameters": {"pattern": "^[A-Z]+$"}},
@@ -114,7 +114,7 @@ def test_get_all_metrics_from_column_metrics():
     task = AnalysisTask(
         name="test_task",
         data_source_name="ds1",
-        data_view_strategy="column_global",
+        scope="column_global",
         default_metrics=["row_count"],
         column_metrics=[
             {
@@ -136,7 +136,7 @@ def test_get_all_metrics_empty_task():
     task = AnalysisTask(
         name="test_task",
         data_source_name="ds1",
-        data_view_strategy="column_global",
+        scope="column_global",
     )
     metrics = get_all_metrics_from_task(task)
     assert metrics == []
@@ -296,7 +296,7 @@ def test_analysis_task_with_string_metrics():
     task = AnalysisTask(
         name="test",
         data_source_name="ds1",
-        data_view_strategy="column_global",
+        scope="column_global",
         default_metrics=["row_count", "column_mean"],
     )
     assert len(task.default_metrics) == 2
@@ -309,7 +309,7 @@ def test_analysis_task_with_parameterized_metrics():
     task = AnalysisTask(
         name="test",
         data_source_name="ds1",
-        data_view_strategy="column_global",
+        scope="column_global",
         default_metrics=[
             {"name": "regex_match", "parameters": {"pattern": "^[A-Z]+$"}},
         ],
@@ -327,7 +327,7 @@ def test_analysis_task_mixed_metrics():
     task = AnalysisTask(
         name="test",
         data_source_name="ds1",
-        data_view_strategy="column_global",
+        scope="column_global",
         default_metrics=[
             "row_count",
             {"name": "regex_match", "parameters": {"pattern": "test"}},

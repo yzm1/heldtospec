@@ -4,7 +4,7 @@
 import polars as pl
 import pytest
 
-from quivra.views.strategies import ColumnGlobalStrategy
+from quivra.scopes.strategies import ColumnGlobalScope
 
 
 @pytest.fixture
@@ -27,7 +27,7 @@ class TestResolveColumnsBasic:
 
     def test_no_filters_returns_all_columns(self, sample_df):
         """When no filters specified, all columns should be returned."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         result = strategy.resolve_columns(sample_df, columns=None, exclude_columns=None)
 
         expected = ["id", "timestamp", "metric_a", "metric_b", "metric_c", "other_col"]
@@ -35,7 +35,7 @@ class TestResolveColumnsBasic:
 
     def test_include_filter_single_column(self, sample_df):
         """Include filter with single column name."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         result = strategy.resolve_columns(
             sample_df, columns=["metric_a"], exclude_columns=None
         )
@@ -44,7 +44,7 @@ class TestResolveColumnsBasic:
 
     def test_include_filter_multiple_columns(self, sample_df):
         """Include filter with multiple column names."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         result = strategy.resolve_columns(
             sample_df, columns=["metric_a", "metric_b"], exclude_columns=None
         )
@@ -53,7 +53,7 @@ class TestResolveColumnsBasic:
 
     def test_exclude_filter_single_column(self, sample_df):
         """Exclude filter removes specified column."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         result = strategy.resolve_columns(
             sample_df, columns=None, exclude_columns=["other_col"]
         )
@@ -63,7 +63,7 @@ class TestResolveColumnsBasic:
 
     def test_exclude_filter_multiple_columns(self, sample_df):
         """Exclude filter removes multiple columns."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         result = strategy.resolve_columns(
             sample_df, columns=None, exclude_columns=["id", "timestamp"]
         )
@@ -73,7 +73,7 @@ class TestResolveColumnsBasic:
 
     def test_include_and_exclude_filters(self, sample_df):
         """Include filter applied first, then exclude filter."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         # Include metrics, then exclude metric_b
         result = strategy.resolve_columns(
             sample_df,
@@ -89,7 +89,7 @@ class TestResolveColumnsRegex:
 
     def test_include_regex_pattern(self, sample_df):
         """Regex pattern in include filter."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         result = strategy.resolve_columns(
             sample_df, columns=["^metric_.*"], exclude_columns=None
         )
@@ -98,7 +98,7 @@ class TestResolveColumnsRegex:
 
     def test_exclude_regex_pattern(self, sample_df):
         """Regex pattern in exclude filter."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         result = strategy.resolve_columns(
             sample_df, columns=None, exclude_columns=["^metric_.*"]
         )
@@ -107,7 +107,7 @@ class TestResolveColumnsRegex:
 
     def test_regex_pattern_with_alternation(self, sample_df):
         """Regex with alternation (|) operator."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         result = strategy.resolve_columns(
             sample_df, columns=["^(metric_a|metric_c)$"], exclude_columns=None
         )
@@ -116,7 +116,7 @@ class TestResolveColumnsRegex:
 
     def test_regex_pattern_case_sensitive(self, sample_df):
         """Regex patterns are case-sensitive."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         # Pattern for uppercase should not match lowercase columns
         result = strategy.resolve_columns(
             sample_df, columns=["^METRIC_.*"], exclude_columns=None
@@ -130,7 +130,7 @@ class TestResolveColumnsProtected:
 
     def test_protected_columns_always_included(self, sample_df):
         """Protected columns appear in result even with include filter."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         result = strategy.resolve_columns(
             sample_df,
             columns=["metric_a"],
@@ -145,7 +145,7 @@ class TestResolveColumnsProtected:
 
     def test_protected_columns_not_excluded(self, sample_df):
         """Protected columns remain even when excluded."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         result = strategy.resolve_columns(
             sample_df,
             columns=None,
@@ -161,7 +161,7 @@ class TestResolveColumnsProtected:
 
     def test_protected_columns_order(self, sample_df):
         """Protected columns appear first in the result."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         result = strategy.resolve_columns(
             sample_df,
             columns=["metric_a", "metric_b"],
@@ -181,7 +181,7 @@ class TestResolveColumnsSubset:
 
     def test_column_subset_limits_scope(self, sample_df):
         """column_subset parameter limits which columns are considered."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         # Only consider metric columns
         subset = ["metric_a", "metric_b", "metric_c"]
         result = strategy.resolve_columns(
@@ -192,7 +192,7 @@ class TestResolveColumnsSubset:
 
     def test_column_subset_with_include_filter(self, sample_df):
         """Include filter applies within the subset."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         subset = ["metric_a", "metric_b", "metric_c"]
         result = strategy.resolve_columns(
             sample_df,
@@ -205,7 +205,7 @@ class TestResolveColumnsSubset:
 
     def test_column_subset_with_exclude_filter(self, sample_df):
         """Exclude filter applies within the subset."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         subset = ["metric_a", "metric_b", "metric_c"]
         result = strategy.resolve_columns(
             sample_df,
@@ -218,7 +218,7 @@ class TestResolveColumnsSubset:
 
     def test_column_subset_ignores_other_columns(self, sample_df):
         """Columns outside subset are not considered even with broad filter."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         subset = ["metric_a", "metric_b"]
         # Try to include all columns - should only get subset
         result = strategy.resolve_columns(
@@ -236,7 +236,7 @@ class TestResolveColumnsEdgeCases:
 
     def test_empty_result_from_filters(self, sample_df):
         """Filters that result in no columns return empty list."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         result = strategy.resolve_columns(
             sample_df, columns=["nonexistent_col"], exclude_columns=None
         )
@@ -245,7 +245,7 @@ class TestResolveColumnsEdgeCases:
 
     def test_exclude_all_columns(self, sample_df):
         """Excluding all columns returns empty list."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         all_cols = sample_df.collect_schema().names()
         result = strategy.resolve_columns(
             sample_df, columns=None, exclude_columns=all_cols
@@ -254,8 +254,8 @@ class TestResolveColumnsEdgeCases:
         assert result == []
 
     def test_string_column_normalized_to_list(self, sample_df):
-        """Single string column pattern is accepted (matches BaseStrategyOptions)."""
-        strategy = ColumnGlobalStrategy()
+        """Single string column pattern is accepted (matches BaseScopeOptions)."""
+        strategy = ColumnGlobalScope()
         # resolve_columns accepts str | list[str] | None
         result = strategy.resolve_columns(
             sample_df, columns="metric_a", exclude_columns=None
@@ -265,7 +265,7 @@ class TestResolveColumnsEdgeCases:
 
     def test_string_exclude_normalized_to_list(self, sample_df):
         """Single string exclude pattern is accepted."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         result = strategy.resolve_columns(
             sample_df, columns=None, exclude_columns="other_col"
         )
@@ -275,7 +275,7 @@ class TestResolveColumnsEdgeCases:
 
     def test_empty_dataframe(self):
         """Empty dataframe with no columns."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         empty_df = pl.LazyFrame()
         result = strategy.resolve_columns(empty_df, columns=None, exclude_columns=None)
 
@@ -283,7 +283,7 @@ class TestResolveColumnsEdgeCases:
 
     def test_protected_with_empty_subset(self, sample_df):
         """Protected columns returned even when subset is empty."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         result = strategy.resolve_columns(
             sample_df,
             columns=None,
@@ -301,7 +301,7 @@ class TestResolveColumnsIntegration:
 
     def test_grouped_strategy_pattern(self, sample_df):
         """Simulate GroupedColumnIterativeStrategy usage."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         # Structural columns that must be preserved
         structural = {"id", "timestamp"}
 
@@ -319,7 +319,7 @@ class TestResolveColumnsIntegration:
 
     def test_range_slice_pattern(self, sample_df):
         """Simulate BaseRangeSliceStrategy usage."""
-        strategy = ColumnGlobalStrategy()
+        strategy = ColumnGlobalScope()
         # Simulate column_range slice: "metric_a,metric_c"
         range_cols = ["metric_a", "metric_b", "metric_c"]
 

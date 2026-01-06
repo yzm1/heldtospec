@@ -4,7 +4,7 @@ import polars as pl
 import pytest
 
 from quivra.config import AnalysisTask
-from quivra.views.strategies import WindowedOptions, WindowedStrategy
+from quivra.scopes.strategies import WindowedScopeOptions, WindowedScope
 
 
 def test_windowed_strategy_generation():
@@ -26,12 +26,12 @@ def test_windowed_strategy_generation():
     task = AnalysisTask(
         name="test_windowed",
         data_source_name="ds",
-        data_view_strategy="windowed",
-        strategy_options={"timestamp_col": "ts", "window_size": "1h", "step": "1h"},
+        scope="windowed",
+        scope_options={"timestamp_col": "ts", "window_size": "1h", "step": "1h"},
     )
 
-    opts = WindowedOptions(timestamp_col="ts", window_size="1h", step="1h")
-    strategy = WindowedStrategy()
+    opts = WindowedScopeOptions(timestamp_col="ts", window_size="1h", step="1h")
+    strategy = WindowedScope()
 
     slices = list(strategy.generate_slices(df, task, opts))
 
@@ -70,14 +70,14 @@ def test_windowed_strategy_tumbling():
     task = AnalysisTask(
         name="test_windowed",
         data_source_name="ds",
-        data_view_strategy="windowed",
-        strategy_options={"timestamp_col": "ts", "window_size": "2h"},
+        scope="windowed",
+        scope_options={"timestamp_col": "ts", "window_size": "2h"},
     )
 
-    opts = WindowedOptions(
+    opts = WindowedScopeOptions(
         timestamp_col="ts", window_size="2h"
     )  # step defaults to window_size
-    strategy = WindowedStrategy()
+    strategy = WindowedScope()
 
     slices = list(strategy.generate_slices(df, task, opts))
 
@@ -105,13 +105,13 @@ def test_windowed_strategy_sliding():
         }
     )
 
-    opts = WindowedOptions(timestamp_col="ts", window_size="2h", step="1h")
-    strategy = WindowedStrategy()
+    opts = WindowedScopeOptions(timestamp_col="ts", window_size="2h", step="1h")
+    strategy = WindowedScope()
     task = AnalysisTask(
         name="t",
         data_source_name="d",
-        data_view_strategy="windowed",
-        strategy_options={},
+        scope="windowed",
+        scope_options={},
     )
 
     slices = list(strategy.generate_slices(df, task, opts))

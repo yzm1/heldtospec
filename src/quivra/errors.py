@@ -51,8 +51,8 @@ class MetricError(QuivraError):
     pass
 
 
-class ViewError(QuivraError):
-    """Raised when generating a view fails or encounters an issue."""
+class ScopeError(QuivraError):
+    """Raised when generating a scope fails or encounters an issue."""
 
     pass
 

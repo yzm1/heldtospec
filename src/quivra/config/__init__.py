@@ -1,7 +1,7 @@
 from .loader import ConfigLoader
 from .models import (
     AnalysisTask,
-    BaseStrategyOptions,
+    BaseScopeOptions,
     ColumnMetricRule,
     DatabaseSource,
     DataSourceDefinition,
@@ -16,7 +16,7 @@ from .utils import substitute_env_vars
 
 __all__ = [
     "AnalysisTask",
-    "BaseStrategyOptions",
+    "BaseScopeOptions",
     "ColumnMetricRule",
     "DatabaseSource",
     "DataSourceDefinition",

@@ -3,13 +3,13 @@ from typing import Any, Dict, List
 
 import polars as pl
 
-from .capabilities import ViewCapability
+from .capabilities import ScopeCapability
 from .config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
 from .config.utils import get_all_metrics_from_task, parse_metric_spec
 from .dag import build_dataset
 from .errors import ConfigError, DataIngestError, DataJoinError
 from .registry import get_all_metrics, get_metric_metadata, metric
-from .views.strategies import get_view_strategy_instance
+from .scopes.strategies import get_scope
 
 logger = logging.getLogger(__name__)
 
@@ -116,7 +116,7 @@ def validate_analysis_task(
     # Check column existence (if dataset schema is available)
     if task.data_source_name in dataset_schemas:
         schema = dataset_schemas[task.data_source_name]
-        view_opts = task.strategy_options or {}
+        view_opts = task.scope_options or {}
 
         # Check 'columns' option if present (common in many strategies)
         if "columns" in view_opts:
@@ -256,10 +256,10 @@ def validate_metric_parameters(metric_name: str, parameters: dict[str, Any]) -> 
 
 
 def validate_metric_capabilities(
-    task: AnalysisTask, strategy_capabilities: set[ViewCapability] | None = None
+    task: AnalysisTask, strategy_capabilities: set[ScopeCapability] | None = None
 ) -> None:
     """
-    Validates that all metrics in the task are compatible with the view strategy's capabilities.
+    Validates that all metrics in the task are compatible with the scope strategy's capabilities.
 
     Args:
         task: The analysis task containing metrics to validate
@@ -268,11 +268,13 @@ def validate_metric_capabilities(
     """
     if strategy_capabilities is None:
         try:
-            strategy = get_view_strategy_instance(task.data_view_strategy)
-            strategy_capabilities = strategy.provides_capabilities
+            scope_impl = get_scope(task.scope)
+            provided_capabilities = scope_impl.provides_capabilities
         except ConfigError:
-            # Strategy validation is handled elsewhere
+            # Scope validation is handled elsewhere
             return
+    else:
+        provided_capabilities = strategy_capabilities
 
     all_metrics = get_all_metrics_from_task(task)
 
@@ -288,12 +290,12 @@ def validate_metric_capabilities(
         if not required_capabilities:
             continue
 
-        # Check if strategy provides ALL required capabilities
-        missing = required_capabilities - strategy_capabilities
+        # Check if scope provides ALL required capabilities
+        missing = required_capabilities - provided_capabilities
         if missing:
             missing_names = [c.name for c in missing]
-            provided_names = [c.name for c in strategy_capabilities]
+            provided_names = [c.name for c in provided_capabilities]
             raise ConfigError(
                 f"Metric '{metric_name}' needs capabilities {missing_names} (Missing: {missing_names}) which are not provided "
-                f"by strategy '{task.data_view_strategy}' (provides {provided_names})."
+                f"by scope '{task.scope}' (provides {provided_names})."
             )

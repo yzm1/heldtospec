@@ -18,7 +18,7 @@ def valid_config():
                 name="task1",
                 dataset="ds1",
                 default_metrics=["metric1"],
-                view="column_global",
+                scope="column_global",
             )
         ],
     )
@@ -85,7 +85,7 @@ def test_validate_config_unknown_dataset(
             name="task2",
             dataset="unknown_ds",
             default_metrics=["metric1"],
-            view="column_global",
+            scope="column_global",
         )
     )
 

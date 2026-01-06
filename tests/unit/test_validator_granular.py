@@ -53,7 +53,7 @@ def test_validate_analysis_task_success(
         name="task1",
         dataset="ds1",
         default_metrics=["metric1"],
-        view="column_global",
+        scope="column_global",
     )
     dataset_schemas = {"ds1": mock_schema}
     all_ds_names = ["ds1"]
@@ -77,7 +77,7 @@ def test_validate_analysis_task_unknown_dataset(mock_get_metrics):
         name="task1",
         dataset="unknown_ds",
         default_metrics=["metric1"],
-        view="column_global",
+        scope="column_global",
     )
     dataset_schemas = {}
     all_ds_names = [
@@ -101,7 +101,7 @@ def test_validate_analysis_task_unknown_metric(
         name="task1",
         dataset="ds1",
         default_metrics=["unknown_metric"],
-        view="column_global",
+        scope="column_global",
     )
     dataset_schemas = {"ds1": mock_schema}
     all_ds_names = ["ds1"]
@@ -125,8 +125,8 @@ def test_validate_analysis_task_missing_column(
         name="task1",
         dataset="ds1",
         default_metrics=["metric1"],
-        view="column_global",
-        strategy_options={"columns": "col1, missing_col"},
+        scope="column_global",
+        scope_options={"columns": "col1, missing_col"},
     )
     dataset_schemas = {"ds1": mock_schema}  # Has col1, col2
     all_ds_names = ["ds1"]

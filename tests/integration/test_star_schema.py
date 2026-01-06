@@ -480,7 +480,7 @@ analysis_tasks:
     # Load and run pipeline
     config = load_configs_from_paths([config_path])
     discover_and_load_all_metrics(current_config=config)
-    results_df, exit_code = run_pipeline(config)
+    results_df, exit_code, _ = run_pipeline(config)
 
     # Verify all checks ran
     assert len(results_df) == 5, "Should have 5 referential integrity checks"

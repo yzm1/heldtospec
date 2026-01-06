@@ -11,108 +11,12 @@ sys.path.append(
 )
 
 from metrics.validity_checks import (
-    AdoptionCategoryCheck,
-    TRLValueRangeCheck,
     enum_check,
     range_check,
     regex_match,
     type_mismatch_check,
     unique_key_check,
 )
-
-
-@pytest.fixture
-def trl_scores_lf():
-    return pl.LazyFrame(
-        {"trl": pl.Series([1, 5, 9, 0, 10, None, 7.5], dtype=pl.Float64)}
-    )
-
-
-def test_trl_range_check(trl_scores_lf):
-    metric = TRLValueRangeCheck()
-    # 6 non-null values: 1, 5, 9, 0, 10, 7.5
-    # 4 in range [1, 9]: 1, 5, 9, 7.5
-    res = metric(trl_scores_lf.select("trl"))
-    assert res.value == pytest.approx((4 / 6) * 100)
-
-
-def test_trl_range_check_all_valid():
-    metric = TRLValueRangeCheck()
-    df = pl.LazyFrame({"trl": pl.Series([1, 9, 5], dtype=pl.Float64)})
-    assert metric(df.select("trl")).value == pytest.approx(100.0)
-
-
-def test_trl_range_check_all_null():
-    metric = TRLValueRangeCheck()
-    df = pl.LazyFrame({"trl": pl.Series([None, None], dtype=pl.Float64)})
-    # Metric counts non-nulls (0), returns 100% if non_null_count is 0
-    assert metric(df.select("trl")).value == pytest.approx(100.0)
-
-
-def test_trl_range_check_empty():
-    metric = TRLValueRangeCheck()
-    df = pl.LazyFrame({"trl": pl.Series([], dtype=pl.Float64)})
-    # Metric counts non-nulls (0), returns 100% if non_null_count is 0
-    assert metric(df.select("trl")).value == pytest.approx(100.0)
-
-
-def test_trl_range_check_wrong_type():
-    metric = TRLValueRangeCheck()
-    df = pl.LazyFrame({"trl": ["a", "b"]})
-    # Metric should return None for non-numeric types
-    assert metric(df.select("trl")).value is None
-
-
-@pytest.fixture
-def adoption_cats_lf():
-    return pl.LazyFrame(
-        {
-            "cat": [
-                "Innovators",
-                "Early Adopters",
-                "Laggards",
-                "Unknown",  # Invalid
-                None,  # Null
-                "Early Majority",
-            ]
-        }
-    )
-
-
-def test_adoption_category_check(adoption_cats_lf):
-    metric = AdoptionCategoryCheck()
-    # 5 non-null values: Innovators, Early Adopters, Laggards, Unknown, Early Majority
-    # 4 valid values: Innovators, Early Adopters, Laggards, Early Majority
-    # Expected: (4 / 5) * 100 = 80.0
-    assert metric(adoption_cats_lf.select("cat")).value == pytest.approx(80.0)
-
-
-def test_adoption_category_all_valid():
-    metric = AdoptionCategoryCheck()
-    df = pl.LazyFrame({"cat": ["Innovators", "Laggards"]})
-    assert metric(df.select("cat")).value == pytest.approx(100.0)
-
-
-def test_adoption_category_all_null():
-    metric = AdoptionCategoryCheck()
-    df = pl.LazyFrame({"cat": [None, None]})
-    # FIXED: Metric now returns None for non-String types (including Null type)
-    result = metric(df.select("cat"))
-    assert result.value is None, f"Expected None but got {result}"
-
-
-def test_adoption_category_empty():
-    metric = AdoptionCategoryCheck()
-    df = pl.LazyFrame({"cat": pl.Series([], dtype=pl.String)})
-    # Metric counts non-nulls (0), returns 100% if non_null_count is 0
-    assert metric(df.select("cat")).value == pytest.approx(100.0)
-
-
-def test_adoption_category_wrong_type():
-    metric = AdoptionCategoryCheck()
-    df = pl.LazyFrame({"cat": [1, 2]})
-    # Metric should return None for non-String types
-    assert metric(df.select("cat")).value is None
 
 
 def test_regex_match_case_sensitive_and_insensitive():

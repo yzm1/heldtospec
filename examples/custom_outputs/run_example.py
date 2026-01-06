@@ -33,16 +33,16 @@ def main():
     # For now, let's simulate what the CLI does or just use the registry directly here.
 
     result = validate(config_path)
-    
+
     # Process configured outputs
     if result.config and result.config.outputs:
         from quivra.output.registry import output_registry
-        
+
         for out_cfg in result.config.outputs:
             out_type = out_cfg.get("type")
             if not out_type:
                 continue
-                
+
             logger.info(f"Executing output plugin: {out_type}")
             try:
                 plugin_cls = output_registry.get(out_type)

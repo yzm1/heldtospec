@@ -7,7 +7,7 @@ from typing import List as TypingList
 
 import polars as pl
 
-from ..errors import ConfigError, ViewError
+from ..errors import ConfigError, ScopeError
 from ..log import logger
 
 
@@ -58,7 +58,7 @@ def vertical_iter(
 ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
     """Yields sorted groups based on id_col and order_col."""
     logger.info(
-        f"Generating 'vertical-iter' view by id='{id_col}', order='{order_col}'"
+        f"Generating 'vertical-iter' scope by id='{id_col}', order='{order_col}'"
     )
     schema_cols = df.collect_schema().names()
     if id_col not in schema_cols:
@@ -86,12 +86,12 @@ def vertical_iter(
 
             yield group_df.sort(order_col), {"id": key, "column_list": schema_cols}
     except Exception as e:
-        raise ViewError(f"Error in 'vertical-iter': {e}") from e
+        raise ScopeError(f"Error in 'vertical-iter': {e}") from e
 
 
 def vertical_multi(df: pl.LazyFrame) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
     """Yields the entire DataFrame once."""
-    logger.info("Generating 'vertical-multi' view (full DataFrame)")
+    logger.info("Generating 'vertical-multi' scope (full DataFrame)")
     yield df, {}
 
 
@@ -99,13 +99,13 @@ def horizontal(
     df: pl.LazyFrame, column_range: str
 ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
     """Yields a DataFrame containing only the specified column range."""
-    logger.info(f"Generating 'horizontal' view with range='{column_range}'")
+    logger.info(f"Generating 'horizontal' scope with range='{column_range}'")
     try:
         yield _range(df, column_range), {}
     except ConfigError:
         raise
     except Exception as e:
-        raise ViewError(f"Error in 'horizontal' view: {e}") from e
+        raise ScopeError(f"Error in 'horizontal' scope: {e}") from e
 
 
 def horizontal_slice_aggregate(
@@ -113,7 +113,7 @@ def horizontal_slice_aggregate(
 ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
     """Yields a DataFrame containing only the specified column range, for aggregate metrics."""
     logger.info(
-        f"Generating 'horizontal_slice_aggregate' view with range='{column_range}'"
+        f"Generating 'horizontal_slice_aggregate' scope with range='{column_range}'"
     )
     try:
         # _range selects the columns for the horizontal slice
@@ -124,7 +124,7 @@ def horizontal_slice_aggregate(
     except ConfigError:  # Propagate ConfigError from _range
         raise
     except Exception as e:
-        raise ViewError(f"Error in 'horizontal_slice_aggregate' view: {e}") from e
+        raise ScopeError(f"Error in 'horizontal_slice_aggregate' scope: {e}") from e
 
 
 def impact(
@@ -135,7 +135,7 @@ def impact(
 ) -> Iterator[tuple[tuple[pl.LazyFrame, pl.Series], dict[str, Any]]]:
     """Yields (X_lazy, y_series) tuples for each target, potentially grouped."""
     logger.info(
-        f"Generating 'impact' view: preds={predictors}, targets={targets}, groups={group_by}"
+        f"Generating 'impact' scope: preds={predictors}, targets={targets}, groups={group_by}"
     )
     schema_cols = df.collect_schema().names()
     missing = [c for c in predictors + targets + group_by if c not in schema_cols]
@@ -186,6 +186,6 @@ def impact(
     except Exception as e:
         target_log = t_col if "t_col" in locals() else "unknown"
         group_log = group_log if "group_log" in locals() else "unknown"
-        raise ViewError(
+        raise ScopeError(
             f"Error in impact view group '{group_log}', target '{target_log}': {e}"
         ) from e

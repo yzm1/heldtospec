@@ -352,7 +352,7 @@
 | 8.1.1 | Finalize versioning strategy (SemVer 0.2 → 1.0) | 0.3.2 | ROADMAP Phase 8.1, pyproject.toml | Low | Must | completed | A1 |
 | 8.1.2 | Set current version to 0.2.0 in `pyproject.toml` | 8.1.1 | pyproject.toml | Low | Must | completed | A1 |
 | 8.1.3 | Verify version is 0.2.0 for testing release | 8.1.1 | pyproject.toml | Low | Must | completed | A1 |
-| 8.2.1 | Pre-release checklist: All tests pass on Python 3.10-3.13 | 0.4.1, 6.2.1 | ROADMAP Phase 8.2 | Low | Must | completed | A1 |
+| 8.2.1 | Pre-release checklist: All tests pass on Python 3.10-3.14 | 0.4.1, 6.2.1 | ROADMAP Phase 8.2 | Low | Must | not-started | A1 |
 | 8.2.2 | Pre-release checklist: Ruff lint passes with zero warnings | 0.4.3 | ROADMAP Phase 8.2 | Low | Must | completed | A1 |
 | 8.2.3 | Pre-release checklist: Mypy type check passes | 0.4.3 | ROADMAP Phase 8.2 | Low | Must | completed | A1 |
 | 8.2.4 | Pre-release checklist: Coverage ≥ 80% reported by codecov | 0.4.4, 6.2.1 | ROADMAP Phase 8.2 | Low | Must | completed | A1 |
@@ -367,6 +367,14 @@
 | 8.3.4 | TestPyPI Release: Create git tag v0.2.0 | 8.3.3 | ROADMAP Phase 8.3 | Low | Must | completed | A1 |
 | 8.3.5 | TestPyPI: Re-upload v0.2.0 after Should/Could tasks | 8.3.4, All Should/Could | ROADMAP Phase 8.3 | Low | Must | completed | A1 |
 | 8.3.6 | Verify: `pip install --index-url https://test.pypi.org/simple/ quivra` works | 8.3.5 | ROADMAP Phase 8.3 | Low | Must | completed | A1 |
+| 8.5.1 | Create `tox.ini` for multi-version testing (py310-py314) | 8.2.1 | tox.ini | Low | Should | not-started | |
+| 8.5.2 | Add `tox` to dev dependencies in pyproject.toml | 8.5.1 | pyproject.toml | Low | Should | not-started | |
+| 8.5.3 | Configure tox `extras = dev` to use existing pytest setup | 8.5.1 | tox.ini | Low | Should | not-started | |
+| 8.5.4 | Add tox `smoke-testpypi` environment for install verification | 8.5.1, 8.3.5 | tox.ini | Low | Should | not-started | |
+| 8.5.5 | Run tox locally to verify tests pass on py310-py314 | 8.5.3 | Local testing | Medium | Should | not-started | |
+| 8.5.6 | Document tox usage in CONTRIBUTING.md | 8.5.1 | CONTRIBUTING.md | Low | Should | not-started | |
+| 8.5.7 | Add Python 3.13, 3.14 classifiers to pyproject.toml | 8.2.1 | pyproject.toml | Low | Must | completed | |
+| 8.5.8 | Create TestPyPI smoke test script (per-version install check) | 8.3.5 | scripts/smoke_testpypi.sh | Low | Could | not-started | |
 | 8.4.1 | Create GitHub Release with detailed changelog | 8.3.5, 8.2.6 | GitHub Releases, ROADMAP Phase 8.4 | Low | Should | not-started | |
 | 8.4.2 | Announcement: Tweet/post on X with demo GIF | 8.4.1 | ROADMAP Phase 8.4 | Low | Should | not-started | |
 | 8.4.3 | Announcement: Post on r/Python and r/dataengineering | 8.4.1 | ROADMAP Phase 8.4 | Low | Should | not-started | |
@@ -729,6 +737,8 @@
 | 11.1.6 | Document how to create custom output plugins | 11.1.4 | docs/CUSTOM_OUTPUTS.md | Low | Should | completed | A1 |
 | 11.1.7 | **Example plugin:** Webhook output (POST results to URL) | 11.1.4 | examples/custom_outputs/ | Low | Could | completed | A1 |
 | 11.1.8 | **Example plugin:** Slack notification output | 11.1.7 | examples/custom_outputs/ | Low | Could | completed | A1 |
+| 11.1.9 | **Implement SQL output plugin:** Insert validation results into a database table | 11.1.4 | src/quivra/output/sql.py | High | Could | not-started | |
+| 11.1.10 | **Implement JUnit XML output plugin:** Export results for CI/CD integration | 11.1.4 | src/quivra/output/junit.py | Medium | Should | not-started | |
 
 ### 11.2 Workflow Orchestrator Packages
 
@@ -767,11 +777,12 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 11.5.1 | Define `DataSourcePlugin` protocol/base class | None | src/quivra/ingest/base.py | Medium | Should | not-started | |
-| 11.5.2 | Create `@register_source` decorator | 11.5.1 | src/quivra/ingest/registry.py | Low | Should | not-started | |
-| 11.5.3 | Refactor `FileSource` and `DatabaseSource` to use plugin system | 11.5.2 | src/quivra/ingest/ | Medium | Should | not-started | |
-| 11.5.4 | Update `load_source` to dispatch to registered plugins | 11.5.3 | src/quivra/ingest/core.py | Medium | Should | not-started | |
-| 11.5.5 | **Example:** REST API Source Plugin | 11.5.4 | examples/custom_sources/api.py | Medium | Could | not-started | |
+| 11.5.1 | Define `DataSourcePlugin` protocol/base class | None | src/quivra/ingest/base.py | Medium | Should | completed | A1 |
+| 11.5.2 | Create `@register_source` decorator | 11.5.1 | src/quivra/ingest/registry.py | Low | Should | completed | A1 |
+| 11.5.3 | Refactor `FileSource` and `DatabaseSource` to use plugin system | 11.5.2 | src/quivra/ingest/ | Medium | Should | completed | A1 |
+| 11.5.4 | Update `load_source` to dispatch to registered plugins | 11.5.3 | src/quivra/ingest/core.py | Medium | Should | completed | A1 |
+| 11.5.5 | **Example:** REST API Source Plugin | 11.5.4 | examples/custom_sources/api.py | Medium | Could | completed | A1 |
+| 11.5.6 | **Example:** S3/GCS Source Plugin (using fsspec) | 11.5.4 | examples/custom_sources/cloud.py | Medium | Could | not-started | |
 | 11.5.6 | **Example:** S3/GCS Source Plugin (using fsspec) | 11.5.4 | examples/custom_sources/cloud.py | Medium | Could | not-started | |
 
 ### 11.6 Extensible Scopes (View Strategies)

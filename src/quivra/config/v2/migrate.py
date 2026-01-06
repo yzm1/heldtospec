@@ -113,7 +113,7 @@ def migrate_check(task: AnalysisTask) -> CheckDefinition:
         "column_global": "each_column",  # approx
         "slice_aggregate": "table",  # approx
     }
-    scope = scope_map.get(task.data_view_strategy, task.data_view_strategy)
+    scope = scope_map.get(task.scope, task.scope)
 
     # Map metrics
     metrics = [migrate_metric(m) for m in task.default_metrics]
@@ -146,7 +146,7 @@ def migrate_check(task: AnalysisTask) -> CheckDefinition:
         scope=scope,
         metrics=metrics if metrics else None,
         expect=expect if expect else None,
-        options=task.strategy_options,
+        options=task.scope_options,
         by_column=by_column if by_column else None,
         expr=task.expr,
     )

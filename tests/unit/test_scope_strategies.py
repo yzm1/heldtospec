@@ -1,30 +1,30 @@
-# tests/unit/test_view_strategies.py
+# tests/unit/test_scope_strategies.py
 import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from quivra.capabilities import ViewCapability
+from quivra.capabilities import ScopeCapability
 from quivra.config import AnalysisTask
 from quivra.errors import ConfigError
-from quivra.views.strategies import (
-    ALL_VIEW_STRATEGIES,
-    ColumnGlobalOptions,
-    ColumnGlobalStrategy,
-    EachRowOptions,
-    EachRowStrategy,
-    GroupedColumnIterativeOptions,
-    GroupedColumnIterativeStrategy,
-    PartitionedOptions,
-    PartitionedStrategy,
-    PredictorTargetCorrelationOptions,
-    PredictorTargetCorrelationStrategy,
-    SampledOptions,
-    SampledStrategy,
-    SliceAggregateOptions,
-    SliceAggregateStrategy,
-    SliceColumnIterativeOptions,
-    SliceColumnIterativeStrategy,
-    get_view_strategy_instance,
+from quivra.scopes.strategies import (
+    ALL_SCOPES,
+    ColumnGlobalScope,
+    ColumnGlobalScopeOptions,
+    EachRowScope,
+    EachRowScopeOptions,
+    GroupedColumnIterativeScope,
+    GroupedColumnIterativeScopeOptions,
+    PartitionedScope,
+    PartitionedScopeOptions,
+    PredictorTargetCorrelationScope,
+    PredictorTargetCorrelationScopeOptions,
+    SampledScope,
+    SampledScopeOptions,
+    SliceAggregateScope,
+    SliceAggregateScopeOptions,
+    SliceColumnIterativeScope,
+    SliceColumnIterativeScopeOptions,
+    get_scope,
 )
 
 
@@ -56,27 +56,27 @@ def create_task_for_strategy(
     return AnalysisTask(
         name=f"task_strat_{strategy_name_arg}",
         data_source_name=data_source_arg,
-        data_view_strategy=strategy_name_arg,
-        strategy_options=options,
+        scope=strategy_name_arg,
+        scope_options=options,
         default_metrics=[],
         column_metrics=[],
     )
 
 
-# --- ColumnGlobalStrategy Tests ---
+# --- ColumnGlobalScope Tests ---
 def test_column_global_strategy(
     sample_lazyframe_for_strategies: pl.LazyFrame,
     available_cols_for_strategies: list[str],
 ):
-    strategy = ColumnGlobalStrategy()
-    task = create_task_for_strategy("column_global", {})
+    strategy = ColumnGlobalScope()
+    task = create_task_for_strategy("each_column", {})
     validated_options = strategy.get_validated_options(
         task, available_cols_for_strategies
     )
-    assert isinstance(validated_options, ColumnGlobalOptions)
+    assert isinstance(validated_options, ColumnGlobalScopeOptions)
     assert strategy.provides_capabilities == {
-        ViewCapability.PROVIDES_FULL_DATASOURCE,
-        ViewCapability.ITERATES_OVER_COLUMNS,
+        ScopeCapability.PROVIDES_FULL_DATASOURCE,
+        ScopeCapability.ITERATES_OVER_COLUMNS,
     }
     slices = list(
         strategy.generate_slices(
@@ -94,14 +94,14 @@ def test_each_row_strategy(
     sample_lazyframe_for_strategies: pl.LazyFrame,
     available_cols_for_strategies: list[str],
 ):
-    strategy = EachRowStrategy()
+    strategy = EachRowScope()
     task = create_task_for_strategy("each_row", {})
     validated_options = strategy.get_validated_options(
         task, available_cols_for_strategies
     )
-    assert isinstance(validated_options, EachRowOptions)
+    assert isinstance(validated_options, EachRowScopeOptions)
     assert strategy.provides_capabilities == {
-        ViewCapability.PROVIDES_FULL_DATASOURCE,
+        ScopeCapability.PROVIDES_FULL_DATASOURCE,
     }
     slices = list(
         strategy.generate_slices(
@@ -119,13 +119,13 @@ def test_grouped_column_iterative_strategy(
     sample_lazyframe_for_strategies: pl.LazyFrame,
     available_cols_for_strategies: list[str],
 ):
-    strategy = GroupedColumnIterativeStrategy()
-    options = {"id_col": "id", "order_col": "order_val"}
-    task = create_task_for_strategy("grouped_column_iterative", options)
+    strategy = GroupedColumnIterativeScope()
+    options = {"group_by": "id", "order_by": "order_val"}
+    task = create_task_for_strategy("per_group", options)
     validated_options = strategy.get_validated_options(
         task, available_cols_for_strategies
     )
-    assert isinstance(validated_options, GroupedColumnIterativeOptions)
+    assert isinstance(validated_options, GroupedColumnIterativeScopeOptions)
     slices = list(
         strategy.generate_slices(
             sample_lazyframe_for_strategies, task, validated_options
@@ -142,18 +142,18 @@ def test_grouped_column_iterative_strategy(
 def test_grouped_column_iterative_missing_cols(
     available_cols_for_strategies: list[str],
 ):
-    strategy = GroupedColumnIterativeStrategy()
+    strategy = GroupedColumnIterativeScope()
     task_bad_id = create_task_for_strategy(
-        "grouped_column_iterative", {"id_col": "bad_id", "order_col": "order_val"}
+        "per_group", {"group_by": "bad_id", "order_by": "order_val"}
     )
-    expected_error_pattern = r"Task 'task_strat_grouped_column_iterative', per_group: group_by 'bad_id' not in \['id', 'order_val', 'col_a', 'col_b', 'col_c'\]"
+    expected_error_pattern = r"Task 'task_strat_per_group', per_group: group_by 'bad_id' not in \['id', 'order_val', 'col_a', 'col_b', 'col_c'\]"
     with pytest.raises(ConfigError, match=expected_error_pattern):
         strategy.get_validated_options(task_bad_id, available_cols_for_strategies)
 
     task_bad_order = create_task_for_strategy(
-        "grouped_column_iterative", {"id_col": "id", "order_col": "bad_order"}
+        "per_group", {"group_by": "id", "order_by": "bad_order"}
     )
-    expected_error_pattern_order = r"Task 'task_strat_grouped_column_iterative', per_group: order_by 'bad_order' not in \['id', 'order_val', 'col_a', 'col_b', 'col_c'\]"
+    expected_error_pattern_order = r"Task 'task_strat_per_group', per_group: order_by 'bad_order' not in \['id', 'order_val', 'col_a', 'col_b', 'col_c'\]"
     with pytest.raises(ConfigError, match=expected_error_pattern_order):
         strategy.get_validated_options(task_bad_order, available_cols_for_strategies)
 
@@ -163,13 +163,13 @@ def test_slice_column_iterative_strategy(
     sample_lazyframe_for_strategies: pl.LazyFrame,
     available_cols_for_strategies: list[str],
 ):
-    strategy = SliceColumnIterativeStrategy()
+    strategy = SliceColumnIterativeScope()
     options = {"column_range": "order_val,col_b"}
-    task = create_task_for_strategy("slice_column_iterative", options)
+    task = create_task_for_strategy("column_range", options)
     validated_options = strategy.get_validated_options(
         task, available_cols_for_strategies
     )
-    assert isinstance(validated_options, SliceColumnIterativeOptions)
+    assert isinstance(validated_options, SliceColumnIterativeScopeOptions)
     slices = list(
         strategy.generate_slices(
             sample_lazyframe_for_strategies, task, validated_options
@@ -185,14 +185,14 @@ def test_slice_column_iterative_invalid_range(
     sample_lazyframe_for_strategies: pl.LazyFrame,
     available_cols_for_strategies: list[str],
 ):
-    strategy = SliceColumnIterativeStrategy()
+    strategy = SliceColumnIterativeScope()
     task_bad_range = create_task_for_strategy(
-        "slice_column_iterative", {"column_range": "col_a,non_existent"}
+        "column_range", {"column_range": "col_a,non_existent"}
     )
     validated_options = strategy.get_validated_options(
         task_bad_range, available_cols_for_strategies
     )
-    expected_error_pattern = r"Task 'task_strat_slice_column_iterative', Strategy 'column_range': Columns not found: \['non_existent'\]"
+    expected_error_pattern = r"Task 'task_strat_column_range', Scope 'column_range': Columns not found: \['non_existent'\]"
     with pytest.raises(ConfigError, match=expected_error_pattern):
         list(
             strategy.generate_slices(
@@ -206,15 +206,15 @@ def test_slice_aggregate_strategy(
     sample_lazyframe_for_strategies: pl.LazyFrame,
     available_cols_for_strategies: list[str],
 ):
-    strategy = SliceAggregateStrategy()
+    strategy = SliceAggregateScope()
     options = {"column_range": "col_a,col_c"}
-    task = create_task_for_strategy("slice_aggregate", options)
+    task = create_task_for_strategy("table", options)
     validated_options = strategy.get_validated_options(
         task, available_cols_for_strategies
     )
-    assert isinstance(validated_options, SliceAggregateOptions)
+    assert isinstance(validated_options, SliceAggregateScopeOptions)
 
-    metric_requires_iteration = {ViewCapability.ITERATES_OVER_COLUMNS}
+    metric_requires_iteration = {ScopeCapability.ITERATES_OVER_COLUMNS}
     strategy_provides_aggregate = strategy.provides_capabilities
 
     if not metric_requires_iteration.issubset(strategy_provides_aggregate):
@@ -238,17 +238,17 @@ def test_predictor_target_correlation_strategy(
     sample_lazyframe_for_strategies: pl.LazyFrame,
     available_cols_for_strategies: list[str],
 ):
-    strategy = PredictorTargetCorrelationStrategy()
+    strategy = PredictorTargetCorrelationScope()
     options = {
         "predictor_cols": ["col_a", "col_c"],
         "target_cols": ["order_val"],
         "group_by_cols": ["id"],
     }
-    task = create_task_for_strategy("predictor_target_correlation", options)
+    task = create_task_for_strategy("correlation", options)
     validated_options = strategy.get_validated_options(
         task, available_cols_for_strategies
     )
-    assert isinstance(validated_options, PredictorTargetCorrelationOptions)
+    assert isinstance(validated_options, PredictorTargetCorrelationScopeOptions)
     slices = list(
         strategy.generate_slices(
             sample_lazyframe_for_strategies, task, validated_options
@@ -277,49 +277,49 @@ def test_predictor_target_correlation_strategy(
 def test_predictor_target_missing_cols(
     available_cols_for_strategies: list[str],
 ):
-    strategy = PredictorTargetCorrelationStrategy()
+    strategy = PredictorTargetCorrelationScope()
     task_bad_preds = create_task_for_strategy(
-        "predictor_target_correlation",
+        "correlation",
         {"predictor_cols": ["non_existent"], "target_cols": ["col_a"]},
     )
-    expected_error_pattern = r"Task 'task_strat_predictor_target_correlation', correlation: Missing columns specified in strategy_options: \['non_existent'\] \(available: \['id', 'order_val', 'col_a', 'col_b', 'col_c'\]\)"
+    expected_error_pattern = r"Task 'task_strat_correlation', correlation: Missing columns specified in scope_options: \['non_existent'\] \(available: \['id', 'order_val', 'col_a', 'col_b', 'col_c'\]\)"
     with pytest.raises(ConfigError, match=expected_error_pattern):
         strategy.get_validated_options(task_bad_preds, available_cols_for_strategies)
 
     task_bad_target = create_task_for_strategy(
-        "predictor_target_correlation",
+        "correlation",
         {"predictor_cols": ["col_a"], "target_cols": ["non_existent"]},
     )
-    expected_error_pattern_target = r"Task 'task_strat_predictor_target_correlation', correlation: Missing columns specified in strategy_options: \['non_existent'\] \(available: \['id', 'order_val', 'col_a', 'col_b', 'col_c'\]\)"
+    expected_error_pattern_target = r"Task 'task_strat_correlation', correlation: Missing columns specified in scope_options: \['non_existent'\] \(available: \['id', 'order_val', 'col_a', 'col_b', 'col_c'\]\)"
     with pytest.raises(ConfigError, match=expected_error_pattern_target):
         strategy.get_validated_options(task_bad_target, available_cols_for_strategies)
 
 
 # --- General Strategy Tests ---
-def test_get_view_strategy_instance_invalid():
+def test_get_scope_invalid():
     # Updated to include aliases in available list
     with pytest.raises(ConfigError) as exc_info:
-        get_view_strategy_instance("invalid_strategy_name")
+        get_scope("invalid_strategy_name")
 
     error_msg = str(exc_info.value)
-    assert "Unknown view strategy name: 'invalid_strategy_name'" in error_msg
+    assert "Unknown scope name: 'invalid_strategy_name'" in error_msg
     assert "Available:" in error_msg
     # Check that new names are present
     assert "each_column" in error_msg
 
 
 def test_all_strategies_have_unique_names_and_are_testable():
-    # We only care that unique strategy classes have unique names.
-    # Aliases in ALL_VIEW_STRATEGIES mean the same class appears multiple times.
-    unique_strategies = set(ALL_VIEW_STRATEGIES.values())
-    names = [s.strategy_name for s in unique_strategies]
+    # We only care that unique scope classes have unique names.
+    # Aliases in ALL_SCOPES mean the same class appears multiple times.
+    unique_strategies = set(ALL_SCOPES.values())
+    names = [s.scope_name for s in unique_strategies]
     assert len(names) == len(set(names)), (
-        "Strategy names are not unique among unique strategy classes"
+        "Scope names are not unique among unique scope classes"
     )
 
     # Test instantiation for all registered names (including aliases)
-    for name in ALL_VIEW_STRATEGIES.keys():
-        instance = get_view_strategy_instance(name)
+    for name in ALL_SCOPES.keys():
+        instance = get_scope(name)
         assert isinstance(instance, tuple(unique_strategies))
 
 
@@ -329,7 +329,7 @@ def test_all_strategies_have_unique_names_and_are_testable():
 def test_column_range_with_empty_dataframe():
     """Test _get_column_range_slice with empty DataFrame (line 210-213)."""
     empty_df = pl.LazyFrame()
-    strategy = SliceColumnIterativeStrategy()
+    strategy = SliceColumnIterativeScope()
 
     # Should handle empty DataFrame gracefully
     result = strategy._get_column_range_slice(empty_df, "col1,col2", "test_task")
@@ -339,7 +339,7 @@ def test_column_range_with_empty_dataframe():
 def test_column_range_invalid_format_error():
     """Test _get_column_range_slice with invalid format (line 203-208)."""
     df = pl.LazyFrame({"A": [1, 2], "B": [3, 4]})
-    strategy = SliceColumnIterativeStrategy()
+    strategy = SliceColumnIterativeScope()
 
     # Test missing comma
     with pytest.raises(ConfigError, match="Invalid column_range"):
@@ -353,7 +353,7 @@ def test_column_range_invalid_format_error():
 def test_column_range_start_column_not_found():
     """Test _get_column_range_slice when start column doesn't exist (line 215-218)."""
     df = pl.LazyFrame({"A": [1], "B": [2], "C": [3]})
-    strategy = SliceColumnIterativeStrategy()
+    strategy = SliceColumnIterativeScope()
 
     with pytest.raises(ConfigError, match=r"Columns not found: \['nonexistent'\]"):
         strategy._get_column_range_slice(df, "nonexistent,B", "test_task")
@@ -362,7 +362,7 @@ def test_column_range_start_column_not_found():
 def test_column_range_end_column_not_found():
     """Test _get_column_range_slice when end column doesn't exist (line 219-222)."""
     df = pl.LazyFrame({"A": [1], "B": [2], "C": [3]})
-    strategy = SliceColumnIterativeStrategy()
+    strategy = SliceColumnIterativeScope()
 
     with pytest.raises(ConfigError, match=r"Columns not found: \['nonexistent'\]"):
         strategy._get_column_range_slice(df, "A,nonexistent", "test_task")
@@ -371,7 +371,7 @@ def test_column_range_end_column_not_found():
 def test_column_range_start_after_end(caplog):
     """Test _get_column_range_slice when start is after end (line 224-227)."""
     df = pl.LazyFrame({"A": [1], "B": [2], "C": [3]})
-    strategy = SliceColumnIterativeStrategy()
+    strategy = SliceColumnIterativeScope()
 
     import logging
 
@@ -389,14 +389,14 @@ def test_partitioned_strategy(
     sample_lazyframe_for_strategies: pl.LazyFrame,
     available_cols_for_strategies: list[str],
 ):
-    strategy = PartitionedStrategy()
-    assert strategy.strategy_name == "partitioned"
-    assert ViewCapability.PROVIDES_AGGREGATE_SLICE in strategy.provides_capabilities
+    strategy = PartitionedScope()
+    assert strategy.scope_name == "partitioned"
+    assert ScopeCapability.PROVIDES_AGGREGATE_SLICE in strategy.provides_capabilities
 
     # Test valid options
     task = create_task_for_strategy("partitioned", {"partition_by": "col_b"})
     opts = strategy.get_validated_options(task, available_cols_for_strategies)
-    assert isinstance(opts, PartitionedOptions)
+    assert isinstance(opts, PartitionedScopeOptions)
     assert opts.partition_by == "col_b"
 
     # Test slice generation
@@ -437,14 +437,14 @@ def test_sampled_strategy(
     sample_lazyframe_for_strategies: pl.LazyFrame,
     available_cols_for_strategies: list[str],
 ):
-    strategy = SampledStrategy()
-    assert strategy.strategy_name == "sampled"
-    assert ViewCapability.PROVIDES_FULL_DATASOURCE in strategy.provides_capabilities
+    strategy = SampledScope()
+    assert strategy.scope_name == "sampled"
+    assert ScopeCapability.PROVIDES_FULL_DATASOURCE in strategy.provides_capabilities
 
     # Test valid options (n)
     task_n = create_task_for_strategy("sampled", {"n": 2, "seed": 42})
     opts_n = strategy.get_validated_options(task_n, available_cols_for_strategies)
-    assert isinstance(opts_n, SampledOptions)
+    assert isinstance(opts_n, SampledScopeOptions)
     assert opts_n.n == 2
 
     slices_n = list(
@@ -482,7 +482,7 @@ def test_sampled_strategy_shorthands(
     sample_lazyframe_for_strategies: pl.LazyFrame,
     available_cols_for_strategies: list[str],
 ):
-    strategy = SampledStrategy()
+    strategy = SampledScope()
     # Create task with shorthands
     task = AnalysisTask(
         name="task_shorthand",

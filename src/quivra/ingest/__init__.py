@@ -1,6 +1,17 @@
+from .base import DataSourceDefinition, DataSourcePlugin
 from .cache import SCHEMA_CACHE, clear_file_cache
 from .core import load_source
 from .loaders import get_loader, list_supported_extensions, register_loader
+from .plugins import (
+    DatabasePlugin,
+    GenericFilePlugin,
+    JsonPlugin,
+    SqliteFilePlugin,
+    TomlPlugin,
+    XmlPlugin,
+    YamlPlugin,
+)
+from .registry import DataSourceRegistry, register_source, registry
 
 __all__ = [
     "load_source",
@@ -9,4 +20,16 @@ __all__ = [
     "register_loader",
     "get_loader",
     "list_supported_extensions",
+    "DataSourcePlugin",
+    "DataSourceDefinition",
+    "DataSourceRegistry",
+    "registry",
+    "register_source",
+    "DatabasePlugin",
+    "GenericFilePlugin",
+    "JsonPlugin",
+    "SqliteFilePlugin",
+    "TomlPlugin",
+    "XmlPlugin",
+    "YamlPlugin",
 ]
