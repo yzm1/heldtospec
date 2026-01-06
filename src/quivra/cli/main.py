@@ -37,6 +37,13 @@ from ..metric_loader import discover_and_load_all_metrics
 from ..progress import ProgressCallback
 from ..scopes.strategies import get_scope
 from ..timeout import TimeoutContext
+from ..validation.converter import convert_to_report
+from ..validation.formatters import (
+    JsonFormatter,
+    JunitFormatter,
+    ValidationFormatter,
+    YamlFormatter,
+)
 from ..validator import validate_config
 from .contract import lint_contract, register_contract_commands, verify_contract
 from .diff import handle_diff_command, register_diff_commands
@@ -737,7 +744,7 @@ def main() -> None:
     )
     exec_group.add_argument(
         "--format",
-        choices=["markdown", "json", "csv", "parquet"],
+        choices=["markdown", "json", "csv", "parquet", "yaml", "junit"],
         default="markdown",
         help=HELP_FORMAT,
     )
@@ -896,12 +903,28 @@ def main() -> None:
 
     if args.validate_only:
         if not final_config.data_sources and not final_config.analysis_tasks:
-            # If config was loaded but empty/default, and user asked to validate, it's technically valid but maybe useless.
-            # But if they passed -c, it should be populated.
             pass
 
-        is_valid = validate_config(final_config)
-        sys.exit(0 if is_valid else 1)
+        result = validate_config(final_config)
+
+        if args.format in ["json", "yaml", "junit"]:
+            formatter: ValidationFormatter
+            if args.format == "json":
+                formatter = JsonFormatter()
+            elif args.format == "yaml":
+                formatter = YamlFormatter()
+            elif args.format == "junit":
+                formatter = JunitFormatter()
+
+            # For validation mode, we write to stdout unless --out is specified
+            # We assume logs go to stderr (default logging config)
+            if args.out:
+                with open(args.out, "w") as f:
+                    formatter.write(result, f)
+            else:
+                formatter.write(result, sys.stdout)
+
+        sys.exit(0 if result.summary.status == "passed" else 1)
 
     if args.build_config:
         if not BUILDER_AVAILABLE:
@@ -975,10 +998,26 @@ def main() -> None:
             else:
                 logger.info(f"Outputting {results_df.height} results...")
 
-                # 1. CLI Output (Legacy/Flag-based)
+                # 1. CLI Output (Legacy/Flag-based) or Validation Reports
                 try:
-                    output_format = OutputFormat(args.format)
-                    output_results(results_df, output_format, args.out)
+                    if args.format in ["junit", "yaml"]:
+                        val_result = convert_to_report(
+                            results_df, violations, exit_code, config=final_config
+                        )
+                        formatter: ValidationFormatter
+                        if args.format == "junit":
+                            formatter = JunitFormatter()
+                        else:
+                            formatter = YamlFormatter()
+
+                        if args.out:
+                            with open(args.out, "w") as f:
+                                formatter.write(val_result, f)
+                        else:
+                            formatter.write(val_result, sys.stdout)
+                    else:
+                        output_format = OutputFormat(args.format)
+                        output_results(results_df, output_format, args.out)
                 except Exception as e:
                     logger.error(f"Failed to write output: {e}", exc_info=True)
                     error = format_data_error(

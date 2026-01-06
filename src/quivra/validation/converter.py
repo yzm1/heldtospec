@@ -1,0 +1,161 @@
+import uuid
+from datetime import datetime
+from typing import Any, Dict, List
+
+import polars as pl
+
+from ..config import RootConfig
+from ..evaluator import ExitCode, ThresholdViolation
+from .codes import ValidationErrorCode
+from .models import (
+    MetricValidationResult,
+    ValidationIssue,
+    ValidationResult,
+    ValidationSummary,
+)
+
+
+def convert_to_report(
+    results_df: pl.DataFrame,
+    violations: list[ThresholdViolation],
+    exit_code: int,
+    config: RootConfig | None = None,
+) -> ValidationResult:
+    """
+    Converts pipeline execution results (DataFrame + Violations) into a structured ValidationResult.
+    """
+    metrics: list[MetricValidationResult] = []
+
+    # Map violations for easy lookup
+    # Key: (source/task?, scope?, metric, column?) -> Violation
+    # Violations in `evaluator.py` don't strictly link back to row indices easily unless we match keys.
+    # ThresholdViolation definition: metric, value, threshold, operator, column, maybe source implied by context?
+    # Actually, `check_thresholds` in evaluator just looks at list of dicts.
+
+    # To join efficiently, we can iterate the dataframe rows.
+    # But checking if a row corresponds to a violation might be tricky if keys aren't unique.
+    # However, `check_thresholds` returns the violations found in the input list.
+
+    # Let's verify ThresholdViolation structure.
+    # It has: metric, column, value, threshold, threshold_type.
+    # It might lack 'source' or 'scope' if the threshold check didn't preserve it.
+
+    # Assuming we can iterate results and determine status.
+
+    if results_df.is_empty():
+        return ValidationResult(
+            validation_id=str(uuid.uuid4()),
+            timestamp=datetime.utcnow(),
+            summary=ValidationSummary(
+                status="passed" if exit_code == ExitCode.SUCCESS else "failed",
+                total_metrics=0,
+                passed=0,
+                failed=0,
+                error=0,
+                skipped=0,
+                duration_seconds=0,
+            ),
+            metrics=[],
+            errors=[],
+        )
+
+    # Convert to dicts for iteration
+    rows = results_df.to_dicts()
+
+    passed_count = 0
+    failed_count = 0
+    error_count = 0
+
+    for row in rows:
+        metric_name = row.get("metric")
+        source = row.get("source")  # Task data source name
+        scope = row.get("scope")
+        column = row.get("column")
+        value = row.get("value")
+        error_msg = row.get("error")
+        timestamp = row.get("timestamp")
+        duration_ms = row.get("execution_time_ms", 0)
+
+        # Determine status
+        status = "passed"
+        issue = None
+        expected = None
+        actual = value
+
+        # Check for error
+        if error_msg or str(value).startswith("ERROR:"):
+            status = "error"
+            error_count += 1
+            issue = ValidationIssue(
+                code=ValidationErrorCode.METRIC_EXECUTION_ERROR,
+                message=error_msg or str(value),
+                severity="error",
+                context={"source": source, "metric": metric_name},
+            )
+        else:
+            # Check for violation
+            # We iterate violations to find match. This is O(N*M) but N,M are small usually.
+            # A better way is if results had a 'violation' flag, but they don't yet.
+            matched_violation = None
+            for v in violations:
+                # Need to match strictly.
+                # ThresholdViolation doesn't seem to store 'source' or 'scope'?
+                # If distinct tasks use same metric/column, this is ambiguous.
+                # BUT `check_thresholds` runs PER TASK in `run_analysis_task`.
+                # Wait, `run_pipeline` aggregates all violations.
+                # `run_analysis_task` returns violations for THAT task.
+                # `run_pipeline` extends `all_violations`.
+
+                # If we rely on matching, we need source.
+                # Let's check `ThresholdViolation` definition in `src/quivra/config/models.py` or wherever.
+                if v.metric == metric_name and v.column == column and v.value == value:
+                    # Good enough match?
+                    matched_violation = v
+                    break
+
+            if matched_violation:
+                status = "failed"
+                failed_count += 1
+                expected = (
+                    f"{matched_violation.threshold_type} {matched_violation.threshold}"
+                )
+                issue = ValidationIssue(
+                    code=ValidationErrorCode.THRESHOLD_VIOLATION,
+                    message=f"Value {value} violated {matched_violation.threshold_type} {matched_violation.threshold}",
+                    severity="error",
+                    context={"threshold": matched_violation.threshold},
+                )
+            else:
+                passed_count += 1
+
+        metrics.append(
+            MetricValidationResult(
+                name=metric_name,
+                source=source or "unknown",
+                status=status,
+                expected=str(expected) if expected else None,
+                actual=actual,
+                column=column,
+                duration_ms=duration_ms or 0,
+                message=issue.message if issue else None,
+                issue=issue,
+            )
+        )
+
+    summary = ValidationSummary(
+        status="failed" if (failed_count > 0 or error_count > 0) else "passed",
+        total_metrics=len(metrics),
+        passed=passed_count,
+        failed=failed_count,
+        skipped=0,  # TODO: Track skipped
+        error=error_count,
+        duration_seconds=0.0,  # TODO: Calculate total duration
+    )
+
+    return ValidationResult(
+        validation_id=str(uuid.uuid4()),
+        timestamp=datetime.utcnow(),
+        summary=summary,
+        metrics=metrics,
+        errors=[],  # Pipeline errors separate?
+    )

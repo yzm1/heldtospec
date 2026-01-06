@@ -1,4 +1,6 @@
 import logging
+import uuid
+from datetime import datetime
 from typing import Any, Dict, List
 
 import polars as pl
@@ -10,11 +12,20 @@ from .dag import build_dataset
 from .errors import ConfigError, DataIngestError, DataJoinError
 from .registry import get_all_metrics, get_metric_metadata, metric
 from .scopes.strategies import get_scope
+from .validation.codes import ValidationErrorCode
+from .validation.models import (
+    MetricValidationResult,
+    ValidationIssue,
+    ValidationResult,
+    ValidationSummary,
+)
 
 logger = logging.getLogger(__name__)
 
 
-def validate_data_source(ds: DataSourceDefinition) -> pl.Schema | None:
+def validate_data_source(
+    ds: DataSourceDefinition, issues: list[ValidationIssue]
+) -> pl.Schema | None:
     """
     Validates a single data source.
     Returns the schema if valid, None otherwise.
@@ -30,11 +41,27 @@ def validate_data_source(ds: DataSourceDefinition) -> pl.Schema | None:
         )
         return schema
     except (FileNotFoundError, ConfigError, DataIngestError, DataJoinError) as e:
-        logger.error(f"  [FAIL] Dataset '{ds.name}' validation failed: {e}")
+        msg = f"Dataset '{ds.name}' validation failed: {str(e)}"
+        logger.error(f"  [FAIL] {msg}")
+        issues.append(
+            ValidationIssue(
+                code=ValidationErrorCode.DATA_LOAD_ERROR,
+                message=msg,
+                severity="error",
+                context={"dataset": ds.name},
+            )
+        )
         return None
     except Exception as e:
-        logger.error(
-            f"  [FAIL] Dataset '{ds.name}' validation failed with unexpected error: {e}"
+        msg = f"Dataset '{ds.name}' validation failed with unexpected error: {str(e)}"
+        logger.error(f"  [FAIL] {msg}")
+        issues.append(
+            ValidationIssue(
+                code=ValidationErrorCode.INTERNAL_ERROR,
+                message=msg,
+                severity="error",
+                context={"dataset": ds.name},
+            )
         )
         return None
 
@@ -43,6 +70,7 @@ def validate_analysis_task(
     task: AnalysisTask,
     dataset_schemas: dict[str, pl.Schema],
     all_data_source_names: list[str],
+    issues: list[ValidationIssue],
 ) -> bool:
     """
     Validates a single analysis task.
@@ -51,6 +79,7 @@ def validate_analysis_task(
         task: The task to validate
         dataset_schemas: Dictionary of valid dataset schemas (name -> schema)
         all_data_source_names: List of all defined data source names (valid or invalid)
+        issues: List to append validation issues to
     """
     logger.info(f"Validating task '{task.name}'...")
     task_valid = True
@@ -58,8 +87,14 @@ def validate_analysis_task(
     # Check dataset existence
     if task.data_source_name not in dataset_schemas:
         if task.data_source_name not in all_data_source_names:
-            logger.error(
-                f"  [FAIL] Task '{task.name}' references unknown dataset '{task.data_source_name}'."
+            msg = f"Task '{task.name}' references unknown dataset '{task.data_source_name}'."
+            logger.error(f"  [FAIL] {msg}")
+            issues.append(
+                ValidationIssue(
+                    code=ValidationErrorCode.CONFIG_MISSING_FIELD,
+                    message=msg,
+                    context={"task": task.name},
+                )
             )
             task_valid = False
         else:
@@ -78,20 +113,33 @@ def validate_analysis_task(
                 suggestions = get_close_matches(
                     source_name, all_data_source_names, n=3, cutoff=0.6
                 )
-                error_msg = f"  [FAIL] Task '{task.name}': references alias '{alias}' points to unknown data source '{source_name}'."
+                error_msg = f"Task '{task.name}': references alias '{alias}' points to unknown data source '{source_name}'."
                 if suggestions:
                     error_msg += (
                         f" Did you mean: {', '.join(repr(s) for s in suggestions)}?"
                     )
-                logger.error(error_msg)
+                logger.error(f"  [FAIL] {error_msg}")
+                issues.append(
+                    ValidationIssue(
+                        code=ValidationErrorCode.CONFIG_INVALID,
+                        message=error_msg,
+                        context={"task": task.name, "reference": alias},
+                    )
+                )
                 task_valid = False
 
     # Check metrics existence and parameters
     try:
         metrics_with_params = get_all_metrics_from_task(task)
     except ConfigError as e:
-        logger.error(
-            f"  [FAIL] Task '{task.name}' has invalid metric specification: {e}"
+        msg = f"Task '{task.name}' has invalid metric specification: {e}"
+        logger.error(f"  [FAIL] {msg}")
+        issues.append(
+            ValidationIssue(
+                code=ValidationErrorCode.CONFIG_INVALID,
+                message=str(e),
+                context={"task": task.name},
+            )
         )
         task_valid = False
         metrics_with_params = []
@@ -100,8 +148,14 @@ def validate_analysis_task(
     for metric_name, parameters in metrics_with_params:
         # Check metric exists
         if metric_name not in available_metrics:
-            logger.error(
-                f"  [FAIL] Task '{task.name}' references unknown metric '{metric_name}'."
+            msg = f"Task '{task.name}' references unknown metric '{metric_name}'."
+            logger.error(f"  [FAIL] {msg}")
+            issues.append(
+                ValidationIssue(
+                    code=ValidationErrorCode.CONFIG_INVALID,
+                    message=msg,
+                    context={"task": task.name, "metric": metric_name},
+                )
             )
             task_valid = False
             continue
@@ -111,6 +165,13 @@ def validate_analysis_task(
             validate_metric_parameters(metric_name, parameters)
         except ConfigError as e:
             logger.error(f"  [FAIL] Task '{task.name}': {e}")
+            issues.append(
+                ValidationIssue(
+                    code=ValidationErrorCode.CONFIG_INVALID,
+                    message=str(e),
+                    context={"task": task.name, "metric": metric_name},
+                )
+            )
             task_valid = False
 
     # Check column existence (if dataset schema is available)
@@ -134,8 +195,14 @@ def validate_analysis_task(
                 ]
 
                 if missing_cols:
-                    logger.error(
-                        f"  [FAIL] Task '{task.name}' view options reference missing columns: {missing_cols}"
+                    msg = f"Task '{task.name}' view options reference missing columns: {missing_cols}"
+                    logger.error(f"  [FAIL] {msg}")
+                    issues.append(
+                        ValidationIssue(
+                            code=ValidationErrorCode.SCHEMA_MISMATCH,
+                            message=msg,
+                            context={"task": task.name, "missing": missing_cols},
+                        )
                     )
                     task_valid = False
 
@@ -145,7 +212,7 @@ def validate_analysis_task(
     return task_valid
 
 
-def validate_config(config: RootConfig) -> bool:
+def validate_config(config: RootConfig) -> ValidationResult:
     """
     Validates the configuration by checking:
     1. Data sources exist and are readable.
@@ -155,32 +222,48 @@ def validate_config(config: RootConfig) -> bool:
     5. Metrics specified in tasks exist in the registry.
     6. Columns specified in tasks exist in the dataset schema.
 
-    Returns True if valid, False otherwise.
+    Returns:
+        ValidationResult object containing validation details and issues.
     """
     logger.info("Starting configuration validation...")
-    is_valid = True
+    issues: list[ValidationIssue] = []
     dataset_schemas: dict[str, pl.Schema] = {}
     all_ds_names = [ds.name for ds in config.data_sources]
 
     # --- 1. Validate Datasets ---
     for ds in config.data_sources:
-        schema = validate_data_source(ds)
+        schema = validate_data_source(ds, issues)
         if schema:
             dataset_schemas[ds.name] = schema
-        else:
-            is_valid = False
 
     # --- 2. Validate Tasks ---
     for task in config.analysis_tasks:
-        if not validate_analysis_task(task, dataset_schemas, all_ds_names):
-            is_valid = False
+        validate_analysis_task(task, dataset_schemas, all_ds_names, issues)
 
-    if is_valid:
+    passed = len(issues) == 0
+
+    if passed:
         logger.info("Validation successful! Configuration is valid.")
     else:
         logger.error("Validation failed! See errors above.")
 
-    return is_valid
+    summary = ValidationSummary(
+        status="passed" if passed else "failed",
+        total_metrics=0,  # No metrics run in config validation
+        passed=0,
+        failed=0,
+        skipped=0,
+        error=len(issues),
+        duration_seconds=0.0,  # Not tracking overall duration for now
+    )
+
+    return ValidationResult(
+        validation_id=str(uuid.uuid4()),
+        timestamp=datetime.utcnow(),
+        summary=summary,
+        metrics=[],
+        errors=issues,
+    )
 
 
 def validate_metric_parameters(metric_name: str, parameters: dict[str, Any]) -> None:
