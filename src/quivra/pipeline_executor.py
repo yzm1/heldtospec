@@ -62,7 +62,7 @@ class PipelineExecutor:
                     executor=executor,
                     retry_policy=retry_policy,
                     sampling_config=sampling_config,
-                    degradation_policy=policy
+                    degradation_policy=policy,
                 )
                 res_exec.record_result(True)
             except Exception as e:
@@ -122,15 +122,16 @@ class PipelineExecutor:
                 # If STRICT mode, continue_on_error is False.
                 # If PARTIAL status + STRICT mode -> record_result(False) -> Abort. Correct.
                 # If PARTIAL status + PARTIAL mode -> record_result(False) -> Log & Continue. Correct.
-                
+
                 # Should we treat violations as hard failures? check_thresholds returns exit code THRESHOLD_VIOLATION.
                 # _run_single_task sets status=FAILURE if threshold violation.
                 # So violations count as failures.
-                
+
                 res_exec.record_result(
-                    task_result.is_success or task_result.status == ExecutionStatus.PARTIAL, 
-                    task_result.error, 
-                    task_config.name
+                    task_result.is_success
+                    or task_result.status == ExecutionStatus.PARTIAL,
+                    task_result.error,
+                    task_config.name,
                 )
             except Exception as e:
                 # Catch Abort or Unexpected Error
@@ -228,20 +229,24 @@ class PipelineExecutor:
                 # If we have some successes, it could be PARTIAL
                 # But currently evaluator sets METRIC_ERROR if ANY error.
                 # Let's count successes vs errors
-                success_count = sum(1 for r in raw_results if not str(r.get("value","")).startswith("ERROR:"))
+                success_count = sum(
+                    1
+                    for r in raw_results
+                    if not str(r.get("value", "")).startswith("ERROR:")
+                )
                 error_count = len(raw_results) - success_count
-                
+
                 if success_count > 0 and error_count > 0:
                     status = ExecutionStatus.PARTIAL
                 else:
                     status = ExecutionStatus.FAILURE
                 error_msg = f"Task completed with {error_count} metric errors"
             elif exit_code == ExitCode.THRESHOLD_VIOLATION:
-                 # Violations are technically 'success' in execution, but 'failure' in validation
-                 # TaskResult status usually reflects execution health. 
-                 # But if we treat violations as failures:
-                 status = ExecutionStatus.FAILURE
-                 error_msg = f"Threshold violations found: {len(violations)}"
+                # Violations are technically 'success' in execution, but 'failure' in validation
+                # TaskResult status usually reflects execution health.
+                # But if we treat violations as failures:
+                status = ExecutionStatus.FAILURE
+                error_msg = f"Threshold violations found: {len(violations)}"
             elif exit_code != ExitCode.SUCCESS:
                 status = ExecutionStatus.FAILURE
                 error_msg = f"Task failed with exit code {exit_code}"
@@ -249,11 +254,6 @@ class PipelineExecutor:
             return TaskResult(
                 task_name=task_config.name,
                 status=status,
-                records=raw_results,
-                violations=violations,
-                error=error_msg,
-                duration_seconds=time.time() - start
-            )
                 records=raw_results,
                 violations=violations,
                 error=error_msg,
