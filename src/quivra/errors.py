@@ -10,6 +10,7 @@ class ExitCode:
     THRESHOLD_VIOLATION = 3  # Quality thresholds exceeded
     METRIC_ERROR = 4  # Metric execution failed
     UNEXPECTED_ERROR = 5  # Unexpected internal error
+    PARTIAL_SUCCESS = 6  # Execution completed, but some tasks failed (degradation mode)
 
 
 class QuivraError(Exception):

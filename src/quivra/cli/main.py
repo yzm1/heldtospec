@@ -56,7 +56,7 @@ from .help_text import (
 )
 from .lineage import handle_lineage_command, register_lineage_commands
 from .log import configure_logging
-from .migrate import migrate_config
+from .migrate import register_migrate_commands
 from .output import OutputFormat, output_results, results_to_dataframe
 from .profile import handle_profile_command, register_profile_commands
 from .signals import SignalHandler
@@ -145,47 +145,37 @@ def run_pipeline(
 
     # Compatibility mapping
     exit_code = ExitCode.SUCCESS
+
     if result.status == ExecutionStatus.FAILURE:
         exit_code = ExitCode.METRIC_ERROR  # General failure
     elif result.status == ExecutionStatus.PARTIAL:
-        exit_code = (
-            ExitCode.SUCCESS
-        )  # Partial is success in legacy terms unless we want to warn?
-        # Actually legacy main returned ExitCode.METRIC_ERROR if has_metric_errors
-        # Let's check violations/errors
+        exit_code = ExitCode.PARTIAL_SUCCESS
 
     # Flatten results
     all_records = []
     all_violations = []
-    has_errors = False
 
     for task in result.tasks:
         all_records.extend(task.records)
         all_violations.extend(task.violations)
-        if not task.is_success:
-            has_errors = True
-
-    if has_errors:
-        # In legacy mode, if any task had METRIC_ERROR, we returned METRIC_ERROR
-        # UNLESS it was just a threshold violation?
-        # Legacy code: exit_code = ExitCode.METRIC_ERROR if has_metric_errors else ExitCode.SUCCESS
-        pass
 
     if result.global_errors:
-        exit_code = ExitCode.CONFIG_ERROR  # Or similar
+        exit_code = (
+            ExitCode.DATA_ERROR
+        )  # Global setup failures usually data/config related
 
-    if has_errors or result.global_errors:
-        # Retain legacy behavior where errors => METRIC_ERROR usually
+    if all_violations and exit_code in (ExitCode.SUCCESS, ExitCode.PARTIAL_SUCCESS):
+        # Violations found, upgrade success/partial to THRESHOLD_VIOLATION?
+        # Typically threshold violation is distinct from crash.
+        # If we had partial success (some crashes), PARTIAL_SUCCESS might be more informative than THRESHOLD_VIOLATION?
+        # Or maybe PARTIAL_SUCCESS > THRESHOLD_VIOLATION?
+        # Convention: Threshold violation is code 3. Partial is 6.
+        # If we have crashes AND violations => PARTIAL_SUCCESS is probably better to indicate system instability vs data quality.
+        # But if we just look at priority: METRIC_ERROR (4) > THRESHOLD (3).
+        # PARTIAL (6) suggests "Some things worked, some broke".
+        # Let's keep PARTIAL if set.
         if exit_code == ExitCode.SUCCESS:
-            exit_code = ExitCode.METRIC_ERROR
-
-    if all_violations:
-        # Legacy: exit_code = ExitCode.THRESHOLD_VIOLATION if violations else exit_code
-        # But METRIC_ERROR takes precedence? Logic was:
-        # exit_code = ExitCode.METRIC_ERROR if has_metric_errors else ExitCode.SUCCESS
-        # if violations: exit_code = ExitCode.THRESHOLD_VIOLATION (overwrites!)
-        # Wait, usually error is worse than threshold. Let's check legacy.
-        pass
+            exit_code = ExitCode.THRESHOLD_VIOLATION
 
     # Convert records to DataFrame using proper serialization
     df = results_to_dataframe(all_records)
@@ -552,6 +542,7 @@ def main() -> None:
     register_generate_commands(subparsers)
     register_diff_commands(subparsers)
     register_profile_commands(subparsers)
+    register_migrate_commands(subparsers)
 
     # Global options must be added to main parser if they are not subcommand specific
     # But usually logging flags are global.
@@ -613,7 +604,17 @@ def main() -> None:
         handle_profile_command(args)
         sys.exit(0)
 
+    # Handle migrate subcommand or legacy flag
+    if hasattr(args, "func"):
+        # This handles subcommands configured with set_defaults(func=...)
+        # like the new 'migrate' command
+        sys.exit(args.func(args))
+
     if args.migrate_config:
+        # Legacy flag support (removed in future versions?)
+        # Map to new structure
+        from .migrate import migrate_config
+
         exit_code = migrate_config(args.migrate_config, dry_run=args.validate_only)
         sys.exit(exit_code)
 
