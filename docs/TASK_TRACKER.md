@@ -1283,8 +1283,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 17.8.10 | Add `--sample` CLI flag | 17.8.4 | Quick sample mode | Low | Should | completed | A1 |
 | 17.8.11 | Add `--sample-size` CLI flag | 17.8.4 | Row count | Low | Should | completed | A1 |
 | 17.8.12 | Add warning when sampling active | 17.8.8 | User notification | Low | Should | completed | A1 |
-| 17.8.13 | Write unit tests for sampling | 17.8.4 | tests/unit/ | Medium | Should | not-started | A1 |
-| 17.8.14 | Test sampling determinism | 17.8.6 | Reproducible results | Medium | Should | not-started | A1 |
+| 17.8.13 | Write unit tests for sampling | 17.8.4 | tests/unit/ | Medium | Should | completed | A1 |
+| 17.8.14 | Test sampling determinism | 17.8.6 | Reproducible results | Medium | Should | completed | A1 |
 | 17.8.15 | Benchmark sampling performance | 17.8.8 | benchmarks/ | Low | Could | not-started | A1 |
 | 17.8.16 | Document sampling strategies | 17.8.10 | docs/PERFORMANCE.md | Low | Should | not-started | A1 |
 
@@ -1292,19 +1292,19 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.9.1 | Define SchemaVersion dataclass | None | PLAN_config_versioning.md | Low | Should | not-started | |
-| 17.9.2 | Implement VersionDetector | 17.9.1 | Infer version from config | Medium | Should | not-started | |
-| 17.9.3 | Implement Migration base class | 17.9.1 | Migration interface | Low | Should | not-started | |
-| 17.9.4 | Implement ConfigMigrator | 17.9.3 | Run migrations | Medium | Should | not-started | |
-| 17.9.5 | Implement v1→v2 migration | 17.9.4 | First migration | Medium | Should | not-started | |
-| 17.9.6 | Add version field to config schema | 17.9.1 | Explicit versioning | Low | Should | not-started | |
-| 17.9.7 | Add `quivra migrate` CLI command | 17.9.4 | Upgrade configs | Low | Should | not-started | |
-| 17.9.8 | Add `--backup` flag to migrate | 17.9.7 | Safety copy | Low | Should | not-started | |
-| 17.9.9 | Add version warnings on load | 17.9.2 | Deprecation notices | Low | Should | not-started | |
-| 17.9.10 | Add `--dry-run` to migrate | 17.9.7 | Preview changes | Low | Should | not-started | |
-| 17.9.11 | Write unit tests for versioning | 17.9.4 | tests/unit/ | Medium | Should | not-started | |
-| 17.9.12 | Test migration idempotency | 17.9.5 | Repeated migrations | Low | Should | not-started | |
-| 17.9.13 | Test version detection heuristics | 17.9.2 | Edge cases | Medium | Should | not-started | |
+| 17.9.1 | Define SchemaVersion dataclass | None | PLAN_config_versioning.md | Low | Should | completed | A1 |
+| 17.9.2 | Implement VersionDetector | 17.9.1 | Infer version from config | Medium | Should | completed | A1 |
+| 17.9.3 | Implement Migration base class | 17.9.1 | Migration interface | Low | Should | completed | A1 |
+| 17.9.4 | Implement ConfigMigrator | 17.9.3 | Run migrations | Medium | Should | completed | A1 |
+| 17.9.5 | Implement v1→v2 migration | 17.9.4 | First migration | Medium | Should | completed | A1 |
+| 17.9.6 | Add version field to config schema | 17.9.1 | Explicit versioning | Low | Should | completed | A1 |
+| 17.9.7 | Add `quivra migrate` CLI command | 17.9.4 | Upgrade configs | Low | Should | pending | |
+| 17.9.8 | Add `--backup` flag to migrate | 17.9.7 | Safety copy | Low | Should | pending | |
+| 17.9.9 | Add version warnings on load | 17.9.2 | Deprecation notices | Low | Should | completed | A1 |
+| 17.9.10 | Add `--dry-run` to migrate | 17.9.7 | Preview changes | Low | Should | pending | |
+| 17.9.11 | Write unit tests for versioning | 17.9.4 | tests/unit/ | Medium | Should | completed | A1 |
+| 17.9.12 | Test migration idempotency | 17.9.5 | Repeated migrations | Low | Should | completed | A1 |
+| 17.9.13 | Test version detection heuristics | 17.9.2 | Edge cases | Medium | Should | completed | A1 |
 | 17.9.14 | Document config versioning | 17.9.7 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
 
 ### 17.10 Memory Limits
