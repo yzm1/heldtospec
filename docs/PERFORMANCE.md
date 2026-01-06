@@ -139,3 +139,33 @@ Performance is workload-dependent. If you observe a regression:
 - [README](../README.md) - Project overview
 - [GETTING_STARTED.md](GETTING_STARTED.md) - Setup guide
 - [CONFIG_REFERENCE.md](CONFIG_REFERENCE.md) - Configuration reference
+
+## Parallel Execution
+
+Quivra supports parallel execution of tasks and metrics to speed up processing on multi-core systems.
+
+### CLI Usage
+
+Use the `--parallel` flag to enable parallel execution.
+
+```bash
+quivra run -c config.yaml --parallel
+```
+
+By default, this uses all available CPU cores. You can limit the number of workers using the `--workers` (or `-j`) flag:
+
+```bash
+quivra run -c config.yaml --workers 4
+```
+
+Note: Setting `--workers > 1` automatically enables parallel mode.
+
+### Implementation Details
+
+Quivra uses Python's `ProcessPoolExecutor` when parallel mode is enabled. This ensures that:
+- Metrics involving custom Python code (outside of Polars native expressions) run in separate processes to bypass the Global Interpreter Lock (GIL).
+- Data ingestion and metric evaluation logic is distributed across workers.
+
+However, since Polars itself is heavily multi-threaded for query execution, parallelizing at the task level might contend for CPU resources if tasks are purely SQL/Polars-expression based.
+- **Recommended**: Use parallel execution when running *many* independent Analysis Tasks, or when using custom Python-based metrics.
+- **Monitor**: Check CPU usage. If system load is too high, reduce `--workers`.

@@ -1,8 +1,9 @@
 # src/quivra/cli/main.py
 
 import argparse
+import multiprocessing
 import sys
-from concurrent.futures import Executor, ThreadPoolExecutor
+from concurrent.futures import Executor, ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -548,6 +549,11 @@ def main() -> None:
         help="Global timeout for the pipeline execution in seconds.",
     )
     exec_group.add_argument(
+        "--parallel",
+        action="store_true",
+        help="Enable parallel execution (auto-detects CPU count if --workers not specified).",
+    )
+    exec_group.add_argument(
         "-j",
         "--workers",
         type=int,
@@ -786,9 +792,21 @@ def main() -> None:
             timeout_ctx = TimeoutContext(seconds=args.timeout)
 
         executor = None
-        if args.workers > 1:
-            executor = ThreadPoolExecutor(max_workers=args.workers)
-            logger.info(f"Running with {args.workers} parallel workers.")
+        use_parallel = args.parallel or (args.workers > 1)
+        if use_parallel:
+            workers = args.workers
+            # If parallel flag is set but workers is default (1), use CPU count
+            if args.parallel and workers == 1:
+                try:
+                    workers = multiprocessing.cpu_count()
+                except NotImplementedError:
+                    workers = 4  # Fallback
+
+            # Use ProcessPoolExecutor for true parallelism of Python metrics
+            # Note: Polars releases GIL, so ThreadPool is also effective for data ops,
+            # but ProcessPool ensures isolation for custom metric code.
+            executor = ProcessPoolExecutor(max_workers=workers)
+            logger.info(f"Running with {workers} parallel workers (ProcessPool).")
 
         try:
             logger.info("Starting Quivra pipeline...")

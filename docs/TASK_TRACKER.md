@@ -1222,14 +1222,14 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.4.1 | Update `ingest.py` to accept optional `concurrent.futures.Executor` | None | Library support | Medium | Should | not-started | |
-| 17.4.2 | Update `evaluator.py` to accept optional `concurrent.futures.Executor` | None | Library support | Medium | Should | not-started | |
-| 17.4.3 | Implement parallel source loading logic | 17.4.1 | Use executor.map | Medium | Should | not-started | |
-| 17.4.4 | Implement parallel metric evaluation logic | 17.4.2 | Use executor.submit | Medium | Should | not-started | |
-| 17.4.5 | **CLI:** Configure `ProcessPoolExecutor` based on flags | 17.4.3 | CLI integration | Low | Should | not-started | |
-| 17.4.6 | **CLI:** Add `--parallel` and `--workers` flags | 17.4.5 | CLI option | Low | Should | not-started | |
-| 17.4.7 | Write unit tests for parallel execution | 17.4.4 | tests/unit/ | Medium | Should | not-started | |
-| 17.4.8 | Document parallel execution usage | 17.4.1 | docs/PERFORMANCE.md | Low | Should | not-started | |
+| 17.4.1 | Update `ingest/__init__.py` or `core.py` to accept optional `concurrent.futures.Executor` | None | Library support | Medium | Should | in-progress | A1 |
+| 17.4.2 | Update `evaluator.py` to accept optional `concurrent.futures.Executor` | None | Library support | Medium | Should | in-progress | A1 |
+| 17.4.3 | Implement parallel source loading logic | 17.4.1 | Use executor.map | Medium | Should | in-progress | A1 |
+| 17.4.4 | Implement parallel metric evaluation logic | 17.4.2 | Use executor.submit | Medium | Should | in-progress | A1 |
+| 17.4.5 | **CLI:** Configure `ProcessPoolExecutor` based on flags | 17.4.3 | CLI integration | Low | Should | in-progress | A1 |
+| 17.4.6 | **CLI:** Add `--parallel` and `--workers` flags | 17.4.5 | CLI option | Low | Should | in-progress | A1 |
+| 17.4.7 | Write unit tests for parallel execution | 17.4.4 | tests/unit/ | Medium | Should | in-progress | A1 |
+| 17.4.8 | Document parallel execution usage | 17.4.1 | docs/PERFORMANCE.md | Low | Should | in-progress | A1 |
 
 ### 17.5 Retry Logic (Library-First)
 
