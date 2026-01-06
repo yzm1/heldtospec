@@ -7,6 +7,7 @@ from .registry import register
 from .resources import (
     CleanupPriority,
     CleanupRegistry,
+    ManagedDataFrame,
     ManagedDBConnection,
     ManagedFileHandle,
     ManagedResource,
@@ -33,6 +34,7 @@ __all__ = [
     "ManagedTempFile",
     "ManagedFileHandle",
     "ManagedDBConnection",
+    "ManagedDataFrame",
     "ensure_cleanup",
     "registry",
 ]

@@ -100,3 +100,26 @@ When opening an issue, include:
 - OS + Python version
 
 Security-sensitive reports: see [SECURITY.md](../SECURITY.md).
+
+## Resource Management & Cleanup
+
+Quivra guarantees that resources (files, DB connections) are released even on error.
+
+### Debugging Cleanup
+Enable DEBUG logs to see registered resources:
+```bash
+export QUIVRA_LOG_LEVEL=DEBUG
+```
+Look for:
+- "Registered cleanup task: ..."
+- "Executing cleanup task: ..."
+- "Global cleanup completed."
+
+crashes without cleanup:
+- Ensure `registry.install_signal_handlers()` is called if running as a script.
+- `kill -9` (SIGKILL) cannot be caught and will bypass cleanup. Use `kill -15` (SIGTERM).
+
+### Common Issues
+- **File Locked**: If a `ManagedTempFile` isn't deleted, check if some other process (or antivirus) locked it.
+- **Memory Leak**: Use `ManagedDataFrame` or `@ensure_cleanup` to scope memory usage.
+- **Scope Nesting**: Resources registered in a scope are ONLY cleaned when that scope exits.

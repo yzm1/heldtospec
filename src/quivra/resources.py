@@ -433,3 +433,39 @@ class ManagedDBConnection(ManagedResource):
                 logger.warning(f"ManagedDBConnection {self.name} has no close() or dispose()")
         except Exception as e:
             logger.warning(f"Error closing DB connection {self.name}: {e}")
+
+class ManagedDataFrame(ManagedResource):
+    """
+    Wraps a DataFrame (Polars/Pandas) to allow explicit memory release.
+    """
+    def __init__(
+        self, 
+        df: Any,
+        name: str | None = None,
+        priority: CleanupPriority = CleanupPriority.LOW
+    ):
+        self._df = df
+        safe_name = name or f"dataframe-{id(self)}"
+        
+        super().__init__(
+            name=safe_name, 
+            priority=priority,
+            description=f"Managed DataFrame: {safe_name}"
+        )
+
+    def cleanup(self) -> None:
+        if self._df is not None:
+            self._df = None
+            import gc
+            gc.collect()
+            logger.debug(f"Released dataframe memory: {self.name}")
+
+    def __getattr__(self, name: str) -> Any:
+        if self._df is None:
+            raise RuntimeError(f"Accessing cleaned up DataFrame: {self.name}")
+        return getattr(self._df, name)
+
+    def __repr__(self) -> str:
+        if self._df is None:
+            return f"<ManagedDataFrame {self.name} (cleaned)>"
+        return repr(self._df)
