@@ -14,6 +14,7 @@ class ValidationIssue:
     message: str
     context: dict[str, Any] = field(default_factory=dict)
     severity: str = "error"  # "error", "warning"
+    suggestion: str | None = None
 
 
 @dataclass

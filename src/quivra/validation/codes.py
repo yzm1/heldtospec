@@ -19,12 +19,14 @@ class ValidationErrorCode(str, Enum):
     UNKNOWN_METRIC = "E1003"
     UNKNOWN_SOURCE = "E1004"
     INVALID_THRESHOLD = "E1005"
+    CONFIG_MISSING_FIELD = "E1006"
 
     # E2xxx: Data Source Errors
     SOURCE_NOT_FOUND = "E2001"
     SCHEMA_MISMATCH = "E2002"
     EMPTY_DATASET = "E2003"
     COLUMN_NOT_FOUND = "E2004"
+    DATA_LOAD_ERROR = "E2005"
 
     # E3xxx: Connection Errors
     CONNECTION_FAILED = "E3001"
@@ -34,6 +36,8 @@ class ValidationErrorCode(str, Enum):
     # E4xxx: Metric Errors
     METRIC_EXECUTION_FAILED = "E4001"
     TYPE_CONVERSION_ERROR = "E4002"
+    METRIC_EXECUTION_ERROR = "E4003"
+    THRESHOLD_VIOLATION = "E4004"
 
     # E5xxx: Runtime Errors
     INTERNAL_ERROR = "E5001"

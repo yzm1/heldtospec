@@ -49,6 +49,7 @@ def validate_data_source(
                 message=msg,
                 severity="error",
                 context={"dataset": ds.name},
+                suggestion="Check file path, permissions, or file format.",
             )
         )
         return None
@@ -94,6 +95,7 @@ def validate_analysis_task(
                     code=ValidationErrorCode.CONFIG_MISSING_FIELD,
                     message=msg,
                     context={"task": task.name},
+                    suggestion="Add the missing data source to the 'data_sources' section.",
                 )
             )
             task_valid = False
@@ -124,6 +126,9 @@ def validate_analysis_task(
                         code=ValidationErrorCode.CONFIG_INVALID,
                         message=error_msg,
                         context={"task": task.name, "reference": alias},
+                        suggestion=f"Did you mean: {', '.join(repr(s) for s in suggestions)}?"
+                        if suggestions
+                        else "Check data_sources definition.",
                     )
                 )
                 task_valid = False
@@ -150,11 +155,21 @@ def validate_analysis_task(
         if metric_name not in available_metrics:
             msg = f"Task '{task.name}' references unknown metric '{metric_name}'."
             logger.error(f"  [FAIL] {msg}")
+            # Try to suggest similar metrics
+            from difflib import get_close_matches
+
+            suggestions = get_close_matches(
+                metric_name, available_metrics, n=3, cutoff=0.6
+            )
+
             issues.append(
                 ValidationIssue(
                     code=ValidationErrorCode.CONFIG_INVALID,
                     message=msg,
                     context={"task": task.name, "metric": metric_name},
+                    suggestion=f"Did you mean: {', '.join(suggestions)}?"
+                    if suggestions
+                    else "Check 'quivra list-metrics' for available metrics.",
                 )
             )
             task_valid = False
@@ -202,6 +217,7 @@ def validate_analysis_task(
                             code=ValidationErrorCode.SCHEMA_MISMATCH,
                             message=msg,
                             context={"task": task.name, "missing": missing_cols},
+                            suggestion="Verify column names in the dataset schema or correct the configuration.",
                         )
                     )
                     task_valid = False
