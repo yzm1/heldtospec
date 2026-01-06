@@ -9,6 +9,7 @@ from ..config import DatabaseSource, FileSource
 from ..errors import ConfigError, DataIngestError, RemoteSourceError
 from ..log import logger
 from ..progress import ProgressCallback
+from ..retry import RetryPolicy, execute_with_retry
 from ..timeout import NullTimeoutContext, TimeoutContext
 
 # Import loaders to trigger registration
@@ -46,6 +47,7 @@ def load_source(
     cancellation_token: CancellationToken | None = None,
     on_progress: ProgressCallback | None = None,
     timeout_ctx: TimeoutContext | NullTimeoutContext | None = None,
+    retry_policy: RetryPolicy | None = None,
 ) -> pl.LazyFrame:
     """Loads, processes (select, rename, filter, normalize), and returns a LazyFrame.
 
@@ -54,6 +56,7 @@ def load_source(
         cancellation_token: Optional token to check for cancellation requests
         on_progress: Optional callback for progress updates (current, total)
         timeout_ctx: Optional timeout context for time-limiting the operation
+        retry_policy: Optional retry policy for transient errors (mostly for remote sources)
 
     Returns:
         A Polars LazyFrame with the loaded and processed data
@@ -101,9 +104,20 @@ def load_source(
         else:
             raise ConfigError(f"Unknown source type: {type(source)}")
 
+    def _do_load():
+        # Inner function to wrap with retry logic
+        if cancellation_token:
+            cancellation_token.raise_if_cancelled()
+        return plugin.load(source)
+
     try:
-        # --- Initial Load via Plugin ---
-        lf = plugin.load(source)
+        # --- Initial Load via Plugin (with Retry) ---
+        if retry_policy:
+            lf = execute_with_retry(
+                _do_load, retry_policy, context_msg=f"Loading source '{source.alias}'"
+            )
+        else:
+            lf = _do_load()
 
         # --- Apply Data Path (if applicable) ---
         if isinstance(source, FileSource) and source.data_path:

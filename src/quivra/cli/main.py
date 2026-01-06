@@ -21,12 +21,13 @@ from ..config import AnalysisTask, RootConfig
 from ..config.utils import substitute_env_vars
 from ..dag import build_dataset
 from ..dry_run import DryRunConfig, DryRunExecutor, DryRunLevel, ExecutionPlan
-from ..errors import ConfigError, ExitCode, QuivraError
+from ..errors import ConfigError, ExitCode, QuivraError, RemoteSourceError
 from ..evaluator import ThresholdViolation, check_thresholds
 from ..log import logger
 from ..metric_loader import discover_and_load_all_metrics
 from ..pipeline_executor import PipelineExecutor
 from ..results import DegradationMode, ExecutionStatus
+from ..retry import RetryPolicy
 from ..scopes.strategies import get_scope
 from ..timeout import NullTimeoutContext, TimeoutContext
 from ..validation.converter import convert_to_report
@@ -75,6 +76,7 @@ def run_pipeline(
     executor: Executor | None = None,
     timeout_ctx: TimeoutContext | NullTimeoutContext | None = None,
     cancellation_token: CancellationToken | None = None,
+    retry_policy: RetryPolicy | None = None,
 ) -> tuple[pl.DataFrame, ExitCode, list[ThresholdViolation]]:
     """
     Orchestrates the data pipeline execution.
@@ -87,6 +89,7 @@ def run_pipeline(
         executor: Optional process pool executor for parallel execution.
         timeout_ctx: Optional timeout context.
         cancellation_token: Optional cancellation token.
+        retry_policy: Optional retry policy for transient errors.
 
     Returns:
         A tuple of (results_dataframe, exit_code, violations).
@@ -133,6 +136,7 @@ def run_pipeline(
         cancellation_token=cancellation_token,
         timeout_ctx=timeout_ctx,
         executor=executor,
+        retry_policy=retry_policy,
     )
 
     # Compatibility mapping
@@ -293,6 +297,7 @@ def run_pipeline(
     executor: Executor | None = None,
     timeout_ctx: TimeoutContext | None = None,
     cancellation_token: CancellationToken | None = None,
+    retry_policy: RetryPolicy | None = None,
 ) -> tuple[pl.DataFrame, ExitCode, list[ThresholdViolation]]:
     """
     Orchestrates the data pipeline execution.
@@ -566,6 +571,18 @@ def main() -> None:
         default="allow_partial",
         help="Degradation mode: 'strict' (fail fast) or 'allow_partial' (continue on error). Default: allow_partial",
     )
+    exec_group.add_argument(
+        "--retry-attempts",
+        type=int,
+        default=None,
+        help="Number of retry attempts for remote sources (default: 3).",
+    )
+    exec_group.add_argument(
+        "--retry-delay",
+        type=float,
+        default=None,
+        help="Initial delay in seconds between retries (default: 1.0).",
+    )
     util_group = parser.add_argument_group("Utility")
     util_group.add_argument(
         "--list-metrics",
@@ -810,6 +827,20 @@ def main() -> None:
 
         try:
             logger.info("Starting Quivra pipeline...")
+
+            # Configure Retry Policy
+            retry_policy = None
+            if args.retry_attempts is not None or args.retry_delay is not None:
+                retry_policy = RetryPolicy(
+                    max_attempts=args.retry_attempts
+                    if args.retry_attempts is not None
+                    else 3,
+                    initial_delay=args.retry_delay
+                    if args.retry_delay is not None
+                    else 1.0,
+                )
+                logger.info(f"Retry policy enabled: {retry_policy}")
+
             results_df, exit_code, violations = run_pipeline(
                 final_config,
                 validate_only=args.validate_only,
@@ -818,6 +849,7 @@ def main() -> None:
                 cancellation_token=sig_handler.token,
                 timeout_ctx=timeout_ctx,
                 executor=executor,
+                retry_policy=retry_policy,
             )
             if args.validate_only:
                 logger.info("Pipeline validation successful.")

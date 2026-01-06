@@ -8,11 +8,11 @@ from .cancellation import CancellationToken
 from .config import AnalysisTask, RootConfig
 from .dag import build_dataset
 from .errors import ConfigError, ExitCode, QuivraError
-from .evaluator import run_analysis_task
+from .evaluator import ThresholdViolation, run_analysis_task
 from .log import logger
 from .results import DegradationMode, ExecutionStatus, RunResult, TaskResult
+from .retry import RetryPolicy
 from .timeout import TimeoutContext
-from .validation.models import ThresholdViolation
 
 
 class PipelineExecutor:
@@ -27,6 +27,7 @@ class PipelineExecutor:
         cancellation_token: CancellationToken | None = None,
         timeout_ctx: TimeoutContext | None = None,
         executor: Executor | None = None,
+        retry_policy: RetryPolicy | None = None,
     ) -> RunResult:
         start_time = time.time()
         tasks_results: list[TaskResult] = []
@@ -45,7 +46,7 @@ class PipelineExecutor:
 
             try:
                 data_sources_cache[ds_def.name] = build_dataset(
-                    ds_def, executor=executor
+                    ds_def, executor=executor, retry_policy=retry_policy
                 )
             except Exception as e:
                 msg = f"Failed to build data source '{ds_def.name}': {e}"

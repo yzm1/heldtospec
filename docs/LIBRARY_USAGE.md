@@ -150,3 +150,53 @@ with global_timeout:
     with local_timeout:
         do_something(timeout_context=local_timeout)
 ```
+
+---
+
+## Retry Logic
+
+Quivra provides configurable retry logic for transient failures (networking, temporary file locks, etc.).
+
+### Usage via `RetryPolicy`
+
+You can configure a `RetryPolicy` and pass it to the pipeline executor or ingestion functions.
+
+```python
+from quivra.retry import RetryPolicy
+from quivra.pipeline_executor import PipelineExecutor
+
+# Configure policy
+policy = RetryPolicy(
+    max_attempts=5,
+    initial_delay=2.0,
+    backoff_factor=1.5,
+    jitter=True
+)
+
+# Execute pipeline with policy
+executor = PipelineExecutor()
+results, status, violations = executor.execute(
+    config,
+    retry_policy=policy
+)
+```
+
+The policy applies primarily to:
+- Remote file ingestion (HTTP/S, S3, etc.)
+- Database connections (if plugins support it)
+- Transient IO errors during loading
+
+### Decorator Usage
+
+You can also use the retry logic in your own custom code extensions:
+
+```python
+from quivra.retry import retry_with_policy, RetryPolicy
+
+policy = RetryPolicy(max_attempts=3)
+
+@retry_with_policy(policy)
+def fetch_external_data(url):
+    # ... logic that might fail ...
+    pass
+```

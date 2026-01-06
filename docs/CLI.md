@@ -20,6 +20,9 @@ quivra [command] [options]
 | `--no-cache` | Disable file caching. |
 | `--timeout <sec>` | Global timeout in seconds. |
 | `-j, --workers <n>` | Number of parallel workers (default: 1). |
+| `--degradation-mode <mode>` | 'strict' or 'allow_partial' (default: allow_partial). |
+| `--retry-attempts <n>` | Max retry attempts for remote sources (default: 3). |
+| `--retry-delay <sec>` | Initial retry delay in seconds (default: 1.0). |
 
 ## Output Control
 

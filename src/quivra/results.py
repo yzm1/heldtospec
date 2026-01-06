@@ -4,8 +4,13 @@ from typing import Any, Optional
 
 import polars as pl
 
+# from .validation.models import ThresholdViolation
+# To avoid ImportErrors until refactoring, typing usage only or import from evaluator
+# However, evaluator imports might accept circular if inside methods, but this is top level.
+# For now, let's redefine it or move it.
+# Actually, let's try importing from evaluator if it works.
+from .evaluator import ThresholdViolation
 from .metric_result import MetricResult
-from .validation.models import ThresholdViolation
 
 
 class ExecutionStatus(str, Enum):

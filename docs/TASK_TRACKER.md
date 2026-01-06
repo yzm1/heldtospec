@@ -1235,13 +1235,13 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.5.1 | Define `RetryPolicy` dataclass (attempts, backoff, exceptions) | None | PLAN_retry_logic.md | Low | Should | not-started | |
-| 17.5.2 | Implement simple retry decorator using `RetryPolicy` | 17.5.1 | Core logic | Low | Should | not-started | |
-| 17.5.3 | Update `ingest.py` (remote sources) to accept `retry_policy` | 17.5.2 | Library support | Medium | Should | not-started | |
-| 17.5.4 | **CLI:** Configure default retry policy from flags | 17.5.3 | CLI integration | Low | Should | not-started | |
-| 17.5.5 | **CLI:** Add `--retry-attempts` flag | 17.5.4 | CLI option | Low | Should | not-started | |
-| 17.5.6 | Write unit tests for retry logic | 17.5.2 | tests/unit/ | Medium | Should | not-started | |
-| 17.5.7 | Document retry usage | 17.5.1 | docs/LIBRARY_USAGE.md | Low | Should | not-started | |
+| 17.5.1 | Define `RetryPolicy` dataclass (attempts, backoff, exceptions) | None | PLAN_retry_logic.md | Low | Should | completed | A1 |
+| 17.5.2 | Implement simple retry decorator using `RetryPolicy` | 17.5.1 | Core logic | Low | Should | completed | A1 |
+| 17.5.3 | Update `ingest.py` (remote sources) to accept `retry_policy` | 17.5.2 | Library support | Medium | Should | completed | A1 |
+| 17.5.4 | **CLI:** Configure default retry policy from flags | 17.5.3 | CLI integration | Low | Should | completed | A1 |
+| 17.5.5 | **CLI:** Add `--retry-attempts` flag | 17.5.4 | CLI option | Low | Should | completed | A1 |
+| 17.5.6 | Write unit tests for retry logic | 17.5.2 | tests/unit/ | Medium | Should | completed | A1 |
+| 17.5.7 | Document retry usage | 17.5.1 | docs/LIBRARY_USAGE.md | Low | Should | completed | A1 |
 
 ### 17.6 Log Redaction (Library-First)
 
