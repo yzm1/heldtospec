@@ -1,0 +1,234 @@
+import logging
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional, Type
+
+from ..errors import ConfigError
+
+logger = logging.getLogger(__name__)
+
+# --- 1. Version Definition ---
+
+
+@dataclass(frozen=True, order=True)
+class SchemaVersion:
+    """Represents a configuration schema version."""
+
+    major: int
+    minor: int = 0
+    patch: int = 0
+
+    def __str__(self) -> str:
+        return f"v{self.major}.{self.minor}"
+
+    @classmethod
+    def from_string(cls, v_str: str) -> "SchemaVersion":
+        """Parses a version string like 'v1.0' or '1'."""
+        s = v_str.lower().lstrip("v")
+        parts = s.split(".")
+        try:
+            major = int(parts[0])
+            minor = int(parts[1]) if len(parts) > 1 else 0
+            patch = int(parts[2]) if len(parts) > 2 else 0
+            return cls(major, minor, patch)
+        except ValueError:
+            raise ConfigError(f"Invalid version string: '{v_str}'")
+
+
+# --- 2. Migration Definition ---
+
+
+class Migration(ABC):
+    """Abstract base class for configuration migrations."""
+
+    source_version: SchemaVersion
+    target_version: SchemaVersion
+    description: str
+
+    @abstractmethod
+    def apply(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Apply transformation to the raw configuration dictionary."""
+        pass
+
+
+# --- 3. Available Migrations ---
+
+ALL_MIGRATIONS: list[type[Migration]] = []
+
+
+def register_migration(cls: type[Migration]) -> type[Migration]:
+    ALL_MIGRATIONS.append(cls)
+    return cls
+
+
+@register_migration
+class MigrationV0_1ToV0_2(Migration):
+    source_version = SchemaVersion(0, 1)
+    target_version = SchemaVersion(0, 2)
+    description = "Normalization to v0.2"
+
+    def apply(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Migrates legacy flat config to v0.2 structure."""
+        if "version" not in data:
+            data["version"] = "0.2"
+
+        # If data has root-level 'metrics' or 'data', wrap them in a task
+        if "metrics" in data or "data" in data or "checks" in data:
+            # Check if already in new format to avoid double-wrapping (though heuristics should catch this)
+            if "analysis_tasks" in data or "validate" in data:
+                # Already reasonably structured, maybe just rename keys or add version
+                return data
+
+            # Construct a default task
+            task = {}
+            checks = []
+
+            if "metrics" in data:
+                # Old metrics: { my_metric: ... } -> New: list of metrics
+                metrics_raw = data.pop("metrics")
+                if isinstance(metrics_raw, dict):
+                    for alias, spec in metrics_raw.items():
+                        if isinstance(spec, dict):
+                            # legacy: type: "row_count"
+                            m_name = spec.get("type", alias)
+                            m_params = spec.get("params", {})
+                            # Also handle 'column' if it existed at this level?
+                            checks.append({"name": m_name, "parameters": m_params})
+                        elif isinstance(spec, str):
+                            checks.append(spec)
+                elif isinstance(metrics_raw, list):
+                    checks.extend(metrics_raw)
+
+            if "checks" in data:
+                c = data.pop("checks")
+                if isinstance(c, list):
+                    checks.extend(c)
+
+            if checks:
+                task["checks"] = checks
+
+            source_name = "default_source"
+            if "data" in data:
+                source_data = data.pop("data")
+                # Move to data_sources with properly nested 'files'
+                ds_name = source_name
+                ds_path = "data.csv"  # default fallback
+                ds_type = "file"
+
+                if isinstance(source_data, dict):
+                    if "source" in source_data:
+                        ds_path = source_data["source"]
+                    # If legacy had 'type', assume it applies to the file
+                    # If legacy had additional fields, where do they go?
+                    pass
+
+                # Construct FileSource
+                file_source = {"alias": "main", "path": ds_path}
+
+                ds = {"name": ds_name, "files": [file_source]}
+
+                data.setdefault("data_sources", []).append(ds)
+
+            task["name"] = "default_legacy_task"
+            task["dataset"] = source_name
+            task["scope"] = "table"  # Default scope needed for AnalysisTask
+
+            data.setdefault("analysis_tasks", []).append(task)
+
+        return data
+
+
+# --- 4. Migrator Engine ---
+
+
+class ConfigMigrator:
+    """Handles detection and migration of config versions."""
+
+    def __init__(self, target_version: SchemaVersion = SchemaVersion(0, 2)):
+        self.target_version = target_version
+        self._migrations_map: dict[SchemaVersion, Migration] = {}
+        self._build_migration_map()
+
+    def _build_migration_map(self):
+        # Build strict graph: source -> migration
+        # This simple implementation assumes a linear path v1 -> v2 -> v3
+        for m_cls in ALL_MIGRATIONS:
+            m = m_cls()
+            if m.source_version in self._migrations_map:
+                logger.warning(
+                    f"Duplicate migration source {m.source_version} found. Overwriting."
+                )
+            self._migrations_map[m.source_version] = m
+
+    def detect_version(self, data: dict[str, Any]) -> SchemaVersion:
+        """Detect version from data or heuristics."""
+        # 1. Explicit
+        if "version" in data:
+            return SchemaVersion.from_string(str(data["version"]))
+
+        # 2. Heuristics
+        # If no version, assume v1.0 (legacy) which maps to initial schema?
+        # Or if 'datasets' key exists, it might be legacy if we rename it.
+        # For now, let's assume default is same as current 0.2 if unknown,
+        # or establish a distinct 'unversioned' baseline.
+
+        # Let's say unversioned = 0.1
+        return SchemaVersion(0, 1)
+
+    def migrate(self, data: dict[str, Any], dry_run: bool = False) -> dict[str, Any]:
+        """Migrate configuration to the target version."""
+        current_v = self.detect_version(data)
+
+        if current_v == self.target_version:
+            return data
+
+        if current_v > self.target_version:
+            logger.warning(
+                f"Config version {current_v} is newer than supported {self.target_version}. "
+                "Proceeding without migration (might fail)."
+            )
+            return data
+
+        logger.info(f"Migrating config from {current_v} to {self.target_version}...")
+
+        migrated_data = (
+            data.copy() if not dry_run else data
+        )  # Ensure we don't mutate original if needed, though we usually return new dict
+        # Actually deep copy is safer
+        import copy
+
+        migrated_data = copy.deepcopy(data)
+
+        # Apply chain
+        steps = 0
+        max_steps = 100  # Prevent infinite loops
+
+        while current_v < self.target_version:
+            steps += 1
+            if steps > max_steps:
+                raise ConfigError("Migration failed: Infinite loop or path too long.")
+
+            migration = self._migrations_map.get(current_v)
+            if not migration:
+                # No direct path. If we assumed 0.1 and target is 0.2 but no migration defined,
+                # maybe 0.1 IS compatible with 0.2?
+                # Or maybe we just warn.
+                logger.debug(
+                    f"No migration defined from {current_v}. Assuming compatible."
+                )
+                break
+
+            logger.info(
+                f"Applying migration: {migration.description} ({migration.source_version} -> {migration.target_version})"
+            )
+            if not dry_run:
+                migrated_data = migration.apply(migrated_data)
+
+            current_v = migration.target_version
+
+        return migrated_data
+
+
+# --- Default Instance ---
+# Current library version target
+CURRENT_CONFIG_VERSION = SchemaVersion(0, 2)

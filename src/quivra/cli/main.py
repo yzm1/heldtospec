@@ -19,6 +19,7 @@ from ..cancellation import CancellationToken
 from ..capabilities import ScopeCapability
 from ..config import AnalysisTask, RootConfig
 from ..config.utils import substitute_env_vars
+from ..config.versioning import ConfigMigrator
 from ..dag import build_dataset
 from ..dry_run import DryRunConfig, DryRunExecutor, DryRunLevel, ExecutionPlan
 from ..errors import ConfigError, ExitCode, QuivraError, RemoteSourceError
@@ -215,6 +216,28 @@ def load_configs_from_paths(paths: list[Path]) -> RootConfig:
             yaml_content = substitute_env_vars(yaml_content)
 
             data = yaml.safe_load(yaml_content)
+
+            if data is not None:
+                # Perform version check and migration
+                migrator = ConfigMigrator()
+
+                # Check current version
+                try:
+                    current_version = migrator.detect_version(data)
+                    target_version = migrator.target_version
+
+                    if current_version != target_version:
+                        logger.info(
+                            f"Config '{p}' version {current_version} differs from target {target_version}. Attempting migration..."
+                        )
+                        data = migrator.migrate(data)
+                        logger.info(
+                            f"Successfully migrated config '{p}' to version {target_version}"
+                        )
+                except Exception as e:
+                    # Log but try to continue loading - validation will fail if critical
+                    logger.warning(f"Migration check/execution failed for {p}: {e}")
+
             loaded_cfgs.append(
                 RootConfig() if data is None else RootConfig.model_validate(data)
             )
