@@ -21,6 +21,7 @@ from pydantic import (
 
 # from ..errors import ConfigError # Not directly used here anymore for model validation
 from ..log import logger
+from ..sampling import SamplingConfig
 from .anomaly import AnomalyDetectionConfig
 
 
@@ -88,6 +89,7 @@ class FileSource(BaseModel):
     json_columns_to_normalize: list[str] | None = None
     table: str | None = None
     query: str | None = None
+    sampling: SamplingConfig | None = None
 
 
 class DatabaseSource(BaseModel):
@@ -96,6 +98,7 @@ class DatabaseSource(BaseModel):
     query: str
     cols: list[str] | Literal["All", "None"] = "All"
     rename: dict[str, str] = Field(default_factory=dict)
+    sampling: SamplingConfig | None = None
 
 
 class JoinRule(BaseModel):

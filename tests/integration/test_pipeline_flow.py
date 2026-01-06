@@ -4,7 +4,7 @@ import re
 import polars as pl
 import pytest
 
-from quivra.capabilities import ViewCapability  # Import for test metrics
+from quivra.capabilities import ScopeCapability  # Import for test metrics
 from quivra.cli.main import load_configs_from_paths, run_pipeline
 from quivra.config import RootConfig  # For type hinting
 from quivra.errors import ConfigError

@@ -13,6 +13,7 @@ from .errors import ConfigError, DataJoinError
 from .ingest import load_source
 from .log import logger
 from .retry import RetryPolicy
+from .sampling import SamplingConfig
 
 
 def _split_join_key(alias_dot_col: str, key_role: str) -> tuple[str, str]:
@@ -33,6 +34,7 @@ def build_dataset(
     ds: DataSourceDefinition,
     executor: Executor | None = None,
     retry_policy: RetryPolicy | None = None,
+    sampling_config: SamplingConfig | None = None,
 ) -> pl.LazyFrame:
     """Loads sources and executes joins defined in a Dataset configuration."""
     logger.info(f"Building dataset: '{ds.name}'")
@@ -48,12 +50,16 @@ def build_dataset(
     if executor and len(ds.files) > 1:
         future_to_alias = {
             executor.submit(
-                load_source, source, retry_policy=retry_policy
+                load_source,
+                source,
+                retry_policy=retry_policy,
+                sampling_config=sampling_config,
             ): source.alias
             for source in ds.files
         }
         for future in as_completed(future_to_alias):
             alias = future_to_alias[future]
+
             try:
                 frames[alias] = future.result()
             except Exception as e:
@@ -65,7 +71,11 @@ def build_dataset(
         for source in ds.files:
             try:
                 # load_source handles FileNotFoundError, ConfigError, DataIngestError
-                frames[source.alias] = load_source(source, retry_policy=retry_policy)
+                frames[source.alias] = load_source(
+                    source,
+                    retry_policy=retry_policy,
+                    sampling_config=sampling_config,
+                )
             except Exception as e:
                 # Log and re-raise to halt dataset build if any source fails
                 logger.error(

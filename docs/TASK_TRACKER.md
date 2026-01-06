@@ -1271,22 +1271,22 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.8.1 | Create `src/quivra/sampling/` package | None | PLAN_auto_sampling.md | Low | Should | not-started | |
-| 17.8.2 | Define SamplingStrategy enum | 17.8.1 | head/tail/random/stratified | Low | Should | not-started | |
-| 17.8.3 | Implement SamplingConfig model | 17.8.2 | Config schema | Low | Should | not-started | |
-| 17.8.4 | Implement DataSampler class | 17.8.3 | Core sampling engine | Medium | Should | not-started | |
-| 17.8.5 | Implement head/tail sampling | 17.8.4 | First/last N rows | Low | Should | not-started | |
-| 17.8.6 | Implement random sampling | 17.8.4 | Random N rows | Medium | Should | not-started | |
-| 17.8.7 | Implement stratified sampling | 17.8.4 | By column values | High | Could | not-started | |
-| 17.8.8 | Integrate with data loading | 17.8.4 | Auto-sample large files | Medium | Should | not-started | |
-| 17.8.9 | Add source-level sampling config | 17.8.3 | Per-source YAML | Low | Should | not-started | |
-| 17.8.10 | Add `--sample` CLI flag | 17.8.4 | Quick sample mode | Low | Should | not-started | |
-| 17.8.11 | Add `--sample-size` CLI flag | 17.8.4 | Row count | Low | Should | not-started | |
-| 17.8.12 | Add warning when sampling active | 17.8.8 | User notification | Low | Should | not-started | |
-| 17.8.13 | Write unit tests for sampling | 17.8.4 | tests/unit/ | Medium | Should | not-started | |
-| 17.8.14 | Test sampling determinism | 17.8.6 | Reproducible results | Medium | Should | not-started | |
-| 17.8.15 | Benchmark sampling performance | 17.8.8 | benchmarks/ | Low | Could | not-started | |
-| 17.8.16 | Document sampling strategies | 17.8.10 | docs/PERFORMANCE.md | Low | Should | not-started | |
+| 17.8.1 | Create `src/quivra/sampling/` package | None | PLAN_auto_sampling.md | Low | Should | in-progress | A1 |
+| 17.8.2 | Define SamplingStrategy enum | 17.8.1 | head/tail/random/stratified | Low | Should | in-progress | A1 |
+| 17.8.3 | Implement SamplingConfig model | 17.8.2 | Config schema | Low | Should | in-progress | A1 |
+| 17.8.4 | Implement DataSampler class | 17.8.3 | Core sampling engine | Medium | Should | in-progress | A1 |
+| 17.8.5 | Implement head/tail sampling | 17.8.4 | First/last N rows | Low | Should | in-progress | A1 |
+| 17.8.6 | Implement random sampling | 17.8.4 | Random N rows | Medium | Should | in-progress | A1 |
+| 17.8.7 | Implement stratified sampling | 17.8.4 | By column values | High | Could | in-progress | A1 |
+| 17.8.8 | Integrate with data loading | 17.8.4 | Auto-sample large files | Medium | Should | in-progress | A1 |
+| 17.8.9 | Add source-level sampling config | 17.8.3 | Per-source YAML | Low | Should | in-progress | A1 |
+| 17.8.10 | Add `--sample` CLI flag | 17.8.4 | Quick sample mode | Low | Should | in-progress | A1 |
+| 17.8.11 | Add `--sample-size` CLI flag | 17.8.4 | Row count | Low | Should | in-progress | A1 |
+| 17.8.12 | Add warning when sampling active | 17.8.8 | User notification | Low | Should | in-progress | A1 |
+| 17.8.13 | Write unit tests for sampling | 17.8.4 | tests/unit/ | Medium | Should | in-progress | A1 |
+| 17.8.14 | Test sampling determinism | 17.8.6 | Reproducible results | Medium | Should | in-progress | A1 |
+| 17.8.15 | Benchmark sampling performance | 17.8.8 | benchmarks/ | Low | Could | in-progress | A1 |
+| 17.8.16 | Document sampling strategies | 17.8.10 | docs/PERFORMANCE.md | Low | Should | in-progress | A1 |
 
 ### 17.9 Config Schema Versioning
 

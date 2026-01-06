@@ -28,6 +28,7 @@ from ..metric_loader import discover_and_load_all_metrics
 from ..pipeline_executor import PipelineExecutor
 from ..results import DegradationMode, ExecutionStatus
 from ..retry import RetryPolicy
+from ..sampling import SamplingConfig, SamplingStrategy
 from ..scopes.strategies import get_scope
 from ..timeout import NullTimeoutContext, TimeoutContext
 from ..validation.converter import convert_to_report
@@ -55,11 +56,10 @@ from .help_text import (
 from .lineage import handle_lineage_command, register_lineage_commands
 from .log import configure_logging
 from .migrate import migrate_config
-from .output import OutputFormat, output_results
+from .output import OutputFormat, output_results, results_to_dataframe
 from .profile import handle_profile_command, register_profile_commands
 from .signals import SignalHandler
 from .watch import (
-    handle_watch_command,
     learn_baselines,
     register_watch_commands,
     run_detection,
@@ -77,6 +77,7 @@ def run_pipeline(
     timeout_ctx: TimeoutContext | NullTimeoutContext | None = None,
     cancellation_token: CancellationToken | None = None,
     retry_policy: RetryPolicy | None = None,
+    sampling_config: SamplingConfig | None = None,
 ) -> tuple[pl.DataFrame, ExitCode, list[ThresholdViolation]]:
     """
     Orchestrates the data pipeline execution.
@@ -90,6 +91,7 @@ def run_pipeline(
         timeout_ctx: Optional timeout context.
         cancellation_token: Optional cancellation token.
         retry_policy: Optional retry policy for transient errors.
+        sampling_config: Optional sampling configuration.
 
     Returns:
         A tuple of (results_dataframe, exit_code, violations).
@@ -137,6 +139,7 @@ def run_pipeline(
         timeout_ctx=timeout_ctx,
         executor=executor,
         retry_policy=retry_policy,
+        sampling_config=sampling_config,
     )
 
     # Compatibility mapping
@@ -183,9 +186,8 @@ def run_pipeline(
         # Wait, usually error is worse than threshold. Let's check legacy.
         pass
 
-    from .output import _results_to_dataframe
-
-    df = _results_to_dataframe(all_records)
+    # Convert records to DataFrame using proper serialization
+    df = results_to_dataframe(all_records)
 
     return df, exit_code, all_violations
 
@@ -286,145 +288,6 @@ def _print_execution_plan(plan: ExecutionPlan):
         console.print(
             "\n[bold red]Plan is invalid due to validation errors.[/bold red]"
         )
-
-
-def run_pipeline(
-    cfg: RootConfig,
-    validate_only: bool = False,
-    stream_output_path: Path | None = None,
-    # New options
-    degradation_mode: str = "allow_partial",  # "strict" or "allow_partial" (default)
-    executor: Executor | None = None,
-    timeout_ctx: TimeoutContext | None = None,
-    cancellation_token: CancellationToken | None = None,
-    retry_policy: RetryPolicy | None = None,
-) -> tuple[pl.DataFrame, ExitCode, list[ThresholdViolation]]:
-    """
-    Orchestrates the data pipeline execution.
-
-    Args:
-        cfg: The root configuration object.
-        validate_only: If True, only validates the config and data sources, then exits.
-        stream_output_path: Path to write parquet results incrementally.
-        degradation_mode: "strict" or "allow_partial".
-        executor: Optional process pool executor for parallel execution.
-        timeout_ctx: Optional timeout context.
-        cancellation_token: Optional cancellation token.
-
-    Returns:
-        A tuple of (results_dataframe, exit_code, violations).
-    """
-    logger.info("Initializing pipeline executor...")
-
-    # 1. Validation Logic
-    # We maintain the legacy validation block for 'validate_only' or pre-check
-    # because PipelineExecutor.execute() runs the pipeline immediately.
-    # However, for full execution, we want PipelineExecutor to handle everything.
-
-    data_sources_cache: dict[str, pl.LazyFrame] = {}
-
-    if validate_only:
-        # Simplified validation pass using DryRunExecutor which is cleaner
-        # This duplicates logic in main() for --validate, but run_pipeline is also a library function
-        # For now, retain the manual loop only for validate_only=True legacy calls
-
-        logger.info("Validate Only: Checking data sources...")
-        pipeline_exit_code = ExitCode.SUCCESS
-
-        # Check for early cancellation
-        if cancellation_token is not None:
-            cancellation_token.raise_if_cancelled()
-
-        if not cfg.data_sources:
-            logger.warning("No data sources defined.")
-
-        for ds_def in cfg.data_sources or []:
-            try:
-                data_sources_cache[ds_def.name] = build_dataset(
-                    ds_def, executor=executor
-                )
-            except Exception as e:
-                logger.error(f"Failed to build data source '{ds_def.name}': {e}.")
-
-        logger.info("Validating tasks...")
-        for task_config in cfg.analysis_tasks or []:
-            if task_config.data_source_name not in data_sources_cache:
-                msg = f"DS '{task_config.data_source_name}' for Task '{task_config.name}' unavailable."
-                raise ConfigError(msg)
-
-            input_df_val = data_sources_cache[task_config.data_source_name]
-            avail_cols = input_df_val.collect_schema().names()
-            try:
-                scope = get_scope(task_config.scope)
-                scope.get_validated_options(task_config, avail_cols)
-                _validate_metric_capabilities(task_config, scope.provides_capabilities)
-                logger.info(f"Task '{task_config.name}' passed validation.")
-            except Exception as e:
-                logger.error(f"Validation failed for Task '{task_config.name}': {e}")
-                raise
-
-        logger.info("Validation successful.")
-        return pl.DataFrame(), ExitCode.SUCCESS, []
-
-    # --- EXECUTION PHASE ---
-
-    try:
-        mode = DegradationMode(degradation_mode)
-    except ValueError:
-        logger.warning(
-            f"Invalid degradation mode '{degradation_mode}', defaulting to ALLOW_PARTIAL"
-        )
-        mode = DegradationMode.ALLOW_PARTIAL
-
-    pipeline_exec = PipelineExecutor(mode=mode)
-
-    result = pipeline_exec.execute(
-        cfg,
-        cancellation_token=cancellation_token,
-        timeout_ctx=timeout_ctx,
-        executor=executor,
-    )
-
-    # Compatibility mapping to legacy tuple return
-    exit_code = ExitCode.SUCCESS
-
-    # Map high-level status to ExitCode
-    if result.status == ExecutionStatus.FAILURE:
-        exit_code = ExitCode.METRIC_ERROR
-    elif result.status == ExecutionStatus.ERROR:
-        exit_code = ExitCode.UNEXPECTED_ERROR
-
-    # Aggregate lists
-    all_records = []
-    all_violations = []
-    has_failed_tasks = False
-
-    for task in result.tasks:
-        all_records.extend(task.records)
-        all_violations.extend(task.violations)
-        if not task.is_success:
-            has_failed_tasks = True
-
-    # If we have violations, that usually escalates to THRESHOLD_VIOLATION
-    # unless we have a stronger error.
-    if all_violations:
-        if exit_code < ExitCode.THRESHOLD_VIOLATION:
-            exit_code = ExitCode.THRESHOLD_VIOLATION
-
-    # If partial/failure status but code is still SUCCESS (e.g. only skipped tasks?), escalate?
-    if has_failed_tasks and exit_code == ExitCode.SUCCESS:
-        exit_code = ExitCode.METRIC_ERROR
-
-    if result.global_errors:
-        # If config/pipeline level errors occurred
-        if exit_code < ExitCode.CONFIG_ERROR:
-            exit_code = ExitCode.CONFIG_ERROR
-
-    from .output import _results_to_dataframe
-
-    df = _results_to_dataframe(all_records)
-
-    return df, exit_code, all_violations
 
 
 def _format_parameters(schema: dict[str, Any] | None) -> str:
@@ -553,6 +416,31 @@ def main() -> None:
         type=float,
         help="Global timeout for the pipeline execution in seconds.",
     )
+    exec_group.add_argument(
+        "--sample",
+        action="store_true",
+        help="Enable data sampling (auto strategy if not specified).",
+    )
+    exec_group.add_argument(
+        "--sample-size",
+        type=int,
+        default=1000,
+        help="Sample size (rows) when sampling is active (default: 1000).",
+    )
+    exec_group.add_argument(
+        "--sample-seed",
+        type=int,
+        default=42,
+        help="Random seed for sampling (default: 42).",
+    )
+    exec_group.add_argument(
+        "--sample-strategy",
+        type=str,
+        choices=[s.value for s in SamplingStrategy],
+        default="head",
+        help="Sampling strategy to use (default: head).",
+    )
+
     exec_group.add_argument(
         "--parallel",
         action="store_true",
@@ -873,6 +761,20 @@ def main() -> None:
                 )
                 logger.info(f"Retry policy enabled: {retry_policy}")
 
+            # Create Sampling Config
+            sampling_config = None
+            if args.sample:
+                strategy = SamplingStrategy(args.sample_strategy)
+                sampling_config = SamplingConfig(
+                    enabled=True,
+                    strategy=strategy,
+                    size=args.sample_size,
+                    seed=args.sample_seed,
+                )
+                logger.info(
+                    f"Data sampling enabled: {strategy.value} ({args.sample_size} rows)"
+                )
+
             results_df, exit_code, violations = run_pipeline(
                 final_config,
                 validate_only=args.validate_only,
@@ -882,6 +784,7 @@ def main() -> None:
                 timeout_ctx=timeout_ctx,
                 executor=executor,
                 retry_policy=retry_policy,
+                sampling_config=sampling_config,
             )
             if args.validate_only:
                 logger.info("Pipeline validation successful.")

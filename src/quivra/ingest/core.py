@@ -10,6 +10,7 @@ from ..errors import ConfigError, DataIngestError, RemoteSourceError
 from ..log import logger
 from ..progress import ProgressCallback
 from ..retry import RetryPolicy, execute_with_retry
+from ..sampling import DataSampler, SamplingConfig
 from ..timeout import NullTimeoutContext, TimeoutContext
 
 # Import loaders to trigger registration
@@ -48,6 +49,7 @@ def load_source(
     on_progress: ProgressCallback | None = None,
     timeout_ctx: TimeoutContext | NullTimeoutContext | None = None,
     retry_policy: RetryPolicy | None = None,
+    sampling_config: SamplingConfig | None = None,
 ) -> pl.LazyFrame:
     """Loads, processes (select, rename, filter, normalize), and returns a LazyFrame.
 
@@ -57,6 +59,9 @@ def load_source(
         on_progress: Optional callback for progress updates (current, total)
         timeout_ctx: Optional timeout context for time-limiting the operation
         retry_policy: Optional retry policy for transient errors (mostly for remote sources)
+        sampling_config: Optional global sampling configuration.
+                         If source has its own sampling, it takes precedence (or merges?).
+                         For now, we'll assume source config beats global if both present.
 
     Returns:
         A Polars LazyFrame with the loaded and processed data
@@ -285,6 +290,14 @@ def load_source(
         # --- Row Filtering ---
         if fs.row_query:
             lf = lf.filter(pl.sql_expr(fs.row_query))
+
+    # --- Sampling ---
+    # Global config overrides source config? Or vice versa?
+    # Usually specific overrides general.
+    active_sampling = source.sampling or sampling_config
+    if active_sampling and active_sampling.enabled:
+        sampler = DataSampler(active_sampling)
+        lf = sampler.sample(lf)
 
     # --- Final Checks ---
     if lf is None:

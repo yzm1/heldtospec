@@ -12,6 +12,7 @@ from .evaluator import ThresholdViolation, run_analysis_task
 from .log import logger
 from .results import DegradationMode, ExecutionStatus, RunResult, TaskResult
 from .retry import RetryPolicy
+from .sampling import SamplingConfig
 from .timeout import TimeoutContext
 
 
@@ -28,6 +29,7 @@ class PipelineExecutor:
         timeout_ctx: TimeoutContext | None = None,
         executor: Executor | None = None,
         retry_policy: RetryPolicy | None = None,
+        sampling_config: SamplingConfig | None = None,
     ) -> RunResult:
         start_time = time.time()
         tasks_results: list[TaskResult] = []
@@ -46,10 +48,14 @@ class PipelineExecutor:
 
             try:
                 data_sources_cache[ds_def.name] = build_dataset(
-                    ds_def, executor=executor, retry_policy=retry_policy
+                    ds_def,
+                    executor=executor,
+                    retry_policy=retry_policy,
+                    sampling_config=sampling_config,
                 )
             except Exception as e:
-                msg = f"Failed to build data source '{ds_def.name}': {e}"
+                msg = f"Failed to build source '{ds_def.name}': {e}"
+
                 logger.error(msg)
                 global_errors.append(msg)
 
@@ -130,11 +136,21 @@ class PipelineExecutor:
         start = time.time()
 
         try:
-            # run_analysis_task currently returns list of dicts + exit code
-            # We assume main.py implementation of calling this.
+            # Create scope iterator from the scope strategy
+            from quivra.scopes.strategies import get_scope
+
+            scope_strategy = get_scope(task_config.scope)
+            avail_cols = dataset.collect_schema().names()
+            scope_opts = scope_strategy.get_validated_options(task_config, avail_cols)
+            scope_iterator = scope_strategy.generate_slices(
+                dataset, task_config, scope_opts
+            )
+
+            # run_analysis_task returns list of dicts + exit code + violations
             raw_results, exit_code, violations = run_analysis_task(
                 task_config,
                 dataset,
+                scope_iterator,
                 data_sources_cache=data_sources_cache,
                 cancellation_token=cancellation_token,
                 timeout_ctx=timeout_ctx,
