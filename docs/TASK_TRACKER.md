@@ -1440,24 +1440,24 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.17.1 | Define ExecutionStatus enum | None | PLAN_graceful_degradation.md | Low | Should | not-started | |
-| 17.17.2 | Implement SourceResult dataclass | 17.17.1 | Result model | Low | Should | not-started | |
-| 17.17.3 | Implement MetricResult dataclass | 17.17.1 | Result model | Low | Should | not-started | |
-| 17.17.4 | Implement ViewResult dataclass | 17.17.1 | Result model | Low | Should | not-started | |
-| 17.17.5 | Implement RunResult with aggregations | 17.17.4 | Aggregated results | Medium | Should | not-started | |
-| 17.17.6 | Implement DegradationMode enum | 17.17.1 | Mode options | Low | Should | not-started | |
-| 17.17.7 | Implement DegradationConfig | 17.17.6 | Config schema | Low | Should | not-started | |
-| 17.17.8 | Implement DegradationController | 17.17.7 | Core controller | High | Should | not-started | |
-| 17.17.9 | Add threshold checking logic | 17.17.8 | Failure limits | Medium | Should | not-started | |
-| 17.17.10 | Implement ResilientExecutor | 17.17.8 | Execution wrapper | High | Should | not-started | |
-| 17.17.11 | Integrate degradation with source loading | 17.17.10 | src/quivra/ingest.py | Medium | Should | not-started | |
-| 17.17.12 | Integrate degradation with metric eval | 17.17.10 | src/quivra/evaluator.py | Medium | Should | not-started | |
-| 17.17.13 | Add `--degradation` CLI flag | 17.17.8 | CLI option | Low | Should | not-started | |
-| 17.17.14 | Update output formatters for partial | 17.17.5 | Partial result output | Medium | Should | not-started | |
-| 17.17.15 | Implement partial success exit codes | 17.17.5 | 0/1/2 codes | Low | Should | not-started | |
-| 17.17.16 | Write unit tests for degradation | 17.17.8 | tests/unit/ | Medium | Should | not-started | |
-| 17.17.17 | Write integration tests for partial | 17.17.11 | tests/integration/ | Medium | Should | not-started | |
-| 17.17.18 | Document degradation modes | 17.17.13 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
+| 17.17.1 | Define ExecutionStatus enum | None | PLAN_graceful_degradation.md | Low | Should | in-progress | A1 |
+| 17.17.2 | Implement SourceResult dataclass | 17.17.1 | Result model | Low | Should | not-started | A1 |
+| 17.17.3 | Implement MetricResult dataclass | 17.17.1 | Result model | Low | Should | not-started | A1 |
+| 17.17.4 | Implement ViewResult dataclass | 17.17.1 | Result model | Low | Should | not-started | A1 |
+| 17.17.5 | Implement RunResult with aggregations | 17.17.4 | Aggregated results | Medium | Should | not-started | A1 |
+| 17.17.6 | Implement DegradationMode enum | 17.17.1 | Mode options | Low | Should | not-started | A1 |
+| 17.17.7 | Implement DegradationConfig | 17.17.6 | Config schema | Low | Should | not-started | A1 |
+| 17.17.8 | Implement DegradationController | 17.17.7 | Core controller | High | Should | not-started | A1 |
+| 17.17.9 | Add threshold checking logic | 17.17.8 | Failure limits | Medium | Should | not-started | A1 |
+| 17.17.10 | Implement ResilientExecutor | 17.17.8 | Execution wrapper | High | Should | not-started | A1 |
+| 17.17.11 | Integrate degradation with source loading | 17.17.10 | src/quivra/ingest.py | Medium | Should | not-started | A1 |
+| 17.17.12 | Integrate degradation with metric eval | 17.17.10 | src/quivra/evaluator.py | Medium | Should | not-started | A1 |
+| 17.17.13 | Add `--degradation` CLI flag | 17.17.8 | CLI option | Low | Should | not-started | A1 |
+| 17.17.14 | Update output formatters for partial | 17.17.5 | Partial result output | Medium | Should | not-started | A1 |
+| 17.17.15 | Implement partial success exit codes | 17.17.5 | 0/1/2 codes | Low | Should | not-started | A1 |
+| 17.17.16 | Write unit tests for degradation | 17.17.8 | tests/unit/ | Medium | Should | not-started | A1 |
+| 17.17.17 | Write integration tests for partial | 17.17.11 | tests/integration/ | Medium | Should | not-started | A1 |
+| 17.17.18 | Document degradation modes | 17.17.13 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | A1 |
 
 ### 17.18 Resource Cleanup
 
