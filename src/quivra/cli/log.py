@@ -6,10 +6,14 @@ from typing import Optional
 from rich.logging import RichHandler
 
 from ..log import LOGGER_NAME
+from ..redaction import RedactingFilter
 
 
 def configure_logging(
-    verbosity: int = 0, quiet: bool = False, level_name: str | None = None
+    verbosity: int = 0,
+    quiet: bool = False,
+    level_name: str | None = None,
+    redact_secrets: bool = False,
 ) -> None:
     """Configures the logging using RichHandler.
 
@@ -20,6 +24,7 @@ def configure_logging(
                If True, sets level to ERROR.
         level_name: Explicit log level name (e.g. "DEBUG", "WARNING").
                     Overrides verbosity/quiet if provided.
+        redact_secrets: Whether to apply sensitive data redaction filter.
     """
     level = logging.INFO
 
@@ -32,12 +37,18 @@ def configure_logging(
     elif verbosity >= 1:
         level = logging.DEBUG
 
+    # Create handler
+    rich_handler = RichHandler(rich_tracebacks=True, markup=True)
+
+    if redact_secrets:
+        rich_handler.addFilter(RedactingFilter())
+
     # Configure the root logger
     logging.basicConfig(
         level=level,
         format="%(message)s",
         datefmt="[%X]",
-        handlers=[RichHandler(rich_tracebacks=True, markup=True)],
+        handlers=[rich_handler],
         force=True,  # Override any existing config
     )
 

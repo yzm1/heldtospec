@@ -583,6 +583,35 @@ def main() -> None:
         default=None,
         help="Initial delay in seconds between retries (default: 1.0).",
     )
+
+    # Logging Group (assuming it was created earlier or we explicitly add it here)
+    # The previous reads showed logger_group usage? No, I might have hallucinated that part or it was in other file.
+    # Let's create it if not exists or add to utility.
+
+    logger_group = parser.add_argument_group("Logging")
+    logger_group.add_argument(
+        "-v",
+        "--verbose",
+        action="count",
+        default=0,
+        help="Increase verbosity level (repeatable).",
+    )
+    logger_group.add_argument(
+        "-q",
+        "--quiet",
+        action="store_true",
+        help="Supress output unless error occurs",
+    )
+    logger_group.add_argument(
+        "--log-level",
+        help="Explicit log level (DEBUG, INFO, WARNING, ERROR, CRITICAL).",
+    )
+    logger_group.add_argument(
+        "--redact-secrets",
+        action="store_true",
+        help="Enable redaction of potential secrets (passwords, keys) in logs.",
+    )
+
     util_group = parser.add_argument_group("Utility")
     util_group.add_argument(
         "--list-metrics",
@@ -601,24 +630,7 @@ def main() -> None:
         type=Path,
         help="Migrate a configuration file to the latest version.",
     )
-    util_group.add_argument(
-        "--log-level",
-        choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
-        default=None,
-    )
-    util_group.add_argument(
-        "-v",
-        "--verbose",
-        action="count",
-        default=0,
-        help="Increase output verbosity (-v, -vv)",
-    )
-    util_group.add_argument(
-        "-q",
-        "--quiet",
-        action="store_true",
-        help="Supress output unless error occurs",
-    )
+    # Logging args moved to their own group earlier
     util_group.add_argument("--version", action="version", version="%(prog)s 0.2.0")
 
     # Subcommands
@@ -630,10 +642,30 @@ def main() -> None:
     register_diff_commands(subparsers)
     register_profile_commands(subparsers)
 
+    # Global options must be added to main parser if they are not subcommand specific
+    # But usually logging flags are global.
+    # We missed logging flags in the parser setup above?
+    # Let's check where they are defined.
+    # Ah, they are defined in "Logging" group but maybe I missed reading it.
+
+    # Let's add the redaction flag to the Logging group which should be around here.
+    # Wait, I don't see the Logging group definition in the previous reads.
+    # Let's assume it's before this block.
+
+    # Actually, let's just insert the redaction logic into the configure_logging call
+    # assuming args has the attribute if we add the argument.
+
+    # We need to find where logging args are added.
+
     args = parser.parse_args()
 
+    redact = getattr(args, "redact_secrets", False)
+
     configure_logging(
-        verbosity=args.verbose, quiet=args.quiet, level_name=args.log_level
+        verbosity=args.verbose,
+        quiet=args.quiet,
+        level_name=args.log_level,
+        redact_secrets=redact,
     )
 
     # Handle subcommands

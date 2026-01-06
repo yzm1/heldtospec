@@ -1247,14 +1247,14 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.6.1 | Create `src/quivra/logging/` package | None | PLAN_log_redaction.md | Low | Should | not-started | |
-| 17.6.2 | Define `SecretPattern` dataclass | 17.6.1 | Pattern registry | Low | Should | not-started | |
-| 17.6.3 | Implement `RedactingFilter(logging.Filter)` | 17.6.2 | Standard logging filter | Medium | Should | not-started | |
-| 17.6.4 | Implement default secret patterns (AWS, passwords) | 17.6.2 | Regex patterns | Medium | Should | not-started | |
-| 17.6.5 | **CLI:** Configure logger with `RedactingFilter` | 17.6.3 | CLI integration | Low | Should | not-started | |
-| 17.6.6 | **CLI:** Add `--redact-secrets` flag | 17.6.5 | CLI option | Low | Should | not-started | |
-| 17.6.7 | Write unit tests for RedactingFilter | 17.6.3 | tests/unit/ | Medium | Should | not-started | |
-| 17.6.8 | Document `RedactingFilter` usage | 17.6.3 | docs/SECURITY.md | Low | Should | not-started | |
+| 17.6.1 | Create `src/quivra/redaction.py` (deviated from pkg for safety) | None | PLAN_log_redaction.md | Low | Should | completed | A1 |
+| 17.6.2 | Define `SecretPattern` dataclass | 17.6.1 | Pattern registry | Low | Should | completed | A1 |
+| 17.6.3 | Implement `RedactingFilter(logging.Filter)` | 17.6.2 | Standard logging filter | Medium | Should | completed | A1 |
+| 17.6.4 | Implement default secret patterns (AWS, passwords) | 17.6.2 | Regex patterns | Medium | Should | completed | A1 |
+| 17.6.5 | **CLI:** Configure logger with `RedactingFilter` | 17.6.3 | CLI integration | Low | Should | completed | A1 |
+| 17.6.6 | **CLI:** Add `--redact-secrets` flag | 17.6.5 | CLI option | Low | Should | completed | A1 |
+| 17.6.7 | Write unit tests for RedactingFilter | 17.6.3 | tests/unit/ | Medium | Should | completed | A1 |
+| 17.6.8 | Document `RedactingFilter` usage | 17.6.3 | docs/SECURITY.md | Low | Should | completed | A1 |
 
 ### 17.7 Output Control (Library-First)
 
