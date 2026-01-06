@@ -319,6 +319,12 @@
 | 6.4.3 | Property test: Mean matches Polars' built-in mean | 6.4.1 | tests/unit/test_metrics_properties.py | Low | Could | completed | A1 |
 | 6.4.4 | Property test: Metric handles edge cases (NaN, Inf, None) | 6.4.1 | tests/unit/test_metrics_properties.py | Medium | Could | completed | A1 |
 
+### 6.5 Known Issues & Regressions
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 6.5.1 | Fix XML ingestion test failure (shape mismatch) | None | tests/unit/test_ingest_xml.py | Medium | Must | not-started | |
+
 ---
 
 ## Phase 7: Performance & Scalability (Week 8)
