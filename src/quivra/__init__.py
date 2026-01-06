@@ -4,6 +4,14 @@ from .config import RootConfig
 from .errors import ConfigError, QuivraError
 from .metric_result import MetricResult
 from .registry import register
+from .resources import (
+    CleanupPriority,
+    CleanupRegistry,
+    ManagedResource,
+    ManagedTempDir,
+    ManagedTempFile,
+    registry,
+)
 
 __all__ = [
     "ValidationResult",
@@ -15,4 +23,10 @@ __all__ = [
     "register",
     "validate",
     "validate_config",
+    "CleanupPriority",
+    "CleanupRegistry",
+    "ManagedResource",
+    "ManagedTempDir",
+    "ManagedTempFile",
+    "registry",
 ]

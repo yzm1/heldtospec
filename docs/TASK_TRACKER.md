@@ -1463,12 +1463,12 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.18.1 | Implement CleanupPriority enum | None | PLAN_resource_cleanup.md | Low | Should | not-started | |
-| 17.18.2 | Implement CleanupEntry dataclass | 17.18.1 | Cleanup registration | Low | Should | not-started | |
-| 17.18.3 | Implement CleanupRegistry singleton | 17.18.2 | Central registry | Medium | Should | not-started | |
-| 17.18.4 | Add atexit registration for cleanup | 17.18.3 | Guaranteed cleanup | Low | Should | not-started | |
-| 17.18.5 | Implement ManagedResource base class | 17.18.3 | Resource interface | Medium | Should | not-started | |
-| 17.18.6 | Implement ManagedTempFile | 17.18.5 | Temp file cleanup | Medium | Should | not-started | |
+| 17.18.1 | Implement CleanupPriority enum | None | PLAN_resource_cleanup.md | Low | Should | completed | A1 |
+| 17.18.2 | Implement CleanupEntry dataclass | 17.18.1 | Cleanup registration | Low | Should | completed | A1 |
+| 17.18.3 | Implement CleanupRegistry singleton | 17.18.2 | Central registry | Medium | Should | completed | A1 |
+| 17.18.4 | Add atexit registration for cleanup | 17.18.3 | Guaranteed cleanup | Low | Should | completed | A1 |
+| 17.18.5 | Implement ManagedResource base class | 17.18.3 | Resource interface | Medium | Should | completed | A1 |
+| 17.18.6 | Implement ManagedTempFile | 17.18.5 | Temp file cleanup | Medium | Should | completed | A1 |
 | 17.18.7 | Implement ManagedFileHandle | 17.18.5 | File handle cleanup | Low | Should | not-started | |
 | 17.18.8 | Implement ManagedDBConnection | 17.18.5 | DB connection cleanup | Medium | Should | not-started | |
 | 17.18.9 | Implement ManagedDataFrame | 17.18.5 | Memory cleanup | Low | Should | not-started | |
