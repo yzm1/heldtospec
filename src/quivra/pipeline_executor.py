@@ -10,6 +10,7 @@ from .dag import build_dataset
 from .errors import ConfigError, ExitCode, QuivraError
 from .evaluator import ThresholdViolation, run_analysis_task
 from .log import logger
+from .resilience import ResilientExecutor
 from .results import DegradationMode, ExecutionStatus, RunResult, TaskResult
 from .retry import RetryPolicy
 from .sampling import SamplingConfig
@@ -35,12 +36,21 @@ class PipelineExecutor:
         tasks_results: list[TaskResult] = []
         global_errors: list[str] = []
         data_sources_cache: dict[str, pl.LazyFrame] = {}
-        overall_status = ExecutionStatus.SUCCESS
 
-        # 1. Build Data Sources
-        # If strict mode, any DS failure stops execution.
-        # If partial, we log error and continue (tasks using this DS will be skipped).
-        for ds_def in cfg.data_sources or []:
+        # 1. Setup Resilience
+        policy = cfg.degradation.model_copy()
+        if self.mode == DegradationMode.STRICT:
+            policy.continue_on_error = False
+        elif self.mode == DegradationMode.ALLOW_PARTIAL:
+            policy.continue_on_error = True
+
+        res_exec = ResilientExecutor(policy)
+
+        # 2. Build Data Sources
+        ds_list = cfg.data_sources or []
+        res_exec.total_count += len(ds_list)
+
+        for ds_def in ds_list:
             if cancellation_token:
                 cancellation_token.raise_if_cancelled()
             if timeout_ctx:
@@ -53,13 +63,15 @@ class PipelineExecutor:
                     retry_policy=retry_policy,
                     sampling_config=sampling_config,
                 )
+                res_exec.record_result(True)
             except Exception as e:
                 msg = f"Failed to build source '{ds_def.name}': {e}"
-
                 logger.error(msg)
                 global_errors.append(msg)
-
-                if self.mode == DegradationMode.STRICT:
+                try:
+                    res_exec.record_result(False, e, ds_def.name)
+                except Exception:
+                    # Policy abort triggered
                     return RunResult(
                         status=ExecutionStatus.FAILURE,
                         tasks=[],
@@ -68,8 +80,11 @@ class PipelineExecutor:
                         end_time=time.time(),
                     )
 
-        # 2. Run Tasks
-        for task_config in cfg.analysis_tasks or []:
+        # 3. Run Tasks
+        task_list = cfg.analysis_tasks or []
+        res_exec.total_count += len(task_list)
+
+        for task_config in task_list:
             if cancellation_token:
                 cancellation_token.raise_if_cancelled()
             if timeout_ctx:
@@ -86,21 +101,31 @@ class PipelineExecutor:
                         error=msg,
                     )
                 )
-                if overall_status == ExecutionStatus.SUCCESS:
-                    overall_status = ExecutionStatus.PARTIAL
+                # Skipped tasks don't count towards success OR failure, separate bucket?
+                # For now reducing total count so percentage logic works on attempted tasks
+                res_exec.total_count -= 1
                 continue
 
-            task_result = self._run_single_task(
-                task_config,
-                data_sources_cache,
-                cancellation_token,
-                timeout_ctx,
-                executor,
-            )
-            tasks_results.append(task_result)
+            try:
+                task_result = self._run_single_task(
+                    task_config,
+                    data_sources_cache,
+                    cancellation_token,
+                    timeout_ctx,
+                    executor,
+                )
+                tasks_results.append(task_result)
 
-            if not task_result.is_success:
-                if self.mode == DegradationMode.STRICT:
+                # If logic failure (assertion error), record as failure
+                # If success, record as success
+                # Note: record_result raises if policy is violated
+                res_exec.record_result(
+                    task_result.is_success, task_result.error, task_config.name
+                )
+            except Exception as e:
+                # Catch Abort or Unexpected Error
+                if isinstance(e, RuntimeError) and "Aborting" in str(e):
+                    # This is likely our own abort from record_result
                     return RunResult(
                         status=ExecutionStatus.FAILURE,
                         tasks=tasks_results,
@@ -108,13 +133,41 @@ class PipelineExecutor:
                         start_time=start_time,
                         end_time=time.time(),
                     )
-                else:
-                    if overall_status == ExecutionStatus.SUCCESS:
-                        overall_status = ExecutionStatus.PARTIAL
 
-        # If we have global errors but processed some tasks, it's partial or failure?
-        if global_errors and overall_status == ExecutionStatus.SUCCESS:
+                # Unexpected error during execution (that wasn't caught in _run_single_task)
+                # _run_single_task catches most, so this is rare.
+                # Or if record_result raised a different exception?
+                tasks_results.append(
+                    TaskResult(
+                        task_name=task_config.name,
+                        status=ExecutionStatus.ERROR,
+                        error=str(e),
+                    )
+                )
+                try:
+                    res_exec.record_result(False, e, task_config.name)
+                except:
+                    return RunResult(
+                        status=ExecutionStatus.FAILURE,
+                        tasks=tasks_results,
+                        global_errors=global_errors,
+                        start_time=start_time,
+                        end_time=time.time(),
+                    )
+
+        # Determine final status
+        overall_status = ExecutionStatus.SUCCESS
+        has_failures = global_errors or any(
+            not t.is_success and t.status != ExecutionStatus.SKIPPED
+            for t in tasks_results
+        )
+
+        if has_failures:
             overall_status = ExecutionStatus.PARTIAL
+            # If everything failed?
+            # Rough check:
+            if res_exec.success_count == 0 and res_exec.failure_count > 0:
+                overall_status = ExecutionStatus.FAILURE
 
         return RunResult(
             status=overall_status,

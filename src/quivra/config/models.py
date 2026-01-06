@@ -233,6 +233,23 @@ class AnalysisTask(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
 
+class DegradationPolicy(BaseModel):
+    """Configuration for handling partial failures during execution."""
+
+    continue_on_error: bool = Field(
+        default=False,
+        description="If True, execution continues even if a task or source fails.",
+    )
+    max_failures: int | None = Field(
+        default=None,
+        description="Maximum number of allowed failures before aborting. None means infinite if continue_on_error is True.",
+    )
+    max_failure_percentage: float | None = Field(
+        default=None,
+        description="Maximum percentage of allowed failures (0.0 to 1.0). Overrides max_failures if set.",
+    )
+
+
 class RootConfig(BaseModel):
     data_sources: list[DataSourceDefinition] = Field(
         default_factory=list,
@@ -243,6 +260,7 @@ class RootConfig(BaseModel):
         validation_alias=AliasChoices("analysis_tasks", "validate", "estimators"),
     )
     metric_packages: list[str] = Field(default_factory=list)
+    degradation: DegradationPolicy = Field(default_factory=DegradationPolicy)
     outputs: list[dict[str, Any]] = Field(default_factory=list)
 
     @model_validator(mode="after")
