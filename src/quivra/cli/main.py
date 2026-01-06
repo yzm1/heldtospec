@@ -32,7 +32,7 @@ from ..evaluator import (
     run_analysis_task,
     yield_analysis_task_results,
 )
-from ..log import logger, set_log_level
+from ..log import logger
 from ..metric_loader import discover_and_load_all_metrics
 from ..progress import ProgressCallback
 from ..scopes.strategies import get_scope
@@ -54,6 +54,7 @@ from .help_text import (
     HELP_VALIDATE,
 )
 from .lineage import handle_lineage_command, register_lineage_commands
+from .log import configure_logging
 from .migrate import migrate_config
 from .output import OutputFormat, output_results, stream_results_to_parquet
 from .profile import handle_profile_command, register_profile_commands
@@ -787,6 +788,19 @@ def main() -> None:
         choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
         default=None,
     )
+    util_group.add_argument(
+        "-v",
+        "--verbose",
+        action="count",
+        default=0,
+        help="Increase output verbosity (-v, -vv)",
+    )
+    util_group.add_argument(
+        "-q",
+        "--quiet",
+        action="store_true",
+        help="Supress output unless error occurs",
+    )
     util_group.add_argument("--version", action="version", version="%(prog)s 0.2.0")
 
     # Subcommands
@@ -800,8 +814,9 @@ def main() -> None:
 
     args = parser.parse_args()
 
-    if args.log_level:
-        set_log_level(args.log_level)
+    configure_logging(
+        verbosity=args.verbose, quiet=args.quiet, level_name=args.log_level
+    )
 
     # Handle subcommands
     if hasattr(args, "command") and args.command == "contract":

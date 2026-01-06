@@ -1254,12 +1254,12 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.7.1 | Audit library for `print()` calls (replace with `logger`) | None | Code cleanup | Low | Should | not-started | |
-| 17.7.2 | **CLI:** Implement `configure_logging(verbosity)` | 17.7.1 | src/quivra/cli/log.py | Low | Should | not-started | |
-| 17.7.3 | **CLI:** Map `--quiet`/`--verbose` to log levels | 17.7.2 | CLI integration | Low | Should | not-started | |
-| 17.7.4 | **CLI:** Integrate `RichHandler` for console output | 17.7.2 | Pretty logging | Low | Should | not-started | |
-| 17.7.5 | Write unit tests for log configuration | 17.7.2 | tests/unit/ | Low | Should | not-started | |
-| 17.7.6 | Document verbosity flags | 17.7.3 | docs/CLI.md | Low | Should | not-started | |
+| 17.7.1 | Audit library for `print()` calls (replace with `logger`) | None | Code cleanup | Low | Should | completed | A1 |
+| 17.7.2 | **CLI:** Implement `configure_logging(verbosity)` | 17.7.1 | src/quivra/cli/log.py | Low | Should | completed | A1 |
+| 17.7.3 | **CLI:** Map `--quiet`/`--verbose` to log levels | 17.7.2 | CLI integration | Low | Should | completed | A1 |
+| 17.7.4 | **CLI:** Integrate `RichHandler` for console output | 17.7.2 | Pretty logging | Low | Should | completed | A1 |
+| 17.7.5 | Write unit tests for log configuration | 17.7.2 | tests/unit/ | Low | Should | completed | A1 |
+| 17.7.6 | Document verbosity flags | 17.7.3 | docs/CLI.md | Low | Should | completed | A1 |
 
 ### 17.8 Auto-Sampling
 

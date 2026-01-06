@@ -73,7 +73,7 @@ else:
 
 
 # Initial log message
-logger.info(
+logger.debug(
     f"Quivra logger '{LOGGER_NAME}' initialized. Effective log level: {_log_level_str} (numeric: {_numeric_level})"
 )
 
