@@ -7,9 +7,12 @@ from .registry import register
 from .resources import (
     CleanupPriority,
     CleanupRegistry,
+    ManagedDBConnection,
+    ManagedFileHandle,
     ManagedResource,
     ManagedTempDir,
     ManagedTempFile,
+    ensure_cleanup,
     registry,
 )
 
@@ -28,5 +31,8 @@ __all__ = [
     "ManagedResource",
     "ManagedTempDir",
     "ManagedTempFile",
+    "ManagedFileHandle",
+    "ManagedDBConnection",
+    "ensure_cleanup",
     "registry",
 ]

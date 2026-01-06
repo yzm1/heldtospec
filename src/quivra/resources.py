@@ -1,10 +1,14 @@
 import atexit
-import heapq
+import contextlib
+import os
+import shutil
+import signal
+import tempfile
 import threading
+from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import IntEnum
-from typing import Any, Callable, Dict, List, Optional
-from abc import ABC, abstractmethod
+from typing import Any, Callable, Dict, List, Optional, Generator, Union
 
 from .log import logger
 
@@ -12,10 +16,10 @@ from .log import logger
 class CleanupPriority(IntEnum):
     """Priority levels for resource cleanup tasks."""
 
-    LOW = 0       # e.g., removal of cache files, logs
-    NORMAL = 10   # e.g., closing file handles
-    HIGH = 20     # e.g., stopping background threads, closing network sockets
-    CRITICAL = 30 # e.g., releasing locks, deleting PID files
+    LOW = 0         # e.g., removal of cache files, logs
+    NORMAL = 10     # e.g., closing file handles
+    HIGH = 20       # e.g., stopping background threads, closing network sockets
+    CRITICAL = 30   # e.g., releasing locks, deleting PID files
 
 
 @dataclass(order=True)
@@ -40,6 +44,7 @@ class CleanupRegistry:
     """
     Central registry for managing resource cleanup.
     Ensures resources are cleaned up on process exit.
+    Supports scoping for localised cleanup.
     """
     
     _instance = None
@@ -57,15 +62,21 @@ class CleanupRegistry:
         if getattr(self, "_initialized", False):
             return
             
-        self._entries: Dict[str, CleanupEntry] = {}
+        # Stack of scopes. Each scope is a dict of name -> CleanupEntry
+        self._scopes: List[Dict[str, CleanupEntry]] = [{}] 
         self._is_cleaning = False
         self._lock = threading.RLock() # Instance lock
+        self._signal_handlers_installed = False
         
         # Register atexit handler
         atexit.register(self.cleanup_all)
         
         self._initialized = True
         logger.debug("CleanupRegistry initialized.")
+
+    @property
+    def _current_scope(self) -> Dict[str, CleanupEntry]:
+        return self._scopes[-1]
 
     def register(
         self, 
@@ -75,23 +86,18 @@ class CleanupRegistry:
         description: str | None = None
     ) -> None:
         """
-        Register a resource for cleanup.
-        
-        Args:
-            name: Unique identifier for the resource.
-            callback: Function to call during cleanup/exit.
-            priority: Priority level (higher runs earlier).
-            description: Optional description for logging.
+        Register a resource for cleanup in the current scope.
         """
         with self._lock:
             if self._is_cleaning:
                 logger.warning(f"Cannot register '{name}' during cleanup phase.")
                 return
                 
-            if name in self._entries:
-                logger.warning(f"Cleanup task '{name}' already registered. Overwriting.")
+            current = self._current_scope
+            if name in current:
+                logger.warning(f"Cleanup task '{name}' already registered in current scope. Overwriting.")
                 
-            self._entries[name] = CleanupEntry(
+            current[name] = CleanupEntry(
                 priority=int(priority),
                 callback=callback,
                 name=name,
@@ -100,44 +106,118 @@ class CleanupRegistry:
             logger.debug(f"Registered cleanup task: {name} (priority={priority})")
 
     def unregister(self, name: str) -> None:
-        """Unregister a cleanup task (e.g., if manually closed)."""
+        """Unregister a cleanup task from the current scope."""
         with self._lock:
-            if name in self._entries:
-                del self._entries[name]
+            current = self._current_scope
+            if name in current:
+                del current[name]
                 logger.debug(f"Unregistered cleanup task: {name}")
+            else:
+                pass
 
-    def cleanup_all(self) -> None:
+    def cleanup_all(self, *args) -> None:
         """
-        Executes all registered cleanup tasks in order of priority (Highest First).
+        Executes ALL registered cleanup tasks across ALL scopes.
+        Used for atexit and signal handlers.
         """
         with self._lock:
             if self._is_cleaning:
                 return
             self._is_cleaning = True
         
+        logger.info("Starting global resource cleanup...")
+        
+        all_entries: List[CleanupEntry] = []
+        with self._lock:
+            # Copy all entries to list
+            for scope in self._scopes:
+                all_entries.extend(scope.values())
+                
+        # Sort by priority descending
         entries = sorted(
-            self._entries.values(), 
+            all_entries, 
             key=lambda x: x.priority, 
             reverse=True
         )
         
         count = len(entries)
         if count > 0:
-            logger.info(f"Starting cleanup of {count} resources...")
-            
+            logger.info(f"Cleaning up {count} resources...")
+
         for entry in entries:
             entry.execute()
             
         with self._lock:
-             self._entries.clear()
+             self._scopes = [{}] # Reset to single empty root scope
              self._is_cleaning = False
              
-        if count > 0:
-            logger.info("Cleanup completed.")
+        logger.info("Global cleanup completed.")
+
+    @contextlib.contextmanager
+    def cleanup_scope(self) -> Generator[None, None, None]:
+        """
+        Context manager that creates a new cleanup scope.
+        Resources registered inside are cleaned up when the context exits.
+        """
+        with self._lock:
+            self._scopes.append({})
+            logger.debug("Entered new cleanup scope.")
+            
+        try:
+            yield
+        finally:
+            self._cleanup_scope_entries()
+
+    def _cleanup_scope_entries(self) -> None:
+        """Clean up the top scope."""
+        entries_to_run = []
+        with self._lock:
+            if not self._scopes:
+                return
+            scope = self._scopes.pop()
+            entries_to_run = list(scope.values())
+            logger.debug(f"Exiting cleanup scope. Cleaning {len(entries_to_run)} resources.")
+
+        # Sort scope entries by priority
+        entries_to_run.sort(key=lambda x: x.priority, reverse=True)
+        
+        for entry in entries_to_run:
+            entry.execute()
+
+    def install_signal_handlers(self) -> None:
+        """
+        Install handlers for SIGINT and SIGTERM to trigger cleanup.
+        """
+        if self._signal_handlers_installed:
+            return
+
+        def _handler(signum, frame):
+            logger.info(f"Received signal {signum}. Triggering cleanup...")
+            self.cleanup_all()
+            # Restore default handler and re-raise (or exit with code)
+            signal.signal(signum, signal.SIG_DFL)
+            os.kill(os.getpid(), signum)
+
+        try:
+            signal.signal(signal.SIGINT, _handler)
+            signal.signal(signal.SIGTERM, _handler)
+            self._signal_handlers_installed = True
+            logger.debug("Signal handlers installed for SIGINT/SIGTERM.")
+        except ValueError:
+            # Can fail if not in main thread
+            logger.warning("Could not install signal handlers (likely not in main thread).")
 
 
 # Global instance
 registry = CleanupRegistry()
+
+# Decorator for function-scope cleanup
+def ensure_cleanup(func):
+    """Decorator to run the function within a registry.cleanup_scope()."""
+    def wrapper(*args, **kwargs):
+        with registry.cleanup_scope():
+            return func(*args, **kwargs)
+    return wrapper
 
 
 class ManagedResource(ABC):
@@ -198,9 +278,6 @@ class ManagedResource(ABC):
     def __exit__(self, exc_type, exc_val, exc_tb):
         self.close()
 
-import os
-import tempfile
-import shutil
 
 class ManagedTempFile(ManagedResource):
     """
@@ -285,3 +362,74 @@ class ManagedTempDir(ManagedResource):
                 logger.debug(f"Removed temporary directory: {self.path}")
             except OSError as e:
                 logger.warning(f"Error removing temp dir {self.path}: {e}")
+
+class ManagedFileHandle(ManagedResource):
+    """
+    Wraps a file opener to ensure it is closed on cleanup.
+    """
+    def __init__(
+        self, 
+        file_path: str,
+        mode: str = 'r',
+        priority: CleanupPriority = CleanupPriority.NORMAL,
+        encoding: str | None = None
+    ):
+        self.file_path = file_path
+        self._file = open(file_path, mode, encoding=encoding)
+        
+        super().__init__(
+            name=f"filehandle-{file_path}-{id(self)}",
+            priority=priority,
+            description=f"File handle: {file_path}"
+        )
+
+    def cleanup(self) -> None:
+        if not self._file.closed:
+            try:
+                self._file.close()
+                logger.debug(f"Closed file handle: {self.file_path}")
+            except Exception as e:
+                logger.warning(f"Error closing file {self.file_path}: {e}")
+
+    # Forwarding file methods
+    def read(self, *args, **kwargs): return self._file.read(*args, **kwargs)
+    def write(self, *args, **kwargs): return self._file.write(*args, **kwargs)
+    def seek(self, *args, **kwargs): return self._file.seek(*args, **kwargs)
+    def tell(self, *args, **kwargs): return self._file.tell(*args, **kwargs)
+    def flush(self): return self._file.flush()
+    def __iter__(self): return iter(self._file)
+
+
+class ManagedDBConnection(ManagedResource):
+    """
+    Wraps a database connection/engine to ensure it is disposed/closed.
+    Supports objects with .close() or .dispose() methods.
+    """
+    def __init__(
+        self, 
+        connection_obj: Any,
+        name: str | None = None,
+        priority: CleanupPriority = CleanupPriority.HIGH
+    ):
+        self._conn = connection_obj
+        safe_name = name or f"db-conn-{id(self)}"
+        
+        super().__init__(
+            name=safe_name,
+            priority=priority,
+            description=f"DB Connection: {safe_name}"
+        )
+
+    def cleanup(self) -> None:
+        # Try dispose (sqlalchemy engine) then close (dbapi)
+        try:
+            if hasattr(self._conn, 'dispose'):
+                self._conn.dispose()
+                logger.debug(f"Disposed DB engine: {self.name}")
+            elif hasattr(self._conn, 'close'):
+                self._conn.close()
+                logger.debug(f"Closed DB connection: {self.name}")
+            else:
+                logger.warning(f"ManagedDBConnection {self.name} has no close() or dispose()")
+        except Exception as e:
+            logger.warning(f"Error closing DB connection {self.name}: {e}")

@@ -1469,15 +1469,15 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 17.18.4 | Add atexit registration for cleanup | 17.18.3 | Guaranteed cleanup | Low | Should | completed | A1 |
 | 17.18.5 | Implement ManagedResource base class | 17.18.3 | Resource interface | Medium | Should | completed | A1 |
 | 17.18.6 | Implement ManagedTempFile | 17.18.5 | Temp file cleanup | Medium | Should | completed | A1 |
-| 17.18.7 | Implement ManagedFileHandle | 17.18.5 | File handle cleanup | Low | Should | not-started | |
-| 17.18.8 | Implement ManagedDBConnection | 17.18.5 | DB connection cleanup | Medium | Should | not-started | |
+| 17.18.7 | Implement ManagedFileHandle | 17.18.5 | File handle cleanup | Low | Should | completed | A1 |
+| 17.18.8 | Implement ManagedDBConnection | 17.18.5 | DB connection cleanup | Medium | Should | completed | A1 |
 | 17.18.9 | Implement ManagedDataFrame | 17.18.5 | Memory cleanup | Low | Should | not-started | |
-| 17.18.10 | Implement cleanup_scope context manager | 17.18.3 | Scoped cleanup | Medium | Should | not-started | |
-| 17.18.11 | Implement @ensure_cleanup decorator | 17.18.10 | Function cleanup | Low | Should | not-started | |
-| 17.18.12 | Integrate cleanup with signal handlers | 17.18.3, 17.1.3 | Signal cleanup | Medium | Should | not-started | |
+| 17.18.10 | Implement cleanup_scope context manager | 17.18.3 | Scoped cleanup | Medium | Should | completed | A1 |
+| 17.18.11 | Implement @ensure_cleanup decorator | 17.18.10 | Function cleanup | Low | Should | completed | A1 |
+| 17.18.12 | Integrate cleanup with signal handlers | 17.18.3, 17.1.3 | Signal cleanup | Medium | Should | completed | A1 |
 | 17.18.13 | Update data loaders to use managed resources | 17.18.6 | src/quivra/ingest.py | High | Should | not-started | |
 | 17.18.14 | Add cleanup action logging | 17.18.3 | Observability | Low | Should | not-started | |
-| 17.18.15 | Write unit tests for cleanup registry | 17.18.3 | tests/unit/ | Medium | Should | not-started | |
+| 17.18.15 | Write unit tests for cleanup registry | 17.18.3 | tests/unit/ | Medium | Should | completed | A1 |
 | 17.18.16 | Write integration tests for cleanup | 17.18.12 | tests/integration/ | Medium | Should | not-started | |
 | 17.18.17 | Document resource cleanup patterns | 17.18.11 | docs/DEBUGGING.md | Low | Should | not-started | |
 
