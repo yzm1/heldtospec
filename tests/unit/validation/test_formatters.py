@@ -1,5 +1,5 @@
-import json
 import io
+import json
 from datetime import datetime
 
 import pytest
@@ -14,6 +14,7 @@ from quivra.validation import (
     ValidationSummary,
     YamlFormatter,
 )
+
 
 @pytest.fixture
 def sample_result():
@@ -37,33 +38,35 @@ def sample_result():
                 issue=ValidationIssue(
                     code=ValidationErrorCode.CONFIG_INVALID,
                     message="Invalid config",
-                    severity="error"
-                )
+                    severity="error",
+                ),
             )
-        ]
+        ],
     )
+
 
 def test_json_formatter(sample_result):
     formatter = JsonFormatter()
     stream = io.StringIO()
     formatter.write(sample_result, stream)
-    
+
     output = stream.getvalue()
     data = json.loads(output)
-    
+
     assert data["validation_id"] == "test-id-123"
     assert data["summary"]["status"] == "failed"
     assert len(data["metrics"]) == 1
     assert data["metrics"][0]["issue"]["code"] == "E1001"
 
+
 def test_yaml_formatter(sample_result):
     formatter = YamlFormatter()
     stream = io.StringIO()
     formatter.write(sample_result, stream)
-    
+
     output = stream.getvalue()
     data = yaml.safe_load(output)
-    
+
     assert data["validation_id"] == "test-id-123"
     assert data["summary"]["status"] == "failed"
     assert len(data["metrics"]) == 1
