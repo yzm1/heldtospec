@@ -15,6 +15,36 @@ from .utils import _get_extension, _is_remote_path
 
 
 @register_source
+class GenericFilePlugin:
+    """Plugin for loading other file formats supported by registered loaders."""
+
+    def can_handle(self, source: DataSourceDefinition) -> bool:
+        if not isinstance(source, FileSource):
+            return False
+
+        ext = _get_extension(source.path)
+        return get_loader(ext) is not None
+
+    def load(self, source: DataSourceDefinition) -> pl.LazyFrame:
+        source = cast(FileSource, source)
+        ext = _get_extension(source.path)
+        loader = get_loader(ext)
+        if not loader:
+            raise ConfigError(f"No loader found for extension {ext}")
+
+        is_remote = _is_remote_path(source.path)
+        try:
+            return loader(source.path)
+        except Exception as remote_err:
+            if is_remote:
+                error_msg = f"Failed to load remote file: {source.path} (alias: '{source.alias}')"
+                error_msg += f"\nError: {remote_err}"
+                raise RemoteSourceError(error_msg) from remote_err
+            else:
+                raise
+
+
+@register_source
 class DatabasePlugin:
     """Plugin for loading data from SQL databases."""
 
@@ -114,41 +144,3 @@ class TomlPlugin:
 
         source = cast(FileSource, source)
         return read_toml(source.path)
-
-
-@register_source
-class GenericFilePlugin:
-    """Plugin for loading other file formats supported by registered loaders."""
-
-    def can_handle(self, source: DataSourceDefinition) -> bool:
-        if not isinstance(source, FileSource):
-            return False
-        # If it's one of the types handled above, we should return False?
-        # But since we register this last (or first?), the order matters.
-        # The registry uses LIFO (last registered is checked first).
-        # So if I register this *before* the specific ones, the specific ones will override.
-        # Or if I register this *after*, it will catch everything.
-
-        # Actually, this plugin should check if `get_loader` returns something.
-        ext = _get_extension(source.path)
-        return get_loader(ext) is not None
-
-    def load(self, source: DataSourceDefinition) -> pl.LazyFrame:
-        source = cast(FileSource, source)
-        ext = _get_extension(source.path)
-        loader = get_loader(ext)
-        if not loader:
-            raise ConfigError(f"No loader found for extension {ext}")
-
-        is_remote = _is_remote_path(source.path)
-        try:
-            return loader(source.path)
-        except Exception as remote_err:
-            # Handle network/remote access errors specifically
-            if is_remote:
-                error_msg = f"Failed to load remote file: {source.path} (alias: '{source.alias}')"
-                error_msg += f"\nError: {remote_err}"
-                # ... (Error handling logic from core.py) ...
-                raise RemoteSourceError(error_msg) from remote_err
-            else:
-                raise

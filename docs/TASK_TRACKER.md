@@ -323,7 +323,7 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 6.5.1 | Fix XML ingestion test failure (shape mismatch) | None | tests/unit/test_ingest_xml.py | Medium | Must | not-started | |
+| 6.5.1 | Fix XML ingestion test failure (shape mismatch) | None | tests/unit/test_ingest_xml.py | Medium | Must | completed | A1 |
 
 ---
 
