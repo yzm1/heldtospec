@@ -1375,9 +1375,9 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 17.13.6 | Implement SARIF formatter | 17.13.2 | GitHub integration | High | Could | not-started | |
 | 17.13.7 | Add `--format` flag for validate | 17.13.3 | Output format | Low | Should | completed | A1 |
 | 17.13.8 | Add `--output` flag for validate | 17.13.3 | Write to file | Low | Should | completed | A1 |
-| 17.13.9 | Add error codes to all validators | 17.13.1 | Consistent codes | Medium | Should | in-progress | A1 |
-| 17.13.10 | Add fix suggestions to errors | 17.13.2 | Actionable messages | Medium | Should | not-started | |
-| 17.13.11 | Add context to error messages | 17.13.2 | Line numbers, etc. | Medium | Should | not-started | |
+| 17.13.9 | Add error codes to all validators | 17.13.1 | Consistent codes | Medium | Should | completed | A1 |
+| 17.13.10 | Add fix suggestions to errors | 17.13.2 | Actionable messages | Medium | Should | completed | A1 |
+| 17.13.11 | Add context to error messages | 17.13.2 | Line numbers, etc. | Medium | Should | in-progress | A1 |
 | 17.13.12 | Write unit tests for formatters | 17.13.3 | tests/unit/ | Medium | Should | completed | A1 |
 | 17.13.13 | Test JUnit integration with CI | 17.13.5 | Integration test | Low | Should | not-started | |
 | 17.13.14 | Test SARIF with GitHub | 17.13.6 | Integration test | Medium | Could | not-started | |
