@@ -1450,14 +1450,14 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 17.17.8 | Implement DegradationController | 17.17.7 | Core controller | High | Should | completed | A1 |
 | 17.17.9 | Add threshold checking logic | 17.17.8 | Failure limits | Medium | Should | completed | A1 |
 | 17.17.10 | Implement ResilientExecutor | 17.17.8 | Execution wrapper | High | Should | completed | A1 |
-| 17.17.11 | Integrate degradation with source loading | 17.17.10 | src/quivra/ingest.py | Medium | Should | not-started | A1 |
-| 17.17.12 | Integrate degradation with metric eval | 17.17.10 | src/quivra/evaluator.py | Medium | Should | not-started | A1 |
-| 17.17.13 | Add `--degradation` CLI flag | 17.17.8 | CLI option | Low | Should | not-started | A1 |
-| 17.17.14 | Update output formatters for partial | 17.17.5 | Partial result output | Medium | Should | not-started | A1 |
-| 17.17.15 | Implement partial success exit codes | 17.17.5 | 0/1/2 codes | Low | Should | not-started | A1 |
-| 17.17.16 | Write unit tests for degradation | 17.17.8 | tests/unit/ | Medium | Should | not-started | A1 |
-| 17.17.17 | Write integration tests for partial | 17.17.11 | tests/integration/ | Medium | Should | not-started | A1 |
-| 17.17.18 | Document degradation modes | 17.17.13 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | A1 |
+| 17.17.11 | Integrate degradation with source loading | 17.17.10 | src/quivra/ingest.py | Medium | Should | completed | A1 |
+| 17.17.12 | Integrate degradation with metric eval | 17.17.10 | src/quivra/evaluator.py | Medium | Should | completed | A1 |
+| 17.17.13 | Add `--degradation` CLI flag | 17.17.8 | CLI option | Low | Should | completed | A1 |
+| 17.17.14 | Update output formatters for partial | 17.17.5 | Partial result output | Medium | Should | completed | A1 |
+| 17.17.15 | Implement partial success exit codes | 17.17.5 | 0/1/2 codes | Low | Should | completed | A1 |
+| 17.17.16 | Write unit tests for degradation | 17.17.8 | tests/unit/ | Medium | Should | completed | A1 |
+| 17.17.17 | Write integration tests for partial | 17.17.11 | tests/integration/ | Medium | Should | completed | A1 |
+| 17.17.18 | Document degradation modes | 17.17.13 | docs/CONFIG_REFERENCE.md | Low | Should | completed | A1 |
 
 ### 17.18 Resource Cleanup
 

@@ -18,6 +18,29 @@ This document provides a complete reference for all configuration options availa
 4. [Metric Packages](#metric-packages)
 5. [Complete Example](#complete-example)
 
+### Degradation (Partial Failures)
+By default, Quivra allows independent tasks to continue if one fails (`degradation: allow_partial`). You can enforce strict execution by setting `degradation: strict` or using the `--degradation-mode` CLI flag.
+
+```yaml
+degradation:
+  continue_on_error: true # Default in allow_partial mode
+  max_failures: 10 # Optional: stop after 10 failures
+  max_failure_percentage: 0.1 # Optional: stop if > 10% tasks fail
+```
+
+### Complete Example
+```yaml
+version: "v0.2"
+degradation:
+  max_failure_percentage: 0.2
+
+sources:
+  - name: transactions
+    files:
+      - alias: daily
+        path: "data/transactions_*.csv"
+```
+
 ---
 
 ## Root Configuration
