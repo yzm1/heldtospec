@@ -618,7 +618,7 @@
 | 9.6.1 | Move `view_helpers.py` into `views/` submodule as `views/helpers.py` | None | src/quivra/view_helpers.py → src/quivra/views/helpers.py | Low | Should | completed | A1 |
 | 9.6.2 | Remove deprecated `view_strategies.py` shim after updating internal imports | 9.6.3 | src/quivra/view_strategies.py | Low | Should | completed | A1 |
 | 9.6.3 | Update `validator.py` to import from `views.strategies` instead of `view_strategies` | None | src/quivra/validator.py:12 | Low | Must | completed | A1 |
-| 9.6.4 | Remove `views/legacy.py` after deprecation period (v1.0 or later) | None | src/quivra/views/legacy.py | Low | Could | not-started | |
+| 9.6.4 | Remove `views/legacy.py` after deprecation period (v1.0 or later) | None | src/quivra/views/legacy.py | Low | Could | completed | A1 |
 | 9.6.5 | **Library-First:** Move `profile/renderer.py` → `cli/profile_renderer.py` | None | Rich dependency in library | Low | Must | completed | A1 |
 | 9.6.6 | **Library-First:** Move `diff/renderer.py` → `cli/diff_renderer.py` | 9.6.5 | Rich dependency in library | Low | Must | completed | A1 |
 | 9.6.7 | Update CLI commands to import from new renderer locations | 9.6.6 | src/quivra/cli/ | Low | Must | completed | A1 |
@@ -690,7 +690,7 @@
 | 10.4.4 | Rename `default_metrics` → `checks` or `measure` (keep alias) | 10.4.1 | src/quivra/config/models.py | Low | Should | completed | A1 |
 | 10.4.5 | Add `columns:` shorthand for per-column checks | 10.4.1 | src/quivra/config/models.py | Medium | Should | completed | A1 |
 | 10.4.6 | Add `table:` section for aggregate/full-dataset checks | 10.4.1 | src/quivra/config/models.py | Medium | Should | completed | A1 |
-| 10.4.7 | Add `document:` section for non-tabular JSON/document validation | 10.4.1 | src/quivra/config/models.py | Medium | Could | not-started | |
+| 10.4.7 | Add `jsonpath` scope for non-tabular JSON validation (use existing validate: structure, not separate keyword) | 10.4.1 | src/quivra/views.py, src/metrics/ | Medium | Could | not-started | |
 | 10.4.8 | Update migrate-config CLI to handle vocabulary changes | 10.4.2, 10.4.3, 10.4.4 | src/quivra/cli/migrate.py | Medium | Should | completed | A1 |
 | 10.4.9 | Update all example configs to new vocabulary | 10.4.2-10.4.6 | examples/*.yaml | Low | Should | completed | A1 |
 
