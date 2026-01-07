@@ -1286,7 +1286,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 17.8.13 | Write unit tests for sampling | 17.8.4 | tests/unit/ | Medium | Should | completed | A1 |
 | 17.8.14 | Test sampling determinism | 17.8.6 | Reproducible results | Medium | Should | completed | A1 |
 | 17.8.15 | Benchmark sampling performance | 17.8.8 | benchmarks/ | Low | Could | not-started | A1 |
-| 17.8.16 | Document sampling strategies | 17.8.10 | docs/PERFORMANCE.md | Low | Should | not-started | A1 |
+| 17.8.16 | Document sampling strategies | 17.8.10 | docs/PERFORMANCE.md | Low | Should | completed | A1 |
 
 ### 17.9 Config Schema Versioning
 
@@ -1381,7 +1381,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 17.13.12 | Write unit tests for formatters | 17.13.3 | tests/unit/ | Medium | Should | completed | A1 |
 | 17.13.13 | Test JUnit integration with CI | 17.13.5 | Integration test | Low | Should | not-started | |
 | 17.13.14 | Test SARIF with GitHub | 17.13.6 | Integration test | Medium | Could | not-started | |
-| 17.13.15 | Document validation output | 17.13.7 | docs/CLI.md | Low | Should | not-started | |
+| 17.13.15 | Document validation output | 17.13.7 | docs/CLI.md | Low | Should | completed | A1 |
 
 ### 17.14 Dry-Run Mode
 
@@ -1422,18 +1422,18 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.16.1 | Create `src/quivra/health/` package | None | PLAN_health_check.md | Low | Should | not-started | |
-| 17.16.2 | Implement HealthStatus singleton | 17.16.1 | Status tracking | Medium | Should | not-started | |
-| 17.16.3 | Implement ServiceState enum | 17.16.1 | Service states | Low | Should | not-started | |
-| 17.16.4 | Implement minimal HTTP server | 17.16.2 | Background server | Medium | Should | not-started | |
-| 17.16.5 | Add /health liveness endpoint | 17.16.4 | Kubernetes liveness | Low | Should | not-started | |
-| 17.16.6 | Add /ready readiness endpoint | 17.16.4 | Kubernetes readiness | Low | Should | not-started | |
-| 17.16.7 | Add /metrics Prometheus endpoint | 17.16.4 | Monitoring | Medium | Could | not-started | |
-| 17.16.8 | Add /status JSON endpoint | 17.16.4 | Detailed status | Low | Could | not-started | |
+| 17.16.1 | Create `src/quivra/health/` package | None | PLAN_health_check.md | Low | Should | completed | A1 |
+| 17.16.2 | Implement HealthStatus singleton | 17.16.1 | Status tracking | Medium | Should | completed | A1 |
+| 17.16.3 | Implement ServiceState enum | 17.16.1 | Service states | Low | Should | completed | A1 |
+| 17.16.4 | Implement minimal HTTP server | 17.16.2 | Background server | Medium | Should | completed | A1 |
+| 17.16.5 | Add /health liveness endpoint | 17.16.4 | Kubernetes liveness | Low | Should | completed | A1 |
+| 17.16.6 | Add /ready readiness endpoint | 17.16.4 | Kubernetes readiness | Low | Should | completed | A1 |
+| 17.16.7 | Add /metrics Prometheus endpoint | 17.16.4 | Monitoring | Medium | Could | completed | A1 |
+| 17.16.8 | Add /status JSON endpoint | 17.16.4 | Detailed status | Low | Could | completed | A1 |
 | 17.16.9 | Add `--health-port` CLI flag | 17.16.4 | CLI option | Low | Should | not-started | |
 | 17.16.10 | Integrate with watch mode | 17.16.4 | Long-running mode | Medium | Could | not-started | |
 | 17.16.11 | Add `runtime.health` config schema | 17.16.2 | YAML config | Low | Could | not-started | |
-| 17.16.12 | Write unit tests for health endpoints | 17.16.4 | tests/unit/ | Medium | Should | not-started | |
+| 17.16.12 | Write unit tests for health endpoints | 17.16.4 | tests/unit/ | Medium | Should | completed | A1 |
 | 17.16.13 | Document Kubernetes integration | 17.16.9 | docs/DEPLOYMENT.md | Low | Should | not-started | |
 
 ### 17.17 Graceful Degradation

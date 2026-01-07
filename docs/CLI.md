@@ -17,7 +17,7 @@ These options apply to the default execution mode (running a pipeline) and most 
 |--------|-------------|
 | `-c, --config <file>` | Path to a YAML config file. Repeatable for merging. |
 | `--out <path>` | Output file path (defaults to stdout). |
-| `--format <fmt>` | Output format: `markdown` (default), `json`, `csv`, `parquet`. |
+| `--format <fmt>` | Output format: `markdown` (default), `json`, `csv`, `parquet`, `yaml`, `junit`. |
 | `--validate-only` | Validate config and data source reachability, then exit. |
 | `--plan`, `--dry-run` | Show detailed execution plan without processing data. |
 | `--no-cache` | Disable file schema/data caching. |
@@ -92,3 +92,20 @@ Data Comparison.
 Data Profiling.
 - `quivra profile <file>` - Analyze a dataset to infer schema, stats, and quality rules.
 - Output can be piped to `quivra generate` or saved as a config.
+
+## Output Formats
+
+Quivra supports various output formats suitable for different consumers:
+
+*   **Markdown** (default): Human-readable table, ideal for console or GitHub actions summaries.
+*   **JSON/CSV/Parquet**: Raw execution results, suitable for ingestion into other tools or databases.
+*   **YAML**: A structured validation report containing pass/fail status and error details.
+*   **JUnit**: XML format compatible with CI/CD test parsers (e.g., Jenkins, GitLab CI).
+
+### Example: CI Integration
+
+To generate a JUnit report for your CI pipeline:
+
+```bash
+quivra run config.yaml --format junit --out test-results.xml
+```

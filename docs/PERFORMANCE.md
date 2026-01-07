@@ -169,3 +169,62 @@ Quivra uses Python's `ProcessPoolExecutor` when parallel mode is enabled. This e
 However, since Polars itself is heavily multi-threaded for query execution, parallelizing at the task level might contend for CPU resources if tasks are purely SQL/Polars-expression based.
 - **Recommended**: Use parallel execution when running *many* independent Analysis Tasks, or when using custom Python-based metrics.
 - **Monitor**: Check CPU usage. If system load is too high, reduce `--workers`.
+
+## Data Sampling
+
+Quivra supports automatic data sampling to drastically speed up development and debugging on large datasets. When sampling is enabled, Quivra only loads a subset of your data, allowing you to iterate on metrics and configurations in seconds rather than minutes.
+
+### Sampling Strategies
+
+Quivra offers multiple strategies for different use cases:
+
+*   **Head**: (Default) Takes the first $ rows. Fastest method, akin to `LIMIT N`. Ideal for schema checks and simple validation.
+*   **Tail**: Takes the last $ rows. Useful for checking recent data in appended files.
+*   **Random**: Takes a random sample of $ rows. Better for statistical representativeness, but slightly slower as it requires a full scan or reservoir sampling.
+*   **Stratified**: (Advanced) Takes samples proportional to a specific column's distribution. Requires `stratify_col`. Useful when checking metrics on low-cardinality groups.
+
+### Enabling Sampling
+
+#### CLI Flags (Quickest)
+
+You can enable sampling directly from the CLI without modifying your config:
+
+```bash
+# Use default head sampling (1000 rows)
+quivra run config.yaml --sample
+
+# Customize sample size
+quivra run config.yaml --sample --sample-size 5000
+```
+
+#### Configuration (Permanent)
+
+For persistent sampling (e.g., in a `dev` profile), enable it in your YAML:
+
+```yaml
+runtime:
+  sampling:
+    enabled: true
+    strategy: random
+    size: 2000
+    seed: 42  # For deterministic results
+```
+
+#### Per-Source Configuration
+
+You can also override sampling settings for specific large sources:
+
+```yaml
+sources:
+  - name: heavy_transactions
+    sampling:
+      strategy: tail
+      size: 100
+    files: ...
+```
+
+### Performance Implications
+
+*   **Head/Tail**: Extremely fast on Parquet/Arrow sources as they support efficient slicing. CSVs may still require parsing up to the limit.
+*   **Random**: May trigger a full file read depending on the file format and engine optimization.
+*   **Determinism**: Always set a `seed` if you need reproducible checks (e.g., in CI).

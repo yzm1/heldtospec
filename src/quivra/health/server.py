@@ -1,0 +1,134 @@
+"""
+Minimal HTTP server for health checks and metrics.
+Runs in a background thread to avoid blocking the main execution.
+"""
+
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import ClassVar
+
+from ..log import logger
+from .status import HealthStatus, ServiceState
+
+
+class HealthRequestHandler(BaseHTTPRequestHandler):
+    """Handles health check HTTP requests."""
+
+    # Map paths to handler methods
+    # Using ClassVar to mock in tests if needed
+    endpoints: ClassVar[dict[str, str]] = {
+        "/health": "handle_health",
+        "/ready": "handle_ready",
+        "/metrics": "handle_metrics",
+        "/status": "handle_status",
+    }
+
+    def do_GET(self):  # noqa: N802
+        """Handle GET requests."""
+        # Normalize path (remove query params)
+        path = self.path.split("?")[0]
+
+        handler_name = self.endpoints.get(path)
+        if handler_name and hasattr(self, handler_name):
+            try:
+                getattr(self, handler_name)()
+            except Exception as e:
+                logger.error(f"Error handling request to {path}: {e}")
+                self.send_error(500, "Internal Server Error")
+        else:
+            self.send_error(404, "Not Found")
+
+    def log_message(self, format, *args):  # noqa: A002
+        """Suppress default logging to stdout/stderr."""
+        pass
+
+    def _send_json(self, data: dict, status: int = 200):
+        """Send JSON response."""
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps(data).encode("utf-8"))
+
+    def _send_text(
+        self, text: str, status: int = 200, content_type: str = "text/plain"
+    ):
+        """Send text response."""
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.end_headers()
+        self.wfile.write(text.encode("utf-8"))
+
+    def handle_health(self):
+        """Liveness probe. Returns 200 if server is running."""
+        # Simple check: if we are handling requests, we are alive.
+        self._send_text("OK")
+
+    def handle_ready(self):
+        """Readiness probe. Returns 200 if logic is ready, 503 if starting."""
+        status = HealthStatus()
+        state = status.state
+
+        if state == ServiceState.STARTING:
+            self._send_text("Starting", status=503)
+        # We consider IDLE, RUNNING, and even ERROR (if transient) as ready to accept commands?
+        # Usually readiness means "ready to accept traffic". In CLI/Job context, it might mean "initialized".
+        else:
+            self._send_text("Ready")
+
+    def handle_status(self):
+        """Detailed JSON status."""
+        status = HealthStatus()
+        self._send_json(status.get_status_dict())
+
+    def handle_metrics(self):
+        """Prometheus-compatible metrics."""
+        status = HealthStatus()
+        metrics = status.get_status_dict()
+        data = metrics["metrics"]
+
+        lines = [
+            "# HELP quivra_run_count Total number of pipeline runs",
+            "# TYPE quivra_run_count counter",
+            f"quivra_run_count {data['run_count']}",
+            "# HELP quivra_error_count Total number of failed runs",
+            "# TYPE quivra_error_count counter",
+            f"quivra_error_count {data['error_count']}",
+            "# HELP quivra_last_run_duration_ms Duration of last run in ms",
+            "# TYPE quivra_last_run_duration_ms gauge",
+            f"quivra_last_run_duration_ms {data['last_run_duration_ms']}",
+            "# HELP quivra_uptime_seconds Seconds since process start",
+            "# TYPE quivra_uptime_seconds gauge",
+            f"quivra_uptime_seconds {metrics['uptime_seconds']}",
+        ]
+
+        content = "\n".join(lines) + "\n"
+        self._send_text(content, content_type="text/plain; version=0.0.4")
+
+
+class HealthServer(threading.Thread):
+    """Background thread running the HTTP server."""
+
+    def __init__(self, host: str = "0.0.0.0", port: int = 8080):
+        super().__init__(daemon=True)
+        self.host = host
+        self.port = port
+        self.server = None
+        self._stop_event = threading.Event()
+
+    def run(self):
+        try:
+            self.server = ThreadingHTTPServer(
+                (self.host, self.port), HealthRequestHandler
+            )
+            logger.info(f"Health server starting on {self.host}:{self.port}")
+            self.server.serve_forever()
+        except Exception as e:
+            logger.error(f"Health server failed to start: {e}")
+
+    def stop(self):
+        """Stop the server."""
+        if self.server:
+            logger.info("Stopping health server...")
+            self.server.shutdown()
+            self.server.server_close()
