@@ -5,7 +5,7 @@ Enable users to define custom output destinations for validation results (e.g., 
 
 ## Architecture
 
-The system will use a registry pattern similar to `MetricRegistry` and `ViewStrategyRegistry`.
+The system will use a registry pattern similar to `MetricRegistry` and `ScopeRegistry`.
 
 ### 1. Base Interface (`OutputTarget`)
 

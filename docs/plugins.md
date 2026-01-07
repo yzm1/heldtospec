@@ -62,9 +62,11 @@ pip install ./my-quivra-plugin
 Quivra will automatically use your loader when it encounters a file with the `.xyz` extension in a configuration file:
 
 ```yaml
-data_sources:
-  - alias: my_custom_data
-    path: "data/dataset.xyz"  # Quivra detects .xyz and uses your plugin
+sources:
+  - name: my_custom_data
+    files:
+      - alias: xyz_file
+        path: "data/dataset.xyz"  # Quivra detects .xyz and uses your plugin
 ```
 
 ### Troubleshooting
