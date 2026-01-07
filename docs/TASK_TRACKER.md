@@ -690,7 +690,7 @@
 | 10.4.4 | Rename `default_metrics` → `checks` or `measure` (keep alias) | 10.4.1 | src/quivra/config/models.py | Low | Should | completed | A1 |
 | 10.4.5 | Add `columns:` shorthand for per-column checks | 10.4.1 | src/quivra/config/models.py | Medium | Should | completed | A1 |
 | 10.4.6 | Add `table:` section for aggregate/full-dataset checks | 10.4.1 | src/quivra/config/models.py | Medium | Should | completed | A1 |
-| 10.4.7 | Add `jsonpath` scope for non-tabular JSON validation (use existing validate: structure, not separate keyword) | 10.4.1 | src/quivra/views.py, src/metrics/ | Medium | Could | not-started | |
+| 10.4.7 | Document JSON/YAML/TOML as first-class sources: add examples showing nested data extraction, cross-format joins (CSV+JSON), clarify all metrics work on all formats | 10.4.1 | docs/CONFIG_REFERENCE.md, examples/ | Medium | Should | not-started | |
 | 10.4.8 | Update migrate-config CLI to handle vocabulary changes | 10.4.2, 10.4.3, 10.4.4 | src/quivra/cli/migrate.py | Medium | Should | completed | A1 |
 | 10.4.9 | Update all example configs to new vocabulary | 10.4.2-10.4.6 | examples/*.yaml | Low | Should | completed | A1 |
 
