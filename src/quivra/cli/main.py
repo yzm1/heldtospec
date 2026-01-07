@@ -24,6 +24,7 @@ from ..dag import build_dataset
 from ..dry_run import DryRunConfig, DryRunExecutor, DryRunLevel, ExecutionPlan
 from ..errors import ConfigError, ExitCode, QuivraError, RemoteSourceError
 from ..evaluator import ThresholdViolation, check_thresholds
+from ..health import HealthServer, HealthStatus, ServiceState
 from ..log import logger
 from ..metric_loader import discover_and_load_all_metrics
 from ..pipeline_executor import PipelineExecutor
@@ -484,6 +485,11 @@ def main() -> None:
         default=None,
         help="Initial delay in seconds between retries (default: 1.0).",
     )
+    exec_group.add_argument(
+        "--health-port",
+        type=int,
+        help="Port to bind the health check server (enables health server if set).",
+    )
 
     # Logging Group (assuming it was created earlier or we explicitly add it here)
     # The previous reads showed logger_group usage? No, I might have hallucinated that part or it was in other file.
@@ -769,6 +775,30 @@ def main() -> None:
             executor = ProcessPoolExecutor(max_workers=workers)
             logger.info(f"Running with {workers} parallel workers (ProcessPool).")
 
+        health_server = None
+        # Determine Health Server Config
+        health_enabled = False
+        health_port = 8080
+        health_host = "0.0.0.0"
+
+        if hasattr(final_config, "runtime") and final_config.runtime:
+            if final_config.runtime.health.enabled:
+                health_enabled = True
+                health_port = final_config.runtime.health.port
+                health_host = final_config.runtime.health.host
+
+        # CLI override
+        if args.health_port is not None:
+            health_enabled = True
+            health_port = args.health_port
+
+        if health_enabled:
+            try:
+                health_server = HealthServer(host=health_host, port=health_port)
+                health_server.start()
+            except Exception as e:
+                logger.warning(f"Failed to start health server: {e}")
+
         try:
             logger.info("Starting Quivra pipeline...")
 
@@ -912,6 +942,8 @@ def main() -> None:
         finally:
             if executor:
                 executor.shutdown(wait=False, cancel_futures=True)
+            if health_server:
+                health_server.stop()
 
 
 if __name__ == "__main__":

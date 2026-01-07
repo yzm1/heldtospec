@@ -250,6 +250,99 @@ class DegradationPolicy(BaseModel):
     )
 
 
+class DocumentCheck(BaseModel):
+    """A single check for document validation (non-tabular JSON/YAML/TOML).
+
+    Supports JSONPath queries for extracting values and various assertions.
+    """
+
+    path: str = Field(
+        ...,
+        description="JSONPath expression to select value(s) from document. Examples: '$.version', '$.data.items[*].id'",
+    )
+    exists: bool | None = Field(
+        default=None,
+        description="Assert that the path exists (True) or does not exist (False).",
+    )
+    equals: Any | None = Field(
+        default=None,
+        description="Assert that the value equals this exactly.",
+    )
+    contains: str | None = Field(
+        default=None,
+        description="Assert that the string value contains this substring.",
+    )
+    matches: str | None = Field(
+        default=None,
+        description="Assert that the string value matches this regex pattern.",
+    )
+    type: str | None = Field(
+        default=None,
+        description="Assert the value type: 'string', 'number', 'boolean', 'array', 'object', 'null'.",
+    )
+    min: float | None = Field(
+        default=None,
+        description="Assert numeric value >= min.",
+    )
+    max: float | None = Field(
+        default=None,
+        description="Assert numeric value <= max.",
+    )
+    min_length: int | None = Field(
+        default=None,
+        description="Assert string length or array length >= min_length.",
+    )
+    max_length: int | None = Field(
+        default=None,
+        description="Assert string length or array length <= max_length.",
+    )
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class DocumentValidation(BaseModel):
+    """Validation rules for a non-tabular document (JSON, YAML, TOML).
+
+    Used for validating API responses, configuration files, metadata, etc.
+
+    Example YAML:
+        document:
+          - name: api_response_checks
+            source: api_response.json
+            checks:
+              - path: "$.status"
+                equals: "success"
+              - path: "$.data.items"
+                type: array
+                min_length: 1
+    """
+
+    name: str = Field(
+        ...,
+        description="Unique name for this document validation task.",
+    )
+    source: str = Field(
+        ...,
+        description="Path to the document file (JSON, YAML, TOML) or inline document reference.",
+    )
+    checks: list[DocumentCheck] = Field(
+        default_factory=list,
+        description="List of checks to perform on the document.",
+    )
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class HealthConfig(BaseModel):
+    enabled: bool = False
+    port: int = 8080
+    host: str = "0.0.0.0"
+
+
+class RuntimeConfig(BaseModel):
+    health: HealthConfig = Field(default_factory=HealthConfig)
+
+
 class RootConfig(BaseModel):
     data_sources: list[DataSourceDefinition] = Field(
         default_factory=list,
@@ -258,6 +351,10 @@ class RootConfig(BaseModel):
     analysis_tasks: list[AnalysisTask] = Field(
         default_factory=list,
         validation_alias=AliasChoices("analysis_tasks", "validate", "estimators"),
+    )
+    document: list[DocumentValidation] = Field(
+        default_factory=list,
+        description="Non-tabular document validation tasks (JSON, YAML, TOML files).",
     )
     metric_packages: list[str] = Field(default_factory=list)
     degradation: DegradationPolicy = Field(default_factory=DegradationPolicy)

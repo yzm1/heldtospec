@@ -170,49 +170,41 @@ def run_detection(args):
     from quivra.cli.main import run_pipeline
     from quivra.config.loader import ConfigLoader
 
-    with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as tmp:
-        tmp_path = tmp.name
+    # Import health components
+    from quivra.health import HealthServer
 
-    # Construct args for run_pipeline
-    # We need to pass the config file and output format/file
-    # args has `config`
-
-    # We'll manually invoke the pipeline logic
     loader = ConfigLoader()
     config = loader.load_configs([Path(args.config)])
 
-    # We need to run the pipeline.
-    # Since `run_pipeline` is designed for CLI, it might print to stdout.
-    # Let's try to use `quivra.evaluator` directly if possible, but `run_pipeline` handles DAG setup.
+    # Setup Health Server
+    health_server = None
+    if hasattr(config, "runtime") and config.runtime and config.runtime.health.enabled:
+        try:
+            health_server = HealthServer(
+                host=config.runtime.health.host, port=config.runtime.health.port
+            )
+            health_server.start()
+        except Exception as e:
+            logger.warning(f"Failed to start health server: {e}")
 
-    # Hack: Call run_pipeline with output to temp file
-    # We need to mock args object or pass explicit args if run_pipeline accepts them.
-    # quivra.cli.main.run_pipeline takes `args`.
-
-    class PipelineArgs:
-        config = args.config
-        data = None
-        output_format = "json"
-        output_file = tmp_path
-        verbose = args.verbose
-        validate = False  # Don't just validate, run it
-
-    logger.info("Running pipeline to collect metrics...")
-    exit_code = run_pipeline(PipelineArgs())
-
-    if exit_code != 0:
-        logger.error("Pipeline execution failed.")
-        sys.exit(exit_code)
-
-    # 2. Load results
     try:
-        with open(tmp_path) as f:
-            results = json.load(f)
+        logger.info("Running pipeline for anomaly detection...")
+
+        # Run pipeline directly
+        results_df, exit_code, violations = run_pipeline(cfg=config)
+
+        if exit_code != 0:
+            logger.error("Pipeline execution failed.")
+            sys.exit(exit_code)
+
+        results = results_df.to_dicts()
+
     except Exception as e:
-        logger.error(f"Failed to read pipeline results: {e}")
+        logger.error(f"Execution failed: {e}")
         sys.exit(1)
     finally:
-        Path(tmp_path).unlink(missing_ok=True)
+        if health_server:
+            health_server.stop()
 
     # 3. Detect anomalies
     store = BaselineStore()
@@ -300,22 +292,52 @@ def run_detection(args):
         print("\nNo anomalies detected.")
         sys.exit(0)
 
+
 def register_watch_commands(subparsers):
     """Register watch subcommands."""
     watch_parser = subparsers.add_parser("watch", help="Anomaly detection commands")
-    watch_subparsers = watch_parser.add_subparsers(dest="watch_command", help="Watch commands")
-    
+    watch_subparsers = watch_parser.add_subparsers(
+        dest="watch_command", help="Watch commands"
+    )
+
     # Learn
-    learn_parser = watch_subparsers.add_parser("learn", help="Learn baselines from history")
-    learn_parser.add_argument("--history-dir", required=True, help="Directory containing historical JSON run results")
-    learn_parser.add_argument("--min-samples", type=int, default=10, help="Minimum samples required to learn baseline")
-    
+    learn_parser = watch_subparsers.add_parser(
+        "learn", help="Learn baselines from history"
+    )
+    learn_parser.add_argument(
+        "--history-dir",
+        required=True,
+        help="Directory containing historical JSON run results",
+    )
+    learn_parser.add_argument(
+        "--min-samples",
+        type=int,
+        default=10,
+        help="Minimum samples required to learn baseline",
+    )
+
     # Status
     status_parser = watch_subparsers.add_parser("status", help="Show baseline status")
-    
+
     # Run
-    run_parser = watch_subparsers.add_parser("run", help="Run pipeline and detect anomalies")
-    run_parser.add_argument("-c", "--config", required=True, help="Path to configuration file")
-    run_parser.add_argument("--sensitivity", choices=["low", "medium", "high"], default="medium", help="Anomaly detection sensitivity")
-    run_parser.add_argument("--algorithm", choices=["zscore", "iqr", "mad"], default="zscore", help="Detection algorithm")
-    run_parser.add_argument("-v", "--verbose", action="store_true", help="Verbose output")
+    run_parser = watch_subparsers.add_parser(
+        "run", help="Run pipeline and detect anomalies"
+    )
+    run_parser.add_argument(
+        "-c", "--config", required=True, help="Path to configuration file"
+    )
+    run_parser.add_argument(
+        "--sensitivity",
+        choices=["low", "medium", "high"],
+        default="medium",
+        help="Anomaly detection sensitivity",
+    )
+    run_parser.add_argument(
+        "--algorithm",
+        choices=["zscore", "iqr", "mad"],
+        default="zscore",
+        help="Detection algorithm",
+    )
+    run_parser.add_argument(
+        "-v", "--verbose", action="store_true", help="Verbose output"
+    )

@@ -97,6 +97,50 @@ jobs:
       
     - name: Run Validation
       run: quivra run config/ci_validation.yaml
+
+---
+
+## Health Checks
+
+For long-running pipelines or specialized deployments, Quivra can expose a lightweight HTTP health server. This is useful for Kubernetes liveness/readiness probes.
+
+### Enabling Health Server
+
+You can enable the health server via CLI or Configuration.
+
+**CLI:**
+```bash
+quivra run config.yaml --health-port 8080
+```
+
+**Configuration (`quivra.yaml`):**
+```yaml
+runtime:
+  health:
+    enabled: true
+    port: 8080
+    host: "0.0.0.0"
+```
+
+### Endpoints
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/health` | GET | Returns 200 OK if the server is running. |
+| `/ready` | GET | Returns 200 OK if the pipeline is running (not initializing). Returns 503 if stopping. |
+| `/status` | GET | Returns JSON status (idle, running, stopping, uptime). |
+| `/metrics` | GET | Returns minimal internal metrics (Prometheus format). |
+
+### Kubernetes Liveness Probe Example
+
+```yaml
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 30
+```
 ```
 
 ---

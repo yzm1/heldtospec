@@ -63,6 +63,12 @@ class TestWatchCLI(unittest.TestCase):
     @patch("quivra.cli.main.run_pipeline")
     @patch("quivra.config.loader.ConfigLoader")
     def test_run_detection_normal(self, MockConfigLoader, mock_run_pipeline):
+        # Setup config mock
+        mock_loader_instance = MockConfigLoader.return_value
+        mock_config = MagicMock()
+        mock_config.runtime.health.enabled = False
+        mock_loader_instance.load_configs.return_value = mock_config
+
         # Setup baseline
         identity = MetricIdentity(dataset="ds1", check_name="t1", metric_name="m1")
         # Mean 10, Std 1 -> Z-score for 15 is 5 (Anomaly)
@@ -81,12 +87,24 @@ class TestWatchCLI(unittest.TestCase):
         self.real_store.save(baseline)
 
         # Mock pipeline run to produce an anomaly
-        def side_effect_run_pipeline(args):
-            with open(args.output_file, "w") as f:
-                json.dump(
-                    [{"dataset": "ds1", "task": "t1", "metric": "m1", "value": 15.0}], f
-                )
-            return 0
+        def side_effect_run_pipeline(cfg):
+            import polars as pl
+
+            return (
+                pl.DataFrame(
+                    [
+                        {
+                            "dataset": "ds1",
+                            "task": "t1",
+                            "metric": "m1",
+                            "value": 15.0,
+                            "column": None,
+                        }
+                    ]
+                ),
+                0,
+                [],
+            )
 
         mock_run_pipeline.side_effect = side_effect_run_pipeline
 
@@ -105,6 +123,12 @@ class TestWatchCLI(unittest.TestCase):
     @patch("quivra.cli.main.run_pipeline")
     @patch("quivra.config.loader.ConfigLoader")
     def test_run_detection_anomaly(self, MockConfigLoader, mock_run_pipeline):
+        # Setup config mock
+        mock_loader_instance = MockConfigLoader.return_value
+        mock_config = MagicMock()
+        mock_config.runtime.health.enabled = False
+        mock_loader_instance.load_configs.return_value = mock_config
+
         # Setup baseline
         identity = MetricIdentity(dataset="ds1", check_name="t1", metric_name="m1")
         stats = BaselineStats(
@@ -122,12 +146,24 @@ class TestWatchCLI(unittest.TestCase):
         self.real_store.save(baseline)
 
         # Mock pipeline run to produce normal value
-        def side_effect_run_pipeline(args):
-            with open(args.output_file, "w") as f:
-                json.dump(
-                    [{"dataset": "ds1", "task": "t1", "metric": "m1", "value": 10.5}], f
-                )
-            return 0
+        def side_effect_run_pipeline(cfg):
+            import polars as pl
+
+            return (
+                pl.DataFrame(
+                    [
+                        {
+                            "dataset": "ds1",
+                            "task": "t1",
+                            "metric": "m1",
+                            "value": 10.5,
+                            "column": None,
+                        }
+                    ]
+                ),
+                0,
+                [],
+            )
 
         mock_run_pipeline.side_effect = side_effect_run_pipeline
 
