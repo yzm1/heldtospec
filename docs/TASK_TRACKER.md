@@ -1430,11 +1430,11 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 17.16.6 | Add /ready readiness endpoint | 17.16.4 | Kubernetes readiness | Low | Should | completed | A1 |
 | 17.16.7 | Add /metrics Prometheus endpoint | 17.16.4 | Monitoring | Medium | Could | completed | A1 |
 | 17.16.8 | Add /status JSON endpoint | 17.16.4 | Detailed status | Low | Could | completed | A1 |
-| 17.16.9 | Add `--health-port` CLI flag | 17.16.4 | CLI option | Low | Should | in-progress | A1 |
-| 17.16.10 | Integrate with watch mode | 17.16.4 | Long-running mode | Medium | Could | in-progress | A1 |
-| 17.16.11 | Add `runtime.health` config schema | 17.16.2 | YAML config | Low | Could | in-progress | A1 |
+| 17.16.9 | Add `--health-port` CLI flag | 17.16.4 | CLI option | Low | Should | completed | A1 |
+| 17.16.10 | Integrate with watch mode | 17.16.4 | Long-running mode | Medium | Could | completed | A1 |
+| 17.16.11 | Add `runtime.health` config schema | 17.16.2 | YAML config | Low | Could | completed | A1 |
 | 17.16.12 | Write unit tests for health endpoints | 17.16.4 | tests/unit/ | Medium | Should | completed | A1 |
-| 17.16.13 | Document Kubernetes integration | 17.16.9 | docs/DEPLOYMENT.md | Low | Should | in-progress | A1 |
+| 17.16.13 | Document Kubernetes integration | 17.16.9 | docs/DEPLOYMENT.md | Low | Should | completed | A1 |
 
 ### 17.17 Graceful Degradation
 
