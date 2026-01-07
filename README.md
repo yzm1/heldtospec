@@ -288,7 +288,7 @@ validate:
 
 ## Extending Quivra
 
-- **Custom Data Loaders**: See [docs/plugins.md](docs/plugins.md) for custom file format support.
+- **Custom Data Loaders**: See [docs/PLUGINS.md](docs/PLUGINS.md) for custom file format support.
 - **Custom Metrics**: See [docs/CUSTOM_METRICS.md](docs/CUSTOM_METRICS.md) for advanced metric development.
 
 ---
@@ -300,7 +300,7 @@ validate:
 - [Built-in Metrics](docs/METRICS.md): Complete list of built-in metrics
 - [Custom Metrics](docs/CUSTOM_METRICS.md): Writing your own metrics
 - [Performance Guide](docs/PERFORMANCE.md): Optimization tips
-- [Plugin System](docs/plugins.md): Custom data loaders
+- [Plugin System](docs/PLUGINS.md): Custom data loaders
 - [Debugging Guide](docs/DEBUGGING.md): Troubleshooting common issues
 
 ---

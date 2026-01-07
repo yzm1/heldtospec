@@ -1,0 +1,116 @@
+# Deployment Guide
+
+This guide covers how to deploy Quivra in various production environments, including Docker, Kubernetes, and CI/CD pipelines.
+
+## Docker
+
+Quivra includes a standard `Dockerfile` in the root of the repository.
+
+### Building the Image
+
+```bash
+docker build -t quivra:latest .
+```
+
+### Running a Container
+
+You can map your local configuration and data into the container:
+
+```bash
+docker run --rm \
+  -v $(pwd)/config:/app/config \
+  -v $(pwd)/data:/app/data \
+  quivra:latest run /app/config/my_pipeline.yaml
+```
+
+*Note: The `ENTRYPOINT` is set to `quivra`, so you just pass the command arguments.*
+
+---
+
+## Kubernetes
+
+Since Quivra is a CLI tool that runs to completion, it is best deployed as a **Job** or **CronJob** in Kubernetes.
+
+### Example CronJob
+
+This example runs a data validation pipeline every morning at 6 AM.
+
+```yaml
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: daily-data-validation
+spec:
+  schedule: "0 6 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: quivra
+            image: my-registry/quivra:latest
+            args: ["run", "/config/production.yaml"]
+            volumeMounts:
+            - name: config-vol
+              mountPath: /config
+            - name: data-vol
+              mountPath: /data
+            env:
+            - name: QUIVRA_METRIC_PATH
+              value: "/config/metrics"
+          restartPolicy: OnFailure
+          volumes:
+          - name: config-vol
+            configMap:
+              name: quivra-config
+          - name: data-vol
+            persistentVolumeClaim:
+              claimName: production-data-pvc
+```
+
+---
+
+## CI/CD Integration
+
+Quivra is ideal for validating data quality within your CI/CD pipelines (e.g., checking reference data in a Git repo).
+
+### GitHub Actions Example
+
+```yaml
+name: Data Quality Check
+
+on: [push, pull_request]
+
+jobs:
+  validate-data:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: "3.10"
+        
+    - name: Install Quivra
+      run: pip install quivra
+      
+    - name: Run Validation
+      run: quivra run config/ci_validation.yaml
+```
+
+---
+
+## Environment Variables
+
+Quivra respects the following environment variables:
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `QUIVRA_METRIC_PATH` | Path to load custom metrics from | None |
+| `LOG_LEVEL` | Logging verbosity (DEBUG, INFO, WARN, ERROR) | INFO |
+| `NO_COLOR` | Disable terminal colors (useful for logs) | False |
+
+## Monitoring & Telemetry
+
+To integrate with your existing observability stack (e.g., Datadog, Prometheus Pushgateway), configure an **Output Plugin** in your YAML file. See [PLUGINS.md](PLUGINS.md) for details on creating custom output targets.

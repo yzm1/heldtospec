@@ -73,7 +73,7 @@
 | 1.4.5 | Implement column name validation (detect duplicates, special chars) | 0.3.2 | src/quivra/ingest.py | Low | Should | completed | A1 |
 | 1.5.1 | Create `src/quivra/ingest/loaders.py` with loader registry pattern | 1.1.1, 1.2.3 | src/quivra/ingest/loaders.py | Medium | Should | completed | A2 |
 | 1.5.2 | Implement pluggable loader architecture for custom formats (parquet plugins) | 1.5.1 | src/quivra/ingest/loaders.py | Medium | Could | completed | A1 |
-| 1.5.3 | Document how to write a custom loader plugin | 1.5.2 | docs/plugins.md | Low | Should | completed | A1 |
+| 1.5.3 | Document how to write a custom loader plugin | 1.5.2 | docs/PLUGINS.md | Low | Should | completed | A1 |
 | 1.6.1 | **Implement JSONL/NDJSON support using Polars `scan_ndjson()`** | 1.5.1 | src/quivra/ingest/jsonl.py | Low | Must | completed | A1 |
 | 1.6.2 | Register `.jsonl` and `.ndjson` extensions in loader registry | 1.6.1 | src/quivra/ingest/jsonl.py | Low | Must | completed | A1 |
 | 1.6.3 | Write unit tests for JSONL loading (local files) | 1.6.2 | tests/unit/test_ingest_jsonl.py | Medium | Must | completed | A1 |
@@ -1492,19 +1492,19 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 18.1.1 | Audit `CLI.md` for completeness (all commands) | None | docs/CLI.md, docs/DOCS_AUDIT.md | Low | Must | completed | A1 |
-| 18.1.2 | Audit `METRICS.md` for completeness (all built-in metrics) | None | docs/METRICS.md | Medium | Must | in-progress | |
-| 18.1.3 | Audit `LIBRARY_USAGE.md` for API accuracy | None | docs/LIBRARY_USAGE.md | Medium | Must | not-started | |
-| 18.1.4 | Review `CONTRACTS.md` against implementation | 16.2 | docs/CONTRACTS.md | Low | Should | not-started | |
-| 18.1.5 | Review `PROFILING.md` against implementation | 16.7 | docs/PROFILING.md | Low | Should | not-started | |
-| 18.1.6 | Review `DIFF.md` against implementation | 16.6 | docs/DIFF.md | Low | Should | not-started | |
-| 18.1.7 | Review `LINEAGE.md` against implementation | 16.4 | docs/LINEAGE.md | Low | Should | not-started | |
-| 18.1.8 | Review `ANOMALY_DETECTION.md` against implementation | 16.3 | docs/ANOMALY_DETECTION.md | Low | Should | not-started | |
-| 18.1.9 | Update `plugins.md` terminology (data_sources → sources) | None | docs/plugins.md | Low | Should | not-started | |
-| 18.1.10 | Update `PLAN_output_plugins.md` terminology (ViewStrategy → Scope) | None | docs/plans/PLAN_output_plugins.md | Low | Should | not-started | |
-| 18.2.1 | Create `DEPLOYMENT.md` (Docker, K8s, CI/CD) | None | docs/DEPLOYMENT.md | Low | Should | not-started | |
-| 18.2.2 | Archive `ROADMAP_v1.md` to `docs/archive/` | None | docs/archive/ | Low | Should | not-started | |
-| 18.2.3 | Archive `PLAN.md` to `docs/archive/` | None | docs/archive/ | Low | Should | not-started | |
-| 18.2.4 | Archive `PLAN_*.md` files to `docs/archive/` | None | docs/archive/ | Low | Should | not-started | |
+| 18.1.2 | Audit `METRICS.md` for completeness (all built-in metrics) | None | docs/METRICS.md | Medium | Must | completed | A1 |
+| 18.1.3 | Audit `LIBRARY_USAGE.md` for API accuracy | None | docs/LIBRARY_USAGE.md | Medium | Must | completed | A1 |
+| 18.1.4 | Review `CONTRACTS.md` against implementation | 16.2 | docs/CONTRACTS.md | Low | Should | completed | A1 |
+| 18.1.5 | Review `PROFILING.md` against implementation | 16.7 | docs/PROFILING.md | Low | Should | completed | A1 |
+| 18.1.6 | Review `DIFF.md` against implementation | 16.6 | docs/DIFF.md | Low | Should | completed | A1 |
+| 18.1.7 | Review `LINEAGE.md` against implementation | 16.4 | docs/LINEAGE.md | Low | Should | completed | A1 |
+| 18.1.8 | Review `ANOMALY_DETECTION.md` against implementation | 16.3 | docs/ANOMALY_DETECTION.md | Low | Should | completed | A1 |
+| 18.1.9 | Update `PLUGINS.md` terminology (data_sources → sources) | None | docs/PLUGINS.md | Low | Should | completed | A1 |
+| 18.1.10 | Update `PLAN_output_plugins.md` terminology (ViewStrategy → Scope) | None | docs/plans/PLAN_output_plugins.md | Low | Should | skipped | A1 |
+| 18.2.1 | Create `DEPLOYMENT.md` (Docker, K8s, CI/CD) | None | docs/DEPLOYMENT.md | Low | Should | completed | A1 |
+| 18.2.2 | Archive `ROADMAP_v1.md` to `docs/archive/` | None | docs/archive/ | Low | Should | completed | A1 |
+| 18.2.3 | Archive `PLAN.md` to `docs/archive/` | None | docs/archive/ | Low | Should | completed | A1 |
+| 18.2.4 | Archive `PLAN_*.md` files to `docs/archive/` | None | docs/archive/ | Low | Should | completed | A1 |
 
 ## Summary Statistics (Final - Full Coverage)
 

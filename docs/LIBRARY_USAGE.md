@@ -1,202 +1,228 @@
 # Quivra Library Usage Guide
 
-This guide explains how to use Quivra as a Python library in your own applications, rather than via the CLI.
+This guide explains how to use Quivra as a Python library in your own applications, distinct from the CLI. This allows you to integrate data quality checks directly into your ETL pipelines, notebooks, or services.
 
 ## Table of Contents
-1. [Cancellation Support](#cancellation-support)
-2. [Progress Reporting](#progress-reporting)
-3. [Timeout Management](#timeout-management)
+1. [Quick Start (High-Level API)](#quick-start-high-level-api)
+2. [Core Components (Low-Level API)](#core-components-low-level-api)
+    - [Configuration Loading](#configuration-loading)
+    - [Data Ingestion](#data-ingestion)
+    - [Running Checks](#running-checks)
+3. [Runtime Features](#runtime-features)
+    - [Cancellation](#cancellation)
+    - [Timeouts](#timeouts)
+    - [Progress Reporting](#progress-reporting)
+    - [Retry Logic](#retry-logic)
+4. [Handling Results](#handling-results)
 
 ---
 
-## Cancellation Support
+## Quick Start (High-Level API)
 
-Quivra provides a cooperative cancellation mechanism using `CancellationToken`. This allows you to gracefully stop long-running operations like data ingestion or metric evaluation.
+The easiest way to run Quivra programmatically is using `PipelineExecutor`. This orchestrates the entire process: loading data, verifying dependencies, and running all analysis tasks defined in your configuration.
 
-### Basic Usage
+```python
+from pathlib import Path
+from quivra.config import ConfigLoader
+from quivra.pipeline_executor import PipelineExecutor
+from quivra.results import ExecutionStatus
+
+# 1. Load Configuration
+loader = ConfigLoader()
+config = loader.load_configs([Path("quivra.yaml")])
+
+# 2. Execute Pipeline
+executor = PipelineExecutor()
+result = executor.execute(config)
+
+# 3. Check Results
+if result.status == ExecutionStatus.SUCCESS:
+    print("All checks passed!")
+else:
+    print(f"Pipeline failed: {result.status}")
+    for task_res in result.tasks:
+        if not task_res.is_success:
+            print(f"Task '{task_res.task_name}' failed: {task_res.error}")
+```
+
+### Advanced Execution Options
+
+You can inject runtime controls directly into the `execute` method:
+
+```python
+from quivra.timeout import TimeoutContext
+from quivra.cancellation import CancellationToken
+
+token = CancellationToken()
+timeout = TimeoutContext(seconds=300)  # 5 minute timeout
+
+result = executor.execute(
+    config,
+    cancellation_token=token,
+    timeout_ctx=timeout
+)
+```
+
+---
+
+## Core Components (Low-Level API)
+
+For fine-grained control (e.g., checking only one specific dataframe, or running custom logic between steps), you can use the low-level components.
+
+### Configuration Loading
+
+Use `ConfigLoader` to parse and validate YAML configuration files into Python objects.
+
+```python
+from quivra.config import ConfigLoader
+from pathlib import Path
+
+loader = ConfigLoader()
+# Supports loading single or multiple files (merged)
+config = loader.load_configs([Path("base.yaml"), Path("overrides.yaml")])
+```
+
+### Data Ingestion
+
+Use `load_source` to load a data source definition into a Polars `LazyFrame`.
+
+```python
+from quivra.ingest import load_source
+
+source_def = config.sources[0]  # Get first source from config
+
+# Returns a polars.LazyFrame
+df = load_source(source_def)
+
+# You can now manipulate df using standard Polars API
+print(df.collect().head())
+```
+
+### Running Checks
+
+To run a specific analysis task against a dataframe, use `run_analysis_task`. Note that you must provide the `scope_iterator` manually if creating a custom pipeline.
+
+```python
+from quivra.evaluator import run_analysis_task
+from quivra.scopes.strategies import get_scope
+
+task = config.analysis_tasks[0]  # Get first task
+
+# 1. Prepare Scope Iterator (defines how to slice the data)
+scope_strategy = get_scope(task.scope)
+avail_cols = df.collect_schema().names()
+scope_opts = scope_strategy.get_validated_options(task, avail_cols)
+
+scope_iterator = scope_strategy.generate_slices(
+    dataset=df, 
+    task_config=task, 
+    options=scope_opts
+)
+
+# 2. Run Analysis
+results, exit_code, violations = run_analysis_task(
+    task_config=task,
+    input_data_context=df,
+    scope_iterator=scope_iterator
+)
+
+print(f"Generated {len(results)} metrics. Found {len(violations)} violations.")
+```
+
+---
+
+## Runtime Features
+
+### Cancellation
+
+Quivra provides cooperative cancellation via `CancellationToken`. Pass this to long-running functions to allow aborting the operation.
 
 ```python
 from quivra.cancellation import CancellationToken
-from quivra.ingest import build_dataset
-from quivra.evaluator import run_analysis_task
 import threading
 import time
 
-# Create a token
 token = CancellationToken()
 
-# Pass it to Quivra functions
-# ... setup config ...
-
-def run_pipeline():
+def run_job():
     try:
-        # Ingestion
-        df = build_dataset(
-            source_def, 
-            cancellation_token=token
-        )
-        
-        # Evaluation
-        results = run_analysis_task(
-            task_def, 
-            df, 
-            cancellation_token=token
-        )
-    except OperationCancelledError:
-        print("Pipeline was cancelled!")
+        executor.execute(config, cancellation_token=token)
+    except Exception as e:
+        print(f"Stopped: {e}")
 
-# Run in a thread
-t = threading.Thread(target=run_pipeline)
+# Start job
+t = threading.Thread(target=run_job)
 t.start()
 
-# Cancel after 5 seconds
-time.sleep(5)
+# Cancel after 10 seconds
+time.sleep(10)
 token.cancel()
 t.join()
 ```
 
-### Checking Cancellation
+### Timeouts
 
-If you are implementing custom metrics or view strategies, you can check for cancellation:
-
-```python
-def my_custom_metric(data, cancellation_token=None):
-    for chunk in data:
-        if cancellation_token and cancellation_token.is_cancelled:
-            return  # or raise OperationCancelledError
-        # process chunk
-```
-
----
-
-## Progress Reporting
-
-Quivra supports progress reporting via a callback protocol. You can provide a function that receives `(current, total)` updates.
-
-### Protocol
-
-```python
-from typing import Protocol
-
-class ProgressCallback(Protocol):
-    def __call__(self, current: int, total: int | None = None, message: str | None = None) -> None:
-        ...
-```
-
-### Usage
-
-```python
-from quivra.ingest import build_dataset
-
-def my_progress_handler(current, total, message=None):
-    percent = (current / total * 100) if total else 0
-    print(f"Progress: {percent:.1f}% - {message}")
-
-# Pass the callback to library functions
-df = build_dataset(
-    source_def,
-    on_progress=my_progress_handler
-)
-```
-
-### Integration with TQDM
-
-```python
-from tqdm import tqdm
-
-with tqdm(total=100) as pbar:
-    def update_tqdm(current, total, message=None):
-        if total:
-            pbar.total = total
-        pbar.n = current
-        if message:
-            pbar.set_description(message)
-        pbar.refresh()
-
-    run_analysis_task(..., on_progress=update_tqdm)
-```
-
----
-
-## Timeout Management
-
-You can enforce time limits on operations using `TimeoutContext`.
-
-### Basic Usage
+Use `TimeoutContext` to enforce strict time limits.
 
 ```python
 from quivra.timeout import TimeoutContext
 
-# Create a context with a 30-second limit
-timeout_ctx = TimeoutContext(seconds=30.0)
-
-with timeout_ctx:
-    try:
-        run_analysis_task(..., timeout_context=timeout_ctx)
-    except TimeoutExpiredError:
-        print("Operation timed out!")
+# Limit execution to 60 seconds
+with TimeoutContext(60) as ctx:
+    executor.execute(config, timeout_ctx=ctx)
 ```
 
-### Nested Timeouts
+### Progress Reporting
 
-Timeouts can be nested. The inner context will respect the tighter deadline (either its own or the parent's remaining time).
+Progress reporting works via callback functions.
+> **Note:** Currently, `PipelineExecutor` does not expose progress callbacks. To monitor progress, you must use the Low-Level API components (`load_source`, `run_analysis_task`).
 
 ```python
-global_timeout = TimeoutContext(60)
+def my_progress(current, total, message=None):
+    if total:
+        print(f"{current}/{total} ({current/total:.1%}) - {message}")
+    else:
+        print(f"{current} items processed...")
 
-with global_timeout:
-    # This operation has 10 seconds, but must also finish within global_timeout
-    local_timeout = TimeoutContext(10) 
-    with local_timeout:
-        do_something(timeout_context=local_timeout)
+# Pass to low-level functions
+df = load_source(source_def, on_progress=my_progress)
+run_analysis_task(task, df, iterator, on_progress=my_progress)
+```
+
+### Retry Logic
+
+Configure `RetryPolicy` to handle transient failures (network glitches, remote file locks).
+
+```python
+from quivra.retry import RetryPolicy
+
+policy = RetryPolicy(
+    max_attempts=5,
+    initial_delay=1.0,  # seconds
+    backoff_factor=2.0
+)
+
+# Pass to executor
+executor.execute(config, retry_policy=policy)
 ```
 
 ---
 
-## Retry Logic
+## Handling Results
 
-Quivra provides configurable retry logic for transient failures (networking, temporary file locks, etc.).
+### RunResult (Pipeline Executor)
+The `PipelineExecutor.execute()` method returns a `RunResult` object:
 
-### Usage via `RetryPolicy`
+- `status`: `ExecutionStatus` (SUCCESS, FAILURE, PARTIAL, SKIPPED)
+- `tasks`: List of `TaskResult`
+- `global_errors`: List of strings (errors unrelated to specific tasks)
+- `start_time` / `end_time`: Unix timestamps
 
-You can configure a `RetryPolicy` and pass it to the pipeline executor or ingestion functions.
+### MetricResult (Low Level)
+`run_analysis_task` returns a list of dictionaries representing metric results. Common keys:
 
-```python
-from quivra.retry import RetryPolicy
-from quivra.pipeline_executor import PipelineExecutor
-
-# Configure policy
-policy = RetryPolicy(
-    max_attempts=5,
-    initial_delay=2.0,
-    backoff_factor=1.5,
-    jitter=True
-)
-
-# Execute pipeline with policy
-executor = PipelineExecutor()
-results, status, violations = executor.execute(
-    config,
-    retry_policy=policy
-)
-```
-
-The policy applies primarily to:
-- Remote file ingestion (HTTP/S, S3, etc.)
-- Database connections (if plugins support it)
-- Transient IO errors during loading
-
-### Decorator Usage
-
-You can also use the retry logic in your own custom code extensions:
-
-```python
-from quivra.retry import retry_with_policy, RetryPolicy
-
-policy = RetryPolicy(max_attempts=3)
-
-@retry_with_policy(policy)
-def fetch_external_data(url):
-    # ... logic that might fail ...
-    pass
-```
+- `metric`: string (Name of the metric)
+- `column`: string (Column name, or None for table-level)
+- `value`: any (The metric result)
+- `timestamp`: datetime
+- `tags`: dict (Metadata)

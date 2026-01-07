@@ -16,7 +16,7 @@ This document tracks the consistency, completeness, and quality of user-facing d
 | `default_metrics` | `checks` | ✅ Alias supported, docs updated |
 | `view` | `scope` | ⚠️ Mixed usage in some docs/tests |
 | `view_strategy` | `scope` | ⚠️ Found in ROADMAP_v1.md, PLAN.md |
-| `ViewStrategy` | `Scope` | ⚠️ Found in PLAN_output_plugins.md |
+| `ViewStrategy` | `Scope` | ⚠️ Found in PLAN_output_plugins.md (Skipped - file missing) |
 
 ### Files Requiring Terminology Updates
 | File | Issue | Priority |
@@ -24,7 +24,7 @@ This document tracks the consistency, completeness, and quality of user-facing d
 | `docs/ROADMAP_v1.md` | Contains `view:`, `view_strategy`, `ViewStrategy`, old `analysis_tasks` references | Low (historical doc) |
 | `docs/PLAN.md` | Contains "Views Refinement" section | Low (planning doc) |
 | `docs/PLAN_output_plugins.md` | References `ViewStrategyRegistry` | Medium |
-| `docs/plugins.md` | Uses `data_sources:` in examples | Medium |
+| `docs/PLUGINS.md` | Uses `data_sources:` in examples | Medium |
 | Various test files | Use `view:` in YAML strings | Low (backward compat) |
 
 ---
@@ -57,7 +57,7 @@ This document tracks the consistency, completeness, and quality of user-facing d
 | `DIFF.md` | Data diff feature | ⚠️ Review | Check if matches implementation |
 | `LINEAGE.md` | Data lineage feature | ⚠️ Review | Check if matches implementation |
 | `ANOMALY_DETECTION.md` | Anomaly detection | ⚠️ Review | Check if matches implementation |
-| `plugins.md` | Plugin system overview | ⚠️ Review | Small caps name, Uses old `data_sources` terminology |
+| `PLUGINS.md` | Plugin system overview | ⚠️ Review | Small caps name, Uses old `data_sources` terminology |
 
 ### Internal/Planning Docs
 
@@ -75,7 +75,7 @@ This document tracks the consistency, completeness, and quality of user-facing d
 
 ### High Priority
 1. ~~**Merge or Remove `CONFIG_REFERENCE_V2.md`**~~ - Reviewed: This is a draft for a future DSL format, not a duplicate. Keep separate.
-2. **Update `plugins.md`** - ✅ Done: Replaced `data_sources:` with `sources:` in examples
+2. **Update `PLUGINS.md`** - ✅ Done: Replaced `data_sources:` with `sources:` in examples
 3. **Update `PLAN_output_plugins.md`** - ✅ Done: Replaced `ViewStrategyRegistry` with `ScopeRegistry`
 
 ### Medium Priority
@@ -125,7 +125,7 @@ This document tracks the consistency, completeness, and quality of user-facing d
 ## 6. Action Items
 
 - [ ] Review CONFIG_REFERENCE_V2.md vs CONFIG_REFERENCE.md
-- [ ] Update plugins.md terminology
+- [ ] Update PLUGINS.md terminology
 - [ ] Update PLAN_output_plugins.md terminology
 - [ ] Audit CLI.md completeness
 - [ ] Audit METRICS.md completeness

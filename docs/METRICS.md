@@ -7,23 +7,23 @@ This document provides a comprehensive reference for all built-in metrics in Qui
 - [Overview](#overview)
 - [Quick Reference](#quick-reference)
 - [Basic Statistics](#basic-statistics)
-- [Completeness Metrics](#completeness-metrics)
+- [Completeness](#completeness)
 - [Validity Checks](#validity-checks)
-- [Consistency Checks](#consistency-checks)
-- [Stability Analysis](#stability-analysis)
-- [Correlation Metrics](#correlation-metrics)
-- [Parameterized Metrics](#parameterized-metrics)
+- [Referential Integrity](#referential-integrity)
+- [Table Health](#table-health)
+- [Advanced & Stability](#advanced--stability)
+- [Research & Experimental](#research--experimental)
 
 ---
 
 ## Overview
 
-Quivra includes 26 built-in metrics across 7 categories. Metrics can be:
+Quivra includes 68 built-in metrics across several categories. Metrics can be:
 
 - **Non-parameterized:** Simple metrics that require no configuration
 - **Parameterized:** Metrics that accept parameters to customize behavior
 
-All metrics operate on Polars LazyFrames and handle missing values gracefully. Most column-level metrics operate on single-column slices created by view strategies.
+All metrics operate on Polars LazyFrames and handle missing values gracefully.
 
 ---
 
@@ -31,40 +31,76 @@ All metrics operate on Polars LazyFrames and handle missing values gracefully. M
 
 ### All Metrics (Alphabetical)
 
-| Metric Name | Category | Parameterized | Returns |
-|------------|----------|---------------|---------|
-| `AdoptionCategoryCheck` | Validity | No | float (%) |
-| `business_hours_check` | Temporal | **Yes** | float (%) |
-| `column_cardinality` | Completeness | No | int |
-| `column_max` | Basic Stats | No | float\|None |
-| `column_mean` | Basic Stats | No | float\|None |
-| `column_median` | Basic Stats | No | float\|None |
-| `column_min` | Basic Stats | No | float\|None |
-| `column_null_percentage` | Basic Stats | No | float\|None |
-| `column_order_check` | Table | **Yes** | float (0/100) |
-| `column_percentile` | Basic Stats | **Yes** | float\|None |
-| `column_stddev` | Basic Stats | No | float\|None |
-| `column_uniqueness_percentage` | Basic Stats | No | float\|None |
-| `cross_run_output_stability` | Stability | No | dict |
-| `data_exists_in_slice` | Basic Stats | No | int (0 or 1) |
-| `date_format_consistency` | Validity | **Yes** | float (%) |
-| `duplicate_row_count` | Completeness | No | int |
-| `enum_check` | Validity | **Yes** | float\|None (%) |
-| `expr_check` | Validity | **Yes** | float\|None |
-| `freshness_check` | Table | **Yes** | float (0/100) |
-| `future_date_check` | Validity | No | float (%) |
-| `gap_detection` | Temporal | **Yes** | int |
-| `judge_expert_score_consistency` | Consistency | No | dict |
-| `numeric_precision` | Validity | **Yes** | float (%) |
-| `pearson_r` | Correlation | No | dict |
-| `partition_balance` | Table | **Yes** | float (0-100) |
-| `primary_key_valid` | Table | **Yes** | int |
-| `range_check` | Validity | **Yes** | float\|None (%) |
-| `regex_match` | Validity | **Yes** | float (%) |
-| `row_count` | Basic Stats | No | int |
-| `trl_value_range_check_1_9` | Validity | No | float\|None (%) |
-| `type_mismatch_check` | Validity | No | float\|None (%) |
-| `unique_key_check` | Validity | **Yes** | float\|None (%) |
+| Metric Name | Category | Description |
+|------------|----------|-------------|
+| `ResearchSourceUrlValidity` | Research | Checks validity of URLs in a column. |
+| `allowed_values` | Validity | Checks if values are in a whitelist. |
+| `business_hours_check` | Table | Checks if timestamps are within business hours. |
+| `column_cardinality` | Completeness | Counts unique values. |
+| `column_existence` | Completeness | Checks if columns exist. |
+| `column_length_stats` | Basic Stats | String length statistics. |
+| `column_max` | Basic Stats | Max value. |
+| `column_max_length` | Basic Stats | Max string length. |
+| `column_mean` | Basic Stats | Mean value. |
+| `column_median` | Basic Stats | Median value. |
+| `column_min` | Basic Stats | Min value. |
+| `column_min_length` | Basic Stats | Min string length. |
+| `column_null_percentage` | Basic Stats | Percentage of nulls. |
+| `column_order_check` | Table | Checks column order. |
+| `column_percentile` | Basic Stats | Computes p-th percentile. |
+| `column_stddev` | Basic Stats | Standard deviation. |
+| `column_sum` | Basic Stats | Sum of values. |
+| `column_uniqueness_percentage` | Basic Stats | Percentage of unique values. |
+| `composite_key_unique` | Integrity | Checks uniqueness of composite key. |
+| `correlation_bounds` | Advanced | Checks correlation between columns. |
+| `cross_run_output_stability` | Stability | Stability of ordered data. |
+| `data_exists_in_slice` | Basic Stats | Checks if data exists. |
+| `date_format_consistency` | Validity | Checks date format. |
+| `duplicate_row_count` | Completeness | Counts duplicate rows. |
+| `duplicate_timestamps` | Completeness | Counts duplicate timestamps. |
+| `email_format` | Validity | Validates email format. |
+| `encoding_check` | Validity | Checks for encoding errors. |
+| `enum_check` | Validity | Checks values against allowed set. |
+| `expr_check` | Experimental | Evaluates Polars expression. |
+| `forbidden_values` | Validity | Checks against forbidden blacklist. |
+| `foreign_key_null_rate` | Integrity | Null rate in foreign keys. |
+| `freshness_check` | Table | Checks data freshness. |
+| `future_date_check` | Validity | Checks for future dates. |
+| `gap_detection` | Completeness | Detects gaps in time series. |
+| `json_parseable` | Validity | Checks if strings are valid JSON. |
+| `judge_expert_score_consistency` | Research | Consistenty of judge vs expert scores. |
+| `late_arriving_data` | Completeness | Checks for late data. |
+| `leading_trailing_whitespace` | Validity | Checks for whitespace issues. |
+| `lookup_coverage` | Integrity | Percentage of parent values referenced. |
+| `monotonic_check` | Advanced | Checks monotonic increase/decrease. |
+| `no_extra_columns` | Completeness | Checks for unexpected columns. |
+| `numeric_precision` | Validity | Checks decimal precision. |
+| `orphan_count` | Integrity | Count of orphan foreign keys. |
+| `orphan_rows` | Integrity | Returns orphan rows. |
+| `outlier_count` | Advanced | Counts outliers (IQR/Z-score). |
+| `partition_balance` | Table | Checks partition balance. |
+| `percentile_bounds` | Advanced | Checks if percentile is in range. |
+| `phone_format` | Validity | Validates phone number format. |
+| `primary_key_valid` | Integrity | Validates primary key (unique/non-null). |
+| `range_check` | Validity | Checks basic numeric range. |
+| `referential_integrity` | Integrity | Checks FK existence in parent. |
+| `referential_integrity_legacy` | Integrity | Legacy FK check. |
+| `referential_integrity_percentage` | Integrity | Percentage of FK violations. |
+| `regex_match` | Validity | Regex pattern matching. |
+| `research_source_hallucination_proxy` | Experimental | LLM check for citations. |
+| `row_count` | Basic Stats | Total row count. |
+| `row_count_range` | Basic Stats | Checks if row count is in range. |
+| `schema_match` | Table | Checks schema consistency. |
+| `sequence_gaps` | Completeness | Detects gaps in integer sequence. |
+| `string_length_range` | Basic Stats | Checks string length range. |
+| `timestamp_ordering` | Table | Checks timestamp ordering. |
+| `type_mismatch_check` | Validity | Checks for type anomalies. |
+| `unique_key_check` | Integrity | Checks uniqueness of keys. |
+| `url_format` | Validity | Validates URL format. |
+| `uuid_format` | Validity | Validates UUID format. |
+| `value_anomaly_zscore` | Stability | Z-Score anomaly detection. |
+| `value_range` | Validity | Checks value range (alias/similar to range_check?). |
+| `zero_variance_check` | Advanced | Checks for constant columns. |
 
 ---
 
@@ -72,749 +108,105 @@ All metrics operate on Polars LazyFrames and handle missing values gracefully. M
 
 Statistical aggregation metrics for numeric and general column analysis.
 
-### `data_exists_in_slice`
+- **`column_length_stats`**: Compute string length statistics (min/max/avg).
+- **`column_max`**: Calculates the maximum value.
+- **`column_max_length`**: Calculates the maximum string length.
+- **`column_mean`**: Calculates the mean.
+- **`column_median`**: Calculates the median.
+- **`column_min`**: Calculates the minimum value.
+- **`column_min_length`**: Calculates the minimum string length.
+- **`column_null_percentage`**: Calculates the percentage of null values.
+- **`column_percentile`** (Param: `p`): Computes the p-th percentile.
+- **`column_stddev`**: Calculates standard deviation.
+- **`column_sum`**: Calculates the sum.
+- **`column_uniqueness_percentage`**: Calculates percentage of unique values.
+- **`data_exists_in_slice`**: Checks if slice contains data (returns 0 or 1).
+- **`row_count`**: Counts total rows.
+- **`row_count_range`**: Checks if row count is within expected range.
+- **`string_length_range`**: Checks if string lengths are within range.
 
-Checks if a DataFrame slice contains any data rows.
+## Completeness
 
-- **Returns:** `1` if rows > 0, else `0`
-- **Applies to:** Any view strategy
-- **Use case:** Verify data exists before computing other metrics
+Metrics for assessing data coverage, gaps, and missing elements.
 
-**Example:**
-```yaml
-tasks:
-  - name: check_data_presence
-    metrics:
-      - data_exists_in_slice
-```
-
----
-
-### `row_count`
-
-Counts the total number of rows in the DataFrame slice.
-
-- **Returns:** `int` - total row count
-- **Applies to:** Any view strategy
-- **Use case:** Track dataset size, detect empty slices
-
-**Example:**
-```yaml
-tasks:
-  - name: dataset_size
-    metrics:
-      - row_count
-    thresholds:
-      row_count:
-        min: 100
-```
-
----
-
-### `column_null_percentage`
-
-Calculates the percentage of null values in a column.
-
-- **Returns:** `float` (0-100) or `None`
-- **Applies to:** Single-column slices (e.g., `slice_column_iterative`)
-- **Use case:** Data completeness validation
-
-**Example:**
-```yaml
-tasks:
-  - name: completeness_check
-    scope: each_column
-    metrics:
-      - column_null_percentage
-    thresholds:
-      column_null_percentage:
-        max: 5.0  # Fail if >5% nulls
-```
-
----
-
-### `column_uniqueness_percentage`
-
-Calculates the percentage of unique values in a column.
-
-- **Returns:** `float` (0-100) or `None`
-- **Formula:** `(unique_count / non_null_count) * 100`
-- **Applies to:** Single-column slices
-- **Use case:** Detect high-cardinality columns, check key uniqueness
-
-**Example:**
-```yaml
-tasks:
-  - name: check_primary_keys
-    scope: each_column
-    columns:
-      - user_id
-      - session_id
-    metrics:
-      - column_uniqueness_percentage
-    thresholds:
-      column_uniqueness_percentage:
-        min: 100.0  # Must be 100% unique
-```
-
----
-
-### `column_mean`
-
-Calculates the mean of a numeric column, ignoring nulls.
-
-- **Returns:** `float` or `None` (if non-numeric/empty)
-- **Applies to:** Numeric columns only
-- **Use case:** Central tendency analysis, outlier detection
-
-**Example:**
-```yaml
-tasks:
-  - name: average_scores
-    scope: each_column
-    columns:
-      - score
-      - rating
-    metrics:
-      - column_mean
-    thresholds:
-      column_mean:
-        min: 50.0
-        max: 100.0
-```
-
----
-
-### `column_stddev`
-
-Calculates the standard deviation of a numeric column.
-
-- **Returns:** `float` or `None`
-- **Applies to:** Numeric columns only
-- **Use case:** Variability analysis, consistency checks
-
----
-
-### `column_min`
-
-Calculates the minimum value of a numeric column.
-
-- **Returns:** `float` or `None`
-- **Applies to:** Numeric columns only
-- **Use case:** Range validation, outlier detection
-
----
-
-### `column_max`
-
-Calculates the maximum value of a numeric column.
-
-- **Returns:** `float` or `None`
-- **Applies to:** Numeric columns only
-- **Use case:** Range validation, outlier detection
-
-**Example (min/max together):**
-```yaml
-tasks:
-  - name: validate_ranges
-    scope: each_column
-    columns:
-      - temperature_celsius
-    metrics:
-      - column_min
-      - column_max
-    thresholds:
-      column_min:
-        min: -40.0
-      column_max:
-        max: 60.0
-```
-
----
-
-### `column_median`
-
-Calculates the median value of a numeric column.
-
-- **Returns:** `float` or `None`
-- **Applies to:** Numeric columns only
-- **Use case:** Robust central tendency (less sensitive to outliers)
-
----
-
-### `column_percentile` ⚙️
-
-Computes the pth percentile of a numeric column.
-
-- **Returns:** `float` or `None`
-- **Applies to:** Numeric columns only
-- **Parameterized:** Yes
-
-**Parameters:**
-| Name | Type | Required | Description |
-|------|------|----------|-------------|
-| `p` | int | Yes | Percentile to compute (0-100) |
-
-**Example:**
-```yaml
-tasks:
-  - name: response_time_sla
-    scope: each_column
-    columns:
-      - response_time_ms
-    metrics:
-      - column_percentile:
-          p: 95
-      - column_percentile:
-          p: 99
-    thresholds:
-      column_percentile:
-        max: 500.0  # P95 must be under 500ms
-```
-
----
-
-## Completeness Metrics
-
-Metrics for assessing data coverage and cardinality.
-
-### `duplicate_row_count`
-
-Counts the number of duplicate rows in the dataset.
-
-- **Returns:** `int` - count of duplicate rows (excluding first occurrence)
-- **Applies to:** Full dataset view (e.g., `all_rows`)
-- **Use case:** Data quality checks, ETL validation
-
-**Example:**
-```yaml
-tasks:
-  - name: check_duplicates
-    scope: table
-    metrics:
-      - duplicate_row_count
-    thresholds:
-      duplicate_row_count:
-        max: 0  # No duplicates allowed
-```
-
----
-
-### `column_cardinality`
-
-Counts the number of unique (distinct) values in a column.
-
-- **Returns:** `int` - count of unique values (includes NULL as distinct)
-- **Applies to:** Single-column slices
-- **Use case:** Dimensionality analysis, feature engineering
-
-**Example:**
-```yaml
-tasks:
-  - name: category_diversity
-    scope: each_column
-    columns:
-      - product_category
-      - customer_segment
-    metrics:
-      - column_cardinality
-    thresholds:
-      column_cardinality:
-        min: 5  # At least 5 categories
-```
-
----
+- **`column_cardinality`**: Counts distinct values.
+- **`column_existence`**: Checks if specified columns exist.
+- **`duplicate_row_count`**: Counts duplicate rows.
+- **`duplicate_timestamps`**: Counts duplicate timestamps.
+- **`gap_detection`** (Param: `frequency`, `tolerance`): Finds missing intervals in time series.
+- **`late_arriving_data`** (Param: `cutoff_timestamp`): Checks for data arriving after cutoff.
+- **`no_extra_columns`**: Checks that no unexpected columns exist.
+- **`sequence_gaps`** (Param: `step`): Detects gaps in integer sequences.
 
 ## Validity Checks
 
-Metrics for validating data types, ranges, patterns, and constraints.
+Metrics for validating data types, formats, and value constraints.
 
-### `regex_match` ⚙️
+- **`allowed_values`**: Checks if values are in a whitelist.
+- **`date_format_consistency`** (Param: `format`): Checks conformance to date format spec.
+- **`email_format`**: Validates email address format.
+- **`encoding_check`**: Checks for Unicode replacement characters (``).
+- **`enum_check`** (Param: `allowed`): Checks percentage of values in allowed set.
+- **`forbidden_values`**: Checks if values are in a blacklist.
+- **`future_date_check`**: Checks percentage of dates in the future.
+- **`json_parseable`**: Checks if strings are valid JSON.
+- **`leading_trailing_whitespace`**: Checks for unstripped whitespace.
+- **`numeric_precision`** (Param: `decimals`): Checks max decimal places.
+- **`phone_format`**: Validates phone numbers.
+- **`range_check`** (Param: `min`, `max`): Checks values are within numeric range.
+- **`regex_match`** (Param: `pattern`): Checks match against regex.
+- **`type_mismatch_check`**: Detects type inconsistencies (e.g. number stored as string).
+- **`url_format`**: Validates URL format.
+- **`uuid_format`**: Validates UUID strings.
+- **`value_range`**: Checks if values are within a specified range.
 
-Calculates percentage of non-null values matching a regex pattern.
+## Referential Integrity
 
-- **Returns:** `float` (0-100)
-- **Applies to:** String columns
-- **Parameterized:** Yes
+Metrics for validating relationships between tables and keys.
 
-**Parameters:**
-| Name | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `pattern` | str | Yes | - | Regex pattern to match |
-| `case_sensitive` | bool | No | `true` | Case-sensitive matching |
+- **`composite_key_unique`** (Param: `columns`): Checks uniqueness of composite key.
+- **`foreign_key_null_rate`** (Param: `column`): Percentage of nulls in FK column.
+- **`lookup_coverage`**: Percentage of parent table values referenced by child.
+- **`orphan_count`**: Count of FK values missing in parent (orphans).
+- **`orphan_rows`**: Returns sample rows that are orphans (for debugging).
+- **`primary_key_valid`**: Validates a set of columns forms a valid PK.
+- **`referential_integrity`**: Checks FK validity (standard).
+- **`referential_integrity_legacy`**: Legacy FK check implementation.
+- **`referential_integrity_percentage`**: Returns percentage of violations.
+- **`unique_key_check`** (Param: `columns`): Checks uniqueness of key columns.
 
-**Example:**
-```yaml
-tasks:
-  - name: validate_ids
-    scope: each_column
-    columns:
-      - order_id
-    metrics:
-      - regex_match:
-          pattern: "^ORD-\\d{6}$"
-          case_sensitive: true
-    thresholds:
-      regex_match:
-        min: 100.0  # All must match format
-```
+## Table Health
 
----
+Metrics for schema, partitions, and freshness.
 
-### `range_check` ⚙️
+- **`business_hours_check`**: Checks timestamp alignment with business hours.
+- **`column_order_check`**: Verifies strict column ordering.
+- **`freshness_check`** (Param: `timestamp_col`, `max_age_seconds`): Verifies data is recent.
+- **`partition_balance`**: Checks for even distribution across partitions.
+- **`schema_match`**: validates DataFrame schema against expectation.
+- **`timestamp_ordering`**: Verifies chronological ordering of rows.
 
-Calculates percentage of values within an inclusive numeric range.
+## Advanced & Stability
 
-- **Returns:** `float` (0-100) or `None`
-- **Applies to:** Numeric columns
-- **Parameterized:** Yes
+Metrics for statistical analysis, anomalies, and drift.
 
-**Parameters:**
-| Name | Type | Required | Description |
-|------|------|----------|-------------|
-| `min` | float | Yes | Inclusive minimum bound |
-| `max` | float | Yes | Inclusive maximum bound |
+- **`correlation_bounds`**: Checks correlation between columns.
+- **`cross_run_output_stability`**: Checks stability across runs (drift, stddev).
+- **`monotonic_check`** (Param: `direction`): Checks if values are monotonic.
+- **`outlier_count`** (Param: `method`, `threshold`): Counts outliers via IQR/Z-Score.
+- **`percentile_bounds`**: Checks if a percentile falls within range.
+- **`value_anomaly_zscore`**: Z-Score based anomaly detection.
+- **`zero_variance_check`**: Checks if a column is constant.
 
-**Example:**
-```yaml
-tasks:
-  - name: validate_scores
-    scope: each_column
-    columns:
-      - confidence_score
-    metrics:
-      - range_check:
-          min: 0.0
-          max: 1.0
-    thresholds:
-      range_check:
-        min: 99.0  # 99% must be in valid range
-```
+## Research & Experimental
 
----
+Metrics for specialized or LLM-based analysis.
 
-### `numeric_precision` ⚙️
-
-Calculates percentage of values respecting a maximum number of decimal places.
-
-- **Returns:** `float` (0-100) or `None`
-- **Applies to:** Numeric columns
-- **Parameterized:** Yes
-
-**Parameters:**
-| Name | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `decimals` | int | No | 2 | Maximum number of decimal places allowed |
-
-**Example:**
-```yaml
-tasks:
-  - name: validate_currency
-    scope: each_column
-    columns:
-      - price
-    metrics:
-      - numeric_precision:
-          decimals: 2
-    thresholds:
-      numeric_precision:
-        min: 100.0  # All must have at most 2 decimals
-```
+- **`expr_check`** (Param: `expression`): Evaluates custom Polars expression.
+- **`judge_expert_score_consistency`**: Compares judge vs. expert scores.
+- **`research_source_hallucination_proxy`**: LLM-based check for citation plausibility.
+- **`ResearchSourceUrlValidity`**: Checks HTTP status of URLs.
 
 ---
 
-### `future_date_check`
-
-Calculates percentage of dates that are NOT in the future (i.e., <= current time).
-
-- **Returns:** `float` (0-100)
-- **Applies to:** Date/Datetime columns
-- **Parameterized:** No
-
-**Example:**
-```yaml
-tasks:
-  - name: validate_dates
-    scope: each_column
-    columns:
-      - created_at
-    metrics:
-      - future_date_check
-    thresholds:
-      future_date_check:
-        min: 100.0  # No future dates allowed
-```
-
----
-
-### `enum_check` ⚙️
-
-Calculates percentage of values in an allowed set.
-
-- **Returns:** `float` (0-100) or `None`
-- **Applies to:** Any column type
-- **Parameterized:** Yes
-
-**Parameters:**
-| Name | Type | Required | Description |
-|------|------|----------|-------------|
-| `allowed` | list | Yes | List of allowed values |
-
-**Example:**
-```yaml
-tasks:
-  - name: validate_statuses
-    scope: each_column
-    columns:
-      - order_status
-    metrics:
-      - enum_check:
-          allowed:
-            - pending
-            - processing
-            - shipped
-            - delivered
-            - cancelled
-    thresholds:
-      enum_check:
-        min: 100.0  # All must be valid statuses
-```
-
----
-
-### `unique_key_check` ⚙️
-
-Checks percentage of rows with unique key combinations (primary key constraint).
-
-- **Returns:** `float` (0-100) or `None`
-- **Applies to:** Full dataset view (requires multiple columns)
-- **Parameterized:** Yes
-
-**Parameters:**
-| Name | Type | Required | Description |
-|------|------|----------|-------------|
-| `columns` | list | Yes | List of column names forming the key |
-
-**Example:**
-```yaml
-tasks:
-  - name: validate_composite_key
-    scope: table
-    metrics:
-      - unique_key_check:
-          columns:
-            - user_id
-            - timestamp
-    thresholds:
-      unique_key_check:
-        min: 100.0  # Perfect uniqueness required
-```
-
----
-
-### `type_mismatch_check`
-
-Detects type mismatches in a column (e.g., numeric strings in String columns).
-
-- **Returns:** 
-  - String columns: `float` (0-100) - percentage of numeric-looking strings
-  - Numeric columns: `0.0` (no mismatch)
-  - Other types: `None`
-- **Applies to:** Single-column slices
-- **Use case:** Data quality, type safety validation
-
-**Example:**
-```yaml
-tasks:
-  - name: detect_type_errors
-    scope: each_column
-    columns:
-      - user_name
-      - product_description
-    metrics:
-      - type_mismatch_check
-    thresholds:
-      type_mismatch_check:
-        max: 1.0  # < 1% numeric strings allowed
-```
-
----
-
-### `trl_value_range_check_1_9`
-
-Checks percentage of numeric TRL scores within [1, 9] inclusive.
-
-- **Returns:** `float` (0-100) or `None`
-- **Applies to:** Numeric columns (TRL scoring)
-- **Use case:** Domain-specific validation for Technology Readiness Levels
-
-**Example:**
-```yaml
-tasks:
-  - name: validate_trl_scores
-    scope: each_column
-    columns:
-      - trl_score
-    metrics:
-      - trl_value_range_check_1_9
-    thresholds:
-      trl_value_range_check_1_9:
-        min: 100.0  # All TRL scores must be valid
-```
-
----
-
-### `AdoptionCategoryCheck`
-
-Checks percentage of values that are valid adoption categories.
-
-- **Returns:** `float` (0-100) or `None`
-- **Applies to:** String columns
-- **Valid categories:** `Innovators`, `Early Adopters`, `Early Majority`, `Laggards`
-- **Use case:** Domain-specific validation for technology adoption analysis
-
-**Example:**
-```yaml
-tasks:
-  - name: validate_adoption_stages
-    scope: each_column
-    columns:
-      - adoption_stage
-    metrics:
-      - AdoptionCategoryCheck
-    thresholds:
-      AdoptionCategoryCheck:
-        min: 95.0
-```
-
----
-
-### `expr_check` ⚙️
-
-Evaluates a custom Polars SQL expression against the data.
-
-- **Returns:** 
-  - `float` (0-100) for boolean expressions (percentage of true values)
-  - `float` for scalar expressions (e.g., `MEAN(a)`)
-  - `None` on error
-- **Applies to:** Any scope providing columns referenced in the expression
-- **Parameterized:** Yes
-
-**Parameters:**
-| Name | Type | Required | Description |
-|------|------|----------|-------------|
-| `expression` | string | Yes | Polars SQL expression (e.g., `"a > 0"`, `"MEAN(a)"`) |
-| `mode` | string | No | `"auto"` | `"boolean"` (returns %), `"scalar"` (returns value), or `"auto"` (infer) |
-
-**Example:**
-```yaml
-tasks:
-  - name: check_positive_values
-    scope: table
-    metrics:
-      - expr_check:
-          expression: "revenue > 0"
-          mode: boolean
-    thresholds:
-      expr_check:
-        min: 100.0
-```
-
-**Shorthand:**
-You can use the `expr` field in `AnalysisTask` as a shorthand for this metric:
-```yaml
-tasks:
-  - name: check_positive
-    expr: "revenue > 0"
-```
-
----
-
-## Consistency Checks
-
-Metrics for validating relationships between columns.
-
-### `judge_expert_score_consistency`
-
-Calculates statistics on the difference between Judge score and mean Expert score.
-
-- **Returns:** `dict` with keys:
-  - `mean_diff`: Average difference
-  - `stddev_diff`: Standard deviation of differences
-  - `mean_abs_diff`: Average absolute difference
-  - `max_abs_diff`: Maximum absolute difference
-- **Required columns:** `judge_score`, `mean_expert_score`
-- **Applies to:** Full dataset view with specific columns
-- **Use case:** Evaluating judge-expert agreement in scoring systems
-
-**Example:**
-```yaml
-tasks:
-  - name: scoring_consistency
-    scope: table
-    metrics:
-      - judge_expert_score_consistency
-    thresholds:
-      judge_expert_score_consistency:
-        mean_abs_diff:
-          max: 1.0  # Average difference < 1 point
-```
-
-**Return value example:**
-```json
-{
-  "mean_diff": -0.15,
-  "stddev_diff": 0.82,
-  "mean_abs_diff": 0.67,
-  "max_abs_diff": 2.3
-}
-```
-
----
-
-## Stability Analysis
-
-Metrics for temporal and cross-run stability analysis.
-
-### `cross_run_output_stability`
-
-Analyzes stability of a numeric/temporal column across multiple data points.
-
-- **Returns:** `dict` with keys:
-  - `stddev`: Standard deviation
-  - `range`: Max - Min
-  - `drift`: Absolute difference between first and last value
-  - `count`: Number of non-null values
-  - `error`: Error message if applicable
-- **Required capabilities:**
-  - `ACCEPTS_DATASOURCE_GROUPING`
-  - `ACCEPTS_DATASOURCE_ORDERING`
-  - `ITERATES_OVER_COLUMNS`
-- **Applies to:** Numeric or temporal columns with ordered data
-- **Use case:** Monitoring model outputs across runs, detecting drift
-
-**Example:**
-```yaml
-sources:
-  - name: model_runs
-    files:
-      - alias: runs
-        path: runs/*.json
-
-validate:
-  - name: output_stability
-    dataset: model_runs
-    scope: per_group
-    order_by: run_timestamp
-    checks:
-      - cross_run_output_stability
-    column_metrics:
-      - cols: [prediction_score]
-        metrics: [cross_run_output_stability]
-    thresholds:
-      cross_run_output_stability:
-        stddev:
-          max: 0.1  # Low variance required
-```
-
----
-
-## Correlation Metrics
-
-Metrics for analyzing relationships between predictors and targets.
-
-### `pearson_r`
-
-Computes Pearson correlation between each predictor column and a target variable.
-
-- **Returns:** `dict` mapping `{predictor_col: r_value or None}`
-- **Applies to:** Custom view strategies that provide predictors (X) and target (y)
-- **Use case:** Feature selection, predictor importance analysis
-
-**Example:**
-```yaml
-validate:
-  - name: feature_correlations
-    dataset: my_data
-    scope: correlation
-    strategy_options:
-      predictor_cols: [feature_1, feature_2, feature_3]
-      target_cols: [outcome]
-    checks:
-      - pearson_r
-    thresholds:
-      pearson_r:
-        min: 0.3  # Minimum correlation threshold
-```
-
-**Return value example:**
-```json
-{
-  "feature_1": 0.87,
-  "feature_2": 0.42,
-  "feature_3": -0.15,
-  "feature_4": null
-}
-```
-
----
-
-## Parameterized Metrics
-
-Quivra supports parameterized metrics that accept configuration to customize behavior. There are 5 parameterized metrics:
-
-| Metric | Parameters | Use Case |
-|--------|------------|----------|
-| `column_percentile` | `p` (int) | Compute specific percentiles (P50, P95, P99) |
-| `regex_match` | `pattern` (str), `case_sensitive` (bool) | Validate string formats (IDs, emails, codes) |
-| `range_check` | `min` (float), `max` (float) | Validate numeric bounds (scores, ages, prices) |
-| `enum_check` | `allowed` (list) | Validate categorical values (statuses, types) |
-| `unique_key_check` | `columns` (list) | Enforce composite key constraints |
-
-### Configuration Syntax
-
-Parameterized metrics use dictionary syntax in YAML:
-
-```yaml
-metrics:
-  # Non-parameterized (string)
-  - column_mean
-  - row_count
-  
-  # Parameterized (dict)
-  - column_percentile:
-      p: 95
-  - regex_match:
-      pattern: "^[A-Z]{2}\\d{4}$"
-      case_sensitive: true
-```
-
-### Multiple Parameterized Calls
-
-You can call the same metric with different parameters:
-
-```yaml
-metrics:
-  - column_percentile:
-      p: 50  # Median
-  - column_percentile:
-      p: 95  # P95
-  - column_percentile:
-      p: 99  # P99
-  - range_check:
-      min: 0.0
-      max: 1.0
-  - range_check:
-      min: 0.5
-      max: 2.0
-```
-
----
-
-## See Also
-
-- [README](../README.md) - Project overview
-- [CONFIG_REFERENCE.md](CONFIG_REFERENCE.md) - Configuration reference
-- [CUSTOM_METRICS.md](CUSTOM_METRICS.md) - Guide for implementing your own metrics
-- [ROADMAP_v1.md](ROADMAP_v1.md) - Future metrics planned for development
-- [examples/](../examples/) - Configuration examples using built-in metrics
+For implementation details, refer to `src/metrics/`.

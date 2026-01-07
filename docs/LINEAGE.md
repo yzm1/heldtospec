@@ -5,7 +5,7 @@ Quivra provides tools to visualize and analyze the dependencies within your data
 ## Concepts
 
 The lineage graph consists of the following node types:
-- **Dataset**: A logical dataset defined in `data_sources`.
+- **Dataset**: A logical dataset defined in `sources`.
 - **File**: A physical file loaded by a dataset.
 - **Check**: An analysis task (validation rule).
 - **Column**: A specific column in a dataset.
@@ -30,17 +30,53 @@ quivra lineage show --config config.yaml
 - `--format`: Output format. Choices: `mermaid` (default), `dot`.
 - `--orientation`: Graph orientation. Default: `LR` (Left-to-Right).
 
-### Examples
+**Examples:**
 
-**Generate Mermaid graph (Markdown compatible):**
+Generate Mermaid graph (Markdown compatible):
 ```bash
 quivra lineage show -c config.yaml --format mermaid
 ```
 
-**Generate PNG using Graphviz (requires `dot` installed):**
+Generate PNG using Graphviz (requires `dot` installed):
 ```bash
 quivra lineage show -c config.yaml --format dot | dot -Tpng > lineage.png
 ```
+
+### Impact Analysis
+
+Analyze what downstream components would be affected by changes to a source.
+
+**Check impact of removing/changing a column:**
+```bash
+quivra lineage impact -c config.yaml --column orders.amount
+```
+
+**Check impact of removing a dataset:**
+```bash
+quivra lineage impact -c config.yaml --dataset orders
+```
+
+**Check impact of removing a source file:**
+```bash
+quivra lineage impact -c config.yaml --file data/orders.csv
+```
+
+### Dependency Lookup
+
+Trace upstream dependencies for a specific check. Useful for debugging why a check is running or what data it needs.
+
+```bash
+quivra lineage deps -c config.yaml --check validate_revenue
+```
+
+### Validate Graph
+
+Check the lineage graph for broken references (e.g., a check referencing a non-existent column or dataset).
+
+```bash
+quivra lineage validate -c config.yaml
+```
+Output matches `quivra validate` schema checks but visualizes them as graph integrity errors.
 
 ## Integration
 
