@@ -22,7 +22,7 @@ def test_build_dataset_no_files():
     # Actually pl.LazyFrame() creates a valid object.
 
 
-def test_build_dataset_missing_alias(mock_load_source):
+def test_build_dataset_missing_alias(mock_load_source, caplog):
     # Setup: 2 files, but join refers to a non-existent alias
     f1 = FileSource(alias="a1", path="p1")
     f2 = FileSource(alias="a2", path="p2")
@@ -35,8 +35,11 @@ def test_build_dataset_missing_alias(mock_load_source):
         pl.DataFrame({"id": [1]}).lazy(),
     ]
 
-    with pytest.raises(DataJoinError, match="Right alias 'a3' not found"):
+    import logging
+
+    with caplog.at_level(logging.WARNING):
         build_dataset(ds)
+    assert "Join skipped. Right dependency 'a3' missing" in caplog.text
 
 
 def test_build_dataset_missing_column(mock_load_source):

@@ -487,23 +487,23 @@ analysis_tasks:
 
     # Extract results for each FK check
     customer_result = results_df.filter(
-        (pl.col("analysis_task") == "validate_customer_fk")
+        (pl.col("task_name") == "validate_customer_fk")
         & (pl.col("metric") == "referential_integrity")
     )
     product_result = results_df.filter(
-        (pl.col("analysis_task") == "validate_product_fk")
+        (pl.col("task_name") == "validate_product_fk")
         & (pl.col("metric") == "referential_integrity")
     )
     store_result = results_df.filter(
-        (pl.col("analysis_task") == "validate_store_fk")
+        (pl.col("task_name") == "validate_store_fk")
         & (pl.col("metric") == "referential_integrity")
     )
     date_result = results_df.filter(
-        (pl.col("analysis_task") == "validate_date_fk")
+        (pl.col("task_name") == "validate_date_fk")
         & (pl.col("metric") == "referential_integrity")
     )
     promo_result = results_df.filter(
-        (pl.col("analysis_task") == "validate_promo_fk")
+        (pl.col("task_name") == "validate_promo_fk")
         & (pl.col("metric") == "referential_integrity")
     )
 
@@ -626,26 +626,26 @@ analysis_tasks:
 
     config = load_configs_from_paths([config_path])
     discover_and_load_all_metrics(current_config=config)
-    results_df, exit_code = run_pipeline(config)
+    results_df, exit_code, _ = run_pipeline(config)
 
     # Verify orphan counts match expected
     customer_orphan_count = int(
         results_df.filter(
-            (pl.col("analysis_task") == "find_customer_orphans")
+            (pl.col("task_name") == "find_customer_orphans")
             & (pl.col("metric") == "orphan_count")
         )["value"][0]
     )
 
     product_orphan_count = int(
         results_df.filter(
-            (pl.col("analysis_task") == "find_product_orphans")
+            (pl.col("task_name") == "find_product_orphans")
             & (pl.col("metric") == "orphan_count")
         )["value"][0]
     )
 
     store_orphan_count = int(
         results_df.filter(
-            (pl.col("analysis_task") == "find_store_orphans")
+            (pl.col("task_name") == "find_store_orphans")
             & (pl.col("metric") == "orphan_count")
         )["value"][0]
     )
@@ -664,7 +664,7 @@ analysis_tasks:
 
     # Verify orphan_rows returns data
     orphan_rows_result = results_df.filter(
-        (pl.col("analysis_task") == "find_customer_orphans")
+        (pl.col("task_name") == "find_customer_orphans")
         & (pl.col("metric") == "orphan_rows")
     )
     assert len(orphan_rows_result) == 1
@@ -736,12 +736,12 @@ analysis_tasks:
 
     config = load_configs_from_paths([config_path])
     discover_and_load_all_metrics(current_config=config)
-    results_df, exit_code = run_pipeline(config)
+    results_df, exit_code, _ = run_pipeline(config)
 
     # Customer coverage: 7 customers in dim, all 7 used in sales (100%)
     customer_coverage = float(
         results_df.filter(
-            (pl.col("analysis_task") == "customer_coverage")
+            (pl.col("task_name") == "customer_coverage")
             & (pl.col("metric") == "lookup_coverage")
         )["value"][0]
     )
@@ -753,7 +753,7 @@ analysis_tasks:
     # Product coverage: 5 products in dim, all 5 used in sales (100%)
     product_coverage = float(
         results_df.filter(
-            (pl.col("analysis_task") == "product_coverage")
+            (pl.col("task_name") == "product_coverage")
             & (pl.col("metric") == "lookup_coverage")
         )["value"][0]
     )
@@ -880,7 +880,7 @@ analysis_tasks:
 
     config = load_configs_from_paths([config_path])
     discover_and_load_all_metrics(current_config=config)
-    results_df, exit_code = run_pipeline(config)
+    results_df, exit_code, _ = run_pipeline(config)
 
     # Should have many results from comprehensive validation
     assert len(results_df) >= 9, (
@@ -951,7 +951,7 @@ analysis_tasks:
 
     config = load_configs_from_paths([config_path])
     discover_and_load_all_metrics(current_config=config)
-    results_df, exit_code = run_pipeline(config)
+    results_df, exit_code, _ = run_pipeline(config)
 
     # Promo FK should be 100% valid (nulls are allowed, no orphans)
     promo_integrity = float(

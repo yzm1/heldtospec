@@ -2,13 +2,13 @@ from unittest.mock import Mock
 
 import pytest
 
-from quivra.resources import ManagedDataFrame, registry
+from quivra.resources import ManagedDataFrame, cleanup_registry
 
 
 class TestManagedDataFrame:
     def setup_method(self):
-        registry._scopes = [{}]
-        registry._is_cleaning = False
+        cleanup_registry._scopes = [{}]
+        cleanup_registry._is_cleaning = False
 
     def test_lifecycle(self):
         fake_df = Mock()
@@ -25,7 +25,7 @@ class TestManagedDataFrame:
         fake_df = Mock()
         mdf = ManagedDataFrame(fake_df)
 
-        registry.cleanup_all()
+        cleanup_registry.cleanup_all()
 
         assert mdf._df is None
         with pytest.raises(RuntimeError):

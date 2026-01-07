@@ -1,11 +1,11 @@
 import os
 import pytest
-from quivra.resources import ManagedTempFile, ManagedTempDir, registry
+from quivra.resources import ManagedTempFile, ManagedTempDir, cleanup_registry
 
 class TestManagedFiles:
     def setup_method(self):
-        registry._scopes = [{}]
-        registry._is_cleaning = False
+        cleanup_registry._scopes = [{}]
+        cleanup_registry._is_cleaning = False
 
     def test_managed_temp_file(self):
         with ManagedTempFile(mode='w') as tmp:
@@ -42,8 +42,8 @@ class TestManagedFiles:
         tmp = ManagedTempFile()
         path = tmp.path
         
-        # Simulate registry cleanup
-        registry.cleanup_all()
+        # Simulate cleanup_registry cleanup
+        cleanup_registry.cleanup_all()
         
         assert not os.path.exists(path)
         # Verify it handles double cleanup gracefully

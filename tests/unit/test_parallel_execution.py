@@ -27,7 +27,11 @@ def test_pipeline_passes_executor(mock_run_task, mock_build_ds):
     task1 = MagicMock()
     task1.name = "task1"
     task1.data_source_name = "source1"
+    task1.scope = "each_column"
+    task1.scope_options = None
     cfg.analysis_tasks = [task1]
+
+    cfg.degradation = MagicMock()
 
     # Setup Helpers Mocks
     mock_build_ds.return_value = MagicMock()
@@ -42,7 +46,13 @@ def test_pipeline_passes_executor(mock_run_task, mock_build_ds):
 
     # Assertion
     # Check build_dataset received the executor
-    mock_build_ds.assert_called_once_with(ds_def, executor=mock_executor)
+    mock_build_ds.assert_called_once_with(
+        ds_def,
+        executor=mock_executor,
+        retry_policy=None,
+        sampling_config=None,
+        degradation_policy=cfg.degradation.model_copy.return_value,
+    )
 
     # Check run_analysis_task received the executor
     # We need to check kwargs specifically because arguments might be positional or kwarg

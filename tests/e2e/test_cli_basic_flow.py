@@ -152,7 +152,7 @@ def test_output_json_to_file(basic_config_file, temp_test_dir):
 
     # Check first result has expected fields
     first_result = data[0]
-    assert "analysis_task" in first_result or "task_name" in first_result
+    assert "task_name" in first_result or "task_name" in first_result
     assert "metric" in first_result
     assert "value" in first_result
 
@@ -376,4 +376,4 @@ analysis_tasks:
     # Check content
     row = next(r for r in data if r["metric"] == "row_count")
     assert row["value"] == 3
-    assert row["analysis_task"] == "parquet_task"
+    assert row["task_name"] == "parquet_task"

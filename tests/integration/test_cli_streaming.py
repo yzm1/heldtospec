@@ -41,7 +41,7 @@ def basic_config(tmp_path):
 def test_streaming_output(basic_config, tmp_path):
     output_path = tmp_path / "stream_output.parquet"
 
-    results_df, exit_code = run_pipeline(basic_config, stream_output_path=output_path)
+    results_df, exit_code, _ = run_pipeline(basic_config, stream_output_path=output_path)
 
     assert exit_code == ExitCode.SUCCESS
     assert results_df.is_empty()
@@ -77,7 +77,7 @@ def test_streaming_with_error(tmp_path):
     )
 
     output_path = tmp_path / "stream_error.parquet"
-    results_df, exit_code = run_pipeline(cfg, stream_output_path=output_path)
+    results_df, exit_code, _ = run_pipeline(cfg, stream_output_path=output_path)
 
     # Should still write errors to parquet
     assert output_path.exists()

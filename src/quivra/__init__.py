@@ -13,8 +13,8 @@ from .resources import (
     ManagedResource,
     ManagedTempDir,
     ManagedTempFile,
+    cleanup_registry,
     ensure_cleanup,
-    registry,
 )
 
 __all__ = [
@@ -36,5 +36,5 @@ __all__ = [
     "ManagedDBConnection",
     "ManagedDataFrame",
     "ensure_cleanup",
-    "registry",
+    "cleanup_registry",
 ]

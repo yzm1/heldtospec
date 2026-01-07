@@ -53,7 +53,7 @@ def test_legacy_metric_compatibility(setup_registry, sample_data):
     task = AnalysisTask(
         name="test_legacy",
         data_source_name="test_source",
-        data_view_strategy="slice_aggregate",
+        scope="slice_aggregate",
         default_metrics=["legacy_metric"],
     )
 
@@ -74,7 +74,7 @@ def test_new_metric_support(setup_registry, sample_data):
     task = AnalysisTask(
         name="test_new",
         data_source_name="test_source",
-        data_view_strategy="slice_aggregate",
+        scope="slice_aggregate",
         default_metrics=["new_metric"],
     )
 
@@ -94,7 +94,7 @@ def test_error_metric_handling(setup_registry, sample_data):
     task = AnalysisTask(
         name="test_error",
         data_source_name="test_source",
-        data_view_strategy="slice_aggregate",
+        scope="slice_aggregate",
         default_metrics=["error_metric"],
     )
 

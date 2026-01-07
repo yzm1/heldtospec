@@ -17,8 +17,14 @@ def mock_cfg():
     cfg.analysis_tasks = [MagicMock(spec=AnalysisTask), MagicMock(spec=AnalysisTask)]
     cfg.analysis_tasks[0].name = "task1"
     cfg.analysis_tasks[0].data_source_name = "source1"
+    cfg.analysis_tasks[0].scope = "each_column"  # Add scope
+    cfg.analysis_tasks[0].scope_options = None
     cfg.analysis_tasks[1].name = "task2"
     cfg.analysis_tasks[1].data_source_name = "source1"
+    cfg.analysis_tasks[1].scope = "each_column"  # Add scope
+    cfg.analysis_tasks[1].scope_options = None
+    # Mock degradation policy as it is accessed by executor
+    cfg.degradation = MagicMock()
     return cfg
 
 

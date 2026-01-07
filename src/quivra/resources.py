@@ -209,13 +209,13 @@ class CleanupRegistry:
 
 
 # Global instance
-registry = CleanupRegistry()
+cleanup_registry = CleanupRegistry()
 
 # Decorator for function-scope cleanup
 def ensure_cleanup(func):
-    """Decorator to run the function within a registry.cleanup_scope()."""
+    """Decorator to run the function within a cleanup_registry.cleanup_scope()."""
     def wrapper(*args, **kwargs):
-        with registry.cleanup_scope():
+        with cleanup_registry.cleanup_scope():
             return func(*args, **kwargs)
     return wrapper
 
@@ -243,7 +243,7 @@ class ManagedResource(ABC):
     def _register(self) -> None:
         """Register the resource for cleanup."""
         if not self._registered:
-            registry.register(
+            cleanup_registry.register(
                 self.name, 
                 self.cleanup, 
                 self.priority,
@@ -254,7 +254,7 @@ class ManagedResource(ABC):
     def _unregister(self) -> None:
         """Unregister the resource (e.g., after successful manual cleanup)."""
         if self._registered:
-            registry.unregister(self.name)
+            cleanup_registry.unregister(self.name)
             self._registered = False
 
     @abstractmethod

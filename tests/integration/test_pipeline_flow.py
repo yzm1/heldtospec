@@ -21,7 +21,7 @@ def manage_integration_test_metrics():
     class IntTestRowCount:
         name = "integration_row_count"
         requires_capabilities = {
-            ViewCapability.ITERATES_OVER_COLUMNS
+            ScopeCapability.ITERATES_OVER_COLUMNS
         }  # Example capability
 
         def __call__(self, df: pl.LazyFrame) -> int:
@@ -33,7 +33,7 @@ def manage_integration_test_metrics():
     @register
     class IntTestColName:
         name = "integration_col_name"
-        requires_capabilities = {ViewCapability.ITERATES_OVER_COLUMNS}
+        requires_capabilities = {ScopeCapability.ITERATES_OVER_COLUMNS}
 
         def __call__(self, df: pl.LazyFrame) -> str:
             # df will be a single-column frame here
@@ -42,7 +42,7 @@ def manage_integration_test_metrics():
     @register
     class IntTestSliceAggregateSum:
         name = "integration_slice_sum"
-        requires_capabilities = {ViewCapability.PROVIDES_AGGREGATE_SLICE}
+        requires_capabilities = {ScopeCapability.PROVIDES_AGGREGATE_SLICE}
 
         def __call__(self, df: pl.LazyFrame) -> float:
             # Sums all numeric columns in the slice
@@ -57,7 +57,7 @@ def manage_integration_test_metrics():
     class IntTestFailMetric:
         name = "integration_fail_metric"
         requires_capabilities = {
-            ViewCapability.PROVIDES_FULL_DATASOURCE
+            ScopeCapability.PROVIDES_FULL_DATASOURCE
         }  # Generic capability
 
         def __call__(self, df: pl.LazyFrame):
@@ -83,7 +83,7 @@ analysis_tasks:
 """
     cfg_path = config_file_factory("test_col_global.yaml", cfg_content)
     cfg: RootConfig = load_configs_from_paths([cfg_path])
-    results_df, exit_code = run_pipeline(cfg)
+    results_df, exit_code, _ = run_pipeline(cfg)
 
     assert isinstance(results_df, pl.DataFrame)
     # 5 columns in sample_csv_path, 2 metrics each = 10 results
@@ -126,7 +126,7 @@ analysis_tasks:
 """
     cfg_path = config_file_factory("test_slice_agg.yaml", cfg_content)
     cfg: RootConfig = load_configs_from_paths([cfg_path])
-    results_df, exit_code = run_pipeline(cfg)
+    results_df, exit_code, _ = run_pipeline(cfg)
 
     assert results_df.height == 1
     result_row = results_df.row(0, named=True)
@@ -161,7 +161,7 @@ analysis_tasks:
 """
     cfg_path = config_file_factory("test_grouped.yaml", cfg_content)
     cfg: RootConfig = load_configs_from_paths([cfg_path])
-    results_df, exit_code = run_pipeline(cfg)
+    results_df, exit_code, _ = run_pipeline(cfg)
 
     # sample_csv_path has 2 groups 'A' and 'B', each with 2 rows. 5 columns total.
     # Columns: id, group, value1, value2, text
@@ -216,7 +216,7 @@ analysis_tasks:
 """
     cfg_path = config_file_factory("test_metric_fail.yaml", cfg_content)
     cfg: RootConfig = load_configs_from_paths([cfg_path])
-    results_df, exit_code = run_pipeline(cfg)
+    results_df, exit_code, _ = run_pipeline(cfg)
 
     assert results_df.height == 5  # One error result per column for column_global
     failed_values = results_df.filter(pl.col("analysis_task") == "task_metric_fail")[
@@ -256,7 +256,7 @@ analysis_tasks:
         run_pipeline(cfg, validate_only=True)  # Test validation first
 
     # If not validate_only, it should still fail and produce an error result
-    results_df, exit_code = run_pipeline(cfg, validate_only=False)
+    results_df, exit_code, _ = run_pipeline(cfg, validate_only=False)
     assert results_df.height == 1  # One error for the task setup
     assert "TASK_CONFIG_ERROR" in results_df["metric"].to_list()
     # Check that the error message in the 'value' column matches the expected pattern

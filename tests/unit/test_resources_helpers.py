@@ -7,14 +7,14 @@ from quivra.resources import (
     ManagedDBConnection,
     ManagedFileHandle,
     ManagedTempFile,
-    registry,
+    cleanup_registry,
 )
 
 
 class TestManagedFileHandle:
     def setup_method(self):
-        registry._scopes = [{}]
-        registry._is_cleaning = False
+        cleanup_registry._scopes = [{}]
+        cleanup_registry._is_cleaning = False
 
     def test_file_handle_lifecycle(self):
         # Create a real file first
@@ -54,8 +54,8 @@ class TestManagedFileHandle:
 
 class TestManagedDBConnection:
     def setup_method(self):
-        registry._scopes = [{}]
-        registry._is_cleaning = False
+        cleanup_registry._scopes = [{}]
+        cleanup_registry._is_cleaning = False
 
     def test_sqlalchemy_style_dispose(self):
         mock_engine = MagicMock()
@@ -63,10 +63,10 @@ class TestManagedDBConnection:
         del mock_engine.close
 
         with ManagedDBConnection(mock_engine, name="sql-engine") as conn:
-            assert "sql-engine" in registry._current_scope
+            assert "sql-engine" in cleanup_registry._current_scope
 
         mock_engine.dispose.assert_called_once()
-        assert "sql-engine" not in registry._current_scope
+        assert "sql-engine" not in cleanup_registry._current_scope
 
     def test_dbapi_style_close(self):
         mock_conn = MagicMock()

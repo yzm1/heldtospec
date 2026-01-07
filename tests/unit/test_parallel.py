@@ -37,8 +37,8 @@ def test_build_dataset_parallel(executor):
         assert isinstance(result, pl.LazyFrame)
         assert mock_load.call_count == 2
         # Verify it was called with the correct arguments
-        mock_load.assert_any_call(ds.files[0])
-        mock_load.assert_any_call(ds.files[1])
+        mock_load.assert_any_call(ds.files[0], retry_policy=None, sampling_config=None)
+        mock_load.assert_any_call(ds.files[1], retry_policy=None, sampling_config=None)
 
 
 def test_yield_analysis_task_results_parallel(executor):

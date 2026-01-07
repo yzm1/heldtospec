@@ -5,14 +5,14 @@ import time
 
 import pytest
 
-from quivra.resources import CleanupPriority, ManagedTempFile, ensure_cleanup, registry
+from quivra.resources import CleanupPriority, ManagedTempFile, ensure_cleanup, cleanup_registry
 
 
 @pytest.mark.integration
 class TestCleanupIntegration:
     def setup_method(self):
-        registry._scopes = [{}]
-        registry._is_cleaning = False
+        cleanup_registry._scopes = [{}]
+        cleanup_registry._is_cleaning = False
 
     def test_pipeline_flow_cleanup(self):
         """Simulate a pipeline step with cleanup scope."""
@@ -41,7 +41,7 @@ class TestCleanupIntegration:
         We can't easily send actual SIGINT to self in a test runner without risk,
         so we invoke the cleanup directly as the handler would.
         """
-        registry.install_signal_handlers()
+        cleanup_registry.install_signal_handlers()
 
         # Create resource
         f = ManagedTempFile(priority=CleanupPriority.HIGH)
@@ -49,7 +49,7 @@ class TestCleanupIntegration:
         assert os.path.exists(path)
 
         # Simulate cleanup trigger
-        registry.cleanup_all()
+        cleanup_registry.cleanup_all()
 
         assert not os.path.exists(path)
 
@@ -57,15 +57,15 @@ class TestCleanupIntegration:
         """Test nested cleanup scopes."""
         events = []
 
-        registry.register("outer", lambda: events.append("outer"), CleanupPriority.LOW)
+        cleanup_registry.register("outer", lambda: events.append("outer"), CleanupPriority.LOW)
 
-        with registry.cleanup_scope():
-            registry.register(
+        with cleanup_registry.cleanup_scope():
+            cleanup_registry.register(
                 "middle", lambda: events.append("middle"), CleanupPriority.NORMAL
             )
 
-            with registry.cleanup_scope():
-                registry.register(
+            with cleanup_registry.cleanup_scope():
+                cleanup_registry.register(
                     "inner", lambda: events.append("inner"), CleanupPriority.HIGH
                 )
 
@@ -77,6 +77,6 @@ class TestCleanupIntegration:
         assert "middle" in events
         assert "outer" not in events
 
-        registry.cleanup_all()
+        cleanup_registry.cleanup_all()
         assert "outer" in events
         assert events == ["inner", "middle", "outer"]

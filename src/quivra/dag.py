@@ -148,6 +148,7 @@ def build_dataset(
 
         l_alias, l_col = _split_join_key(jr.left, "Left")
         r_alias, r_col = _split_join_key(jr.right, "Right")
+        join_label = f"Join {l_alias}.{l_col} <-> {r_alias}.{r_col}"
 
         # Verify right side availability
         if r_alias not in frames:

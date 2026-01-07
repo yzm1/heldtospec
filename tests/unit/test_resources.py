@@ -1,12 +1,12 @@
 import pytest
 from unittest.mock import Mock, call
-from quivra.resources import CleanupRegistry, CleanupPriority, registry, ensure_cleanup
+from quivra.resources import CleanupRegistry, CleanupPriority, cleanup_registry, ensure_cleanup
 
 class TestCleanupRegistry:
     def setup_method(self):
-        # Reset the registry
-        registry._scopes = [{}]
-        registry._is_cleaning = False
+        # Reset the cleanup_registry
+        cleanup_registry._scopes = [{}]
+        cleanup_registry._is_cleaning = False
 
     def test_singleton(self):
         reg1 = CleanupRegistry()
@@ -15,27 +15,27 @@ class TestCleanupRegistry:
 
     def test_register_and_unregister(self):
         mock_cb = Mock()
-        registry.register("test_resource", mock_cb)
+        cleanup_registry.register("test_resource", mock_cb)
         
         # Access internals for verification
-        assert "test_resource" in registry._current_scope
+        assert "test_resource" in cleanup_registry._current_scope
         
-        registry.unregister("test_resource")
-        assert "test_resource" not in registry._current_scope
+        cleanup_registry.unregister("test_resource")
+        assert "test_resource" not in cleanup_registry._current_scope
 
     def test_cleanup_priority_order(self):
         execution_order = []
         
         # register helpers
         def reg(name, prio):
-            registry.register(name, lambda: execution_order.append(name), prio)
+            cleanup_registry.register(name, lambda: execution_order.append(name), prio)
             
         reg("normal", CleanupPriority.NORMAL)
         reg("critical", CleanupPriority.CRITICAL)
         reg("low", CleanupPriority.LOW)
         reg("high", CleanupPriority.HIGH)
         
-        registry.cleanup_all()
+        cleanup_registry.cleanup_all()
         
         assert execution_order == ["critical", "high", "normal", "low"]
 
@@ -45,10 +45,10 @@ class TestCleanupRegistry:
             
         success_list = []
         
-        registry.register("fail", failing_callback, CleanupPriority.HIGH)
-        registry.register("success", lambda: success_list.append("ok"), CleanupPriority.NORMAL)
+        cleanup_registry.register("fail", failing_callback, CleanupPriority.HIGH)
+        cleanup_registry.register("success", lambda: success_list.append("ok"), CleanupPriority.NORMAL)
         
-        registry.cleanup_all()
+        cleanup_registry.cleanup_all()
         
         assert success_list == ["ok"]
 
@@ -56,10 +56,10 @@ class TestCleanupRegistry:
         mock1 = Mock()
         mock2 = Mock()
         
-        registry.register("res1", mock1)
-        registry.register("res1", mock2) # Overwrite
+        cleanup_registry.register("res1", mock1)
+        cleanup_registry.register("res1", mock2) # Overwrite
         
-        registry.cleanup_all()
+        cleanup_registry.cleanup_all()
         
         mock1.assert_not_called()
         mock2.assert_called_once()
@@ -68,20 +68,20 @@ class TestCleanupRegistry:
         execution_order = []
         
         # Register global
-        registry.register("global", lambda: execution_order.append("global"), CleanupPriority.LOW)
+        cleanup_registry.register("global", lambda: execution_order.append("global"), CleanupPriority.LOW)
         
-        with registry.cleanup_scope():
-            registry.register("scoped", lambda: execution_order.append("scoped"), CleanupPriority.NORMAL)
-            assert "scoped" in registry._current_scope
-            assert "global" not in registry._current_scope # Scope is isolated
+        with cleanup_registry.cleanup_scope():
+            cleanup_registry.register("scoped", lambda: execution_order.append("scoped"), CleanupPriority.NORMAL)
+            assert "scoped" in cleanup_registry._current_scope
+            assert "global" not in cleanup_registry._current_scope # Scope is isolated
             
         # Scoped should have run
         assert execution_order == ["scoped"]
         
         # Global should still be there
-        assert "global" in registry._current_scope # We popped back to root
+        assert "global" in cleanup_registry._current_scope # We popped back to root
         
-        registry.cleanup_all()
+        cleanup_registry.cleanup_all()
         assert execution_order == ["scoped", "global"]
 
     def test_ensure_cleanup_decorator(self):
@@ -89,8 +89,8 @@ class TestCleanupRegistry:
         
         @ensure_cleanup
         def my_func():
-            registry.register("inner", lambda: execution_order.append("inner"))
+            cleanup_registry.register("inner", lambda: execution_order.append("inner"))
             
         my_func()
         assert execution_order == ["inner"]
-        assert "inner" not in registry._current_scope
+        assert "inner" not in cleanup_registry._current_scope

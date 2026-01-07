@@ -175,7 +175,7 @@ analysis_tasks:
 
     # Load config and run pipeline
     config = load_configs_from_paths([config_path])
-    results_df, exit_code = run_pipeline(config)
+    results_df, exit_code, _ = run_pipeline(config)
     assert len(results_df) > 0
 
     # Check that the metric ran
@@ -247,6 +247,6 @@ analysis_tasks:
 
     # Should work fine without references
     config = load_configs_from_paths([config_path])
-    results_df, exit_code = run_pipeline(config)
+    results_df, exit_code, _ = run_pipeline(config)
     assert exit_code == 0
     assert len(results_df) >= 2  # row_count and null_count
