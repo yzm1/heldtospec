@@ -129,7 +129,7 @@ class Scope(ABC):
         self, task_config: AnalysisTask, available_columns: list[str]
     ) -> BaseScopeOptions:
         parsed_opts = self._parse_and_validate_options_structure(
-            task_config.scope_options, task_config.name
+            task_config.scope_options or {}, task_config.name
         )
         self.validate_options_against_schema(
             parsed_opts, available_columns, task_config.name

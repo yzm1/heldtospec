@@ -373,9 +373,9 @@
 | 8.3.4 | TestPyPI Release: Create git tag v0.2.0 | 8.3.3 | ROADMAP Phase 8.3 | Low | Must | completed | A1 |
 | 8.3.5 | TestPyPI: Re-upload v0.2.0 after Should/Could tasks | 8.3.4, All Should/Could | ROADMAP Phase 8.3 | Low | Must | completed | A1 |
 | 8.3.6 | Verify: `pip install --index-url https://test.pypi.org/simple/ quivra` works | 8.3.5 | ROADMAP Phase 8.3 | Low | Must | completed | A1 |
-| 8.5.1 | Create `tox.ini` for multi-version testing (py310-py314) | 8.2.1 | tox.ini | Low | Should | not-started | |
-| 8.5.2 | Add `tox` to dev dependencies in pyproject.toml | 8.5.1 | pyproject.toml | Low | Should | not-started | |
-| 8.5.3 | Configure tox `extras = dev` to use existing pytest setup | 8.5.1 | tox.ini | Low | Should | not-started | |
+| 8.5.1 | Create `tox.ini` for multi-version testing (py310-py314) | 8.2.1 | tox.ini | Low | Should | in-progress | A1 |
+| 8.5.2 | Add `tox` to dev dependencies in pyproject.toml | 8.5.1 | pyproject.toml | Low | Should | in-progress | A1 |
+| 8.5.3 | Configure tox `extras = dev` to use existing pytest setup | 8.5.1 | tox.ini | Low | Should | in-progress | A1 |
 | 8.5.4 | Add tox `smoke-testpypi` environment for install verification | 8.5.1, 8.3.5 | tox.ini | Low | Should | not-started | |
 | 8.5.5 | Run tox locally to verify tests pass on py310-py314 | 8.5.3 | Local testing | Medium | Should | not-started | |
 | 8.5.6 | Document tox usage in CONTRIBUTING.md | 8.5.1 | CONTRIBUTING.md | Low | Should | not-started | |
@@ -744,7 +744,7 @@
 | 11.1.7 | **Example plugin:** Webhook output (POST results to URL) | 11.1.4 | examples/custom_outputs/ | Low | Could | completed | A1 |
 | 11.1.8 | **Example plugin:** Slack notification output | 11.1.7 | examples/custom_outputs/ | Low | Could | completed | A1 |
 | 11.1.9 | **Implement SQL output plugin:** Insert validation results into a database table | 11.1.4 | src/quivra/output/sql.py | High | Could | not-started | |
-| 11.1.10 | **Implement JUnit XML output plugin:** Export results for CI/CD integration | 11.1.4 | src/quivra/output/junit.py | Medium | Should | not-started | |
+| 11.1.10 | **Implement JUnit XML output plugin:** Export results for CI/CD integration | 11.1.4 | src/quivra/output/junit.py | Medium | Should | in-progress | A1 |
 
 ### 11.2 Workflow Orchestrator Packages
 

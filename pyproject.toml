@@ -80,6 +80,7 @@ dev = [
     "hypothesis",
     "ruff",
     "mypy",
+    "tox",
     "quivra[all]",
 ]
 

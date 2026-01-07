@@ -25,6 +25,9 @@ def mock_cfg():
     cfg.analysis_tasks[1].scope_options = None
     # Mock degradation policy as it is accessed by executor
     cfg.degradation = MagicMock()
+    # Fix for comparison errors (int > MagicMock)
+    cfg.degradation.max_failures = None
+    cfg.degradation.continue_on_error = True
     return cfg
 
 

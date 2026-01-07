@@ -1,4 +1,7 @@
-from . import plugins  # Register built-in plugins
+from . import (
+    junit,  # Register junit plugin
+    plugins,  # Register built-in plugins
+)
 from .base import OutputTarget
 from .registry import output_registry, register_output
 
