@@ -1,6 +1,6 @@
 # Quivra CLI Reference
 
-Quivra provides a command-line interface (CLI) to run pipelines, validate configurations, and manage other tasks.
+Quivra provides a robust command-line interface (CLI) to run validation pipelines, manage data contracts, and analyze data quality.
 
 ## Usage
 
@@ -10,74 +10,85 @@ quivra [command] [options]
 
 ## Global Options
 
+These options apply to the default execution mode (running a pipeline) and most subcommands.
+
+### Execution Control
 | Option | Description |
 |--------|-------------|
-| `-c, --config <file>` | Path to a YAML config file. Can be repeated to merge configs. |
+| `-c, --config <file>` | Path to a YAML config file. Repeatable for merging. |
 | `--out <path>` | Output file path (defaults to stdout). |
-| `--format <fmt>` | Output format: `markdown`, `json`, `csv`, `parquet`. |
-| `--validate` | Validate config and check metrics availability. |
-| `--plan`, `--dry-run` | Show detailed execution plan without running. |
-| `--no-cache` | Disable file caching. |
-| `--timeout <sec>` | Global timeout in seconds. |
-| `-j, --workers <n>` | Number of parallel workers (default: 1). |
-| `--degradation-mode <mode>` | 'strict' or 'allow_partial' (default: allow_partial). |
-| `--retry-attempts <n>` | Max retry attempts for remote sources (default: 3). |
-| `--retry-delay <sec>` | Initial retry delay in seconds (default: 1.0). |
+| `--format <fmt>` | Output format: `markdown` (default), `json`, `csv`, `parquet`. |
+| `--validate-only` | Validate config and data source reachability, then exit. |
+| `--plan`, `--dry-run` | Show detailed execution plan without processing data. |
+| `--no-cache` | Disable file schema/data caching. |
+| `--timeout <sec>` | Hard timeout for execution in seconds. |
+| `--parallel` | Enable parallel execution (auto-detects CPU count). |
+| `-j, --workers <n>` | Explicit number of parallel workers. |
+| `--degradation-mode` | `strict` (fail fast) or `allow_partial` (continue on error). |
+| `--retry-attempts <n>` | Max retry attempts for remote sources. |
+| `--retry-delay <sec>` | Initial retry delay in seconds. |
 
-## Output Control
-
-Quivra offers flexible control over logging and output verbosity.
-
+### Data Sampling
 | Option | Description |
 |--------|-------------|
-| `-v`, `--verbose` | Increase verbosity (e.g., `-v` for DEBUG). |
+| `--sample` | Enable data sampling to reduce execution time. |
+| `--sample-strategy` | Strategy: `head` (default), `tail`, `random`, `stratified`. |
+| `--sample-size <n>` | Number of rows to sample (default: 1000). |
+| `--sample-seed <n>` | Random seed for deterministic sampling. |
+
+### Logging & Output
+| Option | Description |
+|--------|-------------|
+| `-v`, `--verbose` | Increase verbosity (repeatable). |
 | `-q`, `--quiet` | Suppress output unless an error occurs. |
-| `--log-level <lvl>` | Set explicit log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`). |
+| `--log-level <lvl>` | Explicit log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`). |
+| `--redact-secrets` | Scrub potential secrets (keys, passwords) from logs. |
 
-### Examples
+---
 
-**Run cleanly (quiet)**:
-```bash
-quivra -c config.yaml -q
-```
+## Utility Commands
 
-**Debug issues (verbose)**:
-```bash
-quivra -c config.yaml -v
-```
+| Command | Description |
+|---------|-------------|
+| `--list-metrics` | List all available built-in and registered metrics. |
+| `--build-config [path]` | Launch interactive wizard to build a config file. |
+| `--migrate-config <path>`| Migrate a legacy configuration to the current version. |
+| `--version` | Show Quivra version information. |
 
-**Dry run (Plan)**:
-```bash
-quivra -c config.yaml --plan
-```
+---
 
-## Commands
+## Subcommands
 
-### `quivra` (default)
-Runs the pipeline defined in the configuration file.
+Run `quivra <command> --help` for detailed help on any subcommand.
 
 ### `quivra contract`
-Manage data contracts.
-- `lint <file>`: Validate contract syntax.
-- `verify <contract> <data>`: Verify data against a contract.
+Manage Data Contracts.
+- **lint**: `quivra contract lint <contract.yaml>` - Validate contract syntax.
+- **verify**: `quivra contract verify <contract.yaml> <data_path>` - Verify a dataset against a contract.
 
 ### `quivra watch`
-Anomaly detection commands.
-- `learn`: Build baselines from run history.
-- `run`: Detect anomalies against baselines.
-- `status`: Show baseline status.
+Anomaly Detection and Baselines.
+- **learn**: `quivra watch learn -c config.yaml` - Learn baselines from current run.
+- **run**: `quivra watch run -c config.yaml` - Detect anomalies against stored baselines.
+- **status**: `quivra watch status` - Show status of stored baselines.
 
 ### `quivra lineage`
-Lineage and impact analysis.
-- `show`: Visualization.
-- `impact`: Analyze impact of changes.
-- `deps`: Show dependencies.
+Dependency and Impact Analysis.
+- **show**: `quivra lineage show` - Visualize data dependencies.
+- **impact**: `quivra lineage impact --source <table>` - Show downstream impact of changes.
+- **deps**: `quivra lineage deps --target <table>` - Show upstream dependencies.
+- **validate**: `quivra lineage validate` - Check for broken lineage references.
 
 ### `quivra generate`
-Generate synthetic test data based on configuration.
+Test Data Generation.
+- `quivra generate -c config.yaml --rows 1000` - Generate synthetic data based on config validators.
 
 ### `quivra diff`
-Compare two datasets or schemas.
+Data Comparison.
+- `quivra diff <file1> <file2>` - Compare schematic and statistical differences.
+- Options: `--schema-only`, `--rows`, `--stats`.
 
 ### `quivra profile`
-Profile a dataset to infer schema and statistics.
+Data Profiling.
+- `quivra profile <file>` - Analyze a dataset to infer schema, stats, and quality rules.
+- Output can be piped to `quivra generate` or saved as a config.
