@@ -1,0 +1,6 @@
+order_id,user_id,product,amount,order_date
+1001,1,Widget A,29.99,2024-01-15
+1002,2,Widget B,49.99,2024-01-16
+1003,1,Widget C,19.99,2024-01-17
+1004,3,Widget A,29.99,2024-01-18
+1005,2,Widget D,99.99,2024-01-19

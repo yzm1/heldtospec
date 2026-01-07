@@ -1,0 +1,68 @@
+# Cross-Format Join Example
+# This demonstrates joining CSV data with JSON data - a common pattern when
+# combining internal data (CSV/database) with API responses (JSON).
+
+sources:
+  # Define a joined source combining CSV orders with JSON user data
+  - name: orders_with_users
+    files:
+      # CSV file containing order transactions
+      - alias: orders
+        path: "examples/data/orders.csv"
+        cols: [order_id, user_id, product, amount]
+
+      # JSON file with user details (simulating an API response)
+      - alias: users
+        path: "examples/data/users.json"
+        data_path: "users" # Extract the nested 'users' array
+        cols: [id, name, email, status]
+
+    # Join orders with user information
+    join:
+      - left: orders.user_id
+        right: users.id
+        how: left # Keep all orders, add user info where available
+
+validate:
+  # Task 1: Validate order data quality
+  - name: order_quality_checks
+    dataset: orders_with_users
+    scope: each_column
+    checks:
+      - row_count
+      - column_null_percentage
+    column_metrics:
+      - cols: [order_id, user_id]
+        metrics: [column_cardinality, column_null_percentage]
+      - cols: [amount]
+        metrics: [column_min, column_max, column_mean]
+    thresholds:
+      row_count:
+        min: 1 # Must have at least one order
+      column_null_percentage:
+        max: 0.0 # Critical fields must be 100% complete
+    column_thresholds:
+      order_id:
+        column_cardinality:
+          min: 1 # Order IDs should be unique (count = row count)
+
+  # Task 2: Validate user enrichment (data from JSON)
+  - name: user_enrichment_checks
+    dataset: orders_with_users
+    scope: each_column
+    column_metrics:
+      - cols: [name, email, status] # These came from JSON
+        metrics: [column_null_percentage, column_cardinality]
+    thresholds:
+      column_null_percentage:
+        max: 0.05 # Expect 95%+ join success rate
+
+  # Task 3: Aggregate analysis by user
+  - name: per_user_analysis
+    dataset: orders_with_users
+    scope: per_group
+    strategy_options:
+      group_by: user_id
+    column_metrics:
+      - cols: [amount]
+        metrics: [column_sum, row_count]

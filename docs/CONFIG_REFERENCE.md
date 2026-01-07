@@ -15,8 +15,9 @@ This document provides a complete reference for all configuration options availa
    - [Scope Options](#scope-options)
    - [Checks Configuration](#checks-configuration)
    - [Thresholds](#thresholds)
-4. [Metric Packages](#metric-packages)
-5. [Complete Example](#complete-example)
+4. [Document Validation](#document-validation)
+5. [Metric Packages](#metric-packages)
+6. [Complete Example](#complete-example)
 
 ### Degradation (Partial Failures)
 By default, Quivra allows independent tasks to continue if one fails (`degradation: allow_partial`). You can enforce strict execution by setting `degradation: strict` or using the `--degradation-mode` CLI flag.
@@ -157,6 +158,105 @@ Defines a file-based data source (CSV, TSV, JSON, JSONL, Parquet, Arrow/Feather,
 - **TOML**: `.toml` - TOML file. Loaded eagerly. Supports `data_path`.
 - **XML**: `.xml` - XML file. Loaded eagerly. Supports `xpath` for element selection. Requires `quivra[xml]`.
 - **SQLite**: `.db`, `.sqlite`, `.sqlite3` - SQLite database file. Supports `table` or `query`. Uses `connectorx` if available (install `quivra[db]`), falls back to `sqlite3`.
+
+> **Important:** JSON, YAML, and TOML are first-class data sources in Quivra. Once loaded into a DataFrame, **all metrics work identically** regardless of the source format. You can join CSV with JSON, validate API responses, or analyze configuration files using the same validation logic.
+
+#### Working with JSON, YAML, and TOML
+
+These structured formats are fully supported and can be used anywhere CSV or Parquet files are used. They are particularly useful for:
+- Validating API responses
+- Checking configuration file structure
+- Analyzing log data in JSON format
+- Cross-validating data from different systems
+
+**Key feature: `data_path` for nested data extraction**
+
+When working with nested JSON/YAML/TOML files, use `data_path` to extract specific arrays or objects:
+
+```yaml
+sources:
+  - name: api_data
+    files:
+      - alias: users
+        path: "api_response.json"
+        data_path: "data.users"  # Extract nested array at $.data.users
+```
+
+**Example: Nested JSON structure**
+
+Given this JSON file (`api_response.json`):
+```json
+{
+  "status": "success",
+  "metadata": {"version": "1.0"},
+  "data": {
+    "users": [
+      {"id": 1, "name": "Alice", "email": "alice@example.com"},
+      {"id": 2, "name": "Bob", "email": "bob@example.com"}
+    ]
+  }
+}
+```
+
+Configuration to extract and validate the users array:
+```yaml
+sources:
+  - name: user_records
+    files:
+      - alias: api_users
+        path: "api_response.json"
+        data_path: "data.users"  # Extracts the array, ignoring status/metadata
+
+validate:
+  - name: check_user_emails
+    source: user_records
+    scope: each_column
+    column_metrics:
+      - cols: [email]
+        metrics: [completeness_pct, unique_count]
+    thresholds:
+      completeness_pct:
+        min: 1.0  # All emails must be present
+```
+
+**Cross-Format Joins**
+
+You can join data from different formats seamlessly. This is useful for enriching data or performing referential integrity checks across systems:
+
+```yaml
+sources:
+  - name: enriched_orders
+    files:
+      # CSV file with order data
+      - alias: orders
+        path: "data/orders.csv"
+        cols: [order_id, user_id, amount]
+      
+      # JSON API response with user details
+      - alias: users
+        path: "https://api.example.com/users.json"
+        data_path: "users"
+    
+    join:
+      - left: orders.user_id
+        right: users.id
+        how: left  # Keep all orders, add user info where available
+
+validate:
+  - name: check_user_enrichment
+    source: enriched_orders
+    scope: each_column
+    column_metrics:
+      - cols: [name, email]  # Columns from JSON
+        metrics: [completeness_pct]
+      - cols: [amount]  # Column from CSV
+        metrics: [mean, stddev]
+```
+
+For complete examples, see:
+- [examples/ex_yaml.yaml](../examples/ex_yaml.yaml) - YAML data validation
+- [examples/ex_jsonl.yaml](../examples/ex_jsonl.yaml) - JSON Lines streaming
+- [examples/ex_cross_format_join.yaml](../examples/ex_cross_format_join.yaml) - CSV + JSON join
 
 #### Remote File Examples
 
@@ -615,6 +715,107 @@ column_thresholds:
   - Warning messages in output
   - Exit code 3 (threshold violation)
   - Logged details for troubleshooting
+
+---
+
+## Document Validation
+
+The `document:` section enables validation of **non-tabular data** such as JSON, YAML, or TOML files. This is useful for validating:
+
+- API responses
+- Configuration files
+- Metadata documents
+- Any structured data that isn't naturally tabular
+
+### Basic Structure
+
+```yaml
+document:
+  - name: api_response_checks
+    source: data/api_response.json
+    checks:
+      - path: "$.status"
+        equals: "success"
+      - path: "$.data.items"
+        type: array
+        min_length: 1
+```
+
+### DocumentValidation Fields
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `name` | string | Yes | Unique identifier for this document validation task |
+| `source` | string | Yes | Path to the document file (JSON, YAML, TOML) |
+| `checks` | list[[DocumentCheck](#document-checks)] | Yes | List of validation checks to perform |
+
+### Document Checks
+
+Each check validates a specific path within the document using JSONPath syntax.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `path` | string | Yes | JSONPath expression (e.g., `$.data.items[0].id`, `$.config.version`) |
+| `exists` | bool | No | Assert path exists (`true`) or does not exist (`false`) |
+| `equals` | any | No | Assert value equals this exactly |
+| `contains` | string | No | Assert string value contains this substring |
+| `matches` | string | No | Assert string value matches this regex pattern |
+| `type` | string | No | Assert value type: `string`, `number`, `boolean`, `array`, `object`, `null` |
+| `min` | float | No | Assert numeric value >= min |
+| `max` | float | No | Assert numeric value <= max |
+| `min_length` | int | No | Assert string/array length >= min_length |
+| `max_length` | int | No | Assert string/array length <= max_length |
+
+### Examples
+
+**Validate API Response:**
+```yaml
+document:
+  - name: validate_user_api
+    source: responses/user.json
+    checks:
+      - path: "$.status"
+        equals: "ok"
+      - path: "$.user.email"
+        exists: true
+        matches: "^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\\.[a-zA-Z0-9-.]+$"
+      - path: "$.user.age"
+        type: number
+        min: 0
+        max: 150
+```
+
+**Validate Configuration File:**
+```yaml
+document:
+  - name: validate_app_config
+    source: config/settings.yaml
+    checks:
+      - path: "$.version"
+        type: string
+        matches: "^\\d+\\.\\d+\\.\\d+$"  # Semantic version
+      - path: "$.database.host"
+        exists: true
+      - path: "$.features"
+        type: array
+        min_length: 1
+```
+
+**Validate JSON Schema-like Constraints:**
+```yaml
+document:
+  - name: validate_manifest
+    source: package.json
+    checks:
+      - path: "$.name"
+        type: string
+        min_length: 1
+        max_length: 214  # npm package name limit
+      - path: "$.version"
+        exists: true
+      - path: "$.dependencies"
+        type: object
+```
 
 ---
 

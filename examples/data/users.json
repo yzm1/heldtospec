@@ -1,0 +1,27 @@
+{
+    "api_version": "1.0",
+    "timestamp": "2024-01-20T10:00:00Z",
+    "users": [
+        {
+            "id": 1,
+            "name": "Alice Johnson",
+            "email": "alice@example.com",
+            "status": "active",
+            "signup_date": "2023-06-15"
+        },
+        {
+            "id": 2,
+            "name": "Bob Smith",
+            "email": "bob@example.com",
+            "status": "active",
+            "signup_date": "2023-08-22"
+        },
+        {
+            "id": 3,
+            "name": "Charlie Davis",
+            "email": "charlie@example.com",
+            "status": "inactive",
+            "signup_date": "2023-05-10"
+        }
+    ]
+}
