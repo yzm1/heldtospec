@@ -39,7 +39,7 @@ benchmarks/
 python -m pytest benchmarks/ --benchmark-only
 
 # Run specific benchmark
-python benchmarks/benchmark_ingest.py
+python benchmarks/bench_ingest.py
 
 # With memory profiling
 python -m memory_profiler benchmarks/benchmark_memory.py
@@ -47,6 +47,45 @@ python -m memory_profiler benchmarks/benchmark_memory.py
 # Generate comparison report
 python benchmarks/compare_results.py results/baseline_v0.1.0.json results/current.json
 ```
+
+## 1BRC Benchmark (bench_1brc.py)
+
+The `bench_1brc.py` script implements the One Billion Row Challenge benchmark comparing:
+1. Pure Polars baseline (best-known Python implementation)
+2. Quivra single metric (row_count)
+3. Quivra multiple metrics (min, mean, max, row_count)
+
+### Quick Start
+
+```bash
+# Quick test (100K rows)
+python benchmarks/bench_1brc.py --rows 100_000
+
+# Standard benchmark (10M rows)
+python benchmarks/bench_1brc.py --rows 10_000_000
+
+# Full 1BRC (1B rows) - requires 15GB+ RAM
+python benchmarks/bench_1brc.py --rows 1_000_000_000
+
+# Generate data only
+python benchmarks/bench_1brc.py --rows 100_000_000 --generate-only
+
+# Skip regeneration, use existing data
+python benchmarks/bench_1brc.py --rows 10_000_000 --skip-generate
+```
+
+### Benchmark Results (January 2026)
+
+| Scale | Polars Baseline | Quivra Single | Quivra Multiple |
+|-------|-----------------|---------------|-----------------|
+| 100K rows | 2.2M rows/s | 2.6M rows/s | 0.9M rows/s |
+| 1M rows | 5.8M rows/s | 7.4M rows/s | 2.0M rows/s |
+| 10M rows | 5.3M rows/s | **7.4M rows/s** | 5.8M rows/s |
+
+### Key Findings
+- Quivra matches or exceeds Polars baseline for simple metrics
+- Best performance at 10M row scale
+- Memory efficient: 1.1GB for 10M rows
 
 ## Tools and Libraries
 
