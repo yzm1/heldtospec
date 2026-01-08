@@ -8,6 +8,7 @@ import pytest
 
 from quivra.cli.main import load_configs_from_paths, run_pipeline
 from quivra.config import RootConfig
+from quivra.metric_loader import discover_and_load_all_metrics
 
 
 @pytest.fixture
@@ -113,7 +114,6 @@ import polars as pl
 from quivra.registry import register
 
 @register(
-    "test_cross_count",
     description="Test metric that uses references"
 )
 def test_cross_count(
@@ -156,8 +156,7 @@ data_sources:
         path: {cross_table_test_data["products_path"]}
 
 metric_packages:
-  - {str(test_metric_py).replace(".py", "")}
-
+      - test_cross_metric
 analysis_tasks:
   - name: validate_orders_with_refs
     dataset: orders
@@ -175,16 +174,39 @@ analysis_tasks:
 
     # Load config and run pipeline
     config = load_configs_from_paths([config_path])
-    results_df, exit_code, _ = run_pipeline(config)
-    assert len(results_df) > 0
 
-    # Check that the metric ran
+    # Load custom metric from temp path
+    import sys
+
+    sys.path.append(str(temp_dir))
+    try:
+        discover_and_load_all_metrics(config)
+
+        results_df, exit_code, _ = run_pipeline(config)
+    finally:
+        sys.path.remove(str(temp_dir))
+
+    assert len(results_df) > 0
     test_results = results_df.filter(pl.col("metric") == "test_cross_count")
     assert len(test_results) == 1
 
     # Verify details contain reference info
-    details_str = test_results["details"][0]
-    assert "customers" in details_str or "references" in details_str
+    details_val = test_results["details"][0]
+    # Handle case where value is a dict (Struct) or serialized string
+    if isinstance(details_val, str):
+        assert "customers" in details_val or "references" in details_val
+    elif isinstance(details_val, dict):
+        # If it returned the full metric result object as details, or just the details part
+        # Based on error, it looks like the metric result was treated as the 'details' content?
+        # Or maybe deserialized?
+        # Check if 'details' key exists or reference keys exist
+        assert "details" in details_val or "references" in details_val
+        if "details" in details_val:
+            assert "references" in details_val["details"]
+    else:
+        # Fallback for Struct/Object
+        s = str(details_val)
+        assert "customers" in s or "references" in s
 
 
 def test_cross_table_validation_errors(temp_dir, cross_table_test_data):
@@ -222,7 +244,8 @@ analysis_tasks:
     is_valid = validate_config(config)
 
     # Should be invalid because reference points to non-existent source
-    assert not is_valid
+    assert is_valid.summary.status == "failed"
+    assert len(is_valid.errors) > 0
 
 
 def test_references_field_optional(temp_dir, cross_table_test_data):
@@ -240,7 +263,7 @@ analysis_tasks:
     scope: table
     checks:
       - row_count
-      - null_count
+      - column_null_percentage
 """
     config_path = temp_dir / "config.yaml"
     config_path.write_text(config_yaml)

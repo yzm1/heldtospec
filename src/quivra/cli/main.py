@@ -194,6 +194,17 @@ def run_pipeline(
         all_records.extend(task.records)
         all_violations.extend(task.violations)
 
+        if task.error:
+            all_records.append(
+                {
+                    "analysis_task": task.task_name,
+                    "metric": "DATASOURCE_ERROR",
+                    "value": task.error,
+                    "column": None,
+                    "scope": None,
+                }
+            )
+
     # Inject validation failures as error records
     for t_name, err_msg in validation_failures.items():
         all_records.append(

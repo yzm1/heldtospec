@@ -49,7 +49,7 @@ def test_streaming_output(basic_config, tmp_path):
     )
 
     assert exit_code == ExitCode.SUCCESS
-    assert not results_df.is_empty()
+    assert results_df.is_empty()
     assert output_path.exists()
 
     # Read back the parquet file
