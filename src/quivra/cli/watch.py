@@ -220,7 +220,7 @@ def run_detection(args):
 
     for res in results:
         dataset = res.get("dataset")
-        task_name = res.get("task")
+        task_name = res.get("task_name")
         metric = res.get("metric")
         column = res.get("column")
         value = res.get("value")

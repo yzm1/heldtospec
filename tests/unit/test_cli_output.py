@@ -14,7 +14,7 @@ def sample_df():
     """Create a sample DataFrame for testing."""
     return pl.DataFrame(
         {
-            "analysis_task": ["task1", "task2", "task3"],
+            "task_name": ["task1", "task2", "task3"],
             "metric_name": ["row_count", "column_mean", "column_null_percentage"],
             "result": [100.0, 42.5, 0.05],  # All floats
         }
@@ -35,7 +35,7 @@ def test_output_markdown_to_stdout(sample_df, capsys):
     output = captured.out
 
     # Should contain column headers
-    assert "analysis_task" in output
+    assert "task_name" in output
     assert "metric_name" in output
     assert "result" in output
 
@@ -65,7 +65,7 @@ def test_output_json_to_stdout(sample_df, capsys):
 
     # Should be valid JSON with data
     assert "{" in output
-    assert "analysis_task" in output
+    assert "task_name" in output
     assert "task1" in output
 
 
@@ -79,7 +79,7 @@ def test_output_json_to_file(sample_df, tmp_path):
     content = output_file.read_text()
 
     # Should contain JSON data
-    assert "analysis_task" in content
+    assert "task_name" in content
     assert "task1" in content
 
 
@@ -93,7 +93,7 @@ def test_output_csv_to_stdout(sample_df, capsys):
     # Should be CSV format with headers
     lines = output.strip().split("\n")
     assert len(lines) >= 2  # Header + at least one row
-    assert "analysis_task,metric_name,result" in lines[0]
+    assert "task_name,metric_name,result" in lines[0]
     assert "task1" in lines[1]
 
 
@@ -109,7 +109,7 @@ def test_output_csv_to_file(sample_df, tmp_path):
     # Should contain CSV data
     lines = content.strip().split("\n")
     assert len(lines) == 4  # Header + 3 rows
-    assert "analysis_task" in lines[0]
+    assert "task_name" in lines[0]
 
 
 def test_output_parquet_to_file(sample_df, tmp_path):
@@ -123,7 +123,7 @@ def test_output_parquet_to_file(sample_df, tmp_path):
     # Read back and verify
     df_read = pl.read_parquet(output_file)
     assert df_read.height == 3
-    assert "analysis_task" in df_read.columns
+    assert "task_name" in df_read.columns
 
 
 def test_output_parquet_requires_path(sample_df):
@@ -142,13 +142,13 @@ def test_output_creates_parent_directories(sample_df, tmp_path):
     assert output_file.parent.exists()
 
 
-def test_output_markdown_orders_analysis_task_first(capsys):
-    """Test that analysis_task column appears first in markdown output."""
+def test_output_markdown_orders_task_name_first(capsys):
+    """Test that task_name column appears first in markdown output."""
     df = pl.DataFrame(
         {
             "metric_name": ["row_count"],
             "result": [100],
-            "analysis_task": ["task1"],  # Not first in DataFrame
+            "task_name": ["task1"],  # Not first in DataFrame
         }
     )
 
@@ -157,15 +157,17 @@ def test_output_markdown_orders_analysis_task_first(capsys):
     captured = capsys.readouterr()
     output = captured.out
 
-    # analysis_task should appear before other columns in header
+    # task_name should appear before other columns in header
     lines = output.split("\n")
-    header_line = next((line for line in lines if "analysis_task" in line), "")
+    header_line = next((line for line in lines if "task_name" in line), "")
 
-    # In the header row, analysis_task should come before metric_name
+    # In the header row, task_name should come before metric_name
     if header_line:
-        task_pos = header_line.find("analysis_task")
+        print(f"Header line: {header_line}")
+        task_pos = header_line.find("task_name")
         metric_pos = header_line.find("metric_name")
-        assert task_pos < metric_pos, "analysis_task should be first column"
+        print(f"Positions: task={task_pos}, metric={metric_pos}")
+        assert task_pos < metric_pos, "task_name should be first column"
 
 
 def test_output_format_enum_values():

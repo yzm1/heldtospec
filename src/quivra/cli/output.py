@@ -40,18 +40,18 @@ def results_to_dataframe(results: list[dict[str, Any]]) -> pl.DataFrame:
             - metric: str - metric name
             - column: str | None - column name if applicable
             - value: Any - metric value (can be MetricResult)
-            - analysis_task: str - task name
+            - task_name: str - task name
             - other metadata fields
 
     Returns:
-        DataFrame with columns: analysis_task, metric, column, value, and
+        DataFrame with columns: task_name, metric, column, value, and
         optionally details, error, plus any metadata fields.
 
     Examples:
         >>> from quivra.metric_result import MetricResult
         >>> results = [
         ...     {"metric": "row_count", "value": MetricResult(value=100),
-        ...      "analysis_task": "task1", "column": None}
+        ...      "task_name": "task1", "column": None}
         ... ]
         >>> df = results_to_dataframe(results)
         >>> "value" in df.columns
@@ -61,7 +61,7 @@ def results_to_dataframe(results: list[dict[str, Any]]) -> pl.DataFrame:
         # Return empty DataFrame with expected schema
         return pl.DataFrame(
             schema={
-                "analysis_task": pl.String,
+                "task_name": pl.String,
                 "metric": pl.String,
                 "column": pl.String,
                 "value": pl.String,
@@ -94,7 +94,7 @@ def results_to_dataframe(results: list[dict[str, Any]]) -> pl.DataFrame:
     df = pl.DataFrame(processed_rows)
 
     # Ensure proper column ordering if all columns exist
-    desired_order = ["analysis_task", "metric", "column", "value"]
+    desired_order = ["task_name", "metric", "column", "value"]
     optional_cols = ["details", "error"]
 
     # Build final column order
@@ -112,6 +112,11 @@ def results_to_dataframe(results: list[dict[str, Any]]) -> pl.DataFrame:
     for col in df.columns:
         if col not in columns_order:
             columns_order.append(col)
+
+    # Reorder DataFrame
+    if columns_order:
+        logger.debug(f"Reordering output columns to: {columns_order}")
+        df = df.select(columns_order)
 
     return df.select(columns_order)
 
