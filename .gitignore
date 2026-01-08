@@ -204,3 +204,9 @@ benchmarks/*.json
 benchmarks/*.csv
 benchmarks/*.txt
 benchmark_results.json
+
+# OS junk
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
