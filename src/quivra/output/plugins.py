@@ -68,8 +68,8 @@ class StdoutOutput(OutputTarget):
     def write(self, result: Any, config: dict[str, Any]) -> None:
         df = result.results
 
-        # Sort columns to put analysis_task, metric, column, value first
-        desired_order = ["analysis_task", "metric", "column", "value"]
+        # Sort columns to put task_name, metric, column, value first
+        desired_order = ["task_name", "metric", "column", "value"]
         cols = df.columns
         new_order = []
         for c in desired_order:

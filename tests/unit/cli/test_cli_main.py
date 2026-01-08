@@ -129,7 +129,8 @@ def test_validate_metric_capabilities_compatible():
 @patch("quivra.cli.main.argparse.ArgumentParser.parse_args")
 def test_main_version(mock_parse_args, mock_exit, capsys):
     mock_parse_args.return_value = argparse.Namespace(
-        version=True, health_port=None,
+        version=True,
+        health_port=None,
         config=None,
         list_metrics=False,
         validate=False,
@@ -177,7 +178,8 @@ def test_main_list_metrics(
     mock_get_all, mock_discover, mock_parse_args, mock_exit, capsys
 ):
     mock_parse_args.return_value = argparse.Namespace(
-        version=False, health_port=None,
+        version=False,
+        health_port=None,
         config=None,
         list_metrics=True,
         validate=False,
@@ -223,7 +225,8 @@ def test_main_list_metrics(
 @patch("quivra.cli.main.argparse.ArgumentParser.parse_args")
 def test_main_no_config(mock_parse_args, mock_exit):
     mock_parse_args.return_value = argparse.Namespace(
-        version=False, health_port=None,
+        version=False,
+        health_port=None,
         config=None,  # No config provided
         list_metrics=False,
         validate=False,
@@ -396,7 +399,8 @@ def test_print_available_metrics(mock_get_all, capsys):
 @patch("quivra.cli.main.argparse.ArgumentParser.parse_args")
 def test_main_build_config(mock_parse_args, mock_exit, mock_builder, capsys):
     mock_parse_args.return_value = argparse.Namespace(
-        version=False, health_port=None,
+        version=False,
+        health_port=None,
         config=None,
         list_metrics=False,
         validate=False,
@@ -475,7 +479,8 @@ def test_run_pipeline_validation_fail_skip(mock_validate_caps, mock_build_ds):
 @patch("quivra.cli.main.load_configs_from_paths")
 def test_main_config_error(mock_load, mock_parse_args, mock_exit):
     mock_parse_args.return_value = argparse.Namespace(
-        version=False, health_port=None,
+        version=False,
+        health_port=None,
         config=["c.yaml"],
         list_metrics=False,
         validate=False,
@@ -509,7 +514,8 @@ def test_main_config_error(mock_load, mock_parse_args, mock_exit):
 @patch("quivra.cli.main.load_configs_from_paths")
 def test_main_unexpected_error(mock_load, mock_parse_args, mock_exit):
     mock_parse_args.return_value = argparse.Namespace(
-        version=False, health_port=None,
+        version=False,
+        health_port=None,
         config=["c.yaml"],
         list_metrics=False,
         validate=False,
@@ -592,15 +598,17 @@ def test_run_pipeline_task_missing_ds(mock_build_ds):
     assert results_df["metric"][0] == "DATASOURCE_ERROR"
 
 
+@patch("quivra.cli.main.discover_and_load_all_metrics")
 @patch("quivra.cli.main.sys.exit")
 @patch("quivra.cli.main.argparse.ArgumentParser.parse_args")
 @patch("quivra.cli.main.load_configs_from_paths")
 @patch("quivra.cli.main.DryRunExecutor")
 def test_main_validate_success(
-    mock_executor_cls, mock_load, mock_parse_args, mock_exit
+    mock_executor_cls, mock_load, mock_parse_args, mock_exit, mock_discover
 ):
     mock_parse_args.return_value = argparse.Namespace(
-        version=False, health_port=None,
+        version=False,
+        health_port=None,
         config=["c.yaml"],
         list_metrics=False,
         validate=True,
@@ -638,13 +646,17 @@ def test_main_validate_success(
     mock_exit.assert_called_with(ExitCode.SUCCESS)
 
 
+@patch("quivra.cli.main.discover_and_load_all_metrics")
 @patch("quivra.cli.main.sys.exit")
 @patch("quivra.cli.main.argparse.ArgumentParser.parse_args")
 @patch("quivra.cli.main.load_configs_from_paths")
 @patch("quivra.cli.main.DryRunExecutor")
-def test_main_validate_fail(mock_executor_cls, mock_load, mock_parse_args, mock_exit):
+def test_main_validate_fail(
+    mock_executor_cls, mock_load, mock_parse_args, mock_exit, mock_discover
+):
     mock_parse_args.return_value = argparse.Namespace(
-        version=False, health_port=None,
+        version=False,
+        health_port=None,
         config=["c.yaml"],
         list_metrics=False,
         validate=True,
