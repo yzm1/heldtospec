@@ -1525,15 +1525,15 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 19.2.1 | Fix 122 ruff linting errors across src/ | None | `ruff check src/` | Medium | Must | not-started | |
 | 19.2.2 | Fix 311 mypy type errors (48 files) | None | `mypy src/quivra` | High | Should | not-started | |
-| 19.2.3 | Remove build artifacts from repo (build/, htmlcov/, .egg-info) | None | .gitignore | Low | Must | not-started | |
-| 19.2.4 | Update .gitignore to prevent future artifact commits | 19.2.3 | .gitignore | Low | Must | not-started | |
+| 19.2.3 | Remove build artifacts from repo (build/, htmlcov/, .egg-info) | None | .gitignore | Low | Must | completed | A1 |
+| 19.2.4 | Update .gitignore to prevent future artifact commits | 19.2.3 | .gitignore | Low | Must | completed | A1 |
 
 ### 19.3: Test Suite Health
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 19.3.1 | Fix 10+ failing integration tests | None | tests/integration/ | Medium | Must | not-started | |
-| 19.3.2 | Resolve test collection error in integration suite | None | pytest output | Low | Must | not-started | |
+| 19.3.1 | Fix 10+ failing integration tests | None | tests/integration/ | Medium | Must | in-progress | A1 |
+| 19.3.2 | Resolve test collection error in integration suite | None | pytest output | Low | Must | completed | A1 |
 | 19.3.3 | Increase test coverage (currently ~78%) to 85%+ | 19.3.1 | pytest-cov | Medium | Should | not-started | |
 
 ### 19.4: Large File Refactoring
@@ -1551,8 +1551,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 19.5.1 | Remove duplicate `gap_detection` function (lines 178 & 326) | None | src/metrics/temporal.py | Low | Must | not-started | |
-| 19.5.2 | Implement or remove empty `convergence.py` (0 lines) | None | src/metrics/convergence.py | Low | Must | not-started | |
+| 19.5.1 | Remove duplicate `gap_detection` function (lines 178 & 326) | None | src/metrics/temporal.py | Low | Must | completed | A1 |
+| 19.5.2 | Implement or remove empty `convergence.py` (0 lines) | None | src/metrics/convergence.py | Low | Must | completed | A1 |
 | 19.5.3 | Complete stub implementations in `resources.py` (2 pass statements) | None | src/quivra/resources.py | Low | Should | not-started | |
 | 19.5.4 | Complete stub implementations in `temporal.py` (2 pass statements) | None | src/metrics/temporal.py | Low | Should | not-started | |
 | 19.5.5 | Complete TODO items in `validation/converter.py` (skipped/duration) | None | src/quivra/validation/converter.py | Low | Should | not-started | |
@@ -1679,6 +1679,37 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 19.19.1 | Add historical result tracking (SQLite storage) | None | src/quivra/history/ | High | Could | not-started | |
 | 19.19.2 | Add data catalog integration (OpenMetadata) | None | src/quivra/catalog/ | High | Could | not-started | |
 | 19.19.3 | Add web dashboard (Streamlit or similar) | None | quivra-dashboard/ | High | Could | not-started | |
+
+---
+
+## Phase 20: Release 0.3.0 Preparation & Housekeeping
+
+### 20.1: Repository & Environment Cleanup
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 20.1.1 | Clean git repo from secrets, bad indexes, and large artifacts | None | .gitattributes, BFG Repo-Cleaner | Medium | Must | not-started | |
+| 20.1.2 | Ensure root folder only contains standard project files (clean clutter) | None | Root directory listing | Low | Must | not-started | |
+| 20.1.3 | Update .gitignore to include all temp folders and generated artifacts | None | .gitignore | Low | Must | not-started | |
+| 20.1.4 | Aggressively trim/clean content in `docs/archive/` folder | None | docs/archive/ | Low | Should | not-started | |
+| 20.1.5 | Ensure `.devcontainer` is a fully reproducible development environment | None | .devcontainer/devcontainer.json | Medium | Must | not-started | |
+
+### 20.2: Documentation & Features
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 20.2.1 | Ensure all user-facing docs are up-to-date with 0.3.0 changes | None | docs/ | Medium | Must | not-started | |
+| 20.2.2 | Create comprehensive Feature List | 20.2.1 | docs/FEATURES.md | Medium | Must | not-started | |
+| 20.2.3 | Ensure examples exist for each major feature | 20.2.2 | examples/ | Medium | Must | not-started | |
+| 20.2.4 | Update Architecture Decision Records (ADRs) | None | docs/ADR/ | Low | Should | not-started | |
+
+### 20.3: Release Packaging
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 20.3.1 | Recreate CHANGELOG.md based on Task Tracker completion | 20.2.1 | CHANGELOG.md | Low | Must | not-started | |
+| 20.3.2 | Upload release candidate to TestPyPI | 20.3.1 | pyproject.toml | Low | Must | not-started | |
+| 20.3.3 | **Bump version number to 0.3.0** (AFTER all Must/Should tasks) | All Must/Should | pyproject.toml, src/quivra/__init__.py | Low | Must | not-started | |
 
 ---
 

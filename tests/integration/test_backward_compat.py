@@ -60,7 +60,7 @@ def test_legacy_metric_compatibility(setup_registry, sample_data):
     # Mock iterator yielding one slice
     iterator = iter([(sample_data, {"slice_id": 1})])
 
-    results, exit_code = run_analysis_task(task, sample_data, iterator)
+    results, exit_code, _ = run_analysis_task(task, sample_data, iterator)
 
     assert len(results) == 1
     res = results[0]
@@ -80,7 +80,7 @@ def test_new_metric_support(setup_registry, sample_data):
 
     iterator = iter([(sample_data, {"slice_id": 1})])
 
-    results, exit_code = run_analysis_task(task, sample_data, iterator)
+    results, exit_code, _ = run_analysis_task(task, sample_data, iterator)
 
     assert len(results) == 1
     res = results[0]
@@ -100,7 +100,7 @@ def test_error_metric_handling(setup_registry, sample_data):
 
     iterator = iter([(sample_data, {"slice_id": 1})])
 
-    results, exit_code = run_analysis_task(task, sample_data, iterator)
+    results, exit_code, _ = run_analysis_task(task, sample_data, iterator)
 
     assert len(results) == 1
     res = results[0]

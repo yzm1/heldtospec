@@ -235,6 +235,14 @@ def run_pipeline(
     # Convert records to DataFrame using proper serialization
     df = results_to_dataframe(all_records)
 
+    if stream_output_path:
+        # Ensure parent directory exists
+        stream_output_path.parent.mkdir(parents=True, exist_ok=True)
+        # Write to parquet
+        df.write_parquet(stream_output_path)
+        # Return empty DataFrame to mimic streaming behavior (reduce memory usage in caller)
+        return pl.DataFrame(), exit_code, all_violations
+
     return df, exit_code, all_violations
 
 

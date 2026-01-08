@@ -14,7 +14,6 @@ from . import (
 from . import (
     completeness,
     consistency_checks,
-    convergence,
     cross_table,
 )
 from . import (
