@@ -176,8 +176,8 @@ def output_results(
 
     try:
         plugin_cls = output_registry.get(plugin_name)
-    except KeyError:
-        raise ConfigError(f"Output plugin '{plugin_name}' not found.")
+    except KeyError as e:
+        raise ConfigError(f"Output plugin '{plugin_name}' not found.") from e
 
     plugin = plugin_cls()
 

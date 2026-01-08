@@ -5,6 +5,7 @@ This module provides a thread-safe cancellation token that allows
 long-running operations to be gracefully cancelled.
 """
 
+import contextlib
 import threading
 from typing import Callable, List
 
@@ -77,11 +78,8 @@ class CancellationToken:
 
         # Invoke callbacks outside the lock to prevent deadlocks
         for callback in callbacks:
-            try:
+            with contextlib.suppress(Exception):
                 callback()
-            except Exception:
-                # Don't let callback errors prevent cancellation
-                pass
 
     def on_cancel(self, callback: Callable[[], None]) -> None:
         """Register a callback to be invoked when cancellation is requested.

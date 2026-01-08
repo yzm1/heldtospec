@@ -71,7 +71,7 @@ class BaselineStore:
                 try:
                     with open(file_path) as f:
                         data = json.load(f)
-                        for key, value in data.items():
+                        for _key, value in data.items():
                             baselines.append(Baseline.model_validate(value))
                 except json.JSONDecodeError:
                     continue

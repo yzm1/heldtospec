@@ -14,9 +14,12 @@ Example usage:
         process_data(df, on_progress=adapter.callback)
 """
 
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from ..progress import ProgressCallback, ProgressInfo
+
+if TYPE_CHECKING:
+    from rich.progress import Progress
 
 
 class RichProgressAdapter:
@@ -48,11 +51,11 @@ class RichProgressAdapter:
         # Import Rich here to keep it optional
         try:
             from rich.progress import Progress as RichProgress
-        except ImportError:
+        except ImportError as e:
             raise ImportError(
                 "Rich is required for progress display. "
                 "Install it with: pip install rich"
-            )
+            ) from e
 
         self.progress = progress
         self.description = description

@@ -16,10 +16,10 @@ from .log import logger
 class CleanupPriority(IntEnum):
     """Priority levels for resource cleanup tasks."""
 
-    LOW = 0         # e.g., removal of cache files, logs
-    NORMAL = 10     # e.g., closing file handles
-    HIGH = 20       # e.g., stopping background threads, closing network sockets
-    CRITICAL = 30   # e.g., releasing locks, deleting PID files
+    LOW = 0  # e.g., removal of cache files, logs
+    NORMAL = 10  # e.g., closing file handles
+    HIGH = 20  # e.g., stopping background threads, closing network sockets
+    CRITICAL = 30  # e.g., releasing locks, deleting PID files
 
 
 @dataclass(order=True)
@@ -54,7 +54,7 @@ class CleanupRegistry:
         if cls._instance is None:
             with cls._lock:
                 if cls._instance is None:
-                    cls._instance = super(CleanupRegistry, cls).__new__(cls)
+                    cls._instance = super().__new__(cls)
                     cls._instance._initialized = False
         return cls._instance
 
@@ -65,7 +65,7 @@ class CleanupRegistry:
         # Stack of scopes. Each scope is a dict of name -> CleanupEntry
         self._scopes: list[dict[str, CleanupEntry]] = [{}]
         self._is_cleaning = False
-        self._lock = threading.RLock() # Instance lock
+        self._lock = threading.RLock()  # Instance lock
         self._signal_handlers_installed = False
 
         # Register atexit handler
@@ -83,7 +83,7 @@ class CleanupRegistry:
         name: str,
         callback: Callable[[], Any],
         priority: CleanupPriority | int = CleanupPriority.NORMAL,
-        description: str | None = None
+        description: str | None = None,
     ) -> None:
         """
         Register a resource for cleanup in the current scope.
@@ -95,13 +95,15 @@ class CleanupRegistry:
 
             current = self._current_scope
             if name in current:
-                logger.warning(f"Cleanup task '{name}' already registered in current scope. Overwriting.")
+                logger.warning(
+                    f"Cleanup task '{name}' already registered in current scope. Overwriting."
+                )
 
             current[name] = CleanupEntry(
                 priority=int(priority),
                 callback=callback,
                 name=name,
-                description=description
+                description=description,
             )
             logger.debug(f"Registered cleanup task: {name} (priority={priority})")
 
@@ -134,11 +136,7 @@ class CleanupRegistry:
                 all_entries.extend(scope.values())
 
         # Sort by priority descending
-        entries = sorted(
-            all_entries,
-            key=lambda x: x.priority,
-            reverse=True
-        )
+        entries = sorted(all_entries, key=lambda x: x.priority, reverse=True)
 
         count = len(entries)
         if count > 0:
@@ -148,8 +146,8 @@ class CleanupRegistry:
             entry.execute()
 
         with self._lock:
-             self._scopes = [{}] # Reset to single empty root scope
-             self._is_cleaning = False
+            self._scopes = [{}]  # Reset to single empty root scope
+            self._is_cleaning = False
 
         logger.info("Global cleanup completed.")
 
@@ -176,7 +174,9 @@ class CleanupRegistry:
                 return
             scope = self._scopes.pop()
             entries_to_run = list(scope.values())
-            logger.debug(f"Exiting cleanup scope. Cleaning {len(entries_to_run)} resources.")
+            logger.debug(
+                f"Exiting cleanup scope. Cleaning {len(entries_to_run)} resources."
+            )
 
         # Sort scope entries by priority
         entries_to_run.sort(key=lambda x: x.priority, reverse=True)
@@ -205,18 +205,23 @@ class CleanupRegistry:
             logger.debug("Signal handlers installed for SIGINT/SIGTERM.")
         except ValueError:
             # Can fail if not in main thread
-            logger.warning("Could not install signal handlers (likely not in main thread).")
+            logger.warning(
+                "Could not install signal handlers (likely not in main thread)."
+            )
 
 
 # Global instance
 cleanup_registry = CleanupRegistry()
 
+
 # Decorator for function-scope cleanup
 def ensure_cleanup(func):
     """Decorator to run the function within a cleanup_registry.cleanup_scope()."""
+
     def wrapper(*args, **kwargs):
         with cleanup_registry.cleanup_scope():
             return func(*args, **kwargs)
+
     return wrapper
 
 
@@ -231,7 +236,7 @@ class ManagedResource(ABC):
         self,
         name: str,
         priority: CleanupPriority | int = CleanupPriority.NORMAL,
-        description: str | None = None
+        description: str | None = None,
     ):
         self.name = name
         self.priority = priority
@@ -244,10 +249,7 @@ class ManagedResource(ABC):
         """Register the resource for cleanup."""
         if not self._registered:
             cleanup_registry.register(
-                self.name,
-                self.cleanup,
-                self.priority,
-                self.description
+                self.name, self.cleanup, self.priority, self.description
             )
             self._registered = True
 
@@ -260,7 +262,7 @@ class ManagedResource(ABC):
     @abstractmethod
     def cleanup(self) -> None:
         """
-        Perform the actual resource cleanup. 
+        Perform the actual resource cleanup.
         Should be idempotent if possible.
         """
         pass
@@ -283,22 +285,23 @@ class ManagedTempFile(ManagedResource):
     """
     A temporary file that is automatically deleted on cleanup.
     """
+
     def __init__(
         self,
-        mode: str = 'w+b',
+        mode: str = "w+b",
         suffix: str | None = None,
         prefix: str | None = None,
         dir: str | None = None,
         delete: bool = True,
-        priority: CleanupPriority = CleanupPriority.LOW
+        priority: CleanupPriority = CleanupPriority.LOW,
     ):
         # Create the file immediately
-        self._file = tempfile.NamedTemporaryFile(
+        self._file = tempfile.NamedTemporaryFile(  # noqa: SIM115
             mode=mode,
             suffix=suffix,
             prefix=prefix,
             dir=dir,
-            delete=False # We handle deletion
+            delete=False,  # We handle deletion
         )
         self.name = self._file.name
         self.path = self._file.name
@@ -307,7 +310,7 @@ class ManagedTempFile(ManagedResource):
         super().__init__(
             name=f"tempfile-{self.name}",
             priority=priority,
-            description=f"Temporary file: {self.name}"
+            description=f"Temporary file: {self.name}",
         )
 
     def write(self, *args, **kwargs):
@@ -337,22 +340,24 @@ class ManagedTempFile(ManagedResource):
             except OSError as e:
                 logger.warning(f"Error removing temp file {self.path}: {e}")
 
+
 class ManagedTempDir(ManagedResource):
     """
     A temporary directory that is automatically removed on cleanup.
     """
+
     def __init__(
         self,
         suffix: str | None = None,
         prefix: str | None = None,
         dir: str | None = None,
-        priority: CleanupPriority = CleanupPriority.LOW
+        priority: CleanupPriority = CleanupPriority.LOW,
     ):
         self.path = tempfile.mkdtemp(suffix=suffix, prefix=prefix, dir=dir)
         super().__init__(
             name=f"tempdir-{self.path}",
             priority=priority,
-            description=f"Temporary directory: {self.path}"
+            description=f"Temporary directory: {self.path}",
         )
 
     def cleanup(self) -> None:
@@ -363,24 +368,26 @@ class ManagedTempDir(ManagedResource):
             except OSError as e:
                 logger.warning(f"Error removing temp dir {self.path}: {e}")
 
+
 class ManagedFileHandle(ManagedResource):
     """
     Wraps a file opener to ensure it is closed on cleanup.
     """
+
     def __init__(
         self,
         file_path: str,
-        mode: str = 'r',
+        mode: str = "r",
         priority: CleanupPriority = CleanupPriority.NORMAL,
-        encoding: str | None = None
+        encoding: str | None = None,
     ):
         self.file_path = file_path
-        self._file = open(file_path, mode, encoding=encoding)
+        self._file = open(file_path, mode, encoding=encoding)  # noqa: SIM115
 
         super().__init__(
             name=f"filehandle-{file_path}-{id(self)}",
             priority=priority,
-            description=f"File handle: {file_path}"
+            description=f"File handle: {file_path}",
         )
 
     def cleanup(self) -> None:
@@ -392,12 +399,23 @@ class ManagedFileHandle(ManagedResource):
                 logger.warning(f"Error closing file {self.file_path}: {e}")
 
     # Forwarding file methods
-    def read(self, *args, **kwargs): return self._file.read(*args, **kwargs)
-    def write(self, *args, **kwargs): return self._file.write(*args, **kwargs)
-    def seek(self, *args, **kwargs): return self._file.seek(*args, **kwargs)
-    def tell(self, *args, **kwargs): return self._file.tell(*args, **kwargs)
-    def flush(self): return self._file.flush()
-    def __iter__(self): return iter(self._file)
+    def read(self, *args, **kwargs):
+        return self._file.read(*args, **kwargs)
+
+    def write(self, *args, **kwargs):
+        return self._file.write(*args, **kwargs)
+
+    def seek(self, *args, **kwargs):
+        return self._file.seek(*args, **kwargs)
+
+    def tell(self, *args, **kwargs):
+        return self._file.tell(*args, **kwargs)
+
+    def flush(self):
+        return self._file.flush()
+
+    def __iter__(self):
+        return iter(self._file)
 
 
 class ManagedDBConnection(ManagedResource):
@@ -405,44 +423,47 @@ class ManagedDBConnection(ManagedResource):
     Wraps a database connection/engine to ensure it is disposed/closed.
     Supports objects with .close() or .dispose() methods.
     """
+
     def __init__(
         self,
         connection_obj: Any,
         name: str | None = None,
-        priority: CleanupPriority = CleanupPriority.HIGH
+        priority: CleanupPriority = CleanupPriority.HIGH,
     ):
         self._conn = connection_obj
         safe_name = name or f"db-conn-{id(self)}"
 
         super().__init__(
-            name=safe_name,
-            priority=priority,
-            description=f"DB Connection: {safe_name}"
+            name=safe_name, priority=priority, description=f"DB Connection: {safe_name}"
         )
 
     def cleanup(self) -> None:
         # Try dispose (sqlalchemy engine) then close (dbapi)
         try:
-            if hasattr(self._conn, 'dispose'):
+            if hasattr(self._conn, "dispose"):
                 self._conn.dispose()
                 logger.debug(f"Disposed DB engine: {self.name}")
-            elif hasattr(self._conn, 'close'):
+            elif hasattr(self._conn, "close"):
                 self._conn.close()
                 logger.debug(f"Closed DB connection: {self.name}")
             else:
-                logger.warning(f"ManagedDBConnection {self.name} has no close() or dispose()")
+                logger.warning(
+                    f"ManagedDBConnection {self.name} has no close() or dispose()"
+                )
         except Exception as e:
             logger.warning(f"Error closing DB connection {self.name}: {e}")
+
 
 class ManagedDataFrame(ManagedResource):
     """
     Wraps a DataFrame (Polars/Pandas) to allow explicit memory release.
     """
+
     def __init__(
         self,
         df: Any,
         name: str | None = None,
-        priority: CleanupPriority = CleanupPriority.LOW
+        priority: CleanupPriority = CleanupPriority.LOW,
     ):
         self._df = df
         safe_name = name or f"dataframe-{id(self)}"
@@ -450,13 +471,14 @@ class ManagedDataFrame(ManagedResource):
         super().__init__(
             name=safe_name,
             priority=priority,
-            description=f"Managed DataFrame: {safe_name}"
+            description=f"Managed DataFrame: {safe_name}",
         )
 
     def cleanup(self) -> None:
         if self._df is not None:
             self._df = None
             import gc
+
             gc.collect()
             logger.debug(f"Released dataframe memory: {self.name}")
 

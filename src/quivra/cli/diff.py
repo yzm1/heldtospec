@@ -79,8 +79,8 @@ def _load_dataset(path_str: str) -> pl.DataFrame:
         # Try parquet as default or fail
         try:
             return pl.read_parquet(path)
-        except:
+        except Exception:
             try:
                 return pl.read_csv(path)
-            except:
-                raise ValueError(f"Could not determine format for {path}")
+            except Exception as e:
+                raise ValueError(f"Could not determine format for {path}") from e

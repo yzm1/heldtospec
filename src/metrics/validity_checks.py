@@ -292,10 +292,9 @@ class ValueRange:
             if max_value is not None:
                 # If value > max_value, it's invalid
                 max_cond = pl.col(col_name) > max_value
-                if condition is not None:
-                    condition = condition | max_cond
-                else:
-                    condition = max_cond
+                condition = (
+                    (condition | max_cond) if condition is not None else max_cond
+                )
 
             if condition is None:
                 # No range specified, so 0 invalid values
@@ -406,10 +405,9 @@ class StringLengthRange:
 
             if max_length is not None:
                 max_cond = str_len > max_length
-                if condition is not None:
-                    condition = condition | max_cond
-                else:
-                    condition = max_cond
+                condition = (
+                    (condition | max_cond) if condition is not None else max_cond
+                )
 
             if condition is None:
                 return MetricResult(value=0)
@@ -607,19 +605,11 @@ def monotonic_check(
 
         condition = None
         if direction == "increasing":
-            if strict:
-                # Violation: diff <= 0
-                condition = diff_expr <= 0
-            else:
-                # Violation: diff < 0
-                condition = diff_expr < 0
+            # Violation: diff <= 0 if strict, else diff < 0
+            condition = (diff_expr <= 0) if strict else (diff_expr < 0)
         elif direction == "decreasing":
-            if strict:
-                # Violation: diff >= 0
-                condition = diff_expr >= 0
-            else:
-                # Violation: diff > 0
-                condition = diff_expr > 0
+            # Violation: diff >= 0 if strict, else diff > 0
+            condition = (diff_expr >= 0) if strict else (diff_expr > 0)
         else:
             return MetricResult(value=None, error=f"Invalid direction: {direction}")
 
@@ -775,9 +765,8 @@ def expr_check(df: pl.LazyFrame, expression: str, mode: str = "auto") -> MetricR
                     value=None, error="Empty DataFrame, cannot infer mode"
                 )
 
-            is_scalar = (
-                preview.height == 1 and df.select(pl.len()).collect().item(0, 0) > 1
-            )
+            # is_scalar check removed (unused)
+
             # Wait, checking df length is expensive.
             # If preview.height == 1, it COULD be a scalar aggregation OR a column on a 1-row DF.
             # If it's a 1-row DF, scalar and boolean logic are similar (100% or 0% or value).

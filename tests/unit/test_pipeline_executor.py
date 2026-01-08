@@ -53,11 +53,34 @@ def test_executor_success(mock_run_task, mock_build_ds, mock_cfg):
     assert result.tasks[1].is_success
 
 
+from quivra.config.models import DegradationPolicy
+
+
 @patch("quivra.pipeline_executor.build_dataset")
 @patch("quivra.pipeline_executor.run_analysis_task")
 def test_executor_partial_failure(mock_run_task, mock_build_ds, mock_cfg):
     """Test that executor continues on failure when ALLOW_PARTIAL is set."""
     mock_build_ds.return_value = MagicMock()
+
+    # Use real DegradationPolicy to avoid MagicMock comparison errors in resilience check
+    mock_cfg.degradation = DegradationPolicy(
+        continue_on_error=True, max_failures=None, max_failure_percentage=None
+    )
+    mock_ds = MagicMock()
+    mock_ds.name = "test_ds"
+    mock_cfg.data_sources = [mock_ds]
+
+    # Setup mock tasks with names
+    t1 = MagicMock()
+    t1.name = "task1"
+    t1.data_source_name = "test_ds"
+    t1.scope = "table"
+    t2 = MagicMock()
+    t2.name = "task2"
+    t2.data_source_name = "test_ds"
+    t2.scope = "table"
+
+    mock_cfg.analysis_tasks = [t1, t2]
 
     # First task fails, second succeeds
     def side_effect(task_config, *args, **kwargs):

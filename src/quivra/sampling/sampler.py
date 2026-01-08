@@ -67,7 +67,8 @@ class DataSampler:
 
             # naive implementation: collect -> groupby -> sample -> concat
             logger.warning("Stratified sampling forces materialization.")
-            df_eager = df.collect() if isinstance(df, pl.LazyFrame) else df
+            if isinstance(df, pl.LazyFrame):
+                df = df.collect()
 
             # Stratified sampling logic on DataFrame
             # Calculate sample size per group? Or total size divided?

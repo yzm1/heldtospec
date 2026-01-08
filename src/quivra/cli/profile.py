@@ -40,11 +40,11 @@ def handle_profile_command(args):
             # Try parquet default
             try:
                 df = pl.read_parquet(path)
-            except:
+            except Exception:
                 try:
                     df = pl.read_csv(path)
-                except:
-                    raise ValueError(f"Could not determine format for {path}")
+                except Exception as e:
+                    raise ValueError(f"Could not determine format for {path}") from e
 
         with console.status("[bold green]Profiling data..."):
             profile = profile_table(df, name=path.name, minimal=args.minimal)

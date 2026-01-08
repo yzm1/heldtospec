@@ -56,7 +56,7 @@ def render_profile(
         )
         console.print()
 
-    for col_name, col_prof in profile.columns.items():
+    for _col_name, col_prof in profile.columns.items():
         _render_column(col_prof, console)
         console.print()
 

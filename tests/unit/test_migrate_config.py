@@ -34,15 +34,19 @@ def test_migrate_config_v1_to_v2(tmp_path):
         new_config = yaml.safe_load(f)
 
     assert new_config["version"] == "0.2"
-    assert "datasets" in new_config
-    assert "checks" in new_config
+    # v0.2 uses data_sources
+    assert "data_sources" in new_config
 
-    assert "ds1" in new_config["datasets"]
-    assert new_config["datasets"]["ds1"]["source"] == "data.csv"
+    # Verify structure matches v0.2 schema (normalization only for this case)
+    assert len(new_config["data_sources"]) == 1
+    assert new_config["data_sources"][0]["name"] == "ds1"
 
-    assert "task1" in new_config["checks"]
-    assert new_config["checks"]["task1"]["metrics"] == ["row_count"]
-    assert new_config["checks"]["task1"]["expect"]["row_count"]["min"] == 100
+    assert "analysis_tasks" in new_config
+    assert len(new_config["analysis_tasks"]) == 1
+    task = new_config["analysis_tasks"][0]
+    assert task["name"] == "task1"
+    assert task["dataset"] == "ds1"
+    assert "row_count" in task["checks"]
 
 
 def test_migrate_config_dry_run(tmp_path):

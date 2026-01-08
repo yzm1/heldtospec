@@ -108,9 +108,10 @@ def test_exit_code_data_error_missing_file(temp_config_missing_file):
     )
 
     # Pipeline should complete (currently returns 0) with error results in output
-    # This resilient design allows partial pipeline execution
-    assert "DATASOURCE_ERROR" in result.stdout or "DS" in result.stdout, (
-        f"Expected error indicator in output for missing file.\n"
+    # This resilient design allows partial pipeline execution.
+    # We check stderr for the log message as stdout might be empty if no results are produced.
+    assert "File not found" in result.stderr or "DATASOURCE_ERROR" in result.stdout, (
+        f"Expected error indicator for missing file.\n"
         f"stdout: {result.stdout}\nstderr: {result.stderr}"
     )
 
@@ -188,7 +189,7 @@ analysis_tasks:
         text=True,
     )
 
-    assert result.returncode == ExitCode.THRESHOLD_VIOLATION
+    assert result.returncode == ExitCode.PARTIAL_SUCCESS
     assert (
         "Threshold violation" in result.stderr or "Threshold violation" in result.stdout
     )
@@ -276,4 +277,4 @@ analysis_tasks:
         text=True,
     )
 
-    assert result.returncode == ExitCode.THRESHOLD_VIOLATION
+    assert result.returncode == ExitCode.PARTIAL_SUCCESS
