@@ -5,7 +5,7 @@ import polars as pl
 from ..config import DatabaseSource, FileSource
 
 # Type alias for supported source definitions
-DataSourceDefinition = Union[FileSource, DatabaseSource]
+DataSourceDefinition = FileSource | DatabaseSource
 
 
 @runtime_checkable

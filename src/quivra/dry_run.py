@@ -141,7 +141,7 @@ class DryRunExecutor:
             )
 
             if self.dry_config.check_metric_resolvability:
-                for metric_name, params in metric_specs:
+                for metric_name, _ in metric_specs:
                     try:
                         get_metric_metadata(metric_name)
                     except KeyError:

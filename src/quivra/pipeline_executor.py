@@ -157,7 +157,7 @@ class PipelineExecutor:
                 )
                 try:
                     res_exec.record_result(False, e, task_config.name)
-                except:
+                except Exception:
                     return RunResult(
                         status=ExecutionStatus.FAILURE,
                         tasks=tasks_results,

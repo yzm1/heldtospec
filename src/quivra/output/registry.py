@@ -1,10 +1,6 @@
 import sys
+from importlib.metadata import entry_points
 from typing import Any, Callable, Type
-
-if sys.version_info >= (3, 10):
-    from importlib.metadata import entry_points
-else:
-    from importlib_metadata import entry_points
 
 from ..log import logger
 from .base import OutputTarget

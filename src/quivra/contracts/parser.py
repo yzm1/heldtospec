@@ -21,11 +21,11 @@ def load_contract(path_or_dict: str | Path | dict[str, Any]) -> ContractFile:
             with open(path) as f:
                 data = yaml.safe_load(f)
         except yaml.YAMLError as e:
-            raise ConfigError(f"Invalid YAML in contract file {path}: {e}")
+            raise ConfigError(f"Invalid YAML in contract file {path}: {e}") from e
     else:
         data = path_or_dict
 
     try:
         return ContractFile(**data)
     except ValidationError as e:
-        raise ConfigError(f"Contract validation failed: {e}")
+        raise ConfigError(f"Contract validation failed: {e}") from e

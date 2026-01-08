@@ -8,7 +8,7 @@ import threading
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import IntEnum
-from typing import Any, Callable, Dict, List, Optional, Generator, Union
+from typing import Any, Callable, Dict, Generator, List, Optional, Union
 
 from .log import logger
 
@@ -25,12 +25,12 @@ class CleanupPriority(IntEnum):
 @dataclass(order=True)
 class CleanupEntry:
     """Represents a registered cleanup task."""
-    
+
     priority: int
     callback: Callable[[], Any] = field(compare=False)
     name: str = field(compare=False)
     description: str | None = field(default=None, compare=False)
-    
+
     def execute(self) -> None:
         """Executes the cleanup callback safely."""
         try:
@@ -46,10 +46,10 @@ class CleanupRegistry:
     Ensures resources are cleaned up on process exit.
     Supports scoping for localised cleanup.
     """
-    
+
     _instance = None
     _lock = threading.RLock()
-    
+
     def __new__(cls):
         if cls._instance is None:
             with cls._lock:
@@ -61,27 +61,27 @@ class CleanupRegistry:
     def __init__(self):
         if getattr(self, "_initialized", False):
             return
-            
+
         # Stack of scopes. Each scope is a dict of name -> CleanupEntry
-        self._scopes: List[Dict[str, CleanupEntry]] = [{}] 
+        self._scopes: list[dict[str, CleanupEntry]] = [{}]
         self._is_cleaning = False
         self._lock = threading.RLock() # Instance lock
         self._signal_handlers_installed = False
-        
+
         # Register atexit handler
         atexit.register(self.cleanup_all)
-        
+
         self._initialized = True
         logger.debug("CleanupRegistry initialized.")
 
     @property
-    def _current_scope(self) -> Dict[str, CleanupEntry]:
+    def _current_scope(self) -> dict[str, CleanupEntry]:
         return self._scopes[-1]
 
     def register(
-        self, 
-        name: str, 
-        callback: Callable[[], Any], 
+        self,
+        name: str,
+        callback: Callable[[], Any],
         priority: CleanupPriority | int = CleanupPriority.NORMAL,
         description: str | None = None
     ) -> None:
@@ -92,11 +92,11 @@ class CleanupRegistry:
             if self._is_cleaning:
                 logger.warning(f"Cannot register '{name}' during cleanup phase.")
                 return
-                
+
             current = self._current_scope
             if name in current:
                 logger.warning(f"Cleanup task '{name}' already registered in current scope. Overwriting.")
-                
+
             current[name] = CleanupEntry(
                 priority=int(priority),
                 callback=callback,
@@ -124,33 +124,33 @@ class CleanupRegistry:
             if self._is_cleaning:
                 return
             self._is_cleaning = True
-        
+
         logger.info("Starting global resource cleanup...")
-        
-        all_entries: List[CleanupEntry] = []
+
+        all_entries: list[CleanupEntry] = []
         with self._lock:
             # Copy all entries to list
             for scope in self._scopes:
                 all_entries.extend(scope.values())
-                
+
         # Sort by priority descending
         entries = sorted(
-            all_entries, 
-            key=lambda x: x.priority, 
+            all_entries,
+            key=lambda x: x.priority,
             reverse=True
         )
-        
+
         count = len(entries)
         if count > 0:
             logger.info(f"Cleaning up {count} resources...")
 
         for entry in entries:
             entry.execute()
-            
+
         with self._lock:
              self._scopes = [{}] # Reset to single empty root scope
              self._is_cleaning = False
-             
+
         logger.info("Global cleanup completed.")
 
     @contextlib.contextmanager
@@ -162,7 +162,7 @@ class CleanupRegistry:
         with self._lock:
             self._scopes.append({})
             logger.debug("Entered new cleanup scope.")
-            
+
         try:
             yield
         finally:
@@ -180,7 +180,7 @@ class CleanupRegistry:
 
         # Sort scope entries by priority
         entries_to_run.sort(key=lambda x: x.priority, reverse=True)
-        
+
         for entry in entries_to_run:
             entry.execute()
 
@@ -226,10 +226,10 @@ class ManagedResource(ABC):
     Registers with CleanupRegistry on initialization and unregisters on cleanup.
     Supports context manager protocol.
     """
-    
+
     def __init__(
-        self, 
-        name: str, 
+        self,
+        name: str,
         priority: CleanupPriority | int = CleanupPriority.NORMAL,
         description: str | None = None
     ):
@@ -244,8 +244,8 @@ class ManagedResource(ABC):
         """Register the resource for cleanup."""
         if not self._registered:
             cleanup_registry.register(
-                self.name, 
-                self.cleanup, 
+                self.name,
+                self.cleanup,
                 self.priority,
                 self.description
             )
@@ -284,8 +284,8 @@ class ManagedTempFile(ManagedResource):
     A temporary file that is automatically deleted on cleanup.
     """
     def __init__(
-        self, 
-        mode: str = 'w+b', 
+        self,
+        mode: str = 'w+b',
         suffix: str | None = None,
         prefix: str | None = None,
         dir: str | None = None,
@@ -294,18 +294,18 @@ class ManagedTempFile(ManagedResource):
     ):
         # Create the file immediately
         self._file = tempfile.NamedTemporaryFile(
-            mode=mode, 
-            suffix=suffix, 
-            prefix=prefix, 
-            dir=dir, 
+            mode=mode,
+            suffix=suffix,
+            prefix=prefix,
+            dir=dir,
             delete=False # We handle deletion
         )
         self.name = self._file.name
         self.path = self._file.name
         self._should_delete = delete
-        
+
         super().__init__(
-            name=f"tempfile-{self.name}", 
+            name=f"tempfile-{self.name}",
             priority=priority,
             description=f"Temporary file: {self.name}"
         )
@@ -318,7 +318,7 @@ class ManagedTempFile(ManagedResource):
 
     def seek(self, *args, **kwargs):
         return self._file.seek(*args, **kwargs)
-        
+
     def flush(self):
         return self._file.flush()
 
@@ -342,15 +342,15 @@ class ManagedTempDir(ManagedResource):
     A temporary directory that is automatically removed on cleanup.
     """
     def __init__(
-        self, 
-        suffix: str | None = None, 
-        prefix: str | None = None, 
+        self,
+        suffix: str | None = None,
+        prefix: str | None = None,
         dir: str | None = None,
         priority: CleanupPriority = CleanupPriority.LOW
     ):
         self.path = tempfile.mkdtemp(suffix=suffix, prefix=prefix, dir=dir)
         super().__init__(
-            name=f"tempdir-{self.path}", 
+            name=f"tempdir-{self.path}",
             priority=priority,
             description=f"Temporary directory: {self.path}"
         )
@@ -368,7 +368,7 @@ class ManagedFileHandle(ManagedResource):
     Wraps a file opener to ensure it is closed on cleanup.
     """
     def __init__(
-        self, 
+        self,
         file_path: str,
         mode: str = 'r',
         priority: CleanupPriority = CleanupPriority.NORMAL,
@@ -376,7 +376,7 @@ class ManagedFileHandle(ManagedResource):
     ):
         self.file_path = file_path
         self._file = open(file_path, mode, encoding=encoding)
-        
+
         super().__init__(
             name=f"filehandle-{file_path}-{id(self)}",
             priority=priority,
@@ -406,14 +406,14 @@ class ManagedDBConnection(ManagedResource):
     Supports objects with .close() or .dispose() methods.
     """
     def __init__(
-        self, 
+        self,
         connection_obj: Any,
         name: str | None = None,
         priority: CleanupPriority = CleanupPriority.HIGH
     ):
         self._conn = connection_obj
         safe_name = name or f"db-conn-{id(self)}"
-        
+
         super().__init__(
             name=safe_name,
             priority=priority,
@@ -439,16 +439,16 @@ class ManagedDataFrame(ManagedResource):
     Wraps a DataFrame (Polars/Pandas) to allow explicit memory release.
     """
     def __init__(
-        self, 
+        self,
         df: Any,
         name: str | None = None,
         priority: CleanupPriority = CleanupPriority.LOW
     ):
         self._df = df
         safe_name = name or f"dataframe-{id(self)}"
-        
+
         super().__init__(
-            name=safe_name, 
+            name=safe_name,
             priority=priority,
             description=f"Managed DataFrame: {safe_name}"
         )

@@ -135,7 +135,7 @@ def build_dataset(
         f"Dataset '{ds.name}': Initial base frame from alias '{current_frame_alias}', schema: {current_lf.collect_schema()}"
     )  # Use collect_schema
 
-    for i, jr in enumerate(ds.join):
+    for _i, jr in enumerate(ds.join):
         # Check if sources exist
         # jr.left might be an alias or the accumulated result?
         # Our join config assumes 'left' is an alias or it refers to the ongoing stream?

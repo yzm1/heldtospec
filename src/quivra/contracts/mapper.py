@@ -219,15 +219,17 @@ def checks_to_v1_config(checks: list[CheckDefinition], data_path: Path) -> RootC
         # Convert metric
         metrics_v1 = []
 
-        def convert_metric(m: MetricSpec) -> Any:  # Returns API compatible spec (str or dict/model)
+        def convert_metric(
+            m: MetricSpec,
+        ) -> Any:  # Returns API compatible spec (str or dict/model)
             if isinstance(m, str):
                 return m
             # If using ParameterizedMetric model from above or config
             if isinstance(m, ParameterizedMetric):
-               return {"name": m.name, "parameters": m.params}
-            return m # Fallback
+                return {"name": m.name, "parameters": m.params}
+            return m  # Fallback
 
-        if hasattr(check, 'metric') and check.metric:
+        if hasattr(check, "metric") and check.metric:
             metrics_v1.append(convert_metric(check.metric))
         if check.metrics:
             for m in check.metrics:

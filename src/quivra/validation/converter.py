@@ -69,11 +69,9 @@ def convert_to_report(
     for row in rows:
         metric_name = row.get("metric")
         source = row.get("source")  # Task data source name
-        scope = row.get("scope")
         column = row.get("column")
         value = row.get("value")
         error_msg = row.get("error")
-        timestamp = row.get("timestamp")
         duration_ms = row.get("execution_time_ms", 0)
 
         # Determine status

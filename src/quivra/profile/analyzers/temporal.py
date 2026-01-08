@@ -20,7 +20,7 @@ def analyze_temporal(series: pl.Series) -> TemporalStats:
         try:
             diff = max_val - min_val
             range_days = diff.total_seconds() / 86400.0
-        except:
+        except Exception:
             pass
 
     return TemporalStats(min=str(min_val), max=str(max_val), range_days=range_days)
