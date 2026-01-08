@@ -28,6 +28,7 @@ from ..health import HealthServer, HealthStatus, ServiceState
 from ..log import logger
 from ..metric_loader import discover_and_load_all_metrics
 from ..pipeline_executor import PipelineExecutor
+from ..resources import cleanup_registry
 from ..results import DegradationMode, ExecutionStatus
 from ..retry import RetryPolicy
 from ..sampling import SamplingConfig, SamplingStrategy
@@ -132,6 +133,33 @@ def run_pipeline(
 
     # --- EXECUTION PHASE ---
 
+    # Legacy Validation: Ensure metric capabilities match strategy capabilities
+    validation_failures = {}
+    valid_tasks = []
+    for task_config in cfg.analysis_tasks:
+        try:
+            scope_cls = get_scope(task_config.scope)
+            # scope_cls is a class (subclass of Scope)
+            if scope_cls:
+                _validate_metric_capabilities(
+                    task_config, scope_cls.provides_capabilities
+                )
+            valid_tasks.append(task_config)
+        except ConfigError as e:
+            if validate_only:
+                raise
+            validation_failures[task_config.name] = str(e)
+            logger.error(f"Task '{task_config.name}' configuration error: {e}")
+        except Exception as e:
+            logger.warning(
+                f"Could not validate capabilities for task {task_config.name}: {e}"
+            )
+            valid_tasks.append(task_config)
+
+    # Filter out invalid tasks for execution
+    original_tasks = cfg.analysis_tasks
+    cfg.analysis_tasks = valid_tasks
+
     mode = DegradationMode(degradation_mode)
     pipeline_exec = PipelineExecutor(mode=mode)
 
@@ -157,8 +185,34 @@ def run_pipeline(
     all_violations = []
 
     for task in result.tasks:
+        # Inject task name into records for DataFrame
+        logger.info(
+            f"Processing task {task.task_name} with {len(task.records)} records"
+        )
+        for record in task.records:
+            record["analysis_task"] = task.task_name
         all_records.extend(task.records)
         all_violations.extend(task.violations)
+
+    # Inject validation failures as error records
+    for t_name, err_msg in validation_failures.items():
+        all_records.append(
+            {
+                "analysis_task": t_name,
+                "metric": "TASK_CONFIG_ERROR",
+                "value": err_msg,
+                "column": None,
+                "scope": None,
+            }
+        )
+        if exit_code == ExitCode.SUCCESS:
+            # If strictly configuration error preventing run, usually CONFIG_ERROR.
+            # But here we return results, so maybe METRIC_ERROR to indicate "Task Failed"?
+            # Let's use CONFIG_ERROR as it is strictly config.
+            exit_code = ExitCode.CONFIG_ERROR
+
+    # Restore original config tasks
+    cfg.analysis_tasks = original_tasks
 
     if result.global_errors:
         exit_code = (
@@ -269,7 +323,7 @@ def _validate_metric_capabilities(
                 missing_caps = required_caps - strategy_capabilities
                 raise ConfigError(
                     f"Task '{task_config.name}': Metric '{metric_name}' needs { {str(c) for c in required_caps} } "
-                    f"not fully by strategy '{task_config.data_view_strategy}' (provides { {str(c) for c in strategy_capabilities} }). "
+                    f"not fully by strategy '{task_config.scope}' (provides { {str(c) for c in strategy_capabilities} }). "
                     f"Missing: { {str(c) for c in missing_caps} }."
                 )
         except ConfigError as e:
@@ -657,293 +711,307 @@ def main() -> None:
             parser.error("-c/--config required for pipeline execution.")
         final_config = RootConfig()
 
-    discover_and_load_all_metrics(current_config=final_config)
-    if args.list_metrics:
-        _print_available_metrics()
-        sys.exit(0)
+        discover_and_load_all_metrics(current_config=final_config)
+        if args.list_metrics:
+            _print_available_metrics()
+            sys.exit(0)
 
-    if args.validate_only or args.plan:
-        if not final_config.data_sources and not final_config.analysis_tasks:
-            pass
+        if args.validate_only or args.plan:
+            if not final_config.data_sources and not final_config.analysis_tasks:
+                pass
 
-        dry_run_level = DryRunLevel.PLAN if args.plan else DryRunLevel.PLAN
-        # Defaulting both to PLAN level for now to ensure metrics are checked,
-        # as validate_config used to check metrics too.
+            dry_run_level = DryRunLevel.PLAN if args.plan else DryRunLevel.PLAN
+            # Defaulting both to PLAN level for now to ensure metrics are checked,
+            # as validate_config used to check metrics too.
 
-        executor = DryRunExecutor(final_config, DryRunConfig(level=dry_run_level))
-        plan = executor.create_plan()
+            executor = DryRunExecutor(final_config, DryRunConfig(level=dry_run_level))
+            plan = executor.create_plan()
 
-        if args.plan and args.format == "markdown":
-            _print_execution_plan(plan)
+            if args.plan and args.format == "markdown":
+                _print_execution_plan(plan)
 
-        # Create ValidationResult for formatters/exit code
-        from ..validation.models import ValidationResult, ValidationSummary
+            # Create ValidationResult for formatters/exit code
+            from ..validation.models import ValidationResult, ValidationSummary
 
-        status = "passed" if plan.valid else "failed"
-        result = ValidationResult(
-            summary=ValidationSummary(
-                status=status,
-                total_metrics=plan.metric_count,
-                passed=plan.metric_count if plan.valid else 0,
-                failed=len(plan.issues),
-                skipped=0,
-                error=0,
-                duration_seconds=0.0,
-            ),
-            errors=plan.issues,
-        )
-
-        if args.format in ["json", "yaml", "junit"]:
-            formatter: ValidationFormatter
-            if args.format == "json":
-                formatter = JsonFormatter()
-            elif args.format == "yaml":
-                formatter = YamlFormatter()
-            elif args.format == "junit":
-                formatter = JunitFormatter()
-
-            if args.out:
-                with open(args.out, "w") as f:
-                    formatter.write(result, f)
-            else:
-                formatter.write(result, sys.stdout)
-        elif args.format == "markdown":
-            # For markdown/console output, we print issues if there are any
-            # and we haven't already seen logs (DryRunExecutor parts might not log everything)
-            if plan.issues:
-                console = Console()
-                console.print("\n[bold red]Validation Issues:[/bold red]")
-                for issue in plan.issues:
-                    console.print(f" - [{issue.severity.upper()}] {issue.message}")
-                    if issue.suggestion:
-                        console.print(
-                            f"   Suggestion: {issue.suggestion}", style="italic dim"
-                        )
-
-        sys.exit(0 if plan.valid else 1)
-
-    if args.build_config:
-        if not BUILDER_AVAILABLE:
-            logger.error("Builder is not yet available. Planned for v1.0 (Phase 5).")
-            print(
-                "\nERROR: Interactive builder is not yet implemented.",
-                file=sys.stderr,
+            status = "passed" if plan.valid else "failed"
+            result = ValidationResult(
+                summary=ValidationSummary(
+                    status=status,
+                    total_metrics=plan.metric_count,
+                    passed=plan.metric_count if plan.valid else 0,
+                    failed=len(plan.issues),
+                    skipped=0,
+                    error=0,
+                    duration_seconds=0.0,
+                ),
+                errors=plan.issues,
             )
-            print(
-                "It will be available in v1.0. For now, please write YAML configs manually.",
-                file=sys.stderr,
+
+            if args.format in ["json", "yaml", "junit"]:
+                formatter: ValidationFormatter
+                if args.format == "json":
+                    formatter = JsonFormatter()
+                elif args.format == "yaml":
+                    formatter = YamlFormatter()
+                elif args.format == "junit":
+                    formatter = JunitFormatter()
+
+                if args.out:
+                    with open(args.out, "w") as f:
+                        formatter.write(result, f)
+                else:
+                    formatter.write(result, sys.stdout)
+            elif args.format == "markdown":
+                # For markdown/console output, we print issues if there are any
+                # and we haven't already seen logs (DryRunExecutor parts might not log everything)
+                if plan.issues:
+                    console = Console()
+                    console.print("\n[bold red]Validation Issues:[/bold red]")
+                    for issue in plan.issues:
+                        console.print(f" - [{issue.severity.upper()}] {issue.message}")
+                        if issue.suggestion:
+                            console.print(
+                                f"   Suggestion: {issue.suggestion}", style="italic dim"
+                            )
+
+            sys.exit(0 if plan.valid else 1)
+
+        if args.build_config:
+            if not BUILDER_AVAILABLE:
+                logger.error(
+                    "Builder is not yet available. Planned for v1.0 (Phase 5)."
+                )
+                print(
+                    "\nERROR: Interactive builder is not yet implemented.",
+                    file=sys.stderr,
+                )
+                print(
+                    "It will be available in v1.0. For now, please write YAML configs manually.",
+                    file=sys.stderr,
+                )
+                sys.exit(1)
+
+            from ..builder.interactive import run_interactive_builder
+
+            # Handle case where flag is present but no path provided (const=True)
+            builder_path = (
+                args.build_config if isinstance(args.build_config, Path) else None
             )
+            run_interactive_builder(builder_path)
+            sys.exit(0)
+
+        if not final_config:
+            logger.critical("Config not loaded.")
             sys.exit(1)
 
-        from ..builder.interactive import run_interactive_builder
+        # Setup signal handling and timeout
+        from ..cancellation import CancellationToken
+        from ..timeout import TimeoutContext
 
-        # Handle case where flag is present but no path provided (const=True)
-        builder_path = (
-            args.build_config if isinstance(args.build_config, Path) else None
-        )
-        run_interactive_builder(builder_path)
-        sys.exit(0)
+        token = CancellationToken()
+        with SignalHandler(token) as sig_handler:
+            timeout_ctx = None
+            if args.timeout:
+                timeout_ctx = TimeoutContext(seconds=args.timeout)
 
-    if not final_config:
-        logger.critical("Config not loaded.")
-        sys.exit(1)
+            executor = None
+            use_parallel = args.parallel or (args.workers > 1)
+            if use_parallel:
+                workers = args.workers
+                # If parallel flag is set but workers is default (1), use CPU count
+                if args.parallel and workers == 1:
+                    try:
+                        workers = multiprocessing.cpu_count()
+                    except NotImplementedError:
+                        workers = 4  # Fallback
 
-    # Setup signal handling and timeout
-    from ..cancellation import CancellationToken
-    from ..timeout import TimeoutContext
+                # Use ProcessPoolExecutor for true parallelism of Python metrics
+                # Note: Polars releases GIL, so ThreadPool is also effective for data ops,
+                # but ProcessPool ensures isolation for custom metric code.
+                executor = ProcessPoolExecutor(max_workers=workers)
+                logger.info(f"Running with {workers} parallel workers (ProcessPool).")
 
-    token = CancellationToken()
-    with SignalHandler(token) as sig_handler:
-        timeout_ctx = None
-        if args.timeout:
-            timeout_ctx = TimeoutContext(seconds=args.timeout)
+            health_server = None
+            # Determine Health Server Config
+            health_enabled = False
+            health_port = 8080
+            health_host = "0.0.0.0"
 
-        executor = None
-        use_parallel = args.parallel or (args.workers > 1)
-        if use_parallel:
-            workers = args.workers
-            # If parallel flag is set but workers is default (1), use CPU count
-            if args.parallel and workers == 1:
-                try:
-                    workers = multiprocessing.cpu_count()
-                except NotImplementedError:
-                    workers = 4  # Fallback
+            if hasattr(final_config, "runtime") and final_config.runtime:
+                if final_config.runtime.health.enabled:
+                    health_enabled = True
+                    health_port = final_config.runtime.health.port
+                    health_host = final_config.runtime.health.host
 
-            # Use ProcessPoolExecutor for true parallelism of Python metrics
-            # Note: Polars releases GIL, so ThreadPool is also effective for data ops,
-            # but ProcessPool ensures isolation for custom metric code.
-            executor = ProcessPoolExecutor(max_workers=workers)
-            logger.info(f"Running with {workers} parallel workers (ProcessPool).")
-
-        health_server = None
-        # Determine Health Server Config
-        health_enabled = False
-        health_port = 8080
-        health_host = "0.0.0.0"
-
-        if hasattr(final_config, "runtime") and final_config.runtime:
-            if final_config.runtime.health.enabled:
+            # CLI override
+            if args.health_port is not None:
                 health_enabled = True
-                health_port = final_config.runtime.health.port
-                health_host = final_config.runtime.health.host
+                health_port = args.health_port
 
-        # CLI override
-        if args.health_port is not None:
-            health_enabled = True
-            health_port = args.health_port
-
-        if health_enabled:
-            try:
-                health_server = HealthServer(host=health_host, port=health_port)
-                health_server.start()
-            except Exception as e:
-                logger.warning(f"Failed to start health server: {e}")
-
-        try:
-            logger.info("Starting Quivra pipeline...")
-
-            # Configure Retry Policy
-            retry_policy = None
-            if args.retry_attempts is not None or args.retry_delay is not None:
-                retry_policy = RetryPolicy(
-                    max_attempts=args.retry_attempts
-                    if args.retry_attempts is not None
-                    else 3,
-                    initial_delay=args.retry_delay
-                    if args.retry_delay is not None
-                    else 1.0,
-                )
-                logger.info(f"Retry policy enabled: {retry_policy}")
-
-            # Create Sampling Config
-            sampling_config = None
-            if args.sample:
-                strategy = SamplingStrategy(args.sample_strategy)
-                sampling_config = SamplingConfig(
-                    enabled=True,
-                    strategy=strategy,
-                    size=args.sample_size,
-                    seed=args.sample_seed,
-                )
-                logger.info(
-                    f"Data sampling enabled: {strategy.value} ({args.sample_size} rows)"
-                )
-
-            results_df, exit_code, violations = run_pipeline(
-                final_config,
-                validate_only=args.validate_only,
-                stream_output_path=args.stream,
-                degradation_mode=args.degradation_mode,
-                cancellation_token=sig_handler.token,
-                timeout_ctx=timeout_ctx,
-                executor=executor,
-                retry_policy=retry_policy,
-                sampling_config=sampling_config,
-            )
-            if args.validate_only:
-                logger.info("Pipeline validation successful.")
-                sys.exit(ExitCode.SUCCESS)
-
-            if args.stream:
-                if exit_code == ExitCode.SUCCESS:
-                    logger.info(
-                        f"Pipeline finished. Results streamed to {args.stream}."
-                    )
-                else:
-                    logger.warning(
-                        f"Pipeline finished with exit code {exit_code}. Results streamed to {args.stream}."
-                    )
-                sys.exit(exit_code)
-
-            # Output results in requested format
-            if results_df.is_empty():
-                logger.info("Pipeline finished. No results.")
-            else:
-                logger.info(f"Outputting {results_df.height} results...")
-
-                # 1. CLI Output (Legacy/Flag-based) or Validation Reports
+            if health_enabled:
                 try:
-                    if args.format in ["junit", "yaml"]:
-                        val_result = convert_to_report(
-                            results_df, violations, exit_code, config=final_config
-                        )
-                        formatter: ValidationFormatter
-                        if args.format == "junit":
-                            formatter = JunitFormatter()
-                        else:
-                            formatter = YamlFormatter()
-
-                        if args.out:
-                            with open(args.out, "w") as f:
-                                formatter.write(val_result, f)
-                        else:
-                            formatter.write(val_result, sys.stdout)
-                    else:
-                        output_format = OutputFormat(args.format)
-                        output_results(results_df, output_format, args.out)
+                    health_server = HealthServer(host=health_host, port=health_port)
+                    health_server.start()
                 except Exception as e:
-                    logger.error(f"Failed to write output: {e}", exc_info=True)
-                    error = format_data_error(
-                        message=f"Failed to write output: {e}",
-                        data_source=str(args.out) if args.out else "stdout",
-                        suggestion="Check file path and write permissions",
+                    logger.warning(f"Failed to start health server: {e}")
+
+            # Wrap pipeline execution in cleanup scope to ensure resource cleanup
+            with cleanup_registry.cleanup_scope():
+                try:
+                    logger.info("Starting Quivra pipeline...")
+
+                    # Configure Retry Policy
+                    retry_policy = None
+                    if args.retry_attempts is not None or args.retry_delay is not None:
+                        retry_policy = RetryPolicy(
+                            max_attempts=args.retry_attempts
+                            if args.retry_attempts is not None
+                            else 3,
+                            initial_delay=args.retry_delay
+                            if args.retry_delay is not None
+                            else 1.0,
+                        )
+                        logger.info(f"Retry policy enabled: {retry_policy}")
+
+                    # Create Sampling Config
+                    sampling_config = None
+                    if args.sample:
+                        strategy = SamplingStrategy(args.sample_strategy)
+                        sampling_config = SamplingConfig(
+                            enabled=True,
+                            strategy=strategy,
+                            size=args.sample_size,
+                            seed=args.sample_seed,
+                        )
+                        logger.info(
+                            f"Data sampling enabled: {strategy.value} ({args.sample_size} rows)"
+                        )
+
+                    results_df, exit_code, violations = run_pipeline(
+                        final_config,
+                        validate_only=args.validate_only,
+                        stream_output_path=args.stream,
+                        degradation_mode=args.degradation_mode,
+                        cancellation_token=sig_handler.token,
+                        timeout_ctx=timeout_ctx,
+                        executor=executor,
+                        retry_policy=retry_policy,
+                        sampling_config=sampling_config,
+                    )
+                    if args.validate_only:
+                        logger.info("Pipeline validation successful.")
+                        sys.exit(ExitCode.SUCCESS)
+
+                    if args.stream:
+                        if exit_code == ExitCode.SUCCESS:
+                            logger.info(
+                                f"Pipeline finished. Results streamed to {args.stream}."
+                            )
+                        else:
+                            logger.warning(
+                                f"Pipeline finished with exit code {exit_code}. Results streamed to {args.stream}."
+                            )
+                        sys.exit(exit_code)
+
+                    # Output results in requested format
+                    if results_df.is_empty():
+                        logger.info("Pipeline finished. No results.")
+                    else:
+                        logger.info(f"Outputting {results_df.height} results...")
+
+                        # 1. CLI Output (Legacy/Flag-based) or Validation Reports
+                        try:
+                            if args.format in ["junit", "yaml"]:
+                                val_result = convert_to_report(
+                                    results_df,
+                                    violations,
+                                    exit_code,
+                                    config=final_config,
+                                )
+                                formatter: ValidationFormatter
+                                if args.format == "junit":
+                                    formatter = JunitFormatter()
+                                else:
+                                    formatter = YamlFormatter()
+
+                                if args.out:
+                                    with open(args.out, "w") as f:
+                                        formatter.write(val_result, f)
+                                else:
+                                    formatter.write(val_result, sys.stdout)
+                            else:
+                                output_format = OutputFormat(args.format)
+                                output_results(results_df, output_format, args.out)
+                        except Exception as e:
+                            logger.error(f"Failed to write output: {e}", exc_info=True)
+                            error = format_data_error(
+                                message=f"Failed to write output: {e}",
+                                data_source=str(args.out) if args.out else "stdout",
+                                suggestion="Check file path and write permissions",
+                            )
+                            print_error(error)
+                            sys.exit(ExitCode.DATA_ERROR)
+
+                        # 2. Configured Outputs (New Plugin System)
+                        if final_config.outputs:
+                            from ..output.registry import output_registry
+
+                            # Wrap results for protocol
+                            class ResultWrapper:
+                                def __init__(self, df, passed, violations):
+                                    self.results = df
+                                    self.passed = passed
+                                    self.violations = violations
+
+                            passed = exit_code == ExitCode.SUCCESS
+                            result_obj = ResultWrapper(results_df, passed, violations)
+
+                            for out_cfg in final_config.outputs:
+                                out_type = out_cfg.get("type")
+                                if not out_type:
+                                    continue
+                                try:
+                                    plugin_cls = output_registry.get(out_type)
+                                    plugin = plugin_cls()
+                                    plugin.write(result_obj, out_cfg)
+                                except Exception as e:
+                                    logger.error(
+                                        f"Configured output '{out_type}' failed: {e}"
+                                    )
+
+                    # Exit with the appropriate code from the pipeline
+                    if exit_code != ExitCode.SUCCESS:
+                        if exit_code == ExitCode.METRIC_ERROR:
+                            logger.warning(
+                                "Pipeline completed with metric execution errors."
+                            )
+                        elif exit_code == ExitCode.THRESHOLD_VIOLATION:
+                            logger.warning(
+                                "Pipeline completed with threshold violations."
+                            )
+                    sys.exit(exit_code)
+                except QuivraError as e:
+                    logger.critical(f"Quivra Error: {e}")
+                    error = format_config_error(
+                        message=str(e),
+                        suggestion="Check your configuration file",
                     )
                     print_error(error)
-                    sys.exit(ExitCode.DATA_ERROR)
-
-                # 2. Configured Outputs (New Plugin System)
-                if final_config.outputs:
-                    from ..output.registry import output_registry
-
-                    # Wrap results for protocol
-                    class ResultWrapper:
-                        def __init__(self, df, passed, violations):
-                            self.results = df
-                            self.passed = passed
-                            self.violations = violations
-
-                    passed = exit_code == ExitCode.SUCCESS
-                    result_obj = ResultWrapper(results_df, passed, violations)
-
-                    for out_cfg in final_config.outputs:
-                        out_type = out_cfg.get("type")
-                        if not out_type:
-                            continue
-                        try:
-                            plugin_cls = output_registry.get(out_type)
-                            plugin = plugin_cls()
-                            plugin.write(result_obj, out_cfg)
-                        except Exception as e:
-                            logger.error(f"Configured output '{out_type}' failed: {e}")
-
-            # Exit with the appropriate code from the pipeline
-            if exit_code != ExitCode.SUCCESS:
-                if exit_code == ExitCode.METRIC_ERROR:
-                    logger.warning("Pipeline completed with metric execution errors.")
-                elif exit_code == ExitCode.THRESHOLD_VIOLATION:
-                    logger.warning("Pipeline completed with threshold violations.")
-            sys.exit(exit_code)
-        except QuivraError as e:
-            logger.critical(f"Quivra Error: {e}")
-            error = format_config_error(
-                message=str(e),
-                suggestion="Check your configuration file",
-            )
-            print_error(error)
-            sys.exit(ExitCode.CONFIG_ERROR)
-        except Exception as e:
-            logger.critical(f"Unexpected critical error: {e}", exc_info=True)
-            error = format_config_error(
-                message=f"Unexpected error: {e}",
-                suggestion="This may be a bug. Please report it with the log output.",
-            )
-            print_error(error)
-            sys.exit(ExitCode.UNEXPECTED_ERROR)
-        finally:
-            if executor:
-                executor.shutdown(wait=False, cancel_futures=True)
-            if health_server:
-                health_server.stop()
+                    sys.exit(ExitCode.CONFIG_ERROR)
+                except Exception as e:
+                    logger.critical(f"Unexpected critical error: {e}", exc_info=True)
+                    error = format_config_error(
+                        message=f"Unexpected error: {e}",
+                        suggestion="This may be a bug. Please report it with the log output.",
+                    )
+                    print_error(error)
+                    sys.exit(ExitCode.UNEXPECTED_ERROR)
+                finally:
+                    # Cleanup scope exits here, ensuring all registered resources are cleaned
+                    if executor:
+                        executor.shutdown(wait=False, cancel_futures=True)
+                    if health_server:
+                        health_server.stop()
 
 
 if __name__ == "__main__":

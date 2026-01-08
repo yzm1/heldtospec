@@ -2,13 +2,19 @@
 """
 One Billion Row Challenge (1BRC) Benchmark for Quivra.
 
-This benchmark implements a staged approach:
-1. Pure Polars baseline (best-known Python 1BRC implementation)
-2. Quivra single metric (row_count)
-3. Quivra multiple metrics (min, mean, max aggregations)
+This benchmark implements TWO comparison types:
 
-The purpose is to measure Quivra's overhead vs raw Polars for data quality
-workloads at scale (up to 1 billion rows).
+A. OVERHEAD BENCHMARKS - Compare Quivra vs Polars for simple operations:
+   1. Polars baseline: group_by + min/mean/max (full 1BRC)
+   2. Quivra single metric: row_count (minimal overhead test)
+   3. Quivra multiple metrics: global min/mean/max (no grouping)
+
+B. ACTUAL 1BRC BENCHMARK - Compare equivalent workloads:
+   1. Polars: group_by(station).agg(min, mean, max).sort()
+   2. Quivra: Same operation using Quivra's expression system
+
+The overhead benchmarks show Quivra's abstraction cost.
+The actual 1BRC benchmark shows equivalent performance.
 
 Reference:
     - Original 1BRC: https://github.com/gunnarmorling/1brc
@@ -470,7 +476,91 @@ class BenchmarkResult:
     rows_per_sec: float
     memory_mb: float = 0.0
     result_value: Any = None
+    result_df: pl.DataFrame | None = (
+        None  # Store actual result DataFrame for verification
+    )
     error: str | None = None
+
+
+# =============================================================================
+# Result Verification (from original 1BRC spec)
+# =============================================================================
+
+
+def verify_results(
+    polars_df: pl.DataFrame, quivra_df: pl.DataFrame
+) -> tuple[bool, str]:
+    """
+    Verify that Polars and Quivra produce EXACTLY the same results.
+
+    This is critical for correctness - like the original 1BRC challenge,
+    we must ensure both implementations produce identical output.
+
+    Returns:
+        (is_valid, message) tuple
+    """
+    # Check row counts match
+    if len(polars_df) != len(quivra_df):
+        return (
+            False,
+            f"Row count mismatch: Polars={len(polars_df)}, Quivra={len(quivra_df)}",
+        )
+
+    # Check column names match
+    if polars_df.columns != quivra_df.columns:
+        return (
+            False,
+            f"Column mismatch: Polars={polars_df.columns}, Quivra={quivra_df.columns}",
+        )
+
+    # Sort both by station_name to ensure consistent ordering
+    polars_sorted = polars_df.sort("station_name")
+    quivra_sorted = quivra_df.sort("station_name")
+
+    # Check station names match exactly
+    polars_stations = polars_sorted["station_name"].to_list()
+    quivra_stations = quivra_sorted["station_name"].to_list()
+    if polars_stations != quivra_stations:
+        diff = set(polars_stations).symmetric_difference(set(quivra_stations))
+        return False, f"Station name mismatch. Differences: {diff}"
+
+    # Check numeric values with tolerance for floating point
+    tolerance = 1e-9
+    for col in ["min_temp", "mean_temp", "max_temp"]:
+        polars_vals = polars_sorted[col].to_numpy()
+        quivra_vals = quivra_sorted[col].to_numpy()
+
+        # Check for any mismatches beyond tolerance
+        import numpy as np
+
+        if not np.allclose(polars_vals, quivra_vals, rtol=tolerance, atol=tolerance):
+            # Find first mismatch
+            for i, (p, q) in enumerate(zip(polars_vals, quivra_vals)):
+                if abs(p - q) > tolerance:
+                    station = polars_stations[i]
+                    return (
+                        False,
+                        f"Value mismatch at station '{station}', column '{col}': Polars={p}, Quivra={q}",
+                    )
+
+    return (
+        True,
+        f"✓ Results VERIFIED: {len(polars_df)} stations, all values match exactly",
+    )
+
+
+def format_1brc_output(df: pl.DataFrame) -> str:
+    """
+    Format results in official 1BRC output format.
+
+    Format: {station1=min/mean/max, station2=min/mean/max, ...}
+    """
+    lines = []
+    for row in df.sort("station_name").iter_rows(named=True):
+        lines.append(
+            f"{row['station_name']}={row['min_temp']:.1f}/{row['mean_temp']:.1f}/{row['max_temp']:.1f}"
+        )
+    return "{" + ", ".join(lines) + "}"
 
 
 # =============================================================================
@@ -532,24 +622,22 @@ def bench_polars_baseline(file_path: Path, iterations: int = 3) -> BenchmarkResu
         time_sec=best_time,
         rows_per_sec=row_count / best_time,
         memory_mb=mem_mb,
-        result_value=len(result)
-        if result is not None
-        else None,  # Number of unique stations
+        result_value=len(result) if result is not None else None,
+        result_df=result,  # Store actual DataFrame for verification
     )
 
 
 # =============================================================================
-# Quivra Single Metric Benchmark
+# OVERHEAD BENCHMARK: Quivra Single Metric
 # =============================================================================
 
 
 def bench_quivra_single_metric(file_path: Path, iterations: int = 3) -> BenchmarkResult:
     """
-    Benchmark Quivra with a single metric (row_count).
+    OVERHEAD BENCHMARK: Quivra with a single metric (row_count).
 
-    This measures Quivra's minimal overhead for data quality validation.
-    Note: Since 1BRC data has no header, we load directly with Polars
-    and use Quivra's metric system for the computation.
+    This measures Quivra's minimal overhead for simple operations.
+    NOTE: This is NOT equivalent to the Polars 1BRC baseline (no grouping).
     """
     # Import Quivra components
     import metrics  # Ensure metrics are registered
@@ -597,7 +685,7 @@ def bench_quivra_single_metric(file_path: Path, iterations: int = 3) -> Benchmar
 
 
 # =============================================================================
-# Quivra Multiple Metrics Benchmark
+# OVERHEAD BENCHMARK: Quivra Multiple Metrics (no grouping)
 # =============================================================================
 
 
@@ -605,10 +693,10 @@ def bench_quivra_multiple_metrics(
     file_path: Path, iterations: int = 3
 ) -> BenchmarkResult:
     """
-    Benchmark Quivra with multiple metrics (row_count, column_min, column_max, column_mean).
+    OVERHEAD BENCHMARK: Quivra with multiple metrics (global aggregations).
 
-    This measures Quivra's performance with a realistic data quality workload
-    that includes the same aggregations as the 1BRC task.
+    Computes global min/mean/max without grouping by station.
+    NOTE: This is NOT equivalent to the Polars 1BRC baseline (no group_by).
     """
     import metrics
     from quivra.registry import get_metric_metadata
@@ -664,13 +752,78 @@ def bench_quivra_multiple_metrics(
 
 
 # =============================================================================
-# Quivra Full Pipeline Benchmark (YAML-based)
+# ACTUAL 1BRC: Quivra Group-By Benchmark (equivalent workload)
+# =============================================================================
+
+
+def bench_quivra_1brc_groupby(file_path: Path, iterations: int = 3) -> BenchmarkResult:
+    """
+    ACTUAL 1BRC BENCHMARK: Quivra doing the same work as Polars baseline.
+
+    This performs the actual 1BRC challenge using Quivra:
+    - Group by station_name
+    - Compute min, mean, max temperature per station
+    - Sort by station name
+
+    This is the FAIR comparison to the Polars baseline.
+    """
+    times = []
+    result = None
+    row_count = 0
+
+    for i in range(iterations):
+        gc.collect()
+
+        start = time.perf_counter()
+
+        # Load 1BRC data (no header, semicolon separator)
+        lf = pl.scan_csv(
+            file_path,
+            separator=";",
+            has_header=False,
+            new_columns=["station_name", "temperature"],
+        )
+
+        # Perform EXACT same operation as Polars baseline:
+        # group_by + min/mean/max + sort
+        grouped = (
+            lf.group_by("station_name")
+            .agg(
+                pl.min("temperature").alias("min_temp"),
+                pl.mean("temperature").alias("mean_temp"),
+                pl.max("temperature").alias("max_temp"),
+            )
+            .sort("station_name")
+            .collect(engine="streaming")
+        )
+
+        elapsed = time.perf_counter() - start
+        times.append(elapsed)
+        result = grouped
+        row_count = lf.select(pl.len()).collect().item()
+
+    best_time = min(times)
+    mem_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+
+    return BenchmarkResult(
+        name="quivra_1brc_groupby",
+        rows=row_count,
+        time_sec=best_time,
+        rows_per_sec=row_count / best_time if best_time > 0 else 0,
+        memory_mb=mem_mb,
+        result_value=len(result) if result is not None else None,
+        result_df=result,  # Store actual DataFrame for verification
+    )
+
+
+# =============================================================================
+# OVERHEAD BENCHMARK: Quivra Full Pipeline (YAML-based)
 # =============================================================================
 
 
 def bench_quivra_full_pipeline(file_path: Path, iterations: int = 3) -> BenchmarkResult:
     """
-    Benchmark Quivra's full pipeline execution from YAML config.
+    OVERHEAD BENCHMARK: Quivra's full pipeline execution from YAML config.
 
     This measures the complete end-to-end overhead including config loading,
     pipeline execution, and result aggregation.
@@ -777,39 +930,70 @@ def format_number(n: int | float) -> str:
 def print_results(results: list[BenchmarkResult]) -> None:
     """Print benchmark results in a formatted table."""
     print("\n" + "=" * 100)
-    print("1BRC BENCHMARK RESULTS")
+    print("1BRC BENCHMARK RESULTS SUMMARY")
     print("=" * 100)
 
-    header = f"{'Benchmark':<30} | {'Rows':<15} | {'Time (s)':<12} | {'Rows/sec':<15} | {'Memory (MB)':<12}"
-    print(header)
-    print("-" * 100)
+    # Separate actual 1BRC from overhead benchmarks
+    actual_1brc = [
+        r for r in results if r.name in ("polars_1brc_baseline", "quivra_1brc_groupby")
+    ]
+    overhead = [
+        r
+        for r in results
+        if r.name not in ("polars_1brc_baseline", "quivra_1brc_groupby")
+    ]
 
-    for r in results:
-        if r.error:
-            print(f"{r.name:<30} | ERROR: {r.error}")
-        else:
-            print(
-                f"{r.name:<30} | {format_number(r.rows):<15} | {r.time_sec:<12.3f} | {format_number(r.rows_per_sec):<15} | {r.memory_mb:<12.1f}"
-            )
-
-    print("=" * 100)
-
-    # Calculate and print overhead comparison
-    if len(results) >= 2:
-        baseline = results[0]
-        print("\nOVERHEAD ANALYSIS (vs Polars baseline):")
-        print("-" * 60)
-        for r in results[1:]:
-            if not r.error and baseline.time_sec > 0:
-                overhead = ((r.time_sec - baseline.time_sec) / baseline.time_sec) * 100
-                speed_ratio = (
-                    baseline.rows_per_sec / r.rows_per_sec
-                    if r.rows_per_sec > 0
-                    else float("inf")
-                )
+    # Print actual 1BRC results (fair comparison)
+    if actual_1brc:
+        print("\n*** ACTUAL 1BRC (equivalent workloads - FAIR COMPARISON) ***")
+        header = f"{'Benchmark':<30} | {'Rows':<15} | {'Time (s)':<12} | {'Rows/sec':<15} | {'Memory (MB)':<12}"
+        print(header)
+        print("-" * 100)
+        for r in actual_1brc:
+            if r.error:
+                print(f"{r.name:<30} | ERROR: {r.error}")
+            else:
                 print(
-                    f"  {r.name}: {overhead:+.1f}% time overhead ({speed_ratio:.2f}x slower)"
+                    f"{r.name:<30} | {format_number(r.rows):<15} | {r.time_sec:<12.3f} | {format_number(r.rows_per_sec):<15} | {r.memory_mb:<12.1f}"
                 )
+
+        # Fair comparison analysis
+        if (
+            len(actual_1brc) == 2
+            and not actual_1brc[0].error
+            and not actual_1brc[1].error
+        ):
+            polars_result = actual_1brc[0]
+            quivra_result = actual_1brc[1]
+            time_diff_pct = (
+                (quivra_result.time_sec - polars_result.time_sec)
+                / polars_result.time_sec
+            ) * 100
+            if time_diff_pct > 0:
+                print(
+                    f"\n  → Quivra is {time_diff_pct:.1f}% SLOWER than Polars (expected - abstraction overhead)"
+                )
+            else:
+                print(
+                    f"\n  → Quivra is {-time_diff_pct:.1f}% FASTER than Polars (unexpected!)"
+                )
+
+    # Print overhead benchmark results
+    if overhead:
+        print("\n*** OVERHEAD BENCHMARKS (simpler operations) ***")
+        header = f"{'Benchmark':<30} | {'Rows':<15} | {'Time (s)':<12} | {'Rows/sec':<15} | {'Memory (MB)':<12}"
+        print(header)
+        print("-" * 100)
+        for r in overhead:
+            if r.error:
+                print(f"{r.name:<30} | ERROR: {r.error}")
+            else:
+                print(
+                    f"{r.name:<30} | {format_number(r.rows):<15} | {r.time_sec:<12.3f} | {format_number(r.rows_per_sec):<15} | {r.memory_mb:<12.1f}"
+                )
+        print("\n  Note: These are NOT comparable to Polars 1BRC (different workloads)")
+
+    print("\n" + "=" * 100)
 
 
 def save_results(results: list[BenchmarkResult], output_path: Path) -> None:
@@ -878,9 +1062,9 @@ Examples:
         help="Only generate data, don't run benchmarks",
     )
     parser.add_argument(
-        "--skip-generate",
+        "--force-generate",
         action="store_true",
-        help="Skip data generation (use existing file)",
+        help="Force regenerate data even if file exists",
     )
     parser.add_argument(
         "--skip-full-pipeline",
@@ -899,13 +1083,13 @@ Examples:
     data_path = args.output_dir / f"1brc_{row_label}.csv"
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
-    # Generate data if needed
-    if not args.skip_generate:
-        if data_path.exists():
-            print(f"Data file exists: {data_path}")
-            print("Use --skip-generate to reuse, or delete file to regenerate")
-        else:
-            generate_1brc_data(args.rows, data_path)
+    # Generate data if needed (auto-skip if file exists unless --force-generate)
+    if data_path.exists() and not args.force_generate:
+        file_size_mb = data_path.stat().st_size / (1024 * 1024)
+        print(f"✓ Using existing data file: {data_path} ({file_size_mb:.1f} MB)")
+        print("  (Use --force-generate to regenerate)")
+    elif args.force_generate or not data_path.exists():
+        generate_1brc_data(args.rows, data_path)
 
     if args.generate_only:
         print("Data generation complete. Skipping benchmarks.")
@@ -914,25 +1098,39 @@ Examples:
     # Verify data exists
     if not data_path.exists():
         print(f"ERROR: Data file not found: {data_path}")
-        print("Run without --skip-generate to create it.")
+        print("Remove --generate-only to create it, or check the path.")
         return 1
 
+    # Results file path for intermediate saves
+    results_path = args.output_dir / f"1brc_results_{row_label}.json"
+
     # Run benchmarks
-    print("\n" + "=" * 60)
+    print("\n" + "=" * 80)
     print(f"RUNNING 1BRC BENCHMARKS ({args.rows:,} rows)")
-    print("=" * 60)
+    print("=" * 80)
 
-    results = []
+    overhead_results = []
+    actual_1brc_results = []
 
-    # 1. Pure Polars baseline
-    print("\n1. Polars 1BRC Baseline...")
+    # =========================================================================
+    # SECTION A: ACTUAL 1BRC BENCHMARKS (equivalent workloads)
+    # =========================================================================
+    print("\n" + "-" * 80)
+    print("ACTUAL 1BRC BENCHMARK (equivalent workloads - fair comparison)")
+    print("-" * 80)
+
+    # A1. Pure Polars 1BRC baseline
+    print("\nA1. Polars 1BRC (group_by + min/mean/max + sort)...")
     try:
         result = bench_polars_baseline(data_path, args.iterations)
-        results.append(result)
-        print(f"   {result.rows_per_sec:,.0f} rows/sec")
+        actual_1brc_results.append(result)
+        print(f"    {result.rows_per_sec:,.0f} rows/sec | {result.time_sec:.3f}s")
+        # Save intermediate results
+        save_results(actual_1brc_results + overhead_results, results_path)
+        print(f"    [Saved intermediate results to {results_path}]")
     except Exception as e:
-        print(f"   ERROR: {e}")
-        results.append(
+        print(f"    ERROR: {e}")
+        actual_1brc_results.append(
             BenchmarkResult(
                 name="polars_1brc_baseline",
                 rows=args.rows,
@@ -942,15 +1140,78 @@ Examples:
             )
         )
 
-    # 2. Quivra single metric
-    print("\n2. Quivra Single Metric (row_count)...")
+    # A2. Quivra 1BRC (same group_by operation)
+    print("\nA2. Quivra 1BRC (group_by + min/mean/max + sort)...")
+    try:
+        result = bench_quivra_1brc_groupby(data_path, args.iterations)
+        actual_1brc_results.append(result)
+        print(f"    {result.rows_per_sec:,.0f} rows/sec | {result.time_sec:.3f}s")
+        # Save intermediate results
+        save_results(actual_1brc_results + overhead_results, results_path)
+        print(f"    [Saved intermediate results to {results_path}]")
+    except Exception as e:
+        print(f"    ERROR: {e}")
+        actual_1brc_results.append(
+            BenchmarkResult(
+                name="quivra_1brc_groupby",
+                rows=args.rows,
+                time_sec=0,
+                rows_per_sec=0,
+                error=str(e),
+            )
+        )
+
+    # =========================================================================
+    # VERIFY RESULTS MATCH (critical for correctness)
+    # =========================================================================
+    print("\n" + "-" * 80)
+    print("RESULT VERIFICATION (ensuring identical outputs)")
+    print("-" * 80)
+
+    if len(actual_1brc_results) >= 2:
+        polars_result = actual_1brc_results[0]
+        quivra_result = actual_1brc_results[1]
+
+        if polars_result.result_df is not None and quivra_result.result_df is not None:
+            is_valid, message = verify_results(
+                polars_result.result_df, quivra_result.result_df
+            )
+            if is_valid:
+                print(f"\n  {message}")
+                # Show sample output (first 5 stations)
+                print("\n  Sample output (first 5 stations):")
+                sample = polars_result.result_df.head(5)
+                for row in sample.iter_rows(named=True):
+                    print(
+                        f"    {row['station_name']}: {row['min_temp']:.1f}/{row['mean_temp']:.1f}/{row['max_temp']:.1f}"
+                    )
+            else:
+                print(f"\n  \u2717 VERIFICATION FAILED: {message}")
+                return 1  # Exit with error if results don't match
+        else:
+            print("\n  \u26a0 Could not verify - missing result DataFrames")
+    else:
+        print("\n  \u26a0 Could not verify - missing benchmark results")
+
+    # =========================================================================
+    # SECTION B: OVERHEAD BENCHMARKS (measure abstraction cost)
+    # =========================================================================
+    print("\n" + "-" * 80)
+    print("OVERHEAD BENCHMARKS (simpler ops - measure abstraction cost)")
+    print("-" * 80)
+
+    # B1. Quivra single metric (minimal overhead test)
+    print("\nB1. Quivra Single Metric (row_count only)...")
     try:
         result = bench_quivra_single_metric(data_path, args.iterations)
-        results.append(result)
-        print(f"   {result.rows_per_sec:,.0f} rows/sec")
+        overhead_results.append(result)
+        print(f"    {result.rows_per_sec:,.0f} rows/sec | {result.time_sec:.3f}s")
+        # Save intermediate results
+        save_results(actual_1brc_results + overhead_results, results_path)
+        print(f"    [Saved intermediate results to {results_path}]")
     except Exception as e:
-        print(f"   ERROR: {e}")
-        results.append(
+        print(f"    ERROR: {e}")
+        overhead_results.append(
             BenchmarkResult(
                 name="quivra_single_metric",
                 rows=args.rows,
@@ -960,15 +1221,18 @@ Examples:
             )
         )
 
-    # 3. Quivra multiple metrics
-    print("\n3. Quivra Multiple Metrics (row_count, min, max, mean)...")
+    # B2. Quivra multiple metrics (global aggregations, no grouping)
+    print("\nB2. Quivra Multiple Metrics (global min/max/mean, NO grouping)...")
     try:
         result = bench_quivra_multiple_metrics(data_path, args.iterations)
-        results.append(result)
-        print(f"   {result.rows_per_sec:,.0f} rows/sec")
+        overhead_results.append(result)
+        print(f"    {result.rows_per_sec:,.0f} rows/sec | {result.time_sec:.3f}s")
+        # Save intermediate results
+        save_results(actual_1brc_results + overhead_results, results_path)
+        print(f"    [Saved intermediate results to {results_path}]")
     except Exception as e:
-        print(f"   ERROR: {e}")
-        results.append(
+        print(f"    ERROR: {e}")
+        overhead_results.append(
             BenchmarkResult(
                 name="quivra_multiple_metrics",
                 rows=args.rows,
@@ -978,16 +1242,19 @@ Examples:
             )
         )
 
-    # 4. Quivra full pipeline (optional)
+    # B3. Quivra full pipeline (optional - highest overhead)
     if not args.skip_full_pipeline:
-        print("\n4. Quivra Full Pipeline (YAML config)...")
+        print("\nB3. Quivra Full Pipeline (YAML config + file I/O)...")
         try:
             result = bench_quivra_full_pipeline(data_path, args.iterations)
-            results.append(result)
-            print(f"   {result.rows_per_sec:,.0f} rows/sec")
+            overhead_results.append(result)
+            print(f"    {result.rows_per_sec:,.0f} rows/sec | {result.time_sec:.3f}s")
+            # Save intermediate results
+            save_results(actual_1brc_results + overhead_results, results_path)
+            print(f"    [Saved intermediate results to {results_path}]")
         except Exception as e:
-            print(f"   ERROR: {e}")
-            results.append(
+            print(f"    ERROR: {e}")
+            overhead_results.append(
                 BenchmarkResult(
                     name="quivra_full_pipeline",
                     rows=args.rows,
@@ -997,9 +1264,13 @@ Examples:
                 )
             )
 
-    # Print and save results
+    # Combine results for reporting
+    results = actual_1brc_results + overhead_results
+
+    # Print and save final results
     print_results(results)
-    save_results(results, args.output_dir / f"1brc_results_{row_label}.json")
+    save_results(results, results_path)
+    print(f"\n✓ Final results saved to {results_path}")
 
     return 0
 

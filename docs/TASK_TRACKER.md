@@ -1,9 +1,9 @@
 # Quivra Task Tracker
 
 **Status**: In Progress (v0.2.0 Development)
-**Last Updated**: 2026-01-05
+**Last Updated**: 2026-01-08
 
-**Progress**: 251/964 tasks complete (26.0%)
+**Progress**: 251/1042 tasks complete (24.1%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -1506,6 +1506,182 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 18.2.3 | Archive `PLAN.md` to `docs/archive/` | None | docs/archive/ | Low | Should | completed | A1 |
 | 18.2.4 | Archive `PLAN_*.md` files to `docs/archive/` | None | docs/archive/ | Low | Should | completed | A1 |
 
+---
+
+## Phase 19: Audit Remediation (Code Quality & Tech Debt)
+
+### 19.1: CI/CD & DevOps (Deferred)
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 19.1.1 | Add workflow YAML files to `.github/workflows/` (currently empty) | None | .github/workflows/ | Medium | Should | deferred | |
+| 19.1.2 | Configure Dependabot for dependency updates | 19.1.1 | .github/dependabot.yml | Low | Should | deferred | |
+| 19.1.3 | Add CodeQL security scanning workflow | 19.1.1 | .github/workflows/codeql.yml | Low | Could | deferred | |
+| 19.1.4 | Publish package to PyPI (currently local-only) | 19.1.1 | pyproject.toml | Medium | Should | deferred | |
+
+### 19.2: Code Quality & Linting
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 19.2.1 | Fix 122 ruff linting errors across src/ | None | `ruff check src/` | Medium | Must | not-started | |
+| 19.2.2 | Fix 311 mypy type errors (48 files) | None | `mypy src/quivra` | High | Should | not-started | |
+| 19.2.3 | Remove build artifacts from repo (build/, htmlcov/, .egg-info) | None | .gitignore | Low | Must | not-started | |
+| 19.2.4 | Update .gitignore to prevent future artifact commits | 19.2.3 | .gitignore | Low | Must | not-started | |
+
+### 19.3: Test Suite Health
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 19.3.1 | Fix 10+ failing integration tests | None | tests/integration/ | Medium | Must | not-started | |
+| 19.3.2 | Resolve test collection error in integration suite | None | pytest output | Low | Must | not-started | |
+| 19.3.3 | Increase test coverage (currently ~78%) to 85%+ | 19.3.1 | pytest-cov | Medium | Should | not-started | |
+
+### 19.4: Large File Refactoring
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 19.4.1 | Refactor `cli/main.py` (1018 lines) - extract command handlers | None | src/quivra/cli/main.py | High | Should | not-started | |
+| 19.4.2 | Refactor `builder/interactive.py` (984 lines) - split by wizard step | None | src/quivra/builder/interactive.py | High | Should | not-started | |
+| 19.4.3 | Refactor `scopes/strategies.py` (968 lines) - one strategy per file | None | src/quivra/scopes/strategies.py | High | Should | not-started | |
+| 19.4.4 | Refactor `cross_table.py` (900 lines) - split by metric category | None | src/metrics/cross_table.py | Medium | Could | not-started | |
+| 19.4.5 | Refactor `validity_checks.py` (807 lines) - split by validation type | None | src/metrics/validity_checks.py | Medium | Could | not-started | |
+| 19.4.6 | Refactor `evaluator.py` (767 lines) - extract execution logic | None | src/quivra/evaluator.py | Medium | Should | not-started | |
+
+### 19.5: Code Duplication & Dead Code
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 19.5.1 | Remove duplicate `gap_detection` function (lines 178 & 326) | None | src/metrics/temporal.py | Low | Must | not-started | |
+| 19.5.2 | Implement or remove empty `convergence.py` (0 lines) | None | src/metrics/convergence.py | Low | Must | not-started | |
+| 19.5.3 | Complete stub implementations in `resources.py` (2 pass statements) | None | src/quivra/resources.py | Low | Should | not-started | |
+| 19.5.4 | Complete stub implementations in `temporal.py` (2 pass statements) | None | src/metrics/temporal.py | Low | Should | not-started | |
+| 19.5.5 | Complete TODO items in `validation/converter.py` (skipped/duration) | None | src/quivra/validation/converter.py | Low | Should | not-started | |
+
+### 19.6: Configuration & Flags
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 19.6.1 | Clarify `BUILDER_AVAILABLE` flag purpose (currently True) | None | src/quivra/cli/main.py:242 | Low | Should | not-started | |
+| 19.6.2 | Document all feature flags and their intended usage | 19.6.1 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
+
+### 19.7: Error Handling & Logging
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 19.7.1 | Extend exception hierarchy for granular error handling | None | src/quivra/errors.py | Medium | Should | not-started | |
+| 19.7.2 | Standardize logging across all modules | None | src/quivra/log.py | Medium | Should | not-started | |
+| 19.7.3 | Add structured logging with correlation IDs | 19.7.2 | src/quivra/log.py | Medium | Could | not-started | |
+
+### 19.8: Documentation Generation
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 19.8.1 | Configure mkdocs or sphinx for API documentation | None | pyproject.toml | Medium | Should | not-started | |
+| 19.8.2 | Generate API docs from docstrings | 19.8.1 | docs/_build/ | Medium | Should | not-started | |
+| 19.8.3 | Add docstrings to undocumented public APIs | 19.8.2 | src/quivra/ | Medium | Should | not-started | |
+
+### 19.9: Dependency Management
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 19.9.1 | Pin Polars version range more precisely (currently >=1.29) | None | pyproject.toml | Low | Should | not-started | |
+| 19.9.2 | Audit and document all optional dependency groups | None | pyproject.toml | Low | Should | not-started | |
+| 19.9.3 | Add version ceiling to prevent breaking changes | 19.9.1 | pyproject.toml | Low | Could | not-started | |
+
+### 19.10: Missing Metrics (Industry Standard)
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 19.10.1 | Implement `column_entropy` metric (Shannon entropy) | None | src/metrics/stats.py | Medium | Should | not-started | |
+| 19.10.2 | Implement `column_skewness` metric (distribution skew) | None | src/metrics/stats.py | Medium | Should | not-started | |
+| 19.10.3 | Implement `column_kurtosis` metric (tail behavior) | None | src/metrics/stats.py | Medium | Should | not-started | |
+| 19.10.4 | Implement `freshness_check` metric (data staleness) | None | src/metrics/temporal.py | Medium | Should | not-started | |
+| 19.10.5 | Implement `volume_anomaly` metric (row count deviation) | None | src/metrics/stability_checks.py | Medium | Could | not-started | |
+| 19.10.6 | Implement `schema_drift` metric (detect column changes) | None | src/metrics/schema_checks.py | Medium | Should | not-started | |
+| 19.10.7 | Implement `distribution_shift` metric (KS-test/PSI) | None | src/metrics/stats.py | High | Could | not-started | |
+| 19.10.8 | Implement `join_key_uniqueness` metric (pre-join validation) | None | src/metrics/cross_table.py | Low | Could | not-started | |
+| 19.10.9 | Implement `cardinality_ratio` metric (FK:PK ratio) | None | src/metrics/cross_table.py | Low | Could | not-started | |
+
+### 19.11: Orchestration Integrations
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 19.11.1 | Create Airflow operator example | None | examples/ or packages/ | Medium | Should | not-started | |
+| 19.11.2 | Create Dagster asset integration example | None | examples/ | Medium | Should | not-started | |
+| 19.11.3 | Create Prefect task wrapper example | None | examples/ | Medium | Could | not-started | |
+| 19.11.4 | Document Kubernetes/Docker deployment patterns | None | docs/DEPLOYMENT.md | Low | Should | not-started | |
+
+### 19.12: Output & Notification Plugins
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 19.12.1 | Add Slack webhook output plugin | None | src/quivra/output/ | Medium | Should | not-started | |
+| 19.12.2 | Add Microsoft Teams webhook output plugin | None | src/quivra/output/ | Medium | Could | not-started | |
+| 19.12.3 | Add email notification output plugin | None | src/quivra/output/ | Medium | Could | not-started | |
+
+### 19.13: IDE & Developer Tooling
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 19.13.1 | Create JSON Schema for YAML config IntelliSense | None | docs/ or .vscode/ | Medium | Should | not-started | |
+| 19.13.2 | Add Jupyter `_repr_html_` methods for notebook integration | None | src/quivra/results.py | Low | Could | not-started | |
+| 19.13.3 | Create DEVELOPMENT.md with setup instructions | None | docs/DEVELOPMENT.md | Low | Should | not-started | |
+
+### 19.14: API Stability & Typing
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 19.14.1 | Create stable `quivra.stable` API module | None | src/quivra/stable.py | Medium | Should | not-started | |
+| 19.14.2 | Add comprehensive type stubs (.pyi files) | None | src/quivra/ | Medium | Could | not-started | |
+| 19.14.3 | Document API versioning strategy | None | docs/ | Low | Should | not-started | |
+| 19.14.4 | Reduce `__all__` exports to public APIs only | None | src/quivra/__init__.py | Low | Should | not-started | |
+
+### 19.15: Plugin System Improvements
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 19.15.1 | Add plugin test fixtures (`quivra.testing` module) | None | src/quivra/testing/ | Medium | Should | not-started | |
+| 19.15.2 | Add API versioning to plugin entry points | None | pyproject.toml | Low | Could | not-started | |
+| 19.15.3 | Create plugin template generator (`quivra create-plugin`) | None | src/quivra/cli/ | Medium | Could | not-started | |
+| 19.15.4 | Document community plugins in PLUGINS.md | None | docs/PLUGINS.md | Low | Should | not-started | |
+
+### 19.16: Configuration Enhancements
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 19.16.1 | Add config inheritance/includes support | None | src/quivra/config/ | High | Could | not-started | |
+| 19.16.2 | Add remote config loading (S3, HTTP URLs) | None | src/quivra/config/ | Medium | Could | not-started | |
+| 19.16.3 | Add `--validate-config` dry-run CLI mode | None | src/quivra/cli/ | Low | Should | not-started | |
+
+### 19.17: Observability & Monitoring
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 19.17.1 | Add OpenTelemetry integration for tracing | None | src/quivra/ | High | Could | not-started | |
+| 19.17.2 | Add Prometheus metrics endpoint | None | src/quivra/ | Medium | Could | not-started | |
+| 19.17.3 | Add per-metric timing in results output | None | src/quivra/evaluator.py | Low | Should | not-started | |
+| 19.17.4 | Implement memory usage tracking | None | src/quivra/ | Medium | Could | not-started | |
+| 19.17.5 | Add request/correlation IDs for distributed tracing | None | src/quivra/log.py | Medium | Could | not-started | |
+
+### 19.18: Test Improvements
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 19.18.1 | Add more E2E tests for CLI subcommands | None | tests/e2e/ | Medium | Should | not-started | |
+| 19.18.2 | Fix column naming inconsistency (`analysis_task` vs `task_name`) | None | src/quivra/ | Medium | Must | not-started | |
+| 19.18.3 | Create test fixtures for common scenarios | None | tests/conftest.py | Low | Should | not-started | |
+| 19.18.4 | Add mutation testing with `mutmut` | None | pyproject.toml | Medium | Could | not-started | |
+
+### 19.19: Missing Features
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 19.19.1 | Add historical result tracking (SQLite storage) | None | src/quivra/history/ | High | Could | not-started | |
+| 19.19.2 | Add data catalog integration (OpenMetadata) | None | src/quivra/catalog/ | High | Could | not-started | |
+| 19.19.3 | Add web dashboard (Streamlit or similar) | None | quivra-dashboard/ | High | Could | not-started | |
+
+---
+
 ## Summary Statistics (Final - Full Coverage)
 
 ### By Phase
@@ -1531,17 +1707,9 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | **16: DSL & Killer Features** | 108 | 8 | 77 | 23 | 0 |
 | **17: Runtime Infrastructure** | 253 | 14 | 171 | 68 | 0 |
 | **18: Documentation Audit** | 14 | 3 | 11 | 0 | 0 |
+| **19: Audit Remediation** | 75 | 8 | 41 | 26 | 0 |
 | **X: Cross-Cutting** | 34 | 3 | 22 | 9 | 0 |
-| **TOTAL** | **967** | **124** | **680** | **183** | **0** |
-
-### By Complexity
-
-| Complexity | Count | Estimated Effort |
-|-----------|-------|------------------|
-| **Low** | 193 | ~193-772 hours (~5-19 weeks @ 40 hrs/wk) |
-| **Medium** | 163 | ~652-1304 hours |
-| **High** | 24 | ~192+ hours |
-| **TOTAL** | **380** | ~1037-2268 hours (~26-57 weeks @ 40 hrs/wk) |
+| **TOTAL** | **1042** | **132** | **721** | **209** | **0** |
 
 ### By Priority
 
@@ -1552,37 +1720,11 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | **Could** | 183 | ~19% of roadmap |
 | **Won't** | 0 | N/A |
 
-### Effort Estimation (Revised for Full Coverage)
-
-**Solo Developer**:
-- Must-Have (121 tasks): ~3-4 weeks
-- Should-Have (651 tasks): ~12-16 weeks  
-- Could-Have (175 tasks): ~3-4 weeks
-- **Total: 18-24 weeks** (extended due to comprehensive coverage)
-
-**Two Developers (Parallel)**:
-- Can parallelize by phase, domain, or test/feature split
-- Estimated **10-13 weeks** with good coordination
-
-**Three Developers**:
-- Full feature/test/doc parallelization possible
-- Estimated **6-8 weeks**
-
 ### Task Distribution by Complexity
 
 - **45% Low Complexity** (145 tasks): Quick wins, documentation, small refactors
 - **43% Medium Complexity** (128 tasks): Core features, moderate refactors, integration
 - **7% High Complexity** (22 tasks): Major features, architecture changes, complex tests
-
-### Critical Path Analysis
-
-**Must-Have Blocker Chain** (Core v1.0 features):
-1. Phase 0: Foundation (1 week)
-2. Phase 1.1-1.2: File formats + remote (1 week)
-3. Phase 2: Robustness & validation (1 week)
-4. Phase 3.1-3.2: Metric discovery & parameterization (1 week)
-5. Phase 8: Release (1 week)
-- **Minimum critical path: 5 weeks** (with parallelization of non-blockers)
 
 ---
 
@@ -1604,6 +1746,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
   - in-progress: Currently being worked on
   - completed: Finished and verified
   - blocked: Waiting for another task
+  - deferred: Postponed to future release (low priority or external dependencies)
 
 - **Dependencies**: Task IDs that must complete before this task can begin (critical path)
 
