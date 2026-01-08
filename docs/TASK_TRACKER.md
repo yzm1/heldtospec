@@ -1523,7 +1523,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 19.2.1 | Fix 122 ruff linting errors across src/ | None | `ruff check src/` | Medium | Must | not-started | |
+| 19.2.1 | Fix 122 ruff linting errors across src/ | None | `ruff check src/` | Medium | Must | in-progress | A1 |
 | 19.2.2 | Fix 311 mypy type errors (48 files) | None | `mypy src/quivra` | High | Should | not-started | |
 | 19.2.3 | Remove build artifacts from repo (build/, htmlcov/, .egg-info) | None | .gitignore | Low | Must | completed | A1 |
 | 19.2.4 | Update .gitignore to prevent future artifact commits | 19.2.3 | .gitignore | Low | Must | completed | A1 |

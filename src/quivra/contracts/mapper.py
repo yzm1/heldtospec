@@ -42,7 +42,6 @@ class CheckDefinition(BaseModel):
 
 # ... old imports ...
 from quivra.config import (
-    AnalysisTask,
     DataSourceDefinition,
     FileSource,
     RootConfig,
@@ -61,8 +60,8 @@ def parse_duration(duration: str) -> float:
         # Try parsing as pure number (seconds)
         try:
             return float(duration)
-        except ValueError:
-            raise ValueError(f"Invalid duration format: {duration}")
+        except ValueError as e:
+            raise ValueError(f"Invalid duration format: {duration}") from e
 
     value = int(match.group(1))
     unit = match.group(2)
@@ -220,12 +219,15 @@ def checks_to_v1_config(checks: list[CheckDefinition], data_path: Path) -> RootC
         # Convert metric
         metrics_v1 = []
 
-        def convert_metric(m: MetricSpec) -> MetricSpecV1:
+        def convert_metric(m: MetricSpec) -> Any:  # Returns API compatible spec (str or dict/model)
             if isinstance(m, str):
                 return m
-            return ParameterizedMetricV1(name=m.name, parameters=m.params)
+            # If using ParameterizedMetric model from above or config
+            if isinstance(m, ParameterizedMetric):
+               return {"name": m.name, "parameters": m.params}
+            return m # Fallback
 
-        if check.metric:
+        if hasattr(check, 'metric') and check.metric:
             metrics_v1.append(convert_metric(check.metric))
         if check.metrics:
             for m in check.metrics:

@@ -94,7 +94,7 @@ def learn_baselines(args):
         # Quartiles
         sorted_vals = sorted(values)
 
-        def quantile(p):
+        def quantile(p, n=n, sorted_vals=sorted_vals):
             idx = (n - 1) * p
             i = int(idx)
             rem = idx - i
@@ -317,7 +317,7 @@ def register_watch_commands(subparsers):
     )
 
     # Status
-    status_parser = watch_subparsers.add_parser("status", help="Show baseline status")
+    watch_subparsers.add_parser("status", help="Show baseline status")
 
     # Run
     run_parser = watch_subparsers.add_parser(

@@ -31,8 +31,8 @@ class SchemaVersion:
             minor = int(parts[1]) if len(parts) > 1 else 0
             patch = int(parts[2]) if len(parts) > 2 else 0
             return cls(major, minor, patch)
-        except ValueError:
-            raise ConfigError(f"Invalid version string: '{v_str}'")
+        except ValueError as e:
+            raise ConfigError(f"Invalid version string: '{v_str}'") from e
 
 
 # --- 2. Migration Definition ---
@@ -113,7 +113,6 @@ class MigrationV0_1ToV0_2(Migration):
                 # Move to data_sources with properly nested 'files'
                 ds_name = source_name
                 ds_path = "data.csv"  # default fallback
-                ds_type = "file"
 
                 if isinstance(source_data, dict):
                     if "source" in source_data:
@@ -144,7 +143,9 @@ class MigrationV0_1ToV0_2(Migration):
 class ConfigMigrator:
     """Handles detection and migration of config versions."""
 
-    def __init__(self, target_version: SchemaVersion = SchemaVersion(0, 2)):
+    def __init__(self, target_version: SchemaVersion | None = None):
+        if target_version is None:
+            target_version = SchemaVersion(0, 2)
         self.target_version = target_version
         self._migrations_map: dict[SchemaVersion, Migration] = {}
         self._build_migration_map()
