@@ -1532,7 +1532,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 19.3.1 | Fix 10+ failing integration tests | None | tests/integration/ | Medium | Must | in-progress | A1 |
+| 19.3.1 | Fix 10+ failing integration tests | None | tests/integration/ | Medium | Must | completed | A1 |
 | 19.3.2 | Resolve test collection error in integration suite | None | pytest output | Low | Must | completed | A1 |
 | 19.3.3 | Increase test coverage (currently ~78%) to 85%+ | 19.3.1 | pytest-cov | Medium | Should | not-started | |
 
