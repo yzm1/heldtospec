@@ -9,13 +9,13 @@
 
 version: 1
 
-data_sources:
+sources:
   - name: my_data
     files:
       - path: tests/data/sample_basic.csv
         alias: main
 
-analysis_tasks:
+validate:
   - name: quality_checks
     dataset: my_data
     scope: each_column

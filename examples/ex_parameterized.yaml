@@ -7,17 +7,17 @@
 # - column_metrics rules using regex to target subsets of columns
 # - thresholds used as a quality gate
 
-data_sources:
+sources:
   - name: param_ds
     files:
       - alias: csv
         path: tests/data/sample_basic.csv
 
-analysis_tasks:
+validate:
   - name: param_checks
     dataset: param_ds
     scope: each_column
-    default_metrics:
+    checks:
       - column_null_percentage
 
     # Apply extra metrics only to numeric-ish columns
