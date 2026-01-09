@@ -1688,11 +1688,11 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 20.1.1 | Clean git repo from secrets, bad indexes, and large artifacts | None | .gitattributes, BFG Repo-Cleaner | Medium | Must | not-started | |
+| 20.1.1 | Clean git repo from secrets, bad indexes, and large artifacts | None | .gitattributes, BFG Repo-Cleaner | Medium | Must | completed | A1 |
 | 20.1.2 | Ensure root folder only contains standard project files (clean clutter) | None | Root directory listing | Low | Must | completed | A1 |
 | 20.1.3 | Update .gitignore to include all temp folders and generated artifacts | None | .gitignore | Low | Must | completed | A1 |
 | 20.1.4 | Aggressively trim/clean content in `docs/archive/` folder | None | docs/archive/ | Low | Should | not-started | |
-| 20.1.5 | Ensure `.devcontainer` is a fully reproducible development environment | None | .devcontainer/devcontainer.json | Medium | Must | not-started | |
+| 20.1.5 | Ensure `.devcontainer` is a fully reproducible development environment | None | .devcontainer/devcontainer.json | Medium | Must | completed | A1 |
 
 ### 20.2: Documentation & Features
 
