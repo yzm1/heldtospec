@@ -9,15 +9,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Quivra follows **Semantic Versioning** (SemVer 2.0.0):
 - **0.x.y**: Pre-1.0 development releases (breaking changes allowed in minor versions)
-- **0.2.0**: First tested release (TestPyPI validation, feature complete)
+- **0.3.0**: Current release (terminology standardization, documentation update)
 - **1.0.0**: Stable production release (after real-world testing, API stability guarantees)
 - **MAJOR.x.y**: Incompatible API changes
 - **x.MINOR.y**: Backward-compatible functionality additions
 - **x.y.PATCH**: Backward-compatible bug fixes
 
-Current milestone: **0.2.0** testing & validation → **1.0.0** stable production
+Current milestone: **0.3.0** → TestPyPI validation → **1.0.0** stable production
 
-## [Unreleased]
+## [0.3.0] - 2026-01-09
+
+### Added
+- Comprehensive FEATURES.md documentation
+- Updated all example configs with modern terminology
+
+### Changed
+- **Terminology Standardization**:
+  - `analysis_task` → `task_name` in output columns
+  - `analysis_tasks` → `validate` in config (alias still supported)
+  - `data_sources` → `sources` in config (alias still supported)
+  - `default_metrics` → `checks` in config (alias still supported)
+  - `view_strategy` → `scope` in config (alias still supported)
+- DevContainer updated to use pinned Python 3.13 image for reproducibility
+- Documentation updated to reflect v0.3.0 terminology across all user-facing docs
+
+### Fixed
+- Critical indentation bug in CLI main.py that prevented proper metric discovery
+- Column ordering in output (task_name now consistently first)
+- Repository cleanup: removed stale benchmark artifacts and loose git objects
+
+## [0.2.0] - 2026-01-07
 
 ### Added
 - GitHub Actions CI pipeline with multi-version Python testing (3.10-3.13)
@@ -41,17 +62,18 @@ Current milestone: **0.2.0** testing & validation → **1.0.0** stable productio
 - Pre-commit hooks configuration
 - Benchmark data generator script
 - Test directory reorganization (unit/, integration/, e2e/)
-- E2E test suite with 13 comprehensive CLI tests (task 6.3.1-6.3.5)
-- Registry enhancement: `@register` decorator now accepts `description` parameter (task 3.2.1)
-- Registry enhancement: `@register` decorator now accepts `param_schema` parameter for parameterized metrics (task 3.2.2)
+- E2E test suite with 13 comprehensive CLI tests
+- Registry enhancement: `@register` decorator now accepts `description` parameter
+- Registry enhancement: `@register` decorator now accepts `param_schema` parameter
 - CLI `--list-metrics` now displays parameter schema information
-- 23 new unit tests for registry enhancements (description + param_schema)
-- Config model enhancement: Support for parameterized metrics in YAML (task 3.2.3)
-- New `ParameterizedMetric` Pydantic model and `MetricSpec` union type for flexible metric specification
-- Backward compatible: both string metrics (`row_count`) and parameterized metrics (`{name: regex_match, parameters: {...}}`) supported
+- Config model enhancement: Support for parameterized metrics in YAML
+- New `ParameterizedMetric` Pydantic model and `MetricSpec` union type
 - Parameter validation against metric `param_schema` at config load time
-- 26 new unit tests for config model parameter support
 - Helper functions: `parse_metric_spec()`, `get_all_metrics_from_task()`, `validate_metric_parameters()`
+- Config v0.2 format with automatic migration from v0.1
+- Cross-table references for metrics like referential integrity
+- Scopes system (replacing view strategies)
+- Output plugins architecture
 
 ### Fixed
 - Typos in test filenames (`__initi__.py` → `__init__.py`)
@@ -66,12 +88,11 @@ Current milestone: **0.2.0** testing & validation → **1.0.0** stable productio
 - Version bumped to 0.2.0 (pre-1.0 development milestone)
 
 ### Breaking Changes
-- **Strategy Names**: Old strategy names (`column_global`, `slice_column_iterative`, `grouped_column_iterative`, `slice_aggregate`) are deprecated in favor of shorter aliases (`columns`, `grouped`, `aggregate`). Old names still work but emit deprecation warnings. Will be removed in v2.0.0.
-- **Import Paths**: `from quivra.view_strategies import ...` is deprecated. Use `from quivra.views.strategies import ...` or `from quivra.views import ...` instead. Old import path still works with deprecation warning.
-- **Builder Module**: Interactive builder (`quivra build`) temporarily disabled pending Phase 5 refactoring. Will return in a future release.
-- **Module Organization**: Internal module structure reorganized (`view_strategies.py` → `views/strategies.py`, `views/legacy.py` added for compatibility). Public API remains compatible.
+- **Strategy Names**: Old strategy names (`column_global`, `slice_column_iterative`) are deprecated in favor of scope names (`each_column`, `per_group`). Old names still work but emit warnings.
+- **Import Paths**: `from quivra.view_strategies import ...` is deprecated. Use `from quivra.views.strategies import ...` instead.
+- **Builder Module**: Interactive builder (`quivra build`) temporarily disabled pending refactoring.
 
-## [0.1.0] - 2025-XX-XX
+## [0.1.0] - 2025-06-10
 
 ### Added
 - Initial release

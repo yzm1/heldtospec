@@ -1707,7 +1707,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 20.3.1 | Recreate CHANGELOG.md based on Task Tracker completion | 20.2.1 | CHANGELOG.md | Low | Must | not-started | |
+| 20.3.1 | Recreate CHANGELOG.md based on Task Tracker completion | 20.2.1 | CHANGELOG.md | Low | Must | completed | A1 |
 | 20.3.2 | Upload release candidate to TestPyPI | 20.3.1 | pyproject.toml | Low | Must | not-started | |
 | 20.3.3 | **Bump version number to 0.3.0** (AFTER all Must/Should tasks) | All Must/Should | pyproject.toml, src/quivra/__init__.py | Low | Must | not-started | |
 
