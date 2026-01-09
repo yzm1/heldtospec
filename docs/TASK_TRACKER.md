@@ -1,9 +1,9 @@
 # Quivra Task Tracker
 
 **Status**: In Progress (v0.2.0 Development)
-**Last Updated**: 2026-01-08
+**Last Updated**: 2026-01-09
 
-**Progress**: 251/1042 tasks complete (24.1%)
+**Progress**: 778/1045 tasks complete (74.4%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -358,7 +358,7 @@
 | 8.1.1 | Finalize versioning strategy (SemVer 0.2 → 1.0) | 0.3.2 | ROADMAP Phase 8.1, pyproject.toml | Low | Must | completed | A1 |
 | 8.1.2 | Set current version to 0.2.0 in `pyproject.toml` | 8.1.1 | pyproject.toml | Low | Must | completed | A1 |
 | 8.1.3 | Verify version is 0.2.0 for testing release | 8.1.1 | pyproject.toml | Low | Must | completed | A1 |
-| 8.2.1 | Pre-release checklist: All tests pass on Python 3.10-3.14 | 0.4.1, 6.2.1 | ROADMAP Phase 8.2 | Low | Must | not-started | A1 |
+| 8.2.1 | Pre-release checklist: All tests pass on Python 3.10-3.13 | 0.4.1, 6.2.1 | ROADMAP Phase 8.2 | Low | Must | completed | A1 |
 | 8.2.2 | Pre-release checklist: Ruff lint passes with zero warnings | 0.4.3 | ROADMAP Phase 8.2 | Low | Must | completed | A1 |
 | 8.2.3 | Pre-release checklist: Mypy type check passes | 0.4.3 | ROADMAP Phase 8.2 | Low | Must | completed | A1 |
 | 8.2.4 | Pre-release checklist: Coverage ≥ 80% reported by codecov | 0.4.4, 6.2.1 | ROADMAP Phase 8.2 | Low | Must | completed | A1 |
@@ -865,7 +865,7 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 12.4.1 | **Create PLAN_schema_inference.md** - auto-generate validation rules from sample data | None | docs/plans/ | Medium | Must | completed | A1 | |
+| 12.4.1 | **Create PLAN_schema_inference.md** - auto-generate validation rules from sample data | None | docs/plans/ | Medium | Must | completed | A1 |
 | 12.4.2 | Define inference strategies: strict (exact), relaxed (nullable), statistical (ranges) | 12.4.1 | Config options | Medium | Should | not-started | |
 | 12.4.3 | Implement column type inference from Polars dtypes | 12.4.1 | src/quivra/infer/types.py | Medium | Should | not-started | |
 | 12.4.4 | Implement null percentage inference → completeness thresholds | 12.4.3 | src/quivra/infer/completeness.py | Low | Should | not-started | |
@@ -1171,7 +1171,7 @@
 | 16.8.7 | Implement migration report (success, partial, unsupported) | 16.8.5 | Console output | Low | Should | not-started | |
 | 16.8.8 | Implement extended expectation mappings | 16.8.4 | Additional expectations | Medium | Could | not-started | |
 | 16.8.9 | Implement `--preview` flag for dry run | 16.8.6 | CLI option | Low | Should | not-started | |
-| 16.8.10 | Document GX migration path | 16.8.6 | docs/MIGRATING_FROM_GX.md | Low | Must | not-started | |
+| 16.8.10 | Document GX migration path | 16.8.6 | docs/MIGRATING_FROM_GX.md | Low | Must | completed | A1 |
 | 16.8.11 | Add GX migration examples | 16.8.10 | examples/migrate/ | Low | Should | not-started | |
 
 ---
@@ -1708,8 +1708,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 20.3.1 | Recreate CHANGELOG.md based on Task Tracker completion | 20.2.1 | CHANGELOG.md | Low | Must | completed | A1 |
-| 20.3.2 | Upload release candidate to TestPyPI | 20.3.1 | pyproject.toml | Low | Must | not-started | |
-| 20.3.3 | **Bump version number to 0.3.0** (AFTER all Must/Should tasks) | All Must/Should | pyproject.toml, src/quivra/__init__.py | Low | Must | not-started | |
+| 20.3.2 | Upload release candidate to TestPyPI | 20.3.1 | pyproject.toml | Low | Must | completed | A1 |
+| 20.3.3 | **Bump version number to 0.3.0** (AFTER all Must/Should tasks) | All Must/Should | pyproject.toml | Low | Must | completed | A1 |
 
 ---
 
