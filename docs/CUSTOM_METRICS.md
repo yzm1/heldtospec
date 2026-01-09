@@ -60,9 +60,9 @@ def row_density(df: pl.LazyFrame) -> float:
 
 **Usage in YAML:**
 ```yaml
-tasks:
+validate:
   - name: check_density
-    metrics:
+    checks:
       - row_density
 ```
 
@@ -216,12 +216,12 @@ def threshold_check(df: pl.LazyFrame, threshold: float) -> float:
 
 **YAML usage:**
 ```yaml
-tasks:
+validate:
   - name: validate_scores
-    view_strategy: slice_column_iterative
+    scope: each_column
     columns:
       - confidence_score
-    metrics:
+    checks:
       - threshold_check:
           threshold: 0.8
     thresholds:
@@ -397,9 +397,9 @@ def distribution_stats(df: pl.LazyFrame) -> dict[str, float | None]:
 
 **Threshold checking with dict metrics:**
 ```yaml
-tasks:
+validate:
   - name: distribution_check
-    metrics:
+    checks:
       - distribution_stats
     thresholds:
       distribution_stats:
@@ -414,7 +414,7 @@ tasks:
 
 ### Capabilities-based Metrics
 
-Some metrics require specific view strategy capabilities (e.g., ordered data, grouped data):
+Some metrics require specific scope capabilities (e.g., ordered data, grouped data):
 
 ```python
 from quivra.registry import register
@@ -582,16 +582,18 @@ def test_threshold_check_integration(tmp_path):
     # Create config file
     config_file = tmp_path / "config.yaml"
     config_file.write_text(f"""
-data_sources:
+sources:
   - name: test_data
-    file: {data_file}
+    files:
+      - alias: main
+        path: {data_file}
     
-tasks:
+validate:
   - name: score_validation
-    view_strategy: slice_column_iterative
+    scope: each_column
     columns:
       - score
-    metrics:
+    checks:
       - threshold_check:
           threshold: 0.8
     thresholds:

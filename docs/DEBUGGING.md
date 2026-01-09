@@ -30,15 +30,15 @@ What to do:
 - Check spelling/casing in `default_metrics` and `column_metrics`
 - If using custom metrics, ensure `metric_packages` includes the importable module
 
-### View/strategy errors
+### Scope/strategy errors
 
 Symptoms:
-- Invalid view/strategy name
-- Missing required strategy options
+- Invalid scope name
+- Missing required scope options
 
 What to do:
-- Confirm the `view` value matches one of the supported view strategy names
-- If you’re using `strategy_options`, confirm the expected keys exist
+- Confirm the `scope` value matches one of the supported scope names
+- If you're using `scope_options`, confirm the expected keys exist
 
 ## Data Ingest Problems
 
@@ -79,8 +79,8 @@ Symptoms:
 - The pipeline runs but outputs no rows
 
 What to do:
-- Confirm `analysis_tasks` exist and reference valid datasets
-- Start with a single simple task (e.g., `RowCount`) to ensure the pipeline is wired correctly
+- Confirm `validate` tasks exist and reference valid datasets
+- Start with a single simple task (e.g., `row_count`) to ensure the pipeline is wired correctly
 
 ### Metric execution failures
 

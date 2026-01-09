@@ -100,13 +100,13 @@ print(df.collect().head())
 
 ### Running Checks
 
-To run a specific analysis task against a dataframe, use `run_analysis_task`. Note that you must provide the `scope_iterator` manually if creating a custom pipeline.
+To run a specific validation task against a dataframe, use `run_analysis_task`. Note that you must provide the `scope_iterator` manually if creating a custom pipeline.
 
 ```python
 from quivra.evaluator import run_analysis_task
 from quivra.scopes.strategies import get_scope
 
-task = config.analysis_tasks[0]  # Get first task
+task = config.validate[0]  # Get first validation task
 
 # 1. Prepare Scope Iterator (defines how to slice the data)
 scope_strategy = get_scope(task.scope)
