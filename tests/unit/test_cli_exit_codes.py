@@ -189,7 +189,7 @@ analysis_tasks:
         text=True,
     )
 
-    assert result.returncode == ExitCode.PARTIAL_SUCCESS
+    assert result.returncode == ExitCode.THRESHOLD_VIOLATION
     assert (
         "Threshold violation" in result.stderr or "Threshold violation" in result.stdout
     )
@@ -277,4 +277,4 @@ analysis_tasks:
         text=True,
     )
 
-    assert result.returncode == ExitCode.PARTIAL_SUCCESS
+    assert result.returncode == ExitCode.THRESHOLD_VIOLATION

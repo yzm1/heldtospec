@@ -16,7 +16,7 @@ class TestResultsToDataFrame:
         """Result dict with MetricResult value produces proper DataFrame."""
         results = [
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "row_count",
                 "column": None,
                 "value": MetricResult(
@@ -39,7 +39,7 @@ class TestResultsToDataFrame:
         """MetricResult with error field includes error in DataFrame."""
         results = [
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "mean",
                 "column": "values",
                 "value": MetricResult(value=None, error="Division by zero"),
@@ -57,7 +57,7 @@ class TestResultsToDataFrame:
         """Legacy result with scalar value works correctly."""
         results = [
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "row_count",
                 "column": None,
                 "value": 42,
@@ -74,7 +74,7 @@ class TestResultsToDataFrame:
         """Legacy dict value gets serialized to JSON string."""
         results = [
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "stats",
                 "column": "age",
                 "value": {"mean": 42.5, "std": 10.2},
@@ -94,19 +94,19 @@ class TestResultsToDataFrame:
         """Mix of MetricResult and legacy values processed correctly."""
         results = [
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "row_count",
                 "column": None,
                 "value": MetricResult(value=100),
             },
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "null_pct",
                 "column": "name",
                 "value": 5.5,  # Legacy scalar
             },
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "stats",
                 "column": "age",
                 "value": {"mean": 30},  # Legacy dict
@@ -127,7 +127,7 @@ class TestResultsToDataFrame:
         df = results_to_dataframe([])
 
         assert len(df) == 0
-        assert "analysis_task" in df.columns
+        assert "task_name" in df.columns
         assert "metric" in df.columns
         assert "column" in df.columns
         assert "value" in df.columns
@@ -136,7 +136,7 @@ class TestResultsToDataFrame:
         """Columns appear in expected order."""
         results = [
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "row_count",
                 "column": None,
                 "value": MetricResult(value=100, details={"foo": "bar"}, error=None),
@@ -149,7 +149,7 @@ class TestResultsToDataFrame:
 
         # Primary columns first
         cols = df.columns
-        assert cols[0] == "analysis_task"
+        assert cols[0] == "task_name"
         assert cols[1] == "metric"
         assert cols[2] == "column"
         assert cols[3] == "value"
@@ -164,7 +164,7 @@ class TestResultsToDataFrame:
         """Results with additional metadata fields preserve all fields."""
         results = [
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "pearson_r",
                 "column": None,
                 "value": MetricResult(value=0.85),
@@ -186,7 +186,7 @@ class TestResultsToDataFrame:
         """None values are preserved."""
         results = [
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "mean",
                 "column": "empty",
                 "value": None,
@@ -202,7 +202,7 @@ class TestResultsToDataFrame:
         """Boolean values are preserved."""
         results = [
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "is_valid",
                 "column": "data",
                 "value": True,
@@ -218,7 +218,7 @@ class TestResultsToDataFrame:
         """String values are preserved."""
         results = [
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "status",
                 "column": None,
                 "value": "complete",

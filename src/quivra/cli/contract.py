@@ -80,6 +80,7 @@ def verify_contract(contract_path: Path, data_path: Path) -> int:
 
     # Run pipeline
     try:
+        # Import here to avoid circular import - main.py imports contract.py
         from quivra.cli.main import run_pipeline
 
         results, exit_code, _ = run_pipeline(config)

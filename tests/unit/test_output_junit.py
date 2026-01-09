@@ -19,7 +19,7 @@ def test_junit_output_writing():
     # Mock data
     results_df = pl.DataFrame(
         {
-            "analysis_task": ["task1", "task1", "task1"],
+            "task_name": ["task1", "task1", "task1"],
             "metric": ["row_count", "null_count", "column_mean"],
             "column": [None, "col_a", "col_b"],
             "value": ["100", "5", "ERROR: Something went wrong"],

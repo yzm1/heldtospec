@@ -68,12 +68,17 @@ class TestWatchConfig(unittest.TestCase):
         mock_loader.load_configs.return_value = mock_config
 
         # Mock pipeline run
-        def side_effect_run_pipeline(args):
+        def side_effect_run_pipeline(cfg, **kwargs):
+            import polars as pl
             with open(args.output_file, "w") as f:
                 json.dump(
-                    [{"dataset": "ds1", "task": "t1", "metric": "m1", "value": 12.5}], f
+                    [{"dataset": "ds1", "task_name": "t1", "metric": "m1", "value": 12.5}], f
                 )
-            return 0
+            return (
+                pl.DataFrame([{"dataset": "ds1", "task_name": "t1", "metric": "m1", "value": 12.5}]),
+                0,
+                [],
+            )
 
         mock_run_pipeline.side_effect = side_effect_run_pipeline
 

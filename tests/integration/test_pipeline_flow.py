@@ -89,7 +89,7 @@ analysis_tasks:
     # 5 columns in sample_csv_path, 2 metrics each = 10 results
     assert results_df.height == 10
 
-    task_results = results_df.filter(pl.col("analysis_task") == "task_col_global")
+    task_results = results_df.filter(pl.col("task_name") == "task_col_global")
     assert task_results.height == 10
 
     # Check row_count metric (applied to each of the 5 columns)
@@ -130,7 +130,7 @@ analysis_tasks:
 
     assert results_df.height == 1
     result_row = results_df.row(0, named=True)
-    assert result_row["analysis_task"] == "task_slice_agg"
+    assert result_row["task_name"] == "task_slice_agg"
     assert result_row["metric"] == "integration_slice_sum"
     assert (
         result_row["column"] == "value1,value2"
@@ -176,7 +176,7 @@ analysis_tasks:
     # Total results: 5 + 5 = 10
     assert results_df.height == 10  # Corrected from 12
 
-    task_results = results_df.filter(pl.col("analysis_task") == "task_grouped_iter")
+    task_results = results_df.filter(pl.col("task_name") == "task_grouped_iter")
 
     # Check group A results
     group_A_results = task_results.filter(
@@ -218,10 +218,13 @@ analysis_tasks:
     cfg: RootConfig = load_configs_from_paths([cfg_path])
     results_df, exit_code, _ = run_pipeline(cfg)
 
-    assert results_df.height == 5  # One error result per column for column_global
-    failed_values = results_df.filter(pl.col("analysis_task") == "task_metric_fail")[
-        "value"
-    ].to_list()
+    # 5 error results (one per column) + 1 summary error row = 6 total
+    assert results_df.height == 6
+    # Filter to just the metric error rows (exclude the summary error row)
+    failed_values = results_df.filter(
+        (pl.col("task_name") == "task_metric_fail")
+        & (pl.col("metric") == "integration_fail_metric")
+    )["value"].to_list()
     for val in failed_values:
         # The error message from MetricError includes the original exception's message
         assert (

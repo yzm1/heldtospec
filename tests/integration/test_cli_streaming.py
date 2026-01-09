@@ -52,7 +52,7 @@ def test_streaming_output(basic_config, tmp_path):
     # Read back the parquet file
     df = pl.read_parquet(output_path)
     assert not df.is_empty()
-    assert "analysis_task" in df.columns
+    assert "task_name" in df.columns
     assert "metric" in df.columns
     assert "value" in df.columns
 

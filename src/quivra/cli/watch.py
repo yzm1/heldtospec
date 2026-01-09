@@ -49,12 +49,12 @@ def learn_baselines(args):
     for res in all_results:
         # Extract identity
         dataset = res.get("dataset")
-        task = res.get("task")
+        task_name = res.get("task_name")
         metric = res.get("metric")
         column = res.get("column")
         value = res.get("value")
 
-        if not (dataset and task and metric):
+        if not (dataset and task_name and metric):
             continue
 
         # Skip non-numeric values
@@ -62,7 +62,7 @@ def learn_baselines(args):
             continue
 
         identity = MetricIdentity(
-            dataset=dataset, check_name=task, metric_name=metric, column=column
+            dataset=dataset, check_name=task_name, metric_name=metric, column=column
         )
         key = identity.to_key()
 

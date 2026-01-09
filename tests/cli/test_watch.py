@@ -34,11 +34,11 @@ class TestWatchCLI(unittest.TestCase):
     def test_learn_baselines(self):
         # Create history files
         data1 = [
-            {"dataset": "ds1", "task": "t1", "metric": "m1", "value": 10.0},
-            {"dataset": "ds1", "task": "t1", "metric": "m1", "value": 12.0},
+            {"dataset": "ds1", "task_name": "t1", "metric": "m1", "value": 10.0},
+            {"dataset": "ds1", "task_name": "t1", "metric": "m1", "value": 12.0},
         ]
         data2 = [
-            {"dataset": "ds1", "task": "t1", "metric": "m1", "value": 11.0},
+            {"dataset": "ds1", "task_name": "t1", "metric": "m1", "value": 11.0},
         ]
 
         with open(self.history_dir / "run1.json", "w") as f:
@@ -87,7 +87,7 @@ class TestWatchCLI(unittest.TestCase):
         self.real_store.save(baseline)
 
         # Mock pipeline run to produce an anomaly
-        def side_effect_run_pipeline(cfg):
+        def side_effect_run_pipeline(cfg, **kwargs):
             import polars as pl
 
             return (
@@ -95,7 +95,7 @@ class TestWatchCLI(unittest.TestCase):
                     [
                         {
                             "dataset": "ds1",
-                            "task": "t1",
+                            "task_name": "t1",
                             "metric": "m1",
                             "value": 15.0,
                             "column": None,

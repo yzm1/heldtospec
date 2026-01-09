@@ -239,8 +239,14 @@ def run_pipeline(
         # If we have crashes AND violations => PARTIAL_SUCCESS is probably better to indicate system instability vs data quality.
         # But if we just look at priority: METRIC_ERROR (4) > THRESHOLD (3).
         # PARTIAL (6) suggests "Some things worked, some broke".
-        # Let's keep PARTIAL if set.
-        if exit_code == ExitCode.SUCCESS:
+        #
+        # Key distinction:
+        # - If there are actual metric execution errors (ERROR: prefix in values), keep PARTIAL_SUCCESS
+        # - If the only "failures" are threshold violations, use THRESHOLD_VIOLATION
+        has_actual_errors = any(
+            str(r.get("value", "")).startswith("ERROR:") for r in all_records
+        )
+        if not has_actual_errors or exit_code == ExitCode.SUCCESS:
             exit_code = ExitCode.THRESHOLD_VIOLATION
 
     # Convert records to DataFrame using proper serialization
@@ -730,6 +736,7 @@ def main() -> None:
             parser.error("-c/--config required for pipeline execution.")
         final_config = RootConfig()
 
+    # Load metrics (needed for both config and no-config paths)
     discover_and_load_all_metrics(current_config=final_config)
     if args.list_metrics:
         _print_available_metrics()
@@ -797,9 +804,7 @@ def main() -> None:
 
     if args.build_config:
         if not BUILDER_AVAILABLE:
-            logger.error(
-                "Builder is not yet available. Planned for v1.0 (Phase 5)."
-            )
+            logger.error("Builder is not yet available. Planned for v1.0 (Phase 5).")
             print(
                 "\nERROR: Interactive builder is not yet implemented.",
                 file=sys.stderr,
@@ -1005,9 +1010,7 @@ def main() -> None:
                             "Pipeline completed with metric execution errors."
                         )
                     elif exit_code == ExitCode.THRESHOLD_VIOLATION:
-                        logger.warning(
-                            "Pipeline completed with threshold violations."
-                        )
+                        logger.warning("Pipeline completed with threshold violations.")
                 sys.exit(exit_code)
             except QuivraError as e:
                 logger.critical(f"Quivra Error: {e}")

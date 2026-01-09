@@ -18,7 +18,7 @@ class TestJSONOutputWithMetricResult:
         """JSON output includes details field from MetricResult."""
         results = [
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "stats",
                 "column": "age",
                 "value": MetricResult(
@@ -48,7 +48,7 @@ class TestJSONOutputWithMetricResult:
         """JSON output includes error field from MetricResult."""
         results = [
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "mean",
                 "column": "values",
                 "value": MetricResult(
@@ -71,7 +71,7 @@ class TestJSONOutputWithMetricResult:
         """JSON output preserves metadata fields."""
         results = [
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "pearson_r",
                 "column": None,
                 "value": MetricResult(value=0.85),
@@ -100,7 +100,7 @@ class TestJSONOutputWithMetricResult:
 
             results = [
                 {
-                    "analysis_task": "task1",
+                    "task_name": "task1",
                     "metric": "row_count",
                     "column": None,
                     "value": MetricResult(value=100, details={"source": "database"}),
@@ -123,7 +123,7 @@ class TestCSVOutputWithMetricResult:
         """CSV output includes details column with JSON string."""
         results = [
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "stats",
                 "column": "age",
                 "value": MetricResult(
@@ -153,7 +153,7 @@ class TestCSVOutputWithMetricResult:
         """CSV output includes error column when present."""
         results = [
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "mean",
                 "column": "values",
                 "value": MetricResult(value=None, error="Division by zero"),
@@ -176,7 +176,7 @@ class TestCSVOutputWithMetricResult:
         """CSV output includes metadata columns."""
         results = [
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "pearson_r",
                 "column": None,
                 "value": MetricResult(value=0.85),
@@ -202,7 +202,7 @@ class TestCSVOutputWithMetricResult:
 
             results = [
                 {
-                    "analysis_task": "task1",
+                    "task_name": "task1",
                     "metric": "row_count",
                     "column": None,
                     "value": MetricResult(value=100, details={"count": 100}),
@@ -221,7 +221,7 @@ class TestCSVOutputWithMetricResult:
         """CSV handles rows without details field gracefully."""
         results = [
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "row_count",
                 "column": None,
                 "value": 100,  # Legacy scalar, no details
@@ -243,13 +243,13 @@ class TestMixedResultsOutput:
         """JSON handles mix of MetricResult and legacy values."""
         results = [
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "with_details",
                 "column": None,
                 "value": MetricResult(value=100, details={"info": "test"}),
             },
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "legacy_scalar",
                 "column": "age",
                 "value": 42,
@@ -271,13 +271,13 @@ class TestMixedResultsOutput:
         """CSV handles mix of MetricResult and legacy values."""
         results = [
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "with_details",
                 "column": None,
                 "value": MetricResult(value=100, details={"info": "test"}),
             },
             {
-                "analysis_task": "task1",
+                "task_name": "task1",
                 "metric": "legacy_scalar",
                 "column": "age",
                 "value": 42,

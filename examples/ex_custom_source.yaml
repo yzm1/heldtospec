@@ -1,9 +1,11 @@
-version: 1
+version: "0.2"
 sources:
   - name: api_data
     files:
       - alias: users
-        path: "https://jsonplaceholder.typicode.com/users.json-api"
+        # Using a JSON file URL with explicit extension for format detection
+        # For production, use your own API endpoint or local file
+        path: "examples/data/users.json"
 
 validate:
   - name: count_users
