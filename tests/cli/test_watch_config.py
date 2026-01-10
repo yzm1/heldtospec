@@ -16,6 +16,7 @@ class TestWatchConfig(unittest.TestCase):
         self.history_dir = Path(self.test_dir) / "history"
         self.history_dir.mkdir()
         self.baselines_dir = Path(self.test_dir) / "baselines"
+        self.baselines_dir.mkdir()  # Create the baselines directory
 
         # Patch BaselineStore to use temp dir
         self.patcher = patch("quivra.cli.watch.BaselineStore")
