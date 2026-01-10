@@ -82,6 +82,7 @@ def run_pipeline(
     cancellation_token: CancellationToken | None = None,
     retry_policy: RetryPolicy | None = None,
     sampling_config: SamplingConfig | None = None,
+    explain: bool = False,
 ) -> tuple[pl.DataFrame, ExitCode, list[ThresholdViolation]]:
     """
     Orchestrates the data pipeline execution.
@@ -96,6 +97,7 @@ def run_pipeline(
         cancellation_token: Optional cancellation token.
         retry_policy: Optional retry policy for transient errors.
         sampling_config: Optional sampling configuration.
+        explain: If True, print Polars query plan for each data source.
 
     Returns:
         A tuple of (results_dataframe, exit_code, violations).
@@ -162,7 +164,7 @@ def run_pipeline(
     cfg.analysis_tasks = valid_tasks
 
     mode = DegradationMode(degradation_mode)
-    pipeline_exec = PipelineExecutor(mode=mode)
+    pipeline_exec = PipelineExecutor(mode=mode, explain=explain)
 
     result = pipeline_exec.execute(
         cfg,
@@ -577,6 +579,11 @@ def main() -> None:
         type=int,
         help="Port to bind the health check server (enables health server if set).",
     )
+    exec_group.add_argument(
+        "--explain",
+        action="store_true",
+        help="Show Polars query plan (explain) for each data source. Useful for debugging.",
+    )
 
     # Logging Group (assuming it was created earlier or we explicitly add it here)
     # The previous reads showed logger_group usage? No, I might have hallucinated that part or it was in other file.
@@ -949,6 +956,7 @@ def main() -> None:
                     executor=executor,
                     retry_policy=retry_policy,
                     sampling_config=sampling_config,
+                    explain=getattr(args, "explain", False),
                 )
                 if args.validate_only:
                     logger.info("Pipeline validation successful.")

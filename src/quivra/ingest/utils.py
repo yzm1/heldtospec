@@ -72,13 +72,11 @@ def _validate_column_names(columns: list[str], file_alias: str) -> None:
     if not columns:
         return
 
-    # Check for duplicates
-    seen = set()
-    duplicates = []
-    for col in columns:
-        if col in seen:
-            duplicates.append(col)
-        seen.add(col)
+    # Check for duplicates using Counter
+    from collections import Counter
+
+    col_counts = Counter(columns)
+    duplicates = [col for col, count in col_counts.items() if count > 1]
 
     if duplicates:
         raise DataIngestError(
@@ -87,11 +85,11 @@ def _validate_column_names(columns: list[str], file_alias: str) -> None:
         )
 
     # Check for problematic characters
-    problematic = []
-    for col in columns:
-        # Check for special characters that might cause issues
-        if any(char in col for char in ["\n", "\r", "\t", "\0"]) or col != col.strip():
-            problematic.append(col)
+    problematic = [
+        col
+        for col in columns
+        if any(char in col for char in ["\n", "\r", "\t", "\0"]) or col != col.strip()
+    ]
 
     if problematic:
         logger.warning(

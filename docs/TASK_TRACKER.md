@@ -3,7 +3,7 @@
 **Status**: In Progress (v0.2.0 Development)
 **Last Updated**: 2026-01-10
 
-**Progress**: 824/1260 tasks complete (65.4%)
+**Progress**: 830/1260 tasks complete (65.9%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -1576,7 +1576,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 19.8.1 | Configure mkdocs or sphinx for API documentation | None | pyproject.toml | Medium | Should | not-started | |
+| 19.8.1 | Configure mkdocs or sphinx for API documentation | None | pyproject.toml | Medium | Should | in-progress | A3 |
 | 19.8.2 | Generate API docs from docstrings | 19.8.1 | docs/_build/ | Medium | Should | not-started | |
 | 19.8.3 | Add docstrings to undocumented public APIs | 19.8.2 | src/quivra/ | Medium | Should | not-started | |
 
@@ -1938,7 +1938,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 22.10.1 | Make infer_schema_length configurable via config/env | None | src/quivra/ingest/csv.py:28 | Low | Should | not-started | |
+| 22.10.1 | Make infer_schema_length configurable via config/env | None | src/quivra/ingest/csv.py:28 | Low | Should | completed | A1 |
 | 22.10.2 | Cache inferred schemas to avoid re-inference | 22.10.1 | src/quivra/schema_cache.py | Medium | Should | not-started | |
 | 22.10.3 | Add --schema-cache-path CLI option | 22.10.2 | src/quivra/cli/main.py | Low | Could | not-started | |
 
@@ -1954,8 +1954,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 22.12.1 | Audit .to_list() and .to_dicts() calls for necessity | None | src/quivra/ | Low | Should | not-started | |
-| 22.12.2 | Replace list appends in loops with list comprehensions | None | src/quivra/ | Low | Should | not-started | |
+| 22.12.1 | Audit .to_list() and .to_dicts() calls for necessity | None | src/quivra/ | Low | Should | completed | A1 |
+| 22.12.2 | Replace list appends in loops with list comprehensions | None | src/quivra/ | Low | Should | completed | A1 |
 | 22.12.3 | Avoid repeated .unique().collect() in scope iteration | None | src/quivra/scopes/strategies.py | Medium | Should | not-started | |
 
 ### 22.13: Memory Optimization
@@ -1979,8 +1979,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 22.15.1 | Add `.explain()` output option for LazyFrame queries | None | src/quivra/cli/main.py | Low | Should | not-started | |
-| 22.15.2 | Add `--explain` CLI flag to show query plan before execution | 22.15.1 | src/quivra/cli/main.py | Low | Should | not-started | |
+| 22.15.1 | Add `.explain()` output option for LazyFrame queries | None | src/quivra/cli/main.py | Low | Should | completed | A1 |
+| 22.15.2 | Add `--explain` CLI flag to show query plan before execution | 22.15.1 | src/quivra/cli/main.py | Low | Should | completed | A1 |
 | 22.15.3 | Add `--explain-optimized` to show optimized query plan | 22.15.1 | Uses lf.explain(optimized=True) | Low | Could | not-started | |
 | 22.15.4 | Document query plan interpretation for debugging | 22.15.1 | docs/DEBUGGING.md | Low | Should | not-started | |
 
@@ -2118,7 +2118,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 23.10.1 | Document all entry point groups (`quivra.metrics`, `quivra.outputs`, `quivra.ingest`) | None | docs/PLUGINS.md | Low | Should | not-started | |
+| 23.10.1 | Document all entry point groups (`quivra.metrics`, `quivra.outputs`, `quivra.ingest`) | None | docs/PLUGINS.md | Low | Should | completed | A1 |
 | 23.10.2 | Create example plugin package with pyproject.toml template | None | examples/ | Low | Should | not-started | |
 | 23.10.3 | Add plugin discovery debugging (`quivra plugins list`) | None | src/quivra/cli/ | Low | Should | not-started | |
 | 23.10.4 | Test entry points work correctly with pip install | 23.10.2 | tests/integration/ | Medium | Should | not-started | |

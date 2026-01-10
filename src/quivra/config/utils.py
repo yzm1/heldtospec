@@ -102,15 +102,12 @@ def get_all_metrics_from_task(task: "AnalysisTask") -> list[tuple[str, dict[str,
         >>> get_all_metrics_from_task(task)
         [("row_count", {}), ("regex_match", {"pattern": "^[A-Z]+$"})]
     """
-    metrics = []
-
     # Parse default_metrics
-    for spec in task.default_metrics:
-        metrics.append(parse_metric_spec(spec))
+    metrics = [parse_metric_spec(spec) for spec in task.default_metrics]
 
     # Parse column_metrics
-    for rule in task.column_metrics:
-        for spec in rule.metrics:
-            metrics.append(parse_metric_spec(spec))
+    metrics.extend(
+        parse_metric_spec(spec) for rule in task.column_metrics for spec in rule.metrics
+    )
 
     return metrics

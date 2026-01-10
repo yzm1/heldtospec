@@ -250,6 +250,48 @@ data_slice.select(pl.len()).collect().item() == 0
 
 This avoids materializing any actual data rows when checking for empty frames.
 
+### `.to_list()` and `.to_dicts()` Calls (Audited)
+
+Audit of all `.to_list()` and `.to_dicts()` calls in `src/` (28 total):
+
+**Necessary Uses - Iteration/Keys:**
+- `scopes/strategies.py` (lines 482, 644, 739): Extracting group/partition keys for iteration
+- `scopes/strategies.py` (line 938): Converting window configs to Python dicts for iteration
+
+**Necessary Uses - Output/Serialization:**
+- `output/plugins.py` (line 23): JSON output requires Python dicts
+- `api.py` (line 60): Public API returns Python dicts
+- `cli/watch.py` (line 200): CLI display needs Python data
+- `validation/converter.py` (line 63): Converting to validation format
+
+**Necessary Uses - Display/Sampling:**
+- `profile/core.py` (line 40): Sample values for profiler display
+- `profile/analyzers/string.py` (line 22): Top value counts for display
+- `infer/engine.py` (line 51): Sample values for type inference
+- `infer/enums.py` (lines 41, 44): Enum value extraction
+
+**Necessary Uses - Python Logic:**
+- `metrics/validity_checks.py` (lines 56, 146, 235): Regex matching and type detection require Python
+- `metrics/string_checks.py` (line 153): Python string validation
+- `metrics/cross_table.py` (lines 205, 351, 643, 798, 1083, 1090): Orphan/violation reporting
+- `metrics/consistency_checks.py` (line 53): Diff result extraction
+
+**Conclusion**: All `.to_list()` and `.to_dicts()` calls are necessary. They occur at:
+1. Iteration boundaries (need concrete values to loop)
+2. Output/serialization (need Python objects for JSON)
+3. Python-based logic (regex, type checking, etc.)
+4. Display/sampling (user-facing output)
+
+### List Append Loop Optimization (Applied)
+
+Converted several `for` loop with `.append()` patterns to list comprehensions:
+
+- `scopes/strategies.py`: Column filtering with pattern matching
+- `config/utils.py`: Metric extraction from task config
+- `ingest/utils.py`: Duplicate and problematic column detection
+
+This is a micro-optimization (marginal performance gain) but improves code readability and follows Pythonic idioms.
+
 ### Sampling Strategies
 
 Quivra offers multiple strategies for different use cases:

@@ -15,6 +15,149 @@ Quivra presently supports four types of plugins:
 
 ---
 
+## Entry Point Groups Reference
+
+This section provides a complete reference for all supported entry point groups.
+
+### `quivra.loaders` - File Format Loaders
+
+**Purpose**: Register functions that can load files with specific extensions into Polars LazyFrames.
+
+**Entry Point Name**: The file extension including the dot (e.g., `.xyz`, `.custom`)
+
+**Expected Signature**:
+```python
+def loader_function(path: str) -> pl.LazyFrame:
+    ...
+```
+
+**pyproject.toml Example**:
+```toml
+[project.entry-points."quivra.loaders"]
+".xyz" = "my_package.loaders:read_xyz"
+".custom" = "my_package.loaders:read_custom"
+```
+
+**Discovery**: Loaders are discovered at import time via `importlib.metadata.entry_points()`.
+
+---
+
+### `quivra.ingest` - Data Source Plugins
+
+**Purpose**: Register classes that can load data from non-file sources (APIs, databases, streams).
+
+**Entry Point Name**: A unique identifier for your source type
+
+**Expected Interface**: Must implement `DataSourcePlugin` protocol:
+```python
+from quivra.ingest.base import DataSourcePlugin, DataSourceDefinition
+import polars as pl
+
+class MySource(DataSourcePlugin):
+    def can_handle(self, source: DataSourceDefinition) -> bool:
+        """Return True if this plugin should handle the source."""
+        ...
+
+    def load(self, source: DataSourceDefinition) -> pl.LazyFrame:
+        """Load and return the data as a LazyFrame."""
+        ...
+```
+
+**pyproject.toml Example**:
+```toml
+[project.entry-points."quivra.ingest"]
+"kafka_source" = "my_package.sources:KafkaSource"
+"rest_api" = "my_package.sources:RestApiSource"
+```
+
+**Discovery**: Plugins are instantiated and checked via `can_handle()` during source loading.
+
+---
+
+### `quivra.outputs` - Output Target Plugins
+
+**Purpose**: Register classes that handle pipeline results (notifications, metrics export, etc.).
+
+**Entry Point Name**: The `type` value used in YAML config (e.g., `slack`, `datadog`)
+
+**Expected Interface**: Must implement `OutputTarget` protocol:
+```python
+from typing import Any
+from quivra.output.base import OutputTarget
+
+class MyOutput(OutputTarget):
+    def write(self, result: Any, config: dict[str, Any]) -> None:
+        """Write results to the target destination."""
+        ...
+```
+
+**pyproject.toml Example**:
+```toml
+[project.entry-points."quivra.outputs"]
+"slack" = "my_package.outputs:SlackNotifier"
+"webhook" = "my_package.outputs:WebhookOutput"
+```
+
+**YAML Usage**:
+```yaml
+outputs:
+  - type: slack
+    webhook_url: "https://..."
+```
+
+**Discovery**: Outputs are matched by `type` field in the outputs config section.
+
+---
+
+### `quivra.metrics` - Metric Bundles
+
+**Purpose**: Register modules containing metric functions decorated with `@register`.
+
+**Entry Point Name**: A unique identifier for your metric bundle
+
+**Expected Structure**: A module where metrics are defined using the `@register` decorator:
+```python
+from quivra.metrics import register
+
+@register
+def my_custom_metric(df: pl.LazyFrame, param: str) -> float:
+    """A custom metric implementation."""
+    ...
+```
+
+**pyproject.toml Example**:
+```toml
+[project.entry-points."quivra.metrics"]
+"finance_metrics" = "my_company.metrics.finance"
+"compliance_checks" = "my_company.metrics.compliance"
+```
+
+**Discovery**: Modules are imported during Quivra startup, triggering `@register` decorators.
+
+---
+
+### Discovering Installed Plugins
+
+Use Python's `importlib.metadata` to list installed plugins:
+
+```python
+from importlib.metadata import entry_points
+
+# List all Quivra entry point groups
+for group in ["quivra.loaders", "quivra.ingest", "quivra.outputs", "quivra.metrics"]:
+    eps = entry_points(group=group)
+    print(f"\n{group}:")
+    for ep in eps:
+        print(f"  {ep.name} -> {ep.value}")
+```
+
+Or use the CLI (if available):
+```bash
+quivra plugins list  # Shows all registered plugins
+```
+
+---
+
 ## 1. Data Loaders
 
 Use Data Loaders when you have a file-based workflow but need to support a custom file format that Quivra doesn't understand by default.

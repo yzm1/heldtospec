@@ -217,11 +217,11 @@ class Scope(ABC):
 
         # Apply include filter
         if columns:
-            included = []
-            for col in result:
-                if any(self._matches_pattern(col, pattern) for pattern in columns):
-                    included.append(col)
-            result = included
+            result = [
+                col
+                for col in result
+                if any(self._matches_pattern(col, pattern) for pattern in columns)
+            ]
             logger.debug(
                 f"After 'columns' filter: {len(result)} columns remain from {len(available_columns)}"
             )

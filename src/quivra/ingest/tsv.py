@@ -2,7 +2,7 @@ from functools import lru_cache
 
 import polars as pl
 
-from .cache import CACHE_SIZE
+from .cache import CACHE_SIZE, INFER_SCHEMA_LENGTH
 from .loaders import register_loader
 
 
@@ -11,5 +11,7 @@ from .loaders import register_loader
 def read_tsv(path: str) -> pl.LazyFrame:
     """
     Reads a TSV file into a Polars LazyFrame.
+
+    Schema inference depth is configurable via QUIVRA_INFER_SCHEMA_LENGTH (default: 1000).
     """
-    return pl.scan_csv(path, separator="\t")
+    return pl.scan_csv(path, separator="\t", infer_schema_length=INFER_SCHEMA_LENGTH)

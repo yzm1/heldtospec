@@ -243,6 +243,9 @@ Quivra respects the following environment variables:
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `QUIVRA_METRIC_PATH` | Path to load custom metrics from | None |
+| `QUIVRA_FILE_CACHE_SIZE` | Max entries in file loader LRU cache (0 to disable) | 32 |
+| `QUIVRA_INFER_SCHEMA_LENGTH` | Rows to sample for CSV/TSV schema inference | 1000 |
+| `QUIVRA_SCHEMA_CACHE` | Enable/disable schema caching (0 or 1) | 1 |
 | `LOG_LEVEL` | Logging verbosity (DEBUG, INFO, WARN, ERROR) | INFO |
 | `NO_COLOR` | Disable terminal colors (useful for logs) | False |
 

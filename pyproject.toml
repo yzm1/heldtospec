@@ -102,6 +102,13 @@ duckdb = [
 # === Convenience Extras ===
 # all: Install all optional data source connectors and metric packages
 all = ["quivra[ml]", "quivra[llm]", "quivra[db]", "quivra[excel]", "quivra[xml]", "quivra[delta]", "quivra[iceberg]"]
+# docs: Documentation building with MkDocs Material
+docs = [
+    "mkdocs>=1.5.0",
+    "mkdocs-material>=9.5.0",
+    "mkdocstrings[python]>=0.24.0",
+    "pymdown-extensions>=10.7.0",
+]
 # dev: Full development environment with testing, linting, and all optional deps
 dev = [
     "pytest>=8.3.5",
@@ -112,6 +119,7 @@ dev = [
     "mypy",
     "tox",
     "quivra[all]",
+    "quivra[docs]",
 ]
 
 [project.urls]

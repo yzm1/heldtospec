@@ -1,3 +1,4 @@
+import sys
 import time
 from concurrent.futures import Executor
 from typing import Any, Optional
@@ -20,8 +21,13 @@ from .timeout import TimeoutContext
 class PipelineExecutor:
     """Executes a pipeline based on the provided configuration and degradation mode."""
 
-    def __init__(self, mode: DegradationMode = DegradationMode.ALLOW_PARTIAL):
+    def __init__(
+        self,
+        mode: DegradationMode = DegradationMode.ALLOW_PARTIAL,
+        explain: bool = False,
+    ):
         self.mode = mode
+        self.explain = explain
 
     def execute(
         self,
@@ -57,13 +63,28 @@ class PipelineExecutor:
                 timeout_ctx.check()
 
             try:
-                data_sources_cache[ds_def.name] = build_dataset(
+                lf = build_dataset(
                     ds_def,
                     executor=executor,
                     retry_policy=retry_policy,
                     sampling_config=sampling_config,
                     degradation_policy=policy,
                 )
+                data_sources_cache[ds_def.name] = lf
+
+                # Print query plan if explain mode is enabled
+                if self.explain:
+                    try:
+                        plan = lf.explain()
+                        print(f"\n=== Query Plan for '{ds_def.name}' ===")
+                        print(plan)
+                        print("=" * 40)
+                        sys.stdout.flush()
+                    except Exception as e:
+                        logger.warning(
+                            f"Could not generate explain plan for '{ds_def.name}': {e}"
+                        )
+
                 res_exec.record_result(True)
             except Exception as e:
                 msg = f"Failed to build source '{ds_def.name}': {e}"
