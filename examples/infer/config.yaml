@@ -4,14 +4,17 @@
 
 version: '0.2'
 sources:
-  main:
+- name: main
+  files:
+  - alias: main
     path: examples/infer/data.csv
 validate:
 - name: inferred_schema_check
   dataset: main
   scope: table
   checks:
-  - schema_match:
+  - name: schema_match
+    parameters:
       columns:
         id: integer
         name: string
@@ -21,48 +24,59 @@ validate:
 - name: check_completeness
   dataset: main
   scope: each_column
-  checks:
-  - column_null_percentage:
-      max: 0.01
+  checks: []
   columns:
-  - id
-  - name
-  - department
-  - salary
-  - joined_date
+    id:
+    - &id001
+      name: column_null_percentage
+      parameters:
+        max: 0.01
+    name:
+    - *id001
+    department:
+    - *id001
+    salary:
+    - *id001
+    joined_date:
+    - *id001
 - name: id_uniqueness
   dataset: main
   scope: table
   checks:
-  - column_uniqueness_percentage:
+  - name: column_uniqueness_percentage
+    parameters:
       column: id
       min: 0.99
 - name: name_uniqueness
   dataset: main
   scope: table
   checks:
-  - column_uniqueness_percentage:
+  - name: column_uniqueness_percentage
+    parameters:
       column: name
       min: 0.99
 - name: salary_uniqueness
   dataset: main
   scope: table
   checks:
-  - column_uniqueness_percentage:
+  - name: column_uniqueness_percentage
+    parameters:
       column: salary
       min: 0.99
 - name: joined_date_uniqueness
   dataset: main
   scope: table
   checks:
-  - column_uniqueness_percentage:
+  - name: column_uniqueness_percentage
+    parameters:
       column: joined_date
       min: 0.99
 - name: id_range
   dataset: main
   scope: table
   checks:
-  - range_check:
+  - name: range_check
+    parameters:
       column: id
       min: 0
       max: 6
@@ -70,7 +84,8 @@ validate:
   dataset: main
   scope: table
   checks:
-  - range_check:
+  - name: range_check
+    parameters:
       column: salary
       min: 81500
       max: 123500
@@ -78,7 +93,8 @@ validate:
   dataset: main
   scope: table
   checks:
-  - allowed_values:
+  - name: allowed_values
+    parameters:
       column: id
       values:
       - 1
@@ -91,7 +107,8 @@ validate:
   dataset: main
   scope: table
   checks:
-  - allowed_values:
+  - name: allowed_values
+    parameters:
       column: name
       values:
       - Alice
@@ -104,7 +121,8 @@ validate:
   dataset: main
   scope: table
   checks:
-  - allowed_values:
+  - name: allowed_values
+    parameters:
       column: department
       values:
       - Engineering
@@ -114,7 +132,8 @@ validate:
   dataset: main
   scope: table
   checks:
-  - allowed_values:
+  - name: allowed_values
+    parameters:
       column: salary
       values:
       - 85000
@@ -127,7 +146,8 @@ validate:
   dataset: main
   scope: table
   checks:
-  - allowed_values:
+  - name: allowed_values
+    parameters:
       column: joined_date
       values:
       - '2022-11-01'
