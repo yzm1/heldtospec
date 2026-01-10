@@ -170,6 +170,27 @@ However, since Polars itself is heavily multi-threaded for query execution, para
 - **Recommended**: Use parallel execution when running *many* independent Analysis Tasks, or when using custom Python-based metrics.
 - **Monitor**: Check CPU usage. If system load is too high, reduce `--workers`.
 
+### Controlling Polars Thread Pool
+
+Polars uses a global thread pool for parallel execution of queries. You can control this via environment variables:
+
+```bash
+# Limit Polars to 4 threads (default: number of CPU cores)
+export POLARS_MAX_THREADS=4
+
+# Run quivra with limited threading
+POLARS_MAX_THREADS=4 quivra run -c config.yaml
+```
+
+**When to limit threads:**
+- **Shared systems**: On shared servers, limit threads to avoid starving other processes
+- **Memory constraints**: Fewer threads = lower peak memory usage
+- **Nested parallelism**: When using `--parallel` with ProcessPoolExecutor, you may want to limit per-process threads to avoid over-subscription (e.g., 8 workers × 8 threads/process = 64 simultaneous threads)
+
+**Additional Polars environment variables:**
+- `POLARS_VERBOSE=1`: Enable verbose query logging
+- `POLARS_FMT_TABLE_CELL_LIST_LEN`: Control list display length in output
+
 ## Data Sampling
 
 Quivra supports automatic data sampling to drastically speed up development and debugging on large datasets. When sampling is enabled, Quivra only loads a subset of your data, allowing you to iterate on metrics and configurations in seconds rather than minutes.

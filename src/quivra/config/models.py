@@ -339,11 +339,33 @@ class HealthConfig(BaseModel):
     host: str = "0.0.0.0"
 
 
+class ConfigMetadata(BaseModel):
+    """User-defined metadata for the configuration.
+    
+    Allows storing arbitrary information like version, author, description,
+    environment, etc. for documentation and tooling purposes.
+    """
+
+    name: str | None = Field(default=None, description="Name of this configuration")
+    version: str | None = Field(default=None, description="Version identifier")
+    description: str | None = Field(default=None, description="Human-readable description")
+    author: str | None = Field(default=None, description="Author or team name")
+    environment: str | None = Field(default=None, description="Target environment (e.g., dev, staging, prod)")
+    tags: list[str] = Field(default_factory=list, description="Arbitrary tags for categorization")
+    custom: dict[str, Any] = Field(default_factory=dict, description="Additional custom metadata")
+
+    model_config = ConfigDict(extra="allow")
+
+
 class RuntimeConfig(BaseModel):
     health: HealthConfig = Field(default_factory=HealthConfig)
 
 
 class RootConfig(BaseModel):
+    metadata: ConfigMetadata = Field(
+        default_factory=ConfigMetadata,
+        description="Optional metadata about this configuration (name, version, description, etc.).",
+    )
     data_sources: list[DataSourceDefinition] = Field(
         default_factory=list,
         validation_alias=AliasChoices("data_sources", "sources", "datasets"),

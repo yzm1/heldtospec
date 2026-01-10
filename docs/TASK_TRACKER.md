@@ -1659,7 +1659,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 19.17.1 | Add OpenTelemetry integration for tracing | None | src/quivra/ | High | Could | not-started | |
 | 19.17.2 | Add Prometheus metrics endpoint | None | src/quivra/ | Medium | Could | not-started | |
-| 19.17.3 | Add per-metric timing in results output | None | src/quivra/evaluator.py | Low | Should | not-started | |
+| 19.17.3 | Add per-metric timing in results output | None | src/quivra/evaluator.py | Low | Should | completed | A1 |
 | 19.17.4 | Implement memory usage tracking | None | src/quivra/ | Medium | Could | not-started | |
 | 19.17.5 | Add request/correlation IDs for distributed tracing | None | src/quivra/log.py | Medium | Could | not-started | |
 
@@ -1805,7 +1805,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 21.7.7 | Create `quivra[bigquery]` optional dependency | None | pyproject.toml | Low | Could | not-started | |
 | 21.7.8 | Implement BigQuery direct query loader | 21.7.7 | src/quivra/ingest/bigquery.py | High | Could | not-started | |
 | 21.7.9 | Document BigQuery authentication setup | 21.7.8 | docs/CONFIG_REFERENCE.md | Low | Could | not-started | |
-| 21.7.10 | Create `quivra[duckdb]` optional dependency | None | pyproject.toml | Low | Should | not-started | |
+| 21.7.10 | Create `quivra[duckdb]` optional dependency | None | pyproject.toml | Low | Should | completed | A1 |
 | 21.7.11 | Implement DuckDB file loader (`.duckdb`, `.db`) | 21.7.10 | src/quivra/ingest/duckdb.py | Medium | Should | not-started | |
 | 21.7.12 | Document DuckDB usage | 21.7.11 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
 
@@ -1813,7 +1813,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 21.8.1 | Add `metadata` section to RootConfig schema | None | src/quivra/config/models.py | Low | Should | not-started | |
+| 21.8.1 | Add `metadata` section to RootConfig schema | None | src/quivra/config/models.py | Low | Should | completed | A1 |
 | 21.8.2 | Pass user metadata through pipeline to results | 21.8.1 | src/quivra/pipeline_executor.py | Medium | Should | not-started | |
 | 21.8.3 | Include metadata in JSON output format | 21.8.2 | src/quivra/cli/main.py | Low | Should | not-started | |
 | 21.8.4 | Include metadata in YAML output format | 21.8.2 | src/quivra/validation/formatters.py | Low | Should | not-started | |
@@ -1854,7 +1854,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 22.2.1 | Document POLARS_MAX_THREADS environment variable | None | docs/PERFORMANCE.md | Low | Should | not-started | |
+| 22.2.1 | Document POLARS_MAX_THREADS environment variable | None | docs/PERFORMANCE.md | Low | Should | completed | A1 |
 | 22.2.2 | Add --polars-threads CLI flag to control thread pool size | None | src/quivra/cli/main.py | Medium | Could | not-started | |
 | 22.2.3 | Auto-reduce POLARS_MAX_THREADS when --workers > 1 | 22.2.2 | src/quivra/cli/main.py | Medium | Should | not-started | |
 | 22.2.4 | Verify predicate_pushdown is enabled for all scan operations | None | src/quivra/ingest/ | Low | Should | not-started | |

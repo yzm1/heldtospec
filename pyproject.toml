@@ -93,6 +93,11 @@ orc = [
 hudi = [
     "pyhudi>=0.1.0",  # Python client for Apache Hudi
 ]
+# duckdb: DuckDB integration for SQL queries on local/remote data
+# Enables SQL-based analysis and efficient in-process analytics
+duckdb = [
+    "duckdb>=1.0.0",
+]
 
 # === Convenience Extras ===
 # all: Install all optional data source connectors and metric packages
