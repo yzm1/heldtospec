@@ -36,7 +36,7 @@ def get_scope(scope_name: str) -> Scope:
     if resolved_name not in _SCOPE_REGISTRY:
         # Helper to suggest valid scopes
         valid = ", ".join(sorted(_SCOPE_REGISTRY.keys()))
-        raise ConfigError(f"Unknown scope/strategy '{scope_name}'. Available: {valid}")
+        raise ConfigError(f"Unknown scope name: '{scope_name}'. Available: {valid}")
 
     scope_class = _SCOPE_REGISTRY[resolved_name]
     return scope_class()

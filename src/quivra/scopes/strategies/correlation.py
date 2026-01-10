@@ -40,7 +40,7 @@ class PredictorTargetCorrelationScope(Scope):
         ]
         if missing:
              raise ConfigError(
-                f"Task '{task_name}', Scope '{self.scope_name}': Missing columns specified in scope_options: {missing} (available: {avail_cols})"
+                f"Task '{task_name}', {self.scope_name}: Missing columns specified in scope_options: {missing} (available: {avail_cols})"
             )
 
     def generate_slices(
@@ -69,7 +69,7 @@ class PredictorTargetCorrelationScope(Scope):
                 group_keys_list = group_keys_df[opts.group_by[0]].to_list()
             else:
                 group_keys_list = [tuple(row) for row in group_keys_df.iter_rows()]
-
+        
         for grp_key_val in group_keys_list:
             meta = {"scope": self.scope_name, "task_name": task.name}
             grp_df = df
@@ -81,10 +81,10 @@ class PredictorTargetCorrelationScope(Scope):
                 filter_expr = pl.lit(True)
                 for i, key_col in enumerate(opts.group_by):
                     filter_expr &= pl.col(key_col) == current_group_keys[i]
-
+                
                 grp_df = df.filter(filter_expr)
                 meta.update(dict(zip(opts.group_by, current_group_keys, strict=False)))
-
+            
             # Correctly yield X (DataFrame) and y (Series) pair for correlation metric
             try:
                 # Need to resolve columns here too? Not really, as they are explicit.
