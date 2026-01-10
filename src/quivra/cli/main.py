@@ -367,8 +367,11 @@ def main() -> None:
                     explain=getattr(args, "explain", False),
                 )
                 if args.validate_only:
-                    logger.info("Pipeline validation successful.")
-                    sys.exit(ExitCode.SUCCESS)
+                    if exit_code == ExitCode.SUCCESS:
+                        logger.info("Pipeline validation successful.")
+                        sys.exit(ExitCode.SUCCESS)
+                    else:
+                        sys.exit(exit_code)
 
                 if args.stream:
                     if exit_code == ExitCode.SUCCESS:
