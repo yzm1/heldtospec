@@ -334,7 +334,7 @@ These plugins are maintained by the Quivra team:
 
 | Plugin | Type | Description | Install |
 |--------|------|-------------|---------|
-| *Coming soon* | output | Slack notifications | `pip install quivra-slack` |
+| **Slack** (built-in) | output | Slack webhook notifications | Built into core |
 | *Coming soon* | output | Datadog metrics | `pip install quivra-datadog` |
 | *Coming soon* | output | PagerDuty alerts | `pip install quivra-pagerduty` |
 
