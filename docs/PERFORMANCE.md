@@ -195,6 +195,52 @@ POLARS_MAX_THREADS=4 quivra run -c config.yaml
 
 Quivra supports automatic data sampling to drastically speed up development and debugging on large datasets. When sampling is enabled, Quivra only loads a subset of your data, allowing you to iterate on metrics and configurations in seconds rather than minutes.
 
+## Performance Audit Notes
+
+This section documents findings from performance audits of the codebase.
+
+### `.collect()` Calls in Scopes (Audited)
+
+The following `.collect()` calls in `src/quivra/scopes/` are **intentional and necessary**:
+
+**strategies.py:**
+- Lines 474, 636, 730: Collecting unique group keys for iteration - required to iterate over groups
+- Line 666: Extracting y series for predictor-target correlation metrics
+- Line 793: Sampling requires an eager DataFrame (Polars limitation)
+- Line 896: Getting timestamp min/max bounds for windowing
+
+**helpers.py:**
+- Line 75, 153: Collecting unique IDs/groups for iteration
+- Line 180: Extracting y series for impact analysis
+
+**Rationale**: These collects are at iteration boundaries where we need concrete values to loop over. The sliced DataFrames yielded back remain lazy.
+
+### Predicate and Projection Pushdown (Verified)
+
+All `scan_*` functions in Polars have pushdown optimizations **enabled by default**:
+- `predicate_pushdown` - filters pushed down to scan
+- `projection_pushdown` - column selection pushed down to scan
+
+Quivra's loaders in `src/quivra/ingest/` use default parameters, meaning pushdown is active:
+- `csv.py`: `pl.scan_csv()`
+- `parquet.py`: `pl.scan_parquet()`
+- `jsonl.py`: `pl.scan_ndjson()`
+- `arrow.py`: `pl.scan_ipc()`
+- `tsv.py`: `pl.scan_csv(separator="\t")`
+
+### Empty Check Optimization (Applied)
+
+Replaced inefficient pattern:
+```python
+# Before (materializes a row)
+data_slice.limit(1).collect().is_empty()
+
+# After (only computes count)
+data_slice.select(pl.len()).collect().item() == 0
+```
+
+This avoids materializing any actual data rows when checking for empty frames.
+
 ### Sampling Strategies
 
 Quivra offers multiple strategies for different use cases:

@@ -876,8 +876,8 @@
 | 12.4.9 | Create `quivra infer <source>` CLI command | 12.4.3-12.4.8 | Outputs YAML config | Medium | Should | completed | A2 |
 | 12.4.10 | Add `--strictness` flag (strict/relaxed/statistical) | 12.4.9 | CLI option | Low | Should | completed | A2 |
 | 12.4.11 | Add `--output` flag to write inferred config to file | 12.4.9 | CLI option | Low | Should | completed | A2 |
-| 12.4.12 | Document schema inference workflow | 12.4.9 | docs/SCHEMA_INFERENCE.md | Low | Should | not-started | |
-| 12.4.13 | Add example: infer → review → customize workflow | 12.4.12 | examples/infer/ | Low | Should | not-started | |
+| 12.4.12 | Document schema inference workflow | 12.4.9 | docs/SCHEMA_INFERENCE.md | Low | Should | in-progress | A2 |
+| 12.4.13 | Add example: infer → review → customize workflow | 12.4.12 | examples/infer/ | Low | Should | in-progress | A2 |
 
 ---
 
@@ -1058,11 +1058,11 @@
 | 16.2.4 | Implement `quivra contract lint` - validate contract syntax | 16.2.3 | CLI | Low | Should | completed | A1 |
 | 16.2.5 | Map contract constraints to Quivra metrics | 16.2.2 | src/quivra/contracts/mapper.py | Medium | Should | completed | A1 |
 | 16.2.6 | Implement `quivra contract verify` - validate data against contract | 16.2.5 | CLI | Medium | Should | completed | A1 |
-| 16.2.7 | Implement `quivra contract init` - generate contract from data | 16.2.2, 12.4 | Uses inference | Medium | Should | not-started | |
+| 16.2.7 | Implement `quivra contract init` - generate contract from data | 16.2.2, 12.4 | Uses inference | Medium | Should | completed | A2 |
 | 16.2.8 | Implement contract version diffing - detect breaking changes | 16.2.2 | src/quivra/contracts/differ.py | High | Could | not-started | |
 | 16.2.9 | Implement `quivra contract diff` CLI command | 16.2.8 | CLI | Low | Could | not-started | |
 | 16.2.10 | Implement `quivra contract docs` - generate markdown from contract | 16.2.2 | Documentation | Low | Could | not-started | |
-| 16.2.11 | Add `contract:` reference in dataset config | 16.2.3, 16.1.3 | Link datasets to contracts | Low | Should | not-started | |
+| 16.2.11 | Add `contract:` reference in dataset config | 16.2.3, 16.1.3 | Link datasets to contracts | Low | Should | completed | A2 |
 | 16.2.12 | Document contract workflow with examples | 16.2.6, 16.2.7 | docs/CONTRACTS.md | Low | Should | completed | A1 |
 
 ### 16.3 Anomaly Detection
@@ -1701,7 +1701,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 20.2.1 | Ensure all user-facing docs are up-to-date with 0.3.0 changes | None | docs/ | Medium | Must | completed | A1 |
 | 20.2.2 | Create comprehensive Feature List | 20.2.1 | docs/FEATURES.md | Medium | Must | completed | A1 |
 | 20.2.3 | Ensure examples exist for each major feature | 20.2.2 | examples/ | Medium | Must | completed | A1 |
-| 20.2.4 | Update Architecture Decision Records (ADRs) | None | docs/ADR/ | Low | Should | in-progress | A3 |
+| 20.2.4 | Update Architecture Decision Records (ADRs) | None | docs/ADR/ | Low | Should | completed | A3 |
 
 ### 20.3: Release Packaging
 
@@ -1806,8 +1806,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 21.7.8 | Implement BigQuery direct query loader | 21.7.7 | src/quivra/ingest/bigquery.py | High | Could | not-started | |
 | 21.7.9 | Document BigQuery authentication setup | 21.7.8 | docs/CONFIG_REFERENCE.md | Low | Could | not-started | |
 | 21.7.10 | Create `quivra[duckdb]` optional dependency | None | pyproject.toml | Low | Should | completed | A1 |
-| 21.7.11 | Implement DuckDB file loader (`.duckdb`, `.db`) | 21.7.10 | src/quivra/ingest/duckdb.py | Medium | Should | in-progress | A3 |
-| 21.7.12 | Document DuckDB usage | 21.7.11 | docs/CONFIG_REFERENCE.md | Low | Should | in-progress | A3 |
+| 21.7.11 | Implement DuckDB file loader (`.duckdb`, `.db`) | 21.7.10 | src/quivra/ingest/duckdb.py | Medium | Should | completed | A3 |
+| 21.7.12 | Document DuckDB usage | 21.7.11 | docs/CONFIG_REFERENCE.md | Low | Should | completed | A3 |
 
 ### 21.8: User Metadata in Output
 
@@ -1843,11 +1843,11 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 22.1.1 | Audit all `.collect()` calls in scopes/strategies.py | None | src/quivra/scopes/strategies.py | Low | Should | not-started | |
+| 22.1.1 | Audit all `.collect()` calls in scopes/strategies.py | None | src/quivra/scopes/strategies.py | Low | Should | completed | A1 |
 | 22.1.2 | Refactor GroupedColumnIterativeScope to batch group key collection | 22.1.1 | strategies.py:474 | Medium | Should | not-started | |
 | 22.1.3 | Refactor SliceColumnIterativeScope to avoid per-group collect | 22.1.1 | strategies.py:636 | Medium | Should | not-started | |
 | 22.1.4 | Refactor PartitionedScope to batch partition iteration | 22.1.1 | strategies.py:730 | Medium | Should | not-started | |
-| 22.1.5 | Audit `.collect()` calls in scopes/helpers.py | None | src/quivra/scopes/helpers.py | Low | Should | not-started | |
+| 22.1.5 | Audit `.collect()` calls in scopes/helpers.py | None | src/quivra/scopes/helpers.py | Low | Should | completed | A1 |
 | 22.1.6 | Add performance regression test for scope iteration | 22.1.2 | tests/unit/test_scope_perf.py | Medium | Should | not-started | |
 
 ### 22.2: Polars Query Optimization
@@ -1857,8 +1857,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 22.2.1 | Document POLARS_MAX_THREADS environment variable | None | docs/PERFORMANCE.md | Low | Should | completed | A1 |
 | 22.2.2 | Add --polars-threads CLI flag to control thread pool size | None | src/quivra/cli/main.py | Medium | Could | not-started | |
 | 22.2.3 | Auto-reduce POLARS_MAX_THREADS when --workers > 1 | 22.2.2 | src/quivra/cli/main.py | Medium | Should | not-started | |
-| 22.2.4 | Verify predicate_pushdown is enabled for all scan operations | None | src/quivra/ingest/ | Low | Should | not-started | |
-| 22.2.5 | Verify projection_pushdown is enabled for all scan operations | None | src/quivra/ingest/ | Low | Should | not-started | |
+| 22.2.4 | Verify predicate_pushdown is enabled for all scan operations | None | src/quivra/ingest/ | Low | Should | completed | A1 |
+| 22.2.5 | Verify projection_pushdown is enabled for all scan operations | None | src/quivra/ingest/ | Low | Should | completed | A1 |
 | 22.2.6 | Add explain() output option for query plan debugging | None | src/quivra/cli/main.py | Medium | Could | not-started | |
 
 ### 22.3: Column Pruning at Scan Time
@@ -1948,7 +1948,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 22.11.1 | Audit 91 logger.debug calls for hot-path overhead | None | src/quivra/ | Low | Should | not-started | |
 | 22.11.2 | Add lazy log message formatting (avoid string interpolation) | 22.11.1 | src/quivra/ | Medium | Should | not-started | |
-| 22.11.3 | Add --log-level CLI flag to reduce logging in benchmarks | None | src/quivra/cli/main.py | Low | Should | not-started | |
+| 22.11.3 | Add --log-level CLI flag to reduce logging in benchmarks | None | src/quivra/cli/main.py | Low | Should | completed | A1 |
 
 ### 22.12: List/DataFrame Construction Optimization
 
@@ -2007,9 +2007,9 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 22.18.1 | Replace `.limit(1).collect().is_empty()` with `.first().is_none()` | None | src/quivra/evaluator.py | Low | Should | not-started | |
+| 22.18.1 | Replace `.limit(1).collect().is_empty()` with `.first().is_none()` | None | src/quivra/evaluator.py | Low | Should | completed | A1 |
 | 22.18.2 | Audit all empty checks for unnecessary materialization | 22.18.1 | src/quivra/ | Low | Should | not-started | |
-| 22.18.3 | Use `collect_schema()` instead of collect() for schema-only checks | None | src/quivra/ | Low | Should | not-started | |
+| 22.18.3 | Use `collect_schema()` instead of collect() for schema-only checks | None | src/quivra/ | Low | Should | completed | A1 |
 
 ### 22.19: Chunked Processing
 

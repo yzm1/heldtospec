@@ -5,6 +5,7 @@ from pathlib import Path
 from rich.console import Console
 from rich.panel import Panel
 
+from quivra.cli.contract_init import handle_contract_init
 from quivra.contracts.mapper import checks_to_v1_config, contract_to_checks
 from quivra.contracts.parser import load_contract
 from quivra.errors import ConfigError, ExitCode
@@ -125,6 +126,14 @@ def register_contract_commands(subparsers):
         "lint", help="Validate contract syntax"
     )
     lint_parser.add_argument("path", type=Path, help="Path to the contract YAML file")
+
+    # init command
+    init_parser = contract_subparsers.add_parser(
+        "init", help="Initialize a contract from data"
+    )
+    init_parser.add_argument("path", help="Path to data file")
+    init_parser.add_argument("--name", help="Contract name", default="dataset")
+    init_parser.add_argument("--output", "-o", help="Output file")
 
     # verify command
     verify_parser = contract_subparsers.add_parser(

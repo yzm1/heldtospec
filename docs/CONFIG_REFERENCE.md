@@ -109,7 +109,7 @@ sources:
 
 ### File Sources
 
-Defines a file-based data source (CSV, TSV, JSON, JSONL, Parquet, Arrow/Feather, Excel, YAML, TOML, XML, SQLite, Avro, Delta Lake, Iceberg). Supports local paths and remote URLs (S3, HTTP/HTTPS).
+Defines a file-based data source (CSV, TSV, JSON, JSONL, Parquet, Arrow/Feather, Excel, YAML, TOML, XML, SQLite, DuckDB, Avro, Delta Lake, Iceberg). Supports local paths and remote URLs (S3, HTTP/HTTPS).
 
 ```yaml
 - alias: my_file                        # Required: unique identifier within data source
@@ -141,8 +141,8 @@ Defines a file-based data source (CSV, TSV, JSON, JSONL, Parquet, Arrow/Feather,
 | `table` | string \| null | No | `null` | For SQLite files: Table name to read |
 | `query` | string \| null | No | `null` | For SQLite files: SQL query to execute |
 | `xpath` | string \| null | No | `null` | For XML files: XPath expression to select elements (e.g., `"//book"`). Requires `quivra[xml]`. |
-| `table` | string \| null | No | `null` | For SQLite files: Name of the table to read. |
-| `query` | string \| null | No | `null` | For SQLite files: SQL query to execute. Takes precedence over `table`. |
+| `table` | string \| null | No | `null` | For SQLite/DuckDB files: Name of the table to read. |
+| `query` | string \| null | No | `null` | For SQLite/DuckDB files: SQL query to execute. Takes precedence over `table`. |
 | `json_columns_to_normalize` | list[string] \| null | No | `null` | Columns containing JSON strings to expand into separate columns |
 
 #### Supported File Formats
@@ -158,6 +158,7 @@ Defines a file-based data source (CSV, TSV, JSON, JSONL, Parquet, Arrow/Feather,
 - **TOML**: `.toml` - TOML file. Loaded eagerly. Supports `data_path`.
 - **XML**: `.xml` - XML file. Loaded eagerly. Supports `xpath` for element selection. Requires `quivra[xml]`.
 - **SQLite**: `.db`, `.sqlite`, `.sqlite3` - SQLite database file. Supports `table` or `query`. Uses `connectorx` if available (install `quivra[db]`), falls back to `sqlite3`.
+- **DuckDB**: `.duckdb`, `.db` - DuckDB OLAP database. Supports `table` or `query`. Requires `quivra[duckdb]`. For `.db` files, auto-detects SQLite vs DuckDB format.
 
 > **Important:** JSON, YAML, and TOML are first-class data sources in Quivra. Once loaded into a DataFrame, **all metrics work identically** regardless of the source format. You can join CSV with JSON, validate API responses, or analyze configuration files using the same validation logic.
 
@@ -271,6 +272,62 @@ path: "s3://my-bucket/data/file.parquet"
 path: "https://example.com/data.csv?token=abc123"
 # Query parameters are automatically handled
 ```
+
+#### DuckDB File Databases
+
+DuckDB is an embedded OLAP database that's useful for local analytics and multi-format data lakes. Quivra can read DuckDB files directly or use SQL queries against DuckDB tables.
+
+**Installation:**
+```bash
+pip install quivra[duckdb]
+```
+
+**Basic table read:**
+```yaml
+sources:
+  - name: sales_data
+    files:
+      - alias: transactions
+        path: "data/warehouse.duckdb"
+        type: duckdb
+        table: sales_transactions  # Read specific table
+```
+
+**Custom SQL query:**
+```yaml
+sources:
+  - name: filtered_sales
+    files:
+      - alias: us_sales
+        path: "data/warehouse.duckdb"
+        type: duckdb
+        query: |
+          SELECT *
+          FROM sales
+          WHERE region = 'US' AND amount > 100
+```
+
+**Auto-detection for .db files:**
+```yaml
+# Quivra auto-detects if .db is SQLite or DuckDB
+sources:
+  - name: data
+    files:
+      - alias: mydata
+        path: "data/database.db"  # Auto-detects format
+        # Add 'type: duckdb' to skip detection
+```
+
+**Notes:**
+- DuckDB queries execute in the database, results are loaded into Polars
+- Supports complex SQL: JOINs, aggregations, window functions
+- If no `table` or `query` specified, reads first table alphabetically
+- DuckDB is optimized for OLAP workloads (analytics, aggregations)
+- Use DuckDB for: data lake queries, cross-format joins (Parquet + CSV), local analytics
+
+**When to use DuckDB vs direct file loading:**
+- **Use DuckDB** for: complex SQL preprocessing, multi-file joins in SQL, aggregations before validation
+- **Use direct files** for: simple validation, single files, leveraging Polars lazy evaluation
 
 ---
 

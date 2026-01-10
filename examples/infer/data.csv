@@ -1,0 +1,7 @@
+id,name,department,salary,joined_date
+1,Alice,Engineering,100000,2023-01-15
+2,Bob,Sales,85000,2023-02-20
+3,Charlie,Engineering,120000,2022-11-01
+4,David,Marketing,90000,2023-03-10
+5,Eve,Engineering,105000,2023-01-20
+6,Frank,Sales,88000,2023-04-05

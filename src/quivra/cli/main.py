@@ -670,6 +670,11 @@ def main() -> None:
             sys.exit(lint_contract(args.path))
         elif args.contract_command == "verify":
             sys.exit(verify_contract(args.contract_path, args.data_path))
+        elif args.contract_command == "init":
+            from .contract_init import handle_contract_init
+
+            handle_contract_init(args)
+            sys.exit(0)
 
     if hasattr(args, "command") and args.command == "watch":
         if args.watch_command == "learn":

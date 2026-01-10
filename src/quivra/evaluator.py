@@ -201,7 +201,7 @@ def _apply_metric_and_get_value(
     Applies a single metric function to the given data_input with parameters.
     Parameters are passed as **kwargs to the metric function.
     If the metric accepts a 'references' parameter, it will be injected.
-    
+
     Returns:
         Tuple of (MetricResult, duration_ms) where duration_ms is the execution time in milliseconds.
     """
@@ -527,8 +527,10 @@ def _process_slice_safe(
     try:
         if isinstance(data_slice, pl.LazyFrame):
             slice_schema = data_slice.collect_schema()
+            # Use select(pl.len()) instead of limit(1).collect().is_empty() for efficiency
             is_slice_empty = (
-                not slice_schema.names() or data_slice.limit(1).collect().is_empty()
+                not slice_schema.names()
+                or data_slice.select(pl.len()).collect().item() == 0
             )
         elif (
             isinstance(data_slice, tuple)
@@ -536,9 +538,10 @@ def _process_slice_safe(
         ):
             X_lazy, y_series = data_slice
             x_schema = X_lazy.collect_schema()
+            # Use select(pl.len()) instead of limit(1).collect().is_empty() for efficiency
             is_slice_empty = (
                 not x_schema.names()
-                or X_lazy.limit(1).collect().is_empty()
+                or X_lazy.select(pl.len()).collect().item() == 0
                 or y_series.is_empty()
             )
         else:  # Should not happen with current strategies

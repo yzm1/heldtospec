@@ -111,6 +111,10 @@ class DataSourceDefinition(BaseModel):
     name: str
     files: list[FileSource | DatabaseSource]
     join: list[JoinRule] = Field(default_factory=list)
+    contract: str | None = Field(
+        default=None,
+        description="Path to a data contract file (YAML) to validate this dataset against.",
+    )
 
 
 class ColumnMetricRule(BaseModel):
