@@ -11,6 +11,10 @@ from .grouped import (
     GroupedColumnIterativeScope,
     GroupedColumnIterativeScopeOptions,
 )
+from .partitioned import (
+    PartitionedScope,
+    PartitionedScopeOptions,
+)
 from .registry import get_scope, register_scope
 from .row_scope import (
     EachRowScope,
@@ -27,6 +31,7 @@ ALL_SCOPES = [
     ColumnGlobalScope,
     EachRowScope,
     GroupedColumnIterativeScope,
+    PartitionedScope,
     PredictorTargetCorrelationScope,
     SliceAggregateScope,
     SliceColumnIterativeScope,
