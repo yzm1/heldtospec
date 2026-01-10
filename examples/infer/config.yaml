@@ -15,7 +15,7 @@ validate:
   checks:
   - name: schema_match
     parameters:
-      columns:
+      expected_schema:
         id: integer
         name: string
         department: string
@@ -29,8 +29,7 @@ validate:
     id:
     - &id001
       name: column_null_percentage
-      parameters:
-        max: 0.01
+      parameters: {}
     name:
     - *id001
     department:
@@ -41,118 +40,125 @@ validate:
     - *id001
 - name: id_uniqueness
   dataset: main
-  scope: table
-  checks:
-  - name: column_uniqueness_percentage
-    parameters:
-      column: id
-      min: 0.99
+  scope: each_column
+  checks: []
+  columns:
+    id:
+    - name: column_uniqueness_percentage
+      parameters: {}
 - name: name_uniqueness
   dataset: main
-  scope: table
-  checks:
-  - name: column_uniqueness_percentage
-    parameters:
-      column: name
-      min: 0.99
+  scope: each_column
+  checks: []
+  columns:
+    name:
+    - name: column_uniqueness_percentage
+      parameters: {}
 - name: salary_uniqueness
   dataset: main
-  scope: table
-  checks:
-  - name: column_uniqueness_percentage
-    parameters:
-      column: salary
-      min: 0.99
+  scope: each_column
+  checks: []
+  columns:
+    salary:
+    - name: column_uniqueness_percentage
+      parameters: {}
 - name: joined_date_uniqueness
   dataset: main
-  scope: table
-  checks:
-  - name: column_uniqueness_percentage
-    parameters:
-      column: joined_date
-      min: 0.99
+  scope: each_column
+  checks: []
+  columns:
+    joined_date:
+    - name: column_uniqueness_percentage
+      parameters: {}
 - name: id_range
   dataset: main
-  scope: table
-  checks:
-  - name: range_check
-    parameters:
-      column: id
-      min: 0
-      max: 6
+  scope: each_column
+  checks: []
+  columns:
+    id:
+    - name: range_check
+      parameters:
+        min: 0
+        max: 6
 - name: salary_range
   dataset: main
-  scope: table
-  checks:
-  - name: range_check
-    parameters:
-      column: salary
-      min: 81500
-      max: 123500
+  scope: each_column
+  checks: []
+  columns:
+    salary:
+    - name: range_check
+      parameters:
+        min: 81500
+        max: 123500
 - name: id_allowed_values
   dataset: main
-  scope: table
-  checks:
-  - name: allowed_values
-    parameters:
-      column: id
-      values:
-      - 1
-      - 2
-      - 3
-      - 4
-      - 5
-      - 6
+  scope: each_column
+  checks: []
+  columns:
+    id:
+    - name: allowed_values
+      parameters:
+        values:
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
 - name: name_allowed_values
   dataset: main
-  scope: table
-  checks:
-  - name: allowed_values
-    parameters:
-      column: name
-      values:
-      - Alice
-      - Bob
-      - Charlie
-      - David
-      - Eve
-      - Frank
+  scope: each_column
+  checks: []
+  columns:
+    name:
+    - name: allowed_values
+      parameters:
+        values:
+        - Alice
+        - Bob
+        - Charlie
+        - David
+        - Eve
+        - Frank
 - name: department_allowed_values
   dataset: main
-  scope: table
-  checks:
-  - name: allowed_values
-    parameters:
-      column: department
-      values:
-      - Engineering
-      - Marketing
-      - Sales
+  scope: each_column
+  checks: []
+  columns:
+    department:
+    - name: allowed_values
+      parameters:
+        values:
+        - Engineering
+        - Marketing
+        - Sales
 - name: salary_allowed_values
   dataset: main
-  scope: table
-  checks:
-  - name: allowed_values
-    parameters:
-      column: salary
-      values:
-      - 85000
-      - 88000
-      - 90000
-      - 100000
-      - 105000
-      - 120000
+  scope: each_column
+  checks: []
+  columns:
+    salary:
+    - name: allowed_values
+      parameters:
+        values:
+        - 85000
+        - 88000
+        - 90000
+        - 100000
+        - 105000
+        - 120000
 - name: joined_date_allowed_values
   dataset: main
-  scope: table
-  checks:
-  - name: allowed_values
-    parameters:
-      column: joined_date
-      values:
-      - '2022-11-01'
-      - '2023-01-15'
-      - '2023-01-20'
-      - '2023-02-20'
-      - '2023-03-10'
-      - '2023-04-05'
+  scope: each_column
+  checks: []
+  columns:
+    joined_date:
+    - name: allowed_values
+      parameters:
+        values:
+        - '2022-11-01'
+        - '2023-01-15'
+        - '2023-01-20'
+        - '2023-02-20'
+        - '2023-03-10'
+        - '2023-04-05'

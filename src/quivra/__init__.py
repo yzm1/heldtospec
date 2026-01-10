@@ -1,3 +1,5 @@
+__version__ = "0.3.0"
+
 from .api import ValidationResult, validate, validate_config
 from .capabilities import ScopeCapability
 from .config import RootConfig
