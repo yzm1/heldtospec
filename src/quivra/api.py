@@ -67,6 +67,91 @@ class ValidationResult:
         data = self.to_dict()
         return json.dumps(data, indent=2, default=str)
 
+    def _repr_html_(self) -> str:
+        """Rich HTML representation for Jupyter notebooks.
+
+        Returns:
+            Formatted HTML table with summary and violations
+        """
+        # Status badge styling
+        if self.passed:
+            status_badge = '<span style="background-color: #28a745; color: white; padding: 3px 8px; border-radius: 3px; font-weight: bold;">✓ PASSED</span>'
+        else:
+            status_badge = '<span style="background-color: #dc3545; color: white; padding: 3px 8px; border-radius: 3px; font-weight: bold;">✗ FAILED</span>'
+
+        # Build HTML
+        html_parts = [
+            '<div style="font-family: system-ui, -apple-system, sans-serif; border: 1px solid #dee2e6; border-radius: 4px; padding: 15px; margin: 10px 0;">',
+            f'<h3 style="margin-top: 0; color: #212529;">Quivra Validation Result {status_badge}</h3>',
+            '<div style="margin: 10px 0;">',
+            f'<strong>Total Results:</strong> {len(self.results)} metrics evaluated<br>',
+            f'<strong>Exit Code:</strong> {self.exit_code}<br>',
+        ]
+
+        # Add violations section if any
+        if self.violations:
+            html_parts.append(f'<strong style="color: #dc3545;">Violations:</strong> {len(self.violations)}<br>')
+            html_parts.append('</div>')
+
+            # Build violations table
+            html_parts.append('<details open style="margin-top: 10px;">')
+            html_parts.append('<summary style="cursor: pointer; font-weight: bold; color: #dc3545;">View Violations</summary>')
+            html_parts.append('<table style="width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 13px;">')
+            html_parts.append(
+                '<thead><tr style="background-color: #f8f9fa; border-bottom: 2px solid #dee2e6;">'
+                '<th style="padding: 8px; text-align: left;">Metric</th>'
+                '<th style="padding: 8px; text-align: left;">Column</th>'
+                '<th style="padding: 8px; text-align: right;">Value</th>'
+                '<th style="padding: 8px; text-align: left;">Threshold</th>'
+                '</tr></thead><tbody>'
+            )
+
+            for i, v in enumerate(self.violations):
+                row_style = 'background-color: #fff3cd;' if i % 2 == 0 else 'background-color: #fffbec;'
+                metric = v.get('metric', '')
+                column = v.get('column', '') or '—'
+                value = v.get('value', '')
+                threshold_type = v.get('threshold_type', '')
+                threshold = v.get('threshold', '')
+                threshold_str = f"{threshold_type} {threshold}"
+
+                html_parts.append(
+                    f'<tr style="{row_style}">'
+                    f'<td style="padding: 6px;">{metric}</td>'
+                    f'<td style="padding: 6px;">{column}</td>'
+                    f'<td style="padding: 6px; text-align: right; font-family: monospace;">{value}</td>'
+                    f'<td style="padding: 6px;">{threshold_str}</td>'
+                    '</tr>'
+                )
+
+            html_parts.append('</tbody></table>')
+            html_parts.append('</details>')
+        else:
+            html_parts.append('</div>')
+
+        # Add results preview
+        if len(self.results) > 0:
+            html_parts.append('<details style="margin-top: 10px;">')
+            html_parts.append('<summary style="cursor: pointer; font-weight: bold;">View Results Preview (first 5 rows)</summary>')
+            html_parts.append('<div style="margin-top: 10px; overflow-x: auto;">')
+
+            # Convert first 5 rows to HTML using Polars' built-in method
+            try:
+                # Limit to first 5 rows for preview
+                preview_df = self.results.head(5)
+                # Use Polars' internal HTML representation with some styling
+                df_html = preview_df._repr_html_()
+                html_parts.append(df_html)
+            except Exception:
+                # Fallback if _repr_html_ not available
+                html_parts.append(f'<pre>{self.results.head(5)}</pre>')
+
+            html_parts.append('</div>')
+            html_parts.append('</details>')
+
+        html_parts.append('</div>')
+        return ''.join(html_parts)
+
 
 def validate(
     config: str | Path | RootConfig,

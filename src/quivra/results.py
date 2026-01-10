@@ -48,6 +48,47 @@ class TaskResult:
     def is_success(self) -> bool:
         return self.status == ExecutionStatus.SUCCESS
 
+    def _repr_html_(self) -> str:
+        """Rich HTML representation for Jupyter notebooks."""
+        # Status badge
+        status_colors = {
+            ExecutionStatus.SUCCESS: '#28a745',
+            ExecutionStatus.FAILURE: '#dc3545',
+            ExecutionStatus.PARTIAL: '#ffc107',
+            ExecutionStatus.SKIPPED: '#6c757d',
+            ExecutionStatus.CANCELLED: '#6c757d',
+            ExecutionStatus.ERROR: '#dc3545',
+        }
+        status_color = status_colors.get(self.status, '#6c757d')
+        status_badge = f'<span style="background-color: {status_color}; color: white; padding: 2px 6px; border-radius: 3px; font-size: 11px; font-weight: bold;">{self.status.value.upper()}</span>'
+
+        html = [
+            '<div style="font-family: system-ui, -apple-system, sans-serif; border: 1px solid #dee2e6; border-radius: 4px; padding: 12px; margin: 8px 0; background-color: #f8f9fa;">',
+            f'<h4 style="margin: 0 0 8px 0; color: #212529;">Task: {self.task_name} {status_badge}</h4>',
+            '<div style="font-size: 13px;">',
+            f'<strong>Records:</strong> {len(self.records)} | ',
+            f'<strong>Violations:</strong> {len(self.violations)} | ',
+            f'<strong>Duration:</strong> {self.duration_seconds:.2f}s',
+        ]
+
+        if self.error:
+            html.append(f'<br><span style="color: #dc3545;"><strong>Error:</strong> {self.error}</span>')
+
+        html.append('</div>')
+
+        # Show violations if any
+        if self.violations:
+            html.append('<details style="margin-top: 8px;"><summary style="cursor: pointer; font-size: 12px; font-weight: bold;">View Violations</summary>')
+            html.append('<ul style="margin: 5px 0; padding-left: 20px; font-size: 12px;">')
+            for v in self.violations[:10]:  # Limit to first 10
+                html.append(f'<li>{v.metric} ({v.column or "table"}): {v.value} {v.threshold_type} {v.threshold}</li>')
+            if len(self.violations) > 10:
+                html.append(f'<li><em>... and {len(self.violations) - 10} more</em></li>')
+            html.append('</ul></details>')
+
+        html.append('</div>')
+        return ''.join(html)
+
 
 @dataclass
 class RunResult:
@@ -70,3 +111,46 @@ class RunResult:
     @property
     def violation_count(self) -> int:
         return sum(len(t.violations) for t in self.tasks)
+
+    def _repr_html_(self) -> str:
+        """Rich HTML representation for Jupyter notebooks."""
+        # Overall status badge
+        status_colors = {
+            ExecutionStatus.SUCCESS: '#28a745',
+            ExecutionStatus.FAILURE: '#dc3545',
+            ExecutionStatus.PARTIAL: '#ffc107',
+            ExecutionStatus.ERROR: '#dc3545',
+        }
+        status_color = status_colors.get(self.status, '#6c757d')
+        status_badge = f'<span style="background-color: {status_color}; color: white; padding: 3px 8px; border-radius: 3px; font-weight: bold;">{self.status.value.upper()}</span>'
+
+        html = [
+            '<div style="font-family: system-ui, -apple-system, sans-serif; border: 2px solid #dee2e6; border-radius: 6px; padding: 15px; margin: 10px 0;">',
+            f'<h3 style="margin-top: 0; color: #212529;">Pipeline Run {status_badge}</h3>',
+            '<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 15px 0; padding: 10px; background-color: #f8f9fa; border-radius: 4px;">',
+            f'<div><strong>Tasks:</strong> {len(self.tasks)}</div>',
+            f'<div><strong>Metrics:</strong> {self.metric_count}</div>',
+            f'<div><strong>Violations:</strong> {self.violation_count}</div>',
+            f'<div><strong>Duration:</strong> {self.duration_seconds:.2f}s</div>',
+            '</div>',
+        ]
+
+        # Show global errors if any
+        if self.global_errors:
+            html.append('<div style="margin: 10px 0; padding: 10px; background-color: #f8d7da; border-left: 4px solid #dc3545; border-radius: 4px;">')
+            html.append(f'<strong style="color: #721c24;">Global Errors ({len(self.global_errors)}):</strong>')
+            html.append('<ul style="margin: 5px 0; padding-left: 20px;">')
+            for err in self.global_errors:
+                html.append(f'<li>{err}</li>')
+            html.append('</ul></div>')
+
+        # Show task summaries
+        if self.tasks:
+            html.append('<details open style="margin-top: 10px;"><summary style="cursor: pointer; font-weight: bold;">Task Results</summary>')
+            html.append('<div style="margin-top: 10px;">')
+            for task in self.tasks:
+                html.append(task._repr_html_())
+            html.append('</div></details>')
+
+        html.append('</div>')
+        return ''.join(html)
