@@ -1596,7 +1596,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 19.10.2 | Implement `column_skewness` metric (distribution skew) | None | src/metrics/stats.py | Medium | Should | completed | A1 |
 | 19.10.3 | Implement `column_kurtosis` metric (tail behavior) | None | src/metrics/stats.py | Medium | Should | completed | A1 |
 | 19.10.4 | Implement `freshness_check` metric (data staleness) | None | src/metrics/temporal.py | Medium | Should | completed | A3 |
-| 19.10.5 | Implement `volume_anomaly` metric (row count deviation) | None | src/metrics/stability_checks.py | Medium | Could | not-started | |
+| 19.10.5 | Implement `volume_anomaly` metric (row count deviation) | None | src/metrics/stability_checks.py | Medium | Could | in-progress | A3 |
 | 19.10.6 | Implement `schema_drift` metric (detect column changes) | None | src/metrics/schema_checks.py | Medium | Should | completed | A3 |
 | 19.10.7 | Implement `distribution_shift` metric (KS-test/PSI) | None | src/metrics/stats.py | High | Could | not-started | |
 | 19.10.8 | Implement `join_key_uniqueness` metric (pre-join validation) | None | src/metrics/cross_table.py | Low | Could | completed | A3 |
@@ -1640,7 +1640,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 19.15.1 | Add plugin test fixtures (`quivra.testing` module) | None | src/quivra/testing/ | Medium | Should | not-started | |
+| 19.15.1 | Add plugin test fixtures (`quivra.testing` module) | None | src/quivra/testing/ | Medium | Should | in-progress | A3 |
 | 19.15.2 | Add API versioning to plugin entry points | None | pyproject.toml | Low | Could | not-started | |
 | 19.15.3 | Create plugin template generator (`quivra create-plugin`) | None | src/quivra/cli/ | Medium | Could | not-started | |
 | 19.15.4 | Document community plugins in PLUGINS.md | None | docs/PLUGINS.md | Low | Should | completed | A1 |
