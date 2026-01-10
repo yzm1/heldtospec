@@ -87,12 +87,12 @@ def test_load_source_database():
         lf = load_source(source)
 
         assert isinstance(lf, pl.LazyFrame)
-        mock_read_db.assert_called_once_with("sqlite:///:memory:", "SELECT * FROM data")
-
-        # Verify column selection happened (since cols=["a"])
-        res = lf.collect()
-        assert res.columns == ["a"]
-        assert res.shape == (2, 1)
+        mock_read_db.assert_called_once_with(
+            "sqlite:///:memory:",
+            "SELECT * FROM data",
+            row_filter=None,
+            cols=["a"],
+        )
 
 
 def test_load_source_database_rename():

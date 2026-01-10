@@ -83,7 +83,7 @@ class FileSource(BaseModel):
     path: str
     cols: list[str] | Literal["All", "None"] = "All"
     rename: dict[str, str] = Field(default_factory=dict)
-    row_query: str | None = None
+    row_filter: str | None = Field(default=None, alias="row_query")
     data_path: str | None = None
     xpath: str | None = None
     json_columns_to_normalize: list[str] | None = None
@@ -91,11 +91,14 @@ class FileSource(BaseModel):
     query: str | None = None
     sampling: SamplingConfig | None = None
 
+    model_config = ConfigDict(populate_by_name=True)
+
 
 class DatabaseSource(BaseModel):
     alias: str
     connection_uri: str
     query: str
+    row_filter: str | None = None
     cols: list[str] | Literal["All", "None"] = "All"
     rename: dict[str, str] = Field(default_factory=dict)
     sampling: SamplingConfig | None = None

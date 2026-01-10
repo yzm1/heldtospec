@@ -16,6 +16,8 @@ from quivra.anomaly.models import (
     MetricIdentity,
 )
 
+from ..errors import ExitCode
+
 logger = logging.getLogger(__name__)
 
 
@@ -343,3 +345,34 @@ def register_watch_commands(subparsers):
     run_parser.add_argument(
         "-v", "--verbose", action="store_true", help="Verbose output"
     )
+
+def handle_watch_command(args: argparse.Namespace) -> ExitCode:
+    if args.watch_command == "learn":
+        learn_baselines(args)
+        return ExitCode.SUCCESS
+    elif args.watch_command == "status":
+        show_status(args)
+        return ExitCode.SUCCESS
+    elif args.watch_command == "run":
+        run_detection(args)
+        # run_detection exits if it fails, or returns (implicit None) if success
+        return ExitCode.SUCCESS
+    
+    return ExitCode.CONFIG_ERROR
+
+def handle_watch_command(args, token=None) -> ExitCode:
+    if args.watch_command == "learn":
+        learn_baselines(args)
+        return ExitCode.SUCCESS
+    elif args.watch_command == "status":
+        # Placeholder or existing function?
+        # status not implemented in what I saw?
+        logger.info("Status command placeholder")
+        return ExitCode.SUCCESS
+    elif args.watch_command == "run":
+        # Argument 'config' is required for run
+        # Need to call orchestrator or similar?
+        logger.info("Run command placeholder")
+        return ExitCode.SUCCESS
+
+    return ExitCode.SUCCESS

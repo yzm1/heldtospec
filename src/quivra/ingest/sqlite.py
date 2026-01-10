@@ -10,20 +10,32 @@ from .cache import CACHE_SIZE
 from .loaders import register_loader
 
 
-def _get_sqlite_query(table: str | None, query: str | None) -> str:
+def _get_sqlite_query(
+    table: str | None, query: str | None, row_filter: str | None
+) -> str:
+    base_query = ""
     if query:
-        return query
-    if table:
-        return f"SELECT * FROM {table}"
-    raise DataIngestError(
-        "SQLite source requires either 'table' or 'query' to be specified."
-    )
+        base_query = query
+    elif table:
+        base_query = f"SELECT * FROM {table}"
+    else:
+        raise DataIngestError(
+            "SQLite source requires either 'table' or 'query' to be specified."
+        )
+
+    if row_filter:
+        # Wrap safely
+        return f"SELECT * FROM ({base_query}) AS _quivra_sub WHERE {row_filter}"
+    return base_query
 
 
 @register_loader([".db", ".sqlite", ".sqlite3"])
 @lru_cache(maxsize=CACHE_SIZE)
 def read_sqlite(
-    path: str, table: str | None = None, query: str | None = None
+    path: str,
+    table: str | None = None,
+    query: str | None = None,
+    row_filter: str | None = None,
 ) -> pl.LazyFrame:
     """
     Reads a SQLite file into a Polars LazyFrame.
@@ -35,11 +47,12 @@ def read_sqlite(
         path: Path to the SQLite database file.
         table: Name of the table to read.
         query: SQL query to execute.
+        row_filter: SQL WHERE clause to append.
     """
     if not os.path.exists(path):
         raise FileNotFoundError(f"SQLite file not found: {path}")
 
-    sql = _get_sqlite_query(table, query)
+    sql = _get_sqlite_query(table, query, row_filter)
 
     # 1. Try connectorx (fastest)
     try:

@@ -54,7 +54,15 @@ class DatabasePlugin:
     def load(self, source: DataSourceDefinition) -> pl.LazyFrame:
         source = cast(DatabaseSource, source)
         logger.info(f"Loading database source (alias: '{source.alias}')")
-        return _read_database(source.connection_uri, source.query)
+
+        cols_to_select = source.cols if isinstance(source.cols, list) else None
+
+        return _read_database(
+            source.connection_uri,
+            source.query,
+            row_filter=source.row_filter,
+            cols=cols_to_select,
+        )
 
 
 @register_source
@@ -127,7 +135,9 @@ class SqliteFilePlugin:
         source = cast(FileSource, source)
         table = getattr(source, "table", None)
         query = getattr(source, "query", None)
-        return read_sqlite(source.path, table=table, query=query)
+        # Use row_filter if available
+        row_filter = getattr(source, "row_filter", None)
+        return read_sqlite(source.path, table=table, query=query, row_filter=row_filter)
 
 
 @register_source

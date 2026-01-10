@@ -36,6 +36,11 @@ def create_parser() -> argparse.ArgumentParser:
     )
     exec_group = parser.add_argument_group("Execution")
     exec_group.add_argument(
+        "--override",
+        dest="overrides",
+        action="append",
+        help="Override config values (key=value)",
+    )
         "-c",
         "--config",
         action="append",
@@ -43,22 +48,42 @@ def create_parser() -> argparse.ArgumentParser:
         help=HELP_CONFIG,
     )
     exec_group.add_argument(
+        "--override",
+        dest="overrides",
+        action="append",
+        help="Override config values (key=value)",
+    )
         "--out",
         type=Path,
         help=HELP_OUT,
     )
     exec_group.add_argument(
+        "--override",
+        dest="overrides",
+        action="append",
+        help="Override config values (key=value)",
+    )
         "--stream",
         type=Path,
         help="Stream results to Parquet file.",
     )
     exec_group.add_argument(
+        "--override",
+        dest="overrides",
+        action="append",
+        help="Override config values (key=value)",
+    )
         "--format",
         choices=["markdown", "json", "csv", "parquet", "yaml", "junit"],
         default="markdown",
         help=HELP_FORMAT,
     )
     exec_group.add_argument(
+        "--override",
+        dest="overrides",
+        action="append",
+        help="Override config values (key=value)",
+    )
         "--validate",
         "--dry-run",
         dest="validate_only",
@@ -66,44 +91,84 @@ def create_parser() -> argparse.ArgumentParser:
         help=HELP_VALIDATE,
     )
     exec_group.add_argument(
+        "--override",
+        dest="overrides",
+        action="append",
+        help="Override config values (key=value)",
+    )
         "--validate-config",
         dest="validate_config_only",
         action="store_true",
         help="Validate config syntax/schema only, without loading data or running.",
     )
     exec_group.add_argument(
+        "--override",
+        dest="overrides",
+        action="append",
+        help="Override config values (key=value)",
+    )
         "--plan",
         action="store_true",
         help="Generate an execution plan without running analysis.",
     )
     exec_group.add_argument(
+        "--override",
+        dest="overrides",
+        action="append",
+        help="Override config values (key=value)",
+    )
         "--no-cache",
         action="store_true",
         help=HELP_NO_CACHE,
     )
     exec_group.add_argument(
+        "--override",
+        dest="overrides",
+        action="append",
+        help="Override config values (key=value)",
+    )
         "--timeout",
         type=float,
         help="Global timeout for the pipeline execution in seconds.",
     )
     exec_group.add_argument(
+        "--override",
+        dest="overrides",
+        action="append",
+        help="Override config values (key=value)",
+    )
         "--sample",
         action="store_true",
         help="Enable data sampling (auto strategy if not specified).",
     )
     exec_group.add_argument(
+        "--override",
+        dest="overrides",
+        action="append",
+        help="Override config values (key=value)",
+    )
         "--sample-size",
         type=int,
         default=1000,
         help="Sample size (rows) when sampling is active (default: 1000).",
     )
     exec_group.add_argument(
+        "--override",
+        dest="overrides",
+        action="append",
+        help="Override config values (key=value)",
+    )
         "--sample-seed",
         type=int,
         default=42,
         help="Random seed for sampling (default: 42).",
     )
     exec_group.add_argument(
+        "--override",
+        dest="overrides",
+        action="append",
+        help="Override config values (key=value)",
+    )
         "--sample-strategy",
         type=str,
         choices=[s.value for s in SamplingStrategy],
@@ -112,11 +177,21 @@ def create_parser() -> argparse.ArgumentParser:
     )
 
     exec_group.add_argument(
+        "--override",
+        dest="overrides",
+        action="append",
+        help="Override config values (key=value)",
+    )
         "--parallel",
         action="store_true",
         help="Enable parallel execution (auto-detects CPU count if --workers not specified).",
     )
     exec_group.add_argument(
+        "--override",
+        dest="overrides",
+        action="append",
+        help="Override config values (key=value)",
+    )
         "-j",
         "--workers",
         type=int,
@@ -124,39 +199,74 @@ def create_parser() -> argparse.ArgumentParser:
         help="Number of parallel workers for ingestion and evaluation (default: 1).",
     )
     exec_group.add_argument(
+        "--override",
+        dest="overrides",
+        action="append",
+        help="Override config values (key=value)",
+    )
         "--degradation-mode",
         choices=["strict", "allow_partial"],
         default="allow_partial",
         help="Degradation mode: 'strict' (fail fast) or 'allow_partial' (continue on error). Default: allow_partial",
     )
     exec_group.add_argument(
+        "--override",
+        dest="overrides",
+        action="append",
+        help="Override config values (key=value)",
+    )
         "--retry-attempts",
         type=int,
         default=None,
         help="Number of retry attempts for remote sources (default: 3).",
     )
     exec_group.add_argument(
+        "--override",
+        dest="overrides",
+        action="append",
+        help="Override config values (key=value)",
+    )
         "--retry-delay",
         type=float,
         default=None,
         help="Initial delay in seconds between retries (default: 1.0).",
     )
     exec_group.add_argument(
+        "--override",
+        dest="overrides",
+        action="append",
+        help="Override config values (key=value)",
+    )
         "--health-port",
         type=int,
         help="Port to bind the health check server (enables health server if set).",
     )
     exec_group.add_argument(
+        "--override",
+        dest="overrides",
+        action="append",
+        help="Override config values (key=value)",
+    )
         "--explain",
         action="store_true",
         help="Show Polars query plan (explain) for each data source. Useful for debugging.",
     )
     exec_group.add_argument(
+        "--override",
+        dest="overrides",
+        action="append",
+        help="Override config values (key=value)",
+    )
         "--polars-threads",
         type=int,
         help="Set POLARS_MAX_THREADS (per process). Recommended to set this when using --workers > 1.",
     )
     exec_group.add_argument(
+        "--override",
+        dest="overrides",
+        action="append",
+        help="Override config values (key=value)",
+    )
         "--streaming",
         action="store_true",
         help="Enable streaming mode for data processing (reduces memory usage for large datasets).",

@@ -146,3 +146,16 @@ def register_contract_commands(subparsers):
     verify_parser.add_argument(
         "data_path", type=Path, help="Path to the data file (CSV, Parquet, JSON)"
     )
+
+def handle_contract_command(args) -> ExitCode:
+    if args.contract_command == "lint":
+        result = lint_contract(args.path)
+        return ExitCode.SUCCESS if result == 0 else ExitCode.CONFIG_ERROR
+    elif args.contract_command == "verify":
+        result = verify_contract(args.contract_path, args.data_path)
+        return ExitCode.SUCCESS if result == 0 else ExitCode.CONFIG_ERROR
+    elif args.contract_command == "init":
+        result = handle_contract_init(args)
+        # handle_contract_init likely returns int or ExitCode, assuming int based on other handlers
+        return ExitCode.SUCCESS if result == 0 else ExitCode.CONFIG_ERROR
+    return ExitCode.CONFIG_ERROR

@@ -22,13 +22,18 @@ def sqlite_db(tmp_path):
 
 
 def test_get_sqlite_query():
-    assert _get_sqlite_query("users", None) == "SELECT * FROM users"
-    assert _get_sqlite_query(None, "SELECT id FROM users") == "SELECT id FROM users"
+    assert _get_sqlite_query("users", None, None) == "SELECT * FROM users"
+    assert "SELECT * FROM users" in _get_sqlite_query("users", None, "id > 5")
+    assert "WHERE id > 5" in _get_sqlite_query("users", None, "id > 5")
+
+    assert (
+        _get_sqlite_query(None, "SELECT id FROM users", None) == "SELECT id FROM users"
+    )
     # Query takes precedence
-    assert _get_sqlite_query("users", "SELECT 1") == "SELECT 1"
+    assert _get_sqlite_query("users", "SELECT 1", None) == "SELECT 1"
 
     with pytest.raises(DataIngestError):
-        _get_sqlite_query(None, None)
+        _get_sqlite_query(None, None, None)
 
 
 def test_read_sqlite_with_table(sqlite_db):

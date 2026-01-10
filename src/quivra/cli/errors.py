@@ -39,7 +39,7 @@ def print_error(error: QuivraUserError) -> None:
     Args:
         error: QuivraUserError instance with error details
     """
-    lines = [error.message]
+    lines = [error.message if hasattr(error, "message") else str(error)]
 
     if error.location:
         lines.append(f"\n[dim]Location: {error.location}[/dim]")

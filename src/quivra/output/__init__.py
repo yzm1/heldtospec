@@ -4,6 +4,7 @@ from . import (
     slack,  # Register Slack webhook plugin
 )
 from .base import OutputTarget
+from .processing import results_to_dataframe
 from .registry import output_registry, register_output
 
-__all__ = ["OutputTarget", "register_output", "output_registry"]
+__all__ = ["OutputTarget", "register_output", "output_registry", "results_to_dataframe"]

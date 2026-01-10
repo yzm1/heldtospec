@@ -14,6 +14,7 @@ from typing import Any
 from rich.console import Console
 from rich.table import Table
 
+from ..errors import ExitCode
 from ..ingest.loaders import list_supported_extensions
 from ..ingest.loaders import load_plugins as load_loader_plugins
 from ..log import logger
@@ -291,3 +292,11 @@ def register_plugins_commands(subparsers: argparse._SubParsersAction) -> None:
         return 0
 
     parser.set_defaults(func=default_handler)
+
+def handle_plugins_command(args: argparse.Namespace) -> ExitCode:
+    if hasattr(args, "func"):
+        ret = args.func(args)
+        return ExitCode.SUCCESS if ret == 0 else ExitCode.CONFIG_ERROR
+    # Fallback to default behavior if no func (e.g. no subcommand)
+    ret = list_plugins(verbose=False)
+    return ExitCode.SUCCESS if ret == 0 else ExitCode.CONFIG_ERROR

@@ -7,6 +7,7 @@ from typing import Optional
 import yaml
 
 from ..config.versioning import ConfigMigrator, SchemaVersion
+from ..errors import ExitCode
 from ..log import logger
 
 
@@ -116,3 +117,24 @@ def register_migrate_commands(subparsers):
         )
 
     parser.set_defaults(func=handler)
+
+def handle_migrate_command(args) -> ExitCode:
+    result = migrate_config(
+        args.config,
+        output_path=args.output,
+        dry_run=args.dry_run,
+        backup=args.backup,
+    )
+    return ExitCode.SUCCESS if result == 0 else ExitCode.CONFIG_ERROR
+
+from ..errors import ExitCode
+
+def handle_migrate_command(args) -> ExitCode:
+    """Entry point for the migrate command."""
+    ret = migrate_config(
+        args.config,
+        output_path=args.output,
+        dry_run=args.dry_run,
+        backup=args.backup,
+    )
+    return ExitCode.SUCCESS if ret == 0 else ExitCode.CONFIG_ERROR

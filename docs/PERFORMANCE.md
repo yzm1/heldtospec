@@ -407,3 +407,46 @@ sources:
 *   **Head/Tail**: Extremely fast on Parquet/Arrow sources as they support efficient slicing. CSVs may still require parsing up to the limit.
 *   **Random**: May trigger a full file read depending on the file format and engine optimization.
 *   **Determinism**: Always set a `seed` if you need reproducible checks (e.g., in CI).
+
+## Filter & Projection Pushdown
+
+Quivra automatically optimizes data loading by pushing filters and column selection down to the source.
+
+### Column Projection (`cols`)
+
+When defining a data source, specify only the columns you need using the `cols` field.
+
+```yaml
+datasets:
+  - name: transactions
+    files:
+      - alias: main
+        path: data/transactions.parquet
+        cols: ["id", "amount", "date"]  # Only these cols are read/decoded
+```
+
+**Benefits**:
+- **IO Reduction**: Only required column chunks are read from disk/network.
+- **Memory**: Drastically reduces memory footprint for wide tables.
+- **Database**: Translates to `SELECT id, amount ...` instead of `SELECT *`, saving bandwidth.
+
+### Row Filtering (`row_filter`)
+
+You can filter rows at the source level using `row_filter`.
+
+```yaml
+datasets:
+  - name: active_users
+    files:
+      - alias: users
+        path: data/users.parquet
+        row_filter: "status = 'active' AND age > 18"
+```
+
+**Benefits**:
+- **Parquet/Arrow**: Uses statistics (min/max) to skip entire row groups.
+- **Database**: Injects `WHERE status = 'active' ...` into the SQL query, leveraging db-side indexes.
+
+**Compatibility**:
+- Supports Polars SQL expression syntax (e.g., `col("a") > 5` or simple SQL `a > 5`).
+- Works across Parquet, CSV, JSON, and SQL Databases.

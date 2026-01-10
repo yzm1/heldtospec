@@ -4,7 +4,7 @@ content = r'''# src/quivra/cli/main.py
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from typing import Optional, List
+from typing import Optional, List, Any
 
 import polars as pl
 
@@ -15,7 +15,8 @@ from ..dry_run import DryRunConfig, DryRunExecutor, DryRunLevel
 from ..errors import ExitCode, QuivraError, ConfigError
 from ..execution.orchestrator import run_pipeline as orchestrator_run_pipeline
 from ..health import HealthServer, HealthStatus, ServiceState
-from ..log import configure_logging, logger
+from ..log import logger
+from .log import configure_logging
 from ..metric_loader import discover_and_load_all_metrics
 from ..resources import cleanup_registry
 from ..retry import RetryPolicy
@@ -29,12 +30,6 @@ from ..validation.formatters import (
     YamlFormatter,
 )
 
-# CLI subcommands and helpers
-try:
-    from .contract import register_contract_commands, handle_contract_command
-except ImportError:
-    pass
-
 from .create_plugin import register_create_plugin_commands, handle_create_plugin_command
 from .diff import register_diff_commands, handle_diff_command
 from .errors import format_config_error, format_data_error, print_error
@@ -44,13 +39,21 @@ from .infer import register_infer_commands, handle_infer_command
 from .init import register_init_commands, handle_init_command
 from .introspection import print_available_metrics
 from .lineage import register_lineage_commands, handle_lineage_command
-from .migrate import register_migrate_commands, handle_migrate_command
+from .migrate import register_migrate_commands
 from .output import OutputFormat, output_results
 from .parser import create_parser
-from .plugins import register_plugins_commands, handle_plugins_command
+from .plugins import register_plugins_commands
 from .profile import register_profile_commands, handle_profile_command
 from .signals import SignalHandler
-from .watch import register_watch_commands, handle_watch_command
+from .watch import register_watch_commands
+
+def normalize_exit_code(ret: Any) -> int:
+    """Helper to handle various return types from subcommands."""
+    if hasattr(ret, "value"):  # ExitCode enum
+        return ret.value
+    if isinstance(ret, int):
+        return ret
+    return ExitCode.SUCCESS.value  # None implies success
 
 # Backward compatibility wrappers
 def run_pipeline(
@@ -88,7 +91,7 @@ def main() -> int:
     args = parser.parse_args()
 
     # Configure logging early
-    configure_logging(args.log_level, args.log_file)
+    configure_logging(level_name=args.log_level)
 
     # Global signal handler token
     token = CancellationToken()
@@ -96,32 +99,34 @@ def main() -> int:
     try:
         with SignalHandler(token):
             # 1. Discover metrics
-            # Note: discover_and_load_all_metrics signature: (extra_plugin_dirs: list[Path] | None = None)
             discover_and_load_all_metrics()
 
             # 2. Dispatch commands
+            if hasattr(args, "func"):
+                return normalize_exit_code(args.func(args))
+
+            # Fallback for manual dispatch
+            # Note: Many handlers call sys.exit() on failure, or return None on success.
             if args.command == "init":
-                return handle_init_command(args).value
+                return normalize_exit_code(handle_init_command(args))
             elif args.command == "infer":
-                return handle_infer_command(args).value
+                return normalize_exit_code(handle_infer_command(args))
             elif args.command == "generate":
-                return handle_generate_command(args).value
+                return normalize_exit_code(handle_generate_command(args))
             elif args.command == "diff":
-                return handle_diff_command(args).value
+                return normalize_exit_code(handle_diff_command(args))
             elif args.command == "profile":
-                return handle_profile_command(args).value
+                return normalize_exit_code(handle_profile_command(args))
             elif args.command == "watch":
-                return handle_watch_command(args, token).value
-            elif args.command == "plugins":
-                return handle_plugins_command(args).value
+                from .watch import handle_watch_command
+                return normalize_exit_code(handle_watch_command(args, token))
             elif args.command == "lineage":
-                return handle_lineage_command(args).value
+                return normalize_exit_code(handle_lineage_command(args))
             elif args.command == "contract":
-                return handle_contract_command(args).value
-            elif args.command == "migrate":
-                return handle_migrate_command(args).value
+                from .contract import handle_contract_command
+                return normalize_exit_code(handle_contract_command(args))
             elif args.command == "create-plugin":
-                return handle_create_plugin_command(args).value
+                return normalize_exit_code(handle_create_plugin_command(args))
             
             # 3. Pipeline Execution (Default)
             if not args.config:
@@ -135,13 +140,15 @@ def main() -> int:
 
             # Load Configs
             try:
-                config = load_configs_from_paths(args.config, args.overrides)
+                # args.overrides injected in parser now
+                overrides = getattr(args, "overrides", None)
+                config = load_configs_from_paths(args.config, overrides)
             except ConfigError as e:
-                print_error(f"Configuration Error: {e}")
+                print_error(format_config_error(str(e)))
                 return ExitCode.CONFIG_ERROR.value
             except Exception as e:
                 # Fallback for unexpected setup errors
-                print_error(f"Failed to load configuration: {e}")
+                print_error(format_config_error(f"Failed to load configuration: {e}"))
                 return ExitCode.CONFIG_ERROR.value
 
             # Setup Environment
@@ -173,7 +180,7 @@ def main() -> int:
                 result_df, exit_code, violations = run_pipeline(
                     config,
                     validate_only=getattr(args, "validate_only", False),
-                    degradation_mode=args.degradation,
+                    degradation_mode=args.degradation_mode, # Corrected attr name
                     executor=ProcessPoolExecutor(max_workers=args.workers) if args.workers else None,
                     timeout_ctx=timeout_ctx,
                     cancellation_token=token,
@@ -202,6 +209,7 @@ def main() -> int:
         logger.warning("Pipeline interrupted by user.")
         return ExitCode.INTERRUPTED.value
     except QuivraError as e:
+        # Construct a basic QuivraUserError if needed, or rely on print_error handling strings
         print_error(str(e))
         return e.exit_code.value
     except Exception as e:

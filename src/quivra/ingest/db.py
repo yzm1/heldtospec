@@ -30,9 +30,30 @@ def _validate_db_uri(uri: str) -> None:
         )
 
 
-def _read_database(uri: str, query: str) -> pl.LazyFrame:
+def _read_database(
+    uri: str, query: str, row_filter: str | None = None, cols: list[str] | None = None
+) -> pl.LazyFrame:
     """Reads data from a database using a URI and query."""
     _validate_db_uri(uri)
+
+    # Wrap query for filtering and projection
+    if row_filter or cols:
+        # If query ends with semicolon, strip it
+        valid_query = query.strip().rstrip(";")
+
+        select_clause = "*"
+        if cols:
+            # simple quoting might be needed, but assuming clear names for now
+            # In a robust system, we would handle dialect-specific quoting
+            select_clause = ", ".join(cols)
+
+        where_clause = ""
+        if row_filter:
+            where_clause = f"WHERE {row_filter}"
+
+        query = (
+            f"SELECT {select_clause} FROM ({valid_query}) AS _quivra_sub {where_clause}"
+        )
 
     try:
         # Note: pl.read_database_uri is eager by default in many versions,

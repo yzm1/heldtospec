@@ -2105,11 +2105,11 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 23.8.1 | Implement row filter configuration for data sources | None | src/quivra/config/models.py | Medium | Should | not-started | |
-| 23.8.2 | Push row filters down to Parquet/CSV scan time | 23.8.1 | src/quivra/ingest/ | Medium | Should | not-started | |
-| 23.8.3 | Add SQL WHERE clause support for database sources | None | src/quivra/ingest/db.py | Low | Should | not-started | |
-| 23.8.4 | Implement column projection at scan time | None | src/quivra/ingest/ | Medium | Should | not-started | |
-| 23.8.5 | Document filter pushdown benefits and usage | 23.8.1 | docs/PERFORMANCE.md | Low | Should | not-started | |
+| 23.8.1 | Implement row filter configuration for data sources | None | src/quivra/config/models.py | Medium | Should | completed | A2 |
+| 23.8.2 | Push row filters down to Parquet/CSV scan time | 23.8.1 | src/quivra/ingest/ | Medium | Should | completed | A2 |
+| 23.8.3 | Add SQL WHERE clause support for database sources | None | src/quivra/ingest/db.py | Low | Should | completed | A2 |
+| 23.8.4 | Implement column projection at scan time | None | src/quivra/ingest/ | Medium | Should | completed | A2 |
+| 23.8.5 | Document filter pushdown benefits and usage | 23.8.1 | docs/PERFORMANCE.md | Low | Should | completed | A2 |
 
 ### 23.9: Result Caching & Persistence
 

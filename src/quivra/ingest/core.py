@@ -289,8 +289,9 @@ def load_source(
                             )
 
         # --- Row Filtering ---
-        if fs.row_query:
-            lf = lf.filter(pl.sql_expr(fs.row_query))
+        # Note: 'row_query' is aliased to 'row_filter' in the model
+        if fs.row_filter:
+            lf = lf.filter(pl.sql_expr(fs.row_filter))
 
     # --- Sampling ---
     # Global config overrides source config? Or vice versa?
