@@ -866,13 +866,13 @@
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 12.4.1 | **Create PLAN_schema_inference.md** - auto-generate validation rules from sample data | None | docs/plans/ | Medium | Must | completed | A1 |
-| 12.4.2 | Define inference strategies: strict (exact), relaxed (nullable), statistical (ranges) | 12.4.1 | Config options | Medium | Should | in-progress | A2 |
-| 12.4.3 | Implement column type inference from Polars dtypes | 12.4.1 | src/quivra/infer/types.py | Medium | Should | in-progress | A2 |
-| 12.4.4 | Implement null percentage inference → completeness thresholds | 12.4.3 | src/quivra/infer/completeness.py | Low | Should | in-progress | A2 |
-| 12.4.5 | Implement numeric range inference (min/max with padding) | 12.4.3 | src/quivra/infer/ranges.py | Low | Should | in-progress | A2 |
+| 12.4.2 | Define inference strategies: strict (exact), relaxed (nullable), statistical (ranges) | 12.4.1 | Config options | Medium | Should | completed | A2 |
+| 12.4.3 | Implement column type inference from Polars dtypes | 12.4.1 | src/quivra/infer/types.py | Medium | Should | completed | A2 |
+| 12.4.4 | Implement null percentage inference → completeness thresholds | 12.4.3 | src/quivra/infer/completeness.py | Low | Should | completed | A2 |
+| 12.4.5 | Implement numeric range inference (min/max with padding) | 12.4.3 | src/quivra/infer/ranges.py | Low | Should | completed | A2 |
 | 12.4.6 | Implement string pattern inference (regex from samples) | 12.4.3 | src/quivra/infer/patterns.py | High | Could | not-started | |
-| 12.4.7 | Implement enum/categorical inference from unique values | 12.4.3 | src/quivra/infer/enums.py | Medium | Should | in-progress | A2 |
-| 12.4.8 | Implement uniqueness inference (detect natural keys) | 12.4.3 | src/quivra/infer/uniqueness.py | Medium | Should | in-progress | A2 |
+| 12.4.7 | Implement enum/categorical inference from unique values | 12.4.3 | src/quivra/infer/enums.py | Medium | Should | completed | A2 |
+| 12.4.8 | Implement uniqueness inference (detect natural keys) | 12.4.3 | src/quivra/infer/uniqueness.py | Medium | Should | completed | A2 |
 | 12.4.9 | Create `quivra infer <source>` CLI command | 12.4.3-12.4.8 | Outputs YAML config | Medium | Should | not-started | |
 | 12.4.10 | Add `--strictness` flag (strict/relaxed/statistical) | 12.4.9 | CLI option | Low | Should | not-started | |
 | 12.4.11 | Add `--output` flag to write inferred config to file | 12.4.9 | CLI option | Low | Should | not-started | |
