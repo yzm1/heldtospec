@@ -70,6 +70,7 @@ from .resources import (
     cleanup_registry,
     ensure_cleanup,
 )
+from .scopes.strategies import register_scope
 
 # Public API exports - these are the stable, documented entry points
 __all__ = [
@@ -129,6 +130,7 @@ __all__ = [
     "BuilderError",
     # Custom metric authoring
     "register",
+    "register_scope",
     "MetricResult",
     "ScopeCapability",
 ]
