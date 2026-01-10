@@ -15,6 +15,10 @@ def generate_config(
     """
 
     # 1. Determine thresholds from strictness
+    # strict: 0 tolerance.
+    # moderate: 1% null tolerance, 10% range buffer.
+    # relaxed: 5% null tolerance, 20% range buffer.
+
     if strictness == "strict":
         null_tolerance = 0.0
         range_buffer = 0.0
@@ -27,15 +31,12 @@ def generate_config(
 
     checks = []
 
-    def make_metric(name: str, **params) -> dict[str, Any]:
-        return {"name": name, "parameters": params}
-
     # Helper to add a check task
     def add_task(
         name: str,
         scope: str,
         check_list: list[dict[str, Any]],
-        column_metrics: dict[str, list[dict[str, Any]]] | None = None,
+        columns: list[str] | None = None,
     ):
         task = {
             "name": name,
@@ -43,69 +44,99 @@ def generate_config(
             "scope": scope,
             "checks": check_list,
         }
-        if column_metrics:
-            task["columns"] = column_metrics
+        if columns:
+            task["columns"] = columns
         checks.append(task)
 
     # 2. Schema Match (Table Level)
+    # We can define expected schema.
+    # check: schema_match
     column_types = {c.name: c.inferred_type for c in schema.columns}
     add_task(
-        "inferred_schema_check",
-        "table",
-        [make_metric("schema_match", expected_schema=column_types)], 
+        "inferred_schema_check", "table", [{"schema_match": {"columns": column_types}}]
     )
 
     # 3. Completeness (Column Level)
+    # Group columns by nullable status
     not_null_cols = []
+
     for col in schema.columns:
+        # If strict/moderate, we might want to enforce not-null if observed nulls < tolerance
+        # Actually, if nullable is True in profile, it means we SAW nulls (or relaxed mode assumed them).
+        # But if we saw 0 nulls, we should enforce 0 nulls (unless relaxed).
+
+        # If observed nulls <= tolerance, we can enforce a limit.
         if col.null_percentage <= null_tolerance:
+            # But if it's 0, we can enforce 0.
+            # If it's 0.005, and tolerance is 0.01, we can enforce max: 0.01 ??
+            # Usually users want to know if it stays low.
+
+            # Simplified logic:
+            # If observed 0 nulls -> enforce max: 0 (or tolerance if not strict)
+
             if col.null_percentage == 0.0 and not col.nullable:
                 not_null_cols.append(col.name)
 
     if not_null_cols:
-        col_map = {}
-        metric = make_metric("column_null_percentage")
-        for c in not_null_cols:
-            col_map[c] = [metric]
-
+        # We can add a single task for all not-null columns
+        # Note: tolerance is fraction (0.01), metric is percentage (0-100)
+        max_val = (0.0 if strictness == "strict" else null_tolerance) * 100.0
         add_task(
             "check_completeness",
             "each_column",
-            [], 
-            column_metrics=col_map,
+            [{"column_null_percentage": {"max": max_val}}],
+            columns=not_null_cols,
         )
 
-    # 4. Uniqueness (Table Level - for PK candidates metric)
+    # 4. Uniqueness (Table Level - for PK candidates)
     for col in schema.columns:
-        if col.unique_percentage > 0.99:
+        if col.unique_percentage > 0.99:  # Candidate for unique key
+            # Enforce 100% if currently 100%
+            threshold = 1.0 if col.unique_percentage == 1.0 else col.unique_percentage
+            if not (strictness == "strict") and threshold == 1.0:
+                threshold = (
+                    0.99  # Allow slight dups in moderate/relaxed? Maybe not for IDs.
+                )
+
+            # If it's an ID column, usually we want 1.0.
+            # Let's stick to observed.
+
             add_task(
                 f"{col.name}_uniqueness",
-                "each_column", 
-                [],
-                column_metrics={col.name: [make_metric("column_uniqueness_percentage")]}
+                "table",
+                [
+                    {
+                        "column_uniqueness_percentage": {
+                            "column": col.name,
+                            "min": threshold * 100.0,
+                        }
+                    }
+                ],
             )
 
     # 5. Ranges (Numeric)
     for col in schema.columns:
         if col.inferred_type in ("integer", "float"):
             if col.min_value is not None and col.max_value is not None:
+                # Calculate buffer
                 val_range = col.max_value - col.min_value
                 if val_range == 0:
                     val_range = abs(col.min_value) * 0.1 if col.min_value != 0 else 1.0
 
                 buffer = val_range * range_buffer
+
                 lower = col.min_value - buffer
                 upper = col.max_value + buffer
 
+                # Integers shouldn't have float bounds if strict?
                 if col.inferred_type == "integer":
                     lower = int(lower)
                     upper = int(upper)
 
                 add_task(
                     f"{col.name}_range",
-                    "each_column",
-                    [],
-                    column_metrics={col.name: [make_metric("range_check", min=lower, max=upper)]}
+                    "table",  # Using table scope to target specific column with params easily
+                    [{"range_check": {"column": col.name, "min": lower, "max": upper}}],
                 )
 
     # 6. Categorical / Allowed Values
@@ -113,25 +144,25 @@ def generate_config(
         if col.allowed_values and len(col.allowed_values) > 0:
             add_task(
                 f"{col.name}_allowed_values",
-                "each_column",
-                [],
-                column_metrics={col.name: [make_metric("allowed_values", values=col.allowed_values)]}
+                "table",
+                [
+                    {
+                        "allowed_values": {
+                            "column": col.name,
+                            "values": col.allowed_values,
+                        }
+                    }
+                ],
             )
 
-    # Correct structure for sources as list
     config = {
         "version": "0.2",
-        "sources": [
-            {
-                "name": source_name,
-                "files": [
-                    {
-                        "alias": "main",
-                        "path": "TODO_REPLACE_WITH_ACTUAL_PATH"
-                    }
-                ]
+        "sources": {
+            source_name: {
+                "path": "TODO_REPLACE_WITH_ACTUAL_PATH"
+                # The generator doesn't know the path unless passed, or we fill it in the CLI
             }
-        ],
+        },
         "validate": checks,
     }
 

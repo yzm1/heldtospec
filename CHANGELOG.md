@@ -17,11 +17,14 @@ Quivra follows **Semantic Versioning** (SemVer 2.0.0):
 
 Current milestone: **0.3.0** → TestPyPI validation → **1.0.0** stable production
 
-## [0.3.0] - 2026-01-09
+## [0.3.0] - 2026-01-10
 
 ### Added
+- **Slack Output Plugin**: New `SlackOutput` capability for sending validation alerts to Slack channels via webhooks.
+- **Volume Anomaly Metric**: New `volume_anomaly` check for detecting unexpected row count changes with tolerance support.
 - Comprehensive FEATURES.md documentation
 - Updated all example configs with modern terminology
+- `quivra.testing` module for simplified plugin development and testing
 
 ### Changed
 - **Terminology Standardization**:
@@ -34,6 +37,7 @@ Current milestone: **0.3.0** → TestPyPI validation → **1.0.0** stable produc
 - Documentation updated to reflect v0.3.0 terminology across all user-facing docs
 
 ### Fixed
+- **Inference Generator**: Fixed parameter scaling logic for `column_null_percentage` and `column_uniqueness_percentage` in generated configurations.
 - Critical indentation bug in CLI main.py that prevented proper metric discovery
 - Column ordering in output (task_name now consistently first)
 - Repository cleanup: removed stale benchmark artifacts and loose git objects
