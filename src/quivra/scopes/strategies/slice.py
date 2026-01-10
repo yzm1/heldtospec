@@ -103,6 +103,47 @@ class SliceColumnIterativeScope(BaseRangeSliceScope):
                 "Internal error: incorrect options type for SliceColumnIterative."
             )
 
+    def generate_slices(
+        self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseScopeOptions
+    ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
+        if not isinstance(opts, SliceColumnIterativeScopeOptions):
+            raise ScopeError(
+                "Internal: options type mismatch for SliceColumnIterative."
+            )
+
+        column_range_str = getattr(opts, "column_range", None)
+        if column_range_str:
+            slice_df = self._get_column_range_slice(df, column_range_str, task.name)
+        else:
+            slice_df = df
+
+        # Resolve columns
+        columns_in_range = slice_df.collect_schema().names()
+        filtered_columns = self.resolve_columns(
+            slice_df,
+            opts.columns,
+            opts.exclude_columns,
+            column_subset=columns_in_range,
+        )
+
+        if not filtered_columns:
+            logger.warning(
+                f"Task '{task.name}', Scope '{self.scope_name}': "
+                f"Column filters resulted in no columns. No slices generated."
+            )
+            return
+
+        # Iterate over each column and yield a slice
+        for col in filtered_columns:
+            col_df = slice_df.select(col)
+            meta = {
+                "scope": self.scope_name,
+                "task_name": task.name,
+                "column_range_applied": column_range_str,
+                "column": col,
+            }
+            yield col_df, meta
+
 
 @register_scope("table")
 class SliceAggregateScope(BaseRangeSliceScope):
