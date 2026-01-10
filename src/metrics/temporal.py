@@ -394,3 +394,130 @@ def late_arriving_data(df: pl.LazyFrame, cutoff_timestamp: str) -> MetricResult:
 
     except Exception as e:
         return MetricResult(value=None, error=str(e))
+
+
+@register(
+    description="Check data freshness by comparing max timestamp to threshold",
+    parameters={
+        "max_age_hours": {
+            "type": float,
+            "required": False,
+            "default": 24.0,
+            "description": "Maximum allowed age in hours",
+        },
+        "reference_time": {
+            "type": str,
+            "required": False,
+            "default": None,
+            "description": "Reference timestamp (ISO 8601). If None, uses current time",
+        },
+        "column": {
+            "type": str,
+            "required": False,
+            "default": None,
+            "description": "Specific column to check. If None, uses first temporal column",
+        },
+    },
+)
+def freshness_check(
+    df: pl.LazyFrame,
+    max_age_hours: float = 24.0,
+    reference_time: str | None = None,
+    column: str | None = None,
+) -> MetricResult:
+    """Check if data is fresh (recent enough).
+
+    Calculates time since the most recent timestamp in the dataset.
+    Returns hours since most recent timestamp.
+
+    Args:
+        df: LazyFrame with temporal column(s).
+        max_age_hours: Maximum allowed age in hours (for reference, not enforced here).
+        reference_time: Reference timestamp (ISO 8601). If None, uses datetime.now(UTC).
+        column: Specific column name. If None, auto-detects first temporal column.
+
+    Returns:
+        MetricResult with:
+        - value: Hours since most recent timestamp
+        - details: {
+            "max_timestamp": ISO string,
+            "reference_time": ISO string,
+            "hours_old": float,
+            "is_fresh": bool,
+            "column_used": str
+        }
+
+    Examples:
+        >>> df = pl.DataFrame({"ts": [datetime(2026, 1, 10, 12, 0)]}).lazy()
+        >>> result = freshness_check(df, max_age_hours=24.0)
+        >>> assert result.value >= 0  # Hours old
+    """
+    from datetime import datetime, timezone
+
+    schema = df.collect_schema()
+    col_names = schema.names()
+
+    # Find temporal column
+    target_col = None
+    if column:
+        if column not in col_names:
+            return MetricResult(value=None, error=f"Column '{column}' not found")
+        target_col = column
+    else:
+        # Auto-detect first Datetime column
+        for name in col_names:
+            col_type = schema[name]
+            if col_type == pl.Datetime:
+                target_col = name
+                break
+
+    if not target_col:
+        return MetricResult(value=None, error="No temporal columns found")
+
+    # Parse or get reference time
+    try:
+        if reference_time:
+            # Parse ISO 8601 string
+            ref_dt = datetime.fromisoformat(reference_time.replace("Z", "+00:00"))
+            if ref_dt.tzinfo is None:
+                ref_dt = ref_dt.replace(tzinfo=timezone.utc)
+        else:
+            ref_dt = datetime.now(timezone.utc)
+    except (ValueError, AttributeError) as e:
+        return MetricResult(value=None, error=f"Invalid reference_time: {e}")
+
+    try:
+        # Get max timestamp
+        max_result = df.select(pl.col(target_col).max().alias("max_ts")).collect()
+
+        if max_result.is_empty():
+            return MetricResult(value=None, error="Dataset is empty")
+
+        max_ts = max_result["max_ts"][0]
+
+        if max_ts is None:
+            return MetricResult(value=None, error="All timestamps are null")
+
+        # Ensure max_ts is timezone-aware
+        if max_ts.tzinfo is None:
+            max_ts = max_ts.replace(tzinfo=timezone.utc)
+
+        # Calculate age in hours
+        delta = ref_dt - max_ts
+        hours_old = delta.total_seconds() / 3600.0
+
+        is_fresh = hours_old <= max_age_hours
+
+        return MetricResult(
+            value=round(hours_old, 2),
+            details={
+                "max_timestamp": max_ts.isoformat(),
+                "reference_time": ref_dt.isoformat(),
+                "hours_old": round(hours_old, 2),
+                "is_fresh": is_fresh,
+                "column_used": target_col,
+            },
+        )
+
+    except Exception as e:
+        return MetricResult(value=None, error=str(e))

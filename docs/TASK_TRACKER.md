@@ -1595,7 +1595,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 19.10.1 | Implement `column_entropy` metric (Shannon entropy) | None | src/metrics/stats.py | Medium | Should | completed | A1 |
 | 19.10.2 | Implement `column_skewness` metric (distribution skew) | None | src/metrics/stats.py | Medium | Should | completed | A1 |
 | 19.10.3 | Implement `column_kurtosis` metric (tail behavior) | None | src/metrics/stats.py | Medium | Should | completed | A1 |
-| 19.10.4 | Implement `freshness_check` metric (data staleness) | None | src/metrics/temporal.py | Medium | Should | not-started | |
+| 19.10.4 | Implement `freshness_check` metric (data staleness) | None | src/metrics/temporal.py | Medium | Should | completed | A3 |
 | 19.10.5 | Implement `volume_anomaly` metric (row count deviation) | None | src/metrics/stability_checks.py | Medium | Could | not-started | |
 | 19.10.6 | Implement `schema_drift` metric (detect column changes) | None | src/metrics/schema_checks.py | Medium | Should | not-started | |
 | 19.10.7 | Implement `distribution_shift` metric (KS-test/PSI) | None | src/metrics/stats.py | High | Could | not-started | |
@@ -1623,7 +1623,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 19.13.1 | Create JSON Schema for YAML config IntelliSense | None | docs/ or .vscode/ | Medium | Should | not-started | |
+| 19.13.1 | Create JSON Schema for YAML config IntelliSense | None | docs/ or .vscode/ | Medium | Should | in-progress | A3 |
 | 19.13.2 | Add Jupyter `_repr_html_` methods for notebook integration | None | src/quivra/results.py | Low | Could | not-started | |
 | 19.13.3 | Create DEVELOPMENT.md with setup instructions | None | docs/DEVELOPMENT.md | Low | Should | completed | A1 |
 
@@ -1946,7 +1946,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 22.11.1 | Audit 91 logger.debug calls for hot-path overhead | None | src/quivra/ | Low | Should | not-started | |
+| 22.11.1 | Audit 91 logger.debug calls for hot-path overhead | None | src/quivra/ | Low | Should | in-progress | A1 |
 | 22.11.2 | Add lazy log message formatting (avoid string interpolation) | 22.11.1 | src/quivra/ | Medium | Should | not-started | |
 | 22.11.3 | Add --log-level CLI flag to reduce logging in benchmarks | None | src/quivra/cli/main.py | Low | Should | completed | A1 |
 
@@ -1964,7 +1964,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 22.13.1 | Add rechunk() after heavy operations to optimize memory layout | None | src/quivra/ingest/ | Low | Could | not-started | |
 | 22.13.2 | Implement explicit DataFrame release after processing | None | src/quivra/resources.py | Medium | Should | not-started | |
-| 22.13.3 | Add memory usage reporting in benchmark output | None | benchmarks/ | Low | Should | not-started | |
+| 22.13.3 | Add memory usage reporting in benchmark output | None | benchmarks/ | Low | Should | not-started | A1 |
 
 ### 22.14: Polars Streaming Engine
 
@@ -2034,7 +2034,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 23.1.2 | Implement Webhook/HTTP POST output target for CI integrations | None | src/quivra/output/plugins.py | Medium | Should | not-started | |
 | 23.1.3 | Implement Slack notification output (alerts on failures) | None | src/quivra/output/plugins.py | Medium | Could | not-started | |
 | 23.1.4 | Implement email notification output (SMTP) | None | src/quivra/output/plugins.py | Medium | Could | not-started | |
-| 23.1.5 | Add compression options for output files (gzip, zstd, snappy) | None | src/quivra/output/plugins.py | Low | Should | not-started | |
+| 23.1.5 | Add compression options for output files (gzip, zstd, snappy) | None | src/quivra/output/plugins.py | Low | Should | not-started | A1 |
 | 23.1.6 | Implement Delta Lake output target | None | src/quivra/output/ | Medium | Could | not-started | |
 
 ### 23.2: Additional Data Source Connectors
@@ -2119,8 +2119,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 23.10.1 | Document all entry point groups (`quivra.metrics`, `quivra.outputs`, `quivra.ingest`) | None | docs/PLUGINS.md | Low | Should | completed | A1 |
-| 23.10.2 | Create example plugin package with pyproject.toml template | None | examples/ | Low | Should | not-started | |
-| 23.10.3 | Add plugin discovery debugging (`quivra plugins list`) | None | src/quivra/cli/ | Low | Should | not-started | |
+| 23.10.2 | Create example plugin package with pyproject.toml template | None | examples/ | Low | Should | not-started | A1 |
+| 23.10.3 | Add plugin discovery debugging (`quivra plugins list`) | None | src/quivra/cli/ | Low | Should | not-started | A1 |
 | 23.10.4 | Test entry points work correctly with pip install | 23.10.2 | tests/integration/ | Medium | Should | not-started | |
 
 ---

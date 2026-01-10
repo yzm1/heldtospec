@@ -1,6 +1,7 @@
 # --- src/quivra/evaluator.py ---
 
 import json
+import logging
 import re
 import time
 from collections.abc import Callable, Iterator
@@ -220,15 +221,18 @@ def _apply_metric_and_get_value(
     call_kwargs = parameters.copy()
     if accepts_references and references is not None:
         call_kwargs["references"] = references
-        logger.debug(
-            f"{log_context}: Injecting references with {len(references)} tables: {list(references.keys())}"
-        )
+        if logger.isEnabledFor(logging.DEBUG):
+            logger.debug(
+                "%s: Injecting references with %d tables: %s",
+                log_context, len(references), list(references.keys())
+            )
 
-    # Log parameters if any
-    if parameters:
-        logger.debug(f"{log_context}: Executing with parameters: {parameters}")
-    else:
-        logger.debug(f"{log_context}: Executing.")
+    # Log parameters if any (only when debug is enabled)
+    if logger.isEnabledFor(logging.DEBUG):
+        if parameters:
+            logger.debug("%s: Executing with parameters: %s", log_context, parameters)
+        else:
+            logger.debug("%s: Executing.", log_context)
 
     start_time = time.perf_counter()
     try:

@@ -1,6 +1,7 @@
 # src/quivra/scopes/strategies.py
 
 import inspect
+import logging
 import re
 import warnings
 from abc import ABC, abstractmethod
@@ -482,7 +483,8 @@ class GroupedColumnIterativeScope(Scope):
             group_keys = group_keys_df[opts.group_by].to_list()
 
             for grp_id_val in group_keys:  # Iterate over sorted keys
-                logger.debug(f"Processing group key: {grp_id_val}")
+                if logger.isEnabledFor(logging.DEBUG):
+                    logger.debug("Processing group key: %s", grp_id_val)
                 grp_df = df_filtered.filter(pl.col(opts.group_by) == grp_id_val)
                 meta = {
                     "scope": self.scope_name,
@@ -739,7 +741,8 @@ class PartitionedScope(Scope):
             partition_keys = partition_keys_df[opts.partition_by].to_list()
 
             for p_val in partition_keys:
-                logger.debug(f"Processing partition: {p_val}")
+                if logger.isEnabledFor(logging.DEBUG):
+                    logger.debug("Processing partition: %s", p_val)
                 p_df = df_filtered.filter(pl.col(opts.partition_by) == p_val)
                 meta = {
                     "scope": self.scope_name,
