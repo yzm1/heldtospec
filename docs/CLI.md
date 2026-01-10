@@ -109,3 +109,36 @@ To generate a JUnit report for your CI pipeline:
 ```bash
 quivra run config.yaml --format junit --out test-results.xml
 ```
+
+---
+
+## Environment Variable Integration
+
+Some CLI flags modify environment variables at runtime. See [ENV_REFERENCE.md](ENV_REFERENCE.md) for a complete list.
+
+| CLI Flag | Environment Variable | Effect |
+|----------|---------------------|--------|
+| `--no-cache` | `QUIVRA_FILE_CACHE_SIZE=0` | Disables file caching |
+| `--polars-threads <n>` | `POLARS_MAX_THREADS=<n>` | Limits Polars thread pool |
+| `--streaming` | (internal) | Enables streaming execution mode |
+
+### Setting Variables via CLI
+
+For environment variables without dedicated CLI flags, use shell syntax:
+
+```bash
+# Set streaming batch size for this run only
+QUIVRA_JSON_STREAMING_BATCH_SIZE=50000 quivra run -c config.yaml
+
+# Or export for the session
+export QUIVRA_FILE_CACHE_SIZE=0
+quivra run -c config.yaml
+```
+
+---
+
+## See Also
+
+- [Environment Variables Reference](ENV_REFERENCE.md) - All environment variables
+- [Configuration Reference](CONFIG_REFERENCE.md) - YAML configuration options
+- [Performance Guide](PERFORMANCE.md) - Performance tuning tips
