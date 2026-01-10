@@ -68,8 +68,8 @@ class StdoutOutput(OutputTarget):
     def write(self, result: Any, config: dict[str, Any]) -> None:
         df = result.results
 
-        # Sort columns to put task_name, metric, column, value first
-        desired_order = ["task_name", "metric", "column", "value"]
+        # Sort columns to put task_name, metric, column, value, passed first
+        desired_order = ["task_name", "metric", "column", "value", "passed"]
         cols = df.columns
         new_order = []
         for c in desired_order:
@@ -88,11 +88,16 @@ class StdoutOutput(OutputTarget):
         # Use rich table
         table = Table(title="Validation Results")
 
-        # Add columns
-        for col in df.columns:
-            table.add_column(col)
+        # Add columns with styling for passed column
+        passed_col_idx = None
+        for idx, col in enumerate(df.columns):
+            if col == "passed":
+                passed_col_idx = idx
+                table.add_column(col, justify="center")
+            else:
+                table.add_column(col)
 
-        # Add rows
+        # Add rows with colorized pass/fail
         # Limit rows if too many?
         max_rows = config.get("max_rows", 100)
 
@@ -100,6 +105,21 @@ class StdoutOutput(OutputTarget):
             if i >= max_rows:
                 table.add_row(*["..."] * len(df.columns))
                 break
-            table.add_row(*[str(x) for x in row])
+
+            # Colorize the row based on passed status
+            row_values = []
+            for idx, val in enumerate(row):
+                if idx == passed_col_idx and val is not None:
+                    # Colorize pass/fail
+                    if val is True or str(val).lower() == "true":
+                        row_values.append("[green]✓ PASS[/green]")
+                    elif val is False or str(val).lower() == "false":
+                        row_values.append("[red]✗ FAIL[/red]")
+                    else:
+                        row_values.append(str(val))
+                else:
+                    row_values.append(str(val) if val is not None else "")
+
+            table.add_row(*row_values)
 
         console.print(table)

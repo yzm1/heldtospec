@@ -46,33 +46,50 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Optional dependencies for advanced metrics
+# === Machine Learning & AI ===
+# ml: Advanced ML-based metrics (anomaly detection, clustering quality, etc.)
+# Requires separate quivra-ml package for proper isolation
 ml = [
     "quivra-ml",
 ]
+# llm: LLM-based metrics (coherence, factuality, etc.)
+# Requires separate quivra-llm package with LLM provider integrations
 llm = [
     "quivra-llm",
 ]
+
+# === Data Source Connectors ===
+# db: Database connectivity via ConnectorX (PostgreSQL, MySQL, SQLite, etc.)
+# Enables direct database queries as data sources
 db = [
     "connectorx>=0.3",
 ]
+# excel: Excel file support (both .xlsx and legacy .xls)
+# openpyxl: Modern .xlsx files
+# xlrd: Legacy .xls files
+# fastexcel: High-performance Excel reading for Polars
 excel = [
     "openpyxl>=3.1.0",
     "xlrd>=2.0.1",
-    "fastexcel>=0.10.0", # Recommended for Polars read_excel
+    "fastexcel>=0.10.0",
 ]
+# xml: XML file parsing via lxml
 xml = [
     "lxml>=5.0.0",
 ]
+# delta: Delta Lake table support for data lakehouse patterns
 delta = [
     "deltalake>=0.15.0",
 ]
+# iceberg: Apache Iceberg table support for data lakehouse patterns
 iceberg = [
     "pyiceberg>=0.6.0",
 ]
-# Convenience extra to install all optional features
+
+# === Convenience Extras ===
+# all: Install all optional data source connectors and metric packages
 all = ["quivra[ml]", "quivra[llm]", "quivra[db]", "quivra[excel]", "quivra[xml]", "quivra[delta]", "quivra[iceberg]"]
-# Extra for development/testing
+# dev: Full development environment with testing, linting, and all optional deps
 dev = [
     "pytest>=8.3.5",
     "pytest-mock",

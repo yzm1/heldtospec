@@ -496,6 +496,12 @@ def main() -> None:
         help=HELP_VALIDATE,
     )
     exec_group.add_argument(
+        "--validate-config",
+        dest="validate_config_only",
+        action="store_true",
+        help="Validate config syntax/schema only, without loading data or running.",
+    )
+    exec_group.add_argument(
         "--plan",
         action="store_true",
         help="Generate an execution plan without running analysis.",
@@ -736,6 +742,16 @@ def main() -> None:
         if not (args.list_metrics or args.build_config or args.migrate_config):
             parser.error("-c/--config required for pipeline execution.")
         final_config = RootConfig()
+
+    # Handle --validate-config: only validate schema, don't load data or run
+    if getattr(args, "validate_config_only", False):
+        console = Console()
+        console.print(
+            "[green]✓ Config syntax and schema validated successfully[/green]"
+        )
+        console.print(f"  Data sources: {len(final_config.data_sources)}")
+        console.print(f"  Analysis tasks: {len(final_config.analysis_tasks)}")
+        sys.exit(0)
 
     # Load metrics (needed for both config and no-config paths)
     discover_and_load_all_metrics(current_config=final_config)

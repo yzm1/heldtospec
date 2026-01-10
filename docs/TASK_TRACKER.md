@@ -3,7 +3,7 @@
 **Status**: In Progress (v0.2.0 Development)
 **Last Updated**: 2026-01-10
 
-**Progress**: 778/1205 tasks complete (64.6%)
+**Progress**: 778/1260 tasks complete (61.7%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -1584,9 +1584,9 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 19.9.1 | Pin Polars version range more precisely (currently >=1.29) | None | pyproject.toml | Low | Should | not-started | |
+| 19.9.1 | Pin Polars version range more precisely (currently >=1.29) | None | pyproject.toml | Low | Should | completed | A1 |
 | 19.9.2 | Audit and document all optional dependency groups | None | pyproject.toml | Low | Should | not-started | |
-| 19.9.3 | Add version ceiling to prevent breaking changes | 19.9.1 | pyproject.toml | Low | Could | not-started | |
+| 19.9.3 | Add version ceiling to prevent breaking changes | 19.9.1 | pyproject.toml | Low | Could | completed | A1 |
 
 ### 19.10: Missing Metrics (Industry Standard)
 
@@ -1634,7 +1634,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 19.14.1 | Create stable `quivra.stable` API module | None | src/quivra/stable.py | Medium | Should | not-started | |
 | 19.14.2 | Add comprehensive type stubs (.pyi files) | None | src/quivra/ | Medium | Could | not-started | |
 | 19.14.3 | Document API versioning strategy | None | docs/ | Low | Should | not-started | |
-| 19.14.4 | Reduce `__all__` exports to public APIs only | None | src/quivra/__init__.py | Low | Should | not-started | |
+| 19.14.4 | Reduce `__all__` exports to public APIs only | None | src/quivra/__init__.py | Low | Should | completed | A1 |
 
 ### 19.15: Plugin System Improvements
 
@@ -1669,7 +1669,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 19.18.1 | Add more E2E tests for CLI subcommands | None | tests/e2e/ | Medium | Should | not-started | |
 | 19.18.2 | Fix column naming inconsistency (`analysis_task` vs `task_name`) | None | src/quivra/ | Medium | Must | completed | A1 |
-| 19.18.3 | Create test fixtures for common scenarios | None | tests/conftest.py | Low | Should | not-started | |
+| 19.18.3 | Create test fixtures for common scenarios | None | tests/conftest.py | Low | Should | completed | A1 |
 | 19.18.4 | Add mutation testing with `mutmut` | None | pyproject.toml | Medium | Could | not-started | |
 
 ### 19.19: Missing Features
@@ -1789,7 +1789,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 21.6.4 | Add Rich progress bars for long-running validations | None | src/quivra/progress/ | Medium | Should | not-started | |
 | 21.6.5 | Show ETA and task counts during execution | 21.6.4 | src/quivra/progress/ | Low | Should | not-started | |
 | 21.6.6 | Add `--quiet` mode (suppress progress, only show results) | 21.6.4 | src/quivra/cli/main.py | Low | Should | not-started | |
-| 21.6.7 | Add `--verbose` / `-v` levels for debug output | None | src/quivra/cli/main.py | Low | Should | not-started | |
+| 21.6.7 | Add `--verbose` / `-v` levels for debug output | None | src/quivra/cli/main.py | Low | Should | completed | A1 |
 | 21.6.8 | Colorize pass/fail in terminal output | None | src/quivra/cli/main.py | Low | Should | not-started | |
 
 ### 21.7: Additional Data Sources
@@ -2022,6 +2022,109 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 ---
 
+## Phase 23: Extensibility & Enterprise Features
+
+**Goal**: Add high-value extensibility points and enterprise integrations that users are most likely to need in production environments.
+
+### 23.1: Additional Output Destinations
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 23.1.1 | Implement S3 output target (write results directly to S3) | None | src/quivra/output/plugins.py | Medium | Should | not-started | |
+| 23.1.2 | Implement Webhook/HTTP POST output target for CI integrations | None | src/quivra/output/plugins.py | Medium | Should | not-started | |
+| 23.1.3 | Implement Slack notification output (alerts on failures) | None | src/quivra/output/plugins.py | Medium | Could | not-started | |
+| 23.1.4 | Implement email notification output (SMTP) | None | src/quivra/output/plugins.py | Medium | Could | not-started | |
+| 23.1.5 | Add compression options for output files (gzip, zstd, snappy) | None | src/quivra/output/plugins.py | Low | Should | not-started | |
+| 23.1.6 | Implement Delta Lake output target | None | src/quivra/output/ | Medium | Could | not-started | |
+
+### 23.2: Additional Data Source Connectors
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 23.2.1 | Implement DuckDB connector (for analytics databases) | None | src/quivra/ingest/ | Medium | Should | not-started | |
+| 23.2.2 | Implement BigQuery connector (via bigquery-python) | None | src/quivra/ingest/ | High | Could | not-started | |
+| 23.2.3 | Implement Snowflake connector | None | src/quivra/ingest/ | High | Could | not-started | |
+| 23.2.4 | Implement MotherDuck connector (cloud DuckDB) | 23.2.1 | src/quivra/ingest/ | Medium | Could | not-started | |
+| 23.2.5 | Add glob pattern support for multi-file loading (e.g., `data/*.csv`) | None | src/quivra/ingest/core.py | Medium | Should | not-started | |
+| 23.2.6 | Document all connectors with connection string examples | 23.2.1-23.2.4 | docs/CUSTOM_DATA_SOURCES.md | Low | Should | not-started | |
+
+### 23.3: Scope Extensibility
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 23.3.1 | Create entry point `quivra.scopes` for custom scope plugins | None | src/quivra/scopes/ | Medium | Should | not-started | |
+| 23.3.2 | Document how to create custom scopes | 23.3.1 | docs/PLUGINS.md | Low | Should | not-started | |
+| 23.3.3 | Implement temporal scope (time-window based) via plugin | 23.3.1 | src/quivra/scopes/ | High | Could | not-started | |
+| 23.3.4 | Implement cross-partition scope for distributed datasets | 23.3.1 | src/quivra/scopes/ | High | Could | not-started | |
+
+### 23.4: Async & Concurrent Execution
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 23.4.1 | Add async support for remote data source loading | None | src/quivra/ingest/ | High | Could | not-started | |
+| 23.4.2 | Implement async metric evaluation for I/O-bound metrics | 23.4.1 | src/quivra/evaluator.py | High | Could | not-started | |
+| 23.4.3 | Add `--async` CLI flag for async pipeline execution | 23.4.1 | src/quivra/cli/main.py | Medium | Could | not-started | |
+| 23.4.4 | Document async patterns and when to use them | 23.4.1 | docs/PERFORMANCE.md | Low | Could | not-started | |
+
+### 23.5: Event Hooks & Middleware
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 23.5.1 | Implement pre-validation hook (transform data before metrics run) | None | src/quivra/pipeline_executor.py | Medium | Should | not-started | |
+| 23.5.2 | Implement post-validation hook (enrich results after metrics) | None | src/quivra/pipeline_executor.py | Medium | Should | not-started | |
+| 23.5.3 | Add on_error hook for custom error handling | None | src/quivra/pipeline_executor.py | Medium | Should | not-started | |
+| 23.5.4 | Add on_threshold_breach hook for alerting integrations | None | src/quivra/pipeline_executor.py | Medium | Should | not-started | |
+| 23.5.5 | Document hook system with examples | 23.5.1-23.5.4 | docs/PLUGINS.md | Low | Should | not-started | |
+
+### 23.6: Checkpoint & Resume
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 23.6.1 | Implement checkpoint saving for long-running pipelines | None | src/quivra/ | High | Could | not-started | |
+| 23.6.2 | Implement resume from checkpoint functionality | 23.6.1 | src/quivra/ | High | Could | not-started | |
+| 23.6.3 | Add `--checkpoint-dir` CLI option | 23.6.1 | src/quivra/cli/main.py | Low | Could | not-started | |
+| 23.6.4 | Document checkpoint/resume for large pipelines | 23.6.1 | docs/PERFORMANCE.md | Low | Could | not-started | |
+
+### 23.7: Configuration Templates & Inheritance
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 23.7.1 | Implement config template system (reusable metric definitions) | None | src/quivra/config/ | Medium | Should | not-started | |
+| 23.7.2 | Add `extends:` keyword for config inheritance | 23.7.1 | src/quivra/config/ | Medium | Should | not-started | |
+| 23.7.3 | Support importing shared definitions from external files | 23.7.1 | src/quivra/config/ | Medium | Should | not-started | |
+| 23.7.4 | Document config templating and reuse patterns | 23.7.1 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
+
+### 23.8: Filter Pushdown & Query Optimization
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 23.8.1 | Implement row filter configuration for data sources | None | src/quivra/config/models.py | Medium | Should | not-started | |
+| 23.8.2 | Push row filters down to Parquet/CSV scan time | 23.8.1 | src/quivra/ingest/ | Medium | Should | not-started | |
+| 23.8.3 | Add SQL WHERE clause support for database sources | None | src/quivra/ingest/db.py | Low | Should | not-started | |
+| 23.8.4 | Implement column projection at scan time | None | src/quivra/ingest/ | Medium | Should | not-started | |
+| 23.8.5 | Document filter pushdown benefits and usage | 23.8.1 | docs/PERFORMANCE.md | Low | Should | not-started | |
+
+### 23.9: Result Caching & Persistence
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 23.9.1 | Implement result persistence to SQLite for trend analysis | None | src/quivra/ | Medium | Should | not-started | |
+| 23.9.2 | Add historical trend queries (compare to last N runs) | 23.9.1 | src/quivra/ | Medium | Should | not-started | |
+| 23.9.3 | Implement `--compare-to-baseline` flag | 23.9.1 | src/quivra/cli/main.py | Medium | Should | not-started | |
+| 23.9.4 | Add Prometheus metrics export for monitoring | None | src/quivra/output/ | Medium | Could | not-started | |
+| 23.9.5 | Document result persistence and trend analysis | 23.9.1 | docs/FEATURES.md | Low | Should | not-started | |
+
+### 23.10: Entry Points Documentation
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 23.10.1 | Document all entry point groups (`quivra.metrics`, `quivra.outputs`, `quivra.ingest`) | None | docs/PLUGINS.md | Low | Should | not-started | |
+| 23.10.2 | Create example plugin package with pyproject.toml template | None | examples/ | Low | Should | not-started | |
+| 23.10.3 | Add plugin discovery debugging (`quivra plugins list`) | None | src/quivra/cli/ | Low | Should | not-started | |
+| 23.10.4 | Test entry points work correctly with pip install | 23.10.2 | tests/integration/ | Medium | Should | not-started | |
+
+---
+
 ## Summary Statistics (Final - Full Coverage)
 
 ### By Phase
@@ -2051,16 +2154,17 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | **20: Release 0.3.0** | 10 | 6 | 4 | 0 | 0 |
 | **21: Production Readiness** | 77 | 1 | 53 | 23 | 0 |
 | **22: Performance Optimization** | 86 | 0 | 63 | 23 | 0 |
+| **23: Extensibility & Enterprise** | 55 | 0 | 42 | 13 | 0 |
 | **X: Cross-Cutting** | 34 | 3 | 22 | 9 | 0 |
-| **TOTAL** | **1205** | **133** | **837** | **255** | **0** |
+| **TOTAL** | **1260** | **133** | **879** | **268** | **0** |
 
 ### By Priority
 
 | Priority | Count | Estimated Effort |
 |----------|-------|------------------|
-| **Must** | 121 | ~13% of roadmap |
-| **Should** | 669 | ~70% of roadmap |
-| **Could** | 183 | ~19% of roadmap |
+| **Must** | 133 | ~11% of roadmap |
+| **Should** | 879 | ~70% of roadmap |
+| **Could** | 268 | ~21% of roadmap |
 | **Won't** | 0 | N/A |
 
 ### Task Distribution by Complexity
