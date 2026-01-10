@@ -1643,7 +1643,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 19.15.1 | Add plugin test fixtures (`quivra.testing` module) | None | src/quivra/testing/ | Medium | Should | not-started | |
 | 19.15.2 | Add API versioning to plugin entry points | None | pyproject.toml | Low | Could | not-started | |
 | 19.15.3 | Create plugin template generator (`quivra create-plugin`) | None | src/quivra/cli/ | Medium | Could | not-started | |
-| 19.15.4 | Document community plugins in PLUGINS.md | None | docs/PLUGINS.md | Low | Should | not-started | |
+| 19.15.4 | Document community plugins in PLUGINS.md | None | docs/PLUGINS.md | Low | Should | completed | A1 |
 
 ### 19.16: Configuration Enhancements
 
@@ -1691,7 +1691,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 20.1.1 | Clean git repo from secrets, bad indexes, and large artifacts | None | .gitattributes, BFG Repo-Cleaner | Medium | Must | completed | A1 |
 | 20.1.2 | Ensure root folder only contains standard project files (clean clutter) | None | Root directory listing | Low | Must | completed | A1 |
 | 20.1.3 | Update .gitignore to include all temp folders and generated artifacts | None | .gitignore | Low | Must | completed | A1 |
-| 20.1.4 | Aggressively trim/clean content in `docs/archive/` folder | None | docs/archive/ | Low | Should | not-started | |
+| 20.1.4 | Aggressively trim/clean content in `docs/archive/` folder | None | docs/archive/ | Low | Should | completed | A1 |
 | 20.1.5 | Ensure `.devcontainer` is a fully reproducible development environment | None | .devcontainer/devcontainer.json | Medium | Must | completed | A1 |
 
 ### 20.2: Documentation & Features
@@ -1719,7 +1719,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 21.1.1 | Research Sphinx vs MkDocs for API docs generation | None | Research task | Low | Should | not-started | |
+| 21.1.1 | Research Sphinx vs MkDocs for API docs generation | None | Research task | Low | Should | completed | A1 |
 | 21.1.2 | Set up auto-generated API reference from docstrings | 21.1.1 | docs/api/ | Medium | Should | not-started | |
 | 21.1.3 | Add comprehensive docstrings to all public API functions | 21.1.2 | src/quivra/api.py | Medium | Should | not-started | |
 | 21.1.4 | Generate and publish API docs (ReadTheDocs or GitHub Pages) | 21.1.3 | CI integration | Medium | Should | not-started | |

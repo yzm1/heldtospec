@@ -172,3 +172,81 @@ print(entry_points(group="quivra.loaders"))
 
 - [CUSTOM_METRICS.md](CUSTOM_METRICS.md) - Deep dive on Metric implementation
 - [LIBRARY_USAGE.md](LIBRARY_USAGE.md) - Using Quivra as a library
+
+---
+
+## Community Plugins
+
+This section lists community-contributed plugins for Quivra. To add your plugin, submit a PR to the documentation.
+
+### Official Plugins
+
+These plugins are maintained by the Quivra team:
+
+| Plugin | Type | Description |
+|--------|------|-------------|
+| (Core) | All | Built-in loaders, metrics, and outputs |
+
+### Output Integrations
+
+| Plugin | Type | Description | Install |
+|--------|------|-------------|---------|
+| *Coming soon* | output | Slack notifications | `pip install quivra-slack` |
+| *Coming soon* | output | Datadog metrics | `pip install quivra-datadog` |
+| *Coming soon* | output | PagerDuty alerts | `pip install quivra-pagerduty` |
+
+### Data Loaders
+
+| Plugin | Extension(s) | Description | Install |
+|--------|--------------|-------------|---------|
+| *Coming soon* | `.avro` | Apache Avro files | `pip install quivra-avro` |
+| *Coming soon* | `.orc` | ORC files | `pip install quivra-orc` |
+
+### Metric Bundles
+
+| Plugin | Domain | Description | Install |
+|--------|--------|-------------|---------|
+| *Coming soon* | Finance | Financial data validation | `pip install quivra-finance` |
+| *Coming soon* | Healthcare | HIPAA/HL7 compliance checks | `pip install quivra-healthcare` |
+
+### Submitting Your Plugin
+
+To list your plugin here:
+
+1. **Publish to PyPI**: Your plugin must be installable via `pip install`
+2. **Follow conventions**: Use `quivra-*` naming pattern
+3. **Document usage**: Include README with examples
+4. **Submit PR**: Add entry to this table in PLUGINS.md
+
+### Plugin Development Tips
+
+1. **Namespace**: Use unique names to avoid conflicts
+2. **Dependencies**: Keep optional dependencies minimal
+3. **Testing**: Test against multiple Quivra versions
+4. **Versioning**: Follow semver for compatibility
+
+```bash
+# Create a new plugin package
+mkdir quivra-my-plugin
+cd quivra-my-plugin
+
+# Initialize with uv or pip
+uv init
+# or
+python -m venv .venv && source .venv/bin/activate
+```
+
+Example `pyproject.toml`:
+
+```toml
+[project]
+name = "quivra-my-plugin"
+version = "0.1.0"
+dependencies = ["quivra>=0.3"]
+
+[project.entry-points."quivra.metrics"]
+my_plugin = "my_plugin.metrics"
+
+[project.entry-points."quivra.outputs"]
+my_output = "my_plugin.outputs:MyOutput"
+```
