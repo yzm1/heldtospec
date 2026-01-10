@@ -129,6 +129,31 @@ Repository = "https://github.com/yzm1/quivra"
 [project.scripts]
 quivra = "quivra.cli:main"
 
+# --- Plugin Entry Points ---
+# These entry point groups allow external packages to extend Quivra functionality
+# by registering custom metrics, data sources, and output targets.
+#
+# API Version: v1 (Quivra 0.3.x)
+# Plugins should declare API compatibility via metadata in their own pyproject.toml
+#
+# Plugin developers: See examples/plugin-template/pyproject.toml for template
+# Documentation: docs/PLUGINS.md
+
+[project.entry-points."quivra.metrics"]
+# Metrics plugins: Import modules containing @register decorated metric functions
+# Format: "bundle_name" = "module.path"
+# Example: my_metrics = "my_company_metrics.quality"
+
+[project.entry-points."quivra.outputs"]  
+# Output plugins: Register OutputTarget implementations
+# Format: "type_name" = "module.path:ClassName"
+# Example: my_output = "my_company.outputs:CustomOutput"
+
+[project.entry-points."quivra.ingest"]
+# Data source plugins: Register DataSourcePlugin implementations
+# Format: "plugin_name" = "module.path:PluginClass"
+# Example: my_source = "my_company.sources:CustomSourcePlugin"
+
 # --- Tool Configurations ---
 
 [tool.setuptools.packages.find]

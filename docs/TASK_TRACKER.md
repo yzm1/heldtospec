@@ -1642,7 +1642,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 19.15.1 | Add plugin test fixtures (`quivra.testing` module) | None | src/quivra/testing/ | Medium | Should | completed | A3 |
-| 19.15.2 | Add API versioning to plugin entry points | None | pyproject.toml | Low | Could | not-started | |
+| 19.15.2 | Add API versioning to plugin entry points | None | pyproject.toml | Low | Could | completed | A3 |
 | 19.15.3 | Create plugin template generator (`quivra create-plugin`) | None | src/quivra/cli/ | Medium | Could | not-started | |
 | 19.15.4 | Document community plugins in PLUGINS.md | None | docs/PLUGINS.md | Low | Should | completed | A1 |
 
@@ -1835,6 +1835,12 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 21.9.6 | Implement `GCPSecretManagerProvider` | 21.9.1 | src/quivra/secrets/gcp.py | Medium | Could | not-started | |
 | 21.9.7 | Add config syntax for secret references (`$secret:name`) | 21.9.1 | src/quivra/config/loader.py | Medium | Should | not-started | |
 | 21.9.8 | Document secrets provider setup and usage | 21.9.2 | docs/SECURITY.md | Low | Should | not-started | |
+
+### 21.10: Release 0.4.0 Packaging
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 21.10.1 | **Create Release 0.4.0** (Bump version, tag, release) | All Phase 21 tasks | pyproject.toml | Low | Must | not-started | |
 
 ---
 

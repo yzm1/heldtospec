@@ -2,6 +2,9 @@
 
 Quivra features a comprehensive plugin system allowing you to extend its capabilities without modifying the core codebase. The system is built on Python's native `entry_points` mechanism, enabling standard Python packages to register new functionality.
 
+> **📖 See Also:**  
+> [PLUGIN_API_VERSIONING.md](PLUGIN_API_VERSIONING.md) - API versioning strategy and compatibility guarantees
+
 ## Extension Points
 
 Quivra presently supports four types of plugins:
@@ -12,6 +15,9 @@ Quivra presently supports four types of plugins:
 | **Data Sources** | `quivra.ingest` | Support complex data origins (e.g., Databases, APIs) |
 | **Output Targets** | `quivra.outputs` | Custom reporting & telemetry (e.g., Slack, Datadog) |
 | **Metrics** | `quivra.metrics` | Domain-specific analysis logic |
+
+**Plugin API Version:** v1 (Quivra 0.3.x)  
+**Compatibility:** Pin plugins to `quivra>=0.3.0,<0.4.0` for API stability
 
 ---
 

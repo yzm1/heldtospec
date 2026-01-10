@@ -37,8 +37,10 @@ classifiers = [
 keywords = ["quivra", "plugin", "data-quality", "validation"]
 
 # Core dependency on quivra
+# Pin to a specific minor version series for Plugin API v1 compatibility
+# See docs/PLUGIN_API_VERSIONING.md for versioning strategy
 dependencies = [
-    "quivra>=0.3.0",
+    "quivra>=0.3.0,<0.4.0",  # Plugin API v1 (Quivra 0.3.x series)
 ]
 
 # Optional dependencies for development

@@ -2,6 +2,10 @@
 
 A minimal example demonstrating how to create a Quivra plugin package.
 
+**Plugin API Version:** v1 (Compatible with Quivra 0.3.x)
+
+> **📖 Documentation:** See [docs/PLUGIN_API_VERSIONING.md](../../docs/PLUGIN_API_VERSIONING.md) for versioning strategy
+
 ## Overview
 
 This plugin package shows how to:
@@ -9,6 +13,18 @@ This plugin package shows how to:
 1. **Register custom metrics** via the `quivra.metrics` entry point
 2. **Add custom file loaders** via the `quivra.loaders` entry point
 3. **Create custom output targets** via the `quivra.outputs` entry point
+
+## Requirements
+
+- Python 3.10+
+- Quivra 0.3.x (Plugin API v1)
+
+```toml
+# Pin to specific Quivra minor version for stability
+dependencies = [
+    "quivra>=0.3.0,<0.4.0",
+]
+```
 
 ## Installation
 
