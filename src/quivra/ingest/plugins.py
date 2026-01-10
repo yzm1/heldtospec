@@ -9,6 +9,12 @@ from ..log import logger
 from .base import DataSourceDefinition, DataSourcePlugin
 from .db import _read_database
 from .json import _read_json_base, _read_json_remote
+from .json_streaming import (
+    is_streaming_available,
+    should_use_streaming,
+    stream_json_remote,
+    stream_json_to_lazyframe,
+)
 from .loaders import get_loader
 from .registry import register_source
 from .utils import _get_extension, _is_remote_path
@@ -67,7 +73,18 @@ class DatabasePlugin:
 
 @register_source
 class JsonPlugin:
-    """Plugin for loading JSON files."""
+    """Plugin for loading JSON files.
+
+    Supports two modes:
+    1. Eager loading (default): Loads entire file into memory using json.loads()
+    2. Streaming (ijson): Memory-efficient streaming for large files
+
+    Streaming is automatically used when:
+    - json_prefix is specified in the FileSource config, OR
+    - File size exceeds QUIVRA_JSON_STREAMING_THRESHOLD (default: 100MB)
+
+    Streaming requires: pip install quivra[streaming]
+    """
 
     def can_handle(self, source: DataSourceDefinition) -> bool:
         if not isinstance(source, FileSource):
@@ -77,8 +94,48 @@ class JsonPlugin:
     def load(self, source: DataSourceDefinition) -> pl.LazyFrame:
         source = cast(FileSource, source)
         is_remote = _is_remote_path(source.path)
+        json_prefix = getattr(source, "json_prefix", None)
 
-        # JSON loading requires eager read for both local and remote
+        # Check if we should use streaming mode
+        if json_prefix or should_use_streaming(source.path, json_prefix):
+            if not is_streaming_available():
+                if json_prefix:
+                    # User explicitly requested streaming but ijson not installed
+                    raise ConfigError(
+                        f"json_prefix specified for '{source.alias}' but ijson is not installed. "
+                        "Install with: pip install quivra[streaming]"
+                    )
+                # Fall through to eager mode for auto-detected large files
+                logger.warning(
+                    f"Large JSON file detected for '{source.alias}' but ijson not installed. "
+                    "Using eager loading (may cause high memory usage). "
+                    "For better performance: pip install quivra[streaming]"
+                )
+            else:
+                # Use streaming mode
+                if not json_prefix:
+                    # Try to infer the prefix for large files
+                    from .json_streaming import infer_json_prefix
+
+                    json_prefix = infer_json_prefix(source.path)
+                    if not json_prefix:
+                        logger.warning(
+                            f"Could not infer json_prefix for '{source.alias}'. "
+                            "Falling back to eager loading. "
+                            "Specify json_prefix in config for streaming."
+                        )
+                    else:
+                        logger.info(
+                            f"Auto-detected json_prefix: '{json_prefix}' for '{source.alias}'"
+                        )
+
+                if json_prefix:
+                    if is_remote:
+                        return stream_json_remote(source.path, json_prefix)
+                    else:
+                        return stream_json_to_lazyframe(source.path, json_prefix)
+
+        # Eager loading (default for small files or when streaming unavailable)
         if is_remote:
             df_eager = _read_json_remote(source.path)
         else:

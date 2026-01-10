@@ -49,11 +49,11 @@ from .watch import register_watch_commands
 
 def normalize_exit_code(ret: Any) -> int:
     """Helper to handle various return types from subcommands."""
-    if hasattr(ret, "value"):  # ExitCode enum
-        return ret.value
     if isinstance(ret, int):
         return ret
-    return ExitCode.SUCCESS.value  # None implies success
+    if hasattr(ret, "value"):  # Handle Enums if encountered
+        return ret.value
+    return ExitCode.SUCCESS  # None implies success
 
 # Backward compatibility wrappers
 def run_pipeline(
@@ -131,25 +131,27 @@ def main() -> int:
             # 3. Pipeline Execution (Default)
             if not args.config:
                 if args.list_metrics:
-                    print_available_metrics(args.json)
-                    return ExitCode.SUCCESS.value
+                    print_available_metrics()
+                    return ExitCode.SUCCESS
                 
                 # No command and no config -> Show help
                 parser.print_help()
-                return ExitCode.SUCCESS.value
+                return ExitCode.SUCCESS
 
             # Load Configs
             try:
-                # args.overrides injected in parser now
-                overrides = getattr(args, "overrides", None)
-                config = load_configs_from_paths(args.config, overrides)
+                # Note: overrides are not yet supported by load_configs_from_paths
+                if getattr(args, "overrides", None):
+                    # Ideally we would warn here or pass them if supported
+                    pass 
+                config = load_configs_from_paths(args.config)
             except ConfigError as e:
                 print_error(format_config_error(str(e)))
-                return ExitCode.CONFIG_ERROR.value
+                return ExitCode.CONFIG_ERROR
             except Exception as e:
                 # Fallback for unexpected setup errors
                 print_error(format_config_error(f"Failed to load configuration: {e}"))
-                return ExitCode.CONFIG_ERROR.value
+                return ExitCode.CONFIG_ERROR
 
             # Setup Environment
             timeout_ctx = TimeoutContext(args.timeout) if args.timeout else None
@@ -175,13 +177,18 @@ def main() -> int:
                 health = HealthServer(port=args.health_port)
                 health.start()
 
+            # Executor setup
+            executor = None
+            if args.workers:
+                 executor = ProcessPoolExecutor(max_workers=args.workers)
+
             try:
                 # Execution
                 result_df, exit_code, violations = run_pipeline(
                     config,
                     validate_only=getattr(args, "validate_only", False),
                     degradation_mode=args.degradation_mode, # Corrected attr name
-                    executor=ProcessPoolExecutor(max_workers=args.workers) if args.workers else None,
+                    executor=executor,
                     timeout_ctx=timeout_ctx,
                     cancellation_token=token,
                     retry_policy=retry_policy,
@@ -198,24 +205,29 @@ def main() -> int:
                         args.out
                     )
 
-                return exit_code.value
+                # exit_code from pipeline is an ExitCode/int.
+                return exit_code.value if hasattr(exit_code, "value") else exit_code
 
             finally:
+                if executor:
+                    executor.shutdown(wait=True)
                 if health:
                     health.stop()
-                cleanup_registry()
+                cleanup_registry.cleanup_all()
 
     except KeyboardInterrupt:
         logger.warning("Pipeline interrupted by user.")
-        return ExitCode.INTERRUPTED.value
+        return ExitCode.INTERRUPTED
     except QuivraError as e:
         # Construct a basic QuivraUserError if needed, or rely on print_error handling strings
         print_error(str(e))
-        return e.exit_code.value
+        if hasattr(e, "exit_code"):
+             return e.exit_code.value if hasattr(e.exit_code, "value") else e.exit_code
+        return ExitCode.UNEXPECTED_ERROR
     except Exception as e:
         logger.exception("Unexpected error")
         print_error(f"Unexpected error: {e}")
-        return ExitCode.UNKNOWN_ERROR.value
+        return ExitCode.UNEXPECTED_ERROR
 
 if __name__ == "__main__":
     sys.exit(main())

@@ -45,9 +45,7 @@ class ConfigLoader:
                 if data is not None:
                     # Perform version check and migration
                     migrator = ConfigMigrator()
-                    if migrator.needs_migration(data):
-                        logger.info(f"Migrating configuration file: {p}")
-                        data = migrator.migrate(data)
+                    data = migrator.migrate(data)
 
                 # Validate against Pydantic model
                 cfg = RootConfig() if data is None else RootConfig.model_validate(data)

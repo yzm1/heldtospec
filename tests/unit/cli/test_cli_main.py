@@ -197,8 +197,9 @@ def test_main_list_metrics(
     )
     mock_get_all.return_value = {}
 
-    ret = main()
-    assert ret == ExitCode.SUCCESS
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 0
 
     mock_discover.assert_called_once()
     captured = capsys.readouterr()
@@ -213,8 +214,9 @@ def test_main_no_config(mock_create_parser, mock_configure_logging, mock_cleanup
     mock_create_parser.return_value = mock_parser
     mock_parser.parse_args.return_value = create_mock_args(config=None)
 
-    ret = main()
-    assert ret == ExitCode.SUCCESS
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == ExitCode.SUCCESS
     mock_parser.print_help.assert_called()
 
 
@@ -301,8 +303,9 @@ def test_main_build_config(
     )
     mock_builder.return_value = None
 
-    ret = main()
-    assert ret == ExitCode.SUCCESS
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 0
     mock_builder.assert_called_once()
 
 
@@ -318,8 +321,9 @@ def test_main_config_error(
     )
     mock_load.side_effect = ConfigError("Bad config")
 
-    ret = main()
-    assert ret == ExitCode.CONFIG_ERROR
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == ExitCode.CONFIG_ERROR
 
 
 @patch("quivra.cli.main.cleanup_registry")
@@ -334,8 +338,9 @@ def test_main_unexpected_error(
     )
     mock_load.side_effect = Exception("Boom")
 
-    ret = main()
-    assert ret == ExitCode.CONFIG_ERROR
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == ExitCode.CONFIG_ERROR
 
 
 @patch("quivra.cli.main.cleanup_registry")

@@ -1,20 +1,17 @@
-# src/quivra/cli/main.py
+import multiprocessing
+import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from typing import Optional, List, Any
 
-import polars as pl
+from rich.console import Console
 
 from ..cancellation import CancellationToken
 from ..config import RootConfig
-from ..config.loader import load_configs_from_paths
 from ..dry_run import DryRunConfig, DryRunExecutor, DryRunLevel
-from ..errors import ExitCode, QuivraError, ConfigError
-from ..execution.orchestrator import run_pipeline as orchestrator_run_pipeline
-from ..health import HealthServer, HealthStatus, ServiceState
+from ..errors import ExitCode, QuivraError
+from ..health import HealthServer
 from ..log import logger
-from .log import configure_logging
 from ..metric_loader import discover_and_load_all_metrics
 from ..resources import cleanup_registry
 from ..retry import RetryPolicy
@@ -27,208 +24,461 @@ from ..validation.formatters import (
     ValidationFormatter,
     YamlFormatter,
 )
-
-from .create_plugin import register_create_plugin_commands, handle_create_plugin_command
-from .diff import register_diff_commands, handle_diff_command
+from .config_loader import load_configs_from_paths
+from .contract import lint_contract, verify_contract
+from .diff import handle_diff_command
 from .errors import format_config_error, format_data_error, print_error
-from .formatting import print_execution_plan
-from .generate import register_generate_commands, handle_generate_command
-from .infer import register_infer_commands, handle_infer_command
-from .init import register_init_commands, handle_init_command
-from .introspection import print_available_metrics
-from .lineage import register_lineage_commands, handle_lineage_command
-from .migrate import register_migrate_commands
+from .generate import handle_generate_command
+from .infer import handle_infer_command
+from .init import handle_init_command
+from .introspection import (
+    print_available_metrics,
+    print_execution_plan,
+)
+from .lineage import handle_lineage_command
+from .log import configure_logging
 from .output import OutputFormat, output_results
 from .parser import create_parser
-from .plugins import register_plugins_commands
-from .profile import register_profile_commands, handle_profile_command
+from .profile import handle_profile_command
+from .runner import run_pipeline
 from .signals import SignalHandler
-from .watch import register_watch_commands
 
-def normalize_exit_code(ret: Any) -> int:
-    """Helper to handle various return types from subcommands."""
-    if isinstance(ret, int):
-        return ret
-    if hasattr(ret, "value"):  # Handle Enums if encountered
-        return ret.value
-    return ExitCode.SUCCESS  # None implies success
+# Builder feature flag: Set to True since v0.2.0 (Phase 5 complete).
+# This flag allows disabling the builder for maintenance or in minimal installations.
+BUILDER_AVAILABLE = True
 
-# Backward compatibility wrappers
-def run_pipeline(
-    cfg: RootConfig,
-    validate_only: bool = False,
-    stream_output_path: Path | None = None,
-    degradation_mode: str = "allow_partial",
-    executor = None,
-    timeout_ctx: TimeoutContext | None = None,
-    cancellation_token: CancellationToken | None = None,
-    retry_policy: RetryPolicy | None = None,
-    sampling_config: SamplingConfig | None = None,
-    explain: bool = False,
-    streaming: bool = False,
-):
-    """
-    Wrapper for execution.orchestrator.run_pipeline to maintain compatibility.
-    """
-    return orchestrator_run_pipeline(
-        cfg=cfg,
-        validate_only=validate_only,
-        stream_output_path=stream_output_path,
-        degradation_mode=degradation_mode,
-        executor=executor,
-        timeout_ctx=timeout_ctx,
-        cancellation_token=cancellation_token,
-        retry_policy=retry_policy,
-        sampling_config=sampling_config,
-        explain=explain,
-        streaming=streaming,
-    )
 
-def main() -> int:
+def main() -> None:
     parser = create_parser()
     args = parser.parse_args()
 
-    # Configure logging early
-    configure_logging(level_name=args.log_level)
+    redact = getattr(args, "redact_secrets", False)
 
-    # Global signal handler token
+    configure_logging(
+        verbosity=args.verbose,
+        quiet=args.quiet,
+        level_name=args.log_level,
+        redact_secrets=redact,
+    )
+
+    # Handle subcommands
+    if hasattr(args, "command") and args.command == "contract":
+        if args.contract_command == "lint":
+            sys.exit(lint_contract(args.path))
+        elif args.contract_command == "verify":
+            sys.exit(verify_contract(args.contract_path, args.data_path))
+        elif args.contract_command == "init":
+            from .contract_init import handle_contract_init
+
+            handle_contract_init(args)
+            sys.exit(0)
+
+    if hasattr(args, "command") and args.command == "watch":
+        from .watch import learn_baselines, run_detection, show_status
+
+        if args.watch_command == "learn":
+            learn_baselines(args)
+            sys.exit(0)
+        elif args.watch_command == "status":
+            show_status(args)
+            sys.exit(0)
+        elif args.watch_command == "run":
+            run_detection(args)
+            # run_detection exits internally
+
+    if hasattr(args, "command") and args.command == "lineage":
+        handle_lineage_command(args)
+        sys.exit(0)
+
+    if hasattr(args, "command") and args.command == "generate":
+        handle_generate_command(args)
+        sys.exit(0)
+
+    if hasattr(args, "command") and args.command == "diff":
+        handle_diff_command(args)
+        sys.exit(0)
+
+    if hasattr(args, "command") and args.command == "profile":
+        handle_profile_command(args)
+        sys.exit(0)
+
+    if hasattr(args, "command") and args.command == "infer":
+        handle_infer_command(args)
+        sys.exit(0)
+
+    if hasattr(args, "command") and args.command == "init":
+        exit_code = handle_init_command(args)
+        sys.exit(exit_code)
+
+    # Handle migrate subcommand or legacy flag
+    if hasattr(args, "func"):
+        # This handles subcommands configured with set_defaults(func=...)
+        # like the new 'migrate' command
+        sys.exit(args.func(args))
+
+    if args.migrate_config:
+        # Legacy flag support (removed in future versions?)
+        # Map to new structure
+        from .migrate import migrate_config
+
+        exit_code = migrate_config(args.migrate_config, dry_run=args.validate_only)
+        sys.exit(exit_code)
+
+    # Handle --no-cache flag by setting environment variable
+    if args.no_cache:
+        os.environ["QUIVRA_FILE_CACHE_SIZE"] = "0"
+        logger.info("File caching disabled (--no-cache)")
+
+    final_config: RootConfig | None = None
+    if args.config:
+        try:
+            final_config = load_configs_from_paths(args.config)
+        except QuivraError as e:
+            logger.critical(f"Config Error: {e}")
+            error = format_config_error(
+                message=str(e),
+                config_path=str(args.config[0]) if args.config else None,
+            )
+            print_error(error)
+            sys.exit(ExitCode.CONFIG_ERROR)
+        except Exception as e:
+            logger.critical(f"Config load error: {e}", exc_info=True)
+            error = format_config_error(
+                message=f"Unexpected error loading configuration: {e}",
+                config_path=str(args.config[0]) if args.config else None,
+                suggestion="Check YAML syntax and file encoding",
+            )
+            print_error(error)
+            sys.exit(ExitCode.CONFIG_ERROR)
+    else:
+        if not (args.list_metrics or args.build_config or args.migrate_config):
+            parser.error("-c/--config required for pipeline execution.")
+        final_config = RootConfig()
+
+    # Handle --validate-config: only validate schema, don't load data or run
+    if getattr(args, "validate_config_only", False):
+        console = Console()
+        console.print(
+            "[green]✓ Config syntax and schema validated successfully[/green]"
+        )
+        console.print(f"  Data sources: {len(final_config.data_sources)}")
+        console.print(f"  Analysis tasks: {len(final_config.analysis_tasks)}")
+        sys.exit(0)
+
+    # Load metrics (needed for both config and no-config paths)
+    discover_and_load_all_metrics(current_config=final_config)
+    if args.list_metrics:
+        print_available_metrics()
+        sys.exit(0)
+
+    if args.validate_only or args.plan:
+        if not final_config.data_sources and not final_config.analysis_tasks:
+            pass
+
+        dry_run_level = DryRunLevel.PLAN if args.plan else DryRunLevel.PLAN
+        # Defaulting both to PLAN level for now to ensure metrics are checked,
+        # as validate_config used to check metrics too.
+
+        executor = DryRunExecutor(final_config, DryRunConfig(level=dry_run_level))
+        plan = executor.create_plan()
+
+        if args.plan and args.format == "markdown":
+            print_execution_plan(plan)
+
+        # Create ValidationResult for formatters/exit code
+        from ..validation.models import ValidationResult, ValidationSummary
+
+        status = "passed" if plan.valid else "failed"
+        result = ValidationResult(
+            summary=ValidationSummary(
+                status=status,
+                total_metrics=plan.metric_count,
+                passed=plan.metric_count if plan.valid else 0,
+                failed=len(plan.issues),
+                skipped=0,
+                error=0,
+                duration_seconds=0.0,
+            ),
+            errors=plan.issues,
+        )
+
+        if args.format in ["json", "yaml", "junit"]:
+            formatter: ValidationFormatter
+            if args.format == "json":
+                formatter = JsonFormatter()
+            elif args.format == "yaml":
+                formatter = YamlFormatter()
+            elif args.format == "junit":
+                formatter = JunitFormatter()
+
+            if args.out:
+                with open(args.out, "w") as f:
+                    formatter.write(result, f)
+            else:
+                formatter.write(result, sys.stdout)
+        elif args.format == "markdown":
+            # For markdown/console output, we print issues if there are any
+            # and we haven't already seen logs (DryRunExecutor parts might not log everything)
+            if plan.issues:
+                console = Console()
+                console.print("\n[bold red]Validation Issues:[/bold red]")
+                for issue in plan.issues:
+                    console.print(f" - [{issue.severity.upper()}] {issue.message}")
+                    if issue.suggestion:
+                        console.print(
+                            f"   Suggestion: {issue.suggestion}", style="italic dim"
+                        )
+
+        sys.exit(0 if plan.valid else 1)
+
+    if args.build_config:
+        if not BUILDER_AVAILABLE:
+            logger.error("Builder is not yet available. Planned for v1.0 (Phase 5).")
+            print(
+                "\nERROR: Interactive builder is not yet implemented.",
+                file=sys.stderr,
+            )
+            print(
+                "It will be available in v1.0. For now, please write YAML configs manually.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+
+        from ..builder.interactive import run_interactive_builder
+
+        # Handle case where flag is present but no path provided (const=True)
+        builder_path = (
+            args.build_config if isinstance(args.build_config, Path) else None
+        )
+        run_interactive_builder(builder_path)
+        sys.exit(0)
+
+    if not final_config:
+        logger.critical("Config not loaded.")
+        sys.exit(1)
+
+    # Setup signal handling and timeout
     token = CancellationToken()
+    with SignalHandler(token) as sig_handler:
+        timeout_ctx = None
+        if args.timeout:
+            timeout_ctx = TimeoutContext(seconds=args.timeout)
 
-    try:
-        with SignalHandler(token):
-            # 1. Discover metrics
-            discover_and_load_all_metrics()
+        executor = None
+        use_parallel = args.parallel or (args.workers > 1)
+        if use_parallel:
+            workers = args.workers
+            # If parallel flag is set but workers is default (1), use CPU count
+            if args.parallel and workers == 1:
+                try:
+                    workers = multiprocessing.cpu_count()
+                except NotImplementedError:
+                    workers = 4  # Fallback
 
-            # 2. Dispatch commands
-            if hasattr(args, "func"):
-                return normalize_exit_code(args.func(args))
+            # Auto-configure Polars threads
+            if args.polars_threads:
+                os.environ["POLARS_MAX_THREADS"] = str(args.polars_threads)
+                logger.info(f"Set POLARS_MAX_THREADS={args.polars_threads}.")
+            elif workers > 1:
+                try:
+                    total_cores = multiprocessing.cpu_count()
+                    # Heuristic: Distribute cores evenly among workers
+                    threads_per_worker = max(1, total_cores // workers)
+                    os.environ["POLARS_MAX_THREADS"] = str(threads_per_worker)
+                    logger.info(
+                        f"Auto-configured POLARS_MAX_THREADS={threads_per_worker} "
+                        f"(per worker) for {workers} workers."
+                    )
+                except Exception:
+                    pass
 
-            # Fallback for manual dispatch
-            # Note: Many handlers call sys.exit() on failure, or return None on success.
-            if args.command == "init":
-                return normalize_exit_code(handle_init_command(args))
-            elif args.command == "infer":
-                return normalize_exit_code(handle_infer_command(args))
-            elif args.command == "generate":
-                return normalize_exit_code(handle_generate_command(args))
-            elif args.command == "diff":
-                return normalize_exit_code(handle_diff_command(args))
-            elif args.command == "profile":
-                return normalize_exit_code(handle_profile_command(args))
-            elif args.command == "watch":
-                from .watch import handle_watch_command
-                return normalize_exit_code(handle_watch_command(args, token))
-            elif args.command == "lineage":
-                return normalize_exit_code(handle_lineage_command(args))
-            elif args.command == "contract":
-                from .contract import handle_contract_command
-                return normalize_exit_code(handle_contract_command(args))
-            elif args.command == "create-plugin":
-                return normalize_exit_code(handle_create_plugin_command(args))
-            
-            # 3. Pipeline Execution (Default)
-            if not args.config:
-                if args.list_metrics:
-                    print_available_metrics(args.json)
-                    return ExitCode.SUCCESS
-                
-                # No command and no config -> Show help
-                parser.print_help()
-                return ExitCode.SUCCESS
+            # Use ProcessPoolExecutor for true parallelism of Python metrics
+            # Note: Polars releases GIL, so ThreadPool is also effective for data ops,
+            # but ProcessPool ensures isolation for custom metric code.
+            executor = ProcessPoolExecutor(max_workers=workers)
+            logger.info(f"Running with {workers} parallel workers (ProcessPool).")
 
-            # Load Configs
+        health_server = None
+        # Determine Health Server Config
+        health_enabled = False
+        health_port = 8080
+        health_host = "0.0.0.0"
+
+        if hasattr(final_config, "runtime") and final_config.runtime:
+            if final_config.runtime.health.enabled:
+                health_enabled = True
+                health_port = final_config.runtime.health.port
+                health_host = final_config.runtime.health.host
+
+        # CLI override
+        if args.health_port is not None:
+            health_enabled = True
+            health_port = args.health_port
+
+        if health_enabled:
             try:
-                # Note: overrides are not yet supported by load_configs_from_paths
-                if getattr(args, "overrides", None):
-                    # Ideally we would warn here or pass them if supported
-                    pass 
-                config = load_configs_from_paths(args.config)
-            except ConfigError as e:
-                print_error(format_config_error(str(e)))
-                return ExitCode.CONFIG_ERROR
+                health_server = HealthServer(host=health_host, port=health_port)
+                health_server.start()
             except Exception as e:
-                # Fallback for unexpected setup errors
-                print_error(format_config_error(f"Failed to load configuration: {e}"))
-                return ExitCode.CONFIG_ERROR
+                logger.warning(f"Failed to start health server: {e}")
 
-            # Setup Environment
-            timeout_ctx = TimeoutContext(args.timeout) if args.timeout else None
-            
-            # Sampling logic
-            sampling_cfg = None
-            if args.sample:
-                sampling_cfg = SamplingConfig(
-                    strategy=SamplingStrategy.HEAD,
-                    value=args.sample_size
-                )
-            
-            retry_policy = None
-            if getattr(args, "retry_attempts", None) and args.retry_attempts > 0:
-                retry_policy = RetryPolicy(
-                    max_retries=args.retry_attempts,
-                    backoff_factor=getattr(args, "retry_delay", 1.0) or 1.0
-                )
-
-            # Health check server
-            health = None
-            if args.health_port:
-                health = HealthServer(port=args.health_port)
-                health.start()
-
+        # Wrap pipeline execution in cleanup scope to ensure resource cleanup
+        with cleanup_registry.cleanup_scope():
             try:
-                # Execution
-                result_df, exit_code, violations = run_pipeline(
-                    config,
-                    validate_only=getattr(args, "validate_only", False),
-                    degradation_mode=args.degradation_mode, # Corrected attr name
-                    executor=ProcessPoolExecutor(max_workers=args.workers) if args.workers else None,
-                    timeout_ctx=timeout_ctx,
-                    cancellation_token=token,
-                    retry_policy=retry_policy,
-                    sampling_config=sampling_cfg,
-                    explain=args.explain,
-                    streaming=args.streaming
-                )
-                
-                # Output handling
-                if not getattr(args, "validate_only", False):
-                    output_results(
-                        result_df,
-                        OutputFormat(args.format),
-                        args.out
+                logger.info("Starting Quivra pipeline...")
+
+                # Configure Retry Policy
+                retry_policy = None
+                if args.retry_attempts is not None or args.retry_delay is not None:
+                    retry_policy = RetryPolicy(
+                        max_attempts=args.retry_attempts
+                        if args.retry_attempts is not None
+                        else 3,
+                        initial_delay=args.retry_delay
+                        if args.retry_delay is not None
+                        else 1.0,
+                    )
+                    logger.info(f"Retry policy enabled: {retry_policy}")
+
+                # Create Sampling Config
+                sampling_config = None
+                if args.sample:
+                    strategy = SamplingStrategy(args.sample_strategy)
+                    sampling_config = SamplingConfig(
+                        enabled=True,
+                        strategy=strategy,
+                        size=args.sample_size,
+                        seed=args.sample_seed,
+                    )
+                    logger.info(
+                        f"Data sampling enabled: {strategy.value} ({args.sample_size} rows)"
                     )
 
-                # exit_code from pipeline is an ExitCode/int.
-                # Just in case normalize it or return value if it IS an enum (it shouldn't be based on my findings)
-                # But wait, run_pipeline returns `ExitCode` class instance? Or int?
-                # orchestrator_run_pipeline returns (df, exit_code_INT, violations) typically.
-                # Let's check orchestrator.
-                return exit_code.value if hasattr(exit_code, "value") else exit_code
+                results_df, exit_code, violations = run_pipeline(
+                    final_config,
+                    validate_only=args.validate_only,
+                    stream_output_path=args.stream,
+                    degradation_mode=args.degradation_mode,
+                    cancellation_token=sig_handler.token,
+                    timeout_ctx=timeout_ctx,
+                    executor=executor,
+                    retry_policy=retry_policy,
+                    sampling_config=sampling_config,
+                    explain=getattr(args, "explain", False),
+                )
+                if args.validate_only:
+                    logger.info("Pipeline validation successful.")
+                    sys.exit(ExitCode.SUCCESS)
 
+                if args.stream:
+                    if exit_code == ExitCode.SUCCESS:
+                        logger.info(
+                            f"Pipeline finished. Results streamed to {args.stream}."
+                        )
+                    else:
+                        logger.warning(
+                            f"Pipeline finished with exit code {exit_code}. Results streamed to {args.stream}."
+                        )
+                    sys.exit(exit_code)
+
+                # Output results in requested format
+                if results_df.is_empty():
+                    logger.info("Pipeline finished. No results.")
+                else:
+                    logger.info(f"Outputting {results_df.height} results...")
+
+                    # 1. CLI Output (Legacy/Flag-based) or Validation Reports
+                    try:
+                        if args.format in ["junit", "yaml"]:
+                            val_result = convert_to_report(
+                                results_df,
+                                violations,
+                                exit_code,
+                                config=final_config,
+                            )
+                            formatter: ValidationFormatter
+                            if args.format == "junit":
+                                formatter = JunitFormatter()
+                            else:
+                                formatter = YamlFormatter()
+
+                            if args.out:
+                                with open(args.out, "w") as f:
+                                    formatter.write(val_result, f)
+                            else:
+                                formatter.write(val_result, sys.stdout)
+                        else:
+                            output_format = OutputFormat(args.format)
+                            output_results(results_df, output_format, args.out)
+                    except Exception as e:
+                        logger.error(f"Failed to write output: {e}", exc_info=True)
+                        error = format_data_error(
+                            message=f"Failed to write output: {e}",
+                            data_source=str(args.out) if args.out else "stdout",
+                            suggestion="Check file path and write permissions",
+                        )
+                        print_error(error)
+                        sys.exit(ExitCode.DATA_ERROR)
+
+                    # 2. Configured Outputs (New Plugin System)
+                    if final_config.outputs:
+                        from ..output.registry import output_registry
+
+                        # Wrap results for protocol
+                        class ResultWrapper:
+                            def __init__(self, df, passed, violations):
+                                self.results = df
+                                self.passed = passed
+                                self.violations = violations
+
+                        passed = exit_code == ExitCode.SUCCESS
+                        result_obj = ResultWrapper(results_df, passed, violations)
+
+                        for out_cfg in final_config.outputs:
+                            out_type = out_cfg.get("type")
+                            if not out_type:
+                                continue
+                            try:
+                                plugin_cls = output_registry.get(out_type)
+                                plugin = plugin_cls()
+                                plugin.write(result_obj, out_cfg)
+                            except Exception as e:
+                                logger.error(
+                                    f"Configured output '{out_type}' failed: {e}"
+                                )
+
+                # Exit with the appropriate code from the pipeline
+                if exit_code != ExitCode.SUCCESS:
+                    if exit_code == ExitCode.METRIC_ERROR:
+                        logger.warning(
+                            "Pipeline completed with metric execution errors."
+                        )
+                    elif exit_code == ExitCode.THRESHOLD_VIOLATION:
+                        logger.warning("Pipeline completed with threshold violations.")
+                sys.exit(exit_code)
+            except QuivraError as e:
+                logger.critical(f"Quivra Error: {e}")
+                error = format_config_error(
+                    message=str(e),
+                    suggestion="Check your configuration file",
+                )
+                print_error(error)
+                sys.exit(ExitCode.CONFIG_ERROR)
+            except Exception as e:
+                logger.critical(f"Unexpected critical error: {e}", exc_info=True)
+                error = format_config_error(
+                    message=f"Unexpected error: {e}",
+                    suggestion="This may be a bug. Please report it with the log output.",
+                )
+                print_error(error)
+                sys.exit(ExitCode.UNEXPECTED_ERROR)
             finally:
-                if health:
-                    health.stop()
-                cleanup_registry()
+                # Cleanup scope exits here, ensuring all registered resources are cleaned
+                if executor:
+                    executor.shutdown(wait=False, cancel_futures=True)
+                if health_server:
+                    health_server.stop()
 
-    except KeyboardInterrupt:
-        logger.warning("Pipeline interrupted by user.")
-        return ExitCode.INTERRUPTED
-    except QuivraError as e:
-        # Construct a basic QuivraUserError if needed, or rely on print_error handling strings
-        print_error(str(e))
-        # e.exit_code might be an ExitCode-like object or int. 
-        # But QuivraError doesn't necessarily have exit_code attr. 
-        # Check QuivraError in errors.py - it uses the base QuivraError which DOES NOT have exit_code attribute.
-        # But maybe subclasses do.
-        # Safest fallback:
-        # Check if attribute exists, otherwise default
-        if hasattr(e, "exit_code"):
-             return e.exit_code.value if hasattr(e.exit_code, "value") else e.exit_code
-        return ExitCode.UNEXPECTED_ERROR
-    except Exception as e:
-        logger.exception("Unexpected error")
-        print_error(f"Unexpected error: {e}")
-        return ExitCode.UNEXPECTED_ERROR
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

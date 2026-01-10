@@ -98,6 +98,11 @@ hudi = [
 duckdb = [
     "duckdb>=1.0.0",
 ]
+# streaming: Streaming JSON parser for large files
+# Uses ijson with yajl2_c backend for memory-efficient JSON processing
+streaming = [
+    "ijson>=3.2.0",
+]
 
 # === Convenience Extras ===
 # all: Install all optional data source connectors and metric packages

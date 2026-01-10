@@ -332,7 +332,7 @@ def test_load_source_path_is_directory(tmp_path):
 
 def test_load_source_unsupported_file_type(tmp_path):
     """Test loading unsupported file extension."""
-    file = tmp_path / "data.xyz"
+    file = tmp_path / "data.unsupported_ext_12345"
     file.write_text("some data")
 
     source = FileSource(alias="test", path=str(file))

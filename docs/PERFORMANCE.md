@@ -457,3 +457,39 @@ datasets:
 - **Standard JSON & XML**: These parsed eagerly. `row_filter` and `cols` are applied immediately after loading into memory.
   - For huge XML files, consider converting to Parquet first if memory is an issue.
   - **XML Note**: You can use `xpath` in your source config to select specific nodes before they are loaded into the DataFrame.
+
+### Streaming JSON (ijson)
+
+For large JSON files (100MB+), Quivra supports streaming via `ijson` with the high-performance `yajl2_c` backend.
+
+**Installation**:
+```bash
+pip install quivra[streaming]
+```
+
+**Usage**: Specify `json_prefix` in your source config to enable streaming:
+
+```yaml
+datasets:
+  - name: large_data
+    files:
+      - alias: events
+        path: data/huge_events.json
+        json_prefix: "data.events.item"  # Path to array items
+```
+
+**How `json_prefix` works**:
+- `"item"` - Top-level array: `[{...}, {...}]`
+- `"data.item"` - Nested array: `{"data": [{...}, {...}]}`
+- `"response.results.item"` - Deeply nested: `{"response": {"results": [...]}}`
+
+**Automatic streaming**: Files exceeding `QUIVRA_JSON_STREAMING_THRESHOLD` (default: 100MB) will automatically attempt streaming if `ijson` is installed. Quivra will try to infer the prefix, but explicit configuration is recommended.
+
+**Environment variables**:
+- `QUIVRA_JSON_STREAMING_THRESHOLD`: File size threshold in bytes (default: 104857600 = 100MB)
+- `QUIVRA_JSON_STREAMING_BATCH_SIZE`: Items per batch (default: 10000)
+
+**Performance characteristics**:
+- Memory: O(batch_size) instead of O(file_size)
+- Speed: ~10x faster than pure Python with `yajl2_c` backend
+- Filters: Applied lazily on the resulting LazyFrame

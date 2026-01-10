@@ -86,6 +86,12 @@ class FileSource(BaseModel):
     row_filter: str | None = Field(default=None, alias="row_query")
     data_path: str | None = None
     xpath: str | None = None
+    json_prefix: str | None = Field(
+        default=None,
+        description="ijson-style prefix path for streaming large JSON files. "
+        "Examples: 'item' for top-level arrays, 'data.records.item' for nested arrays. "
+        "When set, enables streaming mode via ijson (requires quivra[streaming]).",
+    )
     json_columns_to_normalize: list[str] | None = None
     table: str | None = None
     query: str | None = None
