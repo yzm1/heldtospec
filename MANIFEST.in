@@ -29,3 +29,4 @@ global-exclude *.py[co]
 global-exclude .DS_Store
 global-exclude *.so
 global-exclude *.dylib
+recursive-include src/quivra/cli/templates *

@@ -42,6 +42,7 @@ from ..validation.formatters import (
     YamlFormatter,
 )
 from .contract import lint_contract, register_contract_commands, verify_contract
+from .create_plugin import register_create_plugin_commands
 from .diff import handle_diff_command, register_diff_commands
 from .errors import format_config_error, format_data_error, print_error
 from .generate import handle_generate_command, register_generate_commands
@@ -648,6 +649,7 @@ def main() -> None:
     register_infer_commands(subparsers)
     register_migrate_commands(subparsers)
     register_plugins_commands(subparsers)
+    register_create_plugin_commands(subparsers)
 
     # Global options must be added to main parser if they are not subcommand specific
     # But usually logging flags are global.

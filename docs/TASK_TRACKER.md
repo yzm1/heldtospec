@@ -1643,7 +1643,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 19.15.1 | Add plugin test fixtures (`quivra.testing` module) | None | src/quivra/testing/ | Medium | Should | completed | A3 |
 | 19.15.2 | Add API versioning to plugin entry points | None | pyproject.toml | Low | Could | completed | A3 |
-| 19.15.3 | Create plugin template generator (`quivra create-plugin`) | None | src/quivra/cli/ | Medium | Could | not-started | |
+| 19.15.3 | Create plugin template generator (`quivra create-plugin`) | None | src/quivra/cli/ | Medium | Could | completed | A3 |
 | 19.15.4 | Document community plugins in PLUGINS.md | None | docs/PLUGINS.md | Low | Should | completed | A1 |
 
 ### 19.16: Configuration Enhancements
