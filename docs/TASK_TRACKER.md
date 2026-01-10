@@ -1541,10 +1541,10 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 19.4.1 | Refactor `cli/main.py` (1018 lines) - extract command handlers | None | src/quivra/cli/main.py | High | Should | not-started | |
+| 19.4.1 | Refactor `cli/main.py` (1018 lines) - extract command handlers | None | src/quivra/cli/main.py | High | Should | in-progress | A3 |
 | 19.4.2 | Refactor `builder/interactive.py` (984 lines) - split by wizard step | None | src/quivra/builder/interactive.py | High | Should | not-started | |
 | 19.4.3 | Refactor `scopes/strategies.py` (968 lines) - one strategy per file | None | src/quivra/scopes/strategies/ | High | Should | completed | A3 |
-| 19.4.4 | Refactor `cross_table.py` (900 lines) - split by metric category | None | src/metrics/cross_table.py | Medium | Could | in-progress | A3 |
+| 19.4.4 | Refactor `cross_table.py` (900 lines) - split by metric category | None | src/metrics/cross_table.py | Medium | Could | completed | A3 |
 | 19.4.5 | Refactor `validity_checks.py` (807 lines) - split by validation type | None | src/metrics/validity_checks.py | Medium | Could | completed | A3 |
 | 19.4.6 | Refactor `evaluator.py` (767 lines) - extract execution logic | None | src/quivra/evaluator.py | Medium | Should | completed | A3 |
 
@@ -1862,8 +1862,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 22.2.1 | Document POLARS_MAX_THREADS environment variable | None | docs/PERFORMANCE.md | Low | Should | completed | A1 |
-| 22.2.2 | Add --polars-threads CLI flag to control thread pool size | None | src/quivra/cli/main.py | Medium | Could | in-progress | A2 |
-| 22.2.3 | Auto-reduce POLARS_MAX_THREADS when --workers > 1 | 22.2.2 | src/quivra/cli/main.py | Medium | Should | in-progress | A2 |
+| 22.2.2 | Add --polars-threads CLI flag to control thread pool size | None | src/quivra/cli/main.py | Medium | Could | completed | A2 |
+| 22.2.3 | Auto-reduce POLARS_MAX_THREADS when --workers > 1 | 22.2.2 | src/quivra/cli/main.py | Medium | Should | completed | A2 |
 | 22.2.4 | Verify predicate_pushdown is enabled for all scan operations | None | src/quivra/ingest/ | Low | Should | completed | A1 |
 | 22.2.5 | Verify projection_pushdown is enabled for all scan operations | None | src/quivra/ingest/ | Low | Should | completed | A1 |
 | 22.2.6 | Add explain() output option for query plan debugging | None | src/quivra/cli/main.py | Medium | Could | not-started | |
@@ -1977,10 +1977,10 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 22.14.1 | Enable `streaming=True` in .collect() for large datasets | None | Polars 1.36+ feature | Medium | Should | in-progress | A2 |
-| 22.14.2 | Add `--streaming` CLI flag for memory-constrained environments | 22.14.1 | src/quivra/cli/main.py | Low | Should | in-progress | A2 |
-| 22.14.3 | Benchmark streaming vs eager collect on 100M+ rows | 22.14.1 | benchmarks/ | Medium | Should | not-started | |
-| 22.14.4 | Document streaming mode usage and trade-offs | 22.14.1 | docs/PERFORMANCE.md | Low | Should | not-started | |
+| 22.14.1 | Enable `streaming=True` in .collect() for large datasets | None | Polars 1.36+ feature | Medium | Should | completed | A2 |
+| 22.14.2 | Add `--streaming` CLI flag for memory-constrained environments | 22.14.1 | src/quivra/cli/main.py | Low | Should | completed | A2 |
+| 22.14.3 | Benchmark streaming vs eager collect on 100M+ rows | 22.14.1 | benchmarks/ | Medium | Should | in-progress | A2 |
+| 22.14.4 | Document streaming mode usage and trade-offs | 22.14.1 | docs/PERFORMANCE.md | Low | Should | in-progress | A2 |
 
 ### 22.15: Query Plan Debugging
 

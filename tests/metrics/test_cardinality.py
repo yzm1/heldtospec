@@ -3,11 +3,11 @@ import pytest
 
 from quivra.metric_result import MetricResult
 from src.metrics.cross_table import (
-    _get_cardinality,
     cardinality_match,
     cardinality_violations,
     join_cardinality,
 )
+from src.metrics.cross_table.cardinality import _get_cardinality
 
 
 # Helpers to create LazyFrames
