@@ -865,7 +865,7 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 12.4.1 | **Create PLAN_schema_inference.md** - auto-generate validation rules from sample data | None | docs/plans/ | Medium | Must | completed | A1 |
+| 12.4.1 | **Create PLAN_schema_inference.md** - auto-generate validation rules from sample data | None | docs/plans/ | Medium | Must | not-started | |
 | 12.4.2 | Define inference strategies: strict (exact), relaxed (nullable), statistical (ranges) | 12.4.1 | Config options | Medium | Should | not-started | |
 | 12.4.3 | Implement column type inference from Polars dtypes | 12.4.1 | src/quivra/infer/types.py | Medium | Should | not-started | |
 | 12.4.4 | Implement null percentage inference → completeness thresholds | 12.4.3 | src/quivra/infer/completeness.py | Low | Should | not-started | |
@@ -1171,7 +1171,7 @@
 | 16.8.7 | Implement migration report (success, partial, unsupported) | 16.8.5 | Console output | Low | Should | not-started | |
 | 16.8.8 | Implement extended expectation mappings | 16.8.4 | Additional expectations | Medium | Could | not-started | |
 | 16.8.9 | Implement `--preview` flag for dry run | 16.8.6 | CLI option | Low | Should | not-started | |
-| 16.8.10 | Document GX migration path | 16.8.6 | docs/MIGRATING_FROM_GX.md | Low | Must | completed | A1 |
+| 16.8.10 | Document GX migration path | 16.8.6 | docs/MIGRATING_FROM_GX.md | Low | Must | not-started | |
 | 16.8.11 | Add GX migration examples | 16.8.10 | examples/migrate/ | Low | Should | not-started | |
 
 ---
@@ -1708,8 +1708,132 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 20.3.1 | Recreate CHANGELOG.md based on Task Tracker completion | 20.2.1 | CHANGELOG.md | Low | Must | completed | A1 |
-| 20.3.2 | Upload release candidate to TestPyPI | 20.3.1 | pyproject.toml | Low | Must | completed | A1 |
-| 20.3.3 | **Bump version number to 0.3.0** (AFTER all Must/Should tasks) | All Must/Should | pyproject.toml | Low | Must | completed | A1 |
+| 20.3.2 | Upload release candidate to TestPyPI | 20.3.1 | pyproject.toml | Low | Must | not-started | |
+| 20.3.3 | **Bump version number to 0.3.0** (AFTER all Must/Should tasks) | All Must/Should | pyproject.toml, src/quivra/__init__.py | Low | Must | not-started | |
+
+---
+
+## Phase 21: Production Readiness & Extensibility (v0.4+)
+
+### 21.1: Documentation - API Reference
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 21.1.1 | Research Sphinx vs MkDocs for API docs generation | None | Research task | Low | Should | not-started | |
+| 21.1.2 | Set up auto-generated API reference from docstrings | 21.1.1 | docs/api/ | Medium | Should | not-started | |
+| 21.1.3 | Add comprehensive docstrings to all public API functions | 21.1.2 | src/quivra/api.py | Medium | Should | not-started | |
+| 21.1.4 | Generate and publish API docs (ReadTheDocs or GitHub Pages) | 21.1.3 | CI integration | Medium | Should | not-started | |
+| 21.1.5 | Add usage examples in docstrings for key functions | 21.1.3 | src/quivra/ | Low | Should | not-started | |
+
+### 21.2: Testing Infrastructure - Property-Based Testing
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 21.2.1 | **Research:** Property-based testing best practices for data validation | None | Hypothesis docs, research | Medium | Must | not-started | |
+| 21.2.2 | Document property testing strategy (invariants, generators, shrinking) | 21.2.1 | docs/ADR/0030-property-testing.md | Low | Should | not-started | |
+| 21.2.3 | Create Hypothesis strategies for generating test DataFrames | 21.2.1 | tests/conftest.py | Medium | Should | not-started | |
+| 21.2.4 | Create Hypothesis strategies for generating valid configs | 21.2.3 | tests/conftest.py | Medium | Should | not-started | |
+| 21.2.5 | Add property tests for null-handling metrics (nulls anywhere shouldn't crash) | 21.2.3 | tests/property/ | Medium | Should | not-started | |
+| 21.2.6 | Add property tests for numeric metrics (edge cases: inf, nan, very large) | 21.2.3 | tests/property/ | Medium | Should | not-started | |
+| 21.2.7 | Add property tests for string metrics (unicode, empty, very long) | 21.2.3 | tests/property/ | Medium | Should | not-started | |
+| 21.2.8 | Add property tests for temporal metrics (edge dates, timezones) | 21.2.3 | tests/property/ | Medium | Should | not-started | |
+| 21.2.9 | Add property tests: metric output types are always consistent | 21.2.3 | tests/property/ | Low | Should | not-started | |
+| 21.2.10 | Integrate property tests into CI (with reasonable iteration limits) | 21.2.5 | .github/workflows/ci.yml | Low | Should | not-started | |
+
+### 21.3: Observability - Extensible Logging & Telemetry
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 21.3.1 | Design `LogHandler` protocol for pluggable log backends | None | src/quivra/observability/ | Medium | Should | not-started | |
+| 21.3.2 | Implement `StructuredJsonLogHandler` (JSON lines output) | 21.3.1 | src/quivra/observability/json_log.py | Medium | Should | not-started | |
+| 21.3.3 | Add `--log-format` CLI flag (text, json) | 21.3.2 | src/quivra/cli/main.py | Low | Should | not-started | |
+| 21.3.4 | Add config option `runtime.logging.format` | 21.3.2 | src/quivra/config/models.py | Low | Should | not-started | |
+| 21.3.5 | Design `TelemetryProvider` protocol for metrics export | None | src/quivra/observability/ | Medium | Should | not-started | |
+| 21.3.6 | Implement `OpenTelemetryProvider` (spans, metrics) | 21.3.5 | src/quivra/observability/otel.py | High | Could | not-started | |
+| 21.3.7 | Implement `StatsDProvider` for simple metrics push | 21.3.5 | src/quivra/observability/statsd.py | Medium | Could | not-started | |
+| 21.3.8 | Add timing instrumentation to pipeline executor | 21.3.5 | src/quivra/pipeline_executor.py | Medium | Should | not-started | |
+| 21.3.9 | Document observability setup (logging, telemetry) | 21.3.6 | docs/OBSERVABILITY.md | Low | Should | not-started | |
+
+### 21.4: Result Caching & Deduplication
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 21.4.1 | Design partition-aware caching strategy (hash data + config) | None | Research/ADR | Medium | Should | not-started | |
+| 21.4.2 | Implement content-hash computation for data sources | 21.4.1 | src/quivra/cache/ | Medium | Should | not-started | |
+| 21.4.3 | Implement result cache storage (local SQLite or file-based) | 21.4.2 | src/quivra/cache/ | Medium | Should | not-started | |
+| 21.4.4 | Add `--cache` / `--no-cache` CLI flags | 21.4.3 | src/quivra/cli/main.py | Low | Should | not-started | |
+| 21.4.5 | Add cache invalidation on config change | 21.4.3 | src/quivra/cache/ | Medium | Should | not-started | |
+| 21.4.6 | Add cache TTL configuration | 21.4.3 | src/quivra/config/models.py | Low | Could | not-started | |
+| 21.4.7 | Document caching behavior and limitations | 21.4.4 | docs/PERFORMANCE.md | Low | Should | not-started | |
+
+### 21.5: Output Plugins - Notifications & Storage
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 21.5.1 | Implement Slack webhook output plugin | None | src/quivra/output/slack.py | Medium | Should | not-started | |
+| 21.5.2 | Implement Microsoft Teams webhook output plugin | None | src/quivra/output/teams.py | Medium | Could | not-started | |
+| 21.5.3 | Implement S3 result storage output plugin | None | src/quivra/output/s3.py | Medium | Should | not-started | |
+| 21.5.4 | Implement GCS result storage output plugin | None | src/quivra/output/gcs.py | Medium | Could | not-started | |
+| 21.5.5 | Implement email report output plugin (SMTP) | None | src/quivra/output/email.py | Medium | Could | not-started | |
+| 21.5.6 | Implement DataDog metrics push output plugin | None | src/quivra/output/datadog.py | Medium | Could | not-started | |
+| 21.5.7 | Implement Prometheus pushgateway output plugin | None | src/quivra/output/prometheus.py | Medium | Could | not-started | |
+| 21.5.8 | Document all output plugins with examples | 21.5.1 | docs/CUSTOM_OUTPUTS.md | Low | Should | not-started | |
+
+### 21.6: CLI UX Improvements
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 21.6.1 | Implement `quivra init` - interactive config scaffolding | None | src/quivra/cli/init.py | Medium | Should | not-started | |
+| 21.6.2 | Add schema inference to `quivra init` (suggest checks based on data) | 21.6.1 | src/quivra/cli/init.py | High | Could | not-started | |
+| 21.6.3 | Implement `quivra doctor` - diagnose setup issues | None | src/quivra/cli/doctor.py | Medium | Should | not-started | |
+| 21.6.4 | Add Rich progress bars for long-running validations | None | src/quivra/progress/ | Medium | Should | not-started | |
+| 21.6.5 | Show ETA and task counts during execution | 21.6.4 | src/quivra/progress/ | Low | Should | not-started | |
+| 21.6.6 | Add `--quiet` mode (suppress progress, only show results) | 21.6.4 | src/quivra/cli/main.py | Low | Should | not-started | |
+| 21.6.7 | Add `--verbose` / `-v` levels for debug output | None | src/quivra/cli/main.py | Low | Should | not-started | |
+| 21.6.8 | Colorize pass/fail in terminal output | None | src/quivra/cli/main.py | Low | Should | not-started | |
+
+### 21.7: Additional Data Sources
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 21.7.1 | Create `quivra[gsheets]` optional dependency | None | pyproject.toml | Low | Could | not-started | |
+| 21.7.2 | Implement Google Sheets loader (via gspread or similar) | 21.7.1 | src/quivra/ingest/gsheets.py | Medium | Could | not-started | |
+| 21.7.3 | Document Google Sheets authentication setup | 21.7.2 | docs/CONFIG_REFERENCE.md | Low | Could | not-started | |
+| 21.7.4 | Create `quivra[snowflake]` optional dependency | None | pyproject.toml | Low | Could | not-started | |
+| 21.7.5 | Implement Snowflake direct query loader | 21.7.4 | src/quivra/ingest/snowflake.py | High | Could | not-started | |
+| 21.7.6 | Document Snowflake connection setup | 21.7.5 | docs/CONFIG_REFERENCE.md | Low | Could | not-started | |
+| 21.7.7 | Create `quivra[bigquery]` optional dependency | None | pyproject.toml | Low | Could | not-started | |
+| 21.7.8 | Implement BigQuery direct query loader | 21.7.7 | src/quivra/ingest/bigquery.py | High | Could | not-started | |
+| 21.7.9 | Document BigQuery authentication setup | 21.7.8 | docs/CONFIG_REFERENCE.md | Low | Could | not-started | |
+| 21.7.10 | Create `quivra[duckdb]` optional dependency | None | pyproject.toml | Low | Should | not-started | |
+| 21.7.11 | Implement DuckDB file loader (`.duckdb`, `.db`) | 21.7.10 | src/quivra/ingest/duckdb.py | Medium | Should | not-started | |
+| 21.7.12 | Document DuckDB usage | 21.7.11 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
+
+### 21.8: User Metadata in Output
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 21.8.1 | Add `metadata` section to RootConfig schema | None | src/quivra/config/models.py | Low | Should | not-started | |
+| 21.8.2 | Pass user metadata through pipeline to results | 21.8.1 | src/quivra/pipeline_executor.py | Medium | Should | not-started | |
+| 21.8.3 | Include metadata in JSON output format | 21.8.2 | src/quivra/cli/main.py | Low | Should | not-started | |
+| 21.8.4 | Include metadata in YAML output format | 21.8.2 | src/quivra/validation/formatters.py | Low | Should | not-started | |
+| 21.8.5 | Include metadata in JUnit XML output | 21.8.2 | src/quivra/output/junit.py | Low | Should | not-started | |
+| 21.8.6 | Include metadata in Parquet stream output | 21.8.2 | src/quivra/cli/main.py | Low | Should | not-started | |
+| 21.8.7 | Support environment variable interpolation in metadata | 21.8.1 | src/quivra/config/loader.py | Low | Should | not-started | |
+| 21.8.8 | Document metadata feature with examples | 21.8.3 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
+
+### 21.9: Security & Credentials (Extensible)
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 21.9.1 | Design `SecretsProvider` protocol for credential backends | None | src/quivra/secrets/ | Medium | Should | not-started | |
+| 21.9.2 | Implement `EnvVarSecretsProvider` (default, reads from env) | 21.9.1 | src/quivra/secrets/env.py | Low | Should | not-started | |
+| 21.9.3 | Implement `AWSSecretsManagerProvider` | 21.9.1 | src/quivra/secrets/aws.py | Medium | Could | not-started | |
+| 21.9.4 | Implement `HashiCorpVaultProvider` | 21.9.1 | src/quivra/secrets/vault.py | Medium | Could | not-started | |
+| 21.9.5 | Implement `AzureKeyVaultProvider` | 21.9.1 | src/quivra/secrets/azure.py | Medium | Could | not-started | |
+| 21.9.6 | Implement `GCPSecretManagerProvider` | 21.9.1 | src/quivra/secrets/gcp.py | Medium | Could | not-started | |
+| 21.9.7 | Add config syntax for secret references (`$secret:name`) | 21.9.1 | src/quivra/config/loader.py | Medium | Should | not-started | |
+| 21.9.8 | Document secrets provider setup and usage | 21.9.2 | docs/SECURITY.md | Low | Should | not-started | |
 
 ---
 
@@ -1739,8 +1863,10 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | **17: Runtime Infrastructure** | 253 | 14 | 171 | 68 | 0 |
 | **18: Documentation Audit** | 14 | 3 | 11 | 0 | 0 |
 | **19: Audit Remediation** | 75 | 8 | 41 | 26 | 0 |
+| **20: Release 0.3.0** | 10 | 6 | 4 | 0 | 0 |
+| **21: Production Readiness** | 77 | 1 | 53 | 23 | 0 |
 | **X: Cross-Cutting** | 34 | 3 | 22 | 9 | 0 |
-| **TOTAL** | **1042** | **132** | **721** | **209** | **0** |
+| **TOTAL** | **1119** | **133** | **774** | **232** | **0** |
 
 ### By Priority
 
