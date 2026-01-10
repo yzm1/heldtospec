@@ -899,6 +899,7 @@ def referential_integrity_percentage(
     except Exception as e:
         return MetricResult(value=None, error=str(e))
 
+
 def _get_cardinality(
     df: pl.LazyFrame,
     column: str,
@@ -914,7 +915,7 @@ def _get_cardinality(
         pl.col(column).drop_nulls().n_unique().alias("unique"),
         pl.col(column).drop_nulls().len().alias("total"),
     ).collect()
-    
+
     child_unique_count = child_stats.item(0, "unique")
     child_total = child_stats.item(0, "total")
     child_is_unique = (child_unique_count == child_total) if child_total > 0 else True
@@ -924,10 +925,12 @@ def _get_cardinality(
         pl.col(ref_column).drop_nulls().n_unique().alias("unique"),
         pl.col(ref_column).drop_nulls().len().alias("total"),
     ).collect()
-    
+
     parent_unique_count = parent_stats.item(0, "unique")
     parent_total = parent_stats.item(0, "total")
-    parent_is_unique = (parent_unique_count == parent_total) if parent_total > 0 else True
+    parent_is_unique = (
+        (parent_unique_count == parent_total) if parent_total > 0 else True
+    )
 
     if child_is_unique and parent_is_unique:
         cardinality = "one_to_one"
@@ -970,29 +973,35 @@ def join_cardinality(
 ) -> MetricResult:
     """Detect join cardinality type."""
     if not references or parent not in references:
-        return MetricResult(value=None, error=f"Parent '{parent}' not found in references")
-        
+        return MetricResult(
+            value=None, error=f"Parent '{parent}' not found in references"
+        )
+
     parent_df = references[parent]
-    
+
     # Validate columns
     schema = df.collect_schema()
     if column not in schema.names():
         return MetricResult(value=None, error=f"Column '{column}' not found")
-        
+
     parent_schema = parent_df.collect_schema()
     if parent_column not in parent_schema.names():
-        return MetricResult(value=None, error=f"Parent column '{parent_column}' not found")
+        return MetricResult(
+            value=None, error=f"Parent column '{parent_column}' not found"
+        )
 
     try:
-        card_type, child_u, parent_u = _get_cardinality(df, column, parent_df, parent_column)
-        
+        card_type, child_u, parent_u = _get_cardinality(
+            df, column, parent_df, parent_column
+        )
+
         return MetricResult(
             value=1.0,  # Always pass, just informational
             details={
                 "cardinality": card_type,
                 "child_unique": child_u,
-                "parent_unique": parent_u
-            }
+                "parent_unique": parent_u,
+            },
         )
     except Exception as e:
         return MetricResult(value=None, error=str(e))
@@ -1005,9 +1014,9 @@ def join_cardinality(
         "parent": {"type": str, "required": True},
         "parent_column": {"type": str, "required": True},
         "expected": {
-            "type": str, 
+            "type": str,
             "required": True,
-            "description": "Expected cardinality: one_to_one, many_to_one, one_to_many, many_to_many"
+            "description": "Expected cardinality: one_to_one, many_to_one, one_to_many, many_to_many",
         },
     },
 )
@@ -1021,23 +1030,27 @@ def cardinality_match(
 ) -> MetricResult:
     """Verify join cardinality matches expectation."""
     if not references or parent not in references:
-        return MetricResult(value=None, error=f"Parent '{parent}' not found in references")
-        
+        return MetricResult(
+            value=None, error=f"Parent '{parent}' not found in references"
+        )
+
     parent_df = references[parent]
-    
+
     try:
-        card_type, child_u, parent_u = _get_cardinality(df, column, parent_df, parent_column)
-        
-        match = (card_type == expected)
-        
+        card_type, child_u, parent_u = _get_cardinality(
+            df, column, parent_df, parent_column
+        )
+
+        match = card_type == expected
+
         return MetricResult(
             value=1.0 if match else 0.0,
             details={
                 "actual": card_type,
                 "expected": expected,
                 "child_unique": child_u,
-                "parent_unique": parent_u
-            }
+                "parent_unique": parent_u,
+            },
         )
     except Exception as e:
         return MetricResult(value=None, error=str(e))
@@ -1064,28 +1077,44 @@ def cardinality_violations(
 ) -> MetricResult:
     """Find keys violating cardinality constraints."""
     if not references or parent not in references:
-        return MetricResult(value=None, error=f"Parent '{parent}' not found in references")
-        
+        return MetricResult(
+            value=None, error=f"Parent '{parent}' not found in references"
+        )
+
     parent_df = references[parent]
-    
+
     try:
         violations = []
         violation_type = None
-        
+
         # Determine constraints based on expected
         child_must_be_unique = expected in ("one_to_one", "one_to_many")
         parent_must_be_unique = expected in ("one_to_one", "many_to_one")
-        
+
         # Check child violations if needed
         if child_must_be_unique:
-            child_dupes = df.select(column).drop_nulls().filter(pl.col(column).is_duplicated()).unique().limit(sample_size).collect()
+            child_dupes = (
+                df.select(column)
+                .drop_nulls()
+                .filter(pl.col(column).is_duplicated())
+                .unique()
+                .limit(sample_size)
+                .collect()
+            )
             if not child_dupes.is_empty():
                 violations.extend(child_dupes[column].to_list())
                 violation_type = "child_duplicates"
 
         # Check parent violations if needed (and we haven't found child violations yet or want more)
         if parent_must_be_unique and (len(violations) < sample_size):
-            parent_dupes = parent_df.select(parent_column).drop_nulls().filter(pl.col(parent_column).is_duplicated()).unique().limit(sample_size - len(violations)).collect()
+            parent_dupes = (
+                parent_df.select(parent_column)
+                .drop_nulls()
+                .filter(pl.col(parent_column).is_duplicated())
+                .unique()
+                .limit(sample_size - len(violations))
+                .collect()
+            )
             if not parent_dupes.is_empty():
                 violations.extend(parent_dupes[parent_column].to_list())
                 if violation_type:
@@ -1098,8 +1127,8 @@ def cardinality_violations(
             details={
                 "violations": violations,
                 "violation_type": violation_type,
-                "expected": expected
-            }
+                "expected": expected,
+            },
         )
     except Exception as e:
         return MetricResult(value=None, error=str(e))
@@ -1111,31 +1140,31 @@ def cardinality_violations(
         "columns": {
             "type": list,
             "required": True,
-            "description": "List of column names forming the join key (can be single or composite)"
+            "description": "List of column names forming the join key (can be single or composite)",
         },
         "side": {
             "type": str,
             "required": False,
             "default": "both",
-            "description": "Which side to check: 'left' (current table), 'right' (parent table), or 'both'"
+            "description": "Which side to check: 'left' (current table), 'right' (parent table), or 'both'",
         },
         "parent": {
             "type": str,
             "required": False,
             "default": None,
-            "description": "Parent table alias from references (required if side='right' or side='both')"
+            "description": "Parent table alias from references (required if side='right' or side='both')",
         },
         "parent_columns": {
             "type": list,
             "required": False,
             "default": None,
-            "description": "Column names in parent table (defaults to same as 'columns' if not provided)"
+            "description": "Column names in parent table (defaults to same as 'columns' if not provided)",
         },
         "threshold": {
             "type": float,
             "required": False,
             "default": 1.0,
-            "description": "Minimum uniqueness ratio (1.0 = fully unique, 0.0 = all duplicates)"
+            "description": "Minimum uniqueness ratio (1.0 = fully unique, 0.0 = all duplicates)",
         },
     },
 )
@@ -1149,23 +1178,23 @@ def join_key_uniqueness(
     threshold: float = 1.0,
 ) -> MetricResult:
     """Pre-join validation: Check if join keys are unique enough for safe joining.
-    
+
     This metric helps identify potential join issues before execution:
     - For one-to-one joins: Both sides should have unique keys (ratio ≈ 1.0)
     - For many-to-one joins: Parent side should be unique
     - For many-to-many joins: Lower uniqueness expected
-    
+
     Returns the uniqueness ratio (unique_count / total_count) for specified side(s).
-    
+
     Example YAML configs:
-    
+
     # Check left (child) table only
     - name: join_key_uniqueness
       parameters:
         columns: [order_id]
         side: left
         threshold: 1.0  # Expect fully unique
-    
+
     # Check right (parent) table only
     - name: join_key_uniqueness
       parameters:
@@ -1173,7 +1202,7 @@ def join_key_uniqueness(
         side: right
         parent: customers
         threshold: 1.0
-    
+
     # Check both sides (composite key)
     - name: join_key_uniqueness
       parameters:
@@ -1181,7 +1210,7 @@ def join_key_uniqueness(
         side: both
         parent: product_regions
         threshold: 0.95  # Allow 5% duplicates
-    
+
     Args:
         df: Current (left/child) table
         columns: Column names forming join key
@@ -1190,79 +1219,92 @@ def join_key_uniqueness(
         parent: Parent table alias (required for 'right' or 'both')
         parent_columns: Columns in parent (defaults to same as columns)
         threshold: Minimum acceptable uniqueness ratio
-    
+
     Returns:
         MetricResult with:
             - value: Minimum uniqueness ratio across checked sides
             - details: left_uniqueness, right_uniqueness, passed_threshold
     """
     if side not in ("left", "right", "both"):
-        return MetricResult(value=None, error=f"Invalid side '{side}'. Must be 'left', 'right', or 'both'")
-    
-    if side in ("right", "both") and (not parent or not references or parent not in references):
-        return MetricResult(value=None, error=f"Parent '{parent}' required for side='{side}' but not found in references")
-    
+        return MetricResult(
+            value=None,
+            error=f"Invalid side '{side}'. Must be 'left', 'right', or 'both'",
+        )
+
+    if side in ("right", "both") and (
+        not parent or not references or parent not in references
+    ):
+        return MetricResult(
+            value=None,
+            error=f"Parent '{parent}' required for side='{side}' but not found in references",
+        )
+
     # Default parent_columns to same as columns if not specified
     if parent_columns is None:
         parent_columns = columns
-    
+
     try:
         results = {}
-        
+
         # Check left (current) table uniqueness
         if side in ("left", "both"):
-            left_stats = df.select(columns).select(
-                pl.len().alias("total"),
-                pl.struct(columns).n_unique().alias("unique")
-            ).collect()
-            
+            left_stats = (
+                df.select(columns)
+                .select(
+                    pl.len().alias("total"),
+                    pl.struct(columns).n_unique().alias("unique"),
+                )
+                .collect()
+            )
+
             left_total = left_stats.item(0, "total")
             left_unique = left_stats.item(0, "unique")
             left_ratio = left_unique / left_total if left_total > 0 else 0.0
-            
+
             results["left_uniqueness"] = {
                 "ratio": round(left_ratio, 4),
                 "unique_count": left_unique,
                 "total_count": left_total,
-                "duplicate_count": left_total - left_unique
+                "duplicate_count": left_total - left_unique,
             }
-        
+
         # Check right (parent) table uniqueness
         if side in ("right", "both"):
             parent_df = references[parent]
-            
-            right_stats = parent_df.select(parent_columns).select(
-                pl.len().alias("total"),
-                pl.struct(parent_columns).n_unique().alias("unique")
-            ).collect()
-            
+
+            right_stats = (
+                parent_df.select(parent_columns)
+                .select(
+                    pl.len().alias("total"),
+                    pl.struct(parent_columns).n_unique().alias("unique"),
+                )
+                .collect()
+            )
+
             right_total = right_stats.item(0, "total")
             right_unique = right_stats.item(0, "unique")
             right_ratio = right_unique / right_total if right_total > 0 else 0.0
-            
+
             results["right_uniqueness"] = {
                 "ratio": round(right_ratio, 4),
                 "unique_count": right_unique,
                 "total_count": right_total,
-                "duplicate_count": right_total - right_unique
+                "duplicate_count": right_total - right_unique,
             }
-        
+
         # Calculate minimum ratio across checked sides
         ratios = []
         if "left_uniqueness" in results:
             ratios.append(results["left_uniqueness"]["ratio"])
         if "right_uniqueness" in results:
             ratios.append(results["right_uniqueness"]["ratio"])
-        
+
         min_ratio = min(ratios) if ratios else 0.0
         results["passed_threshold"] = min_ratio >= threshold
         results["threshold"] = threshold
-        
-        return MetricResult(
-            value=min_ratio,
-            details=results
-        )
-        
+
+        return MetricResult(value=min_ratio, details=results)
+
     except Exception as e:
         return MetricResult(value=None, error=str(e))
 
@@ -1273,23 +1315,23 @@ def join_key_uniqueness(
         "column": {
             "type": str,
             "required": True,
-            "description": "Foreign key column in child table"
+            "description": "Foreign key column in child table",
         },
         "parent": {
             "type": str,
             "required": True,
-            "description": "Parent table alias from references"
+            "description": "Parent table alias from references",
         },
         "parent_column": {
             "type": str,
             "required": True,
-            "description": "Primary key column in parent table"
+            "description": "Primary key column in parent table",
         },
         "ignore_nulls": {
             "type": bool,
             "required": False,
             "default": True,
-            "description": "Ignore null FK values in calculation"
+            "description": "Ignore null FK values in calculation",
         },
     },
 )
@@ -1302,24 +1344,24 @@ def cardinality_ratio(
     ignore_nulls: bool = True,
 ) -> MetricResult:
     """Calculate cardinality ratio (average number of child records per parent record).
-    
+
     This metric helps understand join multiplicity and detect data quality issues:
     - Ratio ≈ 1.0: One-to-one relationship
     - Ratio > 1.0: One-to-many relationship (e.g., 5.0 = 5 orders per customer on average)
     - Ratio < 1.0: Indicates incomplete FK coverage (some FKs missing or parent has unused records)
-    
+
     Formula: cardinality_ratio = (child_fk_count) / (distinct_parent_pk_count_referenced)
-    
+
     Use cases:
     - Verify expected relationship cardinality
     - Detect unexpected join fan-out
     - Monitor changes in data relationships over time
     - Identify potential join performance issues
-    
+
     Example YAML:
         references:
           customers: customers_table
-        
+
         column_metrics:
           customer_id:
             - name: cardinality_ratio
@@ -1328,7 +1370,7 @@ def cardinality_ratio(
                 parent: customers
                 parent_column: id
                 ignore_nulls: true
-    
+
     Args:
         df: Child table (with foreign keys)
         column: FK column name in child table
@@ -1336,47 +1378,54 @@ def cardinality_ratio(
         parent: Parent table alias
         parent_column: PK column name in parent table
         ignore_nulls: Whether to exclude null FKs from calculation
-    
+
     Returns:
         MetricResult with:
             - value: Cardinality ratio (float)
             - details: child_count, parent_count, referenced_parent_count, average_children_per_parent
     """
     if not references or parent not in references:
-        return MetricResult(value=None, error=f"Parent '{parent}' not found in references")
-    
+        return MetricResult(
+            value=None, error=f"Parent '{parent}' not found in references"
+        )
+
     parent_df = references[parent]
-    
+
     try:
         # Count child FK values (excluding nulls if requested)
         child_fk_df = df.select(column)
         if ignore_nulls:
             child_fk_df = child_fk_df.drop_nulls()
-        
+
         child_stats = child_fk_df.select(
             pl.len().alias("child_count"),
-            pl.col(column).n_unique().alias("distinct_fk_count")
+            pl.col(column).n_unique().alias("distinct_fk_count"),
         ).collect()
-        
+
         child_count = child_stats.item(0, "child_count")
         distinct_fk_count = child_stats.item(0, "distinct_fk_count")
-        
+
         # Count parent PK values
-        parent_stats = parent_df.select(parent_column).drop_nulls().select(
-            pl.len().alias("parent_count"),
-            pl.col(parent_column).n_unique().alias("unique_parent_count")
-        ).collect()
-        
+        parent_stats = (
+            parent_df.select(parent_column)
+            .drop_nulls()
+            .select(
+                pl.len().alias("parent_count"),
+                pl.col(parent_column).n_unique().alias("unique_parent_count"),
+            )
+            .collect()
+        )
+
         parent_count = parent_stats.item(0, "parent_count")
         unique_parent_count = parent_stats.item(0, "unique_parent_count")
-        
+
         # Calculate ratio: child_count / referenced_parent_count
         # This tells us average children per (referenced) parent
         if distinct_fk_count == 0:
             ratio = 0.0
         else:
             ratio = child_count / distinct_fk_count
-        
+
         return MetricResult(
             value=round(ratio, 4),
             details={
@@ -1385,10 +1434,10 @@ def cardinality_ratio(
                 "total_parent_count": parent_count,
                 "unique_parent_count": unique_parent_count,
                 "average_children_per_parent": round(ratio, 2),
-                "relationship_type": _infer_relationship_type(ratio)
-            }
+                "relationship_type": _infer_relationship_type(ratio),
+            },
         )
-        
+
     except Exception as e:
         return MetricResult(value=None, error=str(e))
 

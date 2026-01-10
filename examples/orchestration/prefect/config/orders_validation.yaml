@@ -14,7 +14,7 @@ validate:
       - name: column_count
         parameters:
           min: 5
-  
+
   - name: column_completeness
     dataset: main
     scope: each_column
