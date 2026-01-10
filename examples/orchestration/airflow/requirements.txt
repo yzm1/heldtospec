@@ -1,0 +1,11 @@
+# Apache Airflow and Quivra dependencies
+
+# Airflow
+apache-airflow==2.9.0
+
+# Quivra (use latest version)
+quivra>=0.3.0
+
+# Optional: Additional Airflow providers
+# apache-airflow-providers-amazon[s3]>=8.0.0  # For S3 configs
+# apache-airflow-providers-postgres>=5.0.0    # For PostgreSQL data sources
