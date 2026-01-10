@@ -917,10 +917,10 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 13.2.1 | Implement `join_cardinality` metric - detect 1:1, 1:N, N:1, N:M | 13.0.6 | src/metrics/cross_table.py | Medium | Should | not-started | |
-| 13.2.2 | Implement `cardinality_match` metric - verify matches expected | 13.2.1 | `expected: one_to_many` param | Low | Should | not-started | |
-| 13.2.3 | Implement `cardinality_violations` metric - which keys break expectation | 13.2.2 | Returns violating keys | Medium | Could | not-started | |
-| 13.2.4 | Add unit tests for cardinality detection | 13.2.1 | tests/metrics/test_cardinality.py | Low | Should | not-started | |
+| 13.2.1 | Implement `join_cardinality` metric - detect 1:1, 1:N, N:1, N:M | 13.0.6 | src/metrics/cross_table.py | Medium | Should | in-progress | A2 |
+| 13.2.2 | Implement `cardinality_match` metric - verify matches expected | 13.2.1 | `expected: one_to_many` param | Low | Should | in-progress | A2 |
+| 13.2.3 | Implement `cardinality_violations` metric - which keys break expectation | 13.2.2 | Returns violating keys | Medium | Could | in-progress | A2 |
+| 13.2.4 | Add unit tests for cardinality detection | 13.2.1 | tests/metrics/test_cardinality.py | Low | Should | in-progress | A2 |
 
 ### 13.3 Cross-Table Uniqueness
 
