@@ -866,13 +866,13 @@
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 12.4.1 | **Create PLAN_schema_inference.md** - auto-generate validation rules from sample data | None | docs/plans/ | Medium | Must | completed | A1 |
-| 12.4.2 | Define inference strategies: strict (exact), relaxed (nullable), statistical (ranges) | 12.4.1 | Config options | Medium | Should | not-started | |
-| 12.4.3 | Implement column type inference from Polars dtypes | 12.4.1 | src/quivra/infer/types.py | Medium | Should | not-started | |
-| 12.4.4 | Implement null percentage inference → completeness thresholds | 12.4.3 | src/quivra/infer/completeness.py | Low | Should | not-started | |
-| 12.4.5 | Implement numeric range inference (min/max with padding) | 12.4.3 | src/quivra/infer/ranges.py | Low | Should | not-started | |
+| 12.4.2 | Define inference strategies: strict (exact), relaxed (nullable), statistical (ranges) | 12.4.1 | Config options | Medium | Should | in-progress | A2 |
+| 12.4.3 | Implement column type inference from Polars dtypes | 12.4.1 | src/quivra/infer/types.py | Medium | Should | in-progress | A2 |
+| 12.4.4 | Implement null percentage inference → completeness thresholds | 12.4.3 | src/quivra/infer/completeness.py | Low | Should | in-progress | A2 |
+| 12.4.5 | Implement numeric range inference (min/max with padding) | 12.4.3 | src/quivra/infer/ranges.py | Low | Should | in-progress | A2 |
 | 12.4.6 | Implement string pattern inference (regex from samples) | 12.4.3 | src/quivra/infer/patterns.py | High | Could | not-started | |
-| 12.4.7 | Implement enum/categorical inference from unique values | 12.4.3 | src/quivra/infer/enums.py | Medium | Should | not-started | |
-| 12.4.8 | Implement uniqueness inference (detect natural keys) | 12.4.3 | src/quivra/infer/uniqueness.py | Medium | Should | not-started | |
+| 12.4.7 | Implement enum/categorical inference from unique values | 12.4.3 | src/quivra/infer/enums.py | Medium | Should | in-progress | A2 |
+| 12.4.8 | Implement uniqueness inference (detect natural keys) | 12.4.3 | src/quivra/infer/uniqueness.py | Medium | Should | in-progress | A2 |
 | 12.4.9 | Create `quivra infer <source>` CLI command | 12.4.3-12.4.8 | Outputs YAML config | Medium | Should | not-started | |
 | 12.4.10 | Add `--strictness` flag (strict/relaxed/statistical) | 12.4.9 | CLI option | Low | Should | not-started | |
 | 12.4.11 | Add `--output` flag to write inferred config to file | 12.4.9 | CLI option | Low | Should | not-started | |
@@ -917,10 +917,10 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 13.2.1 | Implement `join_cardinality` metric - detect 1:1, 1:N, N:1, N:M | 13.0.6 | src/metrics/cross_table.py | Medium | Should | in-progress | A2 |
-| 13.2.2 | Implement `cardinality_match` metric - verify matches expected | 13.2.1 | `expected: one_to_many` param | Low | Should | in-progress | A2 |
-| 13.2.3 | Implement `cardinality_violations` metric - which keys break expectation | 13.2.2 | Returns violating keys | Medium | Could | in-progress | A2 |
-| 13.2.4 | Add unit tests for cardinality detection | 13.2.1 | tests/metrics/test_cardinality.py | Low | Should | in-progress | A2 |
+| 13.2.1 | Implement `join_cardinality` metric - detect 1:1, 1:N, N:1, N:M | 13.0.6 | src/metrics/cross_table.py | Medium | Should | completed | A2 |
+| 13.2.2 | Implement `cardinality_match` metric - verify matches expected | 13.2.1 | `expected: one_to_many` param | Low | Should | completed | A2 |
+| 13.2.3 | Implement `cardinality_violations` metric - which keys break expectation | 13.2.2 | Returns violating keys | Medium | Could | completed | A2 |
+| 13.2.4 | Add unit tests for cardinality detection | 13.2.1 | tests/metrics/test_cardinality.py | Low | Should | completed | A2 |
 
 ### 13.3 Cross-Table Uniqueness
 
@@ -1585,7 +1585,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 19.9.1 | Pin Polars version range more precisely (currently >=1.29) | None | pyproject.toml | Low | Should | completed | A1 |
-| 19.9.2 | Audit and document all optional dependency groups | None | pyproject.toml | Low | Should | not-started | |
+| 19.9.2 | Audit and document all optional dependency groups | None | pyproject.toml | Low | Should | completed | A1 |
 | 19.9.3 | Add version ceiling to prevent breaking changes | 19.9.1 | pyproject.toml | Low | Could | completed | A1 |
 
 ### 19.10: Missing Metrics (Industry Standard)
@@ -1625,7 +1625,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 19.13.1 | Create JSON Schema for YAML config IntelliSense | None | docs/ or .vscode/ | Medium | Should | not-started | |
 | 19.13.2 | Add Jupyter `_repr_html_` methods for notebook integration | None | src/quivra/results.py | Low | Could | not-started | |
-| 19.13.3 | Create DEVELOPMENT.md with setup instructions | None | docs/DEVELOPMENT.md | Low | Should | not-started | |
+| 19.13.3 | Create DEVELOPMENT.md with setup instructions | None | docs/DEVELOPMENT.md | Low | Should | completed | A1 |
 
 ### 19.14: API Stability & Typing
 
@@ -1651,7 +1651,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 19.16.1 | Add config inheritance/includes support | None | src/quivra/config/ | High | Could | not-started | |
 | 19.16.2 | Add remote config loading (S3, HTTP URLs) | None | src/quivra/config/ | Medium | Could | not-started | |
-| 19.16.3 | Add `--validate-config` dry-run CLI mode | None | src/quivra/cli/ | Low | Should | not-started | |
+| 19.16.3 | Add `--validate-config` dry-run CLI mode | None | src/quivra/cli/ | Low | Should | completed | A1 |
 
 ### 19.17: Observability & Monitoring
 
@@ -1790,7 +1790,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 21.6.5 | Show ETA and task counts during execution | 21.6.4 | src/quivra/progress/ | Low | Should | not-started | |
 | 21.6.6 | Add `--quiet` mode (suppress progress, only show results) | 21.6.4 | src/quivra/cli/main.py | Low | Should | not-started | |
 | 21.6.7 | Add `--verbose` / `-v` levels for debug output | None | src/quivra/cli/main.py | Low | Should | completed | A1 |
-| 21.6.8 | Colorize pass/fail in terminal output | None | src/quivra/cli/main.py | Low | Should | not-started | |
+| 21.6.8 | Colorize pass/fail in terminal output | None | src/quivra/cli/main.py | Low | Should | completed | A1 |
 
 ### 21.7: Additional Data Sources
 
