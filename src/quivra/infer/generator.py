@@ -157,12 +157,14 @@ def generate_config(
 
     config = {
         "version": "0.2",
-        "sources": {
-            source_name: {
-                "path": "TODO_REPLACE_WITH_ACTUAL_PATH"
-                # The generator doesn't know the path unless passed, or we fill it in the CLI
+        "sources": [
+            {
+                "name": source_name,
+                "files": [
+                    {"alias": source_name, "path": "TODO_REPLACE_WITH_ACTUAL_PATH"}
+                ],
             }
-        },
+        ],
         "validate": checks,
     }
 
