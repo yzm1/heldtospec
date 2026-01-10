@@ -2034,7 +2034,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 23.1.2 | Implement Webhook/HTTP POST output target for CI integrations | None | src/quivra/output/plugins.py | Medium | Should | not-started | |
 | 23.1.3 | Implement Slack notification output (alerts on failures) | None | src/quivra/output/plugins.py | Medium | Could | not-started | |
 | 23.1.4 | Implement email notification output (SMTP) | None | src/quivra/output/plugins.py | Medium | Could | not-started | |
-| 23.1.5 | Add compression options for output files (gzip, zstd, snappy) | None | src/quivra/output/plugins.py | Low | Should | not-started | A1 |
+| 23.1.5 | Add compression options for output files (gzip, zstd, snappy) | None | src/quivra/output/plugins.py | Low | Should | completed | A1 |
 | 23.1.6 | Implement Delta Lake output target | None | src/quivra/output/ | Medium | Could | not-started | |
 
 ### 23.2: Additional Data Source Connectors

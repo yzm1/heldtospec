@@ -1,6 +1,7 @@
+import gzip
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import polars as pl
 from rich.console import Console
@@ -11,45 +12,117 @@ from .registry import register_output
 
 console = Console()
 
+# Type aliases for compression options
+ParquetCompression = Literal["zstd", "gzip", "snappy", "lz4", "brotli", "uncompressed"]
+TextCompression = Literal["gzip", "none"]
+
+
+def _write_compressed_text(
+    path: Path, content: str, compression: TextCompression = "none"
+) -> None:
+    """Write text content with optional gzip compression."""
+    if compression == "gzip":
+        # Ensure the file has .gz extension for clarity
+        if not str(path).endswith(".gz"):
+            path = Path(str(path) + ".gz")
+        with gzip.open(path, "wt", encoding="utf-8") as f:
+            f.write(content)
+    else:
+        path.write_text(content, encoding="utf-8")
+
 
 @register_output("json")
 class JsonOutput(OutputTarget):
+    """
+    Write results as JSON.
+
+    Config options:
+        path: Output file path (optional, prints to stdout if not specified)
+        indent: JSON indentation level (default: 2)
+        compression: "gzip" or "none" (default: "none")
+    """
+
     def write(self, result: Any, config: dict[str, Any]) -> None:
         # result is ValidationResult from quivra.api
         df = result.results
         output_path = config.get("path")
+        indent = config.get("indent", 2)
+        compression: TextCompression = config.get("compression", "none")
 
         # Convert to row-oriented JSON
         json_data = df.to_dicts()
 
-        json_str = json.dumps(json_data, indent=2, default=str)
+        json_str = json.dumps(json_data, indent=indent, default=str)
 
         if output_path:
             p = Path(output_path)
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(json_str)
-            console.print(f"[green]✓ Results written to {output_path}[/green]")
+            _write_compressed_text(p, json_str, compression)
+            display_path = (
+                str(p) + ".gz"
+                if compression == "gzip" and not str(p).endswith(".gz")
+                else str(p)
+            )
+            console.print(f"[green]✓ Results written to {display_path}[/green]")
         else:
             print(json_str)
 
 
 @register_output("csv")
 class CsvOutput(OutputTarget):
+    """
+    Write results as CSV.
+
+    Config options:
+        path: Output file path (optional, prints to stdout if not specified)
+        compression: "gzip" or "none" (default: "none")
+        include_header: Include header row (default: True)
+        separator: Field separator (default: ",")
+    """
+
     def write(self, result: Any, config: dict[str, Any]) -> None:
         df = result.results
         output_path = config.get("path")
+        compression: TextCompression = config.get("compression", "none")
+        include_header = config.get("include_header", True)
+        separator = config.get("separator", ",")
 
         if output_path:
             p = Path(output_path)
             p.parent.mkdir(parents=True, exist_ok=True)
-            df.write_csv(p)
-            console.print(f"[green]✓ Results written to {output_path}[/green]")
+
+            if compression == "gzip":
+                # Write CSV to string then compress
+                csv_str = df.write_csv(
+                    file=None,
+                    include_header=include_header,
+                    separator=separator,
+                )
+                _write_compressed_text(p, csv_str, compression)
+                display_path = str(p) + ".gz" if not str(p).endswith(".gz") else str(p)
+                console.print(f"[green]✓ Results written to {display_path}[/green]")
+            else:
+                df.write_csv(p, include_header=include_header, separator=separator)
+                console.print(f"[green]✓ Results written to {output_path}[/green]")
         else:
-            print(df.write_csv())
+            print(df.write_csv(include_header=include_header, separator=separator))
 
 
 @register_output("parquet")
 class ParquetOutput(OutputTarget):
+    """
+    Write results as Parquet.
+
+    Config options:
+        path: Output file path (required)
+        compression: "zstd" (default), "gzip", "snappy", "lz4", "brotli", or "uncompressed"
+        compression_level: Compression level (optional, depends on algorithm)
+            - gzip: 0-9 (default: 6)
+            - brotli: 0-11 (default: 1)
+            - zstd: 1-22 (default: 3)
+        row_group_size: Number of rows per row group (optional)
+    """
+
     def write(self, result: Any, config: dict[str, Any]) -> None:
         df = result.results
         output_path = config.get("path")
@@ -57,10 +130,24 @@ class ParquetOutput(OutputTarget):
         if not output_path:
             raise ValueError("Parquet output requires 'path' in config")
 
+        compression: ParquetCompression = config.get("compression", "zstd")
+        compression_level = config.get("compression_level")
+        row_group_size = config.get("row_group_size")
+
         p = Path(output_path)
         p.parent.mkdir(parents=True, exist_ok=True)
-        df.write_parquet(p)
-        console.print(f"[green]✓ Results written to {output_path}[/green]")
+
+        # Build kwargs for write_parquet
+        kwargs: dict[str, Any] = {"compression": compression}
+        if compression_level is not None:
+            kwargs["compression_level"] = compression_level
+        if row_group_size is not None:
+            kwargs["row_group_size"] = row_group_size
+
+        df.write_parquet(p, **kwargs)
+        console.print(
+            f"[green]✓ Results written to {output_path} (compression: {compression})[/green]"
+        )
 
 
 @register_output("stdout")

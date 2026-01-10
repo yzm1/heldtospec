@@ -6,6 +6,7 @@ from metrics.schema_checks import (
     NoExtraColumns,
     RowCountRange,
     SchemaMatch,
+    schema_drift,
 )
 
 
@@ -99,3 +100,213 @@ def test_row_count_range():
     res = metric(df, max_rows=4)
     assert res.value == 1
     assert res.details["actual_rows"] == 5
+
+
+# ============================================================================
+# schema_drift Tests
+# ============================================================================
+
+
+def test_schema_drift_no_change():
+    """Test that identical schemas return 0.0 drift."""
+    df = pl.LazyFrame(
+        {"id": [1, 2, 3], "name": ["Alice", "Bob", "Charlie"], "age": [25, 30, 35]}
+    )
+
+    reference = {"id": "Int64", "name": "Utf8", "age": "Int64"}
+
+    result = schema_drift(df, reference_schema=reference)
+
+    assert result.value == 0.0
+    assert result.details["drift_score"] == 0.0
+    assert result.details["added_columns"] == []
+    assert result.details["removed_columns"] == []
+    assert result.details["type_changes"] == []
+    assert result.details["reference_column_count"] == 3
+    assert result.details["current_column_count"] == 3
+
+
+def test_schema_drift_added_columns():
+    """Test detection of newly added columns."""
+    df = pl.LazyFrame(
+        {
+            "id": [1, 2, 3],
+            "name": ["Alice", "Bob", "Charlie"],
+            "age": [25, 30, 35],
+            "email": ["a@test.com", "b@test.com", "c@test.com"],
+            "city": ["NYC", "LA", "SF"],
+        }
+    )
+
+    reference = {"id": "Int64", "name": "Utf8", "age": "Int64"}
+
+    result = schema_drift(df, reference_schema=reference)
+
+    # 2 added columns out of max(3, 5) = 5
+    expected_score = 2 / 5
+    assert result.value == pytest.approx(expected_score)
+    assert result.details["added_columns"] == ["city", "email"]
+    assert result.details["removed_columns"] == []
+    assert result.details["type_changes"] == []
+    assert result.details["reference_column_count"] == 3
+    assert result.details["current_column_count"] == 5
+
+
+def test_schema_drift_removed_columns():
+    """Test detection of removed columns."""
+    df = pl.LazyFrame({"id": [1, 2, 3]})
+
+    reference = {"id": "Int64", "name": "Utf8", "age": "Int64"}
+
+    result = schema_drift(df, reference_schema=reference)
+
+    # 2 removed columns out of max(3, 1) = 3
+    expected_score = 2 / 3
+    assert result.value == pytest.approx(expected_score)
+    assert result.details["added_columns"] == []
+    assert result.details["removed_columns"] == ["age", "name"]
+    assert result.details["type_changes"] == []
+    assert result.details["reference_column_count"] == 3
+    assert result.details["current_column_count"] == 1
+
+
+def test_schema_drift_type_changes():
+    """Test detection of column type changes."""
+    df = pl.LazyFrame(
+        {
+            "id": [1, 2, 3],
+            "name": ["Alice", "Bob", "Charlie"],
+            "amount": [10.5, 20.3, 30.7],  # Float64
+        }
+    )
+
+    reference = {
+        "id": "Int64",
+        "name": "Utf8",
+        "amount": "Int64",  # Expected Int64, got Float64
+    }
+
+    result = schema_drift(df, reference_schema=reference)
+
+    # 1 type change out of max(3, 3) = 3
+    expected_score = 1 / 3
+    assert result.value == pytest.approx(expected_score)
+    assert result.details["added_columns"] == []
+    assert result.details["removed_columns"] == []
+    assert len(result.details["type_changes"]) == 1
+    assert result.details["type_changes"][0]["column"] == "amount"
+    assert result.details["type_changes"][0]["expected"] == "Int64"
+    assert result.details["type_changes"][0]["actual"] == "Float64"
+
+
+def test_schema_drift_multiple_changes():
+    """Test combination of added, removed, and changed columns."""
+    df = pl.LazyFrame(
+        {
+            "id": [1, 2, 3],
+            "amount": [10.5, 20.3, 30.7],  # Float64, expected Int64
+            "status": ["active", "inactive", "active"],  # New column
+        }
+    )
+
+    reference = {
+        "id": "Int64",
+        "name": "Utf8",  # Removed
+        "amount": "Int64",  # Type changed
+    }
+
+    result = schema_drift(df, reference_schema=reference)
+
+    # 1 added + 1 removed + 1 changed = 3 out of max(3, 3) = 3
+    expected_score = 3 / 3
+    assert result.value == pytest.approx(expected_score)
+    assert result.details["added_columns"] == ["status"]
+    assert result.details["removed_columns"] == ["name"]
+    assert len(result.details["type_changes"]) == 1
+    assert result.details["type_changes"][0]["column"] == "amount"
+
+
+def test_schema_drift_complete_change():
+    """Test completely different schemas."""
+    df = pl.LazyFrame({"x": [1, 2, 3], "y": [4, 5, 6], "z": [7, 8, 9]})
+
+    reference = {"a": "Int64", "b": "Utf8", "c": "Float64"}
+
+    result = schema_drift(df, reference_schema=reference)
+
+    # 3 added + 3 removed = 6 out of max(3, 3) = 3
+    # Score = 6 / 3 = 2.0 (can exceed 1.0)
+    expected_score = 6 / 3  # = 2.0
+    assert result.value == pytest.approx(expected_score)
+    assert result.details["added_columns"] == ["x", "y", "z"]
+    assert result.details["removed_columns"] == ["a", "b", "c"]
+    assert result.details["type_changes"] == []
+
+
+def test_schema_drift_empty_current():
+    """Test handling of empty current schema (all columns removed)."""
+    df = pl.LazyFrame()  # Empty schema
+
+    reference = {"id": "Int64", "name": "Utf8"}
+
+    result = schema_drift(df, reference_schema=reference)
+
+    # 2 removed columns out of max(2, 0) = 2
+    expected_score = 2 / 2  # = 1.0
+    assert result.value == pytest.approx(expected_score)
+    assert result.details["added_columns"] == []
+    assert result.details["removed_columns"] == ["id", "name"]
+    assert result.details["type_changes"] == []
+    assert result.details["reference_column_count"] == 2
+    assert result.details["current_column_count"] == 0
+
+
+def test_schema_drift_type_normalization():
+    """Test that type aliases are handled correctly."""
+    df = pl.LazyFrame(
+        {
+            "id": [1, 2, 3],
+            "name": ["Alice", "Bob", "Charlie"],
+            "active": [True, False, True],
+            "score": [10.5, 20.3, 30.7],
+        }
+    )
+
+    # Use type aliases in reference schema
+    reference = {
+        "id": "int",  # Alias for Int64
+        "name": "string",  # Alias for Utf8
+        "active": "bool",  # Alias for Boolean
+        "score": "float",  # Alias for Float64
+    }
+
+    result = schema_drift(df, reference_schema=reference)
+
+    # All types should match after normalization
+    assert result.value == 0.0
+    assert result.details["type_changes"] == []
+
+
+def test_schema_drift_case_insensitive():
+    """Test that type comparison is case-insensitive."""
+    df = pl.LazyFrame({"id": [1, 2, 3], "name": ["Alice", "Bob", "Charlie"]})
+
+    # Use different case in reference schema
+    reference = {
+        "id": "int64",  # Lowercase
+        "name": "UTF8",  # Uppercase
+    }
+
+    result = schema_drift(df, reference_schema=reference)
+
+    # Types should match after case normalization
+    assert result.value == 0.0
+    assert result.details["type_changes"] == []
+
+
+def test_schema_drift_empty_reference():
+    """Test that empty reference schema raises error."""
+    df = pl.LazyFrame({"id": [1, 2, 3], "name": ["Alice", "Bob", "Charlie"]})
+
+    with pytest.raises(ValueError, match="reference_schema cannot be empty"):
+        schema_drift(df, reference_schema={})

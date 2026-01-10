@@ -138,3 +138,85 @@ class RowCountRange:
             )
 
         return MetricResult(value=0, details={"actual_rows": count})
+
+
+@register
+def schema_drift(df: pl.LazyFrame, reference_schema: dict[str, str]) -> MetricResult:
+    """Detect schema drift by comparing current schema to a reference schema.
+
+    Calculates a drift score based on added, removed, and type-changed columns.
+    A score of 0.0 indicates no drift (perfect match), while 1.0 indicates
+    complete drift (all columns changed).
+
+    Parameters:
+        df: The DataFrame to check
+        reference_schema: Dict mapping column names to expected type strings.
+                         Example: {"col1": "Int64", "col2": "Utf8"}
+
+    Returns:
+        MetricResult with:
+        - value: Drift score between 0.0 (no drift) and 1.0 (complete drift)
+        - details: Dictionary containing:
+            - added_columns: List of columns in current but not in reference
+            - removed_columns: List of columns in reference but not in current
+            - type_changes: List of dicts with column, expected, and actual types
+            - reference_column_count: Number of columns in reference schema
+            - current_column_count: Number of columns in current schema
+            - drift_score: Same as value (for clarity in output)
+
+    Raises:
+        ValueError: If reference_schema is empty
+
+    Example:
+        >>> reference = {"id": "Int64", "name": "Utf8", "age": "Int64"}
+        >>> result = schema_drift(df, reference_schema=reference)
+        >>> result.value  # e.g., 0.25 if 1 out of 4 columns changed
+    """
+    if not reference_schema:
+        raise ValueError("reference_schema cannot be empty")
+
+    # Collect current schema
+    schema = df.collect_schema()
+    current_cols = set(schema.names())
+    reference_cols = set(reference_schema.keys())
+
+    # Identify added and removed columns
+    added_columns = sorted(current_cols - reference_cols)
+    removed_columns = sorted(reference_cols - current_cols)
+
+    # Identify type changes for columns present in both
+    type_changes = []
+    common_cols = reference_cols & current_cols
+
+    for col in sorted(common_cols):
+        expected_type_str = reference_schema[col]
+        actual_type_str = str(schema[col])
+
+        expected_norm = _normalize_type(expected_type_str)
+        actual_norm = _normalize_type(actual_type_str)
+
+        if expected_norm != actual_norm:
+            type_changes.append(
+                {
+                    "column": col,
+                    "expected": expected_type_str,
+                    "actual": actual_type_str,
+                }
+            )
+
+    # Calculate drift score
+    total_changes = len(added_columns) + len(removed_columns) + len(type_changes)
+    max_cols = max(len(reference_cols), len(current_cols))
+    drift_score = total_changes / max_cols if max_cols > 0 else 0.0
+
+    # Build detailed response
+    details = {
+        "added_columns": added_columns,
+        "removed_columns": removed_columns,
+        "type_changes": type_changes,
+        "reference_column_count": len(reference_cols),
+        "current_column_count": len(current_cols),
+        "drift_score": drift_score,
+    }
+
+    return MetricResult(value=drift_score, details=details)
