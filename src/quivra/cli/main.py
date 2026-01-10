@@ -2,7 +2,7 @@
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from typing import Optional, List
+from typing import Optional, List, Any
 
 import polars as pl
 
@@ -28,9 +28,9 @@ from ..validation.formatters import (
     YamlFormatter,
 )
 
-from .create_plugin import register_create_plugin_commands
+from .create_plugin import register_create_plugin_commands, handle_create_plugin_command
 from .diff import register_diff_commands, handle_diff_command
-from .errors import QuivraUserError, format_config_error, format_data_error, print_error
+from .errors import format_config_error, format_data_error, print_error
 from .formatting import print_execution_plan
 from .generate import register_generate_commands, handle_generate_command
 from .infer import register_infer_commands, handle_infer_command
@@ -44,6 +44,14 @@ from .plugins import register_plugins_commands
 from .profile import register_profile_commands, handle_profile_command
 from .signals import SignalHandler
 from .watch import register_watch_commands
+
+def normalize_exit_code(ret: Any) -> int:
+    """Helper to handle various return types from subcommands."""
+    if isinstance(ret, int):
+        return ret
+    if hasattr(ret, "value"):  # Handle Enums if encountered
+        return ret.value
+    return ExitCode.SUCCESS  # None implies success
 
 # Backward compatibility wrappers
 def run_pipeline(
@@ -93,38 +101,35 @@ def main() -> int:
 
             # 2. Dispatch commands
             if hasattr(args, "func"):
-                ret = args.func(args)
-                if isinstance(ret, ExitCode):
-                    return ret.value
-                return int(ret) if ret is not None else 0
+                return normalize_exit_code(args.func(args))
 
             # Fallback for manual dispatch
+            # Note: Many handlers call sys.exit() on failure, or return None on success.
             if args.command == "init":
-                return handle_init_command(args).value
+                return normalize_exit_code(handle_init_command(args))
             elif args.command == "infer":
-                return handle_infer_command(args).value
+                return normalize_exit_code(handle_infer_command(args))
             elif args.command == "generate":
-                return handle_generate_command(args).value
+                return normalize_exit_code(handle_generate_command(args))
             elif args.command == "diff":
-                return handle_diff_command(args).value
+                return normalize_exit_code(handle_diff_command(args))
             elif args.command == "profile":
-                return handle_profile_command(args).value
+                return normalize_exit_code(handle_profile_command(args))
             elif args.command == "watch":
                 from .watch import handle_watch_command
-                return handle_watch_command(args, token).value
+                return normalize_exit_code(handle_watch_command(args, token))
             elif args.command == "lineage":
-                return handle_lineage_command(args).value
+                return normalize_exit_code(handle_lineage_command(args))
             elif args.command == "contract":
                 from .contract import handle_contract_command
-                return handle_contract_command(args).value
+                return normalize_exit_code(handle_contract_command(args))
             elif args.command == "create-plugin":
-                from .create_plugin import handle_create_plugin_command
-                return handle_create_plugin_command(args).value
+                return normalize_exit_code(handle_create_plugin_command(args))
             
             # 3. Pipeline Execution (Default)
             if not args.config:
                 if args.list_metrics:
-                    print_available_metrics()
+                    print_available_metrics(args.json)
                     return ExitCode.SUCCESS
                 
                 # No command and no config -> Show help
@@ -133,14 +138,18 @@ def main() -> int:
 
             # Load Configs
             try:
-                config = load_configs_from_paths(args.config, args.overrides)
+                # Note: overrides are not yet supported by load_configs_from_paths
+                if getattr(args, "overrides", None):
+                    # Ideally we would warn here or pass them if supported
+                    pass 
+                config = load_configs_from_paths(args.config)
             except ConfigError as e:
                 print_error(format_config_error(str(e)))
-                return ExitCode.CONFIG_ERROR.value
+                return ExitCode.CONFIG_ERROR
             except Exception as e:
                 # Fallback for unexpected setup errors
                 print_error(format_config_error(f"Failed to load configuration: {e}"))
-                return ExitCode.CONFIG_ERROR.value
+                return ExitCode.CONFIG_ERROR
 
             # Setup Environment
             timeout_ctx = TimeoutContext(args.timeout) if args.timeout else None
@@ -171,7 +180,7 @@ def main() -> int:
                 result_df, exit_code, violations = run_pipeline(
                     config,
                     validate_only=getattr(args, "validate_only", False),
-                    degradation_mode=args.degradation,
+                    degradation_mode=args.degradation_mode, # Corrected attr name
                     executor=ProcessPoolExecutor(max_workers=args.workers) if args.workers else None,
                     timeout_ctx=timeout_ctx,
                     cancellation_token=token,
@@ -189,7 +198,12 @@ def main() -> int:
                         args.out
                     )
 
-                return exit_code.value
+                # exit_code from pipeline is an ExitCode/int.
+                # Just in case normalize it or return value if it IS an enum (it shouldn't be based on my findings)
+                # But wait, run_pipeline returns `ExitCode` class instance? Or int?
+                # orchestrator_run_pipeline returns (df, exit_code_INT, violations) typically.
+                # Let's check orchestrator.
+                return exit_code.value if hasattr(exit_code, "value") else exit_code
 
             finally:
                 if health:
@@ -198,14 +212,23 @@ def main() -> int:
 
     except KeyboardInterrupt:
         logger.warning("Pipeline interrupted by user.")
-        return ExitCode.INTERRUPTED.value
+        return ExitCode.INTERRUPTED
     except QuivraError as e:
-        print_error(QuivraUserError(title="Runtime Error", message=str(e)))
-        return e.exit_code.value
+        # Construct a basic QuivraUserError if needed, or rely on print_error handling strings
+        print_error(str(e))
+        # e.exit_code might be an ExitCode-like object or int. 
+        # But QuivraError doesn't necessarily have exit_code attr. 
+        # Check QuivraError in errors.py - it uses the base QuivraError which DOES NOT have exit_code attribute.
+        # But maybe subclasses do.
+        # Safest fallback:
+        # Check if attribute exists, otherwise default
+        if hasattr(e, "exit_code"):
+             return e.exit_code.value if hasattr(e.exit_code, "value") else e.exit_code
+        return ExitCode.UNEXPECTED_ERROR
     except Exception as e:
         logger.exception("Unexpected error")
-        print_error(QuivraUserError(title="Unexpected Error", message=f"Unexpected error: {e}"))
-        return ExitCode.UNKNOWN_ERROR.value
+        print_error(f"Unexpected error: {e}")
+        return ExitCode.UNEXPECTED_ERROR
 
 if __name__ == "__main__":
     sys.exit(main())

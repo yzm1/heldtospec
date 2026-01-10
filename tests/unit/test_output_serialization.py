@@ -5,7 +5,7 @@ import json
 import polars as pl
 import pytest
 
-from quivra.cli.output import _serialize_value, results_to_dataframe
+from quivra.output.processing import _serialize_value, results_to_dataframe
 from quivra.metric_result import MetricResult
 
 

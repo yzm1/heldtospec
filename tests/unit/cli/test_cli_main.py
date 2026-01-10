@@ -301,12 +301,8 @@ def test_main_build_config(
     )
     mock_builder.return_value = None
 
-    with pytest.raises(SystemExit) as exc:
-        main()
-
-    # Assert exit 0 (checking exc.value if possible, or just it raises SystemExit(0))
-    # Wait, build_config logic uses sys.exit(0)
-    assert exc.value.code == 0
+    ret = main()
+    assert ret == ExitCode.SUCCESS
     mock_builder.assert_called_once()
 
 
@@ -347,9 +343,9 @@ def test_main_unexpected_error(
 @patch("quivra.cli.main.configure_logging")
 @patch("quivra.cli.main.create_parser")
 @patch("quivra.cli.main.load_configs_from_paths")
-@patch("quivra.cli.main.DryRunExecutor")
+@patch("quivra.cli.main.run_pipeline")
 def test_main_validate_success(
-    mock_executor_cls,
+    mock_run_pipeline,
     mock_load,
     mock_create_parser,
     mock_configure_logging,
@@ -361,17 +357,11 @@ def test_main_validate_success(
     )
     mock_load.return_value = RootConfig()
 
-    mock_plan = MagicMock()
-    mock_plan.valid = True
-    mock_plan.issues = []
-    mock_plan.metric_count = 0
-    mock_plan.sources = []
-    mock_executor_cls.return_value.create_plan.return_value = mock_plan
+    # run_pipeline returns (result_df, exit_code, violations)
+    mock_run_pipeline.return_value = (None, ExitCode.SUCCESS, [])
 
-    # Validation logic uses sys.exit
-    with pytest.raises(SystemExit) as exc:
-        main()
-    assert exc.value.code == 0
+    ret = main()
+    assert ret == ExitCode.SUCCESS
 
 
 @patch("quivra.cli.main.cleanup_registry")
@@ -379,9 +369,9 @@ def test_main_validate_success(
 @patch("quivra.cli.main.configure_logging")
 @patch("quivra.cli.main.create_parser")
 @patch("quivra.cli.main.load_configs_from_paths")
-@patch("quivra.cli.main.DryRunExecutor")
+@patch("quivra.cli.main.run_pipeline")
 def test_main_validate_fail(
-    mock_executor_cls,
+    mock_run_pipeline,
     mock_load,
     mock_create_parser,
     mock_configure_logging,
@@ -393,14 +383,8 @@ def test_main_validate_fail(
     )
     mock_load.return_value = RootConfig()
 
-    mock_plan = MagicMock()
-    mock_plan.valid = False
-    mock_plan.issues = [MagicMock(severity="error", message="fail")]
-    mock_plan.metric_count = 0
-    mock_plan.sources = []
-    mock_executor_cls.return_value.create_plan.return_value = mock_plan
+    # run_pipeline returns exit code 1 on fail
+    mock_run_pipeline.return_value = (None, 1, [])
 
-    # Validation logic uses sys.exit
-    with pytest.raises(SystemExit) as exc:
-        main()
-    assert exc.value.code == 1
+    ret = main()
+    assert ret == 1

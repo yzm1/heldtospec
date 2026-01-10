@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from difflib import get_close_matches
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from rich.console import Console
 from rich.panel import Panel
@@ -33,13 +33,19 @@ class QuivraUserError:
     available_options: list[str] | None = None
 
 
-def print_error(error: QuivraUserError) -> None:
+def print_error(error: QuivraUserError | str | Exception) -> None:
     """Print a formatted error panel to stderr using Rich.
 
     Args:
-        error: QuivraUserError instance with error details
+        error: QuivraUserError instance, string, or Exception
     """
-    lines = [error.message if hasattr(error, "message") else str(error)]
+    if isinstance(error, str):
+        error = QuivraUserError(title="Error", message=error)
+    elif isinstance(error, Exception):
+        error = QuivraUserError(title=type(error).__name__, message=str(error))
+    
+    # Now error is guaranteed to be QuivraUserError
+    lines = [error.message]
 
     if error.location:
         lines.append(f"\n[dim]Location: {error.location}[/dim]")
@@ -173,7 +179,6 @@ def format_threshold_violation(violation: "ThresholdViolation") -> str:
         Formatted string showing the violation with visual diff
     """
     column_info = f" in column '{violation.column}'" if violation.column else ""
-
     if violation.threshold_type == "max":
         comparison = f"{violation.value} > {violation.threshold} (max)"
         symbol = "↑"
