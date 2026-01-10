@@ -86,6 +86,7 @@ def run_pipeline(
     retry_policy: RetryPolicy | None = None,
     sampling_config: SamplingConfig | None = None,
     explain: bool = False,
+    streaming: bool = False,
 ) -> tuple[pl.DataFrame, ExitCode, list[ThresholdViolation]]:
     """
     Orchestrates the data pipeline execution.
@@ -101,6 +102,7 @@ def run_pipeline(
         retry_policy: Optional retry policy for transient errors.
         sampling_config: Optional sampling configuration.
         explain: If True, print Polars query plan for each data source.
+        streaming: If True, enable streaming mode for data processing.
 
     Returns:
         A tuple of (results_dataframe, exit_code, violations).
@@ -167,7 +169,7 @@ def run_pipeline(
     cfg.analysis_tasks = valid_tasks
 
     mode = DegradationMode(degradation_mode)
-    pipeline_exec = PipelineExecutor(mode=mode, explain=explain)
+    pipeline_exec = PipelineExecutor(mode=mode, explain=explain, streaming=streaming)
 
     result = pipeline_exec.execute(
         cfg,
@@ -587,6 +589,16 @@ def main() -> None:
         action="store_true",
         help="Show Polars query plan (explain) for each data source. Useful for debugging.",
     )
+    exec_group.add_argument(
+        "--polars-threads",
+        type=int,
+        help="Set POLARS_MAX_THREADS (per process). Recommended to set this when using --workers > 1.",
+    )
+    exec_group.add_argument(
+        "--streaming",
+        action="store_true",
+        help="Enable streaming mode for data processing (reduces memory usage for large datasets).",
+    )
 
     # Logging Group (assuming it was created earlier or we explicitly add it here)
     # The previous reads showed logger_group usage? No, I might have hallucinated that part or it was in other file.
@@ -893,6 +905,23 @@ def main() -> None:
                     workers = multiprocessing.cpu_count()
                 except NotImplementedError:
                     workers = 4  # Fallback
+
+            # Auto-configure Polars threads
+            if args.polars_threads:
+                os.environ["POLARS_MAX_THREADS"] = str(args.polars_threads)
+                logger.info(f"Set POLARS_MAX_THREADS={args.polars_threads}.")
+            elif workers > 1:
+                try:
+                    total_cores = multiprocessing.cpu_count()
+                    # Heuristic: Distribute cores evenly among workers
+                    threads_per_worker = max(1, total_cores // workers)
+                    os.environ["POLARS_MAX_THREADS"] = str(threads_per_worker)
+                    logger.info(
+                        f"Auto-configured POLARS_MAX_THREADS={threads_per_worker} "
+                        f"(per worker) for {workers} workers."
+                    )
+                except Exception:
+                    pass
 
             # Use ProcessPoolExecutor for true parallelism of Python metrics
             # Note: Polars releases GIL, so ThreadPool is also effective for data ops,

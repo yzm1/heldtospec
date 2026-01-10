@@ -77,7 +77,7 @@ class PartitionedScope(Scope):
                     f"Task '{task.name}', {self.scope_name}: No unique keys found for '{opts.partition_by}'. No slices generated."
                 )
                 return
-            
+
             # Warn on high cardinality (e.g. > 10k partitions might be slow to dispatch as separate tasks)
             if partition_keys_series.len() > 10000:
                 logger.warning(
@@ -90,10 +90,10 @@ class PartitionedScope(Scope):
             for p_val in partition_keys_series:
                 if logger.isEnabledFor(logging.DEBUG):
                     logger.debug("Processing partition: %s", p_val)
-                
+
                 # Create a lazy filter for this partition
                 p_df = df_filtered.filter(pl.col(opts.partition_by) == p_val)
-                
+
                 meta = {
                     "scope": self.scope_name,
                     "task_name": task.name,

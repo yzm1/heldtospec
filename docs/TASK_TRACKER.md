@@ -1544,8 +1544,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 19.4.1 | Refactor `cli/main.py` (1018 lines) - extract command handlers | None | src/quivra/cli/main.py | High | Should | not-started | |
 | 19.4.2 | Refactor `builder/interactive.py` (984 lines) - split by wizard step | None | src/quivra/builder/interactive.py | High | Should | not-started | |
 | 19.4.3 | Refactor `scopes/strategies.py` (968 lines) - one strategy per file | None | src/quivra/scopes/strategies/ | High | Should | completed | A3 |
-| 19.4.4 | Refactor `cross_table.py` (900 lines) - split by metric category | None | src/metrics/cross_table.py | Medium | Could | not-started | |
-| 19.4.5 | Refactor `validity_checks.py` (807 lines) - split by validation type | None | src/metrics/validity_checks.py | Medium | Could | not-started | |
+| 19.4.4 | Refactor `cross_table.py` (900 lines) - split by metric category | None | src/metrics/cross_table.py | Medium | Could | in-progress | A3 |
+| 19.4.5 | Refactor `validity_checks.py` (807 lines) - split by validation type | None | src/metrics/validity_checks.py | Medium | Could | completed | A3 |
 | 19.4.6 | Refactor `evaluator.py` (767 lines) - extract execution logic | None | src/quivra/evaluator.py | Medium | Should | completed | A3 |
 
 ### 19.5: Code Duplication & Dead Code

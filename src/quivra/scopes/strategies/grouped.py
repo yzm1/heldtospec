@@ -1,8 +1,8 @@
 # src/quivra/scopes/strategies/grouped.py
 from typing import Any, Iterator
-
 import polars as pl
 from pydantic import AliasChoices, Field
+import logging
 
 from ...capabilities import ScopeCapability
 from ...config import AnalysisTask, BaseScopeOptions
@@ -34,19 +34,23 @@ class GroupedColumnIterativeScope(Scope):
     }
 
     def validate_options_against_schema(
-        self, opts: BaseScopeOptions, avail_cols: list[str], task_name: str
+        self,
+        parsed_options: BaseScopeOptions,
+        available_columns: list[str],
+        task_name: str,
     ) -> None:
+        opts = parsed_options
         if not isinstance(opts, GroupedColumnIterativeScopeOptions):
-            raise TypeError(
-                "Internal error: incorrect options type for GroupedColumnIterative."
+            raise ScopeError(
+                "Internal: options type mismatch for GroupedColumnIterativeScope."
             )
-        if opts.group_by not in avail_cols:
+        if opts.group_by not in available_columns:
             raise ConfigError(
-                f"Task '{task_name}', {self.scope_name}: group_by '{opts.group_by}' not in {avail_cols}"
+                f"Task '{task_name}', {self.scope_name}: group_by '{opts.group_by}' not in {available_columns}"
             )
-        if opts.order_by not in avail_cols:
+        if opts.order_by not in available_columns:
             raise ConfigError(
-                f"Task '{task_name}', {self.scope_name}: order_by '{opts.order_by}' not in {avail_cols}"
+                f"Task '{task_name}', {self.scope_name}: order_by '{opts.order_by}' not in {available_columns}"
             )
 
     def generate_slices(
@@ -54,7 +58,7 @@ class GroupedColumnIterativeScope(Scope):
     ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
         if not isinstance(opts, GroupedColumnIterativeScopeOptions):
             raise ScopeError(
-                "Internal: options type mismatch for GroupedColumnIterative."
+                "Internal: options type mismatch for GroupedColumnIterativeScope."
             )
         logger.info(
             f"Task '{task.name}', {self.scope_name}: Group by '{opts.group_by}', order by '{opts.order_by}'."
@@ -63,47 +67,49 @@ class GroupedColumnIterativeScope(Scope):
         # Apply column filters using helper, protecting structural columns
         structural_cols = {opts.group_by, opts.order_by}
         final_columns = self.resolve_columns(
-            df, opts.columns, opts.exclude_columns, protected_columns=structural_cols
+            df,
+            opts.columns,
+            opts.exclude_columns,
+            protected_columns=structural_cols,
         )
+        # Apply filtering
+        df_filtered = df.select(final_columns)
 
-        if len(final_columns) == len(structural_cols):
-            logger.warning(
-                f"Task '{task.name}', Scope '{self.scope_name}': "
-                f"Column filters excluded all non-structural columns. "
-                f"Only structural columns ({structural_cols}) will be present."
+        try:
+            # 1. Get unique groups
+            groups_df = (
+                df_filtered.select(opts.group_by)
+                .unique()
+                .sort(opts.group_by)
+                .collect()
             )
 
-        # Select filtered columns
-        # Instead of yielding one wide dataframe, we iterate over data columns
-        # to fulfill ITERATES_OVER_COLUMNS capability
+            if groups_df.is_empty():
+                logger.warning(
+                    f"Task '{task.name}', {self.scope_name}: No groups found. No slices."
+                )
+                return
 
-        data_columns = [
-            c for c in final_columns if c != opts.group_by and c != opts.order_by
-        ]
+            group_keys = groups_df[opts.group_by].to_list()
 
-        if not data_columns:
-            logger.warning(
-                f"Task '{task.name}', {self.scope_name}: No data columns found to iterate over."
-            )
-            return
+            for g_val in group_keys:
+                # 2. Filter by group(s)
+                slice_df = df_filtered.filter(pl.col(opts.group_by) == g_val)
+                # 3. Sort by order_by
+                slice_df = slice_df.sort(opts.order_by)
 
-        for col in data_columns:
-            # We must include the grouping/ordering columns in the slice
-            # so the metric can perform the aggregation/window function
-            select_cols = [opts.group_by]
-            if opts.order_by != opts.group_by:
-                select_cols.append(opts.order_by)
-            select_cols.append(col)
-
-            df_slice = df.select(select_cols)
-
-            yield (
-                df_slice,
-                {
+                meta = {
                     "scope": self.scope_name,
-                    "group_by": opts.group_by,
-                    "order_by": opts.order_by,
-                    "column": col,
                     "task_name": task.name,
-                },
-            )
+                    "group_by": opts.group_by,
+                    "group_value": g_val,
+                    "order_by": opts.order_by,
+                    opts.group_by: g_val,  # Dynamic key for validation
+                }
+                yield slice_df, meta
+
+        except Exception as e:
+            logger.error(f"Error iterating groups: {e}", exc_info=True)
+            raise ScopeError(
+                f"Task '{task.name}', {self.scope_name}: Error: {e}"
+            ) from e

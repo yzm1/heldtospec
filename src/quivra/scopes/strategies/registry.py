@@ -8,11 +8,17 @@ _SCOPE_REGISTRY: dict[str, type[Scope]] = {}
 
 # Add aliases for backward compatibility
 _ALIASES = {
+    # New internal names -> User facing names
     "column_global": "each_column",
     "grouped_column_iterative": "per_group",
     "slice_aggregate": "table",
     "slice_column_iterative": "column_range",
     "predictor_target_correlation": "correlation",
+    
+    # Legacy aliases (from v1)
+    "columns": "each_column",
+    "grouped": "per_group",
+    "aggregate": "table",
 }
 
 

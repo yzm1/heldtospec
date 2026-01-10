@@ -25,9 +25,11 @@ class PipelineExecutor:
         self,
         mode: DegradationMode = DegradationMode.ALLOW_PARTIAL,
         explain: bool = False,
+        streaming: bool = False,
     ):
         self.mode = mode
         self.explain = explain
+        self.streaming = streaming
 
     def execute(
         self,
@@ -240,6 +242,7 @@ class PipelineExecutor:
                 cancellation_token=cancellation_token,
                 timeout_ctx=timeout_ctx,
                 executor=executor,
+                streaming=self.streaming,  # Propagate streaming flag
             )
 
             status = ExecutionStatus.SUCCESS

@@ -98,7 +98,9 @@ def test_yield_analysis_task_results_parallel_exception(executor):
     ]
 
     # Mock _process_slice_safe to return error for one group
-    def side_effect(data_slice, meta_info, task_config, references_dict):
+    def side_effect(
+        data_slice, meta_info, task_config, references_dict, streaming=False
+    ):
         # meta_info contains the group key
         if meta_info.get("group") == "A":
             return [{"metric": "error", "error": "Test Error", "slice_value": "A"}]
