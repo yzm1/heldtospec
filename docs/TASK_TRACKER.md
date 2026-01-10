@@ -1576,7 +1576,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 19.8.1 | Configure mkdocs or sphinx for API documentation | None | pyproject.toml | Medium | Should | in-progress | A3 |
+| 19.8.1 | Configure mkdocs or sphinx for API documentation | None | pyproject.toml | Medium | Should | completed | A3 |
 | 19.8.2 | Generate API docs from docstrings | 19.8.1 | docs/_build/ | Medium | Should | not-started | |
 | 19.8.3 | Add docstrings to undocumented public APIs | 19.8.2 | src/quivra/ | Medium | Should | not-started | |
 

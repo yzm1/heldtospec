@@ -22,7 +22,7 @@ Validation execution engine and task orchestration.
 
 ## Metrics Registry
 
-::: quivra.metrics.registry
+::: quivra.registry
     options:
       show_source: false
 

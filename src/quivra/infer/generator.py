@@ -48,12 +48,17 @@ def generate_config(
             task["columns"] = columns
         checks.append(task)
 
+    def make_metric(name: str, **params) -> dict[str, Any]:
+        return {"name": name, "parameters": params}
+
     # 2. Schema Match (Table Level)
     # We can define expected schema.
     # check: schema_match
     column_types = {c.name: c.inferred_type for c in schema.columns}
     add_task(
-        "inferred_schema_check", "table", [{"schema_match": {"columns": column_types}}]
+        "inferred_schema_check",
+        "table",
+        [make_metric("schema_match", columns=column_types)],
     )
 
     # 3. Completeness (Column Level)
@@ -83,11 +88,10 @@ def generate_config(
             "check_completeness",
             "each_column",
             [
-                {
-                    "column_null_percentage": {
-                        "max": 0.0 if strictness == "strict" else null_tolerance
-                    }
-                }
+                make_metric(
+                    "column_null_percentage",
+                    max=0.0 if strictness == "strict" else null_tolerance,
+                )
             ],
             columns=not_null_cols,
         )
@@ -109,12 +113,9 @@ def generate_config(
                 f"{col.name}_uniqueness",
                 "table",
                 [
-                    {
-                        "column_uniqueness_percentage": {
-                            "column": col.name,
-                            "min": threshold,
-                        }
-                    }
+                    make_metric(
+                        "column_uniqueness_percentage", column=col.name, min=threshold
+                    )
                 ],
             )
 
@@ -140,7 +141,11 @@ def generate_config(
                 add_task(
                     f"{col.name}_range",
                     "table",  # Using table scope to target specific column with params easily
-                    [{"range_check": {"column": col.name, "min": lower, "max": upper}}],
+                    [
+                        make_metric(
+                            "range_check", column=col.name, min=lower, max=upper
+                        )
+                    ],
                 )
 
     # 6. Categorical / Allowed Values
@@ -150,12 +155,9 @@ def generate_config(
                 f"{col.name}_allowed_values",
                 "table",
                 [
-                    {
-                        "allowed_values": {
-                            "column": col.name,
-                            "values": col.allowed_values,
-                        }
-                    }
+                    make_metric(
+                        "allowed_values", column=col.name, values=col.allowed_values
+                    )
                 ],
             )
 
