@@ -20,6 +20,7 @@ from . import (
     avro,
     csv,
     delta,
+    duckdb,
     excel,
     iceberg,
     jsonl,

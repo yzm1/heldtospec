@@ -56,6 +56,7 @@ from .help_text import (
     HELP_OUT,
     HELP_VALIDATE,
 )
+from .infer import handle_infer_command, register_infer_commands
 from .lineage import handle_lineage_command, register_lineage_commands
 from .log import configure_logging
 from .migrate import register_migrate_commands
@@ -634,6 +635,7 @@ def main() -> None:
     register_generate_commands(subparsers)
     register_diff_commands(subparsers)
     register_profile_commands(subparsers)
+    register_infer_commands(subparsers)
     register_migrate_commands(subparsers)
 
     # Global options must be added to main parser if they are not subcommand specific
@@ -694,6 +696,10 @@ def main() -> None:
 
     if hasattr(args, "command") and args.command == "profile":
         handle_profile_command(args)
+        sys.exit(0)
+
+    if hasattr(args, "command") and args.command == "infer":
+        handle_infer_command(args)
         sys.exit(0)
 
     # Handle migrate subcommand or legacy flag

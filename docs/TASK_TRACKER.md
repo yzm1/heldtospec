@@ -873,9 +873,9 @@
 | 12.4.6 | Implement string pattern inference (regex from samples) | 12.4.3 | src/quivra/infer/patterns.py | High | Could | not-started | |
 | 12.4.7 | Implement enum/categorical inference from unique values | 12.4.3 | src/quivra/infer/enums.py | Medium | Should | completed | A2 |
 | 12.4.8 | Implement uniqueness inference (detect natural keys) | 12.4.3 | src/quivra/infer/uniqueness.py | Medium | Should | completed | A2 |
-| 12.4.9 | Create `quivra infer <source>` CLI command | 12.4.3-12.4.8 | Outputs YAML config | Medium | Should | not-started | |
-| 12.4.10 | Add `--strictness` flag (strict/relaxed/statistical) | 12.4.9 | CLI option | Low | Should | not-started | |
-| 12.4.11 | Add `--output` flag to write inferred config to file | 12.4.9 | CLI option | Low | Should | not-started | |
+| 12.4.9 | Create `quivra infer <source>` CLI command | 12.4.3-12.4.8 | Outputs YAML config | Medium | Should | completed | A2 |
+| 12.4.10 | Add `--strictness` flag (strict/relaxed/statistical) | 12.4.9 | CLI option | Low | Should | completed | A2 |
+| 12.4.11 | Add `--output` flag to write inferred config to file | 12.4.9 | CLI option | Low | Should | completed | A2 |
 | 12.4.12 | Document schema inference workflow | 12.4.9 | docs/SCHEMA_INFERENCE.md | Low | Should | not-started | |
 | 12.4.13 | Add example: infer → review → customize workflow | 12.4.12 | examples/infer/ | Low | Should | not-started | |
 
@@ -1701,7 +1701,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 20.2.1 | Ensure all user-facing docs are up-to-date with 0.3.0 changes | None | docs/ | Medium | Must | completed | A1 |
 | 20.2.2 | Create comprehensive Feature List | 20.2.1 | docs/FEATURES.md | Medium | Must | completed | A1 |
 | 20.2.3 | Ensure examples exist for each major feature | 20.2.2 | examples/ | Medium | Must | completed | A1 |
-| 20.2.4 | Update Architecture Decision Records (ADRs) | None | docs/ADR/ | Low | Should | not-started | |
+| 20.2.4 | Update Architecture Decision Records (ADRs) | None | docs/ADR/ | Low | Should | in-progress | A3 |
 
 ### 20.3: Release Packaging
 
@@ -1806,8 +1806,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 21.7.8 | Implement BigQuery direct query loader | 21.7.7 | src/quivra/ingest/bigquery.py | High | Could | not-started | |
 | 21.7.9 | Document BigQuery authentication setup | 21.7.8 | docs/CONFIG_REFERENCE.md | Low | Could | not-started | |
 | 21.7.10 | Create `quivra[duckdb]` optional dependency | None | pyproject.toml | Low | Should | completed | A1 |
-| 21.7.11 | Implement DuckDB file loader (`.duckdb`, `.db`) | 21.7.10 | src/quivra/ingest/duckdb.py | Medium | Should | not-started | |
-| 21.7.12 | Document DuckDB usage | 21.7.11 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
+| 21.7.11 | Implement DuckDB file loader (`.duckdb`, `.db`) | 21.7.10 | src/quivra/ingest/duckdb.py | Medium | Should | in-progress | A3 |
+| 21.7.12 | Document DuckDB usage | 21.7.11 | docs/CONFIG_REFERENCE.md | Low | Should | in-progress | A3 |
 
 ### 21.8: User Metadata in Output
 
