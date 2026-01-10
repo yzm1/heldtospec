@@ -1979,8 +1979,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 22.14.1 | Enable `streaming=True` in .collect() for large datasets | None | Polars 1.36+ feature | Medium | Should | completed | A2 |
 | 22.14.2 | Add `--streaming` CLI flag for memory-constrained environments | 22.14.1 | src/quivra/cli/main.py | Low | Should | completed | A2 |
-| 22.14.3 | Benchmark streaming vs eager collect on 100M+ rows | 22.14.1 | benchmarks/ | Medium | Should | in-progress | A2 |
-| 22.14.4 | Document streaming mode usage and trade-offs | 22.14.1 | docs/PERFORMANCE.md | Low | Should | in-progress | A2 |
+| 22.14.3 | Benchmark streaming vs eager collect on 100M+ rows | 22.14.1 | benchmarks/ | Medium | Should | completed | A2 |
+| 22.14.4 | Document streaming mode usage and trade-offs | 22.14.1 | docs/PERFORMANCE.md | Low | Should | completed | A2 |
 
 ### 22.15: Query Plan Debugging
 

@@ -23,6 +23,7 @@ console = Console()
 class OutputFormat(str, Enum):
     """Supported output formats for results."""
 
+    TABLE = "table"
     MARKDOWN = "markdown"
     JSON = "json"
     CSV = "csv"
@@ -169,6 +170,7 @@ def output_results(
 
     # Map CLI format to plugin name
     plugin_map = {
+        OutputFormat.TABLE: "stdout",
         OutputFormat.MARKDOWN: "stdout",
         OutputFormat.JSON: "json",
         OutputFormat.CSV: "csv",

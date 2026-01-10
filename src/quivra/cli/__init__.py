@@ -1,5 +1,6 @@
 """CLI subpackage for Quivra."""
 
+from .config_loader import load_configs_from_paths
 from .errors import (
     QuivraUserError,
     format_config_error,
@@ -8,8 +9,9 @@ from .errors import (
     print_error,
     suggest_similar,
 )
-from .main import load_configs_from_paths, main, run_pipeline
+from .main import main
 from .output import OutputFormat, output_results
+from .runner import run_pipeline
 
 __all__ = [
     "OutputFormat",

@@ -4,12 +4,13 @@ from unittest.mock import MagicMock, patch
 import polars as pl
 import pytest
 
-from quivra.cli.main import (
-    _validate_metric_capabilities,
-    load_configs_from_paths,
-    main,
+from quivra.cli.config_loader import load_configs_from_paths
+from quivra.cli.introspection import (
+    validate_metric_capabilities as _validate_metric_capabilities,
 )
-from quivra.config import AnalysisTask, RootConfig
+from quivra.cli.main import main
+from quivra.cli.runner import run_pipeline
+from quivra.config import AnalysisTask, DataSourceDefinition, RootConfig
 from quivra.errors import ConfigError, ExitCode, QuivraError
 
 # --- load_configs_from_paths tests ---
@@ -126,9 +127,9 @@ def test_validate_metric_capabilities_compatible():
 
 
 @patch("quivra.cli.main.sys.exit")
-@patch("quivra.cli.main.argparse.ArgumentParser.parse_args")
-def test_main_version(mock_parse_args, mock_exit, capsys):
-    mock_parse_args.return_value = argparse.Namespace(
+@patch("quivra.cli.main.create_parser")
+def test_main_version(mock_create_parser, mock_exit, capsys):
+    mock_create_parser.return_value.parse_args.return_value = argparse.Namespace(
         version=True,
         health_port=None,
         config=None,
@@ -171,13 +172,13 @@ def test_main_version(mock_parse_args, mock_exit, capsys):
 
 
 @patch("quivra.cli.main.sys.exit")
-@patch("quivra.cli.main.argparse.ArgumentParser.parse_args")
+@patch("quivra.cli.main.create_parser")
 @patch("quivra.cli.main.discover_and_load_all_metrics")
 @patch("quivra.registry.get_all_metadata")
 def test_main_list_metrics(
-    mock_get_all, mock_discover, mock_parse_args, mock_exit, capsys
+    mock_get_all, mock_discover, mock_create_parser, mock_exit, capsys
 ):
-    mock_parse_args.return_value = argparse.Namespace(
+    mock_create_parser.return_value.parse_args.return_value = argparse.Namespace(
         version=False,
         health_port=None,
         config=None,
@@ -222,9 +223,11 @@ def test_main_list_metrics(
 
 
 @patch("quivra.cli.main.sys.exit")
-@patch("quivra.cli.main.argparse.ArgumentParser.parse_args")
-def test_main_no_config(mock_parse_args, mock_exit):
-    mock_parse_args.return_value = argparse.Namespace(
+@patch("quivra.cli.main.create_parser")
+def test_main_no_config(mock_create_parser, mock_exit):
+    mock_parser = MagicMock()
+    mock_create_parser.return_value = mock_parser
+    mock_parser.parse_args.return_value = argparse.Namespace(
         version=False,
         health_port=None,
         config=None,  # No config provided
@@ -259,33 +262,28 @@ def test_main_no_config(mock_parse_args, mock_exit):
     # Mock exit to raise SystemExit so we can catch it
     mock_exit.side_effect = SystemExit
 
-    # Should exit with error because config is required for run/validate
-    # main() calls parser.error() which calls sys.exit(2)
-    # But we need to mock parser.error too if we want to verify it calls that.
-    # However, since we mock parse_args, we get the args directly.
-    # The code does: if not (args.list_metrics or args.build_config): parser.error(...)
+    # Mock parser.error to simulate what argparse does
+    # Since we are mocking the Parser object returned by create_parser,
+    # we can set the side_effect on its error method.
+    mock_parser.error.side_effect = SystemExit(2)
 
-    # We need to mock ArgumentParser to catch the error call
-    with patch("quivra.cli.main.argparse.ArgumentParser.error") as mock_error:
-        mock_error.side_effect = SystemExit(2)
-        with pytest.raises(SystemExit):
-            main()
-        mock_error.assert_called()
+    with pytest.raises(SystemExit):
+        main()
+
+    # It should call parser.error() because config is missing
+    mock_parser.error.assert_called()
 
 
 # --- run_pipeline tests ---
-
-from quivra.cli.main import run_pipeline
-from quivra.config import DataSourceDefinition
 
 
 @pytest.mark.skip(
     reason="run_pipeline refactored to use PipelineExecutor - needs test update"
 )
-@patch("quivra.cli.main.build_dataset")
-@patch("quivra.cli.main.get_scope")
-@patch("quivra.cli.main.run_analysis_task")
-@patch("quivra.cli.main._validate_metric_capabilities")
+@patch("quivra.cli.runner.build_dataset")
+@patch("quivra.cli.runner.get_scope")
+@patch("quivra.cli.runner.run_analysis_task")
+@patch("quivra.cli.runner.validate_metric_capabilities")
 def test_run_pipeline_success(
     mock_validate_caps, mock_run_task, mock_get_strat, mock_build_ds
 ):
@@ -324,7 +322,7 @@ def test_run_pipeline_success(
 @pytest.mark.skip(
     reason="run_pipeline refactored to use PipelineExecutor - needs test update"
 )
-@patch("quivra.cli.main.build_dataset")
+@patch("quivra.cli.runner.build_dataset")
 def test_run_pipeline_no_tasks(mock_build_ds):
     mock_lf = MagicMock()
     mock_build_ds.return_value = mock_lf
@@ -341,8 +339,8 @@ def test_run_pipeline_no_tasks(mock_build_ds):
 @pytest.mark.skip(
     reason="run_pipeline refactored to use PipelineExecutor - needs test update"
 )
-@patch("quivra.cli.main.build_dataset")
-@patch("quivra.cli.main._validate_metric_capabilities")
+@patch("quivra.cli.runner.build_dataset")
+@patch("quivra.cli.runner.validate_metric_capabilities")
 def test_run_pipeline_validate_only(mock_validate_caps, mock_build_ds):
     mock_lf = MagicMock()
     mock_lf.collect_schema.return_value.names.return_value = ["col1"]
@@ -355,7 +353,7 @@ def test_run_pipeline_validate_only(mock_validate_caps, mock_build_ds):
     cfg = RootConfig(data_sources=[ds_def], analysis_tasks=[task])
 
     # Mock strategy validation to pass
-    with patch("quivra.cli.main.get_scope") as mock_get_strat:
+    with patch("quivra.cli.runner.get_scope") as mock_get_strat:
         mock_strat = MagicMock()
         mock_strat.get_validated_options.return_value = {}
         mock_strat.provides_capabilities = set()
@@ -369,7 +367,7 @@ def test_run_pipeline_validate_only(mock_validate_caps, mock_build_ds):
 
 # --- _print_available_metrics tests ---
 
-from quivra.cli.main import _print_available_metrics
+from quivra.cli.introspection import print_available_metrics as _print_available_metrics
 
 
 @patch("quivra.registry.get_all_metadata")
@@ -396,9 +394,9 @@ def test_print_available_metrics(mock_get_all, capsys):
 
 @patch("quivra.builder.interactive.run_interactive_builder")
 @patch("quivra.cli.main.sys.exit")
-@patch("quivra.cli.main.argparse.ArgumentParser.parse_args")
-def test_main_build_config(mock_parse_args, mock_exit, mock_builder, capsys):
-    mock_parse_args.return_value = argparse.Namespace(
+@patch("quivra.cli.main.create_parser")
+def test_main_build_config(mock_create_parser, mock_exit, mock_builder, capsys):
+    mock_create_parser.return_value.parse_args.return_value = argparse.Namespace(
         version=False,
         health_port=None,
         config=None,
@@ -446,8 +444,8 @@ def test_main_build_config(mock_parse_args, mock_exit, mock_builder, capsys):
 @pytest.mark.skip(
     reason="run_pipeline refactored to use PipelineExecutor - needs test update"
 )
-@patch("quivra.cli.main.build_dataset")
-@patch("quivra.cli.main._validate_metric_capabilities")
+@patch("quivra.cli.runner.build_dataset")
+@patch("quivra.cli.runner.validate_metric_capabilities")
 def test_run_pipeline_validation_fail_skip(mock_validate_caps, mock_build_ds):
     mock_lf = MagicMock()
     mock_lf.collect_schema.return_value.names.return_value = ["col1"]
@@ -460,7 +458,7 @@ def test_run_pipeline_validation_fail_skip(mock_validate_caps, mock_build_ds):
     cfg = RootConfig(data_sources=[ds_def], analysis_tasks=[task])
 
     # Mock strategy validation to fail
-    with patch("quivra.cli.main.get_scope") as mock_get_strat:
+    with patch("quivra.cli.runner.get_scope") as mock_get_strat:
         mock_strat = MagicMock()
         mock_strat.get_validated_options.side_effect = ConfigError("Validation failed")
         mock_get_strat.return_value = mock_strat
@@ -475,10 +473,10 @@ def test_run_pipeline_validation_fail_skip(mock_validate_caps, mock_build_ds):
 
 
 @patch("quivra.cli.main.sys.exit")
-@patch("quivra.cli.main.argparse.ArgumentParser.parse_args")
+@patch("quivra.cli.main.create_parser")
 @patch("quivra.cli.main.load_configs_from_paths")
-def test_main_config_error(mock_load, mock_parse_args, mock_exit):
-    mock_parse_args.return_value = argparse.Namespace(
+def test_main_config_error(mock_load, mock_create_parser, mock_exit):
+    mock_create_parser.return_value.parse_args.return_value = argparse.Namespace(
         version=False,
         health_port=None,
         config=["c.yaml"],
@@ -510,10 +508,10 @@ def test_main_config_error(mock_load, mock_parse_args, mock_exit):
 
 
 @patch("quivra.cli.main.sys.exit")
-@patch("quivra.cli.main.argparse.ArgumentParser.parse_args")
+@patch("quivra.cli.main.create_parser")
 @patch("quivra.cli.main.load_configs_from_paths")
-def test_main_unexpected_error(mock_load, mock_parse_args, mock_exit):
-    mock_parse_args.return_value = argparse.Namespace(
+def test_main_unexpected_error(mock_load, mock_create_parser, mock_exit):
+    mock_create_parser.return_value.parse_args.return_value = argparse.Namespace(
         version=False,
         health_port=None,
         config=["c.yaml"],
@@ -559,7 +557,7 @@ def test_main_unexpected_error(mock_load, mock_parse_args, mock_exit):
 @pytest.mark.skip(
     reason="run_pipeline refactored to use PipelineExecutor - needs test update"
 )
-@patch("quivra.cli.main.build_dataset")
+@patch("quivra.cli.runner.build_dataset")
 def test_run_pipeline_ds_build_fail(mock_build_ds):
     # Mock build failure
     mock_build_ds.side_effect = QuivraError("Build failed")
@@ -579,7 +577,7 @@ def test_run_pipeline_ds_build_fail(mock_build_ds):
 @pytest.mark.skip(
     reason="run_pipeline refactored to use PipelineExecutor - needs test update"
 )
-@patch("quivra.cli.main.build_dataset")
+@patch("quivra.cli.runner.build_dataset")
 def test_run_pipeline_task_missing_ds(mock_build_ds):
     mock_lf = MagicMock()
     mock_build_ds.return_value = mock_lf
@@ -600,13 +598,13 @@ def test_run_pipeline_task_missing_ds(mock_build_ds):
 
 @patch("quivra.cli.main.discover_and_load_all_metrics")
 @patch("quivra.cli.main.sys.exit")
-@patch("quivra.cli.main.argparse.ArgumentParser.parse_args")
+@patch("quivra.cli.main.create_parser")
 @patch("quivra.cli.main.load_configs_from_paths")
 @patch("quivra.cli.main.DryRunExecutor")
 def test_main_validate_success(
-    mock_executor_cls, mock_load, mock_parse_args, mock_exit, mock_discover
+    mock_executor_cls, mock_load, mock_create_parser, mock_exit, mock_discover
 ):
-    mock_parse_args.return_value = argparse.Namespace(
+    mock_create_parser.return_value.parse_args.return_value = argparse.Namespace(
         version=False,
         health_port=None,
         config=["c.yaml"],
@@ -648,13 +646,13 @@ def test_main_validate_success(
 
 @patch("quivra.cli.main.discover_and_load_all_metrics")
 @patch("quivra.cli.main.sys.exit")
-@patch("quivra.cli.main.argparse.ArgumentParser.parse_args")
+@patch("quivra.cli.main.create_parser")
 @patch("quivra.cli.main.load_configs_from_paths")
 @patch("quivra.cli.main.DryRunExecutor")
 def test_main_validate_fail(
-    mock_executor_cls, mock_load, mock_parse_args, mock_exit, mock_discover
+    mock_executor_cls, mock_load, mock_create_parser, mock_exit, mock_discover
 ):
-    mock_parse_args.return_value = argparse.Namespace(
+    mock_create_parser.return_value.parse_args.return_value = argparse.Namespace(
         version=False,
         health_port=None,
         config=["c.yaml"],

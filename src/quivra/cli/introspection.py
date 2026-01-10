@@ -1,0 +1,145 @@
+from typing import Any
+
+from rich.console import Console
+from rich.table import Table
+
+from .. import registry
+from ..capabilities import ScopeCapability
+from ..config import AnalysisTask
+from ..config.utils import get_all_metrics_from_task
+from ..dry_run import ExecutionPlan
+from ..errors import ConfigError
+from ..log import logger
+
+
+def validate_metric_capabilities(
+    task_config: AnalysisTask, strategy_capabilities: set[ScopeCapability]
+) -> None:
+    for metric_name, _ in get_all_metrics_from_task(task_config):
+        try:
+            metric_obj = registry.metric(metric_name)
+            original_metric_callable = getattr(metric_obj, "__wrapped__", metric_obj)
+            required_caps = getattr(
+                original_metric_callable, "requires_capabilities", None
+            )
+
+            if required_caps is None:
+                logger.debug(
+                    f"Metric '{metric_name}' in task '{task_config.name}' no 'requires_capabilities'. Skipping."
+                )  # Debug level
+                continue
+            if not isinstance(required_caps, set):
+                logger.error(
+                    f"Metric '{metric_name}' 'requires_capabilities' not a set. Type: {type(required_caps)}."
+                )
+                continue
+            if not required_caps.issubset(strategy_capabilities):
+                missing_caps = required_caps - strategy_capabilities
+                raise ConfigError(
+                    f"Task '{task_config.name}': Metric '{metric_name}' needs { {str(c) for c in required_caps} } "
+                    f"not fully by strategy '{task_config.scope}' (provides { {str(c) for c in strategy_capabilities} }). "
+                    f"Missing: { {str(c) for c in missing_caps} }."
+                )
+        except ConfigError as e:
+            raise e
+        except Exception as e:
+            raise ConfigError(
+                f"Error validating capabilities for metric '{metric_name}' in task '{task_config.name}': {e}"
+            ) from e
+
+
+def print_execution_plan(plan: ExecutionPlan):
+    console = Console()
+    console.print(
+        f"\n[bold green]Execution Plan[/bold green] ({plan.metric_count} metrics to compute)"
+    )
+
+    table = Table(show_header=True, header_style="bold magenta")
+    table.add_column("Step ID")
+    table.add_column("Type")
+    table.add_column("Description")
+    table.add_column("Depends On")
+
+    for step in plan.steps:
+        deps = ", ".join(step.depends_on) if step.depends_on else "-"
+        table.add_row(step.id, step.type, step.description, deps)
+
+    console.print(table)
+
+    if not plan.valid:
+        console.print(
+            "\n[bold red]Plan is invalid due to validation errors.[/bold red]"
+        )
+
+
+def _format_parameters(schema: dict[str, Any] | None) -> str:
+    """Format parameters schema for display.
+
+    Args:
+        schema: Parameter schema dictionary or None
+
+    Returns:
+        Formatted string describing parameters
+    """
+    if not schema:
+        return "[dim]None[/dim]"
+
+    params = []
+    for name, spec in schema.items():
+        required = spec.get("required", False)
+        param_type = spec["type"].__name__
+        if required:
+            params.append(f"{name} ({param_type}, required)")
+        else:
+            default = spec.get("default", "?")
+            params.append(f"{name} ({param_type}, default={default})")
+
+    return ", ".join(params)
+
+
+def print_available_metrics() -> None:
+    """Print all registered metrics with rich formatting."""
+    logger.info("Listing available metrics...")
+    all_metadata = registry.get_all_metadata()
+
+    if not all_metadata:
+        console = Console()
+        console.print("\n[yellow]No metrics registered.[/yellow]\n")
+        return
+
+    # Use a wider console width so column headers like "Capabilities" don't get
+    # truncated in captured/non-interactive output.
+    console = Console(width=120)
+    console.print("\n[bold cyan]🏹 Quivra Metrics[/bold cyan]")
+    console.print("=" * 70)
+
+    # Create a rich table
+    table = Table(show_header=True, header_style="bold magenta", show_lines=True)
+    table.add_column("Metric Name", style="cyan", no_wrap=True)
+    table.add_column("Description", style="white")
+    table.add_column("Parameters", style="yellow")
+    table.add_column("Capabilities", style="dim")
+
+    # Sort metrics by name
+    for name in sorted(all_metadata.keys()):
+        metadata = all_metadata[name]
+        metric_call = metadata.callable
+        orig_item = getattr(metric_call, "__wrapped__", metric_call)
+
+        # Use description from metadata (already has fallback logic in register decorator)
+        description = metadata.description
+
+        # Format parameter schema
+        params_str = _format_parameters(metadata.parameters)
+
+        # Get required capabilities
+        req_caps = getattr(orig_item, "requires_capabilities", None)
+        if req_caps and isinstance(req_caps, set):
+            caps_str = ", ".join(sorted([str(c.name) for c in req_caps]))
+        else:
+            caps_str = "None"
+
+        table.add_row(name, description, params_str, caps_str)
+
+    console.print(table)
+    console.print(f"\n[dim]Total: {len(all_metadata)} metrics[/dim]\n")

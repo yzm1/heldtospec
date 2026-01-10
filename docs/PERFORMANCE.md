@@ -102,6 +102,38 @@ Tips:
 - Prefer inner joins when possible (smaller result)
 - Validate join keys early to fail fast
 
+## Streaming Execution
+
+Quivra leverages Polars' streaming engine to handle datasets larger than available RAM.
+
+### How to Enable
+
+Use the `--streaming` CLI flag:
+
+```bash
+quivra run --config my_analysis.yaml --streaming
+```
+
+Or set the environment variable:
+`QUIVRA_STREAMING=1`
+
+### When to Use
+
+- **Low Memory**: When working on machines with limited RAM (e.g., CI runners, laptops).
+- **Huge Datasets**: When processing files significantly larger than memory (e.g., 50GB CSV on 16GB RAM).
+
+### How It Works
+
+When enabled, Quivra instructs Polars to use its streaming engine where possible:
+- Metrics that perform aggregations will use `.collect(streaming=True)`.
+- Data is processed in chunks, keeping memory usage low and stable.
+
+### Limitations & Trade-offs
+
+- **Compatibility**: Not all Polars operations support streaming (e.g., some complex joins, pivots, or custom Python UDFs). If an operation is not supported, Polars typically falls back to the default engine, but in some edge cases it might raise an error or warning.
+- **Performance**: Streaming adds overhead for small datasets. It is generally slower than the default engine if data fits comfortably in RAM.
+- **Support**: Custom metrics must explicitly opt-in to receive the `streaming=True` parameter. Built-in aggregation metrics (sum, count, mean, min, max) fully support it.
+
 ## Benchmarking
 
 Use the scripts in `benchmarks/` to track performance over time.
