@@ -1851,9 +1851,9 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 22.1.1 | Audit all `.collect()` calls in scopes/strategies.py | None | src/quivra/scopes/strategies.py | Low | Should | completed | A1 |
-| 22.1.2 | Refactor GroupedColumnIterativeScope to batch group key collection | 22.1.1 | strategies.py:474 | Medium | Should | in-progress | A2 |
-| 22.1.3 | Refactor SliceColumnIterativeScope to avoid per-group collect | 22.1.1 | strategies.py:636 | Medium | Should | in-progress | A2 |
-| 22.1.4 | Refactor PartitionedScope to batch partition iteration | 22.1.1 | strategies.py:730 | Medium | Should | in-progress | A2 |
+| 22.1.2 | Refactor GroupedColumnIterativeScope to batch group key collection | 22.1.1 | strategies.py:474 | Medium | Should | completed | A2 |
+| 22.1.3 | Refactor SliceColumnIterativeScope to avoid per-group collect | 22.1.1 | strategies.py:636 | Medium | Should | completed | A2 |
+| 22.1.4 | Refactor PartitionedScope to batch partition iteration | 22.1.1 | strategies.py:730 | Medium | Should | completed | A2 |
 | 22.1.5 | Audit `.collect()` calls in scopes/helpers.py | None | src/quivra/scopes/helpers.py | Low | Should | completed | A1 |
 | 22.1.6 | Add performance regression test for scope iteration | 22.1.2 | tests/unit/test_scope_perf.py | Medium | Should | not-started | |
 
