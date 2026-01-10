@@ -263,7 +263,8 @@ def run_pipeline(
     return df, exit_code, all_violations
 
 
-# Builder is implemented and enabled (Phase 5).
+# Builder feature flag: Set to True since v0.2.0 (Phase 5 complete).
+# This flag allows disabling the builder for maintenance or in minimal installations.
 BUILDER_AVAILABLE = True
 
 

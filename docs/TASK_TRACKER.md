@@ -1,9 +1,9 @@
 # Quivra Task Tracker
 
 **Status**: In Progress (v0.2.0 Development)
-**Last Updated**: 2026-01-09
+**Last Updated**: 2026-01-10
 
-**Progress**: 778/1045 tasks complete (74.4%)
+**Progress**: 778/1120 tasks complete (69.5%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -830,7 +830,7 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 12.1.1 | **Create PLAN_ml_metrics_package.md** - scope, metrics list, dependencies | None | docs/plans/ | Medium | Should | not-started | |
+| 12.1.1 | **Create PLAN_ml_metrics_package.md** - scope, metrics list, dependencies | None | docs/plans/ | Medium | Should | completed | A1 |
 | 12.1.2 | Define which metrics belong in quivra-ml vs core | 12.1.1 | drift, distribution, feature stats | Low | Should | not-started | |
 | 12.1.3 | Identify optional dependencies (scikit-learn, scipy, etc.) | 12.1.1 | Keep core dependency-light | Low | Should | not-started | |
 | 12.1.4 | Design plugin registration for ML metrics | 12.1.1, 10.3 | Entry points | Medium | Should | not-started | |
@@ -842,7 +842,7 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 12.2.1 | **Create PLAN_llm_metrics_package.md** - scope, metrics list, LLM providers | None | docs/plans/ | Medium | Should | not-started | |
+| 12.2.1 | **Create PLAN_llm_metrics_package.md** - scope, metrics list, LLM providers | None | docs/plans/ | Medium | Should | completed | A1 |
 | 12.2.2 | Define LLM-specific metrics (semantic similarity, embedding drift, hallucination detection) | 12.2.1 | Research existing approaches | Medium | Should | not-started | |
 | 12.2.3 | Design provider abstraction (OpenAI, Anthropic, local models) | 12.2.1 | Avoid vendor lock-in | Medium | Should | not-started | |
 | 12.2.4 | Identify dependencies (openai, anthropic, sentence-transformers, etc.) | 12.2.1 | Optional heavy deps | Low | Should | not-started | |
@@ -854,7 +854,7 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 12.3.1 | **Create PLAN_stats_metrics_package.md** - scope, statistical tests, dependencies | None | docs/plans/ | Medium | Should | not-started | |
+| 12.3.1 | **Create PLAN_stats_metrics_package.md** - scope, statistical tests, dependencies | None | docs/plans/ | Medium | Should | completed | A1 |
 | 12.3.2 | Define advanced stats metrics (hypothesis tests, outlier detection, distribution fitting) | 12.3.1 | Beyond basic descriptive stats | Medium | Should | not-started | |
 | 12.3.3 | Identify dependencies (scipy, statsmodels, etc.) | 12.3.1 | Heavy scientific deps | Low | Should | not-started | |
 | 12.3.4 | Create quivra-stats package skeleton | 12.3.1-12.3.3 | packages/quivra-stats/ | Medium | Should | not-started | |
@@ -865,7 +865,7 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 12.4.1 | **Create PLAN_schema_inference.md** - auto-generate validation rules from sample data | None | docs/plans/ | Medium | Must | not-started | |
+| 12.4.1 | **Create PLAN_schema_inference.md** - auto-generate validation rules from sample data | None | docs/plans/ | Medium | Must | completed | A1 |
 | 12.4.2 | Define inference strategies: strict (exact), relaxed (nullable), statistical (ranges) | 12.4.1 | Config options | Medium | Should | not-started | |
 | 12.4.3 | Implement column type inference from Polars dtypes | 12.4.1 | src/quivra/infer/types.py | Medium | Should | not-started | |
 | 12.4.4 | Implement null percentage inference → completeness thresholds | 12.4.3 | src/quivra/infer/completeness.py | Low | Should | not-started | |
@@ -1553,15 +1553,15 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 19.5.1 | Remove duplicate `gap_detection` function (lines 178 & 326) | None | src/metrics/temporal.py | Low | Must | completed | A1 |
 | 19.5.2 | Implement or remove empty `convergence.py` (0 lines) | None | src/metrics/convergence.py | Low | Must | completed | A1 |
-| 19.5.3 | Complete stub implementations in `resources.py` (2 pass statements) | None | src/quivra/resources.py | Low | Should | not-started | |
-| 19.5.4 | Complete stub implementations in `temporal.py` (2 pass statements) | None | src/metrics/temporal.py | Low | Should | not-started | |
-| 19.5.5 | Complete TODO items in `validation/converter.py` (skipped/duration) | None | src/quivra/validation/converter.py | Low | Should | not-started | |
+| 19.5.3 | Complete stub implementations in `resources.py` (2 pass statements) | None | src/quivra/resources.py | Low | Should | completed | A1 |
+| 19.5.4 | Complete stub implementations in `temporal.py` (2 pass statements) | None | src/metrics/temporal.py | Low | Should | completed | A1 |
+| 19.5.5 | Complete TODO items in `validation/converter.py` (skipped/duration) | None | src/quivra/validation/converter.py | Low | Should | completed | A1 |
 
 ### 19.6: Configuration & Flags
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 19.6.1 | Clarify `BUILDER_AVAILABLE` flag purpose (currently True) | None | src/quivra/cli/main.py:242 | Low | Should | not-started | |
+| 19.6.1 | Clarify `BUILDER_AVAILABLE` flag purpose (currently True) | None | src/quivra/cli/main.py:242 | Low | Should | completed | A1 |
 | 19.6.2 | Document all feature flags and their intended usage | 19.6.1 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
 
 ### 19.7: Error Handling & Logging

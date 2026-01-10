@@ -115,7 +115,9 @@ class CleanupRegistry:
                 del current[name]
                 logger.debug(f"Unregistered cleanup task: {name}")
             else:
-                pass
+                logger.debug(
+                    f"Cleanup task '{name}' not found in current scope, ignoring unregister"
+                )
 
     def cleanup_all(self, *args) -> None:
         """

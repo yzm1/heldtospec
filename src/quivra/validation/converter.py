@@ -65,6 +65,8 @@ def convert_to_report(
     passed_count = 0
     failed_count = 0
     error_count = 0
+    skipped_count = 0
+    total_duration_ms = 0.0
 
     for row in rows:
         metric_name = row.get("metric")
@@ -74,14 +76,22 @@ def convert_to_report(
         error_msg = row.get("error")
         duration_ms = row.get("execution_time_ms", 0)
 
+        # Track total execution time
+        if duration_ms:
+            total_duration_ms += float(duration_ms)
+
         # Determine status
         status = "passed"
         issue = None
         expected = None
         actual = value
 
+        # Check for skipped metrics (value is None without an error)
+        if value is None and not error_msg:
+            status = "skipped"
+            skipped_count += 1
         # Check for error
-        if error_msg or str(value).startswith("ERROR:"):
+        elif error_msg or str(value).startswith("ERROR:"):
             status = "error"
             error_count += 1
             issue = ValidationIssue(
@@ -145,9 +155,9 @@ def convert_to_report(
         total_metrics=len(metrics),
         passed=passed_count,
         failed=failed_count,
-        skipped=0,  # TODO: Track skipped
+        skipped=skipped_count,
         error=error_count,
-        duration_seconds=0.0,  # TODO: Calculate total duration
+        duration_seconds=total_duration_ms / 1000.0,
     )
 
     return ValidationResult(
