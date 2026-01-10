@@ -797,7 +797,7 @@
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 11.6.1 | Expose `ViewStrategy` registry via public API | 10.1 | src/quivra/views/registry.py | Low | Should | completed | A2 |
 | 11.6.2 | Create `@register_scope` decorator | 11.6.1 | src/quivra/api.py | Low | Should | completed | A2 |
-| 11.6.3 | Document how to implement custom scopes | 11.6.2 | docs/CUSTOM_SCOPES.md | Low | Should | not-started | |
+| 11.6.3 | Document how to implement custom scopes | 11.6.2 | docs/CUSTOM_SCOPES.md | Low | Should | completed | A2 |
 | 11.6.4 | **Example:** Geospatial Bounding Box Scope | 11.6.3 | examples/custom_scopes/geo.py | Medium | Could | not-started | |
 | 11.6.5 | **Example:** Time-Window Scope (rolling windows) | 11.6.3 | examples/custom_scopes/time.py | Medium | Could | not-started | |
 
@@ -815,8 +815,8 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 11.8.1 | Define `Validator` protocol for checking metric results | None | src/quivra/validation/base.py | Medium | Should | not-started | |
-| 11.8.2 | Create `@register_validator` decorator | 11.8.1 | src/quivra/validation/registry.py | Low | Should | not-started | |
+| 11.8.1 | Define `Validator` protocol for checking metric results | None | src/quivra/validation/base.py | Medium | Should | completed | A2 |
+| 11.8.2 | Create `@register_validator` decorator | 11.8.1 | src/quivra/validation/registry.py | Low | Should | completed | A2 |
 | 11.8.3 | Refactor `ThresholdRule` (min/max/eq) as standard validators | 11.8.2 | src/quivra/validation/defaults.py | Medium | Should | not-started | |
 | 11.8.4 | Update `AnalysisTask` to accept list of validators | 11.8.3 | src/quivra/config/models.py | High | Should | not-started | |
 | 11.8.5 | **Example:** Relative Change Validator (vs previous run) | 11.8.4 | examples/custom_validators/drift.py | Medium | Could | not-started | |
