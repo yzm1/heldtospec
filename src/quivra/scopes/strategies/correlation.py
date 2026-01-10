@@ -1,6 +1,4 @@
-# src/quivra/scopes/strategies/correlation.py
 from typing import Any, Iterator
-
 import polars as pl
 from pydantic import AliasChoices, Field
 
@@ -10,7 +8,6 @@ from ...errors import ConfigError, ScopeError
 from ...log import logger
 from .base import Scope
 from .registry import register_scope
-
 
 class PredictorTargetCorrelationScopeOptions(BaseScopeOptions):
     predictor_cols: list[str] = Field(min_length=1)
@@ -42,79 +39,75 @@ class PredictorTargetCorrelationScope(Scope):
             if c not in avail_cols
         ]
         if missing:
-            raise ConfigError(
-                f"Task '{task_name}', Scope '{self.scope_name}': Columns not found: {missing}"
+             raise ConfigError(
+                f"Task '{task_name}', Scope '{self.scope_name}': Missing columns specified in scope_options: {missing} (available: {avail_cols})"
             )
 
     def generate_slices(
         self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseScopeOptions
-    ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
+    ) -> Iterator[tuple[tuple[pl.LazyFrame, pl.Series], dict[str, Any]]]:
         if not isinstance(opts, PredictorTargetCorrelationScopeOptions):
             raise ScopeError(
                 "Internal: options type mismatch for PredictorTargetCorrelation."
             )
-
         logger.info(
-            f"Task '{task.name}', {self.scope_name}: Preds={opts.predictor_cols}, "
-            f"Targets={opts.target_cols}, Groups={opts.group_by}"
+            f"Task '{task.name}', {self.scope_name}: Preds={opts.predictor_cols}, Targets={opts.target_cols}, Groups={opts.group_by}"
         )
 
-        columns_to_select = opts.predictor_cols + opts.target_cols + opts.group_by
-
-        # Apply column filters! (Optional, but consistent behavior)
-        # However, correlation scope usually mandates specific columns.
-        # If user explicitly filtered out a predictor in `exclude_columns`, we should respect it.
-        # But `predictor_cols` are explicit. Let's assume explicit `predictor_cols` override generic exclusions?
-        # OR: apply exclusion to the list of `predictor_cols`?
-
-        # Current logic: Filters apply to the *passed* dataset.
-
-        # Here we only check if filtering breaks things, or just remove filtered predictors.
-        # Let's say we filter `predictor_cols` based on `exclude_columns`.
-
-        filtered_predictors = self._apply_column_filters(
-            opts.predictor_cols, opts.columns, opts.exclude_columns
-        )
-        filtered_targets = self._apply_column_filters(
-            opts.target_cols, opts.columns, opts.exclude_columns
-        )
-
-        if len(filtered_predictors) < len(opts.predictor_cols):
-            logger.warning(
-                f"Task '{task.name}': Some predictor columns were filtered out."
+        group_keys_list: list[Any] = [None]
+        if opts.group_by:
+            # Collect and sort unique group keys
+            group_keys_df = (
+                df.select(opts.group_by).unique().sort(opts.group_by).collect()
             )
-        if len(filtered_targets) < len(opts.target_cols):
-            logger.warning(
-                f"Task '{task.name}': Some target columns were filtered out."
-            )
+            if group_keys_df.is_empty():
+                logger.warning(
+                    f"Task '{task.name}', {self.scope_name}: No unique group keys found for {opts.group_by}. No slices generated."
+                )
+                return
+            if len(opts.group_by) == 1:
+                group_keys_list = group_keys_df[opts.group_by[0]].to_list()
+            else:
+                group_keys_list = [tuple(row) for row in group_keys_df.iter_rows()]
 
-        if not filtered_predictors or not filtered_targets:
-            logger.warning(
-                f"Task '{task.name}': No predictors or targets remain after filtering. Empty slice."
-            )
-            yield df.select([]), {}
-            return
+        for grp_key_val in group_keys_list:
+            meta = {"scope": self.scope_name, "task_name": task.name}
+            grp_df = df
 
-        # Re-construct select list from filtered sets + grouping
-        final_cols = list(set(filtered_predictors + filtered_targets + opts.group_by))
+            if opts.group_by:
+                current_group_keys = (
+                    grp_key_val if isinstance(grp_key_val, tuple) else (grp_key_val,)
+                )
+                filter_expr = pl.lit(True)
+                for i, key_col in enumerate(opts.group_by):
+                    filter_expr &= pl.col(key_col) == current_group_keys[i]
 
-        slice_df = df.select(final_cols)
+                grp_df = df.filter(filter_expr)
+                meta.update(dict(zip(opts.group_by, current_group_keys, strict=False)))
 
-        # Naive implementation: Yield the whole slice (evaluator handles specifics?)
-        # Or yield one slice per group?
-        # The correlation metric usually handles internal grouping or expects specific format.
-        # If group_by provided, we might want to yield per group like `per_group`.
-        # However, `PredictorTargetCorrelationScope` likely delegates grouping to the metric logic
-        # OR yields one big DF.
-
-        # Looking at original code (which I need to verify below):
-        yield (
-            slice_df,
-            {
-                "scope": self.scope_name,
-                "task_name": task.name,
-                "predictors": filtered_predictors,
-                "targets": filtered_targets,
-                "groups": opts.group_by,
-            },
-        )
+            # Correctly yield X (DataFrame) and y (Series) pair for correlation metric
+            try:
+                # Need to resolve columns here too? Not really, as they are explicit.
+                # However, filters *could* apply if we want consistency.
+                # For now, stick to explicit columns.
+                X = grp_df.select(opts.predictor_cols)
+                for t_col_idx, t_col in enumerate(opts.target_cols):
+                    # We must collect Y to Series because correlation usually needs series.
+                    # But if we return LazyFrames, Evaluator needs to handle it.
+                    # The original code collected y to Series.
+                    y = grp_df.select(t_col).collect().to_series()
+                    current_meta = {
+                        **meta,
+                        "target_column": t_col,
+                        "target_column_index": t_col_idx,
+                    }
+                    yield (X.clone(), y), current_meta
+            except Exception as e:
+                t_col = t_col if 't_col' in locals() else 'unknown'
+                logger.error(
+                    f"Error processing target '{t_col}' for group {grp_key_val}: {e}",
+                    exc_info=True,
+                )
+                raise ScopeError(
+                    f"Task '{task.name}', {self.scope_name}: Error for target or predictors in group {grp_key_val}: {e}"
+                ) from e
