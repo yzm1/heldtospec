@@ -392,3 +392,225 @@ class ValueAnomalyZScore:
                 },
                 error=str(e),
             )
+
+
+@register(
+    description="Detect anomalous row counts by comparing against expected baselines",
+    parameters={
+        "expected_count": {
+            "type": int,
+            "description": "Expected row count (baseline for comparison)",
+            "required": False,
+            "default": None,
+        },
+        "tolerance_percentage": {
+            "type": float,
+            "description": "Acceptable deviation percentage (e.g., 10.0 for ±10%)",
+            "default": 10.0,
+            "required": False,
+        },
+        "min_count": {
+            "type": int,
+            "description": "Minimum acceptable row count (hard floor)",
+            "required": False,
+            "default": None,
+        },
+        "max_count": {
+            "type": int,
+            "description": "Maximum acceptable row count (hard ceiling)",
+            "required": False,
+            "default": None,
+        },
+    },
+)
+def volume_anomaly(
+    df: pl.LazyFrame,
+    expected_count: int | None = None,
+    tolerance_percentage: float = 10.0,
+    min_count: int | None = None,
+    max_count: int | None = None,
+) -> MetricResult:
+    """
+    Detect anomalous row counts by comparing against expected baselines.
+
+    This metric helps identify data pipeline issues such as:
+    - Missing data loads (row count too low)
+    - Duplicate data ingestion (row count too high)
+    - Sudden volume changes indicating upstream problems
+
+    Supports three validation modes:
+    1. Expected count with tolerance: Checks if row count is within expected ± tolerance%
+    2. Min/max bounds: Validates row count falls within hard limits
+    3. Combined: Both expected count and hard bounds checks
+
+    Parameters
+    ----------
+    df : pl.LazyFrame
+        The input DataFrame to count rows from.
+    expected_count : int, optional
+        Expected baseline row count. If provided, actual count is compared
+        against this value within tolerance_percentage.
+    tolerance_percentage : float, default=10.0
+        Acceptable deviation from expected_count as a percentage.
+        E.g., 10.0 allows ±10% deviation. Only used if expected_count is set.
+    min_count : int, optional
+        Hard minimum acceptable row count. If actual count is below this,
+        an anomaly is flagged regardless of expected_count.
+    max_count : int, optional
+        Hard maximum acceptable row count. If actual count exceeds this,
+        an anomaly is flagged regardless of expected_count.
+
+    Returns
+    -------
+    MetricResult
+        - value (bool): True if anomaly detected, False otherwise
+        - details:
+            - actual_count (int): The actual row count
+            - expected_count (int | None): The expected baseline
+            - min_acceptable (int | None): Lower bound of acceptable range
+            - max_acceptable (int | None): Upper bound of acceptable range
+            - deviation_percentage (float | None): Actual deviation from expected
+            - is_below_min (bool): True if count < hard minimum
+            - is_above_max (bool): True if count > hard maximum
+            - is_outside_tolerance (bool): True if count outside expected tolerance
+
+    Examples
+    --------
+    YAML configuration with expected count:
+
+        metrics:
+          - metric: volume_anomaly
+            expected_count: 10000
+            tolerance_percentage: 5.0  # Alert if ±5% from 10k
+
+    YAML configuration with hard bounds:
+
+        metrics:
+          - metric: volume_anomaly
+            min_count: 1000
+            max_count: 50000
+
+    YAML configuration with combined validation:
+
+        metrics:
+          - metric: volume_anomaly
+            expected_count: 10000
+            tolerance_percentage: 10.0
+            min_count: 5000   # Absolute floor
+            max_count: 20000  # Absolute ceiling
+
+    Quality gate example:
+
+        checks:
+          - task: validate_daily_orders
+            metric: volume_anomaly
+            condition: value == false
+            message: "Row count anomaly detected - check data pipeline"
+    """
+    try:
+        # Get actual row count
+        actual_count = df.select(pl.len()).collect().item()
+
+        # Initialize anomaly flags
+        is_below_min = False
+        is_above_max = False
+        is_outside_tolerance = False
+
+        # Calculate expected bounds if expected_count provided
+        min_acceptable: int | None = None
+        max_acceptable: int | None = None
+        deviation_percentage: float | None = None
+
+        if expected_count is not None:
+            if expected_count == 0:
+                # Special case: expected count is zero
+                if actual_count == 0:
+                    # Perfect match
+                    deviation_percentage = 0.0
+                    is_outside_tolerance = False
+                    min_acceptable = 0
+                    max_acceptable = 0
+                else:
+                    # Any non-zero count is infinite deviation
+                    deviation_percentage = float("inf")
+                    is_outside_tolerance = True
+                    # With zero expected and any tolerance, acceptable range is still just 0
+                    min_acceptable = 0
+                    max_acceptable = int(
+                        expected_count * (1 + tolerance_percentage / 100.0)
+                    )
+            else:
+                # Normal case: non-zero expected count
+                tolerance_ratio = tolerance_percentage / 100.0
+                min_acceptable = int(expected_count * (1 - tolerance_ratio))
+                max_acceptable = int(expected_count * (1 + tolerance_ratio))
+                deviation_percentage = (
+                    (actual_count - expected_count) / expected_count
+                ) * 100.0
+                is_outside_tolerance = (
+                    actual_count < min_acceptable or actual_count > max_acceptable
+                )
+
+        # Check hard bounds
+        if min_count is not None:
+            is_below_min = actual_count < min_count
+            # Update min_acceptable to stricter of the two
+            if min_acceptable is None:
+                min_acceptable = min_count
+            else:
+                min_acceptable = max(min_acceptable, min_count)
+
+        if max_count is not None:
+            is_above_max = actual_count > max_count
+            # Update max_acceptable to stricter of the two
+            if max_acceptable is None:
+                max_acceptable = max_count
+            else:
+                max_acceptable = min(max_acceptable, max_count)
+
+        # Determine if any anomaly condition is met
+        is_anomaly = is_below_min or is_above_max or is_outside_tolerance
+
+        # Build detailed response
+        details: dict[str, Any] = {
+            "actual_count": actual_count,
+            "expected_count": expected_count,
+            "min_acceptable": min_acceptable,
+            "max_acceptable": max_acceptable,
+            "deviation_percentage": deviation_percentage,
+            "is_below_min": is_below_min,
+            "is_above_max": is_above_max,
+            "is_outside_tolerance": is_outside_tolerance,
+        }
+
+        # Add helpful context for debugging
+        if is_anomaly:
+            reasons = []
+            if is_below_min:
+                reasons.append(
+                    f"Below minimum threshold ({actual_count} < {min_count})"
+                )
+            if is_above_max:
+                reasons.append(
+                    f"Above maximum threshold ({actual_count} > {max_count})"
+                )
+            if is_outside_tolerance and not (is_below_min or is_above_max):
+                reasons.append(
+                    f"Outside expected tolerance ({deviation_percentage:.2f}% deviation from {expected_count})"
+                )
+            details["anomaly_reasons"] = reasons
+
+        return MetricResult(value=is_anomaly, details=details)
+
+    except Exception as e:
+        logger.error(f"Error calculating volume_anomaly: {e}", exc_info=True)
+        return MetricResult(
+            value=None,
+            details={
+                "actual_count": None,
+                "expected_count": expected_count,
+                "min_acceptable": None,
+                "max_acceptable": None,
+            },
+            error=str(e),
+        )
