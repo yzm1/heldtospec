@@ -3,125 +3,25 @@
 import json
 import logging
 import re
-import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import Executor, as_completed
-from dataclasses import dataclass
-from typing import Any, Dict, Optional, Tuple, Union
-from typing import List as TypingList
+from typing import Any
 
 import polars as pl
 
+from quivra.execution.runner import execute_metric
+from quivra.validation.thresholds import ThresholdViolation, check_thresholds
+
 from .cancellation import CancellationToken
-from .config import AnalysisTask, ColumnMetricRule, MetricSpec, ThresholdRule
+from .config import AnalysisTask, ColumnMetricRule, MetricSpec
 from .config.utils import parse_metric_spec
-from .errors import ExitCode, MetricError
+from .errors import ExitCode
 from .metric_result import MetricResult
 from .progress import ProgressCallback
 from .registry import metrics as get_metric_funcs
 from .timeout import NullTimeoutContext, TimeoutContext
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class ThresholdViolation:
-    metric: str
-    column: str | None
-    value: float
-    threshold_type: str  # "min" | "max"
-    threshold: float
-
-
-def _coerce_numeric_value(value: Any) -> float | None:
-    if value is None:
-        return None
-
-    # Errors are propagated as strings like "ERROR: ..."
-    if isinstance(value, str):
-        if value.startswith("ERROR:"):
-            return None
-        # Sometimes values may be JSON-serialized numbers.
-        try:
-            parsed = json.loads(value)
-            if isinstance(parsed, (int, float)) and not isinstance(parsed, bool):
-                return float(parsed)
-        except Exception:
-            pass
-        try:
-            return float(value)
-        except Exception:
-            return None
-
-    if isinstance(value, bool):
-        return None
-
-    if isinstance(value, (int, float)):
-        return float(value)
-
-    return None
-
-
-def check_thresholds(
-    results: list[dict[str, Any]],
-    thresholds: dict[str, ThresholdRule],
-    column_thresholds: dict[str, dict[str, ThresholdRule]],
-) -> list[ThresholdViolation]:
-    violations: list[ThresholdViolation] = []
-
-    for row in results:
-        metric_name = row.get("metric")
-        if not isinstance(metric_name, str) or not metric_name:
-            continue
-
-        column_name = row.get("column")
-        if not isinstance(column_name, str):
-            column_name = None
-
-        rule: ThresholdRule | None = None
-        if column_name and column_name in column_thresholds:
-            rule = column_thresholds[column_name].get(metric_name)
-        if rule is None:
-            rule = thresholds.get(metric_name)
-        if rule is None:
-            continue
-
-        numeric_value = _coerce_numeric_value(row.get("value"))
-        if numeric_value is None:
-            continue
-
-        if rule.eq is not None and numeric_value != rule.eq:
-            violations.append(
-                ThresholdViolation(
-                    metric=metric_name,
-                    column=column_name,
-                    value=numeric_value,
-                    threshold_type="eq",
-                    threshold=rule.eq,
-                )
-            )
-        if rule.min is not None and numeric_value < rule.min:
-            violations.append(
-                ThresholdViolation(
-                    metric=metric_name,
-                    column=column_name,
-                    value=numeric_value,
-                    threshold_type="min",
-                    threshold=rule.min,
-                )
-            )
-        if rule.max is not None and numeric_value > rule.max:
-            violations.append(
-                ThresholdViolation(
-                    metric=metric_name,
-                    column=column_name,
-                    value=numeric_value,
-                    threshold_type="max",
-                    threshold=rule.max,
-                )
-            )
-
-    return violations
 
 
 def _metrics_for_col(
@@ -189,151 +89,6 @@ def _serialize_metric_value(metric_name: str, task_name: str, value: Any) -> Any
     return value  # Return scalars as is
 
 
-def _apply_metric_and_get_value(
-    metric_name: str,
-    metric_fn: Callable[..., Any],
-    data_input: pl.LazyFrame | tuple[pl.LazyFrame, pl.Series],
-    parameters: dict[str, Any],
-    task_name: str,
-    column_name: str | None = None,
-    is_predictor_target_metric: bool = False,
-    references: dict[str, pl.LazyFrame] | None = None,
-) -> tuple[MetricResult, float]:
-    """
-    Applies a single metric function to the given data_input with parameters.
-    Parameters are passed as **kwargs to the metric function.
-    If the metric accepts a 'references' parameter, it will be injected.
-
-    Returns:
-        Tuple of (MetricResult, duration_ms) where duration_ms is the execution time in milliseconds.
-    """
-    log_context_parts = [f"AnalysisTask '{task_name}'", f"Metric '{metric_name}'"]
-    if column_name:
-        log_context_parts.insert(1, f"Column '{column_name}'")
-    log_context = ", ".join(log_context_parts)
-
-    # Check if metric accepts 'references' parameter via signature inspection
-    import inspect
-
-    sig = inspect.signature(metric_fn)
-    accepts_references = "references" in sig.parameters
-
-    # Build kwargs for metric call
-    call_kwargs = parameters.copy()
-    if accepts_references and references is not None:
-        call_kwargs["references"] = references
-        if logger.isEnabledFor(logging.DEBUG):
-            logger.debug(
-                "%s: Injecting references with %d tables: %s",
-                log_context,
-                len(references),
-                list(references.keys()),
-            )
-
-    # Log parameters if any (only when debug is enabled)
-    if logger.isEnabledFor(logging.DEBUG):
-        if parameters:
-            logger.debug("%s: Executing with parameters: %s", log_context, parameters)
-        else:
-            logger.debug("%s: Executing.", log_context)
-
-    start_time = time.perf_counter()
-    try:
-        if is_predictor_target_metric and isinstance(data_input, tuple):
-            result = metric_fn(
-                data_input[0], data_input[1], **call_kwargs
-            )  # For predictor_target_correlation
-        elif isinstance(data_input, pl.LazyFrame):
-            result = metric_fn(data_input, **call_kwargs)  # For most other strategies
-        else:
-            logger.error(
-                f"{log_context}: Invalid data_input type '{type(data_input)}' for metric execution."
-            )
-            duration_ms = (time.perf_counter() - start_time) * 1000
-            return MetricResult(
-                value=None,
-                error="Internal evaluator error - invalid data provided to metric",
-            ), duration_ms
-
-        if logger.isEnabledFor(logging.DEBUG):
-            logger.debug("%s: Succeeded.", log_context)
-        duration_ms = (time.perf_counter() - start_time) * 1000
-        return MetricResult.from_legacy(result), duration_ms
-    except TypeError as e:
-        # Check if error is due to unexpected kwargs (backward compatibility)
-        if "unexpected keyword argument" in str(e) and parameters:
-            logger.warning(
-                f"{log_context}: Metric doesn't accept parameters. "
-                f"Retrying without parameters for backward compatibility."
-            )
-            # Retry without parameters
-            try:
-                if is_predictor_target_metric and isinstance(data_input, tuple):
-                    result = metric_fn(data_input[0], data_input[1])
-                else:
-                    result = metric_fn(data_input)
-                duration_ms = (time.perf_counter() - start_time) * 1000
-                return MetricResult.from_legacy(result), duration_ms
-            except Exception as retry_e:
-                logger.error(
-                    f"{log_context}: Failed even without parameters: {retry_e}",
-                    exc_info=True,
-                )
-                duration_ms = (time.perf_counter() - start_time) * 1000
-                return MetricResult(
-                    value=None, error=f"{type(retry_e).__name__}: {retry_e}"
-                ), duration_ms
-        # Re-raise if not a parameter issue
-        logger.error(
-            f"{log_context}: TypeError during metric execution: {e}",
-            exc_info=True,
-        )
-        duration_ms = (time.perf_counter() - start_time) * 1000
-        return MetricResult(value=None, error=f"TypeError: {e}"), duration_ms
-    except MetricError as me:  # Raised by the registry's wrapper
-        err_msg = (
-            me.args[0] if me.args else "Metric execution failed (unknown MetricError)."
-        )
-        # Backward-compatibility: if kwargs caused a failure, retry without them.
-        if parameters and "unexpected keyword argument" in str(err_msg):
-            logger.warning(
-                f"{log_context}: Metric failed with unexpected kwargs. Retrying without parameters."
-            )
-            try:
-                if is_predictor_target_metric and isinstance(data_input, tuple):
-                    result = metric_fn(data_input[0], data_input[1])
-                elif isinstance(data_input, pl.LazyFrame):
-                    result = metric_fn(data_input)
-                else:
-                    # Should be unreachable given the outer try block checks, but safe
-                    result = None
-                duration_ms = (time.perf_counter() - start_time) * 1000
-                return MetricResult.from_legacy(result), duration_ms
-            except Exception as retry_e:
-                logger.error(
-                    f"{log_context}: Retry without parameters failed: {retry_e}",
-                    exc_info=True,
-                )
-                duration_ms = (time.perf_counter() - start_time) * 1000
-                return MetricResult(
-                    value=None, error=f"{type(retry_e).__name__}: {retry_e}"
-                ), duration_ms
-
-        duration_ms = (time.perf_counter() - start_time) * 1000
-        return MetricResult(
-            value=None, error=str(err_msg)
-        ), duration_ms  # Already logged by registry, just return message
-    except Exception as e:
-        logger.error(
-            f"{log_context}: Unexpected error during metric application: {e}",
-            exc_info=True,
-        )
-        duration_ms = (time.perf_counter() - start_time) * 1000
-        return MetricResult(
-            value=None, error=f"Unexpected evaluator error - {type(e).__name__}: {e}"
-        ), duration_ms
-
-
 def _process_metric_result(
     metric_name: str, task_name: str, result: MetricResult
 ) -> dict[str, Any]:
@@ -364,6 +119,7 @@ def _evaluate_slice_aggregate(
     task_config: AnalysisTask,
     meta_info: dict[str, Any],
     references: dict[str, pl.LazyFrame] | None = None,
+    streaming: bool = False,
 ) -> list[dict[str, Any]]:
     """Evaluates metrics for the 'slice_aggregate' strategy."""
     results: list[dict[str, Any]] = []
@@ -379,8 +135,13 @@ def _evaluate_slice_aggregate(
     ]
 
     for m_name, params in metrics_with_params:
+        # Inject streaming param if enabled
+        if streaming:
+            params = params.copy()
+            params["streaming"] = True
+
         metric_fn = get_metric_funcs([m_name])[0]
-        metric_result, duration_ms = _apply_metric_and_get_value(
+        metric_result, duration_ms = execute_metric(
             m_name, metric_fn, slice_lf, params, task_config.name, references=references
         )
         processed_result = _process_metric_result(
@@ -403,6 +164,7 @@ def _evaluate_iterative_column_metrics(  # Covers column_global, grouped_column_
     task_config: AnalysisTask,
     meta_info: dict[str, Any],
     references: dict[str, pl.LazyFrame] | None = None,
+    streaming: bool = False,
 ) -> list[dict[str, Any]]:
     """
     Evaluates metrics for strategies that apply metrics to individual columns within a slice.
@@ -428,11 +190,16 @@ def _evaluate_iterative_column_metrics(  # Covers column_global, grouped_column_
             continue
 
         for m_name, params in metrics_with_params:
+            # Inject streaming param if enabled
+            if streaming:
+                params = params.copy()
+                params["streaming"] = True
+
             metric_fn = get_metric_funcs([m_name])[0]
             col_specific_lf = slice_lf.select(
                 col_name
             )  # Metric operates on single-column frame
-            metric_result, duration_ms = _apply_metric_and_get_value(
+            metric_result, duration_ms = execute_metric(
                 m_name,
                 metric_fn,
                 col_specific_lf,
@@ -461,6 +228,7 @@ def _evaluate_predictor_target(
     task_config: AnalysisTask,
     meta_info: dict[str, Any],
     references: dict[str, pl.LazyFrame] | None = None,
+    streaming: bool = False,
 ) -> list[dict[str, Any]]:
     """Evaluates metrics for the 'predictor_target_correlation' strategy."""
     results: list[dict[str, Any]] = []
@@ -476,8 +244,13 @@ def _evaluate_predictor_target(
     ]
 
     for m_name, params in metrics_with_params:
+        # Inject streaming param if enabled
+        if streaming:
+            params = params.copy()
+            params["streaming"] = True
+
         metric_fn = get_metric_funcs([m_name])[0]
-        metric_result, duration_ms = _apply_metric_and_get_value(
+        metric_result, duration_ms = execute_metric(
             m_name,
             metric_fn,
             data_slice_tuple,
@@ -527,6 +300,7 @@ def _process_slice_safe(
     meta_info: dict[str, Any],
     task_config: AnalysisTask,
     references_dict: dict[str, pl.LazyFrame] | None,
+    streaming: bool = False,
 ) -> list[dict[str, Any]]:
     results = []
 
@@ -590,7 +364,7 @@ def _process_slice_safe(
 
     try:
         slice_results = evaluation_func(
-            data_slice, task_config, meta_info, references_dict
+            data_slice, task_config, meta_info, references_dict, streaming=streaming
         )
         results.extend(slice_results)
     except Exception as e:
@@ -624,6 +398,7 @@ def yield_analysis_task_results(
     on_progress: ProgressCallback | None = None,
     timeout_ctx: TimeoutContext | NullTimeoutContext | None = None,
     executor: Executor | None = None,
+    streaming: bool = False,
 ) -> Iterator[dict[str, Any]]:
     """
     Yields results for a single AnalysisTask by iterating through data slices.
@@ -636,6 +411,7 @@ def yield_analysis_task_results(
         on_progress: Optional callback for progress updates (current, total)
         timeout_ctx: Optional timeout context for time-limiting the operation
         executor: Optional executor for parallel slice processing
+        streaming: If True, enable streaming mode for metrics
     """
     # Build references dict from task config if needed
     references_dict: dict[str, pl.LazyFrame] | None = None
@@ -668,6 +444,7 @@ def yield_analysis_task_results(
                     meta_info,
                     task_config,
                     references_dict,
+                    streaming,
                 )
             )
 
@@ -712,7 +489,11 @@ def yield_analysis_task_results(
             )
 
             yield from _process_slice_safe(
-                data_slice, meta_info, task_config, references_dict
+                data_slice,
+                meta_info,
+                task_config,
+                references_dict,
+                streaming=streaming,
             )
 
     if processed_slices_count == 0:
@@ -733,6 +514,7 @@ def run_analysis_task(
     on_progress: ProgressCallback | None = None,
     timeout_ctx: TimeoutContext | NullTimeoutContext | None = None,
     executor: Executor | None = None,
+    streaming: bool = False,
 ) -> tuple[list[dict[str, Any]], int, list[ThresholdViolation]]:
     """
     Runs a single AnalysisTask by iterating through data slices (from scope_strategy_iterator)
@@ -747,6 +529,7 @@ def run_analysis_task(
         on_progress: Optional callback for progress updates (current, total)
         timeout_ctx: Optional timeout context for time-limiting the operation
         executor: Optional executor for parallel slice processing
+        streaming: If True, metrics will be requested to use streaming execution mode
 
     Returns:
         Tuple of (results_list, exit_code, violations) where exit_code is:
@@ -765,6 +548,7 @@ def run_analysis_task(
         on_progress=on_progress,
         timeout_ctx=timeout_ctx,
         executor=executor,
+        streaming=streaming,
     ):
         value_str = str(result.get("value", ""))
         if value_str.startswith("ERROR:") or result.get("metric") in (

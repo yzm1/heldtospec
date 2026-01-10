@@ -7,18 +7,20 @@ import pytest
 from quivra.config import AnalysisTask, ColumnMetricRule, MetricSpec, ThresholdRule
 from quivra.errors import ExitCode
 from quivra.evaluator import (
-    ThresholdViolation,
-    _apply_metric_and_get_value,
-    _coerce_numeric_value,
     _evaluate_iterative_column_metrics,
     _evaluate_predictor_target,
     _evaluate_slice_aggregate,
     _metrics_for_col,
     _serialize_metric_value,
-    check_thresholds,
     run_analysis_task,
 )
+from quivra.execution.runner import execute_metric
 from quivra.log import logger as quivra_logger  # Import the logger instance
+from quivra.validation.thresholds import (
+    ThresholdViolation,
+    _coerce_numeric_value,
+    check_thresholds,
+)
 
 
 @pytest.fixture
@@ -302,41 +304,41 @@ def test_serialize_metric_value_unusual_type(caplog):
     assert any("unusual non-scalar" in record.message for record in caplog.records)
 
 
-# --- Tests for _apply_metric_and_get_value ---
+# --- Tests for execute_metric ---
 
 
-def test_apply_metric_and_get_value_success():
+def testexecute_metric_success():
     def simple_metric(lf):
         return 42
 
     lf = pl.LazyFrame({"a": [1, 2, 3]})
-    result, duration_ms = _apply_metric_and_get_value(
+    result, duration_ms = execute_metric(
         "simple_metric", simple_metric, lf, {}, "test_task"
     )
     assert result.value == 42
     assert duration_ms >= 0  # Timing should be non-negative
 
 
-def test_apply_metric_and_get_value_with_parameters():
+def testexecute_metric_with_parameters():
     def metric_with_params(lf, multiplier=1):
         return 10 * multiplier
 
     lf = pl.LazyFrame({"a": [1, 2, 3]})
-    result, duration_ms = _apply_metric_and_get_value(
+    result, duration_ms = execute_metric(
         "metric_with_params", metric_with_params, lf, {"multiplier": 5}, "test_task"
     )
     assert result.value == 50
     assert duration_ms >= 0
 
 
-def test_apply_metric_and_get_value_typeerror_retry(caplog):
+def testexecute_metric_typeerror_retry(caplog):
     # Metric that doesn't accept parameters
     def old_metric(lf):
         return 100
 
     lf = pl.LazyFrame({"a": [1, 2, 3]})
     with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
-        result, duration_ms = _apply_metric_and_get_value(
+        result, duration_ms = execute_metric(
             "old_metric", old_metric, lf, {"param": "value"}, "test_task"
         )
 
@@ -349,13 +351,13 @@ def test_apply_metric_and_get_value_typeerror_retry(caplog):
     )
 
 
-def test_apply_metric_and_get_value_typeerror_retry_fails(caplog):
+def testexecute_metric_typeerror_retry_fails(caplog):
     def broken_metric(lf):
         raise TypeError("Something fundamentally wrong")
 
     lf = pl.LazyFrame({"a": [1, 2, 3]})
     with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
-        result, duration_ms = _apply_metric_and_get_value(
+        result, duration_ms = execute_metric(
             "broken_metric", broken_metric, lf, {"param": "value"}, "test_task"
         )
 
@@ -364,13 +366,13 @@ def test_apply_metric_and_get_value_typeerror_retry_fails(caplog):
     assert duration_ms >= 0
 
 
-def test_apply_metric_and_get_value_unexpected_exception(caplog):
+def testexecute_metric_unexpected_exception(caplog):
     def failing_metric(lf):
         raise ValueError("Unexpected failure")
 
     lf = pl.LazyFrame({"a": [1, 2, 3]})
     with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
-        result, duration_ms = _apply_metric_and_get_value(
+        result, duration_ms = execute_metric(
             "failing_metric", failing_metric, lf, {}, "test_task"
         )
 
@@ -379,13 +381,13 @@ def test_apply_metric_and_get_value_unexpected_exception(caplog):
     assert duration_ms >= 0
 
 
-def test_apply_metric_and_get_value_predictor_target():
+def testexecute_metric_predictor_target():
     def correlation_metric(X, y):
         return 0.85
 
     X = pl.LazyFrame({"feature": [1, 2, 3]})
     y = pl.Series("target", [10, 20, 30])
-    result, duration_ms = _apply_metric_and_get_value(
+    result, duration_ms = execute_metric(
         "correlation_metric",
         correlation_metric,
         (X, y),
