@@ -1,4 +1,24 @@
 # --- src/quivra/errors.py ---
+"""
+Quivra exception hierarchy for granular error handling.
+
+Exception classes are organized into functional categories:
+- Configuration errors (ConfigError and subclasses)
+- Data ingestion errors (DataIngestError and subclasses)
+- Metric execution errors (MetricError and subclasses)
+- Scope/view errors (ScopeError and subclasses)
+- Output errors (OutputError and subclasses)
+- Validation errors (ValidationError and subclasses)
+- Plugin errors (PluginError and subclasses)
+- Execution errors (ExecutionError and subclasses)
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class ExitCode:
@@ -11,24 +31,172 @@ class ExitCode:
     METRIC_ERROR = 4  # Metric execution failed
     UNEXPECTED_ERROR = 5  # Unexpected internal error
     PARTIAL_SUCCESS = 6  # Execution completed, but some tasks failed (degradation mode)
+    PLUGIN_ERROR = 7  # Plugin loading/registration failed
+    TIMEOUT_ERROR = 8  # Operation timed out
+    CANCELLED = 9  # Operation was cancelled by user/signal
+
+
+# =============================================================================
+# Base Exception
+# =============================================================================
 
 
 class QuivraError(Exception):
-    """Base class for all Quivra‐specific exceptions."""
+    """Base class for all Quivra‐specific exceptions.
 
-    pass
+    All Quivra exceptions inherit from this base class, allowing callers
+    to catch `QuivraError` for any Quivra-related failure.
+
+    Attributes:
+        message: Human-readable error description.
+        details: Optional additional context (e.g., file path, metric name).
+        cause: The original exception that caused this error, if any.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        details: dict | None = None,
+        cause: Exception | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.message = message
+        self.details = details or {}
+        self.cause = cause
+
+    def __str__(self) -> str:
+        base = self.message
+        if self.details:
+            detail_str = ", ".join(f"{k}={v!r}" for k, v in self.details.items())
+            base = f"{base} ({detail_str})"
+        if self.cause:
+            base = f"{base} [caused by: {type(self.cause).__name__}: {self.cause}]"
+        return base
+
+
+# =============================================================================
+# Configuration Errors
+# =============================================================================
 
 
 class ConfigError(QuivraError):
-    """Raised when the YAML config has issues or fails logical validation."""
+    """Raised when the YAML config has issues or fails logical validation.
+
+    This is the base class for all configuration-related errors.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        config_path: str | Path | None = None,
+        field: str | None = None,
+        **kwargs,
+    ) -> None:
+        details = kwargs.pop("details", {})
+        if config_path:
+            details["config_path"] = str(config_path)
+        if field:
+            details["field"] = field
+        super().__init__(message, details=details, **kwargs)
+
+
+class ConfigParseError(ConfigError):
+    """Raised when YAML parsing fails (syntax errors, invalid structure)."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        line: int | None = None,
+        column: int | None = None,
+        **kwargs,
+    ) -> None:
+        details = kwargs.pop("details", {})
+        if line is not None:
+            details["line"] = line
+        if column is not None:
+            details["column"] = column
+        super().__init__(message, details=details, **kwargs)
+
+
+class ConfigValidationError(ConfigError):
+    """Raised when config schema validation fails (missing/invalid fields)."""
 
     pass
+
+
+class MetricNotFoundError(ConfigError):
+    """Raised when a metric referenced in config doesn't exist in registry."""
+
+    def __init__(self, metric_name: str, **kwargs) -> None:
+        super().__init__(
+            f"Unknown metric: '{metric_name}'",
+            details={"metric_name": metric_name, **kwargs.pop("details", {})},
+            **kwargs,
+        )
+        self.metric_name = metric_name
+
+
+class DataSourceNotFoundError(ConfigError):
+    """Raised when a data source referenced in config doesn't exist."""
+
+    def __init__(self, source_name: str, **kwargs) -> None:
+        super().__init__(
+            f"Unknown data source: '{source_name}'",
+            details={"source_name": source_name, **kwargs.pop("details", {})},
+            **kwargs,
+        )
+        self.source_name = source_name
+
+
+# =============================================================================
+# Data Ingestion Errors
+# =============================================================================
 
 
 class DataIngestError(QuivraError):
-    """Raised when data ingestion from a file fails."""
+    """Raised when data ingestion from a file fails.
 
-    pass
+    This is the base class for all data loading errors.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        source: str | Path | None = None,
+        **kwargs,
+    ) -> None:
+        details = kwargs.pop("details", {})
+        if source:
+            details["source"] = str(source)
+        super().__init__(message, details=details, **kwargs)
+
+
+class FileNotFoundError_(DataIngestError):
+    """Raised when a data file cannot be found."""
+
+    def __init__(self, path: str | Path, **kwargs) -> None:
+        super().__init__(
+            f"File not found: {path}",
+            source=path,
+            **kwargs,
+        )
+
+
+class UnsupportedFormatError(DataIngestError):
+    """Raised when the file format is not supported."""
+
+    def __init__(self, path: str | Path, format_: str | None = None, **kwargs) -> None:
+        fmt_info = f" (detected: {format_})" if format_ else ""
+        super().__init__(
+            f"Unsupported file format{fmt_info}: {path}",
+            source=path,
+            details={"format": format_, **kwargs.pop("details", {})},
+            **kwargs,
+        )
 
 
 class RemoteSourceError(DataIngestError):
@@ -37,28 +205,478 @@ class RemoteSourceError(DataIngestError):
     This is a more specific error for network/auth issues with remote sources.
     """
 
-    pass
+    def __init__(
+        self,
+        message: str,
+        *,
+        url: str | None = None,
+        status_code: int | None = None,
+        **kwargs,
+    ) -> None:
+        details = kwargs.pop("details", {})
+        if url:
+            details["url"] = url
+        if status_code is not None:
+            details["status_code"] = status_code
+        super().__init__(message, details=details, **kwargs)
+
+
+class S3Error(RemoteSourceError):
+    """Raised when S3 operations fail (credentials, bucket access, etc.)."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        bucket: str | None = None,
+        key: str | None = None,
+        **kwargs,
+    ) -> None:
+        details = kwargs.pop("details", {})
+        if bucket:
+            details["bucket"] = bucket
+        if key:
+            details["key"] = key
+        super().__init__(message, details=details, **kwargs)
+
+
+class DatabaseConnectionError(DataIngestError):
+    """Raised when database connection fails."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        connection_string: str | None = None,
+        **kwargs,
+    ) -> None:
+        details = kwargs.pop("details", {})
+        if connection_string:
+            # Mask credentials in connection string
+            details["connection"] = _mask_credentials(connection_string)
+        super().__init__(message, details=details, **kwargs)
+
+
+class QueryExecutionError(DataIngestError):
+    """Raised when SQL query execution fails."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        query: str | None = None,
+        **kwargs,
+    ) -> None:
+        details = kwargs.pop("details", {})
+        if query:
+            # Truncate long queries
+            details["query"] = query[:200] + "..." if len(query) > 200 else query
+        super().__init__(message, details=details, **kwargs)
 
 
 class DataJoinError(QuivraError):
     """Raised when a join operation fails (e.g., missing keys, Polars errors)."""
 
-    pass
+    def __init__(
+        self,
+        message: str,
+        *,
+        left_source: str | None = None,
+        right_source: str | None = None,
+        join_keys: list[str] | None = None,
+        **kwargs,
+    ) -> None:
+        details = kwargs.pop("details", {})
+        if left_source:
+            details["left_source"] = left_source
+        if right_source:
+            details["right_source"] = right_source
+        if join_keys:
+            details["join_keys"] = join_keys
+        super().__init__(message, details=details, **kwargs)
+
+
+class SchemaError(DataIngestError):
+    """Raised when data schema doesn't match expected structure."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        expected_columns: list[str] | None = None,
+        actual_columns: list[str] | None = None,
+        **kwargs,
+    ) -> None:
+        details = kwargs.pop("details", {})
+        if expected_columns:
+            details["expected_columns"] = expected_columns
+        if actual_columns:
+            details["actual_columns"] = actual_columns
+        super().__init__(message, details=details, **kwargs)
+
+
+# =============================================================================
+# Metric Errors
+# =============================================================================
 
 
 class MetricError(QuivraError):
-    """Raised by the registry wrapper if a metric's execution fails."""
+    """Raised by the registry wrapper if a metric's execution fails.
+
+    This is the base class for all metric execution errors.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        metric_name: str | None = None,
+        column: str | None = None,
+        **kwargs,
+    ) -> None:
+        details = kwargs.pop("details", {})
+        if metric_name:
+            details["metric_name"] = metric_name
+        if column:
+            details["column"] = column
+        super().__init__(message, details=details, **kwargs)
+
+
+class MetricExecutionError(MetricError):
+    """Raised when metric computation fails at runtime."""
 
     pass
+
+
+class MetricTimeoutError(MetricError):
+    """Raised when metric execution exceeds timeout."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        timeout_seconds: float | None = None,
+        **kwargs,
+    ) -> None:
+        details = kwargs.pop("details", {})
+        if timeout_seconds is not None:
+            details["timeout_seconds"] = timeout_seconds
+        super().__init__(message, details=details, **kwargs)
+
+
+class MetricParameterError(MetricError):
+    """Raised when metric receives invalid parameters."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        parameter_name: str | None = None,
+        parameter_value: object = None,
+        **kwargs,
+    ) -> None:
+        details = kwargs.pop("details", {})
+        if parameter_name:
+            details["parameter_name"] = parameter_name
+        if parameter_value is not None:
+            details["parameter_value"] = repr(parameter_value)
+        super().__init__(message, details=details, **kwargs)
+
+
+class ThresholdViolationError(MetricError):
+    """Raised when a metric result violates configured thresholds."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        actual_value: float | None = None,
+        threshold: float | None = None,
+        operator: str | None = None,
+        **kwargs,
+    ) -> None:
+        details = kwargs.pop("details", {})
+        if actual_value is not None:
+            details["actual_value"] = actual_value
+        if threshold is not None:
+            details["threshold"] = threshold
+        if operator:
+            details["operator"] = operator
+        super().__init__(message, details=details, **kwargs)
+
+
+# =============================================================================
+# Scope Errors
+# =============================================================================
 
 
 class ScopeError(QuivraError):
-    """Raised when generating a scope fails or encounters an issue."""
+    """Raised when generating a scope fails or encounters an issue.
+
+    This is the base class for all scope/view related errors.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        scope_type: str | None = None,
+        **kwargs,
+    ) -> None:
+        details = kwargs.pop("details", {})
+        if scope_type:
+            details["scope_type"] = scope_type
+        super().__init__(message, details=details, **kwargs)
+
+
+class ScopeConfigError(ScopeError):
+    """Raised when scope configuration is invalid."""
 
     pass
+
+
+class ScopeIterationError(ScopeError):
+    """Raised when scope iteration fails (e.g., invalid partition key)."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        partition_key: str | None = None,
+        **kwargs,
+    ) -> None:
+        details = kwargs.pop("details", {})
+        if partition_key:
+            details["partition_key"] = partition_key
+        super().__init__(message, details=details, **kwargs)
+
+
+class ViewError(ScopeError):
+    """Raised when view creation or transformation fails."""
+
+    pass
+
+
+# =============================================================================
+# Output Errors
+# =============================================================================
+
+
+class OutputError(QuivraError):
+    """Raised when output operations fail.
+
+    This is the base class for all output-related errors.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        output_type: str | None = None,
+        destination: str | None = None,
+        **kwargs,
+    ) -> None:
+        details = kwargs.pop("details", {})
+        if output_type:
+            details["output_type"] = output_type
+        if destination:
+            details["destination"] = destination
+        super().__init__(message, details=details, **kwargs)
+
+
+class OutputWriteError(OutputError):
+    """Raised when writing output fails (file, S3, webhook, etc.)."""
+
+    pass
+
+
+class OutputSerializationError(OutputError):
+    """Raised when serializing results for output fails."""
+
+    pass
+
+
+# =============================================================================
+# Plugin Errors
+# =============================================================================
+
+
+class PluginError(QuivraError):
+    """Raised when plugin operations fail.
+
+    This is the base class for all plugin-related errors.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        plugin_name: str | None = None,
+        entry_point: str | None = None,
+        **kwargs,
+    ) -> None:
+        details = kwargs.pop("details", {})
+        if plugin_name:
+            details["plugin_name"] = plugin_name
+        if entry_point:
+            details["entry_point"] = entry_point
+        super().__init__(message, details=details, **kwargs)
+
+
+class PluginLoadError(PluginError):
+    """Raised when a plugin fails to load."""
+
+    pass
+
+
+class PluginRegistrationError(PluginError):
+    """Raised when a plugin fails to register with the registry."""
+
+    pass
+
+
+class PluginCompatibilityError(PluginError):
+    """Raised when a plugin is incompatible with current Quivra version."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        required_version: str | None = None,
+        current_version: str | None = None,
+        **kwargs,
+    ) -> None:
+        details = kwargs.pop("details", {})
+        if required_version:
+            details["required_version"] = required_version
+        if current_version:
+            details["current_version"] = current_version
+        super().__init__(message, details=details, **kwargs)
+
+
+# =============================================================================
+# Execution Errors
+# =============================================================================
+
+
+class ExecutionError(QuivraError):
+    """Raised for pipeline execution failures.
+
+    This is the base class for all execution-related errors.
+    """
+
+    pass
+
+
+class TimeoutExpiredError(ExecutionError):
+    """Raised when an operation times out."""
+
+    def __init__(
+        self,
+        message: str = "Operation timed out",
+        *,
+        seconds: float | None = None,
+        operation: str | None = None,
+        **kwargs,
+    ) -> None:
+        details = kwargs.pop("details", {})
+        if seconds is not None:
+            details["timeout_seconds"] = seconds
+        if operation:
+            details["operation"] = operation
+        super().__init__(message, details=details, **kwargs)
+
+
+class OperationCancelledError(ExecutionError):
+    """Raised when an operation is cancelled by user or signal."""
+
+    pass
+
+
+class RetryExhaustedError(ExecutionError):
+    """Raised when all retry attempts have been exhausted."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        attempts: int | None = None,
+        last_error: Exception | None = None,
+        **kwargs,
+    ) -> None:
+        details = kwargs.pop("details", {})
+        if attempts is not None:
+            details["attempts"] = attempts
+        super().__init__(message, details=details, cause=last_error, **kwargs)
+
+
+class ResourceExhaustedError(ExecutionError):
+    """Raised when system resources (memory, file handles) are exhausted."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        resource_type: str | None = None,
+        **kwargs,
+    ) -> None:
+        details = kwargs.pop("details", {})
+        if resource_type:
+            details["resource_type"] = resource_type
+        super().__init__(message, details=details, **kwargs)
+
+
+# =============================================================================
+# Validation Errors
+# =============================================================================
+
+
+class ValidationError(QuivraError):
+    """Raised for data validation failures.
+
+    This is the base class for all validation-related errors.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        failed_checks: int | None = None,
+        total_checks: int | None = None,
+        **kwargs,
+    ) -> None:
+        details = kwargs.pop("details", {})
+        if failed_checks is not None:
+            details["failed_checks"] = failed_checks
+        if total_checks is not None:
+            details["total_checks"] = total_checks
+        super().__init__(message, details=details, **kwargs)
+
+
+# =============================================================================
+# Builder Errors
+# =============================================================================
 
 
 class BuilderError(QuivraError):
     """Raised for errors specific to the interactive config builder."""
 
     pass
+
+
+# =============================================================================
+# Utility Functions
+# =============================================================================
+
+
+def _mask_credentials(connection_string: str) -> str:
+    """Mask passwords/keys in connection strings for safe logging."""
+    import re
+
+    # Mask password in URL-style connections
+    masked = re.sub(r"(://[^:]+:)[^@]+(@)", r"\1****\2", connection_string)
+    # Mask password in key=value style
+    masked = re.sub(r"(password=)[^;\s]+", r"\1****", masked, flags=re.IGNORECASE)
+    masked = re.sub(r"(pwd=)[^;\s]+", r"\1****", masked, flags=re.IGNORECASE)
+    masked = re.sub(r"(secret=)[^;\s]+", r"\1****", masked, flags=re.IGNORECASE)
+    return masked
