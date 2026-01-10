@@ -310,10 +310,11 @@ def test_apply_metric_and_get_value_success():
         return 42
 
     lf = pl.LazyFrame({"a": [1, 2, 3]})
-    result = _apply_metric_and_get_value(
+    result, duration_ms = _apply_metric_and_get_value(
         "simple_metric", simple_metric, lf, {}, "test_task"
     )
     assert result.value == 42
+    assert duration_ms >= 0  # Timing should be non-negative
 
 
 def test_apply_metric_and_get_value_with_parameters():
@@ -321,10 +322,11 @@ def test_apply_metric_and_get_value_with_parameters():
         return 10 * multiplier
 
     lf = pl.LazyFrame({"a": [1, 2, 3]})
-    result = _apply_metric_and_get_value(
+    result, duration_ms = _apply_metric_and_get_value(
         "metric_with_params", metric_with_params, lf, {"multiplier": 5}, "test_task"
     )
     assert result.value == 50
+    assert duration_ms >= 0
 
 
 def test_apply_metric_and_get_value_typeerror_retry(caplog):
@@ -334,12 +336,13 @@ def test_apply_metric_and_get_value_typeerror_retry(caplog):
 
     lf = pl.LazyFrame({"a": [1, 2, 3]})
     with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
-        result = _apply_metric_and_get_value(
+        result, duration_ms = _apply_metric_and_get_value(
             "old_metric", old_metric, lf, {"param": "value"}, "test_task"
         )
 
     # Should succeed with retry
     assert result.value == 100
+    assert duration_ms >= 0
     assert any(
         "Metric doesn't accept parameters" in record.message
         for record in caplog.records
@@ -352,12 +355,13 @@ def test_apply_metric_and_get_value_typeerror_retry_fails(caplog):
 
     lf = pl.LazyFrame({"a": [1, 2, 3]})
     with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
-        result = _apply_metric_and_get_value(
+        result, duration_ms = _apply_metric_and_get_value(
             "broken_metric", broken_metric, lf, {"param": "value"}, "test_task"
         )
 
     assert result.error is not None
     assert "TypeError" in result.error
+    assert duration_ms >= 0
 
 
 def test_apply_metric_and_get_value_unexpected_exception(caplog):
@@ -366,12 +370,13 @@ def test_apply_metric_and_get_value_unexpected_exception(caplog):
 
     lf = pl.LazyFrame({"a": [1, 2, 3]})
     with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
-        result = _apply_metric_and_get_value(
+        result, duration_ms = _apply_metric_and_get_value(
             "failing_metric", failing_metric, lf, {}, "test_task"
         )
 
     assert result.error is not None
     assert "ValueError" in result.error
+    assert duration_ms >= 0
 
 
 def test_apply_metric_and_get_value_predictor_target():
@@ -380,7 +385,7 @@ def test_apply_metric_and_get_value_predictor_target():
 
     X = pl.LazyFrame({"feature": [1, 2, 3]})
     y = pl.Series("target", [10, 20, 30])
-    result = _apply_metric_and_get_value(
+    result, duration_ms = _apply_metric_and_get_value(
         "correlation_metric",
         correlation_metric,
         (X, y),
@@ -389,6 +394,7 @@ def test_apply_metric_and_get_value_predictor_target():
         is_predictor_target_metric=True,
     )
     assert result.value == 0.85
+    assert duration_ms >= 0
 
 
 # --- Tests for _evaluate_slice_aggregate ---

@@ -33,7 +33,57 @@ python -m pip install pytest
 pytest
 ```
 
-### 4) Run the CLI locally
+### 4) Multi-version testing with tox
+
+Quivra uses [tox](https://tox.wiki/) for testing across multiple Python versions and running various quality checks.
+
+**List available environments:**
+```bash
+tox list
+```
+
+**Run tests on a specific Python version:**
+```bash
+tox -e py312      # Test on Python 3.12
+tox -e py310      # Test on Python 3.10
+```
+
+**Run all default test environments:**
+```bash
+tox  # Runs py310, py311, py312, py313, py314, type, lint
+```
+
+**Run quality checks:**
+```bash
+tox -e lint       # Run ruff linting and formatting checks
+tox -e type       # Run mypy type checks
+```
+
+**Run smoke test (requires TestPyPI upload):**
+```bash
+tox -e smoke-testpypi  # Install from TestPyPI and verify basic functionality
+```
+
+**Run a subset of tests:**
+```bash
+tox -e py312 -- tests/unit/           # Only unit tests
+tox -e py312 -- tests/unit/test_config.py  # Specific file
+tox -e py312 -- -k "test_basic"       # Tests matching pattern
+```
+
+**Clean tox environments:**
+```bash
+tox clean         # Remove virtual environments
+tox clean -e py312  # Remove specific environment
+```
+
+**Best Practices:**
+- Run `tox -e lint` before committing to catch style issues
+- Run `tox -e py312` (or your Python version) to verify your changes work
+- Full `tox` run is recommended before opening a PR
+- CI runs full tox suite on all PRs
+
+### 5) Run the CLI locally
 
 ```bash
 # show help

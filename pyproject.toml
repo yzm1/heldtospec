@@ -85,6 +85,14 @@ delta = [
 iceberg = [
     "pyiceberg>=0.6.0",
 ]
+# orc: Apache ORC columnar format support
+orc = [
+    "pyorc>=0.9.0",  # Pure Python ORC reader/writer
+]
+# hudi: Apache Hudi data lakehouse support
+hudi = [
+    "pyhudi>=0.1.0",  # Python client for Apache Hudi
+]
 
 # === Convenience Extras ===
 # all: Install all optional data source connectors and metric packages

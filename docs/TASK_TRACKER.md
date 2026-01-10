@@ -107,9 +107,9 @@
 | 1.8.15 | Implement Iceberg loader using `pyiceberg` + Polars | 1.8.14 | src/quivra/ingest/iceberg.py | High | Should | completed | |
 | 1.8.16 | Write integration tests for Iceberg tables | 1.8.15 | tests/integration/test_iceberg.py | High | Should | completed | |
 | 1.8.17 | Document Iceberg support (catalogs, snapshots) | 1.8.15 | docs/CONFIG_REFERENCE.md | Medium | Should | completed | |
-| 1.8.18 | Create `quivra[orc]` optional dependency (if requested) | 12.1.1 | pyproject.toml | Low | Could | in-progress | A3 |
-| 1.8.19 | Create `quivra[hudi]` optional dependency (if requested) | 12.1.1 | pyproject.toml | Low | Could | in-progress | A3 |
-| 1.8.20 | Create ADR documenting file format support strategy | 1.8.17 | docs/ADR/0024-file-formats.md | Low | Should | in-progress | A3 |
+| 1.8.18 | Create `quivra[orc]` optional dependency (if requested) | 12.1.1 | pyproject.toml | Low | Could | completed | A3 |
+| 1.8.19 | Create `quivra[hudi]` optional dependency (if requested) | 12.1.1 | pyproject.toml | Low | Could | completed | A3 |
+| 1.8.20 | Create ADR documenting file format support strategy | 1.8.17 | docs/ADR/0024-file-formats.md | Low | Should | completed | A3 |
 
 ### 1.9 YAML Data Format Support
 
@@ -376,9 +376,9 @@
 | 8.5.1 | Create `tox.ini` for multi-version testing (py310-py314) | 8.2.1 | tox.ini | Low | Should | completed | A1 |
 | 8.5.2 | Add `tox` to dev dependencies in pyproject.toml | 8.5.1 | pyproject.toml | Low | Should | completed | A1 |
 | 8.5.3 | Configure tox `extras = dev` to use existing pytest setup | 8.5.1 | tox.ini | Low | Should | completed | A1 |
-| 8.5.4 | Add tox `smoke-testpypi` environment for install verification | 8.5.1, 8.3.5 | tox.ini | Low | Should | in-progress | A3 |
-| 8.5.5 | Run tox locally to verify tests pass on py310-py314 | 8.5.3 | Local testing | Medium | Should | in-progress | A3 |
-| 8.5.6 | Document tox usage in CONTRIBUTING.md | 8.5.1 | CONTRIBUTING.md | Low | Should | in-progress | A3 |
+| 8.5.4 | Add tox `smoke-testpypi` environment for install verification | 8.5.1, 8.3.5 | tox.ini | Low | Should | completed | A3 |
+| 8.5.5 | Run tox locally to verify tests pass on py310-py314 | 8.5.3 | Local testing | Medium | Should | blocked | A3 |
+| 8.5.6 | Document tox usage in CONTRIBUTING.md | 8.5.1 | CONTRIBUTING.md | Low | Should | completed | A3 |
 | 8.5.7 | Add Python 3.13, 3.14 classifiers to pyproject.toml | 8.2.1 | pyproject.toml | Low | Must | completed | |
 | 8.5.8 | Create TestPyPI smoke test script (per-version install check) | 8.3.5 | scripts/smoke_testpypi.sh | Low | Could | not-started | |
 | 8.4.1 | Create GitHub Release with detailed changelog | 8.3.5, 8.2.6 | GitHub Releases, ROADMAP Phase 8.4 | Low | Should | not-started | |

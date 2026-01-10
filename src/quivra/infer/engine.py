@@ -1,0 +1,77 @@
+from datetime import datetime
+from typing import List, Optional
+
+import polars as pl
+
+from .completeness import analyze_completeness
+from .dtype_mapper import map_polars_dtype
+from .enums import analyze_categorical
+from .ranges import analyze_numeric_range, analyze_string_length
+from .strategy import InferenceStrategy
+from .types import ColumnProfile, InferredSchema
+from .uniqueness import analyze_uniqueness
+
+
+class SchemaInferer:
+    def __init__(self, strategy: InferenceStrategy = InferenceStrategy.STRICT):
+        self.strategy = strategy
+
+    def infer(self, df: pl.DataFrame) -> InferredSchema:
+        """
+        Infers schema from a Polars DataFrame.
+        """
+        row_count = len(df)
+        columns: list[ColumnProfile] = []
+
+        for col_name in df.columns:
+            series = df[col_name]
+
+            # 1. Base Type
+            inferred_type = map_polars_dtype(series.dtype)
+
+            # 2. Completeness
+            null_pct, nullable = analyze_completeness(series)
+            if self.strategy == InferenceStrategy.RELAXED and not nullable:
+                nullable = True  # In relaxed mode, we assume things can be null even if not seen yet
+            elif self.strategy == InferenceStrategy.STRICT:
+                pass  # nullable remains what was observed
+
+            # 3. Uniqueness
+            unique_pct = analyze_uniqueness(series)
+
+            # 4. Ranges & Stats
+            min_val, max_val, mean_val, std_val = analyze_numeric_range(series)
+            min_len, max_len = analyze_string_length(series)
+
+            # 5. Enums
+            allowed_values = analyze_categorical(series)
+
+            # 6. Sample values
+            # Take top 5 non-null values
+            sample_values = series.drop_nulls().head(5).to_list()
+
+            columns.append(
+                ColumnProfile(
+                    name=col_name,
+                    inferred_type=inferred_type,
+                    nullable=nullable,
+                    null_percentage=null_pct,
+                    unique_percentage=unique_pct,
+                    min_value=min_val,
+                    max_value=max_val,
+                    mean=mean_val,
+                    stddev=std_val,
+                    min_length=min_len,
+                    max_length=max_len,
+                    pattern_regex=None,  # TODO: Implement pattern detection
+                    allowed_values=allowed_values,
+                    sample_values=sample_values,
+                )
+            )
+
+        return InferredSchema(
+            columns=columns,
+            row_sample_size=row_count,
+            inference_timestamp=datetime.now().isoformat(),
+            confidence=1.0,  # Placeholder
+        )
