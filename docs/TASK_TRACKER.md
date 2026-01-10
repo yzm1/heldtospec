@@ -3,7 +3,7 @@
 **Status**: In Progress (v0.2.0 Development)
 **Last Updated**: 2026-01-10
 
-**Progress**: 778/1120 tasks complete (69.5%)
+**Progress**: 778/1205 tasks complete (64.6%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -1837,6 +1837,191 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 ---
 
+## Phase 22: Performance Optimization (Advanced)
+
+### 22.1: Reduce Eager Materialization
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 22.1.1 | Audit all `.collect()` calls in scopes/strategies.py | None | src/quivra/scopes/strategies.py | Low | Should | not-started | |
+| 22.1.2 | Refactor GroupedColumnIterativeScope to batch group key collection | 22.1.1 | strategies.py:474 | Medium | Should | not-started | |
+| 22.1.3 | Refactor SliceColumnIterativeScope to avoid per-group collect | 22.1.1 | strategies.py:636 | Medium | Should | not-started | |
+| 22.1.4 | Refactor PartitionedScope to batch partition iteration | 22.1.1 | strategies.py:730 | Medium | Should | not-started | |
+| 22.1.5 | Audit `.collect()` calls in scopes/helpers.py | None | src/quivra/scopes/helpers.py | Low | Should | not-started | |
+| 22.1.6 | Add performance regression test for scope iteration | 22.1.2 | tests/unit/test_scope_perf.py | Medium | Should | not-started | |
+
+### 22.2: Polars Query Optimization
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 22.2.1 | Document POLARS_MAX_THREADS environment variable | None | docs/PERFORMANCE.md | Low | Should | not-started | |
+| 22.2.2 | Add --polars-threads CLI flag to control thread pool size | None | src/quivra/cli/main.py | Medium | Could | not-started | |
+| 22.2.3 | Auto-reduce POLARS_MAX_THREADS when --workers > 1 | 22.2.2 | src/quivra/cli/main.py | Medium | Should | not-started | |
+| 22.2.4 | Verify predicate_pushdown is enabled for all scan operations | None | src/quivra/ingest/ | Low | Should | not-started | |
+| 22.2.5 | Verify projection_pushdown is enabled for all scan operations | None | src/quivra/ingest/ | Low | Should | not-started | |
+| 22.2.6 | Add explain() output option for query plan debugging | None | src/quivra/cli/main.py | Medium | Could | not-started | |
+
+### 22.3: Column Pruning at Scan Time
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 22.3.1 | Add `columns` parameter to CSV loader for early projection | None | src/quivra/ingest/csv.py | Low | Should | not-started | |
+| 22.3.2 | Add `columns` parameter to Parquet loader for early projection | None | src/quivra/ingest/parquet.py | Low | Should | not-started | |
+| 22.3.3 | Wire source `cols` config through to scan functions | 22.3.1, 22.3.2 | src/quivra/ingest/core.py | Medium | Should | not-started | |
+| 22.3.4 | Add column pruning for JSON/JSONL loaders | None | src/quivra/ingest/json.py | Low | Could | not-started | |
+| 22.3.5 | Add column pruning for Arrow/IPC loaders | None | src/quivra/ingest/arrow.py | Low | Could | not-started | |
+| 22.3.6 | Benchmark column pruning impact on 10M row dataset | 22.3.3 | benchmarks/ | Medium | Should | not-started | |
+
+### 22.4: Streaming Sink Support
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 22.4.1 | Implement sink_parquet() for streaming Parquet output | None | src/quivra/cli/main.py | Medium | Should | not-started | |
+| 22.4.2 | Implement sink_csv() for streaming CSV output | None | src/quivra/output/ | Medium | Could | not-started | |
+| 22.4.3 | Add --streaming-output flag to enable sink mode | 22.4.1 | src/quivra/cli/main.py | Low | Should | not-started | |
+| 22.4.4 | Benchmark memory usage: collect+write vs sink | 22.4.1 | benchmarks/ | Medium | Should | not-started | |
+| 22.4.5 | Document streaming sink usage and memory benefits | 22.4.3 | docs/PERFORMANCE.md | Low | Should | not-started | |
+
+### 22.5: Metric Computation Batching
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 22.5.1 | Design metric batching strategy for compatible metrics | None | src/quivra/evaluator.py | Medium | Should | not-started | |
+| 22.5.2 | Identify batchable metrics (null_count, mean, min, max, std, etc.) | 22.5.1 | src/quivra/metrics/ | Low | Should | not-started | |
+| 22.5.3 | Implement single-pass multi-metric evaluator | 22.5.2 | src/quivra/evaluator.py | High | Should | not-started | |
+| 22.5.4 | Add --batch-metrics flag to enable/disable batching | 22.5.3 | src/quivra/cli/main.py | Low | Should | not-started | |
+| 22.5.5 | Benchmark batched vs sequential metric evaluation | 22.5.3 | benchmarks/ | Medium | Should | not-started | |
+| 22.5.6 | Document metric batching and performance gains | 22.5.3 | docs/PERFORMANCE.md | Low | Should | not-started | |
+
+### 22.6: Profiling & Observability
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 22.6.1 | Add --profile-timing flag to output per-task timing | None | src/quivra/cli/main.py | Medium | Should | not-started | |
+| 22.6.2 | Add per-metric timing to result output | 22.6.1 | src/quivra/evaluator.py | Medium | Should | not-started | |
+| 22.6.3 | Add memory usage tracking per task | None | src/quivra/resources.py | Medium | Could | not-started | |
+| 22.6.4 | Output timing summary table at end of run | 22.6.1 | src/quivra/cli/main.py | Low | Should | not-started | |
+| 22.6.5 | Support cProfile/py-spy integration via --profile flag | None | src/quivra/cli/main.py | Medium | Could | not-started | |
+| 22.6.6 | Document profiling workflow for performance debugging | 22.6.1 | docs/PERFORMANCE.md | Low | Should | not-started | |
+
+### 22.7: Result Caching & Memoization
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 22.7.1 | Design content-addressable result cache (hash config+data) | None | src/quivra/cache/ | High | Could | not-started | |
+| 22.7.2 | Implement file-based result cache storage | 22.7.1 | src/quivra/cache/storage.py | Medium | Could | not-started | |
+| 22.7.3 | Add --cache-results flag to enable result caching | 22.7.2 | src/quivra/cli/main.py | Low | Could | not-started | |
+| 22.7.4 | Add cache invalidation on config/data change | 22.7.2 | src/quivra/cache/ | Medium | Could | not-started | |
+| 22.7.5 | Add --cache-dir option for custom cache location | 22.7.3 | src/quivra/cli/main.py | Low | Could | not-started | |
+| 22.7.6 | Benchmark cache hit performance gains | 22.7.3 | benchmarks/ | Medium | Could | not-started | |
+
+### 22.8: Advanced Parallelization
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 22.8.1 | Add per-column parallel metric evaluation | None | src/quivra/evaluator.py | High | Could | not-started | |
+| 22.8.2 | Add per-partition parallel processing for scopes | None | src/quivra/scopes/strategies.py | High | Could | not-started | |
+| 22.8.3 | Benchmark ProcessPoolExecutor vs ThreadPoolExecutor for IO-bound | None | benchmarks/ | Medium | Could | not-started | |
+| 22.8.4 | Add async file loading for remote sources (S3, HTTP) | None | src/quivra/ingest/ | High | Could | not-started | |
+| 22.8.5 | Document parallelization best practices | 22.8.1 | docs/PERFORMANCE.md | Low | Should | not-started | |
+
+### 22.9: Sampling Optimization
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 22.9.1 | Optimize random sampling to avoid full materialization | None | src/quivra/sampling/sampler.py:53 | Medium | Should | not-started | |
+| 22.9.2 | Implement lazy random sampling using reservoir sampling | 22.9.1 | src/quivra/sampling/sampler.py | High | Could | not-started | |
+| 22.9.3 | Implement stratified sampling without full collect() | None | src/quivra/sampling/sampler.py:71 | High | Could | not-started | |
+| 22.9.4 | Benchmark sampling strategies on 100M+ rows | 22.9.1 | benchmarks/ | Medium | Should | not-started | |
+
+### 22.10: Schema & Type Inference Optimization
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 22.10.1 | Make infer_schema_length configurable via config/env | None | src/quivra/ingest/csv.py:28 | Low | Should | not-started | |
+| 22.10.2 | Cache inferred schemas to avoid re-inference | 22.10.1 | src/quivra/schema_cache.py | Medium | Should | not-started | |
+| 22.10.3 | Add --schema-cache-path CLI option | 22.10.2 | src/quivra/cli/main.py | Low | Could | not-started | |
+
+### 22.11: Logging Overhead Reduction
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 22.11.1 | Audit 91 logger.debug calls for hot-path overhead | None | src/quivra/ | Low | Should | not-started | |
+| 22.11.2 | Add lazy log message formatting (avoid string interpolation) | 22.11.1 | src/quivra/ | Medium | Should | not-started | |
+| 22.11.3 | Add --log-level CLI flag to reduce logging in benchmarks | None | src/quivra/cli/main.py | Low | Should | not-started | |
+
+### 22.12: List/DataFrame Construction Optimization
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 22.12.1 | Audit .to_list() and .to_dicts() calls for necessity | None | src/quivra/ | Low | Should | not-started | |
+| 22.12.2 | Replace list appends in loops with list comprehensions | None | src/quivra/ | Low | Should | not-started | |
+| 22.12.3 | Avoid repeated .unique().collect() in scope iteration | None | src/quivra/scopes/strategies.py | Medium | Should | not-started | |
+
+### 22.13: Memory Optimization
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 22.13.1 | Add rechunk() after heavy operations to optimize memory layout | None | src/quivra/ingest/ | Low | Could | not-started | |
+| 22.13.2 | Implement explicit DataFrame release after processing | None | src/quivra/resources.py | Medium | Should | not-started | |
+| 22.13.3 | Add memory usage reporting in benchmark output | None | benchmarks/ | Low | Should | not-started | |
+
+### 22.14: Polars Streaming Engine
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 22.14.1 | Enable `streaming=True` in .collect() for large datasets | None | Polars 1.36+ feature | Medium | Should | not-started | |
+| 22.14.2 | Add `--streaming` CLI flag for memory-constrained environments | 22.14.1 | src/quivra/cli/main.py | Low | Should | not-started | |
+| 22.14.3 | Benchmark streaming vs eager collect on 100M+ rows | 22.14.1 | benchmarks/ | Medium | Should | not-started | |
+| 22.14.4 | Document streaming mode usage and trade-offs | 22.14.1 | docs/PERFORMANCE.md | Low | Should | not-started | |
+
+### 22.15: Query Plan Debugging
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 22.15.1 | Add `.explain()` output option for LazyFrame queries | None | src/quivra/cli/main.py | Low | Should | not-started | |
+| 22.15.2 | Add `--explain` CLI flag to show query plan before execution | 22.15.1 | src/quivra/cli/main.py | Low | Should | not-started | |
+| 22.15.3 | Add `--explain-optimized` to show optimized query plan | 22.15.1 | Uses lf.explain(optimized=True) | Low | Could | not-started | |
+| 22.15.4 | Document query plan interpretation for debugging | 22.15.1 | docs/DEBUGGING.md | Low | Should | not-started | |
+
+### 22.16: Multi-File Loading Optimization
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 22.16.1 | Support glob patterns in file paths (e.g., `data/*.parquet`) | None | src/quivra/ingest/core.py | Medium | Should | not-started | |
+| 22.16.2 | Use `pl.scan_parquet()` with glob for single-scan multi-file | 22.16.1 | Polars native glob | Low | Should | not-started | |
+| 22.16.3 | Use `pl.scan_csv()` with glob for multi-CSV loading | 22.16.1 | Polars native glob | Low | Should | not-started | |
+| 22.16.4 | Add parallel file discovery for large directories | 22.16.1 | src/quivra/ingest/ | Medium | Could | not-started | |
+| 22.16.5 | Benchmark glob loading vs sequential file loading | 22.16.1 | benchmarks/ | Low | Should | not-started | |
+
+### 22.17: Output Write Optimization
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 22.17.1 | Replace write_parquet() with sink_parquet() for large outputs | None | src/quivra/cli/main.py:259 | Medium | Should | not-started | |
+| 22.17.2 | Replace write_csv() with sink_csv() where applicable | 22.17.1 | src/quivra/output/plugins.py | Medium | Could | not-started | |
+| 22.17.3 | Add row_group_size configuration for Parquet writes | None | src/quivra/output/ | Low | Could | not-started | |
+| 22.17.4 | Benchmark sink vs write for 10M+ result rows | 22.17.1 | benchmarks/ | Medium | Should | not-started | |
+
+### 22.18: Empty Check Optimization
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 22.18.1 | Replace `.limit(1).collect().is_empty()` with `.first().is_none()` | None | src/quivra/evaluator.py | Low | Should | not-started | |
+| 22.18.2 | Audit all empty checks for unnecessary materialization | 22.18.1 | src/quivra/ | Low | Should | not-started | |
+| 22.18.3 | Use `collect_schema()` instead of collect() for schema-only checks | None | src/quivra/ | Low | Should | not-started | |
+
+### 22.19: Chunked Processing
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 22.19.1 | Implement chunked metric evaluation for very large tables | None | src/quivra/evaluator.py | High | Could | not-started | |
+| 22.19.2 | Add `--chunk-size` CLI option for chunked processing | 22.19.1 | src/quivra/cli/main.py | Low | Could | not-started | |
+| 22.19.3 | Implement result aggregation across chunks | 22.19.1 | src/quivra/evaluator.py | High | Could | not-started | |
+| 22.19.4 | Document chunked processing for billion-row datasets | 22.19.1 | docs/PERFORMANCE.md | Low | Could | not-started | |
+
+---
+
 ## Summary Statistics (Final - Full Coverage)
 
 ### By Phase
@@ -1865,8 +2050,9 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | **19: Audit Remediation** | 75 | 8 | 41 | 26 | 0 |
 | **20: Release 0.3.0** | 10 | 6 | 4 | 0 | 0 |
 | **21: Production Readiness** | 77 | 1 | 53 | 23 | 0 |
+| **22: Performance Optimization** | 86 | 0 | 63 | 23 | 0 |
 | **X: Cross-Cutting** | 34 | 3 | 22 | 9 | 0 |
-| **TOTAL** | **1119** | **133** | **774** | **232** | **0** |
+| **TOTAL** | **1205** | **133** | **837** | **255** | **0** |
 
 ### By Priority
 

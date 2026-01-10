@@ -581,7 +581,7 @@ def main() -> None:
         "--verbose",
         action="count",
         default=0,
-        help="Increase verbosity level (repeatable).",
+        help="Increase verbosity: -v=DEBUG, -vv=DEBUG+libs, -vvv=full trace.",
     )
     logger_group.add_argument(
         "-q",

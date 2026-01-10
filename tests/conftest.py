@@ -312,3 +312,129 @@ def registry_cleanup():
     # Restore original state after test
     _REGISTRY.clear()
     _REGISTRY.update(original_registry)
+
+
+# --- Task 19.18.3: Common Scenario Test Fixtures ---
+
+
+@pytest.fixture
+def sample_df_with_nulls() -> pl.DataFrame:
+    """DataFrame with various null patterns for completeness testing."""
+    return pl.DataFrame(
+        {
+            "id": [1, 2, 3, 4, 5],
+            "required_field": ["a", "b", None, "d", "e"],
+            "optional_field": [None, None, "x", "y", None],
+            "numeric_with_null": [1.0, None, 3.0, None, 5.0],
+            "all_null": [None, None, None, None, None],
+            "no_null": ["v1", "v2", "v3", "v4", "v5"],
+        }
+    )
+
+
+@pytest.fixture
+def sample_df_for_aggregation() -> pl.DataFrame:
+    """DataFrame with groups suitable for aggregation testing."""
+    return pl.DataFrame(
+        {
+            "group_a": ["X", "X", "X", "Y", "Y", "Z"],
+            "group_b": ["p", "p", "q", "p", "q", "p"],
+            "value": [10, 20, 30, 40, 50, 60],
+            "weight": [1.0, 2.0, 1.0, 1.5, 2.5, 1.0],
+        }
+    )
+
+
+@pytest.fixture
+def sample_df_time_series() -> pl.DataFrame:
+    """DataFrame with time series data for temporal testing."""
+    return pl.DataFrame(
+        {
+            "timestamp": pl.date_range(
+                pl.date(2024, 1, 1), pl.date(2024, 1, 10), eager=True
+            ),
+            "metric_value": [100, 102, 98, 105, 110, 108, 115, 112, 120, 118],
+            "category": ["A", "A", "A", "B", "B", "A", "B", "A", "B", "A"],
+        }
+    )
+
+
+@pytest.fixture
+def sample_df_with_duplicates() -> pl.DataFrame:
+    """DataFrame with duplicate rows for uniqueness testing."""
+    return pl.DataFrame(
+        {
+            "key_col": ["a", "b", "a", "c", "b", "a"],
+            "value_col": [1, 2, 1, 3, 2, 4],  # a:1 appears twice
+            "other": ["x", "y", "x", "z", "y", "w"],
+        }
+    )
+
+
+@pytest.fixture
+def sample_df_with_outliers() -> pl.DataFrame:
+    """DataFrame with outliers for statistical testing."""
+    return pl.DataFrame(
+        {
+            "id": list(range(1, 12)),
+            "normal_values": [10, 12, 11, 13, 12, 11, 10, 12, 11, 1000, -500],  # Last two are outliers
+            "category": ["A"] * 5 + ["B"] * 6,
+        }
+    )
+
+
+@pytest.fixture
+def sample_config_minimal() -> dict:
+    """Minimal valid configuration dictionary."""
+    return {
+        "data_sources": [
+            {"name": "test_source", "files": [{"alias": "main", "path": "test.csv"}]}
+        ],
+        "analysis_tasks": [
+            {
+                "name": "test_task",
+                "dataset": "test_source",
+                "view": "column_global",
+                "default_metrics": ["row_count"],
+            }
+        ],
+    }
+
+
+@pytest.fixture
+def sample_config_with_views() -> dict:
+    """Configuration with multiple view strategies."""
+    return {
+        "data_sources": [
+            {"name": "test_source", "files": [{"alias": "main", "path": "test.csv"}]}
+        ],
+        "analysis_tasks": [
+            {
+                "name": "global_task",
+                "dataset": "test_source",
+                "view": "global",
+                "default_metrics": ["row_count"],
+            },
+            {
+                "name": "column_task",
+                "dataset": "test_source",
+                "view": "column_global",
+                "default_metrics": ["null_rate"],
+            },
+        ],
+    }
+
+
+@pytest.fixture
+def mock_metric_result():
+    """Factory for creating mock MetricResult objects."""
+    from quivra.metric_result import MetricResult
+
+    def _create(
+        value: float | int | str | bool = 1.0,
+        passed: bool = True,
+        details: dict | None = None,
+    ) -> MetricResult:
+        return MetricResult(value=value, passed=passed, details=details or {})
+
+    return _create

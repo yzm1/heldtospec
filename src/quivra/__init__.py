@@ -4,6 +4,8 @@ from .config import RootConfig
 from .errors import ConfigError, QuivraError
 from .metric_result import MetricResult
 from .registry import register
+
+# Internal resources - available but not part of public API
 from .resources import (
     CleanupPriority,
     CleanupRegistry,
@@ -17,24 +19,19 @@ from .resources import (
     ensure_cleanup,
 )
 
+# Public API exports - these are the stable, documented entry points
 __all__ = [
-    "ValidationResult",
-    "ScopeCapability",
-    "RootConfig",
-    "ConfigError",
-    "QuivraError",
-    "MetricResult",
-    "register",
+    # Core validation API
     "validate",
     "validate_config",
-    "CleanupPriority",
-    "CleanupRegistry",
-    "ManagedResource",
-    "ManagedTempDir",
-    "ManagedTempFile",
-    "ManagedFileHandle",
-    "ManagedDBConnection",
-    "ManagedDataFrame",
-    "ensure_cleanup",
-    "cleanup_registry",
+    "ValidationResult",
+    # Configuration
+    "RootConfig",
+    # Errors
+    "QuivraError",
+    "ConfigError",
+    # Custom metric authoring
+    "register",
+    "MetricResult",
+    "ScopeCapability",
 ]
