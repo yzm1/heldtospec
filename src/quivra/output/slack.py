@@ -7,9 +7,9 @@ from typing import Any
 
 import requests
 
+from ..errors import _mask_credentials
 from .base import OutputTarget
 from .registry import register_output
-from ..errors import _mask_credentials
 
 logger = logging.getLogger(__name__)
 
@@ -161,9 +161,7 @@ class SlackOutput(OutputTarget):
         """Build summary section with key metrics."""
         total_results = len(result.results)
         violations_count = len(result.violations)
-        status_text = (
-            "All checks passed" if result.passed else "⚠️ Action required"
-        )
+        status_text = "All checks passed" if result.passed else "⚠️ Action required"
 
         # Try to get config source info
         config_name = "unknown"

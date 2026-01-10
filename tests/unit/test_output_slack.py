@@ -7,8 +7,8 @@ import polars as pl
 import pytest
 import requests
 
-from quivra.output.slack import SlackOutput, _mask_webhook_url
 from quivra.output.registry import output_registry
+from quivra.output.slack import SlackOutput, _mask_webhook_url
 
 
 # Mock ValidationResult to match api.py structure
@@ -79,9 +79,7 @@ def failure_result():
             "threshold_value": 500,
         },
     ]
-    return MockValidationResult(
-        passed=False, df=df, violations=violations, exit_code=1
-    )
+    return MockValidationResult(passed=False, df=df, violations=violations, exit_code=1)
 
 
 def test_slack_registered_in_registry():
@@ -108,7 +106,7 @@ def test_webhook_url_required(caplog):
     result = MockValidationResult(passed=True, df=df)
 
     plugin.write(result, {})
-    
+
     # Should log error (not raise, since outputs are best-effort)
     assert "requires 'webhook_url'" in caplog.text
 
@@ -120,7 +118,7 @@ def test_webhook_url_must_be_https(caplog):
     result = MockValidationResult(passed=True, df=df)
 
     plugin.write(result, {"webhook_url": "http://hooks.slack.com/services/T/B/X"})
-    
+
     # Should log error (not raise, since outputs are best-effort)
     assert "must use HTTPS" in caplog.text
 
@@ -155,7 +153,9 @@ def test_success_notification_sent(mock_post, success_result):
     # Verify header contains success indicator
     header_block = payload["blocks"][0]
     assert header_block["type"] == "header"
-    assert "✅" in header_block["text"]["text"] or "Passed" in header_block["text"]["text"]
+    assert (
+        "✅" in header_block["text"]["text"] or "Passed" in header_block["text"]["text"]
+    )
 
 
 @patch("quivra.output.slack.requests.post")
@@ -178,7 +178,9 @@ def test_failure_notification_sent(mock_post, failure_result):
 
     # Verify failure indicator in header
     header_block = payload["blocks"][0]
-    assert "❌" in header_block["text"]["text"] or "Failed" in header_block["text"]["text"]
+    assert (
+        "❌" in header_block["text"]["text"] or "Failed" in header_block["text"]["text"]
+    )
 
 
 @patch("quivra.output.slack.requests.post")

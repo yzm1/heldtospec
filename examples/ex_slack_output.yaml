@@ -60,24 +60,24 @@ outputs:
   # Only alert on failures
   - type: slack
     webhook_url: "${SLACK_WEBHOOK_URL}"
-    
+
     # Channel and bot customization
     channel: "#data-quality-alerts"
     username: "Data Quality Monitor"
     icon_emoji: ":chart_with_upwards_trend:"
-    
+
     # Notification behavior
-    notify_on_success: false   # Don't spam on success
-    notify_on_failure: true    # Always alert on failures
-    mention_on_failure: "@data-team"  # Tag team on failures
-    
+    notify_on_success: false # Don't spam on success
+    notify_on_failure: true # Always alert on failures
+    mention_on_failure: "@data-team" # Tag team on failures
+
     # Content customization
-    include_summary: true      # Include metrics summary
-    include_violations: true   # Include violation details
-    max_violations: 5          # Limit to first 5 violations
-    
+    include_summary: true # Include metrics summary
+    include_violations: true # Include violation details
+    max_violations: 5 # Limit to first 5 violations
+
     # Network configuration
-    timeout: 30                # HTTP timeout in seconds
+    timeout: 30 # HTTP timeout in seconds
 
 ---
 # Multi-output configuration: Slack + archival
@@ -102,11 +102,11 @@ outputs:
     notify_on_success: false
     notify_on_failure: true
     mention_on_failure: "@data-team"
-  
+
   # Archive all results as JSON
   - type: json
     path: "results/validation_${timestamp}.json"
-  
+
   # JUnit for CI integration
   - type: junit
     path: "results/junit.xml"
