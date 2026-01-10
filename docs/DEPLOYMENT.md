@@ -25,6 +25,47 @@ docker run --rm \
 
 *Note: The `ENTRYPOINT` is set to `quivra`, so you just pass the command arguments.*
 
+### Docker Best Practices
+
+**Multi-stage Build**: Minimize image size:
+```dockerfile
+# Build stage
+FROM python:3.12-slim as builder
+WORKDIR /app
+RUN pip install --user quivra
+
+# Runtime stage
+FROM python:3.12-slim
+COPY --from=builder /root/.local /root/.local
+ENV PATH=/root/.local/bin:$PATH
+ENTRYPOINT ["quivra"]
+```
+
+**Docker Compose**: Local development with data validation:
+```yaml
+# docker-compose.yaml
+version: '3.8'
+services:
+  validate:
+    build: .
+    volumes:
+      - ./config:/app/config:ro
+      - ./data:/app/data:ro
+    command: run /app/config/validate.yaml
+    environment:
+      - POLARS_MAX_THREADS=4
+      - LOG_LEVEL=INFO
+```
+
+**Non-root User**: Security best practice:
+```dockerfile
+FROM python:3.12-slim
+RUN useradd -m quivra && pip install quivra
+USER quivra
+WORKDIR /home/quivra
+ENTRYPOINT ["quivra"]
+```
+
 ---
 
 ## Kubernetes
@@ -42,14 +83,25 @@ metadata:
   name: daily-data-validation
 spec:
   schedule: "0 6 * * *"
+  concurrencyPolicy: Forbid  # Don't overlap runs
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
   jobTemplate:
     spec:
+      backoffLimit: 2  # Retry twice on failure
       template:
         spec:
           containers:
           - name: quivra
             image: my-registry/quivra:latest
             args: ["run", "/config/production.yaml"]
+            resources:
+              requests:
+                memory: "512Mi"
+                cpu: "500m"
+              limits:
+                memory: "2Gi"
+                cpu: "2000m"
             volumeMounts:
             - name: config-vol
               mountPath: /config
@@ -58,6 +110,8 @@ spec:
             env:
             - name: QUIVRA_METRIC_PATH
               value: "/config/metrics"
+            - name: POLARS_MAX_THREADS
+              value: "2"
           restartPolicy: OnFailure
           volumes:
           - name: config-vol
@@ -66,6 +120,43 @@ spec:
           - name: data-vol
             persistentVolumeClaim:
               claimName: production-data-pvc
+```
+
+### Kubernetes Best Practices
+
+**Resource Limits**: Always set memory limits. Polars can use significant memory for large datasets:
+```yaml
+resources:
+  limits:
+    memory: "4Gi"  # Adjust based on data size
+```
+
+**Thread Control**: Limit Polars threads in shared clusters:
+```yaml
+env:
+- name: POLARS_MAX_THREADS
+  value: "2"
+```
+
+**Secrets Management**: Use Kubernetes secrets for credentials:
+```yaml
+env:
+- name: AWS_ACCESS_KEY_ID
+  valueFrom:
+    secretKeyRef:
+      name: aws-creds
+      key: access-key-id
+```
+
+**Init Containers**: Pre-download large datasets:
+```yaml
+initContainers:
+- name: fetch-data
+  image: amazon/aws-cli
+  command: ["aws", "s3", "sync", "s3://my-bucket/data", "/data"]
+  volumeMounts:
+  - name: data-vol
+    mountPath: /data
 ```
 
 ---
