@@ -16,11 +16,12 @@ from .cancellation import CancellationToken
 from .config import AnalysisTask, ColumnMetricRule, MetricSpec, ThresholdRule
 from .config.utils import parse_metric_spec
 from .errors import ExitCode, MetricError
-from .log import logger
 from .metric_result import MetricResult
 from .progress import ProgressCallback
 from .registry import metrics as get_metric_funcs
 from .timeout import NullTimeoutContext, TimeoutContext
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)

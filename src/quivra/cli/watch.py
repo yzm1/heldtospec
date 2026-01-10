@@ -1,5 +1,6 @@
 import argparse
 import json
+import logging
 import statistics
 import sys
 from pathlib import Path
@@ -14,7 +15,8 @@ from quivra.anomaly.models import (
     BaselineStats,
     MetricIdentity,
 )
-from quivra.log import logger
+
+logger = logging.getLogger(__name__)
 
 
 def learn_baselines(args):

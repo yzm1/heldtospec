@@ -57,6 +57,7 @@ from .help_text import (
     HELP_VALIDATE,
 )
 from .infer import handle_infer_command, register_infer_commands
+from .init import handle_init_command, register_init_commands
 from .lineage import handle_lineage_command, register_lineage_commands
 from .log import configure_logging
 from .migrate import register_migrate_commands
@@ -637,6 +638,7 @@ def main() -> None:
 
     # Subcommands
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
+    register_init_commands(subparsers)
     register_contract_commands(subparsers)
     register_watch_commands(subparsers)
     register_lineage_commands(subparsers)
@@ -715,6 +717,10 @@ def main() -> None:
     if hasattr(args, "command") and args.command == "infer":
         handle_infer_command(args)
         sys.exit(0)
+
+    if hasattr(args, "command") and args.command == "init":
+        exit_code = handle_init_command(args)
+        sys.exit(exit_code)
 
     # Handle migrate subcommand or legacy flag
     if hasattr(args, "func"):

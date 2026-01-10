@@ -1,7 +1,23 @@
 # --- src/quivra/log.py ---
+"""
+Quivra logging configuration and utilities.
+
+This module sets up the centralized logging system for Quivra.
+All modules should use `logging.getLogger(__name__)` to create
+module-specific loggers that inherit from the root 'quivra' logger.
+
+Example:
+    >>> import logging
+    >>> logger = logging.getLogger(__name__)
+    >>> logger.info("Operation completed")
+"""
+
 import logging
 import sys
+import time
+from contextlib import contextmanager
 from pathlib import Path
+from typing import Generator
 
 # --- Configuration ---
 DEFAULT_LOG_LEVEL = "INFO"
@@ -91,3 +107,113 @@ def set_log_level(level_name: str) -> None:
         logger.info(f"Log level for '{LOGGER_NAME}' set to {level_name.upper()}")
     else:
         logger.warning(f"Attempted to set invalid log level: {level_name}")
+
+
+def get_logger(name: str | None = None) -> logging.Logger:
+    """Get a Quivra logger for the given module.
+
+    Creates or retrieves a logger in the 'quivra.*' hierarchy. All loggers
+    automatically inherit configuration from the root 'quivra' logger.
+
+    Args:
+        name: Module name (typically __name__). If None, returns root quivra logger.
+
+    Returns:
+        Configured logger instance.
+
+    Example:
+        >>> from quivra.log import get_logger
+        >>> logger = get_logger(__name__)
+        >>> logger.info("Processing started")
+
+    Note:
+        Prefer using `logging.getLogger(__name__)` directly in modules.
+        This function is provided for convenience and backwards compatibility.
+    """
+    if name is None:
+        return logging.getLogger(LOGGER_NAME)
+
+    # Ensure name starts with "quivra."
+    if not name.startswith("quivra."):
+        if name == "quivra":
+            return logging.getLogger(LOGGER_NAME)
+        # Handle cases where name might be absolute module path
+        name = f"{LOGGER_NAME}.{name}"
+
+    return logging.getLogger(name)
+
+
+@contextmanager
+def log_execution(
+    logger: logging.Logger, operation: str, level: int = logging.INFO
+) -> Generator[None, None, None]:
+    """Context manager for logging operation start/end with timing.
+
+    Logs the start of an operation, executes the block, and logs completion
+    with elapsed time. Useful for tracking performance of key operations.
+
+    Args:
+        logger: Logger instance to use for messages.
+        operation: Description of the operation being performed.
+        level: Logging level to use (default: INFO).
+
+    Example:
+        >>> with log_execution(logger, "data ingestion"):
+        >>>     load_data()
+        INFO: Starting data ingestion
+        INFO: Completed data ingestion in 2.34s
+
+        >>> with log_execution(logger, "validation", level=logging.DEBUG):
+        >>>     validate_data()
+        DEBUG: Starting validation
+        DEBUG: Completed validation in 0.15s
+    """
+    logger.log(level, f"Starting {operation}")
+    start = time.perf_counter()
+    try:
+        yield
+    finally:
+        elapsed = time.perf_counter() - start
+        logger.log(level, f"Completed {operation} in {elapsed:.2f}s")
+
+
+def log_data_info(
+    logger: logging.Logger,
+    operation: str,
+    source: str | None = None,
+    rows: int | None = None,
+    columns: int | None = None,
+) -> None:
+    """Log information about data being processed.
+
+    Provides a standardized format for logging data operations with
+    consistent information about source, size, and shape.
+
+    Args:
+        logger: Logger instance to use.
+        operation: Operation being performed (e.g., "Loaded", "Processed").
+        source: Data source name or path.
+        rows: Number of rows in the dataset.
+        columns: Number of columns in the dataset.
+
+    Example:
+        >>> log_data_info(logger, "Loaded", source="orders.csv", rows=1000, columns=5)
+        INFO: Loaded data from orders.csv (1000 rows, 5 columns)
+
+        >>> log_data_info(logger, "Processed", rows=1000)
+        INFO: Processed data (1000 rows)
+    """
+    parts = [operation]
+    if source:
+        parts.append(f"from {source}")
+
+    size_parts = []
+    if rows is not None:
+        size_parts.append(f"{rows} rows")
+    if columns is not None:
+        size_parts.append(f"{columns} columns")
+
+    if size_parts:
+        parts.append(f"({', '.join(size_parts)})")
+
+    logger.info(" ".join(parts))

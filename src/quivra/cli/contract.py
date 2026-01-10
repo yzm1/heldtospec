@@ -1,4 +1,5 @@
 import argparse
+import logging
 import sys
 from pathlib import Path
 
@@ -9,8 +10,8 @@ from quivra.cli.contract_init import handle_contract_init
 from quivra.contracts.mapper import checks_to_v1_config, contract_to_checks
 from quivra.contracts.parser import load_contract
 from quivra.errors import ConfigError, ExitCode
-from quivra.log import logger
 
+logger = logging.getLogger(__name__)
 console = Console()
 
 

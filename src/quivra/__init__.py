@@ -1,7 +1,57 @@
 from .api import ValidationResult, validate, validate_config
 from .capabilities import ScopeCapability
 from .config import RootConfig
-from .errors import ConfigError, QuivraError
+from .errors import (
+    # Builder errors
+    BuilderError,
+    # Config errors
+    ConfigError,
+    ConfigParseError,
+    ConfigValidationError,
+    DatabaseConnectionError,
+    # Data ingest errors
+    DataIngestError,
+    DataJoinError,
+    DataSourceNotFoundError,
+    # Execution errors
+    ExecutionError,
+    # Exit codes
+    ExitCode,
+    # Metric errors
+    MetricError,
+    MetricExecutionError,
+    MetricNotFoundError,
+    MetricParameterError,
+    MetricTimeoutError,
+    OperationCancelledError,
+    # Output errors
+    OutputError,
+    OutputSerializationError,
+    OutputWriteError,
+    PluginCompatibilityError,
+    # Plugin errors
+    PluginError,
+    PluginLoadError,
+    PluginRegistrationError,
+    QueryExecutionError,
+    # Base exception
+    QuivraError,
+    RemoteSourceError,
+    ResourceExhaustedError,
+    RetryExhaustedError,
+    S3Error,
+    SchemaError,
+    ScopeConfigError,
+    # Scope errors
+    ScopeError,
+    ScopeIterationError,
+    ThresholdViolationError,
+    TimeoutExpiredError,
+    UnsupportedFormatError,
+    # Validation errors
+    ValidationError,
+    ViewError,
+)
 from .metric_result import MetricResult
 from .registry import register
 
@@ -27,9 +77,54 @@ __all__ = [
     "ValidationResult",
     # Configuration
     "RootConfig",
-    # Errors
+    # Errors - Base
     "QuivraError",
+    "ExitCode",
+    # Errors - Config
     "ConfigError",
+    "ConfigParseError",
+    "ConfigValidationError",
+    "MetricNotFoundError",
+    "DataSourceNotFoundError",
+    # Errors - Data Ingest
+    "DataIngestError",
+    "RemoteSourceError",
+    "S3Error",
+    "DatabaseConnectionError",
+    "QueryExecutionError",
+    "DataJoinError",
+    "SchemaError",
+    "UnsupportedFormatError",
+    # Errors - Metric
+    "MetricError",
+    "MetricExecutionError",
+    "MetricTimeoutError",
+    "MetricParameterError",
+    "ThresholdViolationError",
+    # Errors - Scope
+    "ScopeError",
+    "ScopeConfigError",
+    "ScopeIterationError",
+    "ViewError",
+    # Errors - Output
+    "OutputError",
+    "OutputWriteError",
+    "OutputSerializationError",
+    # Errors - Plugin
+    "PluginError",
+    "PluginLoadError",
+    "PluginRegistrationError",
+    "PluginCompatibilityError",
+    # Errors - Execution
+    "ExecutionError",
+    "TimeoutExpiredError",
+    "OperationCancelledError",
+    "RetryExhaustedError",
+    "ResourceExhaustedError",
+    # Errors - Validation
+    "ValidationError",
+    # Errors - Builder
+    "BuilderError",
     # Custom metric authoring
     "register",
     "MetricResult",
