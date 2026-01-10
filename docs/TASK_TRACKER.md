@@ -1527,6 +1527,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 19.2.2 | Fix 311 mypy type errors (48 files) | None | `mypy src/quivra` | High | Should | not-started | |
 | 19.2.3 | Remove build artifacts from repo (build/, htmlcov/, .egg-info) | None | .gitignore | Low | Must | completed | A1 |
 | 19.2.4 | Update .gitignore to prevent future artifact commits | 19.2.3 | .gitignore | Low | Must | completed | A1 |
+| 19.2.5 | Fix infer command KeyError bug (sources dict→list format) | None | src/quivra/infer/generator.py | Low | Must | completed | A3 |
 
 ### 19.3: Test Suite Health
 
@@ -1542,7 +1543,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 19.4.1 | Refactor `cli/main.py` (1018 lines) - extract command handlers | None | src/quivra/cli/main.py | High | Should | not-started | |
 | 19.4.2 | Refactor `builder/interactive.py` (984 lines) - split by wizard step | None | src/quivra/builder/interactive.py | High | Should | not-started | |
-| 19.4.3 | Refactor `scopes/strategies.py` (968 lines) - one strategy per file | None | src/quivra/scopes/strategies.py | High | Should | not-started | |
+| 19.4.3 | Refactor `scopes/strategies.py` (968 lines) - one strategy per file | None | src/quivra/scopes/strategies.py | High | Should | in-progress | A3 |
 | 19.4.4 | Refactor `cross_table.py` (900 lines) - split by metric category | None | src/metrics/cross_table.py | Medium | Could | not-started | |
 | 19.4.5 | Refactor `validity_checks.py` (807 lines) - split by validation type | None | src/metrics/validity_checks.py | Medium | Could | not-started | |
 | 19.4.6 | Refactor `evaluator.py` (767 lines) - extract execution logic | None | src/quivra/evaluator.py | Medium | Should | not-started | |
@@ -1616,7 +1617,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 19.12.1 | Add Slack webhook output plugin | None | src/quivra/output/ | Medium | Should | completed | A3 |
-| 19.12.2 | Add Microsoft Teams webhook output plugin | None | src/quivra/output/ | Medium | Could | not-started | |
+| 19.12.2 | Add Microsoft Teams webhook output plugin | None | src/quivra/output/ | Medium | Could | completed | A3 |
 | 19.12.3 | Add email notification output plugin | None | src/quivra/output/ | Medium | Could | not-started | |
 
 ### 19.13: IDE & Developer Tooling
@@ -1771,7 +1772,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 21.5.1 | Implement Slack webhook output plugin | None | src/quivra/output/slack.py | Medium | Should | not-started | |
-| 21.5.2 | Implement Microsoft Teams webhook output plugin | None | src/quivra/output/teams.py | Medium | Could | not-started | |
+| 21.5.2 | Implement Microsoft Teams webhook output plugin | None | src/quivra/output/teams.py | Medium | Could | completed | A3 |
 | 21.5.3 | Implement S3 result storage output plugin | None | src/quivra/output/s3.py | Medium | Should | not-started | |
 | 21.5.4 | Implement GCS result storage output plugin | None | src/quivra/output/gcs.py | Medium | Could | not-started | |
 | 21.5.5 | Implement email report output plugin (SMTP) | None | src/quivra/output/email.py | Medium | Could | not-started | |
