@@ -1562,7 +1562,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 19.6.1 | Clarify `BUILDER_AVAILABLE` flag purpose (currently True) | None | src/quivra/cli/main.py:242 | Low | Should | completed | A1 |
-| 19.6.2 | Document all feature flags and their intended usage | 19.6.1 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
+| 19.6.2 | Document all feature flags and their intended usage | 19.6.1 | docs/CONFIG_REFERENCE.md | Low | Should | completed | A3 |
 
 ### 19.7: Error Handling & Logging
 

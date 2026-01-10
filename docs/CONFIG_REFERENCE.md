@@ -17,7 +17,8 @@ This document provides a complete reference for all configuration options availa
    - [Thresholds](#thresholds)
 4. [Document Validation](#document-validation)
 5. [Metric Packages](#metric-packages)
-6. [Complete Example](#complete-example)
+6. [Feature Flags](#feature-flags)
+7. [Complete Example](#complete-example)
 
 ### Degradation (Partial Failures)
 By default, Quivra allows independent tasks to continue if one fails (`degradation: allow_partial`). You can enforce strict execution by setting `degradation: strict` or using the `--degradation-mode` CLI flag.
@@ -995,6 +996,48 @@ validate:
 
 ---
 
+## Feature Flags
+
+Quivra uses feature flags to enable/disable certain capabilities, typically for maintenance, minimal installations, or experimental features. These are Python-level constants defined in the codebase, not YAML configuration options.
+
+### BUILDER_AVAILABLE
+
+- **Location**: `src/quivra/cli/main.py`
+- **Default**: `True` (since v0.2.0)
+- **Purpose**: Controls availability of the `quivra build` interactive configuration builder
+- **Usage**: Set to `False` to disable the `build` command in minimal installations or when the interactive builder dependencies are not available
+
+**Example** (for library integrators):
+```python
+from quivra.cli import main
+
+# Disable builder before invoking CLI
+main.BUILDER_AVAILABLE = False
+```
+
+When disabled, users attempting to run `quivra build` will see:
+```
+Error: Interactive builder is not available in this installation.
+```
+
+**When to disable**:
+- Headless/CI environments where interactive prompts are not desired
+- Minimal installations where dependencies like `questionary` are not installed
+- Containerized deployments where the builder is not part of the workflow
+
+**Note**: This flag does **not** affect the core validation functionality (`quivra validate`). It only impacts the interactive configuration scaffolding tool.
+
+### Future Flags
+
+As Quivra evolves, additional feature flags may be introduced for:
+- Experimental data source connectors
+- Optional telemetry/observability integrations
+- Beta features in development
+
+Feature flags will be documented here when added.
+
+---
+
 ## See Also
 
 - [Getting Started Guide](GETTING_STARTED.md) - Step-by-step tutorial
@@ -1006,4 +1049,4 @@ validate:
 
 ---
 
-*Configuration Reference for Quivra | Updated: 2026-01-05 | [Project Home](../README.md)*
+*Configuration Reference for Quivra | Updated: 2026-01-10 | [Project Home](../README.md)*

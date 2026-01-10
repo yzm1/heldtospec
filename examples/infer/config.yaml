@@ -7,8 +7,8 @@ sources:
   main:
     path: examples/infer/data.csv
 validate:
-- task_name: inferred_schema_check
-  source: main
+- name: inferred_schema_check
+  dataset: main
   scope: table
   checks:
   - schema_match:
@@ -18,8 +18,8 @@ validate:
         department: string
         salary: integer
         joined_date: string
-- task_name: check_completeness
-  source: main
+- name: check_completeness
+  dataset: main
   scope: each_column
   checks:
   - column_null_percentage:
@@ -30,52 +30,52 @@ validate:
   - department
   - salary
   - joined_date
-- task_name: id_uniqueness
-  source: main
+- name: id_uniqueness
+  dataset: main
   scope: table
   checks:
   - column_uniqueness_percentage:
       column: id
       min: 0.99
-- task_name: name_uniqueness
-  source: main
+- name: name_uniqueness
+  dataset: main
   scope: table
   checks:
   - column_uniqueness_percentage:
       column: name
       min: 0.99
-- task_name: salary_uniqueness
-  source: main
+- name: salary_uniqueness
+  dataset: main
   scope: table
   checks:
   - column_uniqueness_percentage:
       column: salary
       min: 0.99
-- task_name: joined_date_uniqueness
-  source: main
+- name: joined_date_uniqueness
+  dataset: main
   scope: table
   checks:
   - column_uniqueness_percentage:
       column: joined_date
       min: 0.99
-- task_name: id_range
-  source: main
+- name: id_range
+  dataset: main
   scope: table
   checks:
   - range_check:
       column: id
       min: 0
       max: 6
-- task_name: salary_range
-  source: main
+- name: salary_range
+  dataset: main
   scope: table
   checks:
   - range_check:
       column: salary
       min: 81500
       max: 123500
-- task_name: id_allowed_values
-  source: main
+- name: id_allowed_values
+  dataset: main
   scope: table
   checks:
   - allowed_values:
@@ -87,8 +87,8 @@ validate:
       - 4
       - 5
       - 6
-- task_name: name_allowed_values
-  source: main
+- name: name_allowed_values
+  dataset: main
   scope: table
   checks:
   - allowed_values:
@@ -100,8 +100,8 @@ validate:
       - David
       - Eve
       - Frank
-- task_name: department_allowed_values
-  source: main
+- name: department_allowed_values
+  dataset: main
   scope: table
   checks:
   - allowed_values:
@@ -110,8 +110,8 @@ validate:
       - Engineering
       - Marketing
       - Sales
-- task_name: salary_allowed_values
-  source: main
+- name: salary_allowed_values
+  dataset: main
   scope: table
   checks:
   - allowed_values:
@@ -123,8 +123,8 @@ validate:
       - 100000
       - 105000
       - 120000
-- task_name: joined_date_allowed_values
-  source: main
+- name: joined_date_allowed_values
+  dataset: main
   scope: table
   checks:
   - allowed_values:

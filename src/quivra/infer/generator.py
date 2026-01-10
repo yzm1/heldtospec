@@ -39,8 +39,8 @@ def generate_config(
         columns: list[str] | None = None,
     ):
         task = {
-            "task_name": name,
-            "source": source_name,
+            "name": name,
+            "dataset": source_name,
             "scope": scope,
             "checks": check_list,
         }
