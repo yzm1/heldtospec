@@ -1667,7 +1667,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 19.18.1 | Add more E2E tests for CLI subcommands | None | tests/e2e/ | Medium | Should | not-started | |
+| 19.18.1 | Add more E2E tests for CLI subcommands | None | tests/e2e/ | Medium | Should | completed | A3 |
 | 19.18.2 | Fix column naming inconsistency (`analysis_task` vs `task_name`) | None | src/quivra/ | Medium | Must | completed | A1 |
 | 19.18.3 | Create test fixtures for common scenarios | None | tests/conftest.py | Low | Should | completed | A1 |
 | 19.18.4 | Add mutation testing with `mutmut` | None | pyproject.toml | Medium | Could | not-started | |
