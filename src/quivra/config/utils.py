@@ -5,21 +5,50 @@ from typing import TYPE_CHECKING, Any
 
 from ..errors import ConfigError
 from ..log import logger
+from .providers import ProviderRegistry, get_default_registry
 
 if TYPE_CHECKING:
     from .models import AnalysisTask
 
 
-def substitute_env_vars(content: str) -> str:
+def substitute_env_vars(
+    content: str,
+    registry: ProviderRegistry | None = None,
+) -> str:
     """
-    Substitutes environment variables in the given string.
+    Substitutes configuration variables in the given string.
+
+    Uses a pluggable provider registry for lookups, enabling resolution from:
+    - Environment variables (default)
+    - Secrets managers (Vault, AWS, Azure) via custom providers
+    - Custom user-defined providers
+
     Supports syntax:
       ${VAR_NAME}
       ${VAR_NAME:-default_value}
 
+    Args:
+        content: String containing ${VAR_NAME} placeholders
+        registry: Optional ProviderRegistry instance. If None, uses the
+                  global default registry (which includes EnvVarProvider).
+
+    Returns:
+        String with all placeholders resolved.
+
     Raises:
-        ConfigError: If an environment variable is missing and no default is provided.
+        ConfigError: If a variable is missing and no default is provided.
+
+    Example:
+        # Basic usage (uses environment variables)
+        result = substitute_env_vars("host: ${DB_HOST:-localhost}")
+
+        # With custom provider registry
+        registry = ProviderRegistry()
+        registry.register(VaultProvider(), priority=10)
+        result = substitute_env_vars("secret: ${API_KEY}", registry=registry)
     """
+    if registry is None:
+        registry = get_default_registry()
     # Regex to match ${VAR} or ${VAR:-default}
     # Group 1: VAR_NAME
     # Group 2: default_value (optional)
@@ -29,16 +58,17 @@ def substitute_env_vars(content: str) -> str:
         var_name = match.group(1)
         default_value = match.group(2)  # Can be None
 
-        value = os.environ.get(var_name)
+        # Use provider registry instead of direct os.environ access
+        value = registry.get(var_name)
 
         if value is not None:
             return value
 
         if default_value is not None:
-            logger.debug(f"Env var '{var_name}' not found, using default value.")
+            logger.debug(f"Config '{var_name}' not found, using default value.")
             return str(default_value)
 
-        raise ConfigError(f"Missing environment variable: {var_name}")
+        raise ConfigError(f"Missing configuration: {var_name}")
 
     return pattern.sub(replace, content)
 

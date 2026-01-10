@@ -805,9 +805,9 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 11.7.1 | Refactor `substitute_env_vars` to use a provider registry | None | src/quivra/config/utils.py | Medium | Should | not-started | |
-| 11.7.2 | Define `ConfigProvider` protocol (e.g. `get(key) -> str`) | 11.7.1 | src/quivra/config/providers.py | Low | Should | not-started | |
-| 11.7.3 | Implement `EnvVarProvider` (default) | 11.7.2 | src/quivra/config/providers.py | Low | Should | not-started | |
+| 11.7.1 | Refactor `substitute_env_vars` to use a provider registry | None | src/quivra/config/utils.py | Medium | Should | completed | A2 |
+| 11.7.2 | Define `ConfigProvider` protocol (e.g. `get(key) -> str`) | 11.7.1 | src/quivra/config/providers.py | Low | Should | completed | A2 |
+| 11.7.3 | Implement `EnvVarProvider` (default) | 11.7.2 | src/quivra/config/providers.py | Low | Should | completed | A2 |
 | 11.7.4 | **Example:** HashiCorp Vault Provider | 11.7.3 | examples/custom_providers/vault.py | Medium | Could | not-started | |
 | 11.7.5 | **Example:** AWS Secrets Manager Provider | 11.7.3 | examples/custom_providers/aws.py | Medium | Could | not-started | |
 

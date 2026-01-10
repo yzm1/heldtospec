@@ -168,8 +168,48 @@ export QUIVRA_JSON_STREAMING_BATCH_SIZE=50000
 
 ---
 
+## Extensible Configuration Providers
+
+Quivra's configuration resolution is **extensible**. By default, `${VAR_NAME}` placeholders
+in YAML configs are resolved from environment variables. However, you can register custom
+providers to resolve configuration from other sources:
+
+- **HashiCorp Vault**
+- **AWS Secrets Manager**
+- **Azure Key Vault**
+- **Custom secret stores**
+
+### Example: Custom Provider
+
+```python
+from quivra.config import ConfigProvider, register_provider
+
+class VaultProvider:
+    @property
+    def name(self) -> str:
+        return "vault"
+    
+    def get(self, key: str) -> str | None:
+        # Only handle VAULT_* prefixed keys
+        if key.startswith("VAULT_"):
+            return vault_client.read_secret(key[6:])
+        return None
+    
+    def supports(self, key: str) -> bool:
+        return key.startswith("VAULT_")
+
+# Register with high priority (checked before env vars)
+register_provider(VaultProvider(), priority=10)
+```
+
+Providers are checked in priority order (highest first). The first provider that
+returns a non-None value wins.
+
+---
+
 ## See Also
 
 - [CLI Reference](CLI.md) - Complete CLI argument documentation
 - [Performance Guide](PERFORMANCE.md) - Performance tuning tips
 - [Configuration Reference](CONFIG_REFERENCE.md) - YAML configuration options
+- [Custom Providers Example](../examples/custom_providers/) - Full provider examples

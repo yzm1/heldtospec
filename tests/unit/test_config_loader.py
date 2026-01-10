@@ -128,7 +128,7 @@ datasets:
     """)
 
     loader = ConfigLoader()
-    with pytest.raises(ConfigError, match="Missing environment variable: MISSING_VAR"):
+    with pytest.raises(ConfigError, match="Missing configuration: MISSING_VAR"):
         loader.load_configs([config_file])
 
 

@@ -19,7 +19,7 @@ def test_substitute_env_vars_default(monkeypatch):
 def test_substitute_env_vars_missing_no_default(monkeypatch):
     monkeypatch.delenv("MISSING_VAR", raising=False)
     content = "path: ${MISSING_VAR}/data.csv"
-    with pytest.raises(ConfigError, match="Missing environment variable: MISSING_VAR"):
+    with pytest.raises(ConfigError, match="Missing configuration: MISSING_VAR"):
         substitute_env_vars(content)
 
 
@@ -75,9 +75,7 @@ def test_substitute_env_vars_multiple_missing_some_with_defaults(monkeypatch):
 
     # This should fail because MISSING_NO_DEFAULT has no default
     content = "val1: ${PRESENT_VAR}, val2: ${MISSING_WITH_DEFAULT:-default}, val3: ${MISSING_NO_DEFAULT}"
-    with pytest.raises(
-        ConfigError, match="Missing environment variable: MISSING_NO_DEFAULT"
-    ):
+    with pytest.raises(ConfigError, match="Missing configuration: MISSING_NO_DEFAULT"):
         substitute_env_vars(content)
 
 

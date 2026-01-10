@@ -14,6 +14,15 @@ from .models import (
     RootConfig,
     ThresholdRule,
 )
+from .providers import (
+    ConfigProvider,
+    EnvVarProvider,
+    ProviderRegistry,
+    get_config,
+    get_default_registry,
+    register_provider,
+    reset_registry,
+)
 from .utils import substitute_env_vars
 
 __all__ = [
@@ -21,15 +30,22 @@ __all__ = [
     "BaseScopeOptions",
     "ColumnMetricRule",
     "ConfigMetadata",
+    "ConfigProvider",
     "DatabaseSource",
     "DataSourceDefinition",
     "DegradationPolicy",
+    "EnvVarProvider",
     "FileSource",
     "JoinRule",
     "MetricSpec",
     "ParameterizedMetric",
+    "ProviderRegistry",
     "RootConfig",
     "ThresholdRule",
     "ConfigLoader",
+    "get_config",
+    "get_default_registry",
+    "register_provider",
+    "reset_registry",
     "substitute_env_vars",
 ]
