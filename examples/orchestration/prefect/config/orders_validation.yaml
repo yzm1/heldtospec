@@ -1,0 +1,34 @@
+data_sources:
+  - name: main
+    path: ../../data/orders.csv
+    format: csv
+
+validate:
+  - name: basic_quality_checks
+    dataset: main
+    scope: table
+    checks:
+      - name: row_count
+        parameters:
+          min: 100
+      - name: column_count
+        parameters:
+          min: 5
+  
+  - name: column_completeness
+    dataset: main
+    scope: each_column
+    checks: []
+    columns:
+      order_id:
+        - name: column_null_percentage
+          parameters:
+            max: 0.01
+      customer_id:
+        - name: column_null_percentage
+          parameters:
+            max: 0.01
+      order_date:
+        - name: column_null_percentage
+          parameters:
+            max: 0.05

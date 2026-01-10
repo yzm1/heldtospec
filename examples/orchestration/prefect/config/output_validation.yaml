@@ -1,0 +1,13 @@
+data_sources:
+  - name: main
+    path: ../../data/customers_transformed.csv
+    format: csv
+
+validate:
+  - name: output_checks
+    dataset: main
+    scope: table
+    checks:
+      - name: row_count
+        parameters:
+          min: 1000
