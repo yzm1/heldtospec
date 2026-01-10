@@ -450,3 +450,10 @@ datasets:
 **Compatibility**:
 - Supports Polars SQL expression syntax (e.g., `col("a") > 5` or simple SQL `a > 5`).
 - Works across Parquet, CSV, JSON, and SQL Databases.
+
+### Tree Formats (JSON, XML)
+
+- **JSONL (NDJSON)**: Fully supports filter and projection pushdown (Lazy interaction).
+- **Standard JSON & XML**: These parsed eagerly. `row_filter` and `cols` are applied immediately after loading into memory.
+  - For huge XML files, consider converting to Parquet first if memory is an issue.
+  - **XML Note**: You can use `xpath` in your source config to select specific nodes before they are loaded into the DataFrame.

@@ -63,3 +63,21 @@ def test_sqlite_row_filter(tmp_path):
     res2 = lf2.collect()
     assert res2.height == 2
     assert sorted(res2["id"].to_list()) == [1, 2]
+
+
+def test_jsonl_filter_pushdown(tmp_path):
+    """Test that filter pushdown works for JSONL (NDJSON)."""
+    data = [
+        '{"id": 1, "status": "active"}',
+        '{"id": 2, "status": "inactive"}',
+        '{"id": 3, "status": "active"}',
+    ]
+    p = tmp_path / "data.jsonl"
+    p.write_text("\n".join(data))
+
+    fs = FileSource(alias="jsonl", path=str(p), row_filter="status = 'active'")
+    lf = load_source(fs)
+    res = lf.collect()
+
+    assert res.height == 2
+    assert sorted(res["id"].to_list()) == [1, 3]
