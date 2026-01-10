@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+"""Metrics benchmark with memory reporting.
+
+Measures metric execution performance with memory tracking.
+"""
+
 import sys
 import time
 from pathlib import Path
@@ -7,6 +12,8 @@ import polars as pl
 
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
+
+from memory_utils import MemoryTracker
 
 import metrics  # Import to register metrics
 from benchmarks.generate_test_data import _build_frame, _write
@@ -26,18 +33,30 @@ def ensure_data(rows: int, fmt: str, out_dir: Path) -> Path:
 
 def bench_metric(
     metric_name: str, df: pl.LazyFrame, column: str, iterations: int = 5
-) -> float:
+) -> tuple[float, float]:
+    """Benchmark a metric with memory tracking.
+
+    Returns:
+        Tuple of (min_duration_seconds, peak_memory_mb)
+    """
     # Get the callable directly (it's already an instance wrapped by registry)
     metric_callable = get_metric_metadata(metric_name).callable
 
     times = []
+    peak_memory_mb = 0.0
+
     for _ in range(iterations):
-        start = time.perf_counter()
-        # Pass the specific column slice
-        result = metric_callable(df.select(column))
-        end = time.perf_counter()
+        with MemoryTracker() as tracker:
+            start = time.perf_counter()
+            # Pass the specific column slice
+            result = metric_callable(df.select(column))
+            end = time.perf_counter()
+
         times.append(end - start)
-    return min(times)
+        if tracker.stats:
+            peak_memory_mb = max(peak_memory_mb, tracker.stats.peak_memory_mb)
+
+    return min(times), peak_memory_mb
 
 
 def main():
@@ -50,9 +69,9 @@ def main():
 
     # Load data once
     fs = FileSource(path=str(path), alias="bench_source")
-    lf = load_file(fs)
+    lf = load_source(fs)
 
-    metrics = [
+    metrics_to_test = [
         ("column_mean", "value1"),
         ("column_max", "value1"),
         ("row_count", "id"),
@@ -60,13 +79,13 @@ def main():
     ]
 
     print(f"Benchmarking metrics on {rows} rows ({fmt})")
-    print(f"{'Metric':<25} | {'Column':<10} | {'Time (s)':<10}")
-    print("-" * 50)
+    print(f"{'Metric':<25} | {'Column':<10} | {'Time (s)':<10} | {'Peak Mem (MB)':<12}")
+    print("-" * 65)
 
-    for metric, col in metrics:
+    for metric, col in metrics_to_test:
         try:
-            duration = bench_metric(metric, lf, col)
-            print(f"{metric:<25} | {col:<10} | {duration:<10.4f}")
+            duration, peak_mem = bench_metric(metric, lf, col)
+            print(f"{metric:<25} | {col:<10} | {duration:<10.4f} | {peak_mem:<12.2f}")
         except Exception as e:
             print(f"Failed {metric}: {e}")
 

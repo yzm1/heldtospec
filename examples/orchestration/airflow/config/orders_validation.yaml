@@ -1,0 +1,55 @@
+sources:
+  - name: orders
+    path: ../data/orders.csv
+    format: csv
+
+tasks:
+  - name: Orders Data Quality Checks
+    source: orders
+    scope: table
+    metrics:
+      - name: row_count
+        min: 1
+      - name: completeness
+        columns:
+          - order_id
+          - customer_id
+          - product
+          - order_date
+        min: 0.95
+      - name: uniqueness
+        column: order_id
+        min: 1.0
+
+    thresholds:
+      - metric: row_count
+        min: 1
+      - metric: completeness
+        min: 0.95
+      - metric: uniqueness
+        min: 1.0
+
+  - name: Column-Level Checks
+    source: orders
+    scope: column
+    metrics:
+      - name: column_min
+        column: quantity
+        min: 0
+      - name: column_max
+        column: price
+        max: 1000.0
+      - name: column_values_in_set
+        column: status
+        allowed_values:
+          - completed
+          - pending
+          - cancelled
+
+    thresholds:
+      - metric: column_min
+        min: 0
+      - metric: column_max
+        max: 1000.0
+      - metric: column_values_in_set
+        min: 1.0

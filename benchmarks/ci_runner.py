@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+"""CI benchmark runner with memory reporting.
+
+Runs standardized benchmarks and outputs results in JSON format
+for tracking performance regressions across commits.
+"""
+
 import json
 import sys
 import time
@@ -8,6 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 
 from generate_test_data import _build_frame, _write
+from memory_utils import MemoryTracker, format_memory_value
 
 from quivra.config import FileSource
 from quivra.ingest import load_source
@@ -22,16 +29,28 @@ def ensure_data(rows: int, fmt: str, out_dir: Path) -> Path:
     return file_path
 
 
-def bench_load(file_path: Path, iterations: int = 3) -> float:
+def bench_load(file_path: Path, iterations: int = 3) -> tuple[float, float]:
+    """Benchmark file loading with memory tracking.
+
+    Returns:
+        Tuple of (min_duration_seconds, peak_memory_mb)
+    """
     times = []
+    peak_memory_mb = 0.0
     fs = FileSource(path=str(file_path), alias="bench_source")
+
     for _ in range(iterations):
-        start = time.perf_counter()
-        lf = load_source(fs)
-        lf.collect()
-        end = time.perf_counter()
+        with MemoryTracker() as tracker:
+            start = time.perf_counter()
+            lf = load_source(fs)
+            lf.collect()
+            end = time.perf_counter()
+
         times.append(end - start)
-    return min(times)
+        if tracker.stats:
+            peak_memory_mb = max(peak_memory_mb, tracker.stats.peak_memory_mb)
+
+    return min(times), peak_memory_mb
 
 
 def main():
@@ -44,25 +63,41 @@ def main():
     sizes = [10_000, 100_000]
     formats = ["csv", "parquet"]
 
+    print(f"{'Benchmark':<25} | {'Time (s)':<10} | {'Peak Mem (MB)':<12}")
+    print("-" * 55)
+
     for fmt in formats:
         for rows in sizes:
             file_path = ensure_data(rows, fmt, out_dir)
-            duration = bench_load(file_path)
+            duration, peak_mem = bench_load(file_path)
+
+            benchmark_name = f"ingest_{fmt}_{rows}"
 
             results.append(
                 {
-                    "name": f"ingest_{fmt}_{rows}",
+                    "name": benchmark_name,
                     "unit": "seconds",
                     "value": duration,
                     "extra": f"{rows} rows",
                 }
             )
-            print(f"ingest_{fmt}_{rows}: {duration:.4f}s")
+
+            # Add memory as separate metric
+            results.append(
+                {
+                    "name": f"{benchmark_name}_memory",
+                    "unit": "MB",
+                    "value": peak_mem,
+                    "extra": f"{rows} rows peak memory",
+                }
+            )
+
+            print(f"{benchmark_name:<25} | {duration:<10.4f} | {peak_mem:<12.2f}")
 
     with open("benchmark_results.json", "w") as f:
         json.dump(results, f, indent=2)
 
-    print("Benchmark results saved to benchmark_results.json")
+    print("\nBenchmark results saved to benchmark_results.json")
 
 
 if __name__ == "__main__":

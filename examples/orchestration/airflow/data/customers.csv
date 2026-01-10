@@ -1,0 +1,11 @@
+customer_id,name,email,signup_date,country,lifetime_value
+5001,Alice Johnson,alice@example.com,2023-06-15,USA,299.97
+5002,Bob Smith,bob@example.com,2023-07-20,Canada,89.97
+5003,Charlie Davis,charlie@example.com,2023-08-10,UK,109.96
+5004,Diana Martinez,diana@example.com,2023-09-05,USA,49.99
+5005,Eve Wilson,eve@example.com,2023-10-12,Australia,63.96
+5006,Frank Brown,frank@example.com,2023-11-01,USA,19.99
+5007,Grace Lee,grace@example.com,2023-12-15,Canada,59.98
+5008,Henry Taylor,henry@example.com,2024-01-03,UK,0.00
+5009,Ivy Chen,ivy@example.com,2024-01-10,USA,0.00
+5010,Jack Williams,jack@example.com,2024-01-18,Canada,0.00

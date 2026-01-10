@@ -1597,7 +1597,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 19.10.3 | Implement `column_kurtosis` metric (tail behavior) | None | src/metrics/stats.py | Medium | Should | completed | A1 |
 | 19.10.4 | Implement `freshness_check` metric (data staleness) | None | src/metrics/temporal.py | Medium | Should | completed | A3 |
 | 19.10.5 | Implement `volume_anomaly` metric (row count deviation) | None | src/metrics/stability_checks.py | Medium | Could | not-started | |
-| 19.10.6 | Implement `schema_drift` metric (detect column changes) | None | src/metrics/schema_checks.py | Medium | Should | in-progress | A3 |
+| 19.10.6 | Implement `schema_drift` metric (detect column changes) | None | src/metrics/schema_checks.py | Medium | Should | completed | A3 |
 | 19.10.7 | Implement `distribution_shift` metric (KS-test/PSI) | None | src/metrics/stats.py | High | Could | not-started | |
 | 19.10.8 | Implement `join_key_uniqueness` metric (pre-join validation) | None | src/metrics/cross_table.py | Low | Could | not-started | |
 | 19.10.9 | Implement `cardinality_ratio` metric (FK:PK ratio) | None | src/metrics/cross_table.py | Low | Could | not-started | |
@@ -1964,7 +1964,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 22.13.1 | Add rechunk() after heavy operations to optimize memory layout | None | src/quivra/ingest/ | Low | Could | not-started | |
 | 22.13.2 | Implement explicit DataFrame release after processing | None | src/quivra/resources.py | Medium | Should | not-started | |
-| 22.13.3 | Add memory usage reporting in benchmark output | None | benchmarks/ | Low | Should | not-started | A1 |
+| 22.13.3 | Add memory usage reporting in benchmark output | None | benchmarks/ | Low | Should | completed | A1 |
 
 ### 22.14: Polars Streaming Engine
 
