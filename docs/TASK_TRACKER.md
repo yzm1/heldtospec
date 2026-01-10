@@ -876,8 +876,8 @@
 | 12.4.9 | Create `quivra infer <source>` CLI command | 12.4.3-12.4.8 | Outputs YAML config | Medium | Should | completed | A2 |
 | 12.4.10 | Add `--strictness` flag (strict/relaxed/statistical) | 12.4.9 | CLI option | Low | Should | completed | A2 |
 | 12.4.11 | Add `--output` flag to write inferred config to file | 12.4.9 | CLI option | Low | Should | completed | A2 |
-| 12.4.12 | Document schema inference workflow | 12.4.9 | docs/SCHEMA_INFERENCE.md | Low | Should | in-progress | A2 |
-| 12.4.13 | Add example: infer → review → customize workflow | 12.4.12 | examples/infer/ | Low | Should | in-progress | A2 |
+| 12.4.12 | Document schema inference workflow | 12.4.9 | docs/SCHEMA_INFERENCE.md | Low | Should | completed | A2 |
+| 12.4.13 | Add example: infer → review → customize workflow | 12.4.12 | examples/infer/ | Low | Should | completed | A2 |
 
 ---
 
