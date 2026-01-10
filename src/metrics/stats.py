@@ -278,3 +278,166 @@ def correlation_bounds(
 
     except Exception as e:
         return MetricResult(value=None, error=str(e))
+
+
+@register(
+    description="Calculate Shannon entropy of a column's value distribution",
+    parameters={
+        "normalize": {
+            "type": bool,
+            "required": False,
+            "default": False,
+            "description": "If True, normalize to [0,1] by dividing by log(n_unique)",
+        },
+    },
+)
+def column_entropy(
+    df: pl.LazyFrame,
+    normalize: bool = False,
+) -> MetricResult:
+    """Calculate Shannon entropy of a column's value distribution.
+
+    Higher entropy indicates more uniform distribution (more information).
+    Lower entropy indicates more concentrated values (less diversity).
+
+    Args:
+        df: LazyFrame with one column.
+        normalize: If True, normalize entropy to [0, 1] range.
+
+    Returns:
+        Entropy value (in nats if normalize=False, [0,1] if normalize=True).
+    """
+    import math
+
+    schema = df.collect_schema()
+    col_names = schema.names()
+    if not col_names:
+        return MetricResult(value=None, error="No columns")
+
+    col_name = col_names[0]
+
+    try:
+        # Count value occurrences
+        counts = (
+            df.select(pl.col(col_name).drop_nulls())
+            .group_by(col_name)
+            .agg(pl.len().alias("count"))
+            .collect()
+        )
+
+        if counts.is_empty():
+            return MetricResult(value=0.0, details={"n_unique": 0})
+
+        total = counts["count"].sum()
+        if total == 0:
+            return MetricResult(value=0.0, details={"n_unique": 0})
+
+        # Calculate probabilities and entropy: -sum(p * log(p))
+        probabilities = counts["count"] / total
+        entropy = 0.0
+        for p in probabilities:
+            if p > 0:
+                entropy -= p * math.log(p)
+
+        n_unique = len(counts)
+
+        if normalize and n_unique > 1:
+            max_entropy = math.log(n_unique)
+            entropy = entropy / max_entropy if max_entropy > 0 else 0.0
+
+        return MetricResult(
+            value=round(entropy, 6),
+            details={"n_unique": n_unique, "total_count": total},
+        )
+
+    except Exception as e:
+        return MetricResult(value=None, error=str(e))
+
+
+@register(
+    description="Calculate skewness (asymmetry) of a numeric column's distribution",
+)
+def column_skewness(df: pl.LazyFrame) -> MetricResult:
+    """Calculate skewness of a numeric column.
+
+    Skewness measures the asymmetry of a distribution:
+    - Positive skew: tail extends to the right (mean > median)
+    - Negative skew: tail extends to the left (mean < median)
+    - Zero skew: symmetric distribution
+
+    Returns:
+        Skewness value using Fisher's definition.
+    """
+    schema = df.collect_schema()
+    col_names = schema.names()
+    if not col_names:
+        return MetricResult(value=None, error="No columns")
+
+    col_name = col_names[0]
+    if not schema[col_name].is_numeric():
+        return MetricResult(value=None, error=f"Column {col_name} is not numeric")
+
+    try:
+        # Polars has native skew() function
+        skewness = df.select(pl.col(col_name).skew()).collect().item()
+
+        if skewness is None:
+            return MetricResult(
+                value=None, error="Could not calculate skewness (insufficient data?)"
+            )
+
+        return MetricResult(value=round(skewness, 6))
+
+    except Exception as e:
+        return MetricResult(value=None, error=str(e))
+
+
+@register(
+    description="Calculate kurtosis (tail heaviness) of a numeric column's distribution",
+    parameters={
+        "excess": {
+            "type": bool,
+            "required": False,
+            "default": True,
+            "description": "If True, return excess kurtosis (Fisher's, normal=0). If False, return Pearson's kurtosis (normal=3).",
+        },
+    },
+)
+def column_kurtosis(df: pl.LazyFrame, excess: bool = True) -> MetricResult:
+    """Calculate kurtosis of a numeric column.
+
+    Kurtosis measures the 'tailedness' of a distribution:
+    - Positive (excess) kurtosis: heavier tails than normal (leptokurtic)
+    - Negative (excess) kurtosis: lighter tails than normal (platykurtic)
+    - Zero excess kurtosis: similar to normal distribution
+
+    Args:
+        df: LazyFrame with one numeric column.
+        excess: If True, return excess kurtosis (normal=0). Default True.
+
+    Returns:
+        Kurtosis value.
+    """
+    schema = df.collect_schema()
+    col_names = schema.names()
+    if not col_names:
+        return MetricResult(value=None, error="No columns")
+
+    col_name = col_names[0]
+    if not schema[col_name].is_numeric():
+        return MetricResult(value=None, error=f"Column {col_name} is not numeric")
+
+    try:
+        # Polars has native kurtosis() function - returns excess kurtosis by default
+        # fisher parameter: True = excess kurtosis (normal=0), False = Pearson's (normal=3)
+        kurtosis = df.select(pl.col(col_name).kurtosis(fisher=excess)).collect().item()
+
+        if kurtosis is None:
+            return MetricResult(
+                value=None, error="Could not calculate kurtosis (insufficient data?)"
+            )
+
+        return MetricResult(value=round(kurtosis, 6), details={"excess": excess})
+
+    except Exception as e:
+        return MetricResult(value=None, error=str(e))

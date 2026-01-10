@@ -11,6 +11,6 @@ cat examples/infer/config.yaml
 
 # 3. Validate
 echo "Running validation..."
-python3 -m quivra validate -c examples/infer/config.yaml
+python3 -m quivra -c examples/infer/config.yaml
 
 echo "Done!"

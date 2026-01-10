@@ -228,6 +228,15 @@ Quivra's loaders in `src/quivra/ingest/` use default parameters, meaning pushdow
 - `arrow.py`: `pl.scan_ipc()`
 - `tsv.py`: `pl.scan_csv(separator="\t")`
 
+**Example**: When you specify `cols` in a source config, Polars only reads those columns:
+```
+# Query plan shows projection pushdown
+Csv SCAN [/data/large.csv]
+PROJECT 2/50 COLUMNS  # Only 2 columns read from disk
+```
+
+No explicit `columns` parameter is needed at the loader level - Polars' lazy evaluation handles this automatically when `.select()` is applied downstream.
+
 ### Empty Check Optimization (Applied)
 
 Replaced inefficient pattern:

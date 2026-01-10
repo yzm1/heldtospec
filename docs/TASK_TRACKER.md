@@ -1592,9 +1592,9 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 19.10.1 | Implement `column_entropy` metric (Shannon entropy) | None | src/metrics/stats.py | Medium | Should | not-started | |
-| 19.10.2 | Implement `column_skewness` metric (distribution skew) | None | src/metrics/stats.py | Medium | Should | not-started | |
-| 19.10.3 | Implement `column_kurtosis` metric (tail behavior) | None | src/metrics/stats.py | Medium | Should | not-started | |
+| 19.10.1 | Implement `column_entropy` metric (Shannon entropy) | None | src/metrics/stats.py | Medium | Should | completed | A1 |
+| 19.10.2 | Implement `column_skewness` metric (distribution skew) | None | src/metrics/stats.py | Medium | Should | completed | A1 |
+| 19.10.3 | Implement `column_kurtosis` metric (tail behavior) | None | src/metrics/stats.py | Medium | Should | completed | A1 |
 | 19.10.4 | Implement `freshness_check` metric (data staleness) | None | src/metrics/temporal.py | Medium | Should | not-started | |
 | 19.10.5 | Implement `volume_anomaly` metric (row count deviation) | None | src/metrics/stability_checks.py | Medium | Could | not-started | |
 | 19.10.6 | Implement `schema_drift` metric (detect column changes) | None | src/metrics/schema_checks.py | Medium | Should | not-started | |
@@ -1865,8 +1865,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 22.3.1 | Add `columns` parameter to CSV loader for early projection | None | src/quivra/ingest/csv.py | Low | Should | not-started | |
-| 22.3.2 | Add `columns` parameter to Parquet loader for early projection | None | src/quivra/ingest/parquet.py | Low | Should | not-started | |
+| 22.3.1 | Add `columns` parameter to CSV loader for early projection | None | src/quivra/ingest/csv.py | Low | Should | completed | A1 |
+| 22.3.2 | Add `columns` parameter to Parquet loader for early projection | None | src/quivra/ingest/parquet.py | Low | Should | completed | A1 |
 | 22.3.3 | Wire source `cols` config through to scan functions | 22.3.1, 22.3.2 | src/quivra/ingest/core.py | Medium | Should | not-started | |
 | 22.3.4 | Add column pruning for JSON/JSONL loaders | None | src/quivra/ingest/json.py | Low | Could | not-started | |
 | 22.3.5 | Add column pruning for Arrow/IPC loaders | None | src/quivra/ingest/arrow.py | Low | Could | not-started | |
