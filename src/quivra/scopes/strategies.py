@@ -329,7 +329,34 @@ class Scope(ABC):
         return df.select(all_cols[s_idx : e_idx + 1])
 
 
+# --- Registry ---
+_SCOPE_REGISTRY: dict[str, type[Scope]] = {}
+
+
+def register_scope(name: str):
+    """Decorator to register a Scope strategy class.
+
+    Args:
+        name: Unique name for the scope strategy.
+
+    Example:
+        @register_scope("my_custom_scope")
+        class MyScope(Scope):
+            ...
+    """
+
+    def decorator(cls: type[Scope]):
+        _SCOPE_REGISTRY[name] = cls
+        # Ensure the class knows its own name if not already set (or override it)
+        if not hasattr(cls, "scope_name") or cls.scope_name != name:
+            cls.scope_name = name
+        return cls
+
+    return decorator
+
+
 # --- Concrete Strategy Implementations ---
+@register_scope("each_column")
 class ColumnGlobalScope(Scope):
     scope_name = "each_column"
     options_model = ColumnGlobalScopeOptions
@@ -374,6 +401,7 @@ class ColumnGlobalScope(Scope):
         yield df_filtered, {"scope": self.scope_name, "task_name": task.name}
 
 
+@register_scope("each_row")
 class EachRowScope(Scope):
     scope_name = "each_row"
     options_model = EachRowScopeOptions
@@ -417,6 +445,7 @@ class EachRowScope(Scope):
         yield df_filtered, {"scope": self.scope_name, "task_name": task.name}
 
 
+@register_scope("per_group")
 class GroupedColumnIterativeScope(Scope):
     scope_name = "per_group"
     options_model = GroupedColumnIterativeScopeOptions
@@ -561,6 +590,7 @@ class BaseRangeSliceScope(Scope):
         yield slice_df, meta
 
 
+@register_scope("column_range")
 class SliceColumnIterativeScope(BaseRangeSliceScope):
     scope_name = "column_range"
     options_model = SliceColumnIterativeScopeOptions
@@ -578,6 +608,7 @@ class SliceColumnIterativeScope(BaseRangeSliceScope):
             )
 
 
+@register_scope("table")
 class SliceAggregateScope(BaseRangeSliceScope):
     scope_name = "table"
     options_model = SliceAggregateScopeOptions
@@ -595,6 +626,7 @@ class SliceAggregateScope(BaseRangeSliceScope):
             )
 
 
+@register_scope("correlation")
 class PredictorTargetCorrelationScope(Scope):
     scope_name = "correlation"
     options_model = PredictorTargetCorrelationScopeOptions
@@ -682,6 +714,7 @@ class PredictorTargetCorrelationScope(Scope):
                 ) from e
 
 
+@register_scope("partitioned")
 class PartitionedScope(Scope):
     scope_name = "partitioned"
     options_model = PartitionedScopeOptions
@@ -759,6 +792,7 @@ class PartitionedScope(Scope):
             ) from e
 
 
+@register_scope("sampled")
 class SampledScope(Scope):
     scope_name = "sampled"
     options_model = SampledScopeOptions
@@ -820,18 +854,7 @@ class SampledScope(Scope):
             ) from e
 
 
-def _get_all_subclasses(cls: type) -> set[type]:
-    """Recursively get all subclasses of a class."""
-    return set(cls.__subclasses__()).union(
-        [s for c in cls.__subclasses__() for s in _get_all_subclasses(c)]
-    )
-
-
-ALL_SCOPES: dict[str, type[Scope]] = {
-    s_class.scope_name: s_class  # type: ignore[attr-defined]
-    for s_class in _get_all_subclasses(Scope)
-    if not inspect.isabstract(s_class) and getattr(s_class, "scope_name", None)
-}
+ALL_SCOPES = _SCOPE_REGISTRY
 
 # Add aliases for backward compatibility
 _ALIASES = {
@@ -846,21 +869,27 @@ _ALIASES = {
     "aggregate": "table",
 }
 
-for alias, target in _ALIASES.items():
-    if target in ALL_SCOPES:
-        ALL_SCOPES[alias] = ALL_SCOPES[target]
-
 
 def get_scope(scope_name: str) -> Scope:
-    s_class = ALL_SCOPES.get(scope_name)
+    # Check aliases first (though we will register them in ALL_SCOPES later)
+    # But since ALL_SCOPES reflects _SCOPE_REGISTRY, and we update it at the end
+    # of the module, we should rely on that or look up recursively.
+
+    # Simple lookup
+    s_class = _SCOPE_REGISTRY.get(scope_name)
     if not s_class:
-        available = list(ALL_SCOPES.keys())
+        # Check aliases explicitly if not yet registered (during import time edge cases)
+        if scope_name in _ALIASES:
+            return get_scope(_ALIASES[scope_name])
+
+        available = list(_SCOPE_REGISTRY.keys())
         raise ConfigError(
             f"Unknown scope name: '{scope_name}' (Available: {sorted(set(available))})"
         )
     return s_class()
 
 
+@register_scope("windowed")
 class WindowedScope(Scope):
     scope_name = "windowed"
     options_model = WindowedScopeOptions
@@ -969,3 +998,8 @@ class WindowedScope(Scope):
         except Exception as e:
             logger.error(f"Error generating windows: {e}", exc_info=True)
             raise ScopeError(f"Error generating windows: {e}") from e
+
+# Apply aliases to registry at the end of module definition
+for alias, target in _ALIASES.items():
+    if target in _SCOPE_REGISTRY and alias not in _SCOPE_REGISTRY:
+        _SCOPE_REGISTRY[alias] = _SCOPE_REGISTRY[target]

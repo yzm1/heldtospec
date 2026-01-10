@@ -795,8 +795,8 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 11.6.1 | Expose `ViewStrategy` registry via public API | 10.1 | src/quivra/views/registry.py | Low | Should | not-started | |
-| 11.6.2 | Create `@register_scope` decorator | 11.6.1 | src/quivra/api.py | Low | Should | not-started | |
+| 11.6.1 | Expose `ViewStrategy` registry via public API | 10.1 | src/quivra/views/registry.py | Low | Should | completed | A2 |
+| 11.6.2 | Create `@register_scope` decorator | 11.6.1 | src/quivra/api.py | Low | Should | completed | A2 |
 | 11.6.3 | Document how to implement custom scopes | 11.6.2 | docs/CUSTOM_SCOPES.md | Low | Should | not-started | |
 | 11.6.4 | **Example:** Geospatial Bounding Box Scope | 11.6.3 | examples/custom_scopes/geo.py | Medium | Could | not-started | |
 | 11.6.5 | **Example:** Time-Window Scope (rolling windows) | 11.6.3 | examples/custom_scopes/time.py | Medium | Could | not-started | |
@@ -1631,7 +1631,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 19.14.1 | Create stable `quivra.stable` API module | None | src/quivra/stable.py | Medium | Should | not-started | |
+| 19.14.1 | Create stable `quivra.stable` API module | None | src/quivra/stable.py | Medium | Should | completed | A3 |
 | 19.14.2 | Add comprehensive type stubs (.pyi files) | None | src/quivra/ | Medium | Could | not-started | |
 | 19.14.3 | Document API versioning strategy | None | docs/ | Low | Should | completed | A1 |
 | 19.14.4 | Reduce `__all__` exports to public APIs only | None | src/quivra/__init__.py | Low | Should | completed | A1 |

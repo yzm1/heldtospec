@@ -26,6 +26,7 @@ from .strategies import (
     WindowedScope,
     WindowedScopeOptions,
     get_scope,
+    register_scope,
 )
 
 __all__ = [
