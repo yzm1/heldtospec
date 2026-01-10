@@ -71,6 +71,19 @@ For more details, see [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
 
 ---
 
+## IDE Support
+
+Quivra provides **IntelliSense and autocomplete** for YAML config files in VS Code:
+
+- **Autocomplete**: Press `Ctrl+Space` to see available config options
+- **Validation**: Real-time error detection with red squiggles
+- **Tooltips**: Hover over keys to see descriptions
+- **Schema**: Located at `docs/quivra-config-schema.json`
+
+To enable in VS Code, install the [YAML extension](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml). The schema is automatically mapped to `*.yaml` files in the `examples/` directory and any file matching `**/config.yaml` or `**/quivra*.yaml`.
+
+---
+
 ## Supported Data Sources
 
 - **Local Files**: CSV, TSV, JSON, JSONL/NDJSON, Parquet, Arrow/Feather, Excel (requires `quivra[excel]`), YAML, TOML, XML (requires `quivra[xml]`), SQLite (requires `quivra[db]` for speed)

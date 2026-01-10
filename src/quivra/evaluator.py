@@ -224,7 +224,9 @@ def _apply_metric_and_get_value(
         if logger.isEnabledFor(logging.DEBUG):
             logger.debug(
                 "%s: Injecting references with %d tables: %s",
-                log_context, len(references), list(references.keys())
+                log_context,
+                len(references),
+                list(references.keys()),
             )
 
     # Log parameters if any (only when debug is enabled)
@@ -252,7 +254,8 @@ def _apply_metric_and_get_value(
                 error="Internal evaluator error - invalid data provided to metric",
             ), duration_ms
 
-        logger.debug(f"{log_context}: Succeeded.")
+        if logger.isEnabledFor(logging.DEBUG):
+            logger.debug("%s: Succeeded.", log_context)
         duration_ms = (time.perf_counter() - start_time) * 1000
         return MetricResult.from_legacy(result), duration_ms
     except TypeError as e:

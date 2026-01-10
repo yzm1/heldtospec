@@ -292,6 +292,35 @@ Converted several `for` loop with `.append()` patterns to list comprehensions:
 
 This is a micro-optimization (marginal performance gain) but improves code readability and follows Pythonic idioms.
 
+### Logger.debug Hot-Path Audit (Completed)
+
+Audited 91 `logger.debug()` calls across `src/quivra/`. Key findings:
+
+**The Problem**: Python f-strings are **always evaluated** even when debug logging is disabled:
+```python
+# This evaluates the f-string even at INFO level!
+logger.debug(f"Processing {len(expensive_list)} items")
+```
+
+**The Solution**: Use `isEnabledFor()` guards or `%` formatting:
+```python
+# Guard expensive debug calls
+if logger.isEnabledFor(logging.DEBUG):
+    logger.debug("Processing %d items", len(expensive_list))
+```
+
+**Optimized Hot Paths**:
+- `evaluator.py`: Guarded 4 debug calls in `_execute_metric()` (runs per metric)
+- `scopes/strategies.py`: Guarded 2 debug calls in group/partition loops
+
+**Left As-Is** (startup/error paths - not hot):
+- `metric_loader.py` (17 calls): Module loading at startup
+- `resources.py` (14 calls): Context management
+- `registry.py` (4 calls): Metric registration
+- All error/warning paths: Rarely executed
+
+**Recommendation**: For new code, use `%` formatting or guards for any debug call inside loops.
+
 ### Sampling Strategies
 
 Quivra offers multiple strategies for different use cases:

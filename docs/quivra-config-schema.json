@@ -1,0 +1,525 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$id": "https://quivra.io/schemas/config-v0.2.json",
+    "title": "Quivra Configuration",
+    "description": "Configuration schema for Quivra data quality validation framework",
+    "type": "object",
+    "required": [
+        "version",
+        "sources",
+        "validate"
+    ],
+    "properties": {
+        "version": {
+            "type": "string",
+            "enum": [
+                "v0.1",
+                "v0.2"
+            ],
+            "default": "v0.2",
+            "description": "Configuration format version"
+        },
+        "sources": {
+            "type": "array",
+            "description": "Data source definitions (files, databases, etc.)",
+            "minItems": 1,
+            "items": {
+                "$ref": "#/definitions/DataSource"
+            }
+        },
+        "validate": {
+            "type": "array",
+            "description": "Analysis tasks to execute",
+            "minItems": 1,
+            "items": {
+                "$ref": "#/definitions/AnalysisTask"
+            }
+        },
+        "degradation": {
+            "$ref": "#/definitions/DegradationPolicy",
+            "description": "Partial failure handling policy"
+        },
+        "metadata": {
+            "type": "object",
+            "description": "Custom metadata (key-value pairs) for tracking",
+            "additionalProperties": true
+        },
+        "runtime": {
+            "$ref": "#/definitions/RuntimeConfig",
+            "description": "Runtime configuration (parallel execution, etc.)"
+        }
+    },
+    "definitions": {
+        "DataSource": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "description": "Unique dataset identifier"
+                },
+                "files": {
+                    "type": "array",
+                    "description": "File-based data sources",
+                    "items": {
+                        "$ref": "#/definitions/FileSource"
+                    }
+                },
+                "database": {
+                    "$ref": "#/definitions/DatabaseSource",
+                    "description": "Database connection"
+                },
+                "join_rules": {
+                    "type": "array",
+                    "description": "Rules for joining multiple files",
+                    "items": {
+                        "$ref": "#/definitions/JoinRule"
+                    }
+                }
+            }
+        },
+        "FileSource": {
+            "type": "object",
+            "required": [
+                "alias",
+                "path"
+            ],
+            "properties": {
+                "alias": {
+                    "type": "string",
+                    "description": "File identifier (used in joins)"
+                },
+                "path": {
+                    "type": "string",
+                    "description": "File path or glob pattern (supports S3, HTTP, local)"
+                },
+                "cols": {
+                    "oneOf": [
+                        {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            },
+                            "description": "List of columns to load"
+                        },
+                        {
+                            "type": "string",
+                            "enum": [
+                                "All",
+                                "None"
+                            ],
+                            "description": "'All' (default) or 'None'"
+                        }
+                    ],
+                    "default": "All"
+                },
+                "rename": {
+                    "type": "object",
+                    "description": "Column rename mapping (old_name: new_name)",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "row_query": {
+                    "type": "string",
+                    "description": "Polars expression for row filtering (e.g., 'pl.col(\"age\") > 18')"
+                },
+                "data_path": {
+                    "type": "string",
+                    "description": "JSON path for nested data extraction"
+                },
+                "xpath": {
+                    "type": "string",
+                    "description": "XPath expression for XML data"
+                },
+                "json_columns_to_normalize": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "JSON columns to flatten/normalize"
+                },
+                "table": {
+                    "type": "string",
+                    "description": "Table name (for DuckDB, Iceberg, Delta)"
+                },
+                "query": {
+                    "type": "string",
+                    "description": "SQL query (for DuckDB sources)"
+                },
+                "sampling": {
+                    "$ref": "#/definitions/SamplingConfig",
+                    "description": "Data sampling configuration"
+                }
+            }
+        },
+        "DatabaseSource": {
+            "type": "object",
+            "required": [
+                "alias",
+                "connection_uri",
+                "query"
+            ],
+            "properties": {
+                "alias": {
+                    "type": "string",
+                    "description": "Database connection identifier"
+                },
+                "connection_uri": {
+                    "type": "string",
+                    "description": "Database connection string (use ${ENV_VAR} for secrets)"
+                },
+                "query": {
+                    "type": "string",
+                    "description": "SQL query to execute"
+                },
+                "cols": {
+                    "oneOf": [
+                        {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        {
+                            "type": "string",
+                            "enum": [
+                                "All",
+                                "None"
+                            ]
+                        }
+                    ],
+                    "default": "All"
+                },
+                "rename": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "JoinRule": {
+            "type": "object",
+            "required": [
+                "left",
+                "right",
+                "on"
+            ],
+            "properties": {
+                "left": {
+                    "type": "string",
+                    "description": "Left file alias"
+                },
+                "right": {
+                    "type": "string",
+                    "description": "Right file alias"
+                },
+                "on": {
+                    "oneOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    ],
+                    "description": "Join key column(s)"
+                },
+                "how": {
+                    "type": "string",
+                    "enum": [
+                        "inner",
+                        "left",
+                        "outer",
+                        "cross",
+                        "semi",
+                        "anti"
+                    ],
+                    "default": "inner",
+                    "description": "Join type"
+                }
+            }
+        },
+        "AnalysisTask": {
+            "type": "object",
+            "required": [
+                "name",
+                "dataset",
+                "scope",
+                "checks"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "description": "Unique task identifier"
+                },
+                "dataset": {
+                    "type": "string",
+                    "description": "Source dataset name (from sources)"
+                },
+                "scope": {
+                    "type": "string",
+                    "enum": [
+                        "column",
+                        "table",
+                        "group",
+                        "partition",
+                        "cross",
+                        "row",
+                        "document"
+                    ],
+                    "description": "Validation scope:\n- column: Per-column analysis\n- table: Entire table metrics\n- group: Grouped aggregations\n- partition: Partitioned analysis\n- cross: Cross-table joins\n- row: Row-level validation\n- document: JSON/XML document validation"
+                },
+                "strategy_options": {
+                    "type": "object",
+                    "description": "Scope-specific parameters",
+                    "properties": {
+                        "column": {
+                            "type": "string",
+                            "description": "Specific column name (column scope)"
+                        },
+                        "columns": {
+                            "oneOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    }
+                                }
+                            ],
+                            "description": "Column names or regex patterns to include"
+                        },
+                        "exclude_columns": {
+                            "oneOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    }
+                                }
+                            ],
+                            "description": "Column names or regex patterns to exclude"
+                        },
+                        "group_by": {
+                            "oneOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    }
+                                }
+                            ],
+                            "description": "Grouping columns (group scope)"
+                        },
+                        "partition_by": {
+                            "oneOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    }
+                                }
+                            ],
+                            "description": "Partitioning columns (partition scope)"
+                        },
+                        "left_dataset": {
+                            "type": "string",
+                            "description": "Left dataset (cross scope)"
+                        },
+                        "right_dataset": {
+                            "type": "string",
+                            "description": "Right dataset (cross scope)"
+                        },
+                        "left_on": {
+                            "type": "string",
+                            "description": "Left join key (cross scope)"
+                        },
+                        "right_on": {
+                            "type": "string",
+                            "description": "Right join key (cross scope)"
+                        },
+                        "how": {
+                            "type": "string",
+                            "enum": [
+                                "inner",
+                                "left",
+                                "right",
+                                "outer"
+                            ],
+                            "description": "Join type (cross scope)"
+                        },
+                        "document_path": {
+                            "type": "string",
+                            "description": "Path to documents (document scope)"
+                        }
+                    },
+                    "additionalProperties": true
+                },
+                "checks": {
+                    "type": "array",
+                    "description": "Metrics to execute",
+                    "minItems": 1,
+                    "items": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "description": "Metric name (e.g., 'null_rate', 'mean')"
+                            },
+                            {
+                                "$ref": "#/definitions/ParameterizedMetric"
+                            }
+                        ]
+                    }
+                },
+                "parameters": {
+                    "type": "object",
+                    "description": "Metric-specific parameters",
+                    "additionalProperties": true
+                },
+                "thresholds": {
+                    "type": "object",
+                    "description": "Pass/fail thresholds for each metric",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/ThresholdRule"
+                    }
+                }
+            }
+        },
+        "ParameterizedMetric": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "description": "Metric name"
+                },
+                "parameters": {
+                    "type": "object",
+                    "description": "Metric parameters",
+                    "additionalProperties": true
+                }
+            }
+        },
+        "ThresholdRule": {
+            "type": "object",
+            "properties": {
+                "min": {
+                    "type": "number",
+                    "description": "Minimum allowed value (inclusive)"
+                },
+                "max": {
+                    "type": "number",
+                    "description": "Maximum allowed value (inclusive)"
+                },
+                "exact": {
+                    "type": "number",
+                    "description": "Exact expected value"
+                },
+                "not": {
+                    "type": "number",
+                    "description": "Value that should NOT occur"
+                }
+            },
+            "additionalProperties": false
+        },
+        "DegradationPolicy": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": [
+                        "strict",
+                        "allow_partial"
+                    ],
+                    "default": "allow_partial",
+                    "description": "Failure handling: 'strict' stops on first error, 'allow_partial' continues"
+                },
+                "continue_on_error": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Whether to continue after task failures"
+                },
+                "max_failures": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Stop after N failures"
+                },
+                "max_failure_percentage": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Stop if failure rate exceeds this (0.0-1.0)"
+                }
+            }
+        },
+        "SamplingConfig": {
+            "type": "object",
+            "properties": {
+                "strategy": {
+                    "type": "string",
+                    "enum": [
+                        "head",
+                        "random",
+                        "stratified",
+                        "systematic"
+                    ],
+                    "description": "Sampling strategy"
+                },
+                "n": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Number of rows to sample"
+                },
+                "fraction": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Fraction of data to sample (0.0-1.0)"
+                },
+                "seed": {
+                    "type": "integer",
+                    "description": "Random seed for reproducibility"
+                },
+                "stratify_by": {
+                    "type": "string",
+                    "description": "Column for stratified sampling"
+                }
+            }
+        },
+        "RuntimeConfig": {
+            "type": "object",
+            "properties": {
+                "parallel": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Enable parallel task execution"
+                },
+                "max_workers": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Maximum parallel workers"
+                }
+            }
+        }
+    }
+}
