@@ -18,7 +18,7 @@ This document provides a comprehensive reference for all built-in metrics in Qui
 
 ## Overview
 
-Quivra includes 68 built-in metrics across several categories. Metrics can be:
+Quivra includes 70 built-in metrics across several categories. Metrics can be:
 
 - **Non-parameterized:** Simple metrics that require no configuration
 - **Parameterized:** Metrics that accept parameters to customize behavior
@@ -36,6 +36,7 @@ All metrics operate on Polars LazyFrames and handle missing values gracefully.
 | `ResearchSourceUrlValidity` | Research | Checks validity of URLs in a column. |
 | `allowed_values` | Validity | Checks if values are in a whitelist. |
 | `business_hours_check` | Table | Checks if timestamps are within business hours. |
+| `cardinality_ratio` | Integrity | Calculates FK:PK ratio (children per parent). |
 | `column_cardinality` | Completeness | Counts unique values. |
 | `column_existence` | Completeness | Checks if columns exist. |
 | `column_length_stats` | Basic Stats | String length statistics. |
@@ -67,6 +68,7 @@ All metrics operate on Polars LazyFrames and handle missing values gracefully.
 | `freshness_check` | Table | Checks data freshness. |
 | `future_date_check` | Validity | Checks for future dates. |
 | `gap_detection` | Completeness | Detects gaps in time series. |
+| `join_key_uniqueness` | Integrity | Pre-join validation of key uniqueness. |
 | `json_parseable` | Validity | Checks if strings are valid JSON. |
 | `judge_expert_score_consistency` | Research | Consistenty of judge vs expert scores. |
 | `late_arriving_data` | Completeness | Checks for late data. |
@@ -164,8 +166,10 @@ Metrics for validating data types, formats, and value constraints.
 
 Metrics for validating relationships between tables and keys.
 
+- **`cardinality_ratio`** (Params: `column`, `parent`, `parent_column`, `ignore_nulls`): Calculates FK:PK ratio (average children per parent). Useful for monitoring relationship types (one-to-one, one-to-many) and detecting unexpected join fan-out.
 - **`composite_key_unique`** (Param: `columns`): Checks uniqueness of composite key.
 - **`foreign_key_null_rate`** (Param: `column`): Percentage of nulls in FK column.
+- **`join_key_uniqueness`** (Params: `columns`, `side`, `parent`, `parent_columns`, `threshold`): Pre-join validation of key uniqueness on left, right, or both sides. Prevents unexpected join behavior by checking uniqueness ratios before join execution.
 - **`lookup_coverage`**: Percentage of parent table values referenced by child.
 - **`orphan_count`**: Count of FK values missing in parent (orphans).
 - **`orphan_rows`**: Returns sample rows that are orphans (for debugging).

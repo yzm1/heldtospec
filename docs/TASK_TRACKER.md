@@ -1599,8 +1599,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 19.10.5 | Implement `volume_anomaly` metric (row count deviation) | None | src/metrics/stability_checks.py | Medium | Could | not-started | |
 | 19.10.6 | Implement `schema_drift` metric (detect column changes) | None | src/metrics/schema_checks.py | Medium | Should | completed | A3 |
 | 19.10.7 | Implement `distribution_shift` metric (KS-test/PSI) | None | src/metrics/stats.py | High | Could | not-started | |
-| 19.10.8 | Implement `join_key_uniqueness` metric (pre-join validation) | None | src/metrics/cross_table.py | Low | Could | not-started | |
-| 19.10.9 | Implement `cardinality_ratio` metric (FK:PK ratio) | None | src/metrics/cross_table.py | Low | Could | not-started | |
+| 19.10.8 | Implement `join_key_uniqueness` metric (pre-join validation) | None | src/metrics/cross_table.py | Low | Could | completed | A3 |
+| 19.10.9 | Implement `cardinality_ratio` metric (FK:PK ratio) | None | src/metrics/cross_table.py | Low | Could | completed | A3 |
 
 ### 19.11: Orchestration Integrations
 

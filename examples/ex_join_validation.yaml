@@ -1,0 +1,112 @@
+---
+# Example: Join Key Validation Metrics
+# Demonstrates join_key_uniqueness and cardinality_ratio metrics
+# for validating join relationships and preventing join issues
+
+sources:
+  orders:
+    type: csv
+    path: data/orders.csv
+    
+  customers:
+    type: csv
+    path: data/customers.csv
+    
+  order_items:
+    type: csv
+    path: data/order_items.csv
+
+tasks:
+  - name: validate_customer_join_keys
+    source: orders
+    metrics:
+      # Ensure customer_id in orders is suitable for one-to-many join
+      # Checks that customer keys are not duplicated in parent table
+      - metric: join_key_uniqueness
+        columns: [customer_id]
+        side: right  # Check parent (customers) table only
+        parent: customers
+        parent_columns: [customer_id]
+        threshold: 1.0  # Must be 100% unique in parent
+        
+      # Monitor the relationship cardinality
+      # Tracks average orders per customer
+      - metric: cardinality_ratio
+        column: customer_id
+        parent: customers
+        parent_column: customer_id
+        ignore_nulls: true
+        
+  - name: validate_order_join_keys
+    source: order_items
+    metrics:
+      # Check join key uniqueness on both sides before joining
+      # Ensures order_id is unique in orders table (one-to-many)
+      - metric: join_key_uniqueness
+        columns: [order_id]
+        side: both
+        parent: orders
+        parent_columns: [order_id]
+        threshold: 0.95  # Allow 5% duplicates in child
+        
+      # Track order items per order ratio
+      - metric: cardinality_ratio
+        column: order_id
+        parent: orders
+        parent_column: order_id
+        ignore_nulls: true
+
+  - name: validate_composite_join_keys
+    source: order_items
+    metrics:
+      # Check composite key uniqueness before joining
+      # Example: joining on (region_id, product_id)
+      - metric: join_key_uniqueness
+        columns: [region_id, product_id]
+        side: left
+        threshold: 0.99
+        
+  - name: detect_join_fanout_risk
+    source: orders
+    metrics:
+      # Pre-join check: ensure customer_id is unique enough
+      # Prevents accidental cartesian product
+      - metric: join_key_uniqueness
+        columns: [customer_id]
+        side: both
+        parent: customers
+        parent_columns: [customer_id]
+        threshold: 0.9
+        
+      # Monitor expected cardinality
+      # Alert if ratio deviates from historical baseline
+      - metric: cardinality_ratio
+        column: customer_id
+        parent: customers
+        parent_column: customer_id
+        ignore_nulls: true
+
+checks:
+  - task: validate_customer_join_keys
+    metric: join_key_uniqueness
+    condition: value >= 1.0
+    message: "Customer IDs must be unique in customers table"
+    
+  - task: validate_customer_join_keys
+    metric: cardinality_ratio
+    condition: value <= 10.0
+    message: "Average orders per customer should not exceed 10"
+    
+  - task: validate_order_join_keys
+    metric: join_key_uniqueness
+    condition: value >= 0.95
+    message: "Join keys must be at least 95% unique"
+    
+  - task: detect_join_fanout_risk
+    metric: cardinality_ratio
+    condition: value <= 5.0
+    message: "Cardinality ratio too high - possible join fan-out"
+
+outputs:
+  - type: console
+    verbosity: detailed
