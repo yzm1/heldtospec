@@ -6,6 +6,19 @@ from quivra.metric_result import MetricResult
 from quivra.registry import register
 
 
+def _normalize_type(type_str: str) -> str:
+    """Normalize type string for comparison.
+
+    Handles case sensitivity and common type aliases.
+    """
+    normalized = type_str.lower()
+
+    # Handle common aliases
+    aliases = {"string": "utf8", "int": "int64", "float": "float64", "bool": "boolean"}
+
+    return aliases.get(normalized, normalized)
+
+
 @register
 class SchemaMatch:
     """Checks if the DataFrame schema matches the expected schema.
@@ -20,39 +33,24 @@ class SchemaMatch:
     def __call__(
         self, df: pl.LazyFrame, expected_schema: dict[str, str]
     ) -> MetricResult:
-        # Normalize expected schema
-        expected_schema_norm = {k: v.lower() for k, v in expected_schema.items()}
-
         # We need to collect schema to check types
         schema = df.collect_schema()
 
         missing_cols = []
         type_mismatches = []
 
-        for col, expected_type_str in expected_schema_norm.items():
+        for col, expected_type_str in expected_schema.items():
             if col not in schema:
                 missing_cols.append(col)
                 continue
 
             actual_type = schema[col]
-            actual_type_str = str(actual_type).lower()
+            expected_norm = _normalize_type(expected_type_str)
+            actual_norm = _normalize_type(str(actual_type))
 
-            # Handle some common variations
-            if expected_type_str == "string":
-                expected_type_str = "utf8"
-            if expected_type_str == "int":
-                expected_type_str = "int64"
-            if expected_type_str == "float":
-                expected_type_str = "float64"
-            if expected_type_str == "bool":
-                expected_type_str = "boolean"
-
-            if actual_type_str == "string":
-                actual_type_str = "utf8"
-
-            if expected_type_str != actual_type_str:
+            if expected_norm != actual_norm:
                 type_mismatches.append(
-                    f"{col}: expected {expected_type_str}, got {actual_type_str}"
+                    f"{col}: expected {expected_type_str}, got {actual_type}"
                 )
 
         if missing_cols or type_mismatches:

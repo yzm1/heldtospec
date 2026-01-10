@@ -61,6 +61,7 @@ from .lineage import handle_lineage_command, register_lineage_commands
 from .log import configure_logging
 from .migrate import register_migrate_commands
 from .output import OutputFormat, output_results, results_to_dataframe
+from .plugins import register_plugins_commands
 from .profile import handle_profile_command, register_profile_commands
 from .signals import SignalHandler
 from .watch import (
@@ -644,6 +645,7 @@ def main() -> None:
     register_profile_commands(subparsers)
     register_infer_commands(subparsers)
     register_migrate_commands(subparsers)
+    register_plugins_commands(subparsers)
 
     # Global options must be added to main parser if they are not subcommand specific
     # But usually logging flags are global.
