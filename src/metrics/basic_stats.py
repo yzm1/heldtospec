@@ -107,6 +107,28 @@ class ColumnUniquenessPercentage:
             logger.error(f"Error calculating {self.name} for column '{col_name}': {e}")
             return MetricResult(value=None, error=str(e))
 
+    def expression(self, col: str | None = None, **params) -> pl.Expr:
+        if not col:
+            # Fallback for uniqueness when no col provided? Usually invalid.
+            return pl.lit(None)
+
+        # Logic:
+        # count() returns count of non-null values.
+        # drop_nulls().n_unique() returns count of unique non-null values.
+        # If count() == 0, return 100.0 (consistent with __call__).
+
+        count_non_null = pl.col(col).count()
+        n_unique_non_null = pl.col(col).drop_nulls().n_unique()
+
+        return (
+            pl.when(count_non_null == 0)
+            .then(100.0)
+            .otherwise(
+                (n_unique_non_null.cast(pl.Float64) / count_non_null.cast(pl.Float64))
+                * 100.0
+            )
+        )
+
 
 @register
 class ColumnMean:

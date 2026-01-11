@@ -4,13 +4,12 @@ import polars as pl
 import pytest
 
 # Force import of basic metrics to register them
-import metrics.basic_stats
-from quivra.config import AnalysisTask, ColumnMetricRule, MetricSpec
+import src.metrics.basic_stats  # noqa: F401
+from quivra.config import AnalysisTask
 from quivra.evaluator import (
     _evaluate_batched_metrics,
     _evaluate_iterative_column_metrics,
 )
-from quivra.metric_result import MetricResult
 from quivra.registry import register
 
 
@@ -66,7 +65,7 @@ class TestBatchExecution:
         (like column_mean, column_null_percentage) and executes them via the batch path.
         """
         # Use real metrics that we know support batching
-        # column_mean, column_null_percentage, column_sum
+        # column_mean, column_null_percentage, column_sum, column_uniqueness_percentage
 
         data = {"val": [1, 2, 3, 4, 5, None]}
         lf = pl.DataFrame(data).lazy()
@@ -81,6 +80,7 @@ class TestBatchExecution:
             "column_mean",
             "column_sum",
             "column_null_percentage",
+            "column_uniqueness_percentage",
         ]
 
         meta = {"scope": "dataset"}
@@ -100,10 +100,10 @@ class TestBatchExecution:
             # Check arguments passed to batching
             args, _ = mock_batch.call_args
             batch_items = args[1]  # 2nd arg is batch_items
-            assert len(batch_items) == 3  # All 3 are batchable
+            assert len(batch_items) == 4  # All 4 are batchable
 
             # Check results
-            assert len(results) == 3
+            assert len(results) == 4
 
             mean_res = next(r for r in results if r["metric"] == "column_mean")
             assert mean_res["value"] == 3.0
@@ -116,3 +116,10 @@ class TestBatchExecution:
             )
             # 1 null out of 6 rows = 1/6 * 100 = 16.666...
             assert pytest.approx(null_res["value"], 0.01) == 16.666
+
+            uniq_res = next(
+                r for r in results if r["metric"] == "column_uniqueness_percentage"
+            )
+            # Values: 1, 2, 3, 4, 5 (all unique). Non-null count = 5.
+            # 5/5 * 100 = 100.0
+            assert uniq_res["value"] == 100.0

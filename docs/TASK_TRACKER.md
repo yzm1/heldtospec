@@ -1897,11 +1897,11 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 22.5.1 | Design metric batching strategy for compatible metrics | None | src/quivra/evaluator.py | Medium | Should | completed | A1 |
-| 22.5.2 | Identify batchable metrics (null_count, mean, min, max, std, etc.) | 22.5.1 | src/quivra/metrics/ | Low | Should | in-progress | A3 |
-| 22.5.3 | Implement single-pass multi-metric evaluator | 22.5.2 | src/quivra/evaluator.py | High | Should | in-progress | A3 |
-| 22.5.4 | Add --batch-metrics flag to enable/disable batching | 22.5.3 | src/quivra/cli/main.py | Low | Should | in-progress | A3 |
-| 22.5.5 | Benchmark batched vs sequential metric evaluation | 22.5.3 | benchmarks/ | Medium | Should | in-progress | A3 |
-| 22.5.6 | Document metric batching and performance gains | 22.5.3 | docs/PERFORMANCE.md | Low | Should | not-started | |
+| 22.5.2 | Identify batchable metrics (null_count, mean, min, max, std, etc.) | 22.5.1 | src/quivra/metrics/ | Low | Should | completed | A3 |
+| 22.5.3 | Implement single-pass multi-metric evaluator | 22.5.2 | src/quivra/evaluator.py | High | Should | completed | A3 |
+| 22.5.4 | Add --batch-metrics flag to enable/disable batching | 22.5.3 | src/quivra/cli/main.py | Low | Should | completed | A3 |
+| 22.5.5 | Benchmark batched vs sequential metric evaluation | 22.5.3 | benchmarks/ | Medium | Should | completed | A3 |
+| 22.5.6 | Document metric batching and performance gains | 22.5.3 | docs/PERFORMANCE.md | Low | Should | completed | A3 |
 
 ### 22.6: Profiling & Observability
 
