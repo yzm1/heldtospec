@@ -1166,13 +1166,13 @@
 | 16.8.2 | Implement GX suite JSON parser | 16.8.1 | src/quivra/migrate/gx/parser.py | Medium | Should | completed | A2 |
 | 16.8.3 | Create expectation → metric mapping registry | 16.8.1 | src/quivra/migrate/gx/mappings.py | Medium | Should | completed | A2 |
 | 16.8.4 | Implement core expectation mappings (15 most common) | 16.8.3 | See PLAN_gx_migration.md | Medium | Should | completed | A2 |
-| 16.8.5 | Implement Quivra config generator from mappings | 16.8.4 | src/quivra/migrate/gx/generator.py | Medium | Should | in-progress | A2 |
-| 16.8.6 | Implement `quivra migrate from-gx` CLI command | 16.8.5 | CLI | Low | Should | in-progress | A2 |
-| 16.8.7 | Implement migration report (success, partial, unsupported) | 16.8.5 | Console output | Low | Should | not-started | |
+| 16.8.5 | Implement Quivra config generator from mappings | 16.8.4 | src/quivra/migrate/gx/generator.py | Medium | Should | completed | A2 |
+| 16.8.6 | Implement `quivra migrate from-gx` CLI command | 16.8.5 | CLI | Low | Should | completed | A2 |
+| 16.8.7 | Implement migration report (success, partial, unsupported) | 16.8.5 | Console output | Low | Should | completed | A2 |
 | 16.8.8 | Implement extended expectation mappings | 16.8.4 | Additional expectations | Medium | Could | not-started | |
-| 16.8.9 | Implement `--preview` flag for dry run | 16.8.6 | CLI option | Low | Should | not-started | |
-| 16.8.10 | Document GX migration path | 16.8.6 | docs/MIGRATING_FROM_GX.md | Low | Must | not-started | |
-| 16.8.11 | Add GX migration examples | 16.8.10 | examples/migrate/ | Low | Should | not-started | |
+| 16.8.9 | Implement `--preview` flag for dry run | 16.8.6 | CLI option | Low | Should | in-progress | A2 |
+| 16.8.10 | Document GX migration path | 16.8.6 | docs/MIGRATING_FROM_GX.md | Low | Must | completed | A2 |
+| 16.8.11 | Add GX migration examples | 16.8.10 | examples/migrate/ | Low | Should | in-progress | A2 |
 
 ---
 
@@ -2011,7 +2011,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 22.17.1 | Replace write_parquet() with sink_parquet() for large outputs | None | src/quivra/cli/main.py:259 | Medium | Should | done | A1 |
 | 22.17.2 | Replace write_csv() with sink_csv() where applicable | 22.17.1 | src/quivra/output/plugins.py | Medium | Could | done | A1 |
 | 22.17.3 | Add row_group_size configuration for Parquet writes | None | src/quivra/output/ | Low | Could | done | A1 |
-| 22.17.4 | Benchmark sink vs write for 10M+ result rows | 22.17.1 | benchmarks/ | Medium | Should | not-started | |
+| 22.17.4 | Benchmark sink vs write for 10M+ result rows | 22.17.1 | benchmarks/ | Medium | Should | done | A1 |
 
 ### 22.18: Empty Check Optimization
 
