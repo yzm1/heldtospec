@@ -32,6 +32,7 @@ def run_pipeline(
     sampling_config: SamplingConfig | None = None,
     explain: bool = False,
     streaming: bool = False,
+    profile_timing: bool = False,
 ) -> tuple[pl.DataFrame, ExitCode, list[ThresholdViolation]]:
     """
     Orchestrates the data pipeline execution.
@@ -48,6 +49,7 @@ def run_pipeline(
         sampling_config: Optional sampling configuration.
         explain: If True, print Polars query plan for each data source.
         streaming: If True, enable streaming mode for data processing.
+        profile_timing: If True, track and output execution timing details.
 
     Returns:
         A tuple of (results_dataframe, exit_code, violations).
@@ -114,7 +116,9 @@ def run_pipeline(
     cfg.analysis_tasks = valid_tasks
 
     mode = DegradationMode(degradation_mode)
-    pipeline_exec = PipelineExecutor(mode=mode, explain=explain, streaming=streaming)
+    pipeline_exec = PipelineExecutor(
+        mode=mode, explain=explain, streaming=streaming, profile_timing=profile_timing
+    )
 
     result = pipeline_exec.execute(
         cfg,

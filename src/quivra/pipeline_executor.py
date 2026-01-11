@@ -4,6 +4,8 @@ from concurrent.futures import Executor
 from typing import Any, Optional
 
 import polars as pl
+from rich.console import Console
+from rich.table import Table
 
 from .cancellation import CancellationToken
 from .config import AnalysisTask, RootConfig
@@ -26,10 +28,12 @@ class PipelineExecutor:
         mode: DegradationMode = DegradationMode.ALLOW_PARTIAL,
         explain: bool = False,
         streaming: bool = False,
+        profile_timing: bool = False,
     ):
         self.mode = mode
         self.explain = explain
         self.streaming = streaming
+        self.profile_timing = profile_timing
 
     def execute(
         self,
@@ -44,6 +48,7 @@ class PipelineExecutor:
         tasks_results: list[TaskResult] = []
         global_errors: list[str] = []
         data_sources_cache: dict[str, pl.LazyFrame] = {}
+        data_source_timings: dict[str, float] = {}
 
         # 1. Setup Resilience
         policy = cfg.degradation.model_copy()
@@ -64,6 +69,7 @@ class PipelineExecutor:
             if timeout_ctx:
                 timeout_ctx.check()
 
+            start_ds = time.time()
             try:
                 lf = build_dataset(
                     ds_def,
@@ -73,6 +79,7 @@ class PipelineExecutor:
                     degradation_policy=policy,
                 )
                 data_sources_cache[ds_def.name] = lf
+                data_source_timings[ds_def.name] = time.time() - start_ds
 
                 # Print query plan if explain mode is enabled
                 if self.explain:
@@ -203,6 +210,9 @@ class PipelineExecutor:
             if res_exec.success_count == 0 and res_exec.failure_count > 0:
                 overall_status = ExecutionStatus.FAILURE
 
+        if self.profile_timing:
+            self._print_timing_summary(data_source_timings, tasks_results)
+
         return RunResult(
             status=overall_status,
             tasks=tasks_results,
@@ -292,3 +302,37 @@ class PipelineExecutor:
                 error=str(e),
                 duration_seconds=time.time() - start,
             )
+
+    def _print_timing_summary(
+        self,
+        data_source_timings: dict[str, float],
+        tasks_results: list[TaskResult],
+    ) -> None:
+        console = Console()
+
+        # Data Source Table
+        ds_table = Table(title="Data Source Setup Timing")
+        ds_table.add_column("Source Name", style="cyan")
+        ds_table.add_column("Time (s)", justify="right", style="green")
+
+        for name, duration in data_source_timings.items():
+            ds_table.add_row(name, f"{duration:.3f}")
+
+        console.print(ds_table)
+        console.print()
+
+        # Task Table
+        task_table = Table(title="Task Execution Timing")
+        task_table.add_column("Task Name", style="magenta")
+        task_table.add_column("Status", style="yellow")
+        task_table.add_column("Time (s)", justify="right", style="green")
+
+        for task in tasks_results:
+            status_style = "green" if task.is_success else "red"
+            task_table.add_row(
+                task.task_name,
+                f"[{status_style}]{task.status.value}[/]",
+                f"{task.duration_seconds:.3f}",
+            )
+
+        console.print(task_table)

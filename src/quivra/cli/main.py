@@ -5,6 +5,7 @@ Main entry point for the Quivra CLI.
 This module handles command-line argument parsing and dispatches commands
 to their respective handlers (validate, infer, run, etc.).
 """
+
 import multiprocessing
 import os
 import sys
@@ -373,6 +374,8 @@ def main() -> None:
                     retry_policy=retry_policy,
                     sampling_config=sampling_config,
                     explain=getattr(args, "explain", False),
+                    streaming=getattr(args, "streaming", False),
+                    profile_timing=getattr(args, "profile_timing", False),
                 )
                 if args.validate_only:
                     if exit_code == ExitCode.SUCCESS:

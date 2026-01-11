@@ -161,6 +161,11 @@ def create_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Enable streaming mode for data processing (reduces memory usage for large datasets).",
     )
+    exec_group.add_argument(
+        "--profile-timing",
+        action="store_true",
+        help="Output detailed timing information per task and data source.",
+    )
 
     logger_group = parser.add_argument_group("Logging")
     logger_group.add_argument(
