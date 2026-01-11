@@ -467,6 +467,14 @@ def column_kurtosis(df: pl.LazyFrame, excess: bool = True) -> MetricResult:
     },
 )
 class PopulationStabilityIndex:
+    """Calculates Population Stability Index (PSI) to measure distribution shift.
+
+    PSI measures the difference between an actual and expected distribution.
+    PSI < 0.1: No significant shift
+    PSI 0.1-0.25: Moderate shift
+    PSI > 0.25: Significant shift
+    """
+
     name = "population_stability_index"
 
     def __call__(
@@ -577,6 +585,12 @@ class PopulationStabilityIndex:
     },
 )
 class KSTest:
+    """Calculates Kolmogorov-Smirnov consistency test between two samples.
+
+    The KS statistic represents the maximum distance between the CDFs of the
+    two distributions. A value close to 0 indicates identical distributions.
+    """
+
     name = "ks_test"
 
     def __call__(

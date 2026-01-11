@@ -38,8 +38,22 @@ class GenericFilePlugin:
         if not loader:
             raise ConfigError(f"No loader found for extension {ext}")
 
+        # Prepare columns argument
+        cols_arg: tuple[str, ...] | None = None
+        if source.cols != "All" and isinstance(source.cols, list):
+            cols_arg = tuple(source.cols)
+
         is_remote = _is_remote_path(source.path)
         try:
+            return loader(source.path, columns=cols_arg)
+        except TypeError:
+            # Fallback for loaders that haven't been updated to accept columns kwarg
+            # or if the signature match fails (e.g. plugins defined externally)
+            # We try calling without columns.
+            logger.debug(
+                "Loader for '%s' does not accept 'columns' argument. Falling back to path-only call.",
+                ext,
+            )
             return loader(source.path)
         except Exception as remote_err:
             if is_remote:
@@ -96,6 +110,8 @@ class JsonPlugin:
         is_remote = _is_remote_path(source.path)
         json_prefix = getattr(source, "json_prefix", None)
 
+        columns = tuple(source.cols) if source.cols else None
+
         # Check if we should use streaming mode
         if json_prefix or should_use_streaming(source.path, json_prefix):
             if not is_streaming_available():
@@ -131,15 +147,19 @@ class JsonPlugin:
 
                 if json_prefix:
                     if is_remote:
-                        return stream_json_remote(source.path, json_prefix)
+                        return stream_json_remote(
+                            source.path, json_prefix, columns=columns
+                        )
                     else:
-                        return stream_json_to_lazyframe(source.path, json_prefix)
+                        return stream_json_to_lazyframe(
+                            source.path, json_prefix, columns=columns
+                        )
 
         # Eager loading (default for small files or when streaming unavailable)
         if is_remote:
-            df_eager = _read_json_remote(source.path)
+            df_eager = _read_json_remote(source.path, columns=columns)
         else:
-            df_eager = _read_json_base(source.path)
+            df_eager = _read_json_base(source.path, columns=columns)
         return df_eager.lazy()
 
 
@@ -156,7 +176,8 @@ class YamlPlugin:
         from .yaml import read_yaml  # Lazy import
 
         source = cast(FileSource, source)
-        df_eager = read_yaml(source.path)
+        columns = tuple(source.cols) if source.cols else None
+        df_eager = read_yaml(source.path, columns=columns)
         return df_eager.lazy()
 
 

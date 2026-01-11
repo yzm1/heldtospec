@@ -9,7 +9,7 @@ from .loaders import register_loader
 
 @register_loader([".xlsx", ".xls"])
 @lru_cache(maxsize=CACHE_SIZE)
-def read_excel(path: str) -> pl.LazyFrame:
+def read_excel(path: str, columns: tuple[str, ...] | None = None) -> pl.LazyFrame:
     """
     Reads an Excel file into a Polars LazyFrame.
 
@@ -18,7 +18,14 @@ def read_excel(path: str) -> pl.LazyFrame:
     """
     try:
         # read_excel is eager, so we convert to lazy immediately
-        return pl.read_excel(path).lazy()
+        # Handling columns here would be optimization if read_excel supported it directly
+        # But polars.read_excel might support it depending on engine.
+        # For now, we apply selection after lazy conversion.
+        lf = pl.read_excel(path).lazy()
+        cols_list = list(columns) if columns else None
+        if cols_list:
+            return lf.select(cols_list)
+        return lf
     except ImportError as e:
         raise DataIngestError(
             f"Failed to load Excel file '{path}'. "

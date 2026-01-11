@@ -10,7 +10,9 @@ from .cache import CACHE_SIZE
 
 
 @lru_cache(maxsize=CACHE_SIZE)
-def _read_json_base(path_str: str) -> pl.DataFrame:
+def _read_json_base(
+    path_str: str, columns: tuple[str, ...] | None = None
+) -> pl.DataFrame:
     """Reads and parses the base JSON file eagerly.
 
     Results are cached with LRU eviction to prevent unbounded memory growth.
@@ -25,18 +27,28 @@ def _read_json_base(path_str: str) -> pl.DataFrame:
             logger.debug(
                 f"JSON at {p} is a list of primitives. Loading into 'value' column."
             )
-            # Ensure correct type hint for DataFrame constructor
-            return pl.DataFrame({"value": data})
-        if isinstance(data, dict):
-            data = [data]  # Wrap single object in list
-        # Let Polars infer schema initially, data_path will handle selection/nesting
-        # Handle empty list case
-        if not data:
-            logger.warning(
-                f"JSON file {p} loaded as empty list. Returning empty DataFrame."
-            )
-            return pl.DataFrame()
-        return pl.DataFrame(data)
+            df = pl.DataFrame({"value": data})
+        else:
+            if isinstance(data, dict):
+                data = [data]  # Wrap single object in list
+            # Let Polars infer schema initially, data_path will handle selection/nesting
+            # Handle empty list case
+            if not data:
+                logger.warning(
+                    f"JSON file {p} loaded as empty list. Returning empty DataFrame."
+                )
+                return pl.DataFrame()
+            df = pl.DataFrame(data)
+
+        if columns:
+            # We use select strict=False or just normal select?
+            # If the user asks for columns that don't exist, we usually want it to error
+            # or fill nulls. Polars select errors if column missing.
+            # But consistent with other loaders, we assume specific columns.
+            df = df.select(columns)
+
+        return df
+
     except json.JSONDecodeError as e:
         raise DataIngestError(f"Failed to decode JSON from {p}: {e}") from e
     except Exception as e:
@@ -44,7 +56,9 @@ def _read_json_base(path_str: str) -> pl.DataFrame:
 
 
 @lru_cache(maxsize=CACHE_SIZE)
-def _read_json_remote(path_str: str) -> pl.DataFrame:
+def _read_json_remote(
+    path_str: str, columns: tuple[str, ...] | None = None
+) -> pl.DataFrame:
     """Reads and parses JSON from a remote path (http://, https://, s3://, etc.) eagerly.
 
     Uses fsspec to fetch remote files. Results are cached with LRU eviction.
@@ -63,20 +77,29 @@ def _read_json_remote(path_str: str) -> pl.DataFrame:
             raw_text = f.read()
         data = json.loads(raw_text)
 
+        df = None
         # Same logic as _read_json_base for consistency
         if isinstance(data, list) and data and not isinstance(data[0], (dict, list)):
             logger.debug(
                 f"Remote JSON at {path_str} is a list of primitives. Loading into 'value' column."
             )
-            return pl.DataFrame({"value": data})
-        if isinstance(data, dict):
+            df = pl.DataFrame({"value": data})
+        elif isinstance(data, dict):
             data = [data]  # Wrap single object in list
-        if not data:
+            df = pl.DataFrame(data)
+        elif not data:
             logger.warning(
                 f"Remote JSON file {path_str} loaded as empty list. Returning empty DataFrame."
             )
             return pl.DataFrame()
-        return pl.DataFrame(data)
+        else:
+            df = pl.DataFrame(data)
+
+        if columns:
+            df = df.select(columns)
+
+        return df
+
     except json.JSONDecodeError as e:
         raise DataIngestError(
             f"Failed to decode JSON from remote source {path_str}: {e}"

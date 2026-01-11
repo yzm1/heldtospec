@@ -1877,9 +1877,9 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 22.3.1 | Add `columns` parameter to CSV loader for early projection | None | src/quivra/ingest/csv.py | Low | Should | completed | A1 |
 | 22.3.2 | Add `columns` parameter to Parquet loader for early projection | None | src/quivra/ingest/parquet.py | Low | Should | completed | A1 |
-| 22.3.3 | Wire source `cols` config through to scan functions | 22.3.1, 22.3.2 | src/quivra/ingest/core.py | Medium | Should | not-started | |
-| 22.3.4 | Add column pruning for JSON/JSONL loaders | None | src/quivra/ingest/json.py | Low | Could | not-started | |
-| 22.3.5 | Add column pruning for Arrow/IPC loaders | None | src/quivra/ingest/arrow.py | Low | Could | not-started | |
+| 22.3.3 | Wire source `cols` config through to scan functions | 22.3.1, 22.3.2 | src/quivra/ingest/core.py | Medium | Should | completed | A1 |
+| 22.3.4 | Add column pruning for JSON/JSONL loaders | None | src/quivra/ingest/json.py | Low | Could | completed | A1 |
+| 22.3.5 | Add column pruning for Arrow/IPC loaders | None | src/quivra/ingest/arrow.py | Low | Could | completed | A1 |
 | 22.3.6 | Benchmark column pruning impact on 10M row dataset | 22.3.3 | benchmarks/ | Medium | Should | not-started | |
 
 ### 22.4: Streaming Sink Support

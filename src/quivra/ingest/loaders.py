@@ -15,8 +15,8 @@ from ..schema_cache import SCHEMA_CACHE
 # Set to 0 to disable caching entirely
 CACHE_SIZE = int(os.environ.get("QUIVRA_FILE_CACHE_SIZE", "32"))
 
-# Type definition for a loader function: takes a path string, returns a LazyFrame
-LoaderFn = Callable[[str], pl.LazyFrame]
+# Type definition for a loader function: takes a path string and optional columns, returns a LazyFrame
+LoaderFn = Callable[[str, tuple[str, ...] | None], pl.LazyFrame]
 
 _LOADER_REGISTRY: dict[str, LoaderFn] = {}
 _PLUGINS_LOADED = False
@@ -75,23 +75,58 @@ def list_supported_extensions() -> list[str]:
 
 @register_loader([".csv"])
 @lru_cache(maxsize=CACHE_SIZE)
-def read_csv(path_str: str) -> pl.LazyFrame:
+def read_csv(path_str: str, columns: tuple[str, ...] | None = None) -> pl.LazyFrame:
     """Reads a CSV file lazily using Polars scan_csv."""
-    logger.debug("Reading CSV: %s", path_str)
+    logger.debug("Reading CSV: %s (cols=%s)", path_str, columns)
+
+    # Polars expects list or None
+    cols_list = list(columns) if columns else None
 
     # Try to load schema from cache
     cached_schema = SCHEMA_CACHE.get(path_str)
     if cached_schema:
+        # If we have cached schema, we can still use it.
+        # But if columns are provided, we should check if they exist in schema?
+        # Polars scan_csv handles columns projection.
         logger.debug("Using cached schema for %s", path_str)
-        return pl.scan_csv(path_str, schema=cached_schema)
+        # Note: scan_csv with schema ignores infer_schema_length
+        return (
+            pl.scan_csv(path_str, schema=cached_schema).select(cols_list)
+            if cols_list
+            else pl.scan_csv(path_str, schema=cached_schema)
+        )
 
     # Increase infer_schema_length for better type detection
-    return pl.scan_csv(path_str, infer_schema_length=1000, ignore_errors=False)
+    # If columns projection happens here, it saves parsing unused columns?
+    # scan_csv doesn't have a 'columns' argument in older versions? It should have.
+    # Actually pl.scan_csv(..., with_column_names=...)
+    # No, it's usually `select` after scan for CSV unless using `csv` reader directly.
+    # Ah, Polars `scan_csv` DOES NOT have `columns` parameter in some versions?
+    # Let me check current Polars environment. It generally supports projection pushdown.
+    # But passing it explicitly might be needed for optimization depending on version.
+    # Actually, `pl.scan_csv` usually handles it via optimizer.
+    # But `read_csv` (eager) has `columns`.
+    # `scan_csv` relies on query optimizer.
+    # SO: Doing `pl.scan_csv(...).select(...)` is sufficient for Polars to optimize.
+    # BUT, if I put `select` inside the cached function, I get different cache entries for different columns.
+    # This is GOOD. We want to cache the plan for specific columns if we call it often.
+
+    lf = pl.scan_csv(path_str, infer_schema_length=1000, ignore_errors=False)
+    if cols_list:
+        return lf.select(cols_list)
+    return lf
 
 
 @register_loader([".parquet", ".pq", ".parq"])
 @lru_cache(maxsize=CACHE_SIZE)
-def read_parquet(path_str: str) -> pl.LazyFrame:
+def read_parquet(path_str: str, columns: tuple[str, ...] | None = None) -> pl.LazyFrame:
     """Reads a Parquet file lazily using Polars scan_parquet."""
-    logger.debug("Reading Parquet: %s", path_str)
-    return pl.scan_parquet(path_str)
+    logger.debug("Reading Parquet: %s (cols=%s)", path_str, columns)
+    cols_list = list(columns) if columns else None
+
+    # scan_parquet might optimize strictly better if we don't pass columns but select after?
+    # Or cleaner to just select.
+    lf = pl.scan_parquet(path_str)
+    if cols_list:
+        return lf.select(cols_list)
+    return lf

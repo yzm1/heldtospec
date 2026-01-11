@@ -118,6 +118,7 @@ def stream_json_to_lazyframe(
     path: str,
     json_prefix: str,
     batch_size: int | None = None,
+    columns: tuple[str, ...] | None = None,
 ) -> pl.LazyFrame:
     """Stream a large JSON file into a Polars LazyFrame.
 
@@ -133,16 +134,11 @@ def stream_json_to_lazyframe(
                      - "results.records.item" for {"results": {"records": [...]}}
         batch_size: Number of items to accumulate before creating a DataFrame.
                     Defaults to BATCH_SIZE (10000).
+        columns: Optional tuple of column names to select. If provided, only these
+                 fields are retained from the streamed objects, reducing memory usage.
 
     Returns:
         A Polars LazyFrame containing all streamed items.
-
-    Raises:
-        DataIngestError: If ijson is not installed or streaming fails.
-
-    Example:
-        >>> lf = stream_json_to_lazyframe("large_data.json", "data.records.item")
-        >>> lf.filter(pl.col("status") == "active").collect()
     """
     if not _IJSON_AVAILABLE:
         raise DataIngestError(
@@ -159,6 +155,9 @@ def stream_json_to_lazyframe(
     logger.info(
         f"Streaming JSON file: {path} (prefix: '{json_prefix}', batch_size: {batch_size})"
     )
+    if columns:
+        logger.debug(f"Pruning columns: {columns}")
+
     logger.debug(f"Using ijson backend: {_IJSON_BACKEND}")
 
     frames: list[pl.LazyFrame] = []
@@ -171,6 +170,11 @@ def stream_json_to_lazyframe(
                 if not isinstance(obj, dict):
                     # Wrap primitives or lists in a dict
                     obj = {"value": obj}
+
+                # Prune keys if columns specified
+                if columns:
+                    obj = {k: obj.get(k) for k in columns}
+
                 batch.append(obj)
                 item_count += 1
 
@@ -209,6 +213,7 @@ def stream_json_to_lazyframe(
 def stream_json_remote(
     url: str,
     json_prefix: str,
+    columns: tuple[str, ...] | None = None,
     batch_size: int | None = None,
 ) -> pl.LazyFrame:
     """Stream a remote JSON file into a Polars LazyFrame.
@@ -218,6 +223,8 @@ def stream_json_remote(
     Args:
         url: Remote URL (http://, https://, s3://, etc.)
         json_prefix: ijson-style prefix path to the array items
+        columns: Optional tuple of column names to keep. If provided, dictionaries
+            are pruned before DataFrame creation to save memory.
         batch_size: Number of items to accumulate before creating a DataFrame
 
     Returns:
@@ -239,6 +246,8 @@ def stream_json_remote(
         batch_size = BATCH_SIZE
 
     logger.info(f"Streaming remote JSON: {url} (prefix: '{json_prefix}')")
+    if columns:
+        logger.debug(f"Pruning columns: {columns}")
 
     frames: list[pl.LazyFrame] = []
     batch: list[dict] = []
@@ -249,8 +258,9 @@ def stream_json_remote(
             for obj in _iter_json_items(f, json_prefix, use_float=True):
                 if not isinstance(obj, dict):
                     obj = {"value": obj}
-                batch.append(obj)
-                item_count += 1
+
+                if columns:
+                    obj = {k: obj.get(k) for k in columns}
 
                 if len(batch) >= batch_size:
                     frames.append(pl.DataFrame(batch).lazy())
