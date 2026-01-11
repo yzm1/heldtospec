@@ -87,6 +87,11 @@ def create_parser() -> argparse.ArgumentParser:
         help="Global timeout for the pipeline execution in seconds.",
     )
     exec_group.add_argument(
+        "--profile-execution",
+        action="store_true",
+        help="Enable Python cProfile for performance debugging.",
+    )
+    exec_group.add_argument(
         "--sample",
         action="store_true",
         help="Enable data sampling (auto strategy if not specified).",

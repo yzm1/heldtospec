@@ -1880,7 +1880,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 22.3.3 | Wire source `cols` config through to scan functions | 22.3.1, 22.3.2 | src/quivra/ingest/core.py | Medium | Should | completed | A1 |
 | 22.3.4 | Add column pruning for JSON/JSONL loaders | None | src/quivra/ingest/json.py | Low | Could | completed | A1 |
 | 22.3.5 | Add column pruning for Arrow/IPC loaders | None | src/quivra/ingest/arrow.py | Low | Could | completed | A1 |
-| 22.3.6 | Benchmark column pruning impact on 10M row dataset | 22.3.3 | benchmarks/ | Medium | Should | not-started | |
+| 22.3.6 | Benchmark column pruning impact on 10M row dataset | 22.3.3 | benchmarks/ | Medium | Should | completed | A1 |
 
 ### 22.4: Streaming Sink Support
 
@@ -1911,7 +1911,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 22.6.2 | Add per-metric timing to result output | 22.6.1 | src/quivra/evaluator.py | Medium | Should | completed | A1 |
 | 22.6.3 | Add memory usage tracking per task | None | src/quivra/resources.py | Medium | Could | completed | A1 |
 | 22.6.4 | Output timing summary table at end of run | 22.6.1 | src/quivra/cli/main.py | Low | Should | completed | A1 |
-| 22.6.5 | Support cProfile/py-spy integration via --profile flag | None | src/quivra/cli/main.py | Medium | Could | not-started | |
+| 22.6.5 | Support cProfile/py-spy integration via --profile flag | None | src/quivra/cli/main.py | Medium | Could | completed | A1 |
 | 22.6.6 | Document profiling workflow for performance debugging | 22.6.1 | docs/PERFORMANCE.md | Low | Should | completed | A1 |
 
 ### 22.7: Result Caching & Memoization

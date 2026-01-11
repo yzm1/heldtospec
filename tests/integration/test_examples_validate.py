@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -19,6 +20,10 @@ def test_examples_validate_out_of_box(config_path: Path) -> None:
     if not config_path.exists():
         pytest.skip("No examples directory in this environment")
 
+    # Inject dummy credentials for examples that need them
+    env = os.environ.copy()
+    env["SLACK_WEBHOOK_URL"] = "https://hooks.slack.com/services/dummy"
+
     try:
         proc = subprocess.run(
             [
@@ -30,6 +35,7 @@ def test_examples_validate_out_of_box(config_path: Path) -> None:
                 "--validate",
             ],
             cwd=str(_REPO_ROOT),
+            env=env,
             capture_output=True,
             text=True,
             timeout=60,

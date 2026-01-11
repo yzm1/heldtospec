@@ -6,9 +6,12 @@ This module handles command-line argument parsing and dispatches commands
 to their respective handlers (validate, infer, run, etc.).
 """
 
+import cProfile
 import multiprocessing
 import os
+import pstats
 import sys
+import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -69,6 +72,28 @@ def main() -> None:
         redact_secrets=redact,
         log_format=args.log_format,
     )
+
+    if getattr(args, "profile_execution", False):
+        import atexit
+
+        logger.info("Enable execution profiling (cProfile)...")
+        profiler = cProfile.Profile()
+        profiler.enable()
+
+        def dump_profile_stats():
+            profiler.disable()
+            timestamp = int(time.time())
+            prof_file = f"quivra_profile_{timestamp}.prof"
+            try:
+                stats = pstats.Stats(profiler)
+                stats.dump_stats(prof_file)
+                # Use stderr to avoid polluting stdout (e.g. if piping json/yaml)
+                msg = f"\n[Profile data saved to: {prof_file}]\nAnalyze with: snakeviz {prof_file}"
+                print(msg, file=sys.stderr)
+            except Exception as e:
+                print(f"Failed to save profile data: {e}", file=sys.stderr)
+
+        atexit.register(dump_profile_stats)
 
     # Handle subcommands
     if hasattr(args, "command") and args.command == "contract":

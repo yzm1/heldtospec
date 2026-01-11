@@ -25,7 +25,7 @@ def test_infer_command_stdout(mock_args, capsys):
     handle_infer_command(mock_args)
     captured = capsys.readouterr()
     assert "version: '0.2'" in captured.out
-    assert "task_name: inferred_schema_check" in captured.out
+    assert "name: inferred_schema_check" in captured.out
 
 
 def test_infer_command_file_output(mock_args, tmp_path):
@@ -39,7 +39,8 @@ def test_infer_command_file_output(mock_args, tmp_path):
 
     # Parse yaml to verify validity
     data = yaml.safe_load(content)
-    assert data["sources"]["main"]["path"] == str(mock_args.path)
+    # V2 config: sources is a list, and path is in files list
+    assert data["sources"][0]["files"][0]["path"] == str(mock_args.path)
 
 
 def test_infer_command_strictness_relaxed(mock_args, capsys):

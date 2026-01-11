@@ -1,0 +1,13 @@
+
+sources:
+  - name: wide_table
+    files:
+      - alias: main
+        path: /workspaces/quivra/benchmarks/data/wide_table.parquet
+
+validate:
+  - name: check_all
+    dataset: wide_table
+    scope: each_column
+    checks:
+      - column_sum

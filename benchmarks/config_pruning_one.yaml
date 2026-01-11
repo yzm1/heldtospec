@@ -1,0 +1,14 @@
+sources:
+  - name: wide_table
+    files:
+      - alias: main
+        path: benchmarks/data/wide_table.parquet
+
+validate:
+  - name: check_one
+    dataset: wide_table
+    scope: each_column
+    strategy_options:
+      columns: [col_0]
+    checks:
+      - column_sum

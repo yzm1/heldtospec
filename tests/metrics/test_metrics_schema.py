@@ -36,7 +36,7 @@ def test_schema_match_failure_type():
 
     assert result.value == 0.0
     assert "type_mismatches" in result.details
-    assert any("expected int64" in m for m in result.details["type_mismatches"])
+    assert any("expected Int64" in m for m in result.details["type_mismatches"])
 
 
 def test_schema_match_failure_missing():

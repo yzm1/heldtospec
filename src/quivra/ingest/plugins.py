@@ -110,7 +110,18 @@ class JsonPlugin:
         is_remote = _is_remote_path(source.path)
         json_prefix = getattr(source, "json_prefix", None)
 
-        columns = tuple(source.cols) if source.cols else None
+        # Do not push down column selection if data_path is used (data is nested)
+        has_data_path = bool(getattr(source, "data_path", None))
+
+        if (
+            source.cols == "All"
+            or source.cols == "None"
+            or not source.cols
+            or has_data_path
+        ):
+            columns = None
+        else:
+            columns = tuple(source.cols)
 
         # Check if we should use streaming mode
         if json_prefix or should_use_streaming(source.path, json_prefix):
@@ -176,7 +187,10 @@ class YamlPlugin:
         from .yaml import read_yaml  # Lazy import
 
         source = cast(FileSource, source)
-        columns = tuple(source.cols) if source.cols else None
+        if source.cols == "All" or source.cols == "None" or not source.cols:
+            columns = None
+        else:
+            columns = tuple(source.cols)
         df_eager = read_yaml(source.path, columns=columns)
         return df_eager.lazy()
 
