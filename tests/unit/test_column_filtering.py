@@ -206,9 +206,7 @@ class TestColumnGlobalScopeFiltering:
         )
         task = AnalysisTask(name="test", dataset="data", scope="column_global")
         strategy = ColumnGlobalScope()
-        opts = BaseScopeOptions(
-            columns="^score_.*", exclude_columns="score_deprecated"
-        )
+        opts = BaseScopeOptions(columns="^score_.*", exclude_columns="score_deprecated")
 
         slices = list(strategy.generate_slices(df, task, opts))
         assert len(slices) == 1
@@ -254,11 +252,14 @@ class TestSliceColumnIterativeScopeFiltering:
         )
 
         slices = list(strategy.generate_slices(df, task, opts))
-        assert len(slices) == 1
-        result_df, meta = slices[0]
-        # Should have score_1 and score_2 (in range, matching filters)
-        assert set(result_df.collect_schema().names()) == {"score_1", "score_2"}
-        assert meta["columns_after_filter"] == 2
+        # Iterative scope yields one slice per column.
+        # Range score_1..score_deprecated covers [score_1, score_2, score_deprecated].
+        # Exclude 'score_deprecated' -> [score_1, score_2].
+        assert len(slices) == 2
+
+        # Verify columns in slices
+        cols = {s[1]["column"] for s in slices}
+        assert cols == {"score_1", "score_2"}
 
     def test_slice_column_no_filters(self):
         """Test SliceColumnIterativeScope without filters."""
@@ -278,10 +279,11 @@ class TestSliceColumnIterativeScopeFiltering:
         opts = SliceColumnIterativeScopeOptions(column_range="col2,col4")
 
         slices = list(strategy.generate_slices(df, task, opts))
-        assert len(slices) == 1
-        result_df, meta = slices[0]
-        # Should have all columns in range
-        assert set(result_df.collect_schema().names()) == {"col2", "col3", "col4"}
+        # Range col2..col4 covers [col2, col3, col4].
+        assert len(slices) == 3
+
+        cols = {s[1]["column"] for s in slices}
+        assert cols == {"col2", "col3", "col4"}
 
 
 class TestConfigModelIntegration:
@@ -417,10 +419,10 @@ class TestEdgeCases:
         opts = SliceColumnIterativeScopeOptions(column_range="col_b,col_c")
 
         slices = list(strategy.generate_slices(df, task, opts))
-        assert len(slices) == 1
-        result_df, _ = slices[0]
+        assert len(slices) == 2
+        cols = {s[1]["column"] for s in slices}
         # Should include both boundaries: col_b and col_c
-        assert set(result_df.collect_schema().names()) == {"col_b", "col_c"}
+        assert cols == {"col_b", "col_c"}
 
     def test_column_range_single_column(self):
         """Test column range when start == end (Task 4.2.8)."""
@@ -460,10 +462,10 @@ class TestEdgeCases:
         opts = SliceColumnIterativeScopeOptions(column_range="col_a,col_d")
 
         slices = list(strategy.generate_slices(df, task, opts))
-        assert len(slices) == 1
-        result_df, _ = slices[0]
+        assert len(slices) == 4
+        cols = {s[1]["column"] for s in slices}
         # Should include all columns
-        assert set(result_df.collect_schema().names()) == {
+        assert cols == {
             "col_a",
             "col_b",
             "col_c",

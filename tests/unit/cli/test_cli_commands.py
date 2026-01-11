@@ -84,7 +84,7 @@ def test_filesource_with_options():
     )
     assert fs.cols == ["col_a", "col_b"]
     assert fs.rename == {"col_a": "new_a"}
-    assert fs.row_query == "new_a > 10"
+    assert fs.row_filter == "new_a > 10"
     assert fs.data_path == "results.items"
     assert fs.json_columns_to_normalize == ["details"]
 

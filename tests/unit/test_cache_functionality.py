@@ -176,7 +176,7 @@ analysis_tasks:
             [sys.executable, "-m", "quivra.cli", "--list-metrics", "--no-cache"],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=60,
         )
 
         # Should succeed

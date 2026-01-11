@@ -174,6 +174,7 @@ def assert_dataframe_equals(
         If DataFrames are not equal.
     """
     import polars as pl
+    from polars.testing import assert_frame_equal
 
     # Collect if LazyFrame
     if hasattr(actual, "collect"):
@@ -205,6 +206,6 @@ def assert_dataframe_equals(
 
     # Check values
     try:
-        pl.testing.assert_frame_equal(actual, expected, check_dtype=check_dtype)
+        assert_frame_equal(actual, expected, check_dtype=check_dtype)
     except AssertionError as e:
         raise AssertionError(f"DataFrame values differ: {e}") from e

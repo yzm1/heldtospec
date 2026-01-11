@@ -2,15 +2,16 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from quivra.builder.interactive import _prompt_estimator
+from quivra.builder.steps.analysistask import prompt_estimator
 from quivra.config import AnalysisTask, DataSourceDefinition, RootConfig, ThresholdRule
 
 
-@patch("quivra.builder.interactive.questionary")
-@patch("quivra.builder.interactive.get_all_metrics")
-@patch("quivra.builder.interactive.get_metric_metadata")
+@patch("quivra.builder.steps.metrics.questionary")
+@patch("quivra.builder.steps.analysistask.questionary")
+@patch("quivra.builder.steps.analysistask.get_all_metrics")
+@patch("quivra.builder.steps.metrics.get_metric_metadata")
 def test_prompt_estimator_success(
-    mock_get_metadata, mock_get_all_metrics, mock_questionary
+    mock_get_metadata, mock_get_all_metrics, mock_q_task, mock_q_metrics
 ):
     # Setup config
     ds = DataSourceDefinition(name="ds1", files=[])
@@ -24,41 +25,43 @@ def test_prompt_estimator_success(
     mock_metadata.parameters = None
     mock_get_metadata.return_value = mock_metadata
 
-    # Mock questionary chain
-    # text prompts:
-    # 1. "Enter estimator name:" -> "task1"
-    # 2. "Min value..." -> "0"
-    # 3. "Max value..." -> "100"
-    # 4. "Exact match..." -> ""
-    mock_questionary.text.return_value.ask.side_effect = ["task1", "0", "100", ""]
+    # --- Setup Prompts ---
 
-    # select prompts:
-    # 1. "Select dataset..." -> "ds1"
-    # 2. "Select view type..." -> "columns..."
-    mock_questionary.select.return_value.ask.side_effect = [
+    # Task Prompts (analysistask.py)
+    # 1. Text: "Enter estimator name:" -> "task1"
+    mock_q_task.text.return_value.ask.side_effect = ["task1"]
+
+    # 2. Select: "Select dataset..." -> "ds1"
+    # 3. Select: "Select view type..." -> "columns (Global Column View)"
+    mock_q_task.select.return_value.ask.side_effect = [
         "ds1",
         "columns (Global Column View)",
     ]
 
-    # checkbox prompts:
-    # 1. "Select default metrics..." -> ["metric1"]
-    # 2. "Select metrics to add thresholds for..." -> ["metric1"]
-    mock_questionary.checkbox.return_value.ask.side_effect = [["metric1"], ["metric1"]]
+    # 4. Checkbox: "Select default metrics..." -> ["metric1"]
+    mock_q_task.checkbox.return_value.ask.side_effect = [["metric1"]]
 
-    # confirm prompts:
-    # 1. "Define column-specific metric rules?" -> False
-    # 2. "Do you want to define quality thresholds?" -> True
-    mock_questionary.confirm.return_value.ask.side_effect = [False, True]
+    # 5. Confirm: "Define column-specific metric rules?" -> False
+    mock_q_task.confirm.return_value.ask.side_effect = [False]
 
-    # Mock _get_available_columns_for_estimator to return empty list to avoid extra prompts
-    import quivra.builder.interactive
+    # Metrics Prompts (metrics.py)
+    # 6. Confirm: "Do you want to define quality thresholds?" -> True
+    mock_q_metrics.confirm.return_value.ask.side_effect = [True]
 
-    print(f"DEBUG: dir(interactive) = {dir(quivra.builder.interactive)}")
+    # 7. Checkbox: "Select metrics to add thresholds for..." -> ["metric1"]
+    mock_q_metrics.checkbox.return_value.ask.side_effect = [["metric1"]]
+
+    # 8. Text: "Min value..." -> "0"
+    # 9. Text: "Max value..." -> "100"
+    # 10. Text: "Exact match..." -> ""
+    mock_q_metrics.text.return_value.ask.side_effect = ["0", "100", ""]
+
+    # Mock _get_available_columns_for_estimator to return empty list
     with patch(
-        "quivra.builder.interactive._get_available_columns_for_estimator",
+        "quivra.builder.steps.analysistask._get_available_columns_for_estimator",
         return_value=[],
     ):
-        result = _prompt_estimator(config)
+        result = prompt_estimator(config)
 
     assert isinstance(result, AnalysisTask)
     assert result.name == "task1"

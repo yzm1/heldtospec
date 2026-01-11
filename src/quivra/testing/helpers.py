@@ -98,7 +98,7 @@ def mock_data_source(
 
     class MockSource(DataSourcePlugin):
         def can_handle(self, source: DataSourceDefinition) -> bool:
-            return source.type == name
+            return getattr(source, "type", None) == name
 
         def load(self, source: DataSourceDefinition) -> pl.LazyFrame:
             return data

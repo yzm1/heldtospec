@@ -1558,6 +1558,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 19.5.3 | Complete stub implementations in `resources.py` (2 pass statements) | None | src/quivra/resources.py | Low | Should | completed | A1 |
 | 19.5.4 | Complete stub implementations in `temporal.py` (2 pass statements) | None | src/metrics/temporal.py | Low | Should | completed | A1 |
 | 19.5.5 | Complete TODO items in `validation/converter.py` (skipped/duration) | None | src/quivra/validation/converter.py | Low | Should | completed | A1 |
+| 19.5.6 | Replace placeholder path in `infer/generator.py` with actual logic | None | src/quivra/infer/generator.py | Low | Should | not-started | |
+| 19.5.7 | Implement pattern detection in `infer/engine.py` | None | src/quivra/infer/engine.py | Medium | Should | not-started | |
 
 ### 19.6: Configuration & Flags
 

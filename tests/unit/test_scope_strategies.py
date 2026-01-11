@@ -175,10 +175,12 @@ def test_slice_column_iterative_strategy(
             sample_lazyframe_for_strategies, task, validated_options
         )
     )
-    assert len(slices) == 1
+    # Range order_val..col_b includes: order_val, col_a, col_b -> 3 columns
+    assert len(slices) == 3
     assert slices[0][1]["column_range_applied"] == "order_val,col_b"
-    # FIX: Use .collect_schema().names() for LazyFrame
-    assert slices[0][0].collect_schema().names() == ["order_val", "col_a", "col_b"]
+
+    cols = {s[1]["column"] for s in slices}
+    assert cols == {"order_val", "col_a", "col_b"}
 
 
 def test_slice_column_iterative_invalid_range(

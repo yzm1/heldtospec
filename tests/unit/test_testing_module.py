@@ -296,17 +296,17 @@ class TestHelpers:
 
     def test_mock_data_source(self):
         """Test mock data source creation."""
+        from unittest.mock import Mock
+
         test_df = pl.DataFrame({"id": [1, 2, 3], "value": [10, 20, 30]})
         source = mock_data_source("my_source", test_df)
 
-        from quivra.ingest.base import DataSourceDefinition
-
         # Test can_handle
-        assert source.can_handle(DataSourceDefinition(type="my_source"))
-        assert not source.can_handle(DataSourceDefinition(type="other_source"))
+        assert source.can_handle(Mock(type="my_source"))
+        assert not source.can_handle(Mock(type="other_source"))
 
         # Test load
-        loaded_df = source.load(DataSourceDefinition(type="my_source")).collect()
+        loaded_df = source.load(Mock(type="my_source")).collect()
         assert loaded_df.shape == (3, 2)
 
     def test_mock_output_target(self):
