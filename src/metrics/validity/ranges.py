@@ -107,7 +107,7 @@ class ValueRange:
                 return MetricResult(value=0)
 
             # Count rows where condition is true
-            invalid_count = df.filter(condition).collect().height
+            invalid_count = df.filter(condition).select(pl.len()).collect().item()
             return MetricResult(value=invalid_count)
 
         except Exception as e:
@@ -231,7 +231,7 @@ def monotonic_check(
         # Polars: (null <= 0) is null. filter(null) drops the row.
         # So we are good.
 
-        invalid_count = df.filter(condition).collect().height
+        invalid_count = df.filter(condition).select(pl.len()).collect().item()
 
         return MetricResult(value=invalid_count)
 

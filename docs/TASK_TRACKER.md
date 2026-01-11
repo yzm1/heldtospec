@@ -1998,9 +1998,9 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 22.16.1 | Support glob patterns in file paths (e.g., `data/*.parquet`) | None | src/quivra/ingest/core.py | Medium | Should | not-started | |
-| 22.16.2 | Use `pl.scan_parquet()` with glob for single-scan multi-file | 22.16.1 | Polars native glob | Low | Should | not-started | |
-| 22.16.3 | Use `pl.scan_csv()` with glob for multi-CSV loading | 22.16.1 | Polars native glob | Low | Should | not-started | |
+| 22.16.1 | Support glob patterns in file paths (e.g., `data/*.parquet`) | None | src/quivra/ingest/core.py | Medium | Should | completed | A1 |
+| 22.16.2 | Use `pl.scan_parquet()` with glob for single-scan multi-file | 22.16.1 | Polars native glob | Low | Should | completed | A1 |
+| 22.16.3 | Use `pl.scan_csv()` with glob for multi-CSV loading | 22.16.1 | Polars native glob | Low | Should | completed | A1 |
 | 22.16.4 | Add parallel file discovery for large directories | 22.16.1 | src/quivra/ingest/ | Medium | Could | not-started | |
 | 22.16.5 | Benchmark glob loading vs sequential file loading | 22.16.1 | benchmarks/ | Low | Should | not-started | |
 
@@ -2018,7 +2018,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 22.18.1 | Replace `.limit(1).collect().is_empty()` with `.first().is_none()` | None | src/quivra/evaluator.py | Low | Should | completed | A1 |
-| 22.18.2 | Audit all empty checks for unnecessary materialization | 22.18.1 | src/quivra/ | Low | Should | not-started | |
+| 22.18.2 | Audit all empty checks for unnecessary materialization | 22.18.1 | src/quivra/ | Low | Should | completed | A1 |
 | 22.18.3 | Use `collect_schema()` instead of collect() for schema-only checks | None | src/quivra/ | Low | Should | completed | A1 |
 
 ### 22.19: Chunked Processing
@@ -2055,7 +2055,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 23.2.2 | Implement BigQuery connector (via bigquery-python) | None | src/quivra/ingest/ | High | Could | not-started | |
 | 23.2.3 | Implement Snowflake connector | None | src/quivra/ingest/ | High | Could | not-started | |
 | 23.2.4 | Implement MotherDuck connector (cloud DuckDB) | 23.2.1 | src/quivra/ingest/ | Medium | Could | not-started | |
-| 23.2.5 | Add glob pattern support for multi-file loading (e.g., `data/*.csv`) | None | src/quivra/ingest/core.py | Medium | Should | not-started | |
+| 23.2.5 | Add glob pattern support for multi-file loading (e.g., `data/*.csv`) | None | src/quivra/ingest/core.py | Medium | Should | completed | A1 |
 | 23.2.6 | Document all connectors with connection string examples | 23.2.1-23.2.4 | docs/CUSTOM_DATA_SOURCES.md | Low | Should | not-started | |
 
 ### 23.3: Scope Extensibility

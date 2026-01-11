@@ -130,7 +130,10 @@ def outlier_count(
 
             limit = threshold * std
             outlier_count = (
-                df.filter((pl.col(col_name) - mean).abs() > limit).collect().height
+                df.filter((pl.col(col_name) - mean).abs() > limit)
+                .select(pl.len())
+                .collect()
+                .item()
             )
             return MetricResult(value=outlier_count, details={"mean": mean, "std": std})
 

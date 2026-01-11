@@ -59,7 +59,12 @@ class AllowedValues:
         try:
             # Filter for values NOT in the allowed list
             # is_in returns boolean, ~ negates it
-            invalid_count = df.filter(~pl.col(col_name).is_in(values)).collect().height
+            invalid_count = (
+                df.filter(~pl.col(col_name).is_in(values))
+                .select(pl.len())
+                .collect()
+                .item()
+            )
             return MetricResult(value=invalid_count)
 
         except Exception as e:
@@ -86,7 +91,12 @@ class ForbiddenValues:
 
         try:
             # Filter for values IN the forbidden list
-            invalid_count = df.filter(pl.col(col_name).is_in(values)).collect().height
+            invalid_count = (
+                df.filter(pl.col(col_name).is_in(values))
+                .select(pl.len())
+                .collect()
+                .item()
+            )
             return MetricResult(value=invalid_count)
 
         except Exception as e:

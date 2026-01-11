@@ -125,7 +125,7 @@ class RowCountRange:
     def __call__(
         self, df: pl.LazyFrame, min_rows: int | None = None, max_rows: int | None = None
     ) -> MetricResult:
-        count = df.collect().height
+        count = df.select(pl.len()).collect().item()
 
         if min_rows is not None and count < min_rows:
             return MetricResult(

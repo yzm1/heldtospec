@@ -55,7 +55,7 @@ class StringLengthRange:
             if condition is None:
                 return MetricResult(value=0)
 
-            invalid_count = df.filter(condition).collect().height
+            invalid_count = df.filter(condition).select(pl.len()).collect().item()
             return MetricResult(value=invalid_count)
 
         except Exception as e:
@@ -94,7 +94,10 @@ class LeadingTrailingWhitespace:
             # We want to count if EITHER matches
             pattern = r"^\s|\s$"
             invalid_count = (
-                df.filter(pl.col(col_name).str.contains(pattern)).collect().height
+                df.filter(pl.col(col_name).str.contains(pattern))
+                .select(pl.len())
+                .collect()
+                .item()
             )
 
             return MetricResult(value=invalid_count)

@@ -42,7 +42,9 @@ class FutureDateCheck:
                 # Polars can compare Date/Datetime with python objects usually.
 
             # Filter for values > ref_val
-            invalid_count = df.filter(pl.col(col_name) > ref_val).collect().height
+            invalid_count = (
+                df.filter(pl.col(col_name) > ref_val).select(pl.len()).collect().item()
+            )
             return MetricResult(value=invalid_count)
 
         except Exception as e:
