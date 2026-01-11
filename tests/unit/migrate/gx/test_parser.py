@@ -1,8 +1,11 @@
-import pytest
 import json
-import tempfile
 import os
+import tempfile
+
+import pytest
+
 from quivra.migrate.gx.parser import GXParser, GXParserError, GXSuite
+
 
 class TestGXParser:
     def test_parse_valid_suite(self):
@@ -13,19 +16,19 @@ class TestGXParser:
                 {
                     "expectation_type": "expect_column_values_to_not_be_null",
                     "kwargs": {"column": "id"},
-                    "meta": {"notes": "must be present"}
+                    "meta": {"notes": "must be present"},
                 }
-            ]
+            ],
         }
-        
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             json.dump(suite_data, f)
             path = f.name
 
         try:
             parser = GXParser()
             suite = parser.parse_file(path)
-            
+
             assert isinstance(suite, GXSuite)
             assert suite.name == "test_suite"
             assert len(suite.expectations) == 1
@@ -33,15 +36,15 @@ class TestGXParser:
             assert suite.expectations[0].kwargs["column"] == "id"
             assert suite.expectations[0].meta["notes"] == "must be present"
             assert suite.meta["created_by"] == "user"
-            
+
         finally:
             os.remove(path)
 
     def test_parse_invalid_json(self):
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             f.write("not json")
             path = f.name
-            
+
         try:
             parser = GXParser()
             with pytest.raises(GXParserError) as exc:
@@ -59,17 +62,13 @@ class TestGXParser:
     def test_skip_malformed_expectations(self):
         suite_data = {
             "expectation_suite_name": "broken_suite",
-            "expectations": [
-                {"expectation_type": "valid"},
-                {"no_type": "here"},
-                {}
-            ]
+            "expectations": [{"expectation_type": "valid"}, {"no_type": "here"}, {}],
         }
-        
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             json.dump(suite_data, f)
             path = f.name
-            
+
         try:
             parser = GXParser()
             suite = parser.parse_file(path)

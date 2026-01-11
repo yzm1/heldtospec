@@ -1,25 +1,32 @@
 import json
 from dataclasses import dataclass
-from typing import List, Any, Dict, Optional
 from pathlib import Path
+from typing import Any, Dict, List, Optional
+
 
 @dataclass
 class GXExpectation:
     """Represents a single Great Expectations expectation."""
+
     type: str
-    kwargs: Dict[str, Any]
-    meta: Dict[str, Any]
+    kwargs: dict[str, Any]
+    meta: dict[str, Any]
+
 
 @dataclass
 class GXSuite:
     """Represents a parsed Great Expectations suite."""
+
     name: str
-    expectations: List[GXExpectation]
-    meta: Dict[str, Any]
+    expectations: list[GXExpectation]
+    meta: dict[str, Any]
+
 
 class GXParserError(Exception):
     """Raised when parsing fails."""
+
     pass
+
 
 class GXParser:
     """Parses Great Expectations JSON suite files."""
@@ -38,7 +45,7 @@ class GXParser:
             GXParserError: If the file cannot be read or is invalid JSON.
         """
         try:
-            with open(path, 'r', encoding='utf-8') as f:
+            with open(path, encoding="utf-8") as f:
                 data = json.load(f)
         except FileNotFoundError:
             raise GXParserError(f"File not found: {path}")
@@ -49,7 +56,7 @@ class GXParser:
 
         return self.parse_dict(data)
 
-    def parse_dict(self, data: Dict[str, Any]) -> GXSuite:
+    def parse_dict(self, data: dict[str, Any]) -> GXSuite:
         """
         Parse a dictionary representation of a GX suite.
 
@@ -67,19 +74,13 @@ class GXParser:
         for exp in expectations_data:
             exp_type = exp.get("expectation_type")
             if not exp_type:
-                continue # Skip malformed expectations
-            
+                continue  # Skip malformed expectations
+
             kwargs = exp.get("kwargs", {})
             exp_meta = exp.get("meta", {})
-            
-            expectations.append(GXExpectation(
-                type=exp_type,
-                kwargs=kwargs,
-                meta=exp_meta
-            ))
 
-        return GXSuite(
-            name=name,
-            expectations=expectations,
-            meta=meta
-        )
+            expectations.append(
+                GXExpectation(type=exp_type, kwargs=kwargs, meta=exp_meta)
+            )
+
+        return GXSuite(name=name, expectations=expectations, meta=meta)

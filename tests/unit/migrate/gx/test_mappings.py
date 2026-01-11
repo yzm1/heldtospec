@@ -1,5 +1,7 @@
 import pytest
+
 from quivra.migrate.gx.mappings import ExpectationMapper, QuivraCheckDef
+
 
 class TestExpectationMapper:
     def test_map_not_null_default(self):
@@ -21,12 +23,7 @@ class TestExpectationMapper:
         assert result.thresholds["min"] == 1.0
 
     def test_map_between(self):
-        kwargs = {
-            "column": "age",
-            "min_value": 0,
-            "max_value": 120,
-            "strict_min": True
-        }
+        kwargs = {"column": "age", "min_value": 0, "max_value": 120, "strict_min": True}
         result = ExpectationMapper.map("expect_column_values_to_be_between", kwargs)
         assert result.name == "range_check"
         assert result.params["min"] == 0
@@ -51,4 +48,3 @@ class TestExpectationMapper:
         assert result.name == "column_mean"
         assert result.thresholds["min"] == 10
         assert result.thresholds["max"] is None
-
