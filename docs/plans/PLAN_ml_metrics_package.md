@@ -502,3 +502,146 @@ sources:
 - [Whylogs](https://whylabs.ai/whylogs) - Data logging for ML
 - [Great Expectations ML](https://docs.greatexpectations.io/) - Competitor reference
 - [scipy.stats](https://docs.scipy.org/doc/scipy/reference/stats.html) - Statistical tests
+
+---
+
+## Appendix A: Metrics Scope Definition (12.1.2)
+
+**Task**: Define which metrics belong in quivra-ml vs core  
+**Completed by**: A2  
+**Date**: 2026-01-10
+
+### A.1 Metrics in Core (quivra)
+
+Core metrics are basic data quality checks that do not require specialized ML/statistical libraries. They should work with only `polars` as a dependency.
+
+| Category | Metrics | Rationale |
+|----------|---------|-----------|
+| **Completeness** | null_count, null_rate, completeness_rate | Basic data quality, no special deps |
+| **Basic Stats** | row_count, min, max, mean, std, sum, median | Native polars support |
+| **Validity** | distinct_count, uniqueness, regex_match | Pattern matching, no stats |
+| **Schema** | column_count, schema_match, type_check | Schema validation |
+| **String** | string_length, pattern_count, email_valid | Simple string operations |
+| **Temporal** | date_range, freshness, gap_detection | Date operations |
+| **Consistency** | duplicate_rate, referential_integrity | Cross-table joins |
+
+### A.2 Metrics in quivra-ml
+
+ML-specific metrics require specialized libraries (scipy, scikit-learn) and are related to model monitoring, feature engineering, or distribution analysis.
+
+| Category | Metrics | Dependencies | Rationale |
+|----------|---------|--------------|-----------|
+| **Drift Detection** | feature_mean_drift, feature_variance_drift, feature_distribution_shift, categorical_frequency_shift | scipy.stats | KS-test, chi-square require scipy |
+| **Correlation** | pearson_r, linreg_r2, feature_target_correlation | scipy.stats or sklearn | Statistical correlation tests |
+| **Outlier Detection** | feature_outlier_rate, isolation_forest, zscore_outliers | scipy.stats or sklearn | Statistical outlier detection |
+| **Prediction Quality** | prediction_range_check, class_balance_check, prediction_agreement | sklearn.metrics | Model evaluation |
+| **Class Balance** | class_imbalance_ratio, stratification_check | sklearn | Classification-specific |
+| **Embeddings** | embedding_drift, cosine_similarity_distribution | scipy.spatial | Vector similarity |
+
+### A.3 Migration Plan
+
+Currently in core that should move to quivra-ml:
+- `pearson_r` (already in packages/quivra-ml/)
+- `linreg_r2` (already in packages/quivra-ml/)
+- Any future distribution/drift metrics
+
+### A.4 Decision Criteria
+
+A metric belongs in quivra-ml if ANY of these are true:
+1. Requires scipy.stats for statistical tests
+2. Requires scikit-learn for ML-specific operations
+3. Is specifically for ML model monitoring (predictions, features)
+4. Involves statistical distribution comparison
+5. Requires heavy numerical operations beyond polars native support
+
+---
+
+## Appendix B: Optional Dependencies (12.1.3)
+
+**Task**: Identify optional dependencies for quivra-ml  
+**Completed by**: A2  
+**Date**: 2026-01-10
+
+### B.1 Required Dependencies (in quivra-ml)
+
+```toml
+[project]
+dependencies = [
+    "quivra>=0.2.0",                    # Core quivra functionality
+    "polars>=0.19.0",                   # DataFrame operations
+]
+```
+
+### B.2 ML Dependencies (included with quivra-ml)
+
+```toml
+[project]
+dependencies = [
+    # ... core deps above ...
+    "scipy>=1.10.0",                    # Statistical tests (KS-test, chi-square)
+    "scikit-learn>=1.3.0",              # ML utilities, metrics, preprocessing
+]
+```
+
+**Why these versions:**
+- scipy 1.10.0: Stable stats module, Python 3.10+ support
+- scikit-learn 1.3.0: Latest stable, improved APIs
+
+### B.3 Optional Extensions for quivra-ml
+
+```toml
+[project.optional-dependencies]
+# Heavy dependencies for specialized use cases
+embeddings = [
+    "sentence-transformers>=2.0.0",     # Embedding generation
+    "torch>=2.0.0",                     # For sentence-transformers
+]
+visualization = [
+    "plotly>=5.0.0",                    # Distribution visualization
+]
+```
+
+### B.4 Dependencies to Avoid
+
+Keep these OUT of quivra-ml to reduce bloat:
+- `tensorflow`, `pytorch` (massive, use only in embeddings extra)
+- `pandas` (prefer polars for consistency)
+- `numpy` (use polars for arrays, implicit via scipy/sklearn)
+- `statsmodels` (scipy.stats covers most needs)
+
+### B.5 Core Quivra Dependency Philosophy
+
+Core quivra should remain lightweight with minimal dependencies:
+
+```toml
+# Core quivra (no ML)
+dependencies = [
+    "polars>=0.19.0",       # DataFrame engine
+    "pydantic>=2.0.0",      # Config validation
+    "pyyaml>=6.0.0",        # Config files
+    "click>=8.0.0",         # CLI
+    "rich>=13.0.0",         # Pretty output
+]
+```
+
+Optional groups in core for format support:
+- `quivra[excel]` → openpyxl
+- `quivra[parquet]` → (included in polars)
+- `quivra[delta]` → deltalake
+- `quivra[iceberg]` → pyiceberg
+
+### B.6 Import Strategy
+
+```python
+# In quivra-ml metrics
+try:
+    from scipy import stats
+except ImportError:
+    raise ImportError(
+        "scipy is required for quivra-ml metrics. "
+        "Install with: pip install quivra-ml"
+    )
+```
+
+This ensures clear error messages when dependencies are missing.
+

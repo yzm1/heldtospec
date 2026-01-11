@@ -831,8 +831,8 @@
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 12.1.1 | **Create PLAN_ml_metrics_package.md** - scope, metrics list, dependencies | None | docs/plans/ | Medium | Should | completed | A1 |
-| 12.1.2 | Define which metrics belong in quivra-ml vs core | 12.1.1 | drift, distribution, feature stats | Low | Should | in-progress | A2 |
-| 12.1.3 | Identify optional dependencies (scikit-learn, scipy, etc.) | 12.1.1 | Keep core dependency-light | Low | Should | in-progress | A2 |
+| 12.1.2 | Define which metrics belong in quivra-ml vs core | 12.1.1 | drift, distribution, feature stats | Low | Should | completed | A2 |
+| 12.1.3 | Identify optional dependencies (scikit-learn, scipy, etc.) | 12.1.1 | Keep core dependency-light | Low | Should | completed | A2 |
 | 12.1.4 | Design plugin registration for ML metrics | 12.1.1, 10.3 | Entry points | Medium | Should | not-started | |
 | 12.1.5 | Create quivra-ml package skeleton | 12.1.1-12.1.4 | packages/quivra-ml/ | Medium | Should | not-started | |
 | 12.1.6 | Migrate relevant metrics to quivra-ml | 12.1.5 | src/metrics/ml/ | Medium | Should | not-started | |
@@ -1535,7 +1535,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 19.3.1 | Fix 10+ failing integration tests | None | tests/integration/ | Medium | Must | completed | A1 |
 | 19.3.2 | Resolve test collection error in integration suite | None | pytest output | Low | Must | completed | A1 |
-| 19.3.3 | Increase test coverage (currently ~78%) to 85%+ | 19.3.1 | pytest-cov | Medium | Should | not-started | |
+| 19.3.3 | Increase test coverage (currently ~78%) to 85%+ | 19.3.1 | pytest-cov | Medium | Should | in-progress | A3 |
 
 ### 19.4: Large File Refactoring
 
