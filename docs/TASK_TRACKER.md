@@ -1908,11 +1908,11 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 22.6.1 | Add --profile-timing flag to output per-task timing | None | src/quivra/cli/main.py | Medium | Should | completed | A1 |
-| 22.6.2 | Add per-metric timing to result output | 22.6.1 | src/quivra/evaluator.py | Medium | Should | not-started | |
-| 22.6.3 | Add memory usage tracking per task | None | src/quivra/resources.py | Medium | Could | not-started | |
+| 22.6.2 | Add per-metric timing to result output | 22.6.1 | src/quivra/evaluator.py | Medium | Should | completed | A1 |
+| 22.6.3 | Add memory usage tracking per task | None | src/quivra/resources.py | Medium | Could | completed | A1 |
 | 22.6.4 | Output timing summary table at end of run | 22.6.1 | src/quivra/cli/main.py | Low | Should | completed | A1 |
 | 22.6.5 | Support cProfile/py-spy integration via --profile flag | None | src/quivra/cli/main.py | Medium | Could | not-started | |
-| 22.6.6 | Document profiling workflow for performance debugging | 22.6.1 | docs/PERFORMANCE.md | Low | Should | not-started | |
+| 22.6.6 | Document profiling workflow for performance debugging | 22.6.1 | docs/PERFORMANCE.md | Low | Should | completed | A1 |
 
 ### 22.7: Result Caching & Memoization
 

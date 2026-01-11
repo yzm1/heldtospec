@@ -13,6 +13,37 @@ from typing import Any, Callable, Dict, Generator, List, Optional, Union
 from .log import logger
 
 
+def get_current_memory_usage() -> int:
+    """
+    Returns the current Resident Set Size (RSS) memory usage in bytes.
+    Tries reading /proc/self/status (Linux) for accurate current usage.
+    Falls back to resource.getrusage() (Peak usage) or 0.
+    """
+    # Linux-specific exact RSS
+    try:
+        if os.path.exists("/proc/self/status"):
+            with open("/proc/self/status") as f:
+                for line in f:
+                    if line.startswith("VmRSS:"):
+                        # Format: VmRSS:    1234 kB
+                        parts = line.split()
+                        if len(parts) >= 2:
+                            return int(parts[1]) * 1024
+    except Exception:
+        pass
+
+    # Fallback to peak RSS via resource module
+    try:
+        import resource
+
+        # ru_maxrss is in kilobytes on Linux
+        usage_kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return usage_kb * 1024
+    except ImportError:
+        logger.debug(f"Failed to get memory usage: {e}")
+        return 0
+
+
 class CleanupPriority(IntEnum):
     """Priority levels for resource cleanup tasks."""
 

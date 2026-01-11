@@ -134,6 +134,37 @@ When enabled, Quivra instructs Polars to use its streaming engine where possible
 - **Performance**: Streaming adds overhead for small datasets. It is generally slower than the default engine if data fits comfortably in RAM.
 - **Support**: Custom metrics must explicitly opt-in to receive the `streaming=True` parameter. Built-in aggregation metrics (sum, count, mean, min, max) fully support it.
 
+## Profiling & Observability
+
+Quivra provides built-in tools to help you understand where time and resources are being spent during pipeline execution.
+
+### `--profile-timing`
+
+Use the `--profile-timing` flag to output detailed execution timing and memory usage tables at the end of a run.
+
+```bash
+quivra run -c config.yaml --profile-timing
+```
+
+This generates two tables:
+1.  **Data Source Setup Timing**: Time spent configuring and initializing data sources (e.g., schema inference, file listing).
+2.  **Task Execution Timing**: Time taken to execute each analysis task, including data slicing and metric computation.
+
+It also includes a **Mem Delta (MB)** column, showing the change in resident memory usage (RSS) during the task execution. This helps identify memory-intensive tasks or likely leaks.
+
+### `--explain`
+
+To debug query performance, use the `--explain` flag. This prints the optimized query plan that Polars will execute for each data source.
+
+```bash
+quivra run -c config.yaml --explain
+```
+
+Look for:
+-   `projection_pushdown`: Are unused columns being excluded early?
+-   `predicate_pushdown`: Are filters being pushed to the scan level?
+-   `streaming`: Is the streaming engine being used (if enabled)?
+
 ## Benchmarking
 
 Use the scripts in `benchmarks/` to track performance over time.

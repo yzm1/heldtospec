@@ -14,6 +14,7 @@ from .errors import ConfigError, ExitCode, QuivraError
 from .evaluator import ThresholdViolation, run_analysis_task
 from .log import logger
 from .resilience import ResilientExecutor
+from .resources import get_current_memory_usage
 from .results import DegradationMode, ExecutionStatus, RunResult, TaskResult
 from .retry import RetryPolicy
 from .sampling import SamplingConfig
@@ -231,6 +232,7 @@ class PipelineExecutor:
     ) -> TaskResult:
         dataset = data_sources_cache[task_config.data_source_name]
         start = time.time()
+        start_mem = get_current_memory_usage()
 
         try:
             # Create scope iterator from the scope strategy
@@ -254,6 +256,9 @@ class PipelineExecutor:
                 executor=executor,
                 streaming=self.streaming,  # Propagate streaming flag
             )
+
+            end_mem = get_current_memory_usage()
+            mem_delta_mb = (end_mem - start_mem) / (1024 * 1024)
 
             status = ExecutionStatus.SUCCESS
             error_msg = None
@@ -292,15 +297,19 @@ class PipelineExecutor:
                 violations=violations,
                 error=error_msg,
                 duration_seconds=time.time() - start,
+                memory_delta_mb=mem_delta_mb,
             )
 
         except Exception as e:
             logger.error(f"Error running task '{task_config.name}': {e}", exc_info=True)
+            end_mem = get_current_memory_usage()
+            mem_delta_mb = (end_mem - start_mem) / (1024 * 1024)
             return TaskResult(
                 task_name=task_config.name,
                 status=ExecutionStatus.FAILURE,
                 error=str(e),
                 duration_seconds=time.time() - start,
+                memory_delta_mb=mem_delta_mb,
             )
 
     def _print_timing_summary(
@@ -326,6 +335,7 @@ class PipelineExecutor:
         task_table.add_column("Task Name", style="magenta")
         task_table.add_column("Status", style="yellow")
         task_table.add_column("Time (s)", justify="right", style="green")
+        task_table.add_column("Mem Delta (MB)", justify="right", style="cyan")
 
         for task in tasks_results:
             status_style = "green" if task.is_success else "red"
@@ -333,6 +343,7 @@ class PipelineExecutor:
                 task.task_name,
                 f"[{status_style}]{task.status.value}[/]",
                 f"{task.duration_seconds:.3f}",
+                f"{task.memory_delta_mb:.2f}",
             )
 
         console.print(task_table)

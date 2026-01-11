@@ -43,6 +43,7 @@ class TaskResult:
     violations: list[ThresholdViolation] = field(default_factory=list)
     error: str | None = None
     duration_seconds: float = 0.0
+    memory_delta_mb: float = 0.0
 
     @property
     def is_success(self) -> bool:
