@@ -44,6 +44,18 @@ def get_current_memory_usage() -> int:
         return 0
 
 
+def force_memory_reclaim() -> int:
+    """
+    Forces garbage collection to reclaim memory from released objects.
+    Returns the number of unreachable objects found.
+    """
+    import gc
+
+    n = gc.collect()
+    logger.debug(f"Memory reclaim: {n} objects collected.")
+    return n
+
+
 class CleanupPriority(IntEnum):
     """Priority levels for resource cleanup tasks."""
 

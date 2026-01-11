@@ -393,6 +393,76 @@ For enterprise migrations, contact the maintainers for:
 4. **Test**: Run both tools side-by-side on a sample dataset
 5. **Switch**: Gradually replace GX checkpoints with Quivra configs
 
+## Automated Migration Tool
+
+Quivra v0.3.0+ includes a CLI tool to automatically convert your Great Expectations suites into Quivra configuration files.
+
+### Usage
+
+Use the `quivra migrate gx` command to convert a JSON suite file.
+
+```bash
+quivra migrate gx <path_to_suite.json> -o <output_config.yaml>
+```
+
+### Example
+
+Input (`suite.json`):
+```json
+{
+  "expectation_suite_name": "users_check",
+  "expectations": [
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": { "column": "id" }
+    }
+  ]
+}
+```
+
+Command:
+```bash
+quivra migrate gx suites/users_check.json -o configs/users.yaml
+```
+
+Output:
+```text
+Migration Summary
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━┓
+┃ Category                 ┃ Count ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━┩
+│ Supported Expectations   │     1 │
+│ Unsupported Expectations │     0 │
+│ Success Rate             │ 100.0%│
+└──────────────────────────┴───────┘
+
+Quivra configuration saved to configs/users.yaml
+```
+
+The generated YAML will look like this:
+```yaml
+version: "v0.2"
+data_sources:
+  - name: users_check
+    files:
+      - alias: main
+        path: REPLACE_WITH_DATA_PATH # Update this manually
+analysis_tasks:
+  - name: users_check
+    dataset: users_check
+    scope: table
+    checks:
+      - column_null_percentage:
+          column: id
+          max: 0.0
+```
+
+### Post-Migration Checklist
+
+1. **Update file paths**: The tool uses a placeholder `REPLACE_WITH_DATA_PATH`. You must update the `path` in the `data_sources` section to point to your actual data files.
+2. **Review validation logic**: Check that the mapped metrics (e.g. `column_null_percentage`) align with your intent.
+3. **Handle unsupported items**: If the tool reports unsupported expectations, you may need to implement them as [Custom Metrics](CUSTOM_METRICS.md).
+
 ---
 
 **Note**: This guide reflects Quivra v0.2.0. For the latest migration tools and mappings, see the [GitHub repository](https://github.com/yzm1/quivra).

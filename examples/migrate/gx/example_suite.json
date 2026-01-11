@@ -1,0 +1,33 @@
+{
+    "data_asset_type": "Dataset",
+    "expectation_suite_name": "example_suite",
+    "expectations": [
+        {
+            "expectation_type": "expect_table_row_count_to_be_between",
+            "kwargs": {
+                "max_value": 10000,
+                "min_value": 0
+            },
+            "meta": {}
+        },
+        {
+            "expectation_type": "expect_column_values_to_not_be_null",
+            "kwargs": {
+                "column": "user_id"
+            },
+            "meta": {}
+        },
+        {
+            "expectation_type": "expect_column_values_to_be_between",
+            "kwargs": {
+                "column": "age",
+                "min_value": 18,
+                "max_value": 99
+            },
+            "meta": {}
+        }
+    ],
+    "meta": {
+        "great_expectations_version": "0.15.0"
+    }
+}

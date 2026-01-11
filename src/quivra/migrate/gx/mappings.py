@@ -38,7 +38,13 @@ class ExpectationMapper:
         mapper = cls._registry.get(expectation_type)
         if not mapper:
             return None
-        return mapper(kwargs)
+        check_def = mapper(kwargs)
+
+        # Post-processing: Inject 'column' if present in kwargs and not already in params
+        if check_def and "column" in kwargs and "column" not in check_def.params:
+            check_def.params["column"] = kwargs["column"]
+
+        return check_def
 
     @classmethod
     def get_supported_expectations(cls) -> list[str]:

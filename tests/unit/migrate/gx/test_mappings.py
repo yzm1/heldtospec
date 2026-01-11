@@ -9,6 +9,7 @@ class TestExpectationMapper:
         result = ExpectationMapper.map("expect_column_values_to_not_be_null", kwargs)
         assert result.name == "column_null_percentage"
         assert result.thresholds == {"max": 0.0}
+        assert result.params["column"] == "id"
 
     def test_map_not_null_mostly(self):
         kwargs = {"column": "id", "mostly": 0.9}

@@ -1170,9 +1170,9 @@
 | 16.8.6 | Implement `quivra migrate from-gx` CLI command | 16.8.5 | CLI | Low | Should | completed | A2 |
 | 16.8.7 | Implement migration report (success, partial, unsupported) | 16.8.5 | Console output | Low | Should | completed | A2 |
 | 16.8.8 | Implement extended expectation mappings | 16.8.4 | Additional expectations | Medium | Could | not-started | |
-| 16.8.9 | Implement `--preview` flag for dry run | 16.8.6 | CLI option | Low | Should | in-progress | A2 |
+| 16.8.9 | Implement `--preview` flag for dry run | 16.8.6 | CLI option | Low | Should | completed | A2 |
 | 16.8.10 | Document GX migration path | 16.8.6 | docs/MIGRATING_FROM_GX.md | Low | Must | completed | A2 |
-| 16.8.11 | Add GX migration examples | 16.8.10 | examples/migrate/ | Low | Should | in-progress | A2 |
+| 16.8.11 | Add GX migration examples | 16.8.10 | examples/migrate/ | Low | Should | completed | A2 |
 
 ---
 
@@ -1886,17 +1886,17 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 22.4.1 | Implement sink_parquet() for streaming Parquet output | None | src/quivra/cli/main.py | Medium | Should | not-started | |
-| 22.4.2 | Implement sink_csv() for streaming CSV output | None | src/quivra/output/ | Medium | Could | not-started | |
-| 22.4.3 | Add --streaming-output flag to enable sink mode | 22.4.1 | src/quivra/cli/main.py | Low | Should | not-started | |
-| 22.4.4 | Benchmark memory usage: collect+write vs sink | 22.4.1 | benchmarks/ | Medium | Should | not-started | |
-| 22.4.5 | Document streaming sink usage and memory benefits | 22.4.3 | docs/PERFORMANCE.md | Low | Should | not-started | |
+| 22.4.1 | Implement sink_parquet() for streaming Parquet output | None | src/quivra/cli/main.py | Medium | Should | completed | A1 |
+| 22.4.2 | Implement sink_csv() for streaming CSV output | None | src/quivra/output/ | Medium | Could | completed | A1 |
+| 22.4.3 | Add --streaming-output flag to enable sink mode | 22.4.1 | src/quivra/cli/main.py | Low | Should | completed | A1 |
+| 22.4.4 | Benchmark memory usage: collect+write vs sink | 22.4.1 | benchmarks/ | Medium | Should | completed | A1 |
+| 22.4.5 | Document streaming sink usage and memory benefits | 22.4.3 | docs/PERFORMANCE.md | Low | Should | completed | A1 |
 
 ### 22.5: Metric Computation Batching
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 22.5.1 | Design metric batching strategy for compatible metrics | None | src/quivra/evaluator.py | Medium | Should | not-started | |
+| 22.5.1 | Design metric batching strategy for compatible metrics | None | src/quivra/evaluator.py | Medium | Should | completed | A1 |
 | 22.5.2 | Identify batchable metrics (null_count, mean, min, max, std, etc.) | 22.5.1 | src/quivra/metrics/ | Low | Should | not-started | |
 | 22.5.3 | Implement single-pass multi-metric evaluator | 22.5.2 | src/quivra/evaluator.py | High | Should | not-started | |
 | 22.5.4 | Add --batch-metrics flag to enable/disable batching | 22.5.3 | src/quivra/cli/main.py | Low | Should | not-started | |
@@ -1973,7 +1973,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 22.13.1 | Add rechunk() after heavy operations to optimize memory layout | None | src/quivra/ingest/ | Low | Could | not-started | |
-| 22.13.2 | Implement explicit DataFrame release after processing | None | src/quivra/resources.py | Medium | Should | not-started | |
+| 22.13.2 | Implement explicit DataFrame release after processing | None | src/quivra/resources.py | Medium | Should | completed | A1 |
 | 22.13.3 | Add memory usage reporting in benchmark output | None | benchmarks/ | Low | Should | completed | A1 |
 
 ### 22.14: Polars Streaming Engine

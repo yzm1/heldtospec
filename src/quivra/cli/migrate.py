@@ -1,4 +1,5 @@
 import argparse
+import logging
 import shutil
 import sys
 from pathlib import Path
@@ -6,9 +7,13 @@ from typing import Optional
 
 import yaml
 
-from ..config.versioning import ConfigMigrator, SchemaVersion
-from ..errors import ExitCode
-from ..log import logger
+from ..config.versioning import ConfigMigrator
+
+logger = logging.getLogger(__name__)
+
+
+from ..migrate.gx.generator import generate_config as generate_gx_config
+from ..migrate.gx.parser import GXParser
 
 
 def migrate_config(
@@ -45,6 +50,10 @@ def migrate_config(
             logger.info(
                 f"Config is already at version {target_version}. No migration needed."
             )
+            # FORCE write if output_path is specified, even if version match?
+            # Or just copy?
+            if output_path:
+                shutil.copy2(config_path, output_path)
             return 0
 
         logger.info(
@@ -84,50 +93,182 @@ def migrate_config(
         return 1
 
 
+def migrate_gx(
+    suite_path: Path, output_path: Path | None, dry_run: bool = False
+) -> int:
+    """Migrate a Great Expectations suite to valid Quivra config."""
+    parser = GXParser()
+    try:
+        suite = parser.parse_file(str(suite_path))
+        result = generate_gx_config(
+            suite, source_name="migrated_from_gx", file_path="REPLACE_WITH_DATA_PATH"
+        )
+
+        # Serialize first to ensure valid YAML
+        config_yaml = yaml.dump(result.config, sort_keys=False)
+
+        # Report to console
+        supported_count = len(result.supported_specs)
+        unsupported_count = len(result.unsupported_specs)
+
+        try:
+            from rich.console import Console
+            from rich.panel import Panel
+            from rich.syntax import Syntax
+            from rich.table import Table
+
+            console = Console()
+
+            if dry_run:
+                console.print(
+                    Panel(
+                        "PREVIEW MODE - No files will be written", style="bold yellow"
+                    )
+                )
+
+            # Summary Table
+            table = Table(
+                title="Migration Summary", show_header=True, header_style="bold magenta"
+            )
+            table.add_column("Category", style="cyan")
+            table.add_column("Count", justify="right")
+
+            table.add_row(
+                "Supported Expectations",
+                str(supported_count),
+                style="green" if supported_count > 0 else "",
+            )
+            table.add_row(
+                "Unsupported Expectations",
+                str(unsupported_count),
+                style="red" if unsupported_count > 0 else "",
+            )
+            table.add_row("Success Rate", f"{result.success_rate:.1%}")
+
+            console.print("\n")
+            console.print(table)
+
+            if result.unsupported_specs:
+                console.print("\n[bold red]Unsupported Expectations:[/bold red]")
+                unsupported_table = Table(show_header=True)
+                unsupported_table.add_column("Type", style="red")
+                # Group by type to keep it clean
+                from collections import Counter
+
+                counts = Counter(e.type for e in result.unsupported_specs)
+                for exp_type, count in counts.items():
+                    unsupported_table.add_row(f"{exp_type} ({count})")
+                console.print(unsupported_table)
+                console.print(
+                    "\n[italic]These items were skipped. You may need to implement custom metrics for them.[/italic]"
+                )
+
+            if dry_run:
+                console.print("\n[bold]Generated Configuration Preview:[/bold]")
+                syntax = Syntax(config_yaml, "yaml", theme="monokai", line_numbers=True)
+                console.print(syntax)
+                return 0
+
+        except ImportError:
+            # Fallback for when rich is not available
+            if dry_run:
+                logger.info("PREVIEW MODE - No files will be written")
+
+            if result.unsupported_specs:
+                logger.warning(f"Found {unsupported_count} unsupported expectations:")
+                for exp in result.unsupported_specs:
+                    logger.warning(f"  - {exp.type}")
+            logger.info(
+                f"Summary: {supported_count} supported, {unsupported_count} unsupported ({result.success_rate:.1%})"
+            )
+
+            if dry_run:
+                print("--- Config Preview ---")
+                print(config_yaml)
+                print("----------------------")
+                return 0
+
+        if output_path is None:
+            logger.error("Output path is required unless using --dry-run/--preview")
+            return 1
+
+        with open(output_path, "w") as f:
+            f.write(config_yaml)
+
+        logger.info(f"Quivra configuration saved to {output_path}")
+        return 0
+    except Exception as e:
+        logger.error(f"GX Migration failed: {e}")
+        return 1
+
+
 # Register commands for CLI integration
 def register_migrate_commands(subparsers):
-    parser = subparsers.add_parser(
+    migrate_parser = subparsers.add_parser(
         "migrate",
-        help="Migrate configuration files to the latest version",
-        description="Updates configuration files from older schema versions (e.g., v0.1) to the current version.",
+        help="Migrate configurations",
+        description="Migration tools for Quivra configurations and external formats.",
     )
-    parser.add_argument(
+
+    migrate_subparsers = migrate_parser.add_subparsers(
+        dest="migrate_type", required=True, help="Type of migration"
+    )
+
+    # 'config' subcommand
+    config_parser = migrate_subparsers.add_parser(
+        "config", help="Upgrade Quivra config file version"
+    )
+    config_parser.add_argument(
         "config", type=Path, help="Path to the configuration file to migrate"
     )
-    parser.add_argument(
+    config_parser.add_argument(
         "-o", "--output", type=Path, help="Output path (defaults to overwriting input)"
     )
-    parser.add_argument(
+    config_parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Simulate migration and print result without saving",
     )
-    parser.add_argument(
+    config_parser.add_argument(
         "--backup",
         action="store_true",
         help="Create a backup (.bak) of the original file before overwriting",
     )
-
-    def handler(args):
-        return migrate_config(
+    config_parser.set_defaults(
+        func=lambda args: migrate_config(
             args.config,
             output_path=args.output,
             dry_run=args.dry_run,
             backup=args.backup,
         )
-
-    parser.set_defaults(func=handler)
-
-def handle_migrate_command(args) -> ExitCode:
-    result = migrate_config(
-        args.config,
-        output_path=args.output,
-        dry_run=args.dry_run,
-        backup=args.backup,
     )
-    return ExitCode.SUCCESS if result == 0 else ExitCode.CONFIG_ERROR
+
+    # 'gx' subcommand
+    gx_parser = migrate_subparsers.add_parser(
+        "gx", help="Migrate from Great Expectations suite"
+    )
+    gx_parser.add_argument("suite", type=Path, help="Path to GX suite JSON file")
+    gx_parser.add_argument(
+        "-o",
+        "--output",
+        type=Path,
+        required=False,
+        help="Output Quivra YAML file path (required unless --preview is used)",
+    )
+    gx_parser.add_argument(
+        "--preview",
+        "--dry-run",
+        dest="dry_run",
+        action="store_true",
+        help="Preview the generated configuration without saving to file",
+    )
+    gx_parser.set_defaults(
+        func=lambda args: migrate_gx(args.suite, args.output, dry_run=args.dry_run)
+    )
+
 
 from ..errors import ExitCode
+
 
 def handle_migrate_command(args) -> ExitCode:
     """Entry point for the migrate command."""
