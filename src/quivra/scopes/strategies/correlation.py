@@ -1,4 +1,5 @@
 from typing import Any, Iterator
+
 import polars as pl
 from pydantic import AliasChoices, Field
 
@@ -8,6 +9,7 @@ from ...errors import ConfigError, ScopeError
 from ...log import logger
 from .base import Scope
 from .registry import register_scope
+
 
 class PredictorTargetCorrelationScopeOptions(BaseScopeOptions):
     predictor_cols: list[str] = Field(min_length=1)
@@ -39,7 +41,7 @@ class PredictorTargetCorrelationScope(Scope):
             if c not in avail_cols
         ]
         if missing:
-             raise ConfigError(
+            raise ConfigError(
                 f"Task '{task_name}', {self.scope_name}: Missing columns specified in scope_options: {missing} (available: {avail_cols})"
             )
 
@@ -69,7 +71,7 @@ class PredictorTargetCorrelationScope(Scope):
                 group_keys_list = group_keys_df[opts.group_by[0]].to_list()
             else:
                 group_keys_list = [tuple(row) for row in group_keys_df.iter_rows()]
-        
+
         for grp_key_val in group_keys_list:
             meta = {"scope": self.scope_name, "task_name": task.name}
             grp_df = df
@@ -81,21 +83,24 @@ class PredictorTargetCorrelationScope(Scope):
                 filter_expr = pl.lit(True)
                 for i, key_col in enumerate(opts.group_by):
                     filter_expr &= pl.col(key_col) == current_group_keys[i]
-                
+
                 grp_df = df.filter(filter_expr)
                 meta.update(dict(zip(opts.group_by, current_group_keys, strict=False)))
-            
-            # Correctly yield X (DataFrame) and y (Series) pair for correlation metric
+
+            # Optimization: Materialize group data once to avoid repeated scans per target column
             try:
-                # Need to resolve columns here too? Not really, as they are explicit.
-                # However, filters *could* apply if we want consistency.
-                # For now, stick to explicit columns.
-                X = grp_df.select(opts.predictor_cols)
+                # Collect all needed columns at once
+                needed_cols = list(set(opts.predictor_cols + opts.target_cols))
+                # Materialize
+                pdf = grp_df.select(needed_cols).collect()
+
+                # Create LazyFrame for predictors (backed by in-memory data)
+                X = pdf.lazy().select(opts.predictor_cols)
+
                 for t_col_idx, t_col in enumerate(opts.target_cols):
-                    # We must collect Y to Series because correlation usually needs series.
-                    # But if we return LazyFrames, Evaluator needs to handle it.
-                    # The original code collected y to Series.
-                    y = grp_df.select(t_col).collect().to_series()
+                    # Extract y directly from memory
+                    y = pdf.get_column(t_col)
+
                     current_meta = {
                         **meta,
                         "target_column": t_col,
@@ -103,7 +108,7 @@ class PredictorTargetCorrelationScope(Scope):
                     }
                     yield (X.clone(), y), current_meta
             except Exception as e:
-                t_col = t_col if 't_col' in locals() else 'unknown'
+                t_col = t_col if "t_col" in locals() else "unknown"
                 logger.error(
                     f"Error processing target '{t_col}' for group {grp_key_val}: {e}",
                     exc_info=True,

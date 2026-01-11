@@ -374,6 +374,7 @@ def main() -> None:
                     retry_policy=retry_policy,
                     sampling_config=sampling_config,
                     explain=getattr(args, "explain", False),
+                    explain_optimized=getattr(args, "explain_optimized", False),
                     streaming=getattr(args, "streaming", False),
                     profile_timing=getattr(args, "profile_timing", False),
                 )

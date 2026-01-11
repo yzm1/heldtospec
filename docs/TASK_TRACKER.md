@@ -1966,7 +1966,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 22.12.1 | Audit .to_list() and .to_dicts() calls for necessity | None | src/quivra/ | Low | Should | completed | A1 |
 | 22.12.2 | Replace list appends in loops with list comprehensions | None | src/quivra/ | Low | Should | completed | A1 |
-| 22.12.3 | Avoid repeated .unique().collect() in scope iteration | None | src/quivra/scopes/strategies.py | Medium | Should | not-started | |
+| 22.12.3 | Avoid repeated .unique().collect() in scope iteration | None | src/quivra/scopes/strategies.py | Medium | Should | completed | A1 |
 
 ### 22.13: Memory Optimization
 
@@ -1991,8 +1991,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 22.15.1 | Add `.explain()` output option for LazyFrame queries | None | src/quivra/cli/main.py | Low | Should | completed | A1 |
 | 22.15.2 | Add `--explain` CLI flag to show query plan before execution | 22.15.1 | src/quivra/cli/main.py | Low | Should | completed | A1 |
-| 22.15.3 | Add `--explain-optimized` to show optimized query plan | 22.15.1 | Uses lf.explain(optimized=True) | Low | Could | not-started | |
-| 22.15.4 | Document query plan interpretation for debugging | 22.15.1 | docs/DEBUGGING.md | Low | Should | not-started | |
+| 22.15.3 | Add `--explain-optimized` to show optimized query plan | 22.15.1 | Uses lf.explain(optimized=True) | Low | Could | completed | A1 |
+| 22.15.4 | Document query plan interpretation for debugging | 22.15.1 | docs/DEBUGGING.md | Low | Should | completed | A1 |
 
 ### 22.16: Multi-File Loading Optimization
 

@@ -28,11 +28,13 @@ class PipelineExecutor:
         self,
         mode: DegradationMode = DegradationMode.ALLOW_PARTIAL,
         explain: bool = False,
+        explain_optimized: bool = False,
         streaming: bool = False,
         profile_timing: bool = False,
     ):
         self.mode = mode
         self.explain = explain
+        self.explain_optimized = explain_optimized
         self.streaming = streaming
         self.profile_timing = profile_timing
 
@@ -85,14 +87,26 @@ class PipelineExecutor:
                 # Print query plan if explain mode is enabled
                 if self.explain:
                     try:
-                        plan = lf.explain()
-                        print(f"\n=== Query Plan for '{ds_def.name}' ===")
+                        plan = lf.explain(optimized=False)
+                        print(f"\n=== Logical Query Plan for '{ds_def.name}' ===")
                         print(plan)
                         print("=" * 40)
                         sys.stdout.flush()
                     except Exception as e:
                         logger.warning(
-                            f"Could not generate explain plan for '{ds_def.name}': {e}"
+                            f"Could not generate logical explain plan for '{ds_def.name}': {e}"
+                        )
+
+                if self.explain_optimized:
+                    try:
+                        plan = lf.explain(optimized=True)
+                        print(f"\n=== Optimized Query Plan for '{ds_def.name}' ===")
+                        print(plan)
+                        print("=" * 40)
+                        sys.stdout.flush()
+                    except Exception as e:
+                        logger.warning(
+                            f"Could not generate optimized explain plan for '{ds_def.name}': {e}"
                         )
 
                 res_exec.record_result(True)

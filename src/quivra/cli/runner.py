@@ -31,6 +31,7 @@ def run_pipeline(
     retry_policy: RetryPolicy | None = None,
     sampling_config: SamplingConfig | None = None,
     explain: bool = False,
+    explain_optimized: bool = False,
     streaming: bool = False,
     profile_timing: bool = False,
 ) -> tuple[pl.DataFrame, ExitCode, list[ThresholdViolation]]:
@@ -117,7 +118,11 @@ def run_pipeline(
 
     mode = DegradationMode(degradation_mode)
     pipeline_exec = PipelineExecutor(
-        mode=mode, explain=explain, streaming=streaming, profile_timing=profile_timing
+        mode=mode,
+        explain=explain,
+        explain_optimized=explain_optimized,
+        streaming=streaming,
+        profile_timing=profile_timing,
     )
 
     result = pipeline_exec.execute(

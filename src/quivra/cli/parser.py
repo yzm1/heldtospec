@@ -149,7 +149,12 @@ def create_parser() -> argparse.ArgumentParser:
     exec_group.add_argument(
         "--explain",
         action="store_true",
-        help="Show Polars query plan (explain) for each data source. Useful for debugging.",
+        help="Show Polars logical query plan (explain) for each data source.",
+    )
+    exec_group.add_argument(
+        "--explain-optimized",
+        action="store_true",
+        help="Show Polars optimized query plan for each data source.",
     )
     exec_group.add_argument(
         "--polars-threads",
