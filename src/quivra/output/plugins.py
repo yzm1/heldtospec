@@ -53,7 +53,18 @@ class JsonOutput(OutputTarget):
         compression: TextCompression = config.get("compression", "none")
 
         # Convert to row-oriented JSON
-        json_data = df.to_dicts()
+        rows = df.to_dicts()
+
+        # Include metadata if available (Task 21.8.3)
+        if hasattr(result, "metadata") and result.metadata:
+            json_data = {
+                "metadata": result.metadata,
+                "passed": getattr(result, "passed", None),
+                "violations": getattr(result, "violations", []),
+                "results": rows,
+            }
+        else:
+            json_data = rows
 
         json_str = json.dumps(json_data, indent=indent, default=str)
 

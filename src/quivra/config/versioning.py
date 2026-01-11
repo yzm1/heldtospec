@@ -145,7 +145,7 @@ class ConfigMigrator:
 
     def __init__(self, target_version: SchemaVersion | None = None):
         if target_version is None:
-            target_version = SchemaVersion(0, 2)
+            target_version = SchemaVersion(0, 3)
         self.target_version = target_version
         self._migrations_map: dict[SchemaVersion, Migration] = {}
         self._build_migration_map()

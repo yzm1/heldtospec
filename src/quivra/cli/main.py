@@ -60,6 +60,7 @@ BUILDER_AVAILABLE = True
 
 
 def main() -> None:
+    start_time = time.time()
     parser = create_parser()
     args = parser.parse_args()
 
@@ -411,6 +412,7 @@ def main() -> None:
                     explain_optimized=getattr(args, "explain_optimized", False),
                     streaming=getattr(args, "streaming", False),
                     profile_timing=getattr(args, "profile_timing", False),
+                    batch_metrics=not getattr(args, "no_batch_metrics", False),
                 )
                 if args.validate_only:
                     if exit_code == ExitCode.SUCCESS:
@@ -471,20 +473,37 @@ def main() -> None:
 
                     # 2. Configured Outputs (New Plugin System)
                     if final_config.outputs:
+                        import datetime
+
                         from ..output.registry import output_registry
 
                         # Wrap results for protocol
                         class ResultWrapper:
-                            def __init__(self, df, passed, violations):
+                            def __init__(self, df, passed, violations, metadata=None):
                                 self.results = df
                                 self.passed = passed
                                 self.violations = violations
+                                self.metadata = metadata or {}
 
                         passed = exit_code == ExitCode.SUCCESS
-                        result_obj = ResultWrapper(results_df, passed, violations)
 
-                        for out_cfg in final_config.outputs:
-                            out_type = out_cfg.get("type")
+                        # Construct metadata
+                        metadata = {
+                            "timestamp": datetime.datetime.now().isoformat(),
+                            "duration_seconds": time.time() - start_time,
+                            "quivra_version": "0.3.0",
+                            "metrics_count": results_df.height
+                            if not results_df.is_empty()
+                            else 0,
+                            "violations_count": len(violations),
+                        }
+
+                        result_obj = ResultWrapper(
+                            results_df, passed, violations, metadata
+                        )
+
+                        for out_name, out_cfg in final_config.outputs.items():
+                            out_type = out_cfg.type
                             if not out_type:
                                 continue
                             try:

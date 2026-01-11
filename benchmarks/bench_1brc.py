@@ -884,10 +884,16 @@ def bench_quivra_full_pipeline(file_path: Path, iterations: int = 3) -> Benchmar
 
         try:
             # Load config and execute pipeline
-            config = ConfigLoader.load(config_path)
-            executor = PipelineExecutor(config)
-            results = executor.run()
-            result_count = len(results) if results else 0
+            loader = ConfigLoader()
+            config = loader.load_configs([Path(config_path)])
+
+            from quivra.pipeline_executor import PipelineExecutor
+
+            executor = PipelineExecutor()
+            run_result = executor.execute(config)
+
+            # extract results
+            result_count = run_result.metric_count
         except Exception as e:
             print(f"Pipeline error: {e}")
             result_count = 0

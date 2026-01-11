@@ -33,6 +33,9 @@ class RowCount:
         count = df.select(pl.len()).collect().item()
         return MetricResult(value=count)
 
+    def expression(self, col: str | None = None, **params) -> pl.Expr:
+        return pl.len().cast(pl.Int64)
+
 
 @register
 class ColumnNullPercentage:
@@ -48,17 +51,27 @@ class ColumnNullPercentage:
             return MetricResult(value=0.0)
         col_name = col_names[0]
         try:
-            null_prop_series = (
-                df.select(pl.col(col_name).is_null().mean()).collect().to_series()
-            )
-            if null_prop_series.is_empty() or null_prop_series[0] is None:
-                # Check if the input frame was empty to decide return value
-                val = 0.0 if df.select(pl.count()).collect().item() == 0 else None
-                return MetricResult(value=val)
-            return MetricResult(value=float(null_prop_series[0]) * 100.0)
+            # We assume it's operating on a single column projection
+            # But the expression one takes 'col' argument
+            null_count = df.select(pl.col(col_name).null_count()).collect().item()
+            total_count = df.select(pl.len()).collect().item()
+            if total_count == 0:
+                return MetricResult(value=0.0)
+            return MetricResult(value=null_count / total_count)
         except Exception as e:
-            logger.error(f"Error calculating {self.name} for column '{col_name}': {e}")
             return MetricResult(value=None, error=str(e))
+
+    def expression(self, col: str | None = None, **params) -> pl.Expr:
+        if not col:
+            # Fallback or error? Usually evaluator provides col.
+            # If default logic, maybe literal None?
+            return pl.lit(0.0)
+
+        # (null_count / len)
+        # Handle len=0 case? Polars handles 0/0 as NaN usually.
+        # We can use fill_nan(0.0) or custom logic if needed.
+        # But let's stick to simple expression
+        return (pl.col(col).null_count() / pl.len()).fill_nan(0.0)
 
 
 @register
@@ -126,6 +139,11 @@ class ColumnMean:
             logger.error(f"Error calculating mean for column '{col_name}': {e}")
             return MetricResult(value=None, error=str(e))
 
+    def expression(self, col: str | None = None, **params) -> pl.Expr:
+        if not col:
+            return pl.lit(None)
+        return pl.col(col).mean()
+
 
 @register
 class ColumnStddev:
@@ -158,6 +176,11 @@ class ColumnStddev:
             )
             return MetricResult(value=None, error=str(e))
 
+    def expression(self, col: str | None = None, **params) -> pl.Expr:
+        if not col:
+            return pl.lit(None)
+        return pl.col(col).std()
+
 
 @register
 class ColumnMin:
@@ -187,6 +210,11 @@ class ColumnMin:
         except Exception as e:
             logger.error(f"Error calculating minimum for column '{col_name}': {e}")
             return MetricResult(value=None, error=str(e))
+
+    def expression(self, col: str | None = None, **params) -> pl.Expr:
+        if not col:
+            return pl.lit(None)
+        return pl.col(col).min()
 
 
 @register
@@ -218,6 +246,11 @@ class ColumnMax:
             logger.error(f"Error calculating maximum for column '{col_name}': {e}")
             return MetricResult(value=None, error=str(e))
 
+    def expression(self, col: str | None = None, **params) -> pl.Expr:
+        if not col:
+            return pl.lit(None)
+        return pl.col(col).max()
+
 
 @register
 class ColumnMedian:
@@ -248,6 +281,11 @@ class ColumnMedian:
             logger.error(f"Error calculating median for column '{col_name}': {e}")
             return MetricResult(value=None, error=str(e))
 
+    def expression(self, col: str | None = None, **params) -> pl.Expr:
+        if not col:
+            return pl.lit(None)
+        return pl.col(col).median()
+
 
 @register(
     description="Compute the pth percentile (0-100) of a numeric column",
@@ -259,49 +297,59 @@ class ColumnMedian:
         }
     },
 )
-def column_percentile(df: pl.LazyFrame, p: int) -> MetricResult:
-    """Compute the pth percentile of a numeric column.
+class ColumnPercentile:
+    """Compute the pth percentile of a numeric column."""
 
-    Args:
-        df: LazyFrame containing a single column.
-        p: Percentile in [0, 100].
+    name = "column_percentile"
 
-    Returns:
-        Percentile value as float, or None when not computable.
+    def __call__(self, df: pl.LazyFrame, p: int) -> MetricResult:
+        """Compute the pth percentile of a numeric column.
 
-    Raises:
-        ValueError: if p is outside [0, 100].
-    """
+        Args:
+            df: LazyFrame containing a single column.
+            p: Percentile in [0, 100].
 
-    if p < 0 or p > 100:
-        raise ValueError(f"Percentile p must be in [0, 100], got {p}")
+        Returns:
+            Percentile value as float, or None when not computable.
 
-    schema = df.collect_schema()
-    col_names = schema.names()
-    if not col_names:
-        return MetricResult(value=None)
+        Raises:
+            ValueError: if p is outside [0, 100].
+        """
+        if p < 0 or p > 100:
+            raise ValueError(f"Percentile p must be in [0, 100], got {p}")
 
-    col_name = col_names[0]
-    try:
-        if col_name not in schema or not schema[col_name].is_numeric():
-            logger.warning(
-                f"Metric 'column_percentile' applied to non-numeric or missing column '{col_name}'. Returning None."
+        schema = df.collect_schema()
+        col_names = schema.names()
+        if not col_names:
+            return MetricResult(value=None)
+
+        col_name = col_names[0]
+        try:
+            if col_name not in schema or not schema[col_name].is_numeric():
+                logger.warning(
+                    f"Metric 'column_percentile' applied to non-numeric or missing column '{col_name}'. Returning None."
+                )
+                return MetricResult(value=None)
+
+            q = p / 100.0
+            series = (
+                df.select(pl.col(col_name).quantile(q, interpolation="linear"))
+                .collect()
+                .to_series()
             )
-            return MetricResult(value=None)
 
+            if series.is_empty() or series[0] is None:
+                return MetricResult(value=None)
+            return MetricResult(value=float(series[0]))
+        except Exception as e:
+            logger.error(f"Error calculating percentile for column '{col_name}': {e}")
+            return MetricResult(value=None, error=str(e))
+
+    def expression(self, col: str | None = None, *, p: int = 50, **kwargs) -> pl.Expr:
+        if not col:
+            return pl.lit(None)
         q = p / 100.0
-        series = (
-            df.select(pl.col(col_name).quantile(q, interpolation="linear"))
-            .collect()
-            .to_series()
-        )
-
-        if series.is_empty() or series[0] is None:
-            return MetricResult(value=None)
-        return MetricResult(value=float(series[0]))
-    except Exception as e:
-        logger.error(f"Error calculating percentile for column '{col_name}': {e}")
-        return MetricResult(value=None, error=str(e))
+        return pl.col(col).quantile(q, interpolation="linear")
 
 
 @register(
