@@ -220,3 +220,51 @@ class StdoutOutput(OutputTarget):
             table.add_row(*row_values)
 
         console.print(table)
+
+
+@register_output("webhook")
+class HttpOutput(OutputTarget):
+    """
+    Send results as JSON payload to an HTTP endpoint (webhook).
+
+    Config options:
+        url: The webhook URL (required)
+        method: HTTP method (POST, PUT - default: POST)
+        headers: Dictionary of headers (e.g. {Authorization: "Bearer ..."})
+        timeout: Request timeout in seconds (default: 10)
+    """
+
+    def write(self, result: Any, config: dict[str, Any]) -> None:
+        url = config.get("url")
+        if not url:
+            raise ValueError("Webhook output requires 'url' in config")
+
+        method = config.get("method", "POST").upper()
+        headers = config.get("headers", {})
+        timeout = config.get("timeout", 10)
+
+        # Convert results to JSON-serializable list of dicts
+        df = result.results
+        data = {
+            "metadata": getattr(result, "metadata", {}),
+            "passed": getattr(result, "passed", False),
+            "summary": {
+                "total_rows": df.height,
+                "violations": len(result.violations)
+                if hasattr(result, "violations")
+                else 0,
+            },
+            "results": df.to_dicts(),
+        }
+
+        try:
+            response = requests.request(
+                method, url, json=data, headers=headers, timeout=timeout
+            )
+            response.raise_for_status()
+            console.print(f"[green]✓ Results sent to webhook: {url}[/green]")
+        except Exception as e:
+            console.print(f"[red]✗ Failed to send webhook: {e}[/red]")
+            logger.error(f"Webhook failed: {e}", exc_info=True)
+
+        console.print(table)

@@ -1166,8 +1166,8 @@
 | 16.8.2 | Implement GX suite JSON parser | 16.8.1 | src/quivra/migrate/gx/parser.py | Medium | Should | completed | A2 |
 | 16.8.3 | Create expectation → metric mapping registry | 16.8.1 | src/quivra/migrate/gx/mappings.py | Medium | Should | completed | A2 |
 | 16.8.4 | Implement core expectation mappings (15 most common) | 16.8.3 | See PLAN_gx_migration.md | Medium | Should | completed | A2 |
-| 16.8.5 | Implement Quivra config generator from mappings | 16.8.4 | src/quivra/migrate/gx/generator.py | Medium | Should | not-started | |
-| 16.8.6 | Implement `quivra migrate from-gx` CLI command | 16.8.5 | CLI | Low | Should | not-started | |
+| 16.8.5 | Implement Quivra config generator from mappings | 16.8.4 | src/quivra/migrate/gx/generator.py | Medium | Should | in-progress | A2 |
+| 16.8.6 | Implement `quivra migrate from-gx` CLI command | 16.8.5 | CLI | Low | Should | in-progress | A2 |
 | 16.8.7 | Implement migration report (success, partial, unsupported) | 16.8.5 | Console output | Low | Should | not-started | |
 | 16.8.8 | Implement extended expectation mappings | 16.8.4 | Additional expectations | Medium | Could | not-started | |
 | 16.8.9 | Implement `--preview` flag for dry run | 16.8.6 | CLI option | Low | Should | not-started | |
