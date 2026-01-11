@@ -11,8 +11,9 @@
 
 sources:
   - name: orders
-    path: data/orders.csv
-    format: csv
+    files:
+      - alias: orders
+        path: examples/data/orders.csv
 
 tasks:
   - name: Order Data Quality Checks
@@ -20,93 +21,100 @@ tasks:
     scope: table
     metrics:
       - name: row_count
-        min: 100
+        parameters:
+          min: 100
       - name: completeness
-        columns:
-          - order_id
-          - customer_id
-          - product
-          - order_date
-        min: 0.95
+        parameters:
+          columns:
+            - order_id
+            - customer_id
+            - product
+            - order_date
+          min: 0.95
       - name: uniqueness
-        column: order_id
-        min: 1.0
+        parameters:
+          column: order_id
+          min: 1.0
 
 # Basic Slack notification (send all results)
 outputs:
   - type: slack
     webhook_url: "${SLACK_WEBHOOK_URL}"
-
----
-# Advanced Slack configuration with multiple options
-
-sources:
-  - name: orders
-    path: data/orders.csv
-    format: csv
-
-tasks:
-  - name: Order Data Quality Checks
-    source: orders
-    scope: table
-    metrics:
-      - name: row_count
-        min: 100
-      - name: completeness
-        columns: [order_id, customer_id]
-        min: 0.95
-
-outputs:
-  # Only alert on failures
-  - type: slack
-    webhook_url: "${SLACK_WEBHOOK_URL}"
-
-    # Channel and bot customization
-    channel: "#data-quality-alerts"
-    username: "Data Quality Monitor"
-    icon_emoji: ":chart_with_upwards_trend:"
-
-    # Notification behavior
-    notify_on_success: false # Don't spam on success
-    notify_on_failure: true # Always alert on failures
-    mention_on_failure: "@data-team" # Tag team on failures
-
-    # Content customization
-    include_summary: true # Include metrics summary
-    include_violations: true # Include violation details
-    max_violations: 5 # Limit to first 5 violations
-
-    # Network configuration
-    timeout: 30 # HTTP timeout in seconds
-
----
-# Multi-output configuration: Slack + archival
-
-sources:
-  - name: orders
-    path: data/orders.csv
-    format: csv
-
-tasks:
-  - name: Order Data Quality Checks
-    source: orders
-    scope: table
-    metrics:
-      - name: row_count
-        min: 100
-
-outputs:
-  # Alert on Slack (failures only)
-  - type: slack
-    webhook_url: "${SLACK_WEBHOOK_URL}"
-    notify_on_success: false
-    notify_on_failure: true
-    mention_on_failure: "@data-team"
-
-  # Archive all results as JSON
-  - type: json
-    path: "results/validation_${timestamp}.json"
-
-  # JUnit for CI integration
-  - type: junit
-    path: "results/junit.xml"
+# ---
+# # Advanced Slack configuration with multiple options
+#
+# sources:
+#   - name: orders
+#     files:
+#       - alias: orders
+#         path: examples/data/orders.csv
+#
+# tasks:
+#   - name: Order Data Quality Checks
+#     source: orders
+#     scope: table
+#     metrics:
+#       - name: row_count
+#         parameters:
+#           min: 100
+#       - name: completeness
+#         parameters:
+#           columns: [order_id, customer_id]
+#           min: 0.95
+#
+# outputs:
+#   # Only alert on failures
+#   - type: slack
+#     webhook_url: "${SLACK_WEBHOOK_URL}"
+#
+#     # Channel and bot customization
+#     channel: "#data-quality-alerts"
+#     username: "Data Quality Monitor"
+#     icon_emoji: ":chart_with_upwards_trend:"
+#
+#     # Notification behavior
+#     notify_on_success: false # Don't spam on success
+#     notify_on_failure: true # Always alert on failures
+#     mention_on_failure: "@data-team" # Tag team on failures
+#
+#     # Content customization
+#     include_summary: true # Include metrics summary
+#     include_violations: true # Include violation details
+#     max_violations: 5 # Limit to first 5 violations
+#
+#     # Network configuration
+#     timeout: 30 # HTTP timeout in seconds
+#
+# ---
+# # Multi-output configuration: Slack + archival
+#
+# sources:
+#   - name: orders
+#     files:
+#       - alias: orders
+#         path: examples/data/orders.csv
+#
+# tasks:
+#   - name: Order Data Quality Checks
+#     source: orders
+#     scope: table
+#     metrics:
+#       - name: row_count
+#         parameters:
+#           min: 100
+#
+# outputs:
+#   # Alert on Slack (failures only)
+#   - type: slack
+#     webhook_url: "${SLACK_WEBHOOK_URL}"
+#     notify_on_success: false
+#     notify_on_failure: true
+#     mention_on_failure: "@data-team"
+#
+#   # Archive all results as JSON
+#   - type: json
+#     path: "results/validation_${TIMESTAMP:-latest}.json"
+#
+#   # JUnit for CI integration
+#   - type: junit
+#     path: "results/junit.xml"

@@ -217,8 +217,8 @@ def run_pipeline(
     if stream_output_path:
         # Ensure parent directory exists
         stream_output_path.parent.mkdir(parents=True, exist_ok=True)
-        # Write to parquet
-        df.write_parquet(stream_output_path)
+        # Write to parquet using streaming sink
+        df.lazy().sink_parquet(stream_output_path)
         # Return empty DataFrame to mimic streaming behavior (reduce memory usage in caller)
         return pl.DataFrame(), exit_code, all_violations
 

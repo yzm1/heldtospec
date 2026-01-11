@@ -73,6 +73,15 @@ def main() -> None:
         log_format=args.log_format,
     )
 
+    # Configure Schema Cache if path provided
+    if getattr(args, "schema_cache_path", None):
+        from ..schema_cache import SCHEMA_CACHE
+
+        SCHEMA_CACHE.cache_dir = args.schema_cache_path
+        # Ensure it exists
+        SCHEMA_CACHE.cache_dir.mkdir(parents=True, exist_ok=True)
+        logger.debug(f"Set schema cache path to: {args.schema_cache_path}")
+
     if getattr(args, "profile_execution", False):
         import atexit
 

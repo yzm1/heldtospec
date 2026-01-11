@@ -144,7 +144,11 @@ class ParquetOutput(OutputTarget):
         if row_group_size is not None:
             kwargs["row_group_size"] = row_group_size
 
-        df.write_parquet(p, **kwargs)
+        # Use sink_parquet for better memory management (streaming write)
+        if isinstance(df, pl.DataFrame):
+            df = df.lazy()
+
+        df.sink_parquet(p, **kwargs)
         console.print(
             f"[green]✓ Results written to {output_path} (compression: {compression})[/green]"
         )

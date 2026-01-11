@@ -88,6 +88,6 @@ def _write_df(df: pl.DataFrame, path: Path, fmt: str):
     if fmt == "csv":
         df.write_csv(path)
     elif fmt == "parquet":
-        df.write_parquet(path)
+        df.lazy().sink_parquet(path)
     elif fmt == "json":
         df.write_json(path)

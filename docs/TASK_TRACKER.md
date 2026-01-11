@@ -1950,7 +1950,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 22.10.1 | Make infer_schema_length configurable via config/env | None | src/quivra/ingest/csv.py:28 | Low | Should | completed | A1 |
 | 22.10.2 | Cache inferred schemas to avoid re-inference | 22.10.1 | src/quivra/schema_cache.py | Medium | Should | completed | A1 |
-| 22.10.3 | Add --schema-cache-path CLI option | 22.10.2 | src/quivra/cli/main.py | Low | Could | not-started | |
+| 22.10.3 | Add --schema-cache-path CLI option | 22.10.2 | src/quivra/cli/main.py | Low | Could | done | A1 |
 
 ### 22.11: Logging Overhead Reduction
 
@@ -2008,7 +2008,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 22.17.1 | Replace write_parquet() with sink_parquet() for large outputs | None | src/quivra/cli/main.py:259 | Medium | Should | not-started | |
+| 22.17.1 | Replace write_parquet() with sink_parquet() for large outputs | None | src/quivra/cli/main.py:259 | Medium | Should | done | A1 |
 | 22.17.2 | Replace write_csv() with sink_csv() where applicable | 22.17.1 | src/quivra/output/plugins.py | Medium | Could | not-started | |
 | 22.17.3 | Add row_group_size configuration for Parquet writes | None | src/quivra/output/ | Low | Could | not-started | |
 | 22.17.4 | Benchmark sink vs write for 10M+ result rows | 22.17.1 | benchmarks/ | Medium | Should | not-started | |

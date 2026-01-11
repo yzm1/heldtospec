@@ -203,4 +203,4 @@ def stream_results_to_parquet(
 
     # Ensure output directory exists
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
-    df.write_parquet(output_path)
+    df.lazy().sink_parquet(output_path)

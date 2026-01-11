@@ -204,7 +204,8 @@ class PipelineOrchestrator:
 
     def _write_stream_output(self, df: pl.DataFrame):
         self.stream_output_path.parent.mkdir(parents=True, exist_ok=True)
-        df.write_parquet(self.stream_output_path)
+        # Use sink_parquet to stream results to disk
+        df.lazy().sink_parquet(self.stream_output_path)
 
 
 def run_pipeline(
