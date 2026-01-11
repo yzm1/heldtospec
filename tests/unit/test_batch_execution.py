@@ -3,6 +3,8 @@ from unittest.mock import MagicMock, patch
 import polars as pl
 import pytest
 
+# Force import of basic metrics to register them
+import metrics.basic_stats
 from quivra.config import AnalysisTask, ColumnMetricRule, MetricSpec
 from quivra.evaluator import (
     _evaluate_batched_metrics,
@@ -10,8 +12,6 @@ from quivra.evaluator import (
 )
 from quivra.metric_result import MetricResult
 from quivra.registry import register
-# Force import of basic metrics to register them
-import metrics.basic_stats 
 
 
 class TestBatchExecution:
