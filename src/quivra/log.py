@@ -12,17 +12,60 @@ Example:
     >>> logger.info("Operation completed")
 """
 
+import contextvars
+import datetime
+import json
 import logging
+import os
 import sys
 import time
+import uuid
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Generator
+from typing import Any, Generator, Optional
 
 # --- Configuration ---
 DEFAULT_LOG_LEVEL = "INFO"
 ENV_FILE_NAME = ".env"
 LOGGER_NAME = "quivra"
+
+# --- Context ---
+correlation_id: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "correlation_id", default=None
+)
+
+
+# --- Formatters ---
+class JSONFormatter(logging.Formatter):
+    """
+    Formatter that outputs JSON strings with structured data.
+    """
+
+    def format(self, record: logging.LogRecord) -> str:
+        data: dict[str, Any] = {
+            "timestamp": datetime.datetime.fromtimestamp(record.created).isoformat(),
+            "level": record.levelname,
+            "logger": record.name,
+            "message": record.getMessage(),
+            "module": record.module,
+            "function": record.funcName,
+            "line": record.lineno,
+        }
+
+        # Add correlation ID if present
+        cid = correlation_id.get()
+        if cid:
+            data["correlation_id"] = cid
+
+        # Add exception info if present
+        if record.exc_info:
+            data["exception"] = self.formatException(record.exc_info)
+
+        # Merge extra fields
+        if hasattr(record, "extra_data"):
+            data.update(record.extra_data)  # type: ignore
+
+        return json.dumps(data)
 
 
 # --- Helper Function ---
@@ -59,6 +102,10 @@ if not isinstance(_numeric_level, int):
     _numeric_level = getattr(logging, DEFAULT_LOG_LEVEL)
     _log_level_str = DEFAULT_LOG_LEVEL
 
+# Check for log format preference
+_log_format_str = os.environ.get("QUIVRA_LOG_FORMAT", "text").lower()
+_use_json = _log_format_str == "json"
+
 # Get the specific logger for the application *before* basicConfig
 # This allows tests to potentially capture logs even if basicConfig runs multiple times
 logger = logging.getLogger(LOGGER_NAME)
@@ -66,21 +113,23 @@ logger = logging.getLogger(LOGGER_NAME)
 # Configure root logger only if our specific logger has no handlers yet
 # This tries to prevent interference from multiple basicConfig calls in tests
 if not logger.hasHandlers():
+    handler = logging.StreamHandler(sys.stderr)
+
+    if _use_json:
+        formatter = JSONFormatter()
+    else:
+        formatter = logging.Formatter("%(levelname)-8s [%(name)s] %(message)s")
+
+    handler.setFormatter(formatter)
+
     logging.basicConfig(
         level=_numeric_level,
-        format="%(levelname)-8s [%(name)s] %(message)s",
-        handlers=[logging.StreamHandler(sys.stderr)],
+        handlers=[handler],
         # force=True # Avoid force=True as it can interfere with pytest caplog
     )
     # Ensure our specific logger gets the level set by basicConfig
     logger.setLevel(_numeric_level)
-    # Ensure it has a handler if basicConfig didn't add one (defensive)
-    if not logger.handlers:
-        handler = logging.StreamHandler(sys.stderr)
-        formatter = logging.Formatter("%(levelname)-8s [%(name)s] %(message)s")
-        handler.setFormatter(formatter)
-        logger.addHandler(handler)
-        logger.propagate = False  # Prevent double logging if root also got configured
+    logger.propagate = False  # Prevent double logging if root also got configured
 else:
     # If handlers already exist (e.g., from pytest), just set the level
     logger.setLevel(_numeric_level)
@@ -89,8 +138,12 @@ else:
 
 
 # Initial log message
+if _use_json and not logger.hasHandlers():
+    # logger already logged? No, logger.debug is below.
+    pass
+
 logger.debug(
-    f"Quivra logger '{LOGGER_NAME}' initialized. Effective log level: {_log_level_str} (numeric: {_numeric_level})"
+    f"Quivra logger '{LOGGER_NAME}' initialized. Effective log level: {_log_level_str} (numeric: {_numeric_level}). Format: {'JSON' if _use_json else 'Text'}"
 )
 
 
@@ -100,13 +153,58 @@ def set_log_level(level_name: str) -> None:
     new_level_val = getattr(logging, level_name.upper(), None)
     if isinstance(new_level_val, int):
         logger.setLevel(new_level_val)
-        # Also update handlers associated *only* with this logger
         for handler in logger.handlers:
             handler.setLevel(new_level_val)
-        # Use logger.info which respects the new level
-        logger.info(f"Log level for '{LOGGER_NAME}' set to {level_name.upper()}")
+
+
+@contextmanager
+def correlation_scope(id_val: str | None = None) -> Generator[None, None, None]:
+    """
+    Context manager to set a correlation ID for the duration of the context.
+    If no ID is provided, a new UUID is generated.
+    """
+    if id_val is None:
+        id_val = str(uuid.uuid4())
+
+    token = correlation_id.set(id_val)
+    try:
+        yield
+    finally:
+        correlation_id.reset(token)
+
+
+def configure_logging(level: str | None = None, json_format: bool = False) -> None:
+    """
+    Reconfigures the Quivra logger with a new level and/or format.
+    Useful for CLI tools to override defaults.
+    """
+    if level:
+        set_log_level(level)
+
+    # Re-apply handlers logic
+    # We want to replace the main StreamHandler but keep others (if any, though rare)
+    # Actually, usually for CLI we just want to reset the main console output.
+
+    # 1. Identify existing StreamHandler to stderr
+    target_handler = None
+    for h in logger.handlers:
+        if isinstance(h, logging.StreamHandler) and h.stream == sys.stderr:
+            target_handler = h
+            break
+
+    if target_handler:
+        logger.removeHandler(target_handler)
+
+    # 2. Add new handler
+    handler = logging.StreamHandler(sys.stderr)
+    if json_format:
+        formatter = JSONFormatter()
     else:
-        logger.warning(f"Attempted to set invalid log level: {level_name}")
+        formatter = logging.Formatter("%(levelname)-8s [%(name)s] %(message)s")
+
+    handler.setFormatter(formatter)
+    logger.addHandler(handler)
+    logger.propagate = False
 
 
 def get_logger(name: str | None = None) -> logging.Logger:

@@ -6,6 +6,7 @@ import polars as pl
 from .completeness import analyze_completeness
 from .dtype_mapper import map_polars_dtype
 from .enums import analyze_categorical
+from .patterns import detect_common_pattern
 from .ranges import analyze_numeric_range, analyze_string_length
 from .strategy import InferenceStrategy
 from .types import ColumnProfile, InferredSchema
@@ -46,7 +47,10 @@ class SchemaInferer:
             # 5. Enums
             allowed_values = analyze_categorical(series)
 
-            # 6. Sample values
+            # 6. Pattern Detection
+            pattern = detect_common_pattern(series)
+
+            # 7. Sample values
             # Take top 5 non-null values
             sample_values = series.drop_nulls().head(5).to_list()
 
@@ -63,7 +67,7 @@ class SchemaInferer:
                     stddev=std_val,
                     min_length=min_len,
                     max_length=max_len,
-                    pattern_regex=None,  # TODO: Implement pattern detection
+                    pattern_regex=pattern,
                     allowed_values=allowed_values,
                     sample_values=sample_values,
                 )

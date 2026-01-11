@@ -1558,8 +1558,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 19.5.3 | Complete stub implementations in `resources.py` (2 pass statements) | None | src/quivra/resources.py | Low | Should | completed | A1 |
 | 19.5.4 | Complete stub implementations in `temporal.py` (2 pass statements) | None | src/metrics/temporal.py | Low | Should | completed | A1 |
 | 19.5.5 | Complete TODO items in `validation/converter.py` (skipped/duration) | None | src/quivra/validation/converter.py | Low | Should | completed | A1 |
-| 19.5.6 | Replace placeholder path in `infer/generator.py` with actual logic | None | src/quivra/infer/generator.py | Low | Should | not-started | |
-| 19.5.7 | Implement pattern detection in `infer/engine.py` | None | src/quivra/infer/engine.py | Medium | Should | not-started | |
+| 19.5.6 | Replace placeholder path in `infer/generator.py` with actual logic | None | src/quivra/infer/generator.py | Low | Should | completed | A1 |
+| 19.5.7 | Implement pattern detection in `infer/engine.py` | None | src/quivra/infer/engine.py | Medium | Should | completed | A1 |
 
 ### 19.6: Configuration & Flags
 
@@ -1574,7 +1574,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 19.7.1 | Extend exception hierarchy for granular error handling | None | src/quivra/errors.py | Medium | Should | completed | A3 |
 | 19.7.2 | Standardize logging across all modules | None | src/quivra/log.py | Medium | Should | completed | A3 |
-| 19.7.3 | Add structured logging with correlation IDs | 19.7.2 | src/quivra/log.py | Medium | Could | not-started | |
+| 19.7.3 | Add structured logging with correlation IDs | 19.7.2 | src/quivra/log.py | Medium | Could | in-progress | A1 |
 
 ### 19.8: Documentation Generation
 
@@ -1602,7 +1602,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 19.10.4 | Implement `freshness_check` metric (data staleness) | None | src/metrics/temporal.py | Medium | Should | completed | A3 |
 | 19.10.5 | Implement `volume_anomaly` metric (row count deviation) | None | src/metrics/stability_checks.py | Medium | Could | completed | A3 |
 | 19.10.6 | Implement `schema_drift` metric (detect column changes) | None | src/metrics/schema_checks.py | Medium | Should | completed | A3 |
-| 19.10.7 | Implement `distribution_shift` metric (KS-test/PSI) | None | src/metrics/stats.py | High | Could | not-started | |
+| 19.10.7 | Implement `distribution_shift` metric (KS-test/PSI) | None | src/metrics/stats.py | High | Could | in-progress | A1 |
 | 19.10.8 | Implement `join_key_uniqueness` metric (pre-join validation) | None | src/metrics/cross_table.py | Low | Could | completed | A3 |
 | 19.10.9 | Implement `cardinality_ratio` metric (FK:PK ratio) | None | src/metrics/cross_table.py | Low | Could | completed | A3 |
 
