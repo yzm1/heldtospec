@@ -852,20 +852,19 @@ def bench_quivra_full_pipeline(file_path: Path, iterations: int = 3) -> Benchmar
     # Create a temporary YAML config
     config_content = {
         "version": "2",
-        "sources": [
+        "data_sources": [
             {
-                "type": "file",
-                "path": str(headered_path),
-                "alias": "bench_source",
+                "name": "bench_source",
+                "files": [{"path": str(headered_path), "alias": "main"}],
             }
         ],
-        "tasks": [
+        "analysis_tasks": [
             {
                 "name": "1brc_quality_check",
-                "source": "bench_source",
-                "scope": "each_column",
-                "columns": ["temperature"],
-                "metrics": ["row_count", "column_min", "column_max", "column_mean"],
+                "dataset": "bench_source",
+                "scope": "table",
+                "default_metrics": ["row_count"],
+                # We simply want a basic check to test IO+Executor overhead
             }
         ],
     }

@@ -774,9 +774,9 @@
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 11.4.1 | Research 1BRC challenge format and data characteristics | None | github.com/gunnarmorling/1brc | Low | Should | completed | A1 |
 | 11.4.2 | Generate 1B row test dataset (weather station format or custom) | 11.4.1 | benchmarks/generate_1b_data.py | Medium | Should | completed | A1 |
-| 11.4.3 | Run core metrics suite on 1B rows, document memory and time | 11.4.2 | benchmarks/bench_1b.py | Medium | Should | in-progress | A1 |
+| 11.4.3 | Run core metrics suite on 1B rows, document memory and time | 11.4.2 | benchmarks/bench_1b.py | Medium | Should | completed | A1 |
 | 11.4.4 | Profile and optimize any bottlenecks found at 1B scale | 11.4.3 | May need streaming/chunked processing | High | Could | not-started | |
-| 11.4.5 | Document 1B benchmark results in RESULTS_1B.md | 11.4.3 | benchmarks/RESULTS_1B.md | Low | Should | not-started | |
+| 11.4.5 | Document 1B benchmark results in RESULTS_1B.md | 11.4.3 | benchmarks/RESULTS_1B.md | Low | Should | completed | A1 |
 | 11.4.6 | Compare against other validation tools at 1B scale if possible | 11.4.5 | Great Expectations, Pandera | Medium | Could | not-started | |
 
 ### 11.5 Extensible Data Sources
@@ -833,10 +833,10 @@
 | 12.1.1 | **Create PLAN_ml_metrics_package.md** - scope, metrics list, dependencies | None | docs/plans/ | Medium | Should | completed | A1 |
 | 12.1.2 | Define which metrics belong in quivra-ml vs core | 12.1.1 | drift, distribution, feature stats | Low | Should | completed | A2 |
 | 12.1.3 | Identify optional dependencies (scikit-learn, scipy, etc.) | 12.1.1 | Keep core dependency-light | Low | Should | completed | A2 |
-| 12.1.4 | Design plugin registration for ML metrics | 12.1.1, 10.3 | Entry points | Medium | Should | not-started | |
-| 12.1.5 | Create quivra-ml package skeleton | 12.1.1-12.1.4 | packages/quivra-ml/ | Medium | Should | not-started | |
-| 12.1.6 | Migrate relevant metrics to quivra-ml | 12.1.5 | src/metrics/ml/ | Medium | Should | not-started | |
-| 12.1.7 | Add tests and docs for quivra-ml | 12.1.6 | packages/quivra-ml/tests/ | Medium | Should | not-started | |
+| 12.1.4 | Design plugin registration for ML metrics | 12.1.1, 10.3 | Entry points | Medium | Should | completed | A1 |
+| 12.1.5 | Create quivra-ml package skeleton | 12.1.1-12.1.4 | packages/quivra-ml/ | Medium | Should | completed | A1 |
+| 12.1.6 | Migrate relevant metrics to quivra-ml | 12.1.5 | src/metrics/ml/ | Medium | Should | completed | A1 |
+| 12.1.7 | Add tests and docs for quivra-ml | 12.1.6 | packages/quivra-ml/tests/ | Medium | Should | completed | A1 |
 
 ### 12.2 LLM Metrics Package Planning
 
@@ -1819,7 +1819,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 21.8.1 | Add `metadata` section to RootConfig schema | None | src/quivra/config/models.py | Low | Should | completed | A1 |
 | 21.8.2 | Pass user metadata through pipeline to results | 21.8.1 | src/quivra/pipeline_executor.py | Medium | Should | not-started | |
-| 21.8.3 | Include metadata in JSON output format | 21.8.2 | src/quivra/cli/main.py | Low | Should | in-progress | A1 |
+| 21.8.3 | Include metadata in JSON output format | 21.8.2 | src/quivra/cli/main.py | Low | Should | completed | A1 |
 | 21.8.4 | Include metadata in YAML output format | 21.8.2 | src/quivra/validation/formatters.py | Low | Should | not-started | |
 | 21.8.5 | Include metadata in JUnit XML output | 21.8.2 | src/quivra/output/junit.py | Low | Should | not-started | |
 | 21.8.6 | Include metadata in Parquet stream output | 21.8.2 | src/quivra/cli/main.py | Low | Should | not-started | |
