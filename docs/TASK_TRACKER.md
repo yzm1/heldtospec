@@ -818,7 +818,7 @@
 | 11.8.1 | Define `Validator` protocol for checking metric results | None | src/quivra/validation/base.py | Medium | Should | completed | A2 |
 | 11.8.2 | Create `@register_validator` decorator | 11.8.1 | src/quivra/validation/registry.py | Low | Should | completed | A2 |
 | 11.8.3 | Refactor `ThresholdRule` (min/max/eq) as standard validators | 11.8.2 | src/quivra/validation/builtin_validators.py | Medium | Should | completed | A2 |
-| 11.8.4 | Update `AnalysisTask` to accept list of validators | 11.8.3 | src/quivra/config/models.py | High | Should | not-started | |
+| 11.8.4 | Update `AnalysisTask` to accept list of validators | 11.8.3 | src/quivra/config/models.py | High | Should | in-progress | A2 |
 | 11.8.5 | **Example:** Relative Change Validator (vs previous run) | 11.8.4 | examples/custom_validators/drift.py | Medium | Could | not-started | |
 | 11.8.6 | **Example:** Statistical Test Validator (p-value check) | 11.8.4 | examples/custom_validators/stats.py | Medium | Could | not-started | |
 
@@ -1547,6 +1547,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 19.4.4 | Refactor `cross_table.py` (900 lines) - split by metric category | None | src/metrics/cross_table.py | Medium | Could | completed | A3 |
 | 19.4.5 | Refactor `validity_checks.py` (807 lines) - split by validation type | None | src/metrics/validity_checks.py | Medium | Could | completed | A3 |
 | 19.4.6 | Refactor `evaluator.py` (767 lines) - extract execution logic | None | src/quivra/evaluator.py | Medium | Should | completed | A3 |
+| 19.4.7 | Restore `builder`/`validate` logic in `cli/main.py` & fix tests | 19.4.1 | src/quivra/cli/main.py | Medium | Should | not-started | A3 |
 
 ### 19.5: Code Duplication & Dead Code
 
@@ -1745,10 +1746,10 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 21.3.1 | Design `LogHandler` protocol for pluggable log backends | None | src/quivra/observability/ | Medium | Should | in-progress | A3 |
-| 21.3.2 | Implement `StructuredJsonLogHandler` (JSON lines output) | 21.3.1 | src/quivra/observability/json_log.py | Medium | Should | in-progress | A3 |
-| 21.3.3 | Add `--log-format` CLI flag (text, json) | 21.3.2 | src/quivra/cli/main.py | Low | Should | in-progress | A3 |
-| 21.3.4 | Add config option `runtime.logging.format` | 21.3.2 | src/quivra/config/models.py | Low | Should | in-progress | A3 |
+| 21.3.1 | Design `LogHandler` protocol for pluggable log backends | None | src/quivra/observability/ | Medium | Should | completed | A3 |
+| 21.3.2 | Implement `StructuredJsonLogHandler` (JSON lines output) | 21.3.1 | src/quivra/observability/json_log.py | Medium | Should | completed | A3 |
+| 21.3.3 | Add `--log-format` CLI flag (text, json) | 21.3.2 | src/quivra/cli/main.py | Low | Should | completed | A3 |
+| 21.3.4 | Add config option `runtime.logging.format` | 21.3.2 | src/quivra/config/models.py | Low | Should | completed | A3 |
 | 21.3.5 | Design `TelemetryProvider` protocol for metrics export | None | src/quivra/observability/ | Medium | Should | not-started | |
 | 21.3.6 | Implement `OpenTelemetryProvider` (spans, metrics) | 21.3.5 | src/quivra/observability/otel.py | High | Could | not-started | |
 | 21.3.7 | Implement `StatsDProvider` for simple metrics push | 21.3.5 | src/quivra/observability/statsd.py | Medium | Could | not-started | |

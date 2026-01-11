@@ -177,7 +177,7 @@ def main() -> int:
 
             # Executor setup
             executor = None
-            if args.workers:
+            if args.workers and args.workers > 1:
                  executor = ProcessPoolExecutor(max_workers=args.workers)
 
             try:

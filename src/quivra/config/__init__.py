@@ -13,6 +13,7 @@ from .models import (
     ParameterizedMetric,
     RootConfig,
     ThresholdRule,
+    ValidatorConfig,
 )
 from .providers import (
     ConfigProvider,
@@ -42,6 +43,7 @@ __all__ = [
     "ProviderRegistry",
     "RootConfig",
     "ThresholdRule",
+    "ValidatorConfig",
     "ConfigLoader",
     "get_config",
     "get_default_registry",

@@ -36,12 +36,6 @@ def create_parser() -> argparse.ArgumentParser:
     )
     exec_group = parser.add_argument_group("Execution")
     exec_group.add_argument(
-        "--override",
-        dest="overrides",
-        action="append",
-        help="Override config values (key=value)",
-    )
-    exec_group.add_argument(
         "-c",
         "--config",
         action="append",
@@ -185,6 +179,12 @@ def create_parser() -> argparse.ArgumentParser:
     logger_group.add_argument(
         "--log-level",
         help="Explicit log level (DEBUG, INFO, WARNING, ERROR, CRITICAL).",
+    )
+    logger_group.add_argument(
+        "--log-format",
+        choices=["text", "json"],
+        default="text",
+        help="Log output format (text=rich console, json=structured data).",
     )
     logger_group.add_argument(
         "--redact-secrets",

@@ -6,6 +6,7 @@ from typing import Optional
 from rich.logging import RichHandler
 
 from ..log import LOGGER_NAME
+from ..observability.json_formatter import QuivraJsonFormatter
 from ..redaction import RedactingFilter
 
 
@@ -14,20 +15,16 @@ def configure_logging(
     quiet: bool = False,
     level_name: str | None = None,
     redact_secrets: bool = False,
+    log_format: str = "text",
 ) -> None:
-    """Configures the logging using RichHandler.
+    """Configures the logging.
 
     Args:
         verbosity: Verbosity level (default: 0 = WARNING for third-party libs).
-                   0 = INFO for quivra, WARNING for libs
-                   1 (-v) = DEBUG for quivra, INFO for libs
-                   2 (-vv) = DEBUG for quivra, DEBUG for libs
-                   3+ (-vvv) = DEBUG for all with full traceback context
-        quiet: Surpress non-error logs (default: False).
-               If True, sets level to ERROR.
-        level_name: Explicit log level name (e.g. "DEBUG", "WARNING").
-                    Overrides verbosity/quiet if provided.
+        quiet: Surpress non-error logs.
+        level_name: Explicit log level name.
         redact_secrets: Whether to apply sensitive data redaction filter.
+        log_format: "text" (rich console) or "json" (structured).
     """
     # Determine quivra log level
     level = logging.INFO
@@ -41,24 +38,34 @@ def configure_logging(
     elif verbosity >= 1:
         level = logging.DEBUG
 
-    # Create handler with enhanced options for high verbosity
-    show_path = verbosity >= 3
-    rich_handler = RichHandler(
-        rich_tracebacks=True,
-        markup=True,
-        show_path=show_path,
-        tracebacks_show_locals=verbosity >= 3,
-    )
+    # Create handler
+    handler: logging.Handler
+    
+    if log_format == "json":
+        handler = logging.StreamHandler()
+        handler.setFormatter(QuivraJsonFormatter())
+        # Apply standard level to handler
+        handler.setLevel(level)
+    else:
+        # Create handler with enhanced options for high verbosity
+        show_path = verbosity >= 3
+        rich_handler = RichHandler(
+            rich_tracebacks=True,
+            markup=True,
+            show_path=show_path,
+            tracebacks_show_locals=verbosity >= 3,
+        )
+        handler = rich_handler
 
     if redact_secrets:
-        rich_handler.addFilter(RedactingFilter())
+        handler.addFilter(RedactingFilter())
 
     # Configure the root logger
     logging.basicConfig(
         level=level,
         format="%(message)s",
         datefmt="[%X]",
-        handlers=[rich_handler],
+        handlers=[handler],
         force=True,  # Override any existing config
     )
 

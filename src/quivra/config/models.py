@@ -137,6 +137,49 @@ class ThresholdRule(BaseModel):
     eq: float | None = None  # Exact value match
 
 
+class ValidatorConfig(BaseModel):
+    """Configuration for a pluggable validator (11.8.4).
+
+    Used in YAML configs to specify validators by type and parameters.
+    Validators are created lazily when needed using the validator registry.
+
+    Example YAML:
+        validators:
+          null_count:
+            type: max
+            params:
+              max_value: 0
+          distinct_count:
+            type: range
+            params:
+              min_value: 10
+              max_value: 1000
+    """
+
+    type: str = Field(
+        ...,
+        description="Validator type name from registry: 'min', 'max', 'range', 'equals', 'threshold'"
+    )
+    params: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Parameters passed to the validator factory"
+    )
+
+    model_config = ConfigDict(extra="forbid")
+
+    def create_validator(self) -> Any:
+        """Create validator instance from this config.
+
+        Returns:
+            Validator instance
+
+        Raises:
+            KeyError: If validator type not found in registry
+        """
+        from ..validation.validators import get_validator
+        return get_validator(self.type, **self.params)
+
+
 class AnalysisTask(BaseModel):
     name: str
     data_source_name: str = Field(
@@ -238,12 +281,65 @@ class AnalysisTask(BaseModel):
     column_metrics: list[ColumnMetricRule] = Field(default_factory=list)
     thresholds: dict[str, ThresholdRule] = Field(default_factory=dict)
     column_thresholds: dict[str, dict[str, ThresholdRule]] = Field(default_factory=dict)
+
+    # Pluggable validators (11.8.4) - more flexible than ThresholdRule
+    validators: dict[str, ValidatorConfig] | None = Field(
+        default=None,
+        description="Mapping of metric names to validator configurations. "
+        "Validators override thresholds if both are specified for the same metric."
+    )
+    column_validators: dict[str, dict[str, ValidatorConfig]] | None = Field(
+        default=None,
+        description="Column-specific validator configurations: {column: {metric: config}}"
+    )
+
     anomaly_detection: AnomalyDetectionConfig | None = Field(
         default=None,
         validation_alias=AliasChoices("anomaly_detection", "anomaly"),
     )
 
     model_config = ConfigDict(populate_by_name=True)
+
+    def get_effective_validators(self) -> tuple[
+        dict[str, Any],
+        dict[str, dict[str, Any]]
+    ]:
+        """Get all validators, merging thresholds as ThresholdRuleValidators.
+
+        Thresholds are converted to ThresholdRuleValidator instances.
+        Explicit validators override threshold-derived validators for the same metric.
+
+        Returns:
+            Tuple of (global_validators, column_validators) where each is a dict
+            mapping metric names to Validator instances.
+        """
+        from ..validation.builtin_validators import ThresholdRuleValidator
+
+        global_validators: dict[str, Any] = {}
+        col_validators: dict[str, dict[str, Any]] = {}
+
+        # Convert thresholds to ThresholdRuleValidators (legacy support)
+        for metric, rule in self.thresholds.items():
+            global_validators[metric] = ThresholdRuleValidator.from_rule(rule)
+
+        for col, metrics in self.column_thresholds.items():
+            col_validators[col] = {}
+            for metric, rule in metrics.items():
+                col_validators[col][metric] = ThresholdRuleValidator.from_rule(rule)
+
+        # Overlay explicit validators (take precedence over thresholds)
+        if self.validators:
+            for metric, config in self.validators.items():
+                global_validators[metric] = config.create_validator()
+
+        if self.column_validators:
+            for col, metrics in self.column_validators.items():
+                if col not in col_validators:
+                    col_validators[col] = {}
+                for metric, config in metrics.items():
+                    col_validators[col][metric] = config.create_validator()
+
+        return global_validators, col_validators
 
 
 class DegradationPolicy(BaseModel):
@@ -352,6 +448,13 @@ class HealthConfig(BaseModel):
     host: str = "0.0.0.0"
 
 
+class LoggingConfig(BaseModel):
+    """Configuration for application logging."""
+
+    format: Literal["text", "json"] = "text"
+    level: str = "INFO"
+
+
 class ConfigMetadata(BaseModel):
     """User-defined metadata for the configuration.
 
@@ -380,6 +483,7 @@ class ConfigMetadata(BaseModel):
 
 class RuntimeConfig(BaseModel):
     health: HealthConfig = Field(default_factory=HealthConfig)
+    logging: LoggingConfig = Field(default_factory=LoggingConfig)
 
 
 class RootConfig(BaseModel):

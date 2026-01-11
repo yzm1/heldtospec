@@ -1,0 +1,13 @@
+data_sources:
+  - name: test_data
+    files:
+      - alias: main
+        path: "debug_data.csv"
+
+analysis_tasks:
+  - name: basic_checks
+    dataset: test_data
+    view: column_global
+    default_metrics:
+      - row_count
+      - column_null_percentage
