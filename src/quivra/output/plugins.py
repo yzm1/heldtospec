@@ -1,9 +1,11 @@
 import gzip
 import json
+import logging
 from pathlib import Path
 from typing import Any, Literal
 
 import polars as pl
+import requests
 from rich.console import Console
 from rich.table import Table
 
@@ -11,6 +13,7 @@ from .base import OutputTarget
 from .registry import register_output
 
 console = Console()
+logger = logging.getLogger(__name__)
 
 # Type aliases for compression options
 ParquetCompression = Literal["zstd", "gzip", "snappy", "lz4", "brotli", "uncompressed"]

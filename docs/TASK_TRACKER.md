@@ -1163,9 +1163,9 @@
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 16.8.1 | ✅ **Create PLAN_gx_migration.md** | None | docs/plans/PLAN_gx_migration.md | Medium | Should | done | |
-| 16.8.2 | Implement GX suite JSON parser | 16.8.1 | src/quivra/migrate/gx/parser.py | Medium | Should | not-started | |
-| 16.8.3 | Create expectation → metric mapping registry | 16.8.1 | src/quivra/migrate/gx/mappings.py | Medium | Should | not-started | |
-| 16.8.4 | Implement core expectation mappings (15 most common) | 16.8.3 | See PLAN_gx_migration.md | Medium | Should | not-started | |
+| 16.8.2 | Implement GX suite JSON parser | 16.8.1 | src/quivra/migrate/gx/parser.py | Medium | Should | completed | A2 |
+| 16.8.3 | Create expectation → metric mapping registry | 16.8.1 | src/quivra/migrate/gx/mappings.py | Medium | Should | completed | A2 |
+| 16.8.4 | Implement core expectation mappings (15 most common) | 16.8.3 | See PLAN_gx_migration.md | Medium | Should | completed | A2 |
 | 16.8.5 | Implement Quivra config generator from mappings | 16.8.4 | src/quivra/migrate/gx/generator.py | Medium | Should | not-started | |
 | 16.8.6 | Implement `quivra migrate from-gx` CLI command | 16.8.5 | CLI | Low | Should | not-started | |
 | 16.8.7 | Implement migration report (success, partial, unsupported) | 16.8.5 | Console output | Low | Should | not-started | |
@@ -2009,8 +2009,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 22.17.1 | Replace write_parquet() with sink_parquet() for large outputs | None | src/quivra/cli/main.py:259 | Medium | Should | done | A1 |
-| 22.17.2 | Replace write_csv() with sink_csv() where applicable | 22.17.1 | src/quivra/output/plugins.py | Medium | Could | in-progress | A1 |
-| 22.17.3 | Add row_group_size configuration for Parquet writes | None | src/quivra/output/ | Low | Could | in-progress | A1 |
+| 22.17.2 | Replace write_csv() with sink_csv() where applicable | 22.17.1 | src/quivra/output/plugins.py | Medium | Could | done | A1 |
+| 22.17.3 | Add row_group_size configuration for Parquet writes | None | src/quivra/output/ | Low | Could | done | A1 |
 | 22.17.4 | Benchmark sink vs write for 10M+ result rows | 22.17.1 | benchmarks/ | Medium | Should | not-started | |
 
 ### 22.18: Empty Check Optimization
@@ -2041,7 +2041,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 23.1.1 | Implement S3 output target (write results directly to S3) | None | src/quivra/output/plugins.py | Medium | Should | not-started | |
-| 23.1.2 | Implement Webhook/HTTP POST output target for CI integrations | None | src/quivra/output/plugins.py | Medium | Should | in-progress | A1 |
+| 23.1.2 | Implement Webhook/HTTP POST output target for CI integrations | None | src/quivra/output/plugins.py | Medium | Should | done | A1 |
 | 23.1.3 | Implement Slack notification output (alerts on failures) | None | src/quivra/output/plugins.py | Medium | Could | completed | A2 |
 | 23.1.4 | Implement email notification output (SMTP) | None | src/quivra/output/plugins.py | Medium | Could | not-started | |
 | 23.1.5 | Add compression options for output files (gzip, zstd, snappy) | None | src/quivra/output/plugins.py | Low | Should | completed | A1 |
