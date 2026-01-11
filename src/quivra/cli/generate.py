@@ -86,7 +86,7 @@ def handle_generate_command(args):
 
 def _write_df(df: pl.DataFrame, path: Path, fmt: str):
     if fmt == "csv":
-        df.write_csv(path)
+        df.lazy().sink_csv(path)
     elif fmt == "parquet":
         df.lazy().sink_parquet(path)
     elif fmt == "json":

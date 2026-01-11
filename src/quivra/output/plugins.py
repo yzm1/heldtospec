@@ -102,7 +102,10 @@ class CsvOutput(OutputTarget):
                 display_path = str(p) + ".gz" if not str(p).endswith(".gz") else str(p)
                 console.print(f"[green]✓ Results written to {display_path}[/green]")
             else:
-                df.write_csv(p, include_header=include_header, separator=separator)
+                # Use sink_csv for better memory management (streaming write)
+                if isinstance(df, pl.DataFrame):
+                    df = df.lazy()
+                df.sink_csv(p, include_header=include_header, separator=separator)
                 console.print(f"[green]✓ Results written to {output_path}[/green]")
         else:
             print(df.write_csv(include_header=include_header, separator=separator))
