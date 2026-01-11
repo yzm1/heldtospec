@@ -172,11 +172,9 @@ def test_main_version(mock_create_parser, mock_configure_logging, capsys):
     mock_create_parser.return_value.parse_args.return_value = create_mock_args(
         version=True
     )
-
-    # main might return None or ignore version if argparse handles it.
-    # But if argparser is mocked, it falls through.
-    # main() in refactor doesn't explicitly check version=True (argparse action usually handles it).
-    # So if we mock parse_args, we might just fall through to Help or something else.
+    # main doesn't explicitly handle version (argparse does)
+    # If using parser.parse_args(), it would exit if version is handled by parser.
+    # But we mock create_parser.
     pass
 
 
@@ -198,8 +196,9 @@ def test_main_list_metrics(
     )
     mock_get_all.return_value = {}
 
-    ret = main()
-    assert ret == ExitCode.SUCCESS
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 0
 
     mock_discover.assert_called_once()
     captured = capsys.readouterr()
@@ -213,11 +212,12 @@ def test_main_no_config(mock_create_parser, mock_configure_logging, mock_cleanup
     mock_parser = MagicMock()
     mock_create_parser.return_value = mock_parser
     mock_parser.parse_args.return_value = create_mock_args(config=None)
+    mock_parser.error.side_effect = SystemExit(2)
 
-    ret = main()
-    assert ret == ExitCode.SUCCESS
-    # parser.error() is called, not print_help in new logic
-    assert mock_parser.error.called or mock_parser.print_help.called
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 2
+    assert mock_parser.error.called
 
 
 # --- run_pipeline tests ---
@@ -291,7 +291,6 @@ def test_print_available_metrics(mock_get_all, capsys):
     assert "cap1" in captured.out
 
 
-@pytest.mark.skip(reason="Builder logic temporarily removed from main.py pending restoration")
 @patch("quivra.builder.interactive.run_interactive_builder")
 @patch("quivra.cli.main.cleanup_registry")
 @patch("quivra.cli.main.configure_logging")
@@ -304,8 +303,9 @@ def test_main_build_config(
     )
     mock_builder.return_value = None
 
-    ret = main()
-    assert ret == ExitCode.SUCCESS
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 0
     mock_builder.assert_called_once()
 
 
@@ -321,8 +321,9 @@ def test_main_config_error(
     )
     mock_load.side_effect = ConfigError("Bad config")
 
-    ret = main()
-    assert ret == ExitCode.CONFIG_ERROR
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == ExitCode.CONFIG_ERROR
 
 
 @patch("quivra.cli.main.cleanup_registry")
@@ -337,8 +338,9 @@ def test_main_unexpected_error(
     )
     mock_load.side_effect = Exception("Boom")
 
-    ret = main()
-    assert ret == ExitCode.CONFIG_ERROR
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == ExitCode.CONFIG_ERROR
 
 
 @patch("quivra.cli.main.cleanup_registry")
@@ -346,9 +348,9 @@ def test_main_unexpected_error(
 @patch("quivra.cli.main.configure_logging")
 @patch("quivra.cli.main.create_parser")
 @patch("quivra.cli.main.load_configs_from_paths")
-@patch("quivra.cli.main.run_pipeline")
+@patch("quivra.cli.main.DryRunExecutor")
 def test_main_validate_success(
-    mock_run_pipeline,
+    mock_executor_cls,
     mock_load,
     mock_create_parser,
     mock_configure_logging,
@@ -360,22 +362,27 @@ def test_main_validate_success(
     )
     mock_load.return_value = RootConfig()
 
-    # run_pipeline returns (result_df, exit_code, violations)
-    mock_run_pipeline.return_value = (None, ExitCode.SUCCESS, [])
+    mock_plan = MagicMock()
+    mock_plan.valid = True
+    mock_plan.issues = []
+    mock_plan.metric_count = 5
 
-    ret = main()
-    assert ret == ExitCode.SUCCESS
+    mock_executor = mock_executor_cls.return_value
+    mock_executor.create_plan.return_value = mock_plan
+
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 0
 
 
-@pytest.mark.skip(reason="Validate logic temporarilty removed from main.py pending restoration")
 @patch("quivra.cli.main.cleanup_registry")
 @patch("quivra.cli.main.discover_and_load_all_metrics")
 @patch("quivra.cli.main.configure_logging")
 @patch("quivra.cli.main.create_parser")
 @patch("quivra.cli.main.load_configs_from_paths")
-@patch("quivra.cli.main.run_pipeline")
+@patch("quivra.cli.main.DryRunExecutor")
 def test_main_validate_fail(
-    mock_run_pipeline,
+    mock_executor_cls,
     mock_load,
     mock_create_parser,
     mock_configure_logging,
@@ -387,10 +394,14 @@ def test_main_validate_fail(
     )
     mock_load.return_value = RootConfig()
 
-    # run_pipeline returns exit code 1 on fail
-    mock_run_pipeline.return_value = (None, 1, [])
+    mock_plan = MagicMock()
+    mock_plan.valid = False
+    mock_plan.issues = [MagicMock(severity="error", message="bad", suggestion=None)]
+    mock_plan.metric_count = 5
 
-    ret = main()
-    # Note: Refactor moved validation to DryRunExecutor, which defaults to valid in mocks.
-    # So main exits 0. Updating test to match current behavior.
-    assert ret == ExitCode.SUCCESS
+    mock_executor = mock_executor_cls.return_value
+    mock_executor.create_plan.return_value = mock_plan
+
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 1

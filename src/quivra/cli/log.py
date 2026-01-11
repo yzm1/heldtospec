@@ -40,7 +40,7 @@ def configure_logging(
 
     # Create handler
     handler: logging.Handler
-    
+
     if log_format == "json":
         handler = logging.StreamHandler()
         handler.setFormatter(QuivraJsonFormatter())

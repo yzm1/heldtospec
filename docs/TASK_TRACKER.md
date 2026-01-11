@@ -831,8 +831,8 @@
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 12.1.1 | **Create PLAN_ml_metrics_package.md** - scope, metrics list, dependencies | None | docs/plans/ | Medium | Should | completed | A1 |
-| 12.1.2 | Define which metrics belong in quivra-ml vs core | 12.1.1 | drift, distribution, feature stats | Low | Should | not-started | |
-| 12.1.3 | Identify optional dependencies (scikit-learn, scipy, etc.) | 12.1.1 | Keep core dependency-light | Low | Should | not-started | |
+| 12.1.2 | Define which metrics belong in quivra-ml vs core | 12.1.1 | drift, distribution, feature stats | Low | Should | in-progress | A2 |
+| 12.1.3 | Identify optional dependencies (scikit-learn, scipy, etc.) | 12.1.1 | Keep core dependency-light | Low | Should | in-progress | A2 |
 | 12.1.4 | Design plugin registration for ML metrics | 12.1.1, 10.3 | Entry points | Medium | Should | not-started | |
 | 12.1.5 | Create quivra-ml package skeleton | 12.1.1-12.1.4 | packages/quivra-ml/ | Medium | Should | not-started | |
 | 12.1.6 | Migrate relevant metrics to quivra-ml | 12.1.5 | src/metrics/ml/ | Medium | Should | not-started | |
@@ -1547,7 +1547,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 19.4.4 | Refactor `cross_table.py` (900 lines) - split by metric category | None | src/metrics/cross_table.py | Medium | Could | completed | A3 |
 | 19.4.5 | Refactor `validity_checks.py` (807 lines) - split by validation type | None | src/metrics/validity_checks.py | Medium | Could | completed | A3 |
 | 19.4.6 | Refactor `evaluator.py` (767 lines) - extract execution logic | None | src/quivra/evaluator.py | Medium | Should | completed | A3 |
-| 19.4.7 | Restore `builder`/`validate` logic in `cli/main.py` & fix tests | 19.4.1 | src/quivra/cli/main.py | Medium | Should | in-progress | A3 |
+| 19.4.7 | Restore `builder`/`validate` logic in `cli/main.py` & fix tests | 19.4.1 | src/quivra/cli/main.py | Medium | Should | completed | A3 |
 
 ### 19.5: Code Duplication & Dead Code
 

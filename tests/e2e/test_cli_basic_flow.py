@@ -1,3 +1,4 @@
+import os
 # tests/e2e/test_cli_basic_flow.py
 """End-to-end tests for Quivra CLI basic workflows.
 
@@ -81,7 +82,7 @@ analysis_tasks:
     return config_path
 
 
-def run_quivra_cli(*args, input_text=None, timeout=30, cwd=None):
+def run_quivra_cli(*args, input_text=None, timeout=30, cwd=None, env=None):
     """Run quivra CLI and return result.
 
     Args:
@@ -89,13 +90,21 @@ def run_quivra_cli(*args, input_text=None, timeout=30, cwd=None):
         input_text: Optional stdin input
         timeout: Timeout in seconds
         cwd: Working directory for subprocess
+        env: Environment variables to add/override
 
     Returns:
         subprocess.CompletedProcess with stdout, stderr, returncode
     """
     cmd = ["quivra"] + list(args)
+    
+    # Merge env
+    run_env = os.environ.copy()
+    run_env["COLUMNS"] = "300" # Force wide output
+    if env:
+        run_env.update(env)
+        
     result = subprocess.run(
-        cmd, capture_output=True, text=True, timeout=timeout, input=input_text, cwd=cwd
+        cmd, capture_output=True, text=True, timeout=timeout, input=input_text, cwd=cwd, env=run_env
     )
     return result
 
