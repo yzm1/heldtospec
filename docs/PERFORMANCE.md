@@ -525,38 +525,43 @@ datasets:
 - Speed: ~10x faster than pure Python with `yajl2_c` backend
 - Filters: Applied lazily on the resulting LazyFrame
 
-## Output Performance: Sink vs. Write
+## Metric Computation Batching
 
-When writing large results (1M+ rows) to disk, always prefer **streaming** sinks over eager writes.
+Quivra (v0.3+) includes an advanced query optimizer that fuses multiple metrics into a single execution pass using `polars` expressions (vertical fusion).
 
-### Benchmarks (2M rows)
+### How it works
 
-| Format  | Method | Time (s) | Memory Pressure |
-|---------|--------|----------|-----------------|
-| Parquet | Eager  | 0.34s    | High            |
-| Parquet | Sink   | 0.32s    | Low             |
-| CSV     | Eager  | 3.65s    | High            |
-| CSV     | Sink   | 1.52s    | Low             |
+When multiple compatible metrics (e.g., `mean`, `max`, `null_percentage`, `percentile`) are applied to the same data slice (same column and filter context), Quivra combines them into a single Polars `select([expr1, expr2, ...])` operation.
 
-- **sink_csv** provides a **2.5x speedup** over eager  for large files.
-- **sink_parquet** is slightly faster and significantly more memory-efficient as it writes row groups iteratively.
+**Without Batching (Sequential)**:
+```python
+# Pseudo-code
+for metric in metrics:
+    df.select(metric.expression).collect()  # N scans
+```
 
-Quivra automatically uses  and  when configured with  plugins.
+**With Batching (Fused)**:
+```python
+# Pseudo-code
+exprs = [m.expression for m in metrics]
+df.select(exprs).collect()  # 1 scan
+```
 
-## Output Performance: Sink vs. Write
+This avoids scanning the dataset multiple times and leverages Polars' ability to compute multiple aggregates in parallel.
 
-When writing large results (1M+ rows) to disk, always prefer **streaming** sinks over eager writes.
+### Performance Impact
 
-### Benchmarks (2M rows)
+Benchmarks on 2 million rows with 8 metrics per column show significant speedups:
 
-| Format  | Method | Time (s) | Memory Pressure |
-|---------|--------|----------|-----------------|
-| Parquet | Eager  | 0.34s    | High            |
-| Parquet | Sink   | 0.32s    | Low             |
-| CSV     | Eager  | 3.65s    | High            |
-| CSV     | Sink   | 1.52s    | Low             |
+| Mode       | Duration | Speedup |
+|------------|----------|---------|
+| Sequential | 1.53s    | 1x      |
+| Batched    | 0.23s    | ~6.5x   |
 
-- **sink_csv** provides a **2.5x speedup** over eager write_csv for large files.
-- **sink_parquet** is slightly faster and significantly more memory-efficient as it writes row groups iteratively.
+### Configuration
 
-Quivra automatically uses sink_parquet and sink_csv when configured with output plugins.
+Batching is enabled by default. To disable it (e.g., for debugging or if a custom metric requires isolation), use:
+
+```bash
+quivra validate config.yaml --no-batch-metrics
+```
