@@ -158,11 +158,10 @@ class ValidatorConfig(BaseModel):
 
     type: str = Field(
         ...,
-        description="Validator type name from registry: 'min', 'max', 'range', 'equals', 'threshold'"
+        description="Validator type name from registry: 'min', 'max', 'range', 'equals', 'threshold'",
     )
     params: dict[str, Any] = Field(
-        default_factory=dict,
-        description="Parameters passed to the validator factory"
+        default_factory=dict, description="Parameters passed to the validator factory"
     )
 
     model_config = ConfigDict(extra="forbid")
@@ -177,6 +176,7 @@ class ValidatorConfig(BaseModel):
             KeyError: If validator type not found in registry
         """
         from ..validation.validators import get_validator
+
         return get_validator(self.type, **self.params)
 
 
@@ -286,11 +286,11 @@ class AnalysisTask(BaseModel):
     validators: dict[str, ValidatorConfig] | None = Field(
         default=None,
         description="Mapping of metric names to validator configurations. "
-        "Validators override thresholds if both are specified for the same metric."
+        "Validators override thresholds if both are specified for the same metric.",
     )
     column_validators: dict[str, dict[str, ValidatorConfig]] | None = Field(
         default=None,
-        description="Column-specific validator configurations: {column: {metric: config}}"
+        description="Column-specific validator configurations: {column: {metric: config}}",
     )
 
     anomaly_detection: AnomalyDetectionConfig | None = Field(
@@ -300,10 +300,9 @@ class AnalysisTask(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    def get_effective_validators(self) -> tuple[
-        dict[str, Any],
-        dict[str, dict[str, Any]]
-    ]:
+    def get_effective_validators(
+        self,
+    ) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
         """Get all validators, merging thresholds as ThresholdRuleValidators.
 
         Thresholds are converted to ThresholdRuleValidator instances.

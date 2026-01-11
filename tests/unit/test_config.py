@@ -9,6 +9,8 @@ from quivra.config import (
     FileSource,
     JoinRule,
     RootConfig,
+    ThresholdRule,
+    ValidatorConfig,
 )
 
 
@@ -183,3 +185,177 @@ metric_packages: [pkg_yaml]
     assert loaded_cfg.analysis_tasks[0].data_source_name == "ds_from_yaml"
     assert loaded_cfg.analysis_tasks[0].scope == "column_global"
     assert loaded_cfg.metric_packages == ["pkg_yaml"]
+
+
+# --- ValidatorConfig Tests (11.8.4) ---
+
+
+class TestValidatorConfig:
+    """Tests for ValidatorConfig model."""
+
+    def test_basic_construction(self) -> None:
+        """ValidatorConfig can be constructed with type and params."""
+        config = ValidatorConfig(type="min", params={"min_value": 0})
+        assert config.type == "min"
+        assert config.params == {"min_value": 0}
+
+    def test_create_validator(self) -> None:
+        """ValidatorConfig.create_validator() returns a Validator."""
+        config = ValidatorConfig(type="max", params={"max_value": 100})
+        validator = config.create_validator()
+        assert validator.name == "max"
+
+    def test_create_validator_with_range(self) -> None:
+        """ValidatorConfig works with range validator."""
+        config = ValidatorConfig(
+            type="range", params={"min_value": 10, "max_value": 100}
+        )
+        validator = config.create_validator()
+        assert validator.name == "range"
+
+    def test_unknown_validator_raises(self) -> None:
+        """Unknown validator type raises KeyError."""
+        config = ValidatorConfig(type="unknown_validator")
+        with pytest.raises(KeyError):
+            config.create_validator()
+
+
+class TestAnalysisTaskValidators:
+    """Tests for AnalysisTask validator integration (11.8.4)."""
+
+    def test_validators_field(self) -> None:
+        """AnalysisTask accepts validators field."""
+        task = AnalysisTask(
+            name="test",
+            data_source_name="ds1",
+            scope="table",
+            validators={
+                "count": ValidatorConfig(type="min", params={"min_value": 100})
+            },
+        )
+        assert task.validators is not None
+        assert "count" in task.validators
+
+    def test_column_validators_field(self) -> None:
+        """AnalysisTask accepts column_validators field."""
+        task = AnalysisTask(
+            name="test",
+            data_source_name="ds1",
+            scope="table",
+            column_validators={
+                "email": {
+                    "null_count": ValidatorConfig(type="max", params={"max_value": 0})
+                }
+            },
+        )
+        assert task.column_validators is not None
+        assert "email" in task.column_validators
+
+    def test_get_effective_validators_thresholds_only(self) -> None:
+        """get_effective_validators converts thresholds to validators."""
+        task = AnalysisTask(
+            name="test",
+            data_source_name="ds1",
+            scope="table",
+            thresholds={
+                "null_count": ThresholdRule(max=0.05),
+                "row_count": ThresholdRule(min=1000),
+            },
+        )
+        global_v, col_v = task.get_effective_validators()
+        assert "null_count" in global_v
+        assert "row_count" in global_v
+        assert global_v["null_count"].name == "threshold"
+
+    def test_get_effective_validators_validators_only(self) -> None:
+        """get_effective_validators works with validators only."""
+        task = AnalysisTask(
+            name="test",
+            data_source_name="ds1",
+            scope="table",
+            validators={
+                "distinct_count": ValidatorConfig(
+                    type="range", params={"min_value": 10, "max_value": 1000}
+                )
+            },
+        )
+        global_v, col_v = task.get_effective_validators()
+        assert "distinct_count" in global_v
+        assert global_v["distinct_count"].name == "range"
+
+    def test_get_effective_validators_mixed(self) -> None:
+        """get_effective_validators merges thresholds and validators."""
+        task = AnalysisTask(
+            name="test",
+            data_source_name="ds1",
+            scope="table",
+            thresholds={
+                "null_count": ThresholdRule(max=0.05),
+            },
+            validators={
+                "distinct_count": ValidatorConfig(type="min", params={"min_value": 10})
+            },
+        )
+        global_v, col_v = task.get_effective_validators()
+        assert "null_count" in global_v
+        assert "distinct_count" in global_v
+
+    def test_validators_override_thresholds(self) -> None:
+        """Explicit validators override threshold-derived validators."""
+        task = AnalysisTask(
+            name="test",
+            data_source_name="ds1",
+            scope="table",
+            thresholds={
+                "count": ThresholdRule(min=100),  # Threshold
+            },
+            validators={
+                "count": ValidatorConfig(
+                    type="equals", params={"expected": 50}
+                )  # Overrides
+            },
+        )
+        global_v, col_v = task.get_effective_validators()
+        # Validator should override threshold
+        assert global_v["count"].name == "equals"
+
+    def test_column_validators_from_thresholds(self) -> None:
+        """Column thresholds are converted to column validators."""
+        task = AnalysisTask(
+            name="test",
+            data_source_name="ds1",
+            scope="table",
+            column_thresholds={"email": {"null_count": ThresholdRule(max=0.0)}},
+        )
+        global_v, col_v = task.get_effective_validators()
+        assert "email" in col_v
+        assert "null_count" in col_v["email"]
+        assert col_v["email"]["null_count"].name == "threshold"
+
+    def test_column_validators_override_column_thresholds(self) -> None:
+        """Explicit column validators override column threshold-derived validators."""
+        task = AnalysisTask(
+            name="test",
+            data_source_name="ds1",
+            scope="table",
+            column_thresholds={"email": {"null_count": ThresholdRule(max=0.05)}},
+            column_validators={
+                "email": {
+                    "null_count": ValidatorConfig(type="equals", params={"expected": 0})
+                }
+            },
+        )
+        global_v, col_v = task.get_effective_validators()
+        # Explicit column validator should override
+        assert col_v["email"]["null_count"].name == "equals"
+
+    def test_empty_task_returns_empty_validators(self) -> None:
+        """Task with no thresholds or validators returns empty dicts."""
+        task = AnalysisTask(
+            name="test",
+            data_source_name="ds1",
+            scope="table",
+        )
+        global_v, col_v = task.get_effective_validators()
+        assert global_v == {}
+        assert col_v == {}
