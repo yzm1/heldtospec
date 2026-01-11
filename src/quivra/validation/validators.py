@@ -215,10 +215,10 @@ class ValidatorRegistry:
             ValueError: If name is already registered
         """
         if name in self._validators:
-            logger.warning(f"Overwriting existing validator: {name}")
+            logger.warning("Overwriting existing validator: %s", name)
 
         self._validators[name] = validator_class
-        logger.debug(f"Registered validator: {name}")
+        logger.debug("Registered validator: %s", name)
 
     def unregister(self, name: str) -> bool:
         """Unregister a validator by name.
@@ -231,7 +231,7 @@ class ValidatorRegistry:
         """
         if name in self._validators:
             del self._validators[name]
-            logger.debug(f"Unregistered validator: {name}")
+            logger.debug("Unregistered validator: %s", name)
             return True
         return False
 

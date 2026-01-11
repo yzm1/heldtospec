@@ -6,7 +6,7 @@ This section documents the core Quivra API for programmatic usage.
 
 ### Pipeline Execution
 
-::: quivra.cli.run_pipeline
+::: quivra.pipeline_executor.PipelineExecutor
     options:
       show_source: true
       show_root_heading: true

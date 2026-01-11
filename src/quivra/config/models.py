@@ -1,4 +1,11 @@
 # src/quivra/config.py
+"""
+Pydantic models defines the configuration schema for Quivra.
+
+This module contains the data models used to parse and validate the
+YAML configuration files, including Data Sources, Analysis Tasks,
+and Metric definitions.
+"""
 
 from typing import (  # Keep standard typing for Pydantic
     Any,
@@ -79,8 +86,25 @@ class BaseScopeOptions(BaseModel):
 
 
 class FileSource(BaseModel):
-    alias: str
-    path: str
+    """Configuration for a data source file.
+
+    Attributes:
+        alias: Unique identifier for this data source.
+        path: File path or URL (s3://, http://).
+        cols: Columns to select ("All", "None", or list of names).
+        rename: Dictionary mapping old column names to new names.
+        row_filter: Optional SQL-like filter expression (e.g., "age > 21").
+        data_path: Path to data list within JSON/YAML structure (e.g. "results.items").
+        xpath: XPath expression for extracting records from XML.
+        json_prefix: ijson-style prefix for streaming large JSON files.
+        json_columns_to_normalize: List of JSON/Struct columns to flatten/normalize.
+        table: Table name for database or multi-component sources (e.g. SQLite).
+        query: SQL query for database sources.
+        sampling: Configuration for downsampling the data.
+    """
+
+    alias: str = Field(description="Unique identifier for this data source")
+    path: str = Field(description="File path or URL")
     cols: list[str] | Literal["All", "None"] = "All"
     rename: dict[str, str] = Field(default_factory=dict)
     row_filter: str | None = Field(default=None, alias="row_query")
@@ -181,7 +205,31 @@ class ValidatorConfig(BaseModel):
 
 
 class AnalysisTask(BaseModel):
-    name: str
+    """Configuration for an analysis task.
+
+    Attributes:
+        name: Unique name for this task.
+        data_source_name: Name (alias) of the data source to analyze (YAML key: dataset).
+        scope: Validation scope strategy (e.g. "each_column", "table").
+        scope_options: Additional options for the scope strategy.
+        group_by: Shorthand for group_by option.
+        order_by: Shorthand for order_by option.
+        sample_size: Shorthand for sampling options (n).
+        sample_seed: Shorthand for sampling seed.
+        expr: Direct SQL expression to evaluate (added to default_metrics).
+        columns: Dictionary of column-specific metrics.
+        table: List of table-level metrics.
+        references: Mapping of aliases to other data sources for cross-table metrics.
+        default_metrics: List of metrics to apply to everything in scope.
+        column_metrics: Internal list of column-specific rules.
+        thresholds: Table-level metric thresholds.
+        column_thresholds: Column-level metric thresholds.
+        validators: Table-level validator configurations.
+        column_validators: Column-level validator configurations.
+        anomaly_detection: Configuration for anomaly detection.
+    """
+
+    name: str = Field(description="Unique name for this task")
     data_source_name: str = Field(
         serialization_alias="dataset", validation_alias="dataset"
     )

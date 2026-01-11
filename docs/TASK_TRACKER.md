@@ -1574,15 +1574,15 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 19.7.1 | Extend exception hierarchy for granular error handling | None | src/quivra/errors.py | Medium | Should | completed | A3 |
 | 19.7.2 | Standardize logging across all modules | None | src/quivra/log.py | Medium | Should | completed | A3 |
-| 19.7.3 | Add structured logging with correlation IDs | 19.7.2 | src/quivra/log.py | Medium | Could | in-progress | A1 |
+| 19.7.3 | Add structured logging with correlation IDs | 19.7.2 | src/quivra/log.py | Medium | Could | completed | A1 |
 
 ### 19.8: Documentation Generation
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 19.8.1 | Configure mkdocs or sphinx for API documentation | None | pyproject.toml | Medium | Should | completed | A3 |
-| 19.8.2 | Generate API docs from docstrings | 19.8.1 | docs/_build/ | Medium | Should | not-started | |
-| 19.8.3 | Add docstrings to undocumented public APIs | 19.8.2 | src/quivra/ | Medium | Should | not-started | |
+| 19.8.2 | Generate API docs from docstrings | 19.8.1 | docs/_build/ | Medium | Should | completed | A1 |
+| 19.8.3 | Add docstrings to undocumented public APIs | 19.8.2 | src/quivra/ | Medium | Should | completed | A1 |
 
 ### 19.9: Dependency Management
 
@@ -1602,7 +1602,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 19.10.4 | Implement `freshness_check` metric (data staleness) | None | src/metrics/temporal.py | Medium | Should | completed | A3 |
 | 19.10.5 | Implement `volume_anomaly` metric (row count deviation) | None | src/metrics/stability_checks.py | Medium | Could | completed | A3 |
 | 19.10.6 | Implement `schema_drift` metric (detect column changes) | None | src/metrics/schema_checks.py | Medium | Should | completed | A3 |
-| 19.10.7 | Implement `distribution_shift` metric (KS-test/PSI) | None | src/metrics/stats.py | High | Could | in-progress | A1 |
+| 19.10.7 | Implement `distribution_shift` metric (KS-test/PSI) | None | src/metrics/stats.py | High | Could | completed | A1 |
 | 19.10.8 | Implement `join_key_uniqueness` metric (pre-join validation) | None | src/metrics/cross_table.py | Low | Could | completed | A3 |
 | 19.10.9 | Implement `cardinality_ratio` metric (FK:PK ratio) | None | src/metrics/cross_table.py | Low | Could | completed | A3 |
 
@@ -1858,7 +1858,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 22.1.3 | Refactor SliceColumnIterativeScope to avoid per-group collect | 22.1.1 | strategies.py:636 | Medium | Should | completed | A2 |
 | 22.1.4 | Refactor PartitionedScope to batch partition iteration | 22.1.1 | strategies.py:730 | Medium | Should | completed | A2 |
 | 22.1.5 | Audit `.collect()` calls in scopes/helpers.py | None | src/quivra/scopes/helpers.py | Low | Should | completed | A1 |
-| 22.1.6 | Add performance regression test for scope iteration | 22.1.2 | tests/unit/test_scope_perf.py | Medium | Should | not-started | |
+| 22.1.6 | Add performance regression test for scope iteration | 22.1.2 | tests/unit/test_scope_perf.py | Medium | Should | completed | A1 |
 
 ### 22.2: Polars Query Optimization
 
@@ -1949,7 +1949,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 22.10.1 | Make infer_schema_length configurable via config/env | None | src/quivra/ingest/csv.py:28 | Low | Should | completed | A1 |
-| 22.10.2 | Cache inferred schemas to avoid re-inference | 22.10.1 | src/quivra/schema_cache.py | Medium | Should | not-started | |
+| 22.10.2 | Cache inferred schemas to avoid re-inference | 22.10.1 | src/quivra/schema_cache.py | Medium | Should | completed | A1 |
 | 22.10.3 | Add --schema-cache-path CLI option | 22.10.2 | src/quivra/cli/main.py | Low | Could | not-started | |
 
 ### 22.11: Logging Overhead Reduction
@@ -1957,7 +1957,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 22.11.1 | Audit 91 logger.debug calls for hot-path overhead | None | src/quivra/ | Low | Should | completed | A1 |
-| 22.11.2 | Add lazy log message formatting (avoid string interpolation) | 22.11.1 | src/quivra/ | Medium | Should | not-started | |
+| 22.11.2 | Add lazy log message formatting (avoid string interpolation) | 22.11.1 | src/quivra/ | Medium | Should | completed | A1 |
 | 22.11.3 | Add --log-level CLI flag to reduce logging in benchmarks | None | src/quivra/cli/main.py | Low | Should | completed | A1 |
 
 ### 22.12: List/DataFrame Construction Optimization

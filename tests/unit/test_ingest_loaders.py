@@ -96,4 +96,5 @@ def test_load_plugins_error_handling():
             # Verify warning was logged
             mock_logger.warning.assert_called()
             args, _ = mock_logger.warning.call_args
-            assert "Failed to load plugin 'bad'" in args[0]
+            assert "Failed to load plugin '%s'" in args[0]
+            assert "bad" in args[1]

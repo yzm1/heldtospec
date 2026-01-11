@@ -23,29 +23,33 @@ def _load_metrics_from_package_or_module(
     and imports them, which should trigger any @register decorators.
     If it's a module, it just imports that module.
     """
-    logger.debug(f"Attempting to load metrics from package/module: '{name_to_load}'")
+    logger.debug("Attempting to load metrics from package/module: '%s'", name_to_load)
     try:
         imported_object = importlib.import_module(name_to_load)
-        logger.debug(f"Successfully imported '{name_to_load}'.")
+        logger.debug("Successfully imported '%s'.", name_to_load)
 
         # Determine the path to walk for modules within the package
         path_to_walk = package_path_override
         if path_to_walk is None:  # If no override, get path from imported object
             if not hasattr(imported_object, "__path__"):
                 logger.debug(
-                    f"'{name_to_load}' is a module, not a package. Assuming metrics registered on its import."
+                    "'%s' is a module, not a package. Assuming metrics registered on its import.",
+                    name_to_load,
                 )
                 return  # Nothing more to do if it's just a module
             path_to_walk = getattr(imported_object, "__path__", None)
 
         if not path_to_walk:
             logger.warning(
-                f"Package '{name_to_load}' has no valid __path__. Cannot walk for modules."
+                "Package '%s' has no valid __path__. Cannot walk for modules.",
+                name_to_load,
             )
             return
 
         prefix = imported_object.__name__ + "."
-        logger.debug(f"Walking package: {imported_object.__name__} from {path_to_walk}")
+        logger.debug(
+            "Walking package: %s from %s", imported_object.__name__, path_to_walk
+        )
         modules_loaded_count = 0
         modules_walked = []
 
@@ -53,26 +57,28 @@ def _load_metrics_from_package_or_module(
             path=path_to_walk,  # Use the determined path
             prefix=prefix,
             onerror=lambda name_err: logger.warning(
-                f"Error accessing module {name_err} in package {name_to_load}"
+                "Error accessing module %s in package %s", name_err, name_to_load
             ),
         ):
             modules_walked.append(module_info.name)
             if module_info.ispkg:
                 logger.debug(
-                    f"Skipping subpackage import during metric scan: {module_info.name}"
+                    "Skipping subpackage import during metric scan: %s",
+                    module_info.name,
                 )
                 continue
             try:
                 logger.debug(
-                    f"Attempting import to register metrics from module: {module_info.name}"
+                    "Attempting import to register metrics from module: %s",
+                    module_info.name,
                 )
                 if module_info.name in sys.modules:
-                    logger.debug(f"Reloading module {module_info.name}")
+                    logger.debug("Reloading module %s", module_info.name)
                     importlib.reload(sys.modules[module_info.name])
                 else:
-                    logger.debug(f"Importing module {module_info.name}")
+                    logger.debug("Importing module %s", module_info.name)
                     importlib.import_module(module_info.name)
-                logger.debug(f"Successfully imported submodule: {module_info.name}")
+                logger.debug("Successfully imported submodule: %s", module_info.name)
                 modules_loaded_count += 1
             except ImportError as ie:
                 missing_pkg_dep = None
@@ -83,37 +89,54 @@ def _load_metrics_from_package_or_module(
 
                 if missing_pkg_dep:
                     logger.warning(
-                        f"Skipping import of '{module_info.name}': Optional dependency '{missing_pkg_dep}' likely missing."
+                        "Skipping import of '%s': Optional dependency '%s' likely missing.",
+                        module_info.name,
+                        missing_pkg_dep,
                     )
                 else:
                     logger.error(
-                        f"Import error in '{module_info.name}' while scanning '{name_to_load}': {ie}",
+                        "Import error in '%s' while scanning '%s': %s",
+                        module_info.name,
+                        name_to_load,
+                        ie,
                         exc_info=False,
                     )
             except Exception as e:
                 logger.error(
-                    f"Failed to import/register metrics from '{module_info.name}' while scanning '{name_to_load}': {e}",
+                    "Failed to import/register metrics from '%s' while scanning '%s': %s",
+                    module_info.name,
+                    name_to_load,
+                    e,
                     exc_info=True,
                 )
         logger.debug(
-            f"Finished walking package '{name_to_load}'. Found modules: {modules_walked}. Imported for metrics: {modules_loaded_count}"
+            "Finished walking package '%s'. Found modules: %s. Imported for metrics: %s",
+            name_to_load,
+            modules_walked,
+            modules_loaded_count,
         )
         if modules_loaded_count == 0 and modules_walked:
             logger.debug(
-                f"No metric modules were successfully imported by walking package '{name_to_load}'. Check for import errors above."
+                "No metric modules were successfully imported by walking package '%s'. Check for import errors above.",
+                name_to_load,
             )
         elif not modules_walked:
             logger.debug(
-                f"No modules found within package '{name_to_load}' path: {path_to_walk}"
+                "No modules found within package '%s' path: %s",
+                name_to_load,
+                path_to_walk,
             )
 
     except ModuleNotFoundError:
         logger.warning(
-            f"Metrics package/module '{name_to_load}' not found. Ensure it's installed and in PYTHONPATH."
+            "Metrics package/module '%s' not found. Ensure it's installed and in PYTHONPATH.",
+            name_to_load,
         )
     except Exception as e:
         logger.error(
-            f"Unexpected error loading metrics from '{name_to_load}': {e}",
+            "Unexpected error loading metrics from '%s': %s",
+            name_to_load,
+            e,
             exc_info=True,
         )
 
@@ -127,7 +150,8 @@ def discover_and_load_all_metrics(
     Uses builtin_path_override for testing if provided.
     """
     logger.info(
-        f"Starting Quivra metric discovery and loading process... override={builtin_path_override}"
+        "Starting Quivra metric discovery and loading process... override=%s",
+        builtin_path_override,
     )
     # Do NOT clear registry here - allow multiple calls to add metrics if needed,
     # rely on test fixtures to clear before tests.
@@ -138,7 +162,7 @@ def discover_and_load_all_metrics(
 
     if builtin_path_override:
         logger.debug(
-            f"Using provided built-in metrics path override: {builtin_path_override}"
+            "Using provided built-in metrics path override: %s", builtin_path_override
         )
         # Ensure it's a list of strings for walk_packages
         builtin_metrics_path_list = [str(builtin_path_override)]
@@ -148,36 +172,42 @@ def discover_and_load_all_metrics(
             # Import the dummy package to ensure it's accessible via the name
             importlib.import_module(BUILTIN_METRICS_PACKAGE_NAME)
             logger.debug(
-                f"Successfully imported '{BUILTIN_METRICS_PACKAGE_NAME}' using override path."
+                "Successfully imported '%s' using override path.",
+                BUILTIN_METRICS_PACKAGE_NAME,
             )
         except ImportError:
             logger.error(
-                f"Could not import '{BUILTIN_METRICS_PACKAGE_NAME}' even with path override. Check sys.path in test setup."
+                "Could not import '%s' even with path override. Check sys.path in test setup.",
+                BUILTIN_METRICS_PACKAGE_NAME,
             )
             builtin_metrics_path_list = None  # Abort loading built-ins if import fails
     else:
         # Original logic to find built-ins relative to src/
         try:
             metrics_pkg = importlib.import_module(BUILTIN_METRICS_PACKAGE_NAME)
-            logger.debug(f"Loaded 'metrics' pkg: {metrics_pkg}")
+            logger.debug("Loaded 'metrics' pkg: %s", metrics_pkg)
             builtin_metrics_path_list = getattr(metrics_pkg, "__path__", None)
             if builtin_metrics_path_list:
                 logger.debug(
-                    f"Found built-in metrics package path: {builtin_metrics_path_list}"
+                    "Found built-in metrics package path: %s", builtin_metrics_path_list
                 )
             else:
                 logger.warning(
-                    f"Could not determine path for built-in metrics package '{BUILTIN_METRICS_PACKAGE_NAME}'."
+                    "Could not determine path for built-in metrics package '%s'.",
+                    BUILTIN_METRICS_PACKAGE_NAME,
                 )
 
         except ImportError:
             logger.error(
-                f"Could not import the built-in '{BUILTIN_METRICS_PACKAGE_NAME}' package. Check PYTHONPATH."
+                "Could not import the built-in '%s' package. Check PYTHONPATH.",
+                BUILTIN_METRICS_PACKAGE_NAME,
             )
             builtin_metrics_path_list = None
         except Exception as e:
             logger.error(
-                f"Error locating built-in metrics from '{BUILTIN_METRICS_PACKAGE_NAME}': {e}",
+                "Error locating built-in metrics from '%s': %s",
+                BUILTIN_METRICS_PACKAGE_NAME,
+                e,
                 exc_info=True,
             )
             builtin_metrics_path_list = None
@@ -209,37 +239,46 @@ def discover_and_load_all_metrics(
                 ep_value = getattr(entry_point, "value", None)
                 if ep_value:
                     logger.info(
-                        f"Found plugin metric entry point: '{ep_name}'. Loading from: '{ep_value}'"
+                        "Found plugin metric entry point: '%s'. Loading from: '%s'",
+                        ep_name,
+                        ep_value,
                     )
                     try:
                         _load_metrics_from_package_or_module(ep_value)
                     except Exception as e:
                         logger.error(
-                            f"Failed to load metrics from plugin '{ep_name}' (source: {ep_value}): {e}",
+                            "Failed to load metrics from plugin '%s' (source: %s): %s",
+                            ep_name,
+                            ep_value,
+                            e,
                             exc_info=True,
                         )
                 else:
                     logger.warning(
-                        f"Skipping entry point '{ep_name}' due to missing value."
+                        "Skipping entry point '%s' due to missing value.", ep_name
                     )
         else:
             logger.info(
                 "No external metric packages found via 'quivra.metrics' entry points."
             )
     except Exception as e:
-        logger.error(f"Error discovering metrics from entry points: {e}", exc_info=True)
+        logger.error(
+            "Error discovering metrics from entry points: %s", e, exc_info=True
+        )
 
     # 3. (Optional) Load metrics from packages specified in config.yaml
     if current_config and current_config.metric_packages:
         logger.info(
-            f"Loading metrics from packages specified in configuration: {current_config.metric_packages}"
+            "Loading metrics from packages specified in configuration: %s",
+            current_config.metric_packages,
         )
         for pkg_name_from_config in current_config.metric_packages:
             if pkg_name_from_config and isinstance(pkg_name_from_config, str):
                 _load_metrics_from_package_or_module(pkg_name_from_config)
             else:
                 logger.warning(
-                    f"Invalid package name in 'metric_packages' config: {pkg_name_from_config}"
+                    "Invalid package name in 'metric_packages' config: %s",
+                    pkg_name_from_config,
                 )
 
     final_metrics_count = len(registry.get_all_metrics())
@@ -247,5 +286,7 @@ def discover_and_load_all_metrics(
         logger.warning("No metrics registered after all loading attempts.")
     else:
         logger.info(
-            f"Metric loading complete. Total registered metrics: {final_metrics_count}. Names: {sorted(list(registry.get_all_metrics().keys()))}"
+            "Metric loading complete. Total registered metrics: %s. Names: %s",
+            final_metrics_count,
+            sorted(list(registry.get_all_metrics().keys())),
         )

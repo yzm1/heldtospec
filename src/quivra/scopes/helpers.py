@@ -13,7 +13,7 @@ from ..log import logger
 
 def _range(df: pl.LazyFrame, column_range_str: str) -> pl.LazyFrame:
     """Selects a contiguous range of columns based on names."""
-    logger.debug(f"Horizontal view: Slicing columns by range '{column_range_str}'")
+    logger.debug("Horizontal view: Slicing columns by range '%s'", column_range_str)
     try:
         start_col, end_col = (s.strip() for s in column_range_str.split(",", 1))
         if not start_col or not end_col:
@@ -26,7 +26,8 @@ def _range(df: pl.LazyFrame, column_range_str: str) -> pl.LazyFrame:
     all_cols = df.collect_schema().names()
     if not all_cols:
         logger.warning(
-            f"Horizontal view: DataFrame has no columns for range '{column_range_str}'."
+            "Horizontal view: DataFrame has no columns for range '%s'.",
+            column_range_str,
         )
         return df.select([])
 
@@ -42,13 +43,15 @@ def _range(df: pl.LazyFrame, column_range_str: str) -> pl.LazyFrame:
     s_idx, e_idx = all_cols.index(start_col), all_cols.index(end_col)
     if s_idx > e_idx:
         logger.warning(
-            f"Horizontal view: Start '{start_col}' after end '{end_col}'. Slice empty."
+            "Horizontal view: Start '%s' after end '%s'. Slice empty.",
+            start_col,
+            end_col,
         )
         return df.select([])
 
     selected_cols = all_cols[s_idx : e_idx + 1]
     logger.debug(
-        f"Horizontal view: Selected cols for '{column_range_str}': {selected_cols}"
+        "Horizontal view: Selected cols for '%s': %s", column_range_str, selected_cols
     )
     return df.select(selected_cols)
 
@@ -58,7 +61,7 @@ def vertical_iter(
 ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
     """Yields sorted groups based on id_col and order_col."""
     logger.info(
-        f"Generating 'vertical-iter' scope by id='{id_col}', order='{order_col}'"
+        "Generating 'vertical-iter' scope by id='%s', order='%s'", id_col, order_col
     )
     schema_cols = df.collect_schema().names()
     if id_col not in schema_cols:
@@ -79,7 +82,7 @@ def vertical_iter(
 
         for row in unique_ids.iter_rows(named=True):
             key = row[id_col]
-            logger.debug(f"vertical-iter: Processing group ID '{key}'")
+            logger.debug("vertical-iter: Processing group ID '%s'", key)
 
             # Filter for this group
             group_df = df.filter(pl.col(id_col) == key)
@@ -99,7 +102,7 @@ def horizontal(
     df: pl.LazyFrame, column_range: str
 ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
     """Yields a DataFrame containing only the specified column range."""
-    logger.info(f"Generating 'horizontal' scope with range='{column_range}'")
+    logger.info("Generating 'horizontal' scope with range='%s'", column_range)
     try:
         yield _range(df, column_range), {}
     except ConfigError:
@@ -113,7 +116,7 @@ def horizontal_slice_aggregate(
 ) -> Iterator[tuple[pl.LazyFrame, dict[str, Any]]]:
     """Yields a DataFrame containing only the specified column range, for aggregate metrics."""
     logger.info(
-        f"Generating 'horizontal_slice_aggregate' scope with range='{column_range}'"
+        "Generating 'horizontal_slice_aggregate' scope with range='%s'", column_range
     )
     try:
         # _range selects the columns for the horizontal slice
@@ -135,7 +138,10 @@ def impact(
 ) -> Iterator[tuple[tuple[pl.LazyFrame, pl.Series], dict[str, Any]]]:
     """Yields (X_lazy, y_series) tuples for each target, potentially grouped."""
     logger.info(
-        f"Generating 'impact' scope: preds={predictors}, targets={targets}, groups={group_by}"
+        "Generating 'impact' scope: preds=%s, targets=%s, groups=%s",
+        predictors,
+        targets,
+        group_by,
     )
     schema_cols = df.collect_schema().names()
     missing = [c for c in predictors + targets + group_by if c not in schema_cols]
@@ -169,18 +175,24 @@ def impact(
             if group_by:
                 group_log = ", ".join(f"{k}={v}" for k, v in meta.items())
 
-            logger.debug(f"impact: Processing group '{group_log}'")
+            logger.debug("impact: Processing group '%s'", group_log)
 
             X = group_df.select(predictors)
             for t_col in targets:
                 if t_col in predictors:
                     logger.warning(
-                        f"impact: Target '{t_col}' also in predictors for group '{group_log}'."
+                        "impact: Target '%s' also in predictors for group '%s'.",
+                        t_col,
+                        group_log,
                     )
                 y = group_df.select(t_col).collect().to_series()
                 current_meta = {**meta, "target": t_col}
                 logger.debug(
-                    f"impact: Yielding X({X.collect_schema().names()}), y({t_col}, len:{len(y)}) for meta: {current_meta}"
+                    "impact: Yielding X(%s), y(%s, len:%d) for meta: %s",
+                    X.collect_schema().names(),
+                    t_col,
+                    len(y),
+                    current_meta,
                 )
                 yield (X.clone(), y.clone()), current_meta
     except Exception as e:

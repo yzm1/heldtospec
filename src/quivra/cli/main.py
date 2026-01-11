@@ -1,3 +1,10 @@
+# src/quivra/cli/main.py
+"""
+Main entry point for the Quivra CLI.
+
+This module handles command-line argument parsing and dispatches commands
+to their respective handlers (validate, infer, run, etc.).
+"""
 import multiprocessing
 import os
 import sys

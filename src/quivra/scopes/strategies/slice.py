@@ -35,23 +35,28 @@ class BaseRangeSliceScope(Scope):
         # We check opts.column_range existence usually by type, but BaseScopeOptions doesn't have it.
         # So check getattr.
         column_range_str = getattr(opts, "column_range", None)
-        
-        # If it's the Iterative scope, column_range is required. 
-        # But aggregate scope it's optional. 
+
+        # If it's the Iterative scope, column_range is required.
+        # But aggregate scope it's optional.
         # logic:
         if isinstance(opts, SliceColumnIterativeScopeOptions) and not column_range_str:
-             # Should not happen due to pydantic, but purely logical check
-             pass
+            # Should not happen due to pydantic, but purely logical check
+            pass
 
         if column_range_str:
             logger.info(
-                f"Task '{task.name}', {self.scope_name}: Using range '{column_range_str}'."
+                "Task '%s', %s: Using range '%s'.",
+                task.name,
+                self.scope_name,
+                column_range_str,
             )
             # First, get the column range slice
             slice_df = self._get_column_range_slice(df, column_range_str, task.name)
         else:
             logger.debug(
-                f"Task '{task.name}', {self.scope_name}: No range specified, using all columns."
+                "Task '%s', %s: No range specified, using all columns.",
+                task.name,
+                self.scope_name,
             )
             slice_df = df
 
@@ -66,9 +71,9 @@ class BaseRangeSliceScope(Scope):
 
         if not filtered_columns:
             logger.warning(
-                f"Task '{task.name}', Scope '{self.scope_name}': "
-                f"Column filters resulted in no columns. "
-                f"No metrics will be computed."
+                "Task '%s', Scope '%s': Column filters resulted in no columns. No metrics will be computed.",
+                task.name,
+                self.scope_name,
             )
             # Yield empty dataframe
             slice_df = slice_df.select([])
@@ -76,17 +81,30 @@ class BaseRangeSliceScope(Scope):
             # Some columns were filtered out, select only remaining ones
             slice_df = slice_df.select(filtered_columns)
             logger.debug(
-                f"Task '{task.name}': Filtered from {len(columns_in_range)} to {len(filtered_columns)} columns"
+                "Task '%s': Filtered from %d to %d columns",
+                task.name,
+                len(columns_in_range),
+                len(filtered_columns),
             )
 
         meta = {
             "scope": self.scope_name,
             "task_name": task.name,
             "column_range_applied": column_range_str,
-            # Test expects simple meta? 
-            # SliceAggregateScope meta includes scope, task_name.
         }
-        yield slice_df, meta
+
+        # Differentiate behavior based on class/options type
+        if isinstance(opts, SliceColumnIterativeScopeOptions):
+            # Iterative behavior: Yield one slice per column
+            for col in filtered_columns:
+                col_df = slice_df.select(col)
+                # Ensure we update meta to reflect the specific column being iterated
+                col_meta = meta.copy()
+                col_meta["column"] = col
+                yield col_df, col_meta
+        else:
+            # Aggregate behavior: Yield the whole filtered slice once
+            yield slice_df, meta
 
 
 @register_scope("column_range")

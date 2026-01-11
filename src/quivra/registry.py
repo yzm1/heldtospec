@@ -149,13 +149,15 @@ def _catch_and_log_metric(
         """Wrapped metric execution."""
         try:
             # Use the imported logger instance
-            logger.debug(f"Executing metric '{metric_name_for_log}'")
+            logger.debug("Executing metric '%s'", metric_name_for_log)
             result = metric_callable(*args, **kwargs)
-            logger.debug(f"Metric '{metric_name_for_log}' Succeeded.")
+            logger.debug("Metric '%s' Succeeded.", metric_name_for_log)
             return result
         except Exception as exc:
             # Log the full error details here using the imported logger
-            logger.error(f"Metric '{metric_name_for_log}' FAILED: {exc}", exc_info=True)
+            logger.error(
+                "Metric '%s' FAILED: %s", metric_name_for_log, exc, exc_info=True
+            )
             # Raise a specific MetricError, chaining the original exception
             raise MetricError(f"Metric '{metric_name_for_log}' failed: {exc}") from exc
 
@@ -316,11 +318,13 @@ def register(
                 and existing_metadata.parameters == parameters
             ):
                 logger.debug(
-                    f"Re-registering identical metric '{metric_name}' (likely module reload)."
+                    "Re-registering identical metric '%s' (likely module reload).",
+                    metric_name,
                 )
             else:
                 logger.warning(
-                    f"Re-registering metric '{metric_name}' with DIFFERENT metadata (overwriting previous definition)."
+                    "Re-registering metric '%s' with DIFFERENT metadata (overwriting previous definition).",
+                    metric_name,
                 )
 
         # Store MetricMetadata with the *wrapped* callable in the registry
@@ -337,7 +341,10 @@ def register(
             parameters=parameters,
         )
         logger.debug(
-            f"Registered metric: '{metric_name}' [category={category}] with description: '{metric_description}'"
+            "Registered metric: '%s' [category=%s] with description: '%s'",
+            metric_name,
+            category,
+            metric_description,
         )
 
         # Return the original class/function to allow standard Python usage if needed

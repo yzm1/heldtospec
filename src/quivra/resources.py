@@ -34,10 +34,10 @@ class CleanupEntry:
     def execute(self) -> None:
         """Executes the cleanup callback safely."""
         try:
-            logger.debug(f"Executing cleanup task: {self.name}")
+            logger.debug("Executing cleanup task: %s", self.name)
             self.callback()
         except Exception as e:
-            logger.error(f"Cleanup task '{self.name}' failed: {e}", exc_info=True)
+            logger.error("Cleanup task '%s' failed: %s", self.name, e, exc_info=True)
 
 
 class CleanupRegistry:
@@ -90,13 +90,14 @@ class CleanupRegistry:
         """
         with self._lock:
             if self._is_cleaning:
-                logger.warning(f"Cannot register '{name}' during cleanup phase.")
+                logger.warning("Cannot register '%s' during cleanup phase.", name)
                 return
 
             current = self._current_scope
             if name in current:
                 logger.warning(
-                    f"Cleanup task '{name}' already registered in current scope. Overwriting."
+                    "Cleanup task '%s' already registered in current scope. Overwriting.",
+                    name,
                 )
 
             current[name] = CleanupEntry(
@@ -105,7 +106,7 @@ class CleanupRegistry:
                 name=name,
                 description=description,
             )
-            logger.debug(f"Registered cleanup task: {name} (priority={priority})")
+            logger.debug("Registered cleanup task: %s (priority=%s)", name, priority)
 
     def unregister(self, name: str) -> None:
         """Unregister a cleanup task from the current scope."""
@@ -113,10 +114,11 @@ class CleanupRegistry:
             current = self._current_scope
             if name in current:
                 del current[name]
-                logger.debug(f"Unregistered cleanup task: {name}")
+                logger.debug("Unregistered cleanup task: %s", name)
             else:
                 logger.debug(
-                    f"Cleanup task '{name}' not found in current scope, ignoring unregister"
+                    "Cleanup task '%s' not found in current scope, ignoring unregister",
+                    name,
                 )
 
     def cleanup_all(self, *args) -> None:
@@ -142,7 +144,7 @@ class CleanupRegistry:
 
         count = len(entries)
         if count > 0:
-            logger.info(f"Cleaning up {count} resources...")
+            logger.info("Cleaning up %d resources...", count)
 
         for entry in entries:
             entry.execute()
@@ -177,7 +179,7 @@ class CleanupRegistry:
             scope = self._scopes.pop()
             entries_to_run = list(scope.values())
             logger.debug(
-                f"Exiting cleanup scope. Cleaning {len(entries_to_run)} resources."
+                "Exiting cleanup scope. Cleaning %d resources.", len(entries_to_run)
             )
 
         # Sort scope entries by priority
@@ -194,7 +196,7 @@ class CleanupRegistry:
             return
 
         def _handler(signum, frame):
-            logger.info(f"Received signal {signum}. Triggering cleanup...")
+            logger.info("Received signal %s. Triggering cleanup...", signum)
             self.cleanup_all()
             # Restore default handler and re-raise (or exit with code)
             signal.signal(signum, signal.SIG_DFL)
@@ -333,14 +335,14 @@ class ManagedTempFile(ManagedResource):
             if not self._file.closed:
                 self._file.close()
         except OSError as e:
-            logger.warning(f"Error closing temp file {self.path}: {e}")
+            logger.warning("Error closing temp file %s: %s", self.path, e)
 
         if self._should_delete and os.path.exists(self.path):
             try:
                 os.remove(self.path)
-                logger.debug(f"Removed temporary file: {self.path}")
+                logger.debug("Removed temporary file: %s", self.path)
             except OSError as e:
-                logger.warning(f"Error removing temp file {self.path}: {e}")
+                logger.warning("Error removing temp file %s: %s", self.path, e)
 
 
 class ManagedTempDir(ManagedResource):
@@ -366,9 +368,9 @@ class ManagedTempDir(ManagedResource):
         if os.path.exists(self.path):
             try:
                 shutil.rmtree(self.path)
-                logger.debug(f"Removed temporary directory: {self.path}")
+                logger.debug("Removed temporary directory: %s", self.path)
             except OSError as e:
-                logger.warning(f"Error removing temp dir {self.path}: {e}")
+                logger.warning("Error removing temp dir %s: %s", self.path, e)
 
 
 class ManagedFileHandle(ManagedResource):
@@ -396,9 +398,9 @@ class ManagedFileHandle(ManagedResource):
         if not self._file.closed:
             try:
                 self._file.close()
-                logger.debug(f"Closed file handle: {self.file_path}")
+                logger.debug("Closed file handle: %s", self.file_path)
             except Exception as e:
-                logger.warning(f"Error closing file {self.file_path}: {e}")
+                logger.warning("Error closing file %s: %s", self.file_path, e)
 
     # Forwarding file methods
     def read(self, *args, **kwargs):
@@ -444,16 +446,16 @@ class ManagedDBConnection(ManagedResource):
         try:
             if hasattr(self._conn, "dispose"):
                 self._conn.dispose()
-                logger.debug(f"Disposed DB engine: {self.name}")
+                logger.debug("Disposed DB engine: %s", self.name)
             elif hasattr(self._conn, "close"):
                 self._conn.close()
-                logger.debug(f"Closed DB connection: {self.name}")
+                logger.debug("Closed DB connection: %s", self.name)
             else:
                 logger.warning(
-                    f"ManagedDBConnection {self.name} has no close() or dispose()"
+                    "ManagedDBConnection %s has no close() or dispose()", self.name
                 )
         except Exception as e:
-            logger.warning(f"Error closing DB connection {self.name}: {e}")
+            logger.warning("Error closing DB connection %s: %s", self.name, e)
 
 
 class ManagedDataFrame(ManagedResource):
@@ -482,7 +484,7 @@ class ManagedDataFrame(ManagedResource):
             import gc
 
             gc.collect()
-            logger.debug(f"Released dataframe memory: {self.name}")
+            logger.debug("Released dataframe memory: %s", self.name)
 
     def __getattr__(self, name: str) -> Any:
         if self._df is None:

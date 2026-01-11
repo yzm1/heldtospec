@@ -80,7 +80,7 @@ def load_source(
     # Common validation for FileSource
     if isinstance(source, FileSource):
         fs = source
-        logger.info(f"Loading file (alias: '{fs.alias}') from path: '{fs.path}'")
+        logger.info("Loading file (alias: '%s') from path: '%s'", fs.alias, fs.path)
 
         is_remote = _is_remote_path(fs.path)
         file_path = pathlib.Path(fs.path)
@@ -153,12 +153,12 @@ def load_source(
 
     original_schema = lf.collect_schema()
 
-    # Cache schema for CSV files (FileSource only)
+    # Cache schema for supported files (FileSource only)
     if isinstance(source, FileSource):
         fs = source
         file_suffix = _get_extension(fs.path)
         is_remote = _is_remote_path(fs.path)
-        if file_suffix == ".csv" and not is_remote:
+        if file_suffix in [".csv", ".jsonl", ".ndjson"] and not is_remote:
             SCHEMA_CACHE.save(fs.path, original_schema)
 
     # --- Column Name Validation ---
@@ -171,18 +171,24 @@ def load_source(
         cols_to_select = source.cols if isinstance(source.cols, list) else []
         if not cols_to_select:
             logger.warning(
-                f"No columns specified for selection in alias '{source.alias}'. Selecting all."
+                "No columns specified for selection in alias '%s'. Selecting all.",
+                source.alias,
             )
         else:
             valid_cols = [c for c in cols_to_select if c in original_schema]
             if len(valid_cols) < len(cols_to_select):
                 missing = set(cols_to_select) - set(valid_cols)
                 logger.warning(
-                    f"Alias '{source.alias}': Specified columns not found: {missing}. Selecting available: {valid_cols}"
+                    "Alias '%s': Specified columns not found: %s. Selecting available: %s",
+                    source.alias,
+                    missing,
+                    valid_cols,
                 )
             if not valid_cols:
                 logger.warning(
-                    f"Alias '{source.alias}': No valid columns found for selection spec: {cols_to_select}. Returning empty frame."
+                    "Alias '%s': No valid columns found for selection spec: %s. Returning empty frame.",
+                    source.alias,
+                    cols_to_select,
                 )
                 return pl.LazyFrame()
             lf = lf.select(valid_cols)
@@ -197,7 +203,9 @@ def load_source(
         # --- JSON Column Normalization ---
         if fs.json_columns_to_normalize:
             logger.debug(
-                f"Alias '{fs.alias}': Normalizing JSON columns: {fs.json_columns_to_normalize}"
+                "Alias '%s': Normalizing JSON columns: %s",
+                fs.alias,
+                fs.json_columns_to_normalize,
             )
 
             current_schema_after_select_rename = lf.collect_schema()
@@ -226,11 +234,13 @@ def load_source(
                         original_cols_to_drop_after_norm.append(col_name_to_norm)
                     else:
                         logger.warning(
-                            f"  Column '{col_name_to_norm}' for JSON normalization is not String type. Skipping."
+                            "  Column '%s' for JSON normalization is not String type. Skipping.",
+                            col_name_to_norm,
                         )
                 else:
                     logger.warning(
-                        f"  Column '{col_name_to_norm}' for JSON normalization not found. Skipping."
+                        "  Column '%s' for JSON normalization not found. Skipping.",
+                        col_name_to_norm,
                     )
 
             if original_cols_to_drop_after_norm:
@@ -255,7 +265,8 @@ def load_source(
 
                     if not all_normalized_data:
                         logger.warning(
-                            f"  No valid JSON objects found in columns {original_cols_to_drop_after_norm} after parsing."
+                            "  No valid JSON objects found in columns %s after parsing.",
+                            original_cols_to_drop_after_norm,
                         )
                         lf = lf.drop(original_cols_to_drop_after_norm)
                     else:
@@ -277,7 +288,9 @@ def load_source(
 
                 except Exception as e:
                     logger.error(
-                        f"Error during JSON normalization for alias '{fs.alias}': {e}",
+                        "Error during JSON normalization for alias '%s': %s",
+                        fs.alias,
+                        e,
                         exc_info=True,
                     )
                     if original_cols_to_drop_after_norm:
@@ -285,7 +298,8 @@ def load_source(
                             lf = lf.drop(original_cols_to_drop_after_norm)
                         except Exception as drop_e:
                             logger.error(
-                                f"Failed to drop columns after normalization error: {drop_e}"
+                                "Failed to drop columns after normalization error: %s",
+                                drop_e,
                             )
 
         # --- Row Filtering ---
@@ -313,8 +327,12 @@ def load_source(
         and (isinstance(source.cols, list) and source.cols)
     ):
         logger.warning(
-            f"Alias '{source.alias}': Resulted in empty schema (cols spec: {source.cols})."
+            "Alias '%s': Resulted in empty schema (cols spec: %s).",
+            source.alias,
+            source.cols,
         )
 
-    logger.debug(f"Alias '{source.alias}': Loaded successfully. Schema: {final_schema}")
+    logger.debug(
+        "Alias '%s': Loaded successfully. Schema: %s", source.alias, final_schema
+    )
     return lf

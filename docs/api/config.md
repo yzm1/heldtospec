@@ -9,11 +9,14 @@ Configuration models and loaders for Quivra YAML files.
       show_source: false
       members:
         - RootConfig
-        - SourceConfig
-        - FileConfig
+        - DataSourceDefinition
+        - FileSource
+        - DatabaseSource
         - AnalysisTask
-        - CheckConfig
-        - ThresholdConfig
+        - MetricSpec
+        - ParameterizedMetric
+        - ThresholdRule
+        - ValidatorConfig
 
 ## Loaders
 

@@ -30,7 +30,7 @@ class SchemaCache:
                 self.cache_dir.mkdir(parents=True, exist_ok=True)
             except Exception as e:
                 logger.warning(
-                    f"Failed to create schema cache directory: {e}. Caching disabled."
+                    "Failed to create schema cache directory: %s. Caching disabled.", e
                 )
                 self.enabled = False
 
@@ -60,12 +60,12 @@ class SchemaCache:
                 data.get("size") != path.stat().st_size
                 or data.get("mtime") != path.stat().st_mtime
             ):
-                logger.debug(f"Cache invalid for {path} (file changed).")
+                logger.debug("Cache invalid for %s (file changed).", path)
                 return None
 
             return self._deserialize_schema(data["schema"])
         except Exception as e:
-            logger.warning(f"Failed to read schema cache for {path}: {e}")
+            logger.warning("Failed to read schema cache for %s: %s", path, e)
             return None
 
     def save(self, file_path: str | pathlib.Path, schema: pl.Schema) -> None:
@@ -93,9 +93,9 @@ class SchemaCache:
             with open(cache_file, "w") as f:
                 json.dump(data, f)
 
-            logger.debug(f"Saved schema cache for {path}")
+            logger.debug("Saved schema cache for %s", path)
         except Exception as e:
-            logger.warning(f"Failed to save schema cache for {path}: {e}")
+            logger.warning("Failed to save schema cache for %s: %s", path, e)
 
     def _generate_cache_key(self, path: pathlib.Path) -> str:
         """Generate a unique hash for the file path."""
@@ -116,7 +116,7 @@ class SchemaCache:
             dtype = self._parse_dtype(type_str)
             if dtype is None:
                 logger.debug(
-                    f"Could not deserialize type '{type_str}' for column '{name}'."
+                    "Could not deserialize type '%s' for column '%s'.", type_str, name
                 )
                 return None  # Fail safe if we can't reconstruct the full schema
             schema_fields[name] = dtype

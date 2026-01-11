@@ -1,3 +1,9 @@
+"""
+Data ingestion system for Quivra.
+
+Provides capabilities for loading data from various sources (CSV, Parquet, JSON, Database)
+into Polars LazyFrames, handling schema inference, caching, and common protocols.
+"""
 from .base import DataSourceDefinition, DataSourcePlugin
 from .cache import SCHEMA_CACHE, clear_file_cache
 from .core import load_source

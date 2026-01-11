@@ -1,3 +1,9 @@
+"""
+Configuration system for Quivra.
+
+This package handles parsing, validation, and management of Quivra configuration,
+including environment variable substitution and provider-based loading.
+"""
 from .loader import ConfigLoader
 from .models import (
     AnalysisTask,

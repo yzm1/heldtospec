@@ -51,9 +51,9 @@ def load_plugins() -> None:
             if not ext.startswith("."):
                 ext = "." + ext
             _LOADER_REGISTRY[ext.lower()] = loader_func
-            logger.info(f"Registered plugin loader for '{ext}'")
+            logger.info("Registered plugin loader for '%s'", ext)
         except Exception as e:
-            logger.warning(f"Failed to load plugin '{ep.name}': {e}")
+            logger.warning("Failed to load plugin '%s': %s", ep.name, e)
 
     _PLUGINS_LOADED = True
 
@@ -77,12 +77,12 @@ def list_supported_extensions() -> list[str]:
 @lru_cache(maxsize=CACHE_SIZE)
 def read_csv(path_str: str) -> pl.LazyFrame:
     """Reads a CSV file lazily using Polars scan_csv."""
-    logger.debug(f"Reading CSV: {path_str}")
+    logger.debug("Reading CSV: %s", path_str)
 
     # Try to load schema from cache
     cached_schema = SCHEMA_CACHE.get(path_str)
     if cached_schema:
-        logger.debug(f"Using cached schema for {path_str}")
+        logger.debug("Using cached schema for %s", path_str)
         return pl.scan_csv(path_str, schema=cached_schema)
 
     # Increase infer_schema_length for better type detection
@@ -93,5 +93,5 @@ def read_csv(path_str: str) -> pl.LazyFrame:
 @lru_cache(maxsize=CACHE_SIZE)
 def read_parquet(path_str: str) -> pl.LazyFrame:
     """Reads a Parquet file lazily using Polars scan_parquet."""
-    logger.debug(f"Reading Parquet: {path_str}")
+    logger.debug("Reading Parquet: %s", path_str)
     return pl.scan_parquet(path_str)
