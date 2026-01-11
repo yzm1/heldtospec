@@ -29,9 +29,9 @@ class RowCount:
     name = "row_count"
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
-        # For LazyFrame, collect() is needed to get the actual count.
-        # For performance on huge data, consider approx_unique or sampling if exact count isn't needed.
-        return MetricResult(value=df.collect().height)
+        # Optimization: Use select(pl.len()) to count rows without materializing full dataframe
+        count = df.select(pl.len()).collect().item()
+        return MetricResult(value=count)
 
 
 @register

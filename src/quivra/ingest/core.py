@@ -36,6 +36,7 @@ from .registry import registry
 from .utils import (
     _apply_data_path,
     _get_extension,
+    _is_glob_pattern,
     _is_remote_path,
     _safe_json_loads,
     _suggest_similar_files,
@@ -83,9 +84,10 @@ def load_source(
         logger.info("Loading file (alias: '%s') from path: '%s'", fs.alias, fs.path)
 
         is_remote = _is_remote_path(fs.path)
+        is_glob = _is_glob_pattern(fs.path)
         file_path = pathlib.Path(fs.path)
 
-        if not is_remote:
+        if not is_remote and not is_glob:
             if not file_path.exists():
                 suggestions = _suggest_similar_files(file_path)
                 error_msg = f"File not found: {file_path} (alias: '{fs.alias}')"
@@ -98,6 +100,11 @@ def load_source(
                 raise FileNotFoundError(
                     f"Path is not a file: {file_path} (alias: '{fs.alias}')"
                 )
+        elif is_glob and not is_remote:
+            logger.debug(
+                "Path '%s' contains glob wildcards; skipping direct file existence check.",
+                fs.path,
+            )
 
     # Find a plugin to handle the source
     plugin = registry.get_plugin(source)

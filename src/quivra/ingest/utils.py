@@ -197,6 +197,12 @@ def _is_remote_path(path_str: str) -> bool:
     return path_str.startswith(("s3://", "http://", "https://", "gs://", "abfs://"))
 
 
+def _is_glob_pattern(path_str: str) -> bool:
+    """Detect if the path string contains glob wildcards (*, ?, [])."""
+    # Simple heuristic for glob patterns
+    return any(char in path_str for char in ["*", "?", "[", "]"])
+
+
 def _get_extension(path_str: str) -> str:
     """Extracts the file extension from a path, handling URL query parameters."""
     # Remove query parameters if present

@@ -125,8 +125,10 @@ class DuplicateTimestamps:
         col_name = col_names[0]
 
         try:
-            total_rows = df.collect().height
-            unique_rows = df.select(pl.col(col_name)).unique().collect().height
+            total_rows = df.select(pl.len()).collect().item()
+            unique_rows = (
+                df.select(pl.col(col_name)).unique().select(pl.len()).collect().item()
+            )
 
             duplicate_count = total_rows - unique_rows
             return MetricResult(value=duplicate_count)
@@ -158,7 +160,12 @@ class TimestampOrdering:
 
         try:
             # Count rows where col_a > col_b
-            invalid_count = df.filter(pl.col(col_a) > pl.col(col_b)).collect().height
+            invalid_count = (
+                df.filter(pl.col(col_a) > pl.col(col_b))
+                .select(pl.len())
+                .collect()
+                .item()
+            )
             return MetricResult(value=invalid_count)
         except Exception as e:
             logger.error(f"Error calculating {self.name} for {col_a}, {col_b}: {e}")

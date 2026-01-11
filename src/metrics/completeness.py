@@ -22,11 +22,9 @@ class DuplicateRowCount:
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
         try:
-            # Get total row count
-            total_rows = df.collect().height
-
-            # Get unique row count
-            unique_rows = df.unique().collect().height
+            # Optimization: Use select(pl.len()) to avoid materialization
+            total_rows = df.select(pl.len()).collect().item()
+            unique_rows = df.unique().select(pl.len()).collect().item()
 
             # Duplicate count = total - unique
             duplicate_count = total_rows - unique_rows

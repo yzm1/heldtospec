@@ -116,12 +116,14 @@ class PrimaryKeyValid:
             null_condition = pl.any_horizontal(
                 [pl.col(c).is_null() for c in key_columns]
             )
-            null_count = df.filter(null_condition).collect().height
+            null_count = df.filter(null_condition).select(pl.len()).collect().item()
 
             # 2. Check for Duplicates
             # We want to check uniqueness of the key combination
-            total_rows = df.collect().height
-            unique_rows = df.select(key_columns).unique().collect().height
+            total_rows = df.select(pl.len()).collect().item()
+            unique_rows = (
+                df.select(key_columns).unique().select(pl.len()).collect().item()
+            )
             duplicate_count = total_rows - unique_rows
 
             total_invalid = null_count + duplicate_count
@@ -217,6 +219,8 @@ def freshness_check(
     except Exception as e:
         logger.error(f"Error calculating freshness_check: {e}")
         return MetricResult(value=None, error=str(e))
+
+
 @register(
     description="Check if partitions are roughly equal sized",
     parameters={
