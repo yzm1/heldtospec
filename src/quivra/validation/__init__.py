@@ -1,3 +1,4 @@
+from .builtin_validators import ThresholdRuleValidator
 from .codes import ValidationErrorCode
 from .formatters import (
     JsonFormatter,
@@ -21,6 +22,7 @@ from .validators import (
     get_validator,
     register_validator,
     reset_validator_registry,
+    validate_results,
 )
 
 __all__ = [
@@ -46,4 +48,7 @@ __all__ = [
     "register_validator",
     "get_default_validator_registry",
     "reset_validator_registry",
+    "validate_results",
+    # Built-in validators
+    "ThresholdRuleValidator",
 ]

@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import pytest
 
+from quivra.config import ThresholdRule
 from quivra.validation.builtin_validators import (
     EqualsValidator,
     MaxValidator,
     MinValidator,
     RangeValidator,
+    ThresholdRuleValidator,
 )
 from quivra.validation.validators import (
     ValidationOutcome,
@@ -19,6 +21,7 @@ from quivra.validation.validators import (
     get_validator,
     register_validator,
     reset_validator_registry,
+    validate_results,
 )
 
 # ============================================================================
@@ -398,3 +401,170 @@ class TestProtocolCompliance:
                 return ValidationOutcome.passed()
 
         assert isinstance(MyValidator(), Validator)
+
+
+# ============================================================================
+# ThresholdRuleValidator Tests (11.8.3)
+# ============================================================================
+
+
+class TestThresholdRuleValidator:
+    """Tests for ThresholdRuleValidator."""
+
+    def test_from_rule_with_min(self) -> None:
+        """ThresholdRuleValidator with min threshold."""
+        rule = ThresholdRule(min=0.0)
+        validator = ThresholdRuleValidator.from_rule(rule)
+        assert validator.name == "threshold"
+        outcome = validator.validate("count", 10, {})
+        assert outcome.status == ValidationStatus.PASSED
+
+    def test_from_rule_with_max(self) -> None:
+        """ThresholdRuleValidator with max threshold."""
+        rule = ThresholdRule(max=100.0)
+        validator = ThresholdRuleValidator.from_rule(rule)
+        outcome = validator.validate("count", 50, {})
+        assert outcome.status == ValidationStatus.PASSED
+        outcome_fail = validator.validate("count", 150, {})
+        assert outcome_fail.status == ValidationStatus.FAILED
+
+    def test_from_rule_with_eq(self) -> None:
+        """ThresholdRuleValidator with eq threshold."""
+        rule = ThresholdRule(eq=42.0)
+        validator = ThresholdRuleValidator.from_rule(rule)
+        outcome = validator.validate("answer", 42.0, {})
+        assert outcome.status == ValidationStatus.PASSED
+        outcome_fail = validator.validate("answer", 41.0, {})
+        assert outcome_fail.status == ValidationStatus.FAILED
+
+    def test_from_rule_with_range(self) -> None:
+        """ThresholdRuleValidator with min and max (range)."""
+        rule = ThresholdRule(min=0.0, max=100.0)
+        validator = ThresholdRuleValidator.from_rule(rule)
+        assert (
+            validator.validate("percentage", 50, {}).status == ValidationStatus.PASSED
+        )
+        assert (
+            validator.validate("percentage", -1, {}).status == ValidationStatus.FAILED
+        )
+        assert (
+            validator.validate("percentage", 101, {}).status == ValidationStatus.FAILED
+        )
+
+    def test_skips_non_numeric(self) -> None:
+        """ThresholdRuleValidator skips non-numeric values."""
+        rule = ThresholdRule(min=0.0)
+        validator = ThresholdRuleValidator.from_rule(rule)
+        outcome = validator.validate("count", "not a number", {})
+        assert outcome.status == ValidationStatus.SKIPPED
+
+    def test_skips_none(self) -> None:
+        """ThresholdRuleValidator skips None values."""
+        rule = ThresholdRule(min=0.0)
+        validator = ThresholdRuleValidator.from_rule(rule)
+        outcome = validator.validate("count", None, {})
+        assert outcome.status == ValidationStatus.SKIPPED
+
+    def test_implements_validator_protocol(self) -> None:
+        """ThresholdRuleValidator should implement Validator protocol."""
+        rule = ThresholdRule(min=0.0)
+        validator = ThresholdRuleValidator.from_rule(rule)
+        assert isinstance(validator, Validator)
+
+    def test_direct_construction(self) -> None:
+        """ThresholdRuleValidator can be constructed directly."""
+        validator = ThresholdRuleValidator(min_value=0, max_value=100)
+        assert validator.validate("score", 50, {}).status == ValidationStatus.PASSED
+        assert validator.validate("score", -1, {}).status == ValidationStatus.FAILED
+        assert validator.validate("score", 101, {}).status == ValidationStatus.FAILED
+
+
+# ============================================================================
+# validate_results() Tests (11.8.3)
+# ============================================================================
+
+
+class TestValidateResults:
+    """Tests for validate_results high-level function."""
+
+    def test_global_validators(self) -> None:
+        """Global validators apply to all metrics."""
+        results = [
+            {"metric": "count", "value": 100},
+            {"metric": "count", "value": 200},
+        ]
+        validators = {"count": MinValidator(min_value=0)}
+        outcomes = validate_results(results, validators=validators)
+        # Each result yields one outcome
+        assert len(outcomes) == 2
+        # All should pass since values > 0
+        for result, outcome in outcomes:
+            assert outcome.status == ValidationStatus.PASSED
+
+    def test_column_validators(self) -> None:
+        """Column-specific validators apply only to that column."""
+        results = [
+            {"metric": "null_count", "value": 5, "column": "email"},
+            {"metric": "null_count", "value": 0, "column": "name"},
+        ]
+        column_validators = {
+            "email": {"null_count": MaxValidator(max_value=10)},
+            "name": {"null_count": MaxValidator(max_value=0)},
+        }
+        outcomes = validate_results(
+            results, validators={}, column_validators=column_validators
+        )
+        assert len(outcomes) == 2
+        # email column passes (5 <= 10)
+        assert outcomes[0][1].status == ValidationStatus.PASSED
+        # name column passes (0 <= 0)
+        assert outcomes[1][1].status == ValidationStatus.PASSED
+
+    def test_column_validator_overrides_global(self) -> None:
+        """Column-specific validators take precedence over global validators."""
+        results = [
+            {"metric": "row_count", "value": 500, "column": "special"},
+        ]
+        # Global requires >= 1000, but column-specific requires >= 100
+        global_validators = {"row_count": MinValidator(min_value=1000)}
+        column_validators = {"special": {"row_count": MinValidator(min_value=100)}}
+        outcomes = validate_results(
+            results,
+            validators=global_validators,
+            column_validators=column_validators,
+        )
+        assert len(outcomes) == 1
+        # Column validator wins, so 500 >= 100 passes
+        assert outcomes[0][1].status == ValidationStatus.PASSED
+
+    def test_empty_results(self) -> None:
+        """Empty results return empty outcomes."""
+        outcomes = validate_results([], validators={"count": MinValidator(min_value=0)})
+        assert outcomes == []
+
+    def test_no_validators(self) -> None:
+        """Results without matching validators are skipped."""
+        results = [{"metric": "count", "value": 100}]
+        outcomes = validate_results(results, validators={})
+        # No validator for "count", so no outcomes
+        assert len(outcomes) == 0
+
+    def test_failure_propagates(self) -> None:
+        """Validation failures are captured in outcomes."""
+        results = [{"metric": "count", "value": -5}]
+        validators = {"count": MinValidator(min_value=0)}
+        outcomes = validate_results(results, validators=validators)
+        assert len(outcomes) == 1
+        result, outcome = outcomes[0]
+        assert outcome.status == ValidationStatus.FAILED
+
+    def test_skips_invalid_results(self) -> None:
+        """Results without metric field are skipped."""
+        results = [
+            {"value": 100},  # No metric field
+            {"metric": None, "value": 50},  # metric is None
+            {"metric": "", "value": 25},  # metric is empty string
+        ]
+        validators = {"count": MinValidator(min_value=0)}
+        outcomes = validate_results(results, validators=validators)
+        assert len(outcomes) == 0

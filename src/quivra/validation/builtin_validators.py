@@ -293,3 +293,120 @@ class EqualsValidator:
             expected=expected_str,
             actual=numeric_value,
         )
+
+
+class ThresholdRuleValidator:
+    """Validator that wraps ThresholdRule (min/max/eq) for the Validator protocol.
+
+    This provides backward compatibility with existing ThresholdRule configs
+    while enabling the new pluggable validator architecture.
+
+    Example:
+        # From a ThresholdRule config
+        from quivra.config import ThresholdRule
+        rule = ThresholdRule(min=0, max=100)
+        validator = ThresholdRuleValidator.from_rule(rule)
+
+        # Direct construction
+        validator = ThresholdRuleValidator(min_value=0, max_value=100)
+        result = validator.validate("score", 50, {})
+    """
+
+    def __init__(
+        self,
+        min_value: float | None = None,
+        max_value: float | None = None,
+        eq_value: float | None = None,
+    ) -> None:
+        """Initialize with threshold values.
+
+        Args:
+            min_value: Minimum allowed value (inclusive)
+            max_value: Maximum allowed value (inclusive)
+            eq_value: Exact value required (checked first if set)
+        """
+        self.min_value = min_value
+        self.max_value = max_value
+        self.eq_value = eq_value
+
+    @classmethod
+    def from_rule(cls, rule: ThresholdRule) -> ThresholdRuleValidator:
+        """Create a ThresholdRuleValidator from a ThresholdRule model.
+
+        Args:
+            rule: ThresholdRule pydantic model
+
+        Returns:
+            Configured ThresholdRuleValidator instance
+        """
+        return cls(
+            min_value=rule.min,
+            max_value=rule.max,
+            eq_value=rule.eq,
+        )
+
+    @property
+    def name(self) -> str:
+        """Return validator name."""
+        return "threshold"
+
+    def validate(
+        self,
+        metric_name: str,
+        value: Any,
+        context: dict[str, Any],
+    ) -> ValidationOutcome:
+        """Validate value against min, max, and eq thresholds.
+
+        Validation order:
+        1. Check eq (exact match) if set
+        2. Check min (lower bound) if set
+        3. Check max (upper bound) if set
+
+        Args:
+            metric_name: Name of the metric
+            value: Metric value to validate
+            context: Additional context (e.g., column name)
+
+        Returns:
+            ValidationOutcome with pass/fail result
+        """
+        numeric_value = _coerce_numeric(value)
+
+        if numeric_value is None:
+            return ValidationOutcome.skipped(
+                f"Cannot validate non-numeric value: {value}"
+            )
+
+        # Check eq first (if set, it must match exactly)
+        if self.eq_value is not None and numeric_value != self.eq_value:
+            return ValidationOutcome.failed(
+                f"{metric_name} value {numeric_value} does not equal {self.eq_value}",
+                expected=f"== {self.eq_value}",
+                actual=numeric_value,
+            )
+
+        # Check min bound
+        if self.min_value is not None and numeric_value < self.min_value:
+            return ValidationOutcome.failed(
+                f"{metric_name} value {numeric_value} is below minimum {self.min_value}",
+                expected=f">= {self.min_value}",
+                actual=numeric_value,
+            )
+
+        # Check max bound
+        if self.max_value is not None and numeric_value > self.max_value:
+            return ValidationOutcome.failed(
+                f"{metric_name} value {numeric_value} exceeds maximum {self.max_value}",
+                expected=f"<= {self.max_value}",
+                actual=numeric_value,
+            )
+
+        return ValidationOutcome.passed()
+
+
+# Type hint import for ThresholdRule (avoid circular import at runtime)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from quivra.config import ThresholdRule

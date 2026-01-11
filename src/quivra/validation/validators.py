@@ -56,6 +56,7 @@ __all__ = [
     "register_validator",
     "get_default_validator_registry",
     "reset_validator_registry",
+    "validate_results",
 ]
 
 
@@ -364,9 +365,96 @@ def _register_builtin_validators(registry: ValidatorRegistry) -> None:
         MaxValidator,
         MinValidator,
         RangeValidator,
+        ThresholdRuleValidator,
     )
 
     registry.register("min", MinValidator)
     registry.register("max", MaxValidator)
     registry.register("equals", EqualsValidator)
     registry.register("range", RangeValidator)
+    registry.register("threshold", ThresholdRuleValidator)
+
+
+def validate_results(
+    results: list[dict[str, Any]],
+    validators: dict[str, Validator],
+    column_validators: dict[str, dict[str, Validator]] | None = None,
+) -> list[tuple[dict[str, Any], ValidationOutcome]]:
+    """Validate metric results using the Validator protocol.
+
+    This is the new API for validating metric results with pluggable validators.
+    It provides more flexibility than the legacy check_thresholds() function.
+
+    Args:
+        results: List of metric result dicts with 'metric', 'value', 'column' keys
+        validators: Dict mapping metric names to Validator instances
+        column_validators: Optional dict of column-specific validators
+                          {column_name: {metric_name: Validator}}
+
+    Returns:
+        List of (result_dict, ValidationOutcome) tuples
+
+    Example:
+        from quivra.validation import get_validator, validate_results
+
+        validators = {
+            "null_count": get_validator("max", max_value=0),
+            "row_count": get_validator("min", min_value=1000),
+        }
+
+        results = [
+            {"metric": "null_count", "value": 5, "column": "email"},
+            {"metric": "row_count", "value": 1500},
+        ]
+
+        outcomes = validate_results(results, validators)
+        for result, outcome in outcomes:
+            if not outcome.is_success:
+                print(f"FAIL: {result['metric']} - {outcome.message}")
+    """
+    if column_validators is None:
+        column_validators = {}
+
+    outcomes: list[tuple[dict[str, Any], ValidationOutcome]] = []
+
+    for result in results:
+        metric_name = result.get("metric")
+        if not isinstance(metric_name, str) or not metric_name:
+            continue
+
+        column_name = result.get("column")
+        if not isinstance(column_name, str):
+            column_name = None
+
+        # Find the validator for this metric
+        validator: Validator | None = None
+
+        # Check column-specific validators first
+        if column_name and column_name in column_validators:
+            validator = column_validators[column_name].get(metric_name)
+
+        # Fall back to global validators
+        if validator is None:
+            validator = validators.get(metric_name)
+
+        # No validator configured for this metric - skip
+        if validator is None:
+            continue
+
+        # Get value and context
+        value = result.get("value")
+        context = {
+            "column": column_name,
+            "source": result.get("source"),
+            "scope": result.get("scope"),
+        }
+
+        # Run validation
+        try:
+            outcome = validator.validate(metric_name, value, context)
+        except Exception as e:
+            outcome = ValidationOutcome.error(f"Validation error: {e}")
+
+        outcomes.append((result, outcome))
+
+    return outcomes
