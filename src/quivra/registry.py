@@ -64,6 +64,7 @@ class MetricMetadata:
     capabilities: set[ScopeCapability] | None = None
     returns: str = "MetricResult"
     parameters: dict[str, dict[str, Any]] | None = None
+    can_batch: bool = False
 
     def __post_init__(self) -> None:
         """Normalize category to string value."""
@@ -283,6 +284,11 @@ def register(
         if parameters is not None:
             _validate_parameters(parameters, metric_name)
 
+        # Auto-detect batchability
+        can_batch = hasattr(metric_obj_instance_or_func, "expression") and callable(
+            metric_obj_instance_or_func.expression
+        )
+
         # Determine description: explicit parameter > docstring > placeholder
         metric_description = description
         if metric_description is None:
@@ -331,6 +337,11 @@ def register(
         wrapped_callable = _catch_and_log_metric(
             metric_obj_instance_or_func, metric_name
         )
+
+        # If batchable, ensure the wrapper exposes the expression method
+        if can_batch:
+            wrapped_callable.expression = metric_obj_instance_or_func.expression
+
         _REGISTRY[metric_name] = MetricMetadata(
             callable=wrapped_callable,
             name=metric_name,
@@ -339,6 +350,7 @@ def register(
             capabilities=final_capabilities,
             returns=returns,
             parameters=parameters,
+            can_batch=can_batch,
         )
         logger.debug(
             "Registered metric: '%s' [category=%s] with description: '%s'",

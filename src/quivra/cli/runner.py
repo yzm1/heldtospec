@@ -34,6 +34,7 @@ def run_pipeline(
     explain_optimized: bool = False,
     streaming: bool = False,
     profile_timing: bool = False,
+    batch_metrics: bool = True,
 ) -> tuple[pl.DataFrame, ExitCode, list[ThresholdViolation]]:
     """
     Orchestrates the data pipeline execution.
@@ -123,6 +124,7 @@ def run_pipeline(
         explain_optimized=explain_optimized,
         streaming=streaming,
         profile_timing=profile_timing,
+        batch_metrics=batch_metrics,
     )
 
     result = pipeline_exec.execute(

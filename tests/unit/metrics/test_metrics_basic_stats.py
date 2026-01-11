@@ -17,11 +17,11 @@ from metrics.basic_stats import (
     ColumnMedian,
     ColumnMin,
     ColumnNullPercentage,
+    ColumnPercentile,
     ColumnStddev,
     ColumnUniquenessPercentage,
     DataExistsInSlice,
     RowCount,
-    column_percentile,
 )
 
 
@@ -292,26 +292,26 @@ def test_column_min_max_duplicate_extremes():
 def test_column_percentile_basic():
     lf = pl.LazyFrame({"val": [1, 2, 3, 4, 5]})
 
-    assert column_percentile(lf.select("val"), p=0).value == pytest.approx(1.0)
-    assert column_percentile(lf.select("val"), p=50).value == pytest.approx(3.0)
-    assert column_percentile(lf.select("val"), p=100).value == pytest.approx(5.0)
+    assert ColumnPercentile()(lf.select("val"), p=0).value == pytest.approx(1.0)
+    assert ColumnPercentile()(lf.select("val"), p=50).value == pytest.approx(3.0)
+    assert ColumnPercentile()(lf.select("val"), p=100).value == pytest.approx(5.0)
 
 
 def test_column_percentile_invalid_p_raises():
     lf = pl.LazyFrame({"val": [1, 2, 3]})
     with pytest.raises(ValueError, match=r"p must be in \[0, 100\]"):
-        column_percentile(lf.select("val"), p=-1)
+        ColumnPercentile()(lf.select("val"), p=-1)
     with pytest.raises(ValueError, match=r"p must be in \[0, 100\]"):
-        column_percentile(lf.select("val"), p=101)
+        ColumnPercentile()(lf.select("val"), p=101)
 
 
 def test_column_percentile_non_numeric_and_empty():
     assert (
-        column_percentile(pl.LazyFrame({"s": ["a", "b"]}).select("s"), p=50).value
+        ColumnPercentile()(pl.LazyFrame({"s": ["a", "b"]}).select("s"), p=50).value
         is None
     )
     assert (
-        column_percentile(pl.LazyFrame(schema={"val": pl.Float64}), p=50).value is None
+        ColumnPercentile()(pl.LazyFrame(schema={"val": pl.Float64}), p=50).value is None
     )
 
 

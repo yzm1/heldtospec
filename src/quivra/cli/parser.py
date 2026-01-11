@@ -181,6 +181,11 @@ def create_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Output detailed timing information per task and data source.",
     )
+    exec_group.add_argument(
+        "--no-batch-metrics",
+        action="store_true",
+        help="Disable metric computation batching (vertical fusion) optimization.",
+    )
 
     logger_group = parser.add_argument_group("Logging")
     logger_group.add_argument(

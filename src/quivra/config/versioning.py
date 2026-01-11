@@ -64,7 +64,7 @@ def register_migration(cls: type[Migration]) -> type[Migration]:
 @register_migration
 class MigrationV0_1ToV0_2(Migration):
     source_version = SchemaVersion(0, 1)
-    target_version = SchemaVersion(0, 2)
+    target_version = SchemaVersion(0, 3)
     description = "Normalization to v0.2"
 
     def apply(self, data: dict[str, Any]) -> dict[str, Any]:

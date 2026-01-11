@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import Executor, as_completed
 from typing import Any
@@ -18,6 +19,7 @@ from .config.utils import parse_metric_spec
 from .errors import ExitCode
 from .metric_result import MetricResult
 from .progress import ProgressCallback
+from .registry import get_metric_metadata
 from .registry import metrics as get_metric_funcs
 from .timeout import NullTimeoutContext, TimeoutContext
 
@@ -120,6 +122,7 @@ def _evaluate_slice_aggregate(
     meta_info: dict[str, Any],
     references: dict[str, pl.LazyFrame] | None = None,
     streaming: bool = False,
+    **kwargs: Any,
 ) -> list[dict[str, Any]]:
     """Evaluates metrics for the 'slice_aggregate' strategy."""
     results: list[dict[str, Any]] = []
@@ -159,12 +162,96 @@ def _evaluate_slice_aggregate(
     return results
 
 
+def _evaluate_batched_metrics(
+    slice_lf: pl.LazyFrame,
+    batch_items: list[tuple[str, str, dict[str, Any], pl.Expr, dict[str, Any]]],
+    task_name: str,
+    references: dict[str, pl.LazyFrame] | None = None,
+) -> list[dict[str, Any]]:
+    if not batch_items:
+        return []
+
+    aliased_exprs = []
+    alias_map = {}
+
+    for i, (_col, m_name, _params, expr, _meta) in enumerate(batch_items):
+        alias = f"__batch_{i}_{m_name}"
+        aliased_exprs.append(expr.alias(alias))
+        alias_map[alias] = i
+
+    results = []
+    start_time = time.perf_counter()
+    succeeded = False
+    try:
+        # Polars optimization: Vertical fusion of all expressions
+        df_res = slice_lf.select(aliased_exprs).collect()
+        duration_total = (time.perf_counter() - start_time) * 1000
+        duration_per_metric = duration_total / len(batch_items)
+
+        # Process results
+        # df_res should have 1 row
+        row = df_res.row(0)
+        cols = df_res.columns
+
+        for idx, col_alias in enumerate(cols):
+            val = row[idx]
+            original_idx = alias_map[col_alias]
+            col_name, m_name, params, _, meta_info = batch_items[original_idx]
+
+            metric_res = MetricResult(value=val)
+            processed = _process_metric_result(m_name, task_name, metric_res)
+
+            results.append(
+                {
+                    **meta_info,
+                    "column": col_name,
+                    "metric": m_name,
+                    "duration_ms": round(duration_per_metric, 3),
+                    **processed,
+                }
+            )
+        succeeded = True
+    except Exception as e:
+        logger.warning(
+            f"Batch execution failed for task '{task_name}': {e}. Fallback to individual execution."
+        )
+
+    if not succeeded:
+        # Fallback to individual execution
+        for col_name, m_name, params, _, meta_info in batch_items:
+            metric_fn = get_metric_funcs([m_name])[0]
+            col_specific_lf = slice_lf.select(col_name)
+            metric_result, duration_ms = execute_metric(
+                m_name,
+                metric_fn,
+                col_specific_lf,
+                params,
+                task_name,
+                col_name,
+                references=references,
+            )
+            processed_result = _process_metric_result(m_name, task_name, metric_result)
+            results.append(
+                {
+                    **meta_info,
+                    "column": col_name,
+                    "metric": m_name,
+                    "duration_ms": round(duration_ms, 3),
+                    **processed_result,
+                }
+            )
+
+    return results
+
+
 def _evaluate_iterative_column_metrics(  # Covers column_global, grouped_column_iterative, slice_column_iterative
     slice_lf: pl.LazyFrame,
     task_config: AnalysisTask,
     meta_info: dict[str, Any],
     references: dict[str, pl.LazyFrame] | None = None,
     streaming: bool = False,
+    batch_metrics: bool = True,
+    **kwargs: Any,
 ) -> list[dict[str, Any]]:
     """
     Evaluates metrics for strategies that apply metrics to individual columns within a slice.
@@ -177,6 +264,8 @@ def _evaluate_iterative_column_metrics(  # Covers column_global, grouped_column_
             f"AnalysisTask '{task_config.name}', meta: {meta_info}: Slice has no columns. Skipping."
         )
         return results
+
+    batch_items: list[tuple[str, str, dict[str, Any], pl.Expr, dict[str, Any]]] = []
 
     for col_name in current_cols:
         # Returns list[tuple[str, dict]]
@@ -194,6 +283,29 @@ def _evaluate_iterative_column_metrics(  # Covers column_global, grouped_column_
             if streaming:
                 params = params.copy()
                 params["streaming"] = True
+
+            # Attempt to batch
+            can_batch = False
+            if batch_metrics:
+                try:
+                    metadata = get_metric_metadata(m_name)
+                    if metadata.can_batch:
+                        # Access the expression method from the wrapper (or underlying callable)
+                        metric_callable = metadata.callable
+                        if hasattr(metric_callable, "expression"):
+                            expr = metric_callable.expression(col=col_name, **params)
+                            if expr is not None:
+                                batch_items.append(
+                                    (col_name, m_name, params, expr, meta_info)
+                                )
+                                can_batch = True
+                except Exception as e:
+                    logger.debug(
+                        f"Failed to set up batching for metric '{m_name}': {e}"
+                    )
+
+            if can_batch:
+                continue
 
             metric_fn = get_metric_funcs([m_name])[0]
             col_specific_lf = slice_lf.select(
@@ -220,6 +332,14 @@ def _evaluate_iterative_column_metrics(  # Covers column_global, grouped_column_
                     **processed_result,
                 }
             )
+
+    # Process batch
+    if batch_items:
+        batch_results = _evaluate_batched_metrics(
+            slice_lf, batch_items, task_config.name, references
+        )
+        results.extend(batch_results)
+
     return results
 
 
@@ -229,6 +349,7 @@ def _evaluate_predictor_target(
     meta_info: dict[str, Any],
     references: dict[str, pl.LazyFrame] | None = None,
     streaming: bool = False,
+    **kwargs: Any,
 ) -> list[dict[str, Any]]:
     """Evaluates metrics for the 'predictor_target_correlation' strategy."""
     results: list[dict[str, Any]] = []
@@ -301,6 +422,7 @@ def _process_slice_safe(
     task_config: AnalysisTask,
     references_dict: dict[str, pl.LazyFrame] | None,
     streaming: bool = False,
+    batch_metrics: bool = True,
 ) -> list[dict[str, Any]]:
     results = []
 
@@ -364,7 +486,12 @@ def _process_slice_safe(
 
     try:
         slice_results = evaluation_func(
-            data_slice, task_config, meta_info, references_dict, streaming=streaming
+            data_slice,
+            task_config,
+            meta_info,
+            references_dict,
+            streaming=streaming,
+            batch_metrics=batch_metrics,
         )
         results.extend(slice_results)
     except Exception as e:
@@ -399,6 +526,7 @@ def yield_analysis_task_results(
     timeout_ctx: TimeoutContext | NullTimeoutContext | None = None,
     executor: Executor | None = None,
     streaming: bool = False,
+    batch_metrics: bool = True,
 ) -> Iterator[dict[str, Any]]:
     """
     Yields results for a single AnalysisTask by iterating through data slices.
@@ -445,6 +573,7 @@ def yield_analysis_task_results(
                     task_config,
                     references_dict,
                     streaming,
+                    batch_metrics,
                 )
             )
 
@@ -515,6 +644,7 @@ def run_analysis_task(
     timeout_ctx: TimeoutContext | NullTimeoutContext | None = None,
     executor: Executor | None = None,
     streaming: bool = False,
+    batch_metrics: bool = True,
 ) -> tuple[list[dict[str, Any]], int, list[ThresholdViolation]]:
     """
     Runs a single AnalysisTask by iterating through data slices (from scope_strategy_iterator)
@@ -549,6 +679,7 @@ def run_analysis_task(
         timeout_ctx=timeout_ctx,
         executor=executor,
         streaming=streaming,
+        batch_metrics=batch_metrics,
     ):
         value_str = str(result.get("value", ""))
         if value_str.startswith("ERROR:") or result.get("metric") in (

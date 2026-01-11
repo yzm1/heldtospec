@@ -31,12 +31,14 @@ class PipelineExecutor:
         explain_optimized: bool = False,
         streaming: bool = False,
         profile_timing: bool = False,
+        batch_metrics: bool = True,
     ):
         self.mode = mode
         self.explain = explain
         self.explain_optimized = explain_optimized
         self.streaming = streaming
         self.profile_timing = profile_timing
+        self.batch_metrics = batch_metrics
 
     def execute(
         self,
@@ -269,6 +271,7 @@ class PipelineExecutor:
                 timeout_ctx=timeout_ctx,
                 executor=executor,
                 streaming=self.streaming,  # Propagate streaming flag
+                batch_metrics=self.batch_metrics,
             )
 
             end_mem = get_current_memory_usage()

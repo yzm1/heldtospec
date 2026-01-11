@@ -150,7 +150,7 @@ def test_profile_json_output(sample_csv_file, temp_test_dir):
     )
 
     assert result.returncode == 0, f"Profile failed: {result.stderr}"
-    
+
     # Validate JSON structure
     data = json.loads(result.stdout)
     assert isinstance(data, dict), "Profile JSON should be a dict"
@@ -159,9 +159,7 @@ def test_profile_json_output(sample_csv_file, temp_test_dir):
 
 def test_profile_with_sample(sample_csv_file):
     """Test profile with minimal option for faster execution."""
-    result = run_quivra_cli(
-        "profile", str(sample_csv_file), "--minimal"
-    )
+    result = run_quivra_cli("profile", str(sample_csv_file), "--minimal")
 
     assert result.returncode == 0, f"Profile with minimal failed: {result.stderr}"
     # Should still produce valid output
@@ -199,7 +197,7 @@ def test_diff_json_output(sample_csv_file, sample_csv_file_v2, temp_test_dir):
     )
 
     assert result.returncode == 0, f"Diff failed: {result.stderr}"
-    
+
     # Validate JSON
     data = json.loads(result.stdout)
     assert isinstance(data, dict), "Diff JSON should be a dict"
@@ -214,7 +212,7 @@ def test_migrate_config(v1_config_file, temp_test_dir):
     """Test migrate command upgrades v0.1 to v0.2."""
     output_file = temp_test_dir / "config_migrated.yaml"
     result = run_quivra_cli(
-        "migrate", str(v1_config_file), "--output", str(output_file)
+        "migrate", "config", str(v1_config_file), "--output", str(output_file)
     )
 
     # Migrate might return success or specific exit code
@@ -230,7 +228,7 @@ def test_migrate_config(v1_config_file, temp_test_dir):
 
 def test_migrate_already_v2(v2_config_file):
     """Test migrate with already-migrated config."""
-    result = run_quivra_cli("migrate", str(v2_config_file))
+    result = run_quivra_cli("migrate", "config", str(v2_config_file))
 
     # Should either succeed (no-op) or indicate already migrated
     assert (
@@ -252,7 +250,7 @@ def test_infer_schema(sample_csv_file):
     # Infer has a bug - skip if it fails with KeyError
     if result.returncode != 0 and "KeyError" in result.stderr:
         pytest.skip("Infer command has known bug - KeyError: 0")
-    
+
     assert result.returncode == 0, f"Infer failed: {result.stderr}"
     output = result.stdout
 
@@ -266,7 +264,7 @@ def test_infer_generate_config(sample_csv_file, temp_test_dir):
     output_file = temp_test_dir / "inferred_config.yaml"
     result = run_quivra_cli("infer", str(sample_csv_file), "--output", str(output_file))
 
-    # Infer has a bug - skip if it fails with KeyError  
+    # Infer has a bug - skip if it fails with KeyError
     if result.returncode != 0 and "KeyError" in result.stderr:
         pytest.skip("Infer command has known bug - KeyError: 0")
 
@@ -313,7 +311,9 @@ def test_plugins_list_metrics():
     result = run_quivra_cli("plugins", "list")
 
     # Accept success or reasonable exit codes
-    assert result.returncode in [0, 1, 2], f"Plugins list metrics failed: {result.stderr}"
+    assert result.returncode in [0, 1, 2], (
+        f"Plugins list metrics failed: {result.stderr}"
+    )
 
     if result.returncode == 0:
         # Should list some common metrics

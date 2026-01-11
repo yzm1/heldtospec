@@ -57,7 +57,7 @@ class ColumnNullPercentage:
             total_count = df.select(pl.len()).collect().item()
             if total_count == 0:
                 return MetricResult(value=0.0)
-            return MetricResult(value=null_count / total_count)
+            return MetricResult(value=(null_count / total_count) * 100.0)
         except Exception as e:
             return MetricResult(value=None, error=str(e))
 
@@ -67,11 +67,11 @@ class ColumnNullPercentage:
             # If default logic, maybe literal None?
             return pl.lit(0.0)
 
-        # (null_count / len)
+        # (null_count / len) * 100.0
         # Handle len=0 case? Polars handles 0/0 as NaN usually.
         # We can use fill_nan(0.0) or custom logic if needed.
         # But let's stick to simple expression
-        return (pl.col(col).null_count() / pl.len()).fill_nan(0.0)
+        return ((pl.col(col).null_count() / pl.len()) * 100.0).fill_nan(0.0)
 
 
 @register
@@ -483,6 +483,11 @@ class ColumnSum:
         except Exception as e:
             logger.error(f"Error calculating sum for column '{col_name}': {e}")
             return MetricResult(value=None, error=str(e))
+
+    def expression(self, col: str | None = None, **params) -> pl.Expr:
+        if not col:
+            return pl.lit(None)
+        return pl.col(col).sum()
 
 
 @register
