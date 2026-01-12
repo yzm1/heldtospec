@@ -12,6 +12,7 @@ from .config import AnalysisTask, RootConfig
 from .dag import build_dataset
 from .errors import ConfigError, ExitCode, QuivraError
 from .evaluator import ThresholdViolation, run_analysis_task
+from .hooks import HookManager
 from .log import logger
 from .resilience import ResilientExecutor
 from .resources import get_current_memory_usage
@@ -39,6 +40,7 @@ class PipelineExecutor:
         self.streaming = streaming
         self.profile_timing = profile_timing
         self.batch_metrics = batch_metrics
+        self.hook_manager = HookManager()
 
     def execute(
         self,
@@ -50,6 +52,10 @@ class PipelineExecutor:
         sampling_config: SamplingConfig | None = None,
     ) -> RunResult:
         start_time = time.time()
+
+        # Notify Start
+        self.hook_manager.on_pipeline_start(cfg)
+
         tasks_results: list[TaskResult] = []
         global_errors: list[str] = []
         data_sources_cache: dict[str, pl.LazyFrame] = {}
@@ -84,7 +90,11 @@ class PipelineExecutor:
                     degradation_policy=policy,
                 )
                 data_sources_cache[ds_def.name] = lf
-                data_source_timings[ds_def.name] = time.time() - start_ds
+                duration = time.time() - start_ds
+                data_source_timings[ds_def.name] = duration
+
+                # Notify Data Source Loaded
+                self.hook_manager.on_data_source_loaded(ds_def.name, lf, duration)
 
                 # Print query plan if explain mode is enabled
                 if self.explain:
@@ -120,13 +130,15 @@ class PipelineExecutor:
                     res_exec.record_result(False, e, ds_def.name)
                 except Exception:
                     # Policy abort triggered
-                    return RunResult(
+                    abort_result = RunResult(
                         status=ExecutionStatus.FAILURE,
                         tasks=[],
                         global_errors=global_errors,
                         start_time=start_time,
                         end_time=time.time(),
                     )
+                    self.hook_manager.on_pipeline_end(abort_result)
+                    return abort_result
 
         # 3. Run Tasks
         task_list = cfg.analysis_tasks or []
@@ -154,6 +166,9 @@ class PipelineExecutor:
                 res_exec.total_count -= 1
                 continue
 
+            # Notify Task Start
+            self.hook_manager.on_task_start(task_config)
+
             try:
                 task_result = self._run_single_task(
                     task_config,
@@ -163,6 +178,16 @@ class PipelineExecutor:
                     executor,
                 )
                 tasks_results.append(task_result)
+
+                if (
+                    task_result.is_success
+                    or task_result.status == ExecutionStatus.PARTIAL
+                ):
+                    self.hook_manager.on_task_success(task_config, task_result)
+                else:
+                    self.hook_manager.on_task_error(
+                        task_config, Exception(task_result.error or "Unknown failure")
+                    )
 
                 # Consider PARTIAL as success for movement, but degradation for accounting?
                 # If PARTIAL, we want to continue.
@@ -184,13 +209,15 @@ class PipelineExecutor:
                 # Catch Abort or Unexpected Error
                 if isinstance(e, RuntimeError) and "Aborting" in str(e):
                     # This is likely our own abort from record_result
-                    return RunResult(
+                    abort_result = RunResult(
                         status=ExecutionStatus.FAILURE,
                         tasks=tasks_results,
                         global_errors=global_errors,
                         start_time=start_time,
                         end_time=time.time(),
                     )
+                    self.hook_manager.on_pipeline_end(abort_result)
+                    return abort_result
 
                 # Unexpected error during execution (that wasn't caught in _run_single_task)
                 # _run_single_task catches most, so this is rare.
@@ -230,13 +257,18 @@ class PipelineExecutor:
         if self.profile_timing:
             self._print_timing_summary(data_source_timings, tasks_results)
 
-        return RunResult(
+        run_result = RunResult(
             status=overall_status,
             tasks=tasks_results,
             global_errors=global_errors,
             start_time=start_time,
             end_time=time.time(),
         )
+
+        # Notify End
+        self.hook_manager.on_pipeline_end(run_result)
+
+        return run_result
 
     def _run_single_task(
         self,

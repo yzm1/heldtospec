@@ -373,6 +373,13 @@
                     },
                     "additionalProperties": true
                 },
+                "references": {
+                    "type": "object",
+                    "description": "Alias pointing to dataset mapping for cross-table metrics. Metrics that accept a 'references' parameter can access these tables.",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
                 "checks": {
                     "type": "array",
                     "description": "Metrics to execute",

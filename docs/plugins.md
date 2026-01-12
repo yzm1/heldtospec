@@ -16,6 +16,7 @@ Quivra presently supports five types of plugins:
 | **Output Targets** | `quivra.outputs` | Custom reporting & telemetry (e.g., Slack, Datadog) |
 | **Metrics** | `quivra.metrics` | Domain-specific analysis logic |
 | **Scopes** | `quivra.scopes` | Custom data slicing strategies (e.g., temporal windows) |
+| **Hooks** | `quivra.hooks` | Event-driven middleware (e.g., Audit Logging, Notifications) |
 
 **Plugin API Version:** v1 (Quivra 0.3.x)  
 **Compatibility:** Pin plugins to `quivra>=0.3.0,<0.4.0` for API stability
@@ -169,6 +170,32 @@ class TemporalScope(Scope):
 
 ---
 
+### `quivra.hooks` - Event Middleware
+
+**Purpose**: Register classes that react to pipeline lifecycle events (e.g., pipeline start, task error).
+
+**Entry Point Name**: A unique identifier for the hook (e.g., `audit_logger`).
+
+**Expected Interface**: Must inherit from `quivra.hooks.base.PipelineHook`.
+
+```python
+from quivra.hooks.base import PipelineHook
+
+class AuditHook(PipelineHook):
+    def on_task_error(self, task, error):
+        print(f"ALERT: Task {task.name} failed with {error}")
+```
+
+**pyproject.toml Example**:
+```toml
+[project.entry-points."quivra.hooks"]
+"audit_logger" = "my_package.hooks:AuditHook"
+```
+
+**Discovery**: Loaded automatically by `HookManager` at pipeline startup.
+
+---
+
 ### Discovering Installed Plugins
 
 Use Python's `importlib.metadata` to list installed plugins:
@@ -177,7 +204,7 @@ Use Python's `importlib.metadata` to list installed plugins:
 from importlib.metadata import entry_points
 
 # List all Quivra entry point groups
-for group in ["quivra.loaders", "quivra.ingest", "quivra.outputs", "quivra.metrics", "quivra.scopes"]:
+for group in ["quivra.loaders", "quivra.ingest", "quivra.outputs", "quivra.metrics", "quivra.scopes", "quivra.hooks"]:
     eps = entry_points(group=group)
     print(f"\n{group}:")
     for ep in eps:

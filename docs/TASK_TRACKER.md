@@ -843,9 +843,9 @@
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 12.2.1 | **Create PLAN_llm_metrics_package.md** - scope, metrics list, LLM providers | None | docs/plans/ | Medium | Should | completed | A1 |
-| 12.2.2 | Define LLM-specific metrics (semantic similarity, embedding drift, hallucination detection) | 12.2.1 | Research existing approaches | Medium | Should | not-started | |
-| 12.2.3 | Design provider abstraction (OpenAI, Anthropic, local models) | 12.2.1 | Avoid vendor lock-in | Medium | Should | not-started | |
-| 12.2.4 | Identify dependencies (openai, anthropic, sentence-transformers, etc.) | 12.2.1 | Optional heavy deps | Low | Should | not-started | |
+| 12.2.2 | Define LLM-specific metrics (semantic similarity, embedding drift, hallucination detection) | 12.2.1 | Research existing approaches | Medium | Should | completed | A1 |
+| 12.2.3 | Design provider abstraction (OpenAI, Anthropic, local models) | 12.2.1 | Avoid vendor lock-in | Medium | Should | completed | A1 |
+| 12.2.4 | Identify dependencies (openai, anthropic, sentence-transformers, etc.) | 12.2.1 | Optional heavy deps | Low | Should | completed | A1 |
 | 12.2.5 | Create quivra-llm package skeleton | 12.2.1-12.2.4 | packages/quivra-llm/ | Medium | Could | not-started | |
 | 12.2.6 | Implement core LLM metrics | 12.2.5 | packages/quivra-llm/src/ | High | Could | not-started | |
 | 12.2.7 | Add tests (with mocked LLM responses) and docs | 12.2.6 | packages/quivra-llm/tests/ | Medium | Could | not-started | |
@@ -897,7 +897,7 @@
 | 13.0.4 | Add validation: references point to valid data_sources | 13.0.3 | src/quivra/config/validation.py | Low | Must | completed | A1 |
 | 13.0.5 | Update evaluator to build references dict from task config | 13.0.4 | src/quivra/evaluator.py | Medium | Must | completed | A1 |
 | 13.0.6 | Update evaluator to detect `references` param in metrics and inject | 13.0.5 | inspect.signature | Medium | Must | completed | A1 |
-| 13.0.7 | Add JSON Schema generation for `references` field | 13.0.3 | IDE autocomplete | Low | Should | not-started | |
+| 13.0.7 | Add JSON Schema generation for `references` field | 13.0.3 | IDE autocomplete | Low | Should | completed | A1 |
 | 13.0.8 | Add "did you mean" suggestions for typos in references | 13.0.4 | difflib.get_close_matches | Low | Should | completed | A1 |
 | 13.0.9 | Document references syntax in CONFIG_REFERENCE.md | 13.0.6 | docs/CONFIG_REFERENCE.md | Low | Must | completed | A1 |
 
@@ -2062,8 +2062,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 23.3.1 | Create entry point `quivra.scopes` for custom scope plugins | None | src/quivra/scopes/ | Medium | Should | in-progress | A2 |
-| 23.3.2 | Document how to create custom scopes | 23.3.1 | docs/PLUGINS.md | Low | Should | in-progress | A2 |
+| 23.3.1 | Create entry point `quivra.scopes` for custom scope plugins | None | src/quivra/scopes/ | Medium | Should | completed | A2 |
+| 23.3.2 | Document how to create custom scopes | 23.3.1 | docs/PLUGINS.md | Low | Should | completed | A2 |
 | 23.3.3 | Implement temporal scope (time-window based) via plugin | 23.3.1 | src/quivra/scopes/ | High | Could | not-started | |
 | 23.3.4 | Implement cross-partition scope for distributed datasets | 23.3.1 | src/quivra/scopes/ | High | Could | not-started | |
 
@@ -2080,11 +2080,11 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 23.5.1 | Implement pre-validation hook (transform data before metrics run) | None | src/quivra/pipeline_executor.py | Medium | Should | not-started | |
-| 23.5.2 | Implement post-validation hook (enrich results after metrics) | None | src/quivra/pipeline_executor.py | Medium | Should | not-started | |
-| 23.5.3 | Add on_error hook for custom error handling | None | src/quivra/pipeline_executor.py | Medium | Should | not-started | |
-| 23.5.4 | Add on_threshold_breach hook for alerting integrations | None | src/quivra/pipeline_executor.py | Medium | Should | not-started | |
-| 23.5.5 | Document hook system with examples | 23.5.1-23.5.4 | docs/PLUGINS.md | Low | Should | not-started | |
+| 23.5.1 | Implement pre-validation hook (transform data before metrics run) | None | src/quivra/pipeline_executor.py | Medium | Should | completed | A1 |
+| 23.5.2 | Implement post-validation hook (enrich results after metrics) | None | src/quivra/pipeline_executor.py | Medium | Should | completed | A1 |
+| 23.5.3 | Add on_error hook for custom error handling | None | src/quivra/pipeline_executor.py | Medium | Should | completed | A1 |
+| 23.5.4 | Add on_threshold_breach hook for alerting integrations | None | src/quivra/pipeline_executor.py | Medium | Should | completed | A1 |
+| 23.5.5 | Document hook system with examples | 23.5.1-23.5.4 | docs/PLUGINS.md | Low | Should | completed | A1 |
 
 ### 23.6: Checkpoint & Resume
 

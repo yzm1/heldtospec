@@ -124,6 +124,8 @@ src/quivra/llm/
 llm = [
     "tiktoken>=0.5.0",          # Token counting (OpenAI)
     "sentence-transformers>=2.2",  # Embeddings
+    "openai>=1.0.0",            # LLM Provider
+    "anthropic>=0.3.0",         # LLM Provider
 ]
 
 llm-safety = [
@@ -293,6 +295,82 @@ validate:
       latency_check:
         max: 5000  # 5 second max latency
 ```
+
+
+---
+
+## 3.5 Provider Abstraction (Task 12.2.3)
+
+To support LLM-as-a-Judge metrics (like hallucination detection) and embedding-based metrics without vendor lock-in, we need a unified provider interface.
+
+```python
+# src/quivra/llm/providers/base.py
+from abc import ABC, abstractmethod
+
+class LLMProvider(ABC):
+    @abstractmethod
+    def generate(self, prompt: str, **kwargs) -> str:
+        """Generate text from an LLM."""
+        pass
+
+    @abstractmethod
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        """Generate embeddings for a list of texts."""
+        pass
+
+class OpenAIProvider(LLMProvider):
+    def __init__(self, model_name: str, api_key: str | None = None):
+        self.model_name = model_name
+        # Initialize client
+
+    def generate(self, prompt: str, **kwargs) -> str:
+        # Call OpenAI ChatCompletion
+        pass
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        # Call OpenAI Embeddings API
+        pass
+
+class LocalProvider(LLMProvider):
+    def __init__(self, model_path: str):
+        # Initialize llama.cpp or huggingface pipeline
+        pass
+    
+    # ...
+```
+
+**Configuration:**
+The provider is configured globally or per-metric.
+```yaml
+runtime:
+  llm_provider:
+    type: openai
+    model: gpt-4
+    api_key_env: OPENAI_API_KEY
+```
+
+## 3.6 Advanced Metrics Design (Task 12.2.2)
+
+### 3.6.1 Hallucination Detection (LLM-as-a-Judge)
+Uses the configured `LLMProvider` to verify if the response is supported by the context.
+
+*   **Inputs**: `response`, `retrieved_context`
+*   **Prompt**: "You are a judge. Given the context, does the response contain any information not supported by the context? Answer YES or NO."
+*   **Metric**: `hallucination_score` (0 = no hallucination, 1 = hallucination)
+
+### 3.6.2 Semantic Drift (Embedding Drift)
+Uses `LLMProvider.embed` to vectorize current responses and compares them to a reference distribution.
+
+1.  **Embed**: vector = `provider.embed(response)`
+2.  **Compare**: Use `quivra-stats` (PSI, specialized vector drift) to compare current batch vectors vs baseline vectors.
+3.  **Optimization**: Store embeddings to avoid re-computing cost.
+
+### 3.6.3 Guideline Compliance
+Checks if response follows specific policy guidelines using LLM evaluation.
+
+*   **Inputs**: `response`, `guidelines` (list of strings)
+*   **Logic**: For each guideline, ask LLM "Does this response violate guideline X?".
+*   **Metric**: `compliance_score` (Percentage of guidelines followed).
 
 ---
 
