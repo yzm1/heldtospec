@@ -1,3 +1,46 @@
-from .reasoning_checks import ReasoningQualityAssessmentLLM
+"""Quivra LLM Metrics Package.
 
-__all__ = ["ReasoningQualityAssessmentLLM"]
+Provides metrics for validating LLM outputs, including:
+- Response quality (length, completeness, format)
+- Performance tracking (latency, cost, tokens)
+- Safety and compliance (coming in v0.2)
+- Consistency checks (coming in v0.2)
+"""
+
+from .base import LLMProvider
+from .performance_metrics import (
+    cost_estimate,
+    latency_check,
+    token_count,
+)
+from .providers import OpenAIProvider
+from .quality_metrics import (
+    json_validity,
+    response_completeness,
+    response_length,
+)
+from .reasoning_checks import ReasoningQualityAssessmentLLM
+from .utils import clean_llm_output, extract_json_from_markdown, truncate_text
+
+__version__ = "0.1.0"
+
+__all__ = [
+    # Base classes
+    "LLMProvider",
+    # Providers
+    "OpenAIProvider",
+    # Quality metrics
+    "response_length",
+    "response_completeness",
+    "json_validity",
+    # Performance metrics
+    "latency_check",
+    "token_count",
+    "cost_estimate",
+    # Legacy
+    "ReasoningQualityAssessmentLLM",
+    # Utils
+    "truncate_text",
+    "extract_json_from_markdown",
+    "clean_llm_output",
+]
