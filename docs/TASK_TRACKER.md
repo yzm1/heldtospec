@@ -1939,10 +1939,10 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 22.9.1 | Optimize random sampling to avoid full materialization | None | src/quivra/sampling/sampler.py:53 | Medium | Should | not-started | |
+| 22.9.1 | Optimize random sampling to avoid full materialization | None | src/quivra/sampling/sampler.py:53 | Medium | Should | in-progress | A1 |
 | 22.9.2 | Implement lazy random sampling using reservoir sampling | 22.9.1 | src/quivra/sampling/sampler.py | High | Could | not-started | |
 | 22.9.3 | Implement stratified sampling without full collect() | None | src/quivra/sampling/sampler.py:71 | High | Could | not-started | |
-| 22.9.4 | Benchmark sampling strategies on 100M+ rows | 22.9.1 | benchmarks/ | Medium | Should | not-started | |
+| 22.9.4 | Benchmark sampling strategies on 100M+ rows | 22.9.1 | benchmarks/ | Medium | Should | in-progress | A1 |
 
 ### 22.10: Schema & Type Inference Optimization
 
@@ -2051,7 +2051,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 23.2.1 | Implement DuckDB connector (for analytics databases) | None | src/quivra/ingest/ | Medium | Should | not-started | |
+| 23.2.1 | Implement DuckDB connector (for analytics databases) | None | src/quivra/ingest/ | Medium | Should | completed | A1 |
 | 23.2.2 | Implement BigQuery connector (via bigquery-python) | None | src/quivra/ingest/ | High | Could | not-started | |
 | 23.2.3 | Implement Snowflake connector | None | src/quivra/ingest/ | High | Could | not-started | |
 | 23.2.4 | Implement MotherDuck connector (cloud DuckDB) | 23.2.1 | src/quivra/ingest/ | Medium | Could | not-started | |
