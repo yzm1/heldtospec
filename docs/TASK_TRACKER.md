@@ -3,7 +3,7 @@
 **Status**: In Progress (v0.2.0 Development)
 **Last Updated**: 2026-01-12
 
-**Progress**: 973/1229 tasks complete (79.2%)
+**Progress**: 974/1229 tasks complete (79.3%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -1351,7 +1351,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.12.1 | Add `quivra --install-completion` command | None | PLAN_shell_completion.md | Low | Could | in-progress | A1 |
+| 17.12.1 | Add `quivra --install-completion` command | None | PLAN_shell_completion.md | Low | Could | completed | A1 |
 | 17.12.2 | Add `quivra --show-completion` command | 17.12.1 | Display script | Low | Could | not-started | |
 | 17.12.3 | Test bash completion installation | 17.12.1 | Manual testing | Low | Could | not-started | |
 | 17.12.4 | Test zsh completion installation | 17.12.1 | Manual testing | Low | Could | not-started | |
