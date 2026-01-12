@@ -2118,11 +2118,11 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 23.9.1 | Implement result persistence to SQLite for trend analysis | None | src/quivra/ | Medium | Should | not-started | |
-| 23.9.2 | Add historical trend queries (compare to last N runs) | 23.9.1 | src/quivra/ | Medium | Should | not-started | |
-| 23.9.3 | Implement `--compare-to-baseline` flag | 23.9.1 | src/quivra/cli/main.py | Medium | Should | not-started | |
+| 23.9.1 | Implement result persistence to SQLite for trend analysis | None | src/quivra/ | Medium | Should | in-progress | A2 |
+| 23.9.2 | Add historical trend queries (compare to last N runs) | 23.9.1 | src/quivra/ | Medium | Should | in-progress | A2 |
+| 23.9.3 | Implement `--compare-to-baseline` flag | 23.9.1 | src/quivra/cli/main.py | Medium | Should | in-progress | A2 |
 | 23.9.4 | Add Prometheus metrics export for monitoring | None | src/quivra/output/ | Medium | Could | not-started | |
-| 23.9.5 | Document result persistence and trend analysis | 23.9.1 | docs/FEATURES.md | Low | Should | not-started | |
+| 23.9.5 | Document result persistence and trend analysis | 23.9.1 | docs/FEATURES.md | Low | Should | in-progress | A2 |
 
 ### 23.10: Entry Points Documentation
 

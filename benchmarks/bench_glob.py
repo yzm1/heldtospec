@@ -15,7 +15,12 @@ from pathlib import Path
 
 import polars as pl
 
-from quivra.ingest import read_data_source
+from quivra.ingest import load_source
+
+try:
+    from quivra.config import FileSource
+except ImportError:
+    from quivra.config.models import FileSource
 
 
 def generate_multi_file_dataset(
@@ -23,10 +28,6 @@ def generate_multi_file_dataset(
 ) -> None:
     """Generates N Parquet files with R rows each."""
     base_dir.mkdir(parents=True, exist_ok=True)
-
-    # Create a template DataFrame to reuse (simulating similar schema)
-    # We alter the ID slightly to ensure data isn't identical if that matters,
-    # but for scanning metadata overhead, identical structure is fine.
 
     print(
         f"Generating {num_files} files with {rows_per_file} rows each in {base_dir}..."
@@ -47,12 +48,7 @@ def generate_multi_file_dataset(
 
 def bench_native_glob(glob_pattern: str) -> float:
     start_time = time.perf_counter()
-    # Forces metadata read
     lf = pl.scan_parquet(glob_pattern)
-    # We assume 'collect' isn't needed to test *discovery* speed,
-    # but to test actual scan planning, we might need a cheap operation.
-    # Just calling scan_parquet() processes the glob and reads metadata footer.
-    # To be sure, let's do a fast schema check or similar.
     _ = lf.collect_schema()
     end_time = time.perf_counter()
     return end_time - start_time
@@ -69,8 +65,9 @@ def bench_native_sequential(files: list[str]) -> float:
 
 def bench_quivra_ingest(glob_pattern: str) -> float:
     start_time = time.perf_counter()
-    # read_data_source returns a LazyFrame
-    lf = read_data_source({"path": glob_pattern, "format": "parquet"})
+    # Corrected: Added alias, removed format
+    source = FileSource(alias="bench_source", path=glob_pattern)
+    lf = load_source(source)
     _ = lf.collect_schema()
     end_time = time.perf_counter()
     return end_time - start_time
@@ -98,9 +95,15 @@ def main():
         t_seq = bench_native_sequential(files)
         print(f"Polars Sequential:    {t_seq:.6f} s")
 
-        # Quivra Ingest
+        # Quivra Ingest (Warmup)
+        try:
+            _ = bench_quivra_ingest(glob_pattern)
+        except Exception:
+            pass
+
+        # Quivra Ingest (Measured)
         t_quivra = bench_quivra_ingest(glob_pattern)
-        print(f"Quivra Ingest (Glob): {t_quivra:.6f} s")
+        print(f"Quivra Ingest (Glob): {t_quivra:.6f} s (Warm)")
 
         speedup = t_seq / t_glob if t_glob > 0 else 0
         print(f"Speedup (Glob vs Seq): {speedup:.2f}x")
@@ -113,10 +116,6 @@ def main():
             print("SUCCESS: Quivra Ingest performance matches valid glob usage.")
 
         # Scenario 2: 200 files (Larger metadata overhead)
-        # We append more files
-        generate_multi_file_dataset(data_dir, num_files=150, rows_per_file=1000)
-        # Note: writing effectively overwrites if names clash, but here we loop 0..150.
-        # Wait, generate function started at 0. Let's make it robust or just clear and regen.
         shutil.rmtree(data_dir)
 
         print("\n--- Benchmark Results (200 files, 200k rows total) ---")
