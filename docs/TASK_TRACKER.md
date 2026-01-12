@@ -855,9 +855,9 @@
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 12.3.1 | **Create PLAN_stats_metrics_package.md** - scope, statistical tests, dependencies | None | docs/plans/ | Medium | Should | completed | A1 |
-| 12.3.2 | Define advanced stats metrics (hypothesis tests, outlier detection, distribution fitting) | 12.3.1 | Beyond basic descriptive stats | Medium | Should | not-started | |
-| 12.3.3 | Identify dependencies (scipy, statsmodels, etc.) | 12.3.1 | Heavy scientific deps | Low | Should | not-started | |
-| 12.3.4 | Create quivra-stats package skeleton | 12.3.1-12.3.3 | packages/quivra-stats/ | Medium | Should | not-started | |
+| 12.3.2 | Define advanced stats metrics (hypothesis tests, outlier detection, distribution fitting) | 12.3.1 | Beyond basic descriptive stats | Medium | Should | completed | A1 |
+| 12.3.3 | Identify dependencies (scipy, statsmodels, etc.) | 12.3.1 | Heavy scientific deps | Low | Should | completed | A1 |
+| 12.3.4 | Create quivra-stats package skeleton | 12.3.1-12.3.3 | packages/quivra-stats/ | Medium | Should | completed | A1 |
 | 12.3.5 | Migrate advanced statistical metrics from core | 12.3.4 | Keep basic stats in core | Medium | Should | not-started | |
 | 12.3.6 | Add tests and docs for quivra-stats | 12.3.5 | packages/quivra-stats/tests/ | Medium | Should | not-started | |
 
@@ -2062,8 +2062,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 23.3.1 | Create entry point `quivra.scopes` for custom scope plugins | None | src/quivra/scopes/ | Medium | Should | not-started | |
-| 23.3.2 | Document how to create custom scopes | 23.3.1 | docs/PLUGINS.md | Low | Should | not-started | |
+| 23.3.1 | Create entry point `quivra.scopes` for custom scope plugins | None | src/quivra/scopes/ | Medium | Should | in-progress | A2 |
+| 23.3.2 | Document how to create custom scopes | 23.3.1 | docs/PLUGINS.md | Low | Should | in-progress | A2 |
 | 23.3.3 | Implement temporal scope (time-window based) via plugin | 23.3.1 | src/quivra/scopes/ | High | Could | not-started | |
 | 23.3.4 | Implement cross-partition scope for distributed datasets | 23.3.1 | src/quivra/scopes/ | High | Could | not-started | |
 
@@ -2118,11 +2118,11 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 23.9.1 | Implement result persistence to SQLite for trend analysis | None | src/quivra/ | Medium | Should | completed | A2 |
-| 23.9.2 | Add historical trend queries (compare to last N runs) | 23.9.1 | src/quivra/ | Medium | Should | completed | A2 |
-| 23.9.3 | Implement `--compare-to-baseline` flag | 23.9.1 | src/quivra/cli/main.py | Medium | Should | completed | A2 |
+| 23.9.1 | Implement result persistence to SQLite for trend analysis | None | src/quivra/ | Medium | Should | completed | A1 |
+| 23.9.2 | Add historical trend queries (compare to last N runs) | 23.9.1 | src/quivra/ | Medium | Should | completed | A1 |
+| 23.9.3 | Implement `--compare-to-baseline` flag | 23.9.1 | src/quivra/cli/main.py | Medium | Should | completed | A1 |
 | 23.9.4 | Add Prometheus metrics export for monitoring | None | src/quivra/output/ | Medium | Could | not-started | |
-| 23.9.5 | Document result persistence and trend analysis | 23.9.1 | docs/FEATURES.md | Low | Should | completed | A2 |
+| 23.9.5 | Document result persistence and trend analysis | 23.9.1 | docs/FEATURES.md | Low | Should | completed | A1 |
 
 ### 23.10: Entry Points Documentation
 

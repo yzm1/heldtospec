@@ -245,9 +245,12 @@ def run_pipeline(
                 status_str = "success"
                 if exit_code == ExitCode.METRIC_ERROR:
                     status_str = "failure"
-                elif exit_code in (ExitCode.PARTIAL_SUCCESS, ExitCode.THRESHOLD_VIOLATION):
+                elif exit_code in (
+                    ExitCode.PARTIAL_SUCCESS,
+                    ExitCode.THRESHOLD_VIOLATION,
+                ):
                     status_str = "partial"
-                
+
                 run_id = str(uuid.uuid4())
                 timestamp = datetime.now(timezone.utc)
 
@@ -256,10 +259,7 @@ def run_pipeline(
                     timestamp=timestamp,
                     config_hash=config_hash,
                     status=status_str,
-                    metadata={
-                        "project_name": "default",
-                        "environment": "local"
-                    }
+                    metadata={"project_name": "default", "environment": "local"},
                 )
 
                 metric_results = []
@@ -277,7 +277,7 @@ def run_pipeline(
                     val = record.get("value")
                     val_float: float | None = None
                     val_str: str | None = None
-                    
+
                     if isinstance(val, (int, float)) and not isinstance(val, bool):
                         val_float = float(val)
                     elif hasattr(val, "item"):  # numpy types
@@ -318,25 +318,35 @@ def run_pipeline(
                     m_name = record.get("metric", "unknown")
                     col = record.get("column")
 
-                    baseline = store.get_baseline_metric(
-                        task_name=t_name,
+                    # Retrieve baseline values
+                    baseline_values = store.get_baseline_metric(
+                        source_name=t_name,
                         metric_name=m_name,
-                        column=col,
+                        column_name=col,
                         limit=baseline_runs,
                     )
 
-                    if baseline is not None:
+                    if baseline_values:
+                        avg_baseline = sum(baseline_values) / len(baseline_values)
                         val = record.get("value")
                         try:
+                            # If value is numeric string or number
+                            if hasattr(val, "item"):
+                                val = val.item()
                             val_f = float(val)
+
                             # Simple deviation check (just log for now)
-                            delta = val_f - baseline
+                            delta = val_f - avg_baseline
                             pct_change = (
-                                (delta / baseline) * 100 if baseline != 0 else 0
+                                (delta / avg_baseline) * 100 if avg_baseline != 0 else 0
                             )
-                            logger.info(
-                                f"Metric {m_name} ({t_name}): Current={val_f:.4f}, Baseline={baseline:.4f} (Delta: {pct_change:+.2f}%)"
-                            )
+
+                            log_msg = f"Metric {m_name} ({t_name}"
+                            if col:
+                                log_msg += f", col={col}"
+                            log_msg += f"): Current={val_f:.4f}, Baseline={avg_baseline:.4f} (Delta: {pct_change:+.2f}%)"
+
+                            logger.info(log_msg)
                         except (ValueError, TypeError):
                             pass
 

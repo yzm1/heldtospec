@@ -210,3 +210,4 @@ benchmark_results.json
 Thumbs.db
 *.swp
 *.swo
+.quivra/

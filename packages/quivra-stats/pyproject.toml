@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "quivra-stats"
+version = "0.1.0"
+description = "Statistical extension for Quivra"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {file = "LICENSE"}
+authors = [
+  {name = "Quivra Team", email = "maintainers@quivra.dev"},
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+]
+dependencies = [
+    "scipy>=1.10.0",
+    "numpy",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "quivra", # Assume core is installed in dev environment
+]
+
+[project.entry-points."quivra.metrics"]
+stats = "quivra_stats.metrics"
