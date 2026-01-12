@@ -3,7 +3,7 @@
 **Status**: In Progress (v0.2.0 Development)
 **Last Updated**: 2026-01-12
 
-**Progress**: 984/1229 tasks complete (80.1%)
+**Progress**: 985/1229 tasks complete (80.1%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -1333,7 +1333,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 17.11.1 | Create `src/quivra/ratelimit/` package | None | PLAN_rate_limiting.md | Low | Could | completed | A1 |
-| 17.11.2 | Implement RateLimitConfig model | 17.11.1 | Config schema | Low | Could | not-started | |
+| 17.11.2 | Implement RateLimitConfig model | 17.11.1 | Config schema | Low | Could | completed | A1 |
 | 17.11.3 | Implement TokenBucket algorithm | 17.11.1 | Core rate limiter | Medium | Could | not-started | |
 | 17.11.4 | Implement ConcurrentLimiter | 17.11.1 | Max concurrent requests | Medium | Could | not-started | |
 | 17.11.5 | Implement RateLimiter facade | 17.11.3, 17.11.4 | Combined limiter | Medium | Could | not-started | |
