@@ -3,7 +3,7 @@
 **Status**: In Progress (v0.2.0 Development)
 **Last Updated**: 2026-01-12
 
-**Progress**: 982/1229 tasks complete (79.9%)
+**Progress**: 984/1229 tasks complete (80.1%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -1313,7 +1313,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 17.10.1 | Add psutil to optional dependencies | None | pyproject.toml | Low | Could | completed | A1 |
 | 17.10.2 | Create `src/quivra/memory/` package | 17.10.1 | PLAN_memory_limits.md | Low | Could | completed | A1 |
-| 17.10.3 | Implement MemoryConfig model | 17.10.2 | Config schema | Low | Could | in-progress | A1 |
+| 17.10.3 | Implement MemoryConfig model | 17.10.2 | Config schema | Low | Could | completed | A1 |
 | 17.10.4 | Implement MemoryEstimator | 17.10.2 | Pre-load estimation | Medium | Could | not-started | |
 | 17.10.5 | Implement MemoryMonitor | 17.10.2 | Runtime tracking | Medium | Could | not-started | |
 | 17.10.6 | Implement MemoryManager | 17.10.4, 17.10.5 | Enforce limits | High | Could | not-started | |
@@ -1332,7 +1332,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.11.1 | Create `src/quivra/ratelimit/` package | None | PLAN_rate_limiting.md | Low | Could | in-progress | A1 |
+| 17.11.1 | Create `src/quivra/ratelimit/` package | None | PLAN_rate_limiting.md | Low | Could | completed | A1 |
 | 17.11.2 | Implement RateLimitConfig model | 17.11.1 | Config schema | Low | Could | not-started | |
 | 17.11.3 | Implement TokenBucket algorithm | 17.11.1 | Core rate limiter | Medium | Could | not-started | |
 | 17.11.4 | Implement ConcurrentLimiter | 17.11.1 | Max concurrent requests | Medium | Could | not-started | |
