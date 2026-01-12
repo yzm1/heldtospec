@@ -2002,7 +2002,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 22.16.2 | Use `pl.scan_parquet()` with glob for single-scan multi-file | 22.16.1 | Polars native glob | Low | Should | completed | A1 |
 | 22.16.3 | Use `pl.scan_csv()` with glob for multi-CSV loading | 22.16.1 | Polars native glob | Low | Should | completed | A1 |
 | 22.16.4 | Add parallel file discovery for large directories | 22.16.1 | src/quivra/ingest/ | Medium | Could | not-started | |
-| 22.16.5 | Benchmark glob loading vs sequential file loading | 22.16.1 | benchmarks/ | Low | Should | not-started | |
+| 22.16.5 | Benchmark glob loading vs sequential file loading | 22.16.1 | benchmarks/ | Low | Should | completed | A1 |
 
 ### 22.17: Output Write Optimization
 
