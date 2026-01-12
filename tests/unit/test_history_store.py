@@ -1,0 +1,100 @@
+import os
+import sqlite3
+from datetime import datetime, timezone
+
+import pytest
+
+from quivra.history import HistoricalMetricResult, HistoricalRun, ResultStore
+
+
+@pytest.fixture
+def store(tmp_path):
+    db_path = tmp_path / "history.db"
+    return ResultStore(str(db_path))
+
+
+def test_init_db(store):
+    assert os.path.exists(store.db_path)
+    # Check tables
+    conn = sqlite3.connect(store.db_path)
+    tables = conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'"
+    ).fetchall()
+    table_names = [t[0] for t in tables]
+    assert "runs" in table_names
+    assert "metric_results" in table_names
+    conn.close()
+
+
+def test_save_and_get_run(store):
+    run = HistoricalRun(
+        run_id="run-1",
+        timestamp=datetime.now(timezone.utc),
+        status="success",
+        metadata={"user": "test"},
+    )
+
+    results = [
+        HistoricalMetricResult(
+            run_id="run-1",
+            source_name="source1",
+            metric_name="row_count",
+            metric_value=100.0,
+            metric_value_str="100",
+            passed=True,
+        )
+    ]
+
+    store.save_run(run, results)
+
+    # Retrieve
+    fetched = store.get_run("run-1")
+    assert fetched is not None
+    assert fetched.run_id == "run-1"
+    assert fetched.metadata["user"] == "test"
+
+
+def test_get_baseline_metric(store):
+    # Insert 3 runs
+    for i in range(3):
+        run_id = f"run-{i}"
+        run = HistoricalRun(
+            run_id=run_id,
+            timestamp=datetime.fromtimestamp(1000 + i * 100),  # different times
+            status="success",
+        )
+        result = HistoricalMetricResult(
+            run_id=run_id,
+            source_name="source1",
+            metric_name="mean_val",
+            column_name="col1",
+            metric_value=10.0 + i,  # 10.0, 11.0, 12.0
+            metric_value_str=str(10.0 + i),
+        )
+        store.save_run(run, [result])
+
+    # Fetch baseline (limit 2)
+    values = store.get_baseline_metric("source1", "mean_val", "col1", limit=2)
+
+    # Should get most recent first (run-2, run-1) -> [12.0, 11.0]
+    assert len(values) == 2
+    assert values[0] == 12.0
+    assert values[1] == 11.0
+
+
+def test_save_complex_attributes(store):
+    run = HistoricalRun(
+        run_id="run-complex", timestamp=datetime.now(), status="success"
+    )
+    result = HistoricalMetricResult(
+        run_id="run-complex",
+        source_name="source1",
+        metric_name="complex",
+        attributes={"threshold": {"min": 5}, "tags": ["a", "b"]},
+        metric_value=None,
+    )
+    store.save_run(run, [result])
+
+    with store._get_connection() as conn:
+        row = conn.execute("SELECT attributes FROM metric_results").fetchone()
+        assert '{"min": 5}' in row[0]

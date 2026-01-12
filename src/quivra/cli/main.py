@@ -413,6 +413,10 @@ def main() -> None:
                     streaming=getattr(args, "streaming", False),
                     profile_timing=getattr(args, "profile_timing", False),
                     batch_metrics=not getattr(args, "no_batch_metrics", False),
+                    store_results=getattr(args, "store_results", False),
+                    db_path=getattr(args, "db_path", ".quivra/history.db"),
+                    compare_to_baseline=getattr(args, "compare_to_baseline", False),
+                    baseline_runs=getattr(args, "baseline_runs", 5),
                 )
                 if args.validate_only:
                     if exit_code == ExitCode.SUCCESS:

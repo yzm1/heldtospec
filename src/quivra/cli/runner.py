@@ -7,6 +7,7 @@ from ..cancellation import CancellationToken
 from ..config import RootConfig
 from ..errors import ConfigError, ExitCode
 from ..evaluator import ThresholdViolation
+from ..history import HistoricalMetricResult, HistoricalRun, ResultStore
 from ..log import logger
 from ..pipeline_executor import PipelineExecutor
 from ..results import DegradationMode, ExecutionStatus
@@ -35,6 +36,11 @@ def run_pipeline(
     streaming: bool = False,
     profile_timing: bool = False,
     batch_metrics: bool = True,
+    # History options
+    store_results: bool = False,
+    db_path: str = ".quivra/history.db",
+    compare_to_baseline: bool = False,
+    baseline_runs: int = 5,
 ) -> tuple[pl.DataFrame, ExitCode, list[ThresholdViolation]]:
     """
     Orchestrates the data pipeline execution.
@@ -52,6 +58,10 @@ def run_pipeline(
         explain: If True, print Polars query plan for each data source.
         streaming: If True, enable streaming mode for data processing.
         profile_timing: If True, track and output execution timing details.
+        store_results: If True, save execution results to local history database.
+        db_path: Path to the SQLite history database.
+        compare_to_baseline: If True, check results against historical average.
+        baseline_runs: Number of past runs to use for baseline calculation.
 
     Returns:
         A tuple of (results_dataframe, exit_code, violations).
@@ -215,6 +225,123 @@ def run_pipeline(
 
     # Convert records to DataFrame using proper serialization
     df = results_to_dataframe(all_records)
+
+    # --- HISTORY & PERSISTENCE ---
+    if store_results or compare_to_baseline:
+        try:
+            store = ResultStore(db_path)
+
+            if store_results:
+                import hashlib
+                import uuid
+                from datetime import datetime, timezone
+
+                # Generate a rough hash of the active configuration to detect changes
+                # In a real scenario, this should be deterministic canonical JSON/YAML
+                config_repr = str([t.model_dump_json() for t in cfg.analysis_tasks])
+                config_hash = hashlib.md5(config_repr.encode("utf-8")).hexdigest()
+
+                # Determine status string
+                status_str = "success"
+                if exit_code == ExitCode.METRIC_ERROR:
+                    status_str = "failure"
+                elif exit_code in (ExitCode.PARTIAL_SUCCESS, ExitCode.THRESHOLD_VIOLATION):
+                    status_str = "partial"
+                
+                run_id = str(uuid.uuid4())
+                timestamp = datetime.now(timezone.utc)
+
+                run_model = HistoricalRun(
+                    run_id=run_id,
+                    timestamp=timestamp,
+                    config_hash=config_hash,
+                    status=status_str,
+                    metadata={
+                        "project_name": "default",
+                        "environment": "local"
+                    }
+                )
+
+                metric_results = []
+                for record in all_records:
+                    # Skip error records
+                    if str(record.get("value", "")).startswith("ERROR:"):
+                        continue
+                    if record.get("metric") in (
+                        "DATASOURCE_ERROR",
+                        "TASK_CONFIG_ERROR",
+                    ):
+                        continue
+
+                    # Convert value to native types if possible
+                    val = record.get("value")
+                    val_float: float | None = None
+                    val_str: str | None = None
+                    
+                    if isinstance(val, (int, float)) and not isinstance(val, bool):
+                        val_float = float(val)
+                    elif hasattr(val, "item"):  # numpy types
+                        try:
+                            val_float = float(val.item())
+                        except (ValueError, TypeError):
+                            val_str = str(val.item())
+                    else:
+                        val_str = str(val)
+
+                    metric_results.append(
+                        HistoricalMetricResult(
+                            run_id=run_id,
+                            source_name=record.get("task_name", "unknown"),
+                            metric_name=record.get("metric", "unknown"),
+                            column_name=record.get("column"),
+                            metric_value=val_float,
+                            metric_value_str=val_str,
+                            attributes={"scope": record.get("scope") or "global"},
+                        )
+                    )
+
+                store.save_run(run_model, metric_results)
+                logger.info(
+                    f"Persisted {len(metric_results)} metric results to {db_path}"
+                )
+
+            if compare_to_baseline:
+                logger.info(
+                    f"Comparing results against {baseline_runs}-run baseline..."
+                )
+                # Iterate over records and check against store
+                for record in all_records:
+                    if str(record.get("value", "")).startswith("ERROR:"):
+                        continue
+
+                    t_name = record.get("task_name", "unknown")
+                    m_name = record.get("metric", "unknown")
+                    col = record.get("column")
+
+                    baseline = store.get_baseline_metric(
+                        task_name=t_name,
+                        metric_name=m_name,
+                        column=col,
+                        limit=baseline_runs,
+                    )
+
+                    if baseline is not None:
+                        val = record.get("value")
+                        try:
+                            val_f = float(val)
+                            # Simple deviation check (just log for now)
+                            delta = val_f - baseline
+                            pct_change = (
+                                (delta / baseline) * 100 if baseline != 0 else 0
+                            )
+                            logger.info(
+                                f"Metric {m_name} ({t_name}): Current={val_f:.4f}, Baseline={baseline:.4f} (Delta: {pct_change:+.2f}%)"
+                            )
+                        except (ValueError, TypeError):
+                            pass
+
+        except Exception as e:
+            logger.error(f"History operation failed: {e}")
 
     if stream_output_path:
         # Ensure parent directory exists

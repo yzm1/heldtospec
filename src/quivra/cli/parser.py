@@ -237,6 +237,31 @@ def create_parser() -> argparse.ArgumentParser:
     )
     util_group.add_argument("--version", action="version", version="%(prog)s 0.2.0")
 
+    # History & Trends
+    history_group = parser.add_argument_group("History & Trends")
+    history_group.add_argument(
+        "--store-results",
+        action="store_true",
+        help="Store execution results in the local history database.",
+    )
+    history_group.add_argument(
+        "--db-path",
+        type=str,
+        default=".quivra/history.db",
+        help="Path to the history SQLite database.",
+    )
+    history_group.add_argument(
+        "--compare-to-baseline",
+        action="store_true",
+        help="Enforce checks against historical baseline (avg of last N runs).",
+    )
+    history_group.add_argument(
+        "--baseline-runs",
+        type=int,
+        default=5,
+        help="Number of previous runs to use for baseline calculation.",
+    )
+
     # Subcommands
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
     register_init_commands(subparsers)
