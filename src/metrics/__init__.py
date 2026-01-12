@@ -17,6 +17,9 @@ from . import (
     cross_table,
 )
 from . import (
+    distribution as distribution,
+)
+from . import (
     network as network,
 )
 from . import (
@@ -24,9 +27,6 @@ from . import (
 )
 from . import (
     stability_checks as stability_checks,
-)
-from . import (
-    stats as stats,
 )
 from . import (
     string_checks as string_checks,

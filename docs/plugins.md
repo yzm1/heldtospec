@@ -7,7 +7,7 @@ Quivra features a comprehensive plugin system allowing you to extend its capabil
 
 ## Extension Points
 
-Quivra presently supports four types of plugins:
+Quivra presently supports five types of plugins:
 
 | Plugin Type | Entry Point Group | Use Case |
 |-------------|-------------------|----------|
@@ -15,6 +15,7 @@ Quivra presently supports four types of plugins:
 | **Data Sources** | `quivra.ingest` | Support complex data origins (e.g., Databases, APIs) |
 | **Output Targets** | `quivra.outputs` | Custom reporting & telemetry (e.g., Slack, Datadog) |
 | **Metrics** | `quivra.metrics` | Domain-specific analysis logic |
+| **Scopes** | `quivra.scopes` | Custom data slicing strategies (e.g., temporal windows) |
 
 **Plugin API Version:** v1 (Quivra 0.3.x)  
 **Compatibility:** Pin plugins to `quivra>=0.3.0,<0.4.0` for API stability
@@ -142,6 +143,32 @@ def my_custom_metric(df: pl.LazyFrame, param: str) -> float:
 
 ---
 
+### `quivra.scopes` - Scope Strategies
+
+**Purpose**: Register classes that define new ways to slice data for analysis.
+
+**Entry Point Name**: The `scope` name used in YAML config (e.g., `temporal_window`)
+
+**Expected Interface**: Must inherit from `quivra.scopes.strategies.base.Scope`:
+```python
+from quivra.scopes.strategies.base import Scope
+
+class TemporalScope(Scope):
+    def generate_slices(self, dataframe, task_config, validated_options):
+        # ... logic to yield slices ...
+        yield (label, slice_df)
+```
+
+**pyproject.toml Example**:
+```toml
+[project.entry-points."quivra.scopes"]
+"temporal_window" = "my_package.scopes:TemporalScope"
+```
+
+**Discovery**: Available as `scope: temporal_window` in `analysis_tasks`.
+
+---
+
 ### Discovering Installed Plugins
 
 Use Python's `importlib.metadata` to list installed plugins:
@@ -150,7 +177,7 @@ Use Python's `importlib.metadata` to list installed plugins:
 from importlib.metadata import entry_points
 
 # List all Quivra entry point groups
-for group in ["quivra.loaders", "quivra.ingest", "quivra.outputs", "quivra.metrics"]:
+for group in ["quivra.loaders", "quivra.ingest", "quivra.outputs", "quivra.metrics", "quivra.scopes"]:
     eps = entry_points(group=group)
     print(f"\n{group}:")
     for ep in eps:

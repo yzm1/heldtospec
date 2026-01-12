@@ -38,7 +38,6 @@ dependencies = [
     "tabulate>=0.9",
     "questionary>=2.1.0",
     "requests>=2.32.3",
-    "scipy>=1.15.2", # Keep if any basic stats metrics rely on it
     "rich>=13.0",
     "fsspec>=2023.1.0",  # Required for remote file loading (S3, HTTP, etc.)
     "exrex>=0.11.0",     # Required for test data generation (regex)
