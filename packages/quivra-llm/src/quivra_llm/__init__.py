@@ -4,11 +4,18 @@ Provides metrics for validating LLM outputs, including:
 - Response quality (length, completeness, format)
 - Performance tracking (latency, cost, tokens)
 - Semantic similarity (embeddings-based)
+- LLM-as-judge (configurable evaluation with LLMs)
 - Safety and compliance (coming in v0.2)
 - Consistency checks (embedding drift)
 """
 
 from .base import LLMProvider
+from .llm_judge import (
+    PROMPT_TEMPLATES,
+    llm_binary_judge,
+    llm_judge,
+    llm_multi_criteria_judge,
+)
 from .performance_metrics import (
     cost_estimate,
     latency_check,
@@ -47,6 +54,11 @@ __all__ = [
     "response_relevance",
     "semantic_consistency",
     "embedding_drift",
+    # LLM-as-judge (general purpose)
+    "llm_judge",
+    "llm_binary_judge",
+    "llm_multi_criteria_judge",
+    "PROMPT_TEMPLATES",
     # Legacy
     "ReasoningQualityAssessmentLLM",
     # Utils
