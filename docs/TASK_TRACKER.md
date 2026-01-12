@@ -846,7 +846,7 @@
 | 12.2.2 | Define LLM-specific metrics (semantic similarity, embedding drift, hallucination detection) | 12.2.1 | Research existing approaches | Medium | Should | completed | A1 |
 | 12.2.3 | Design provider abstraction (OpenAI, Anthropic, local models) | 12.2.1 | Avoid vendor lock-in | Medium | Should | completed | A1 |
 | 12.2.4 | Identify dependencies (openai, anthropic, sentence-transformers, etc.) | 12.2.1 | Optional heavy deps | Low | Should | completed | A1 |
-| 12.2.5 | Create quivra-llm package skeleton | 12.2.1-12.2.4 | packages/quivra-llm/ | Medium | Could | not-started | |
+| 12.2.5 | Create quivra-llm package skeleton | 12.2.1-12.2.4 | packages/quivra-llm/ | Medium | Could | in-progress | A1 |
 | 12.2.6 | Implement core LLM metrics | 12.2.5 | packages/quivra-llm/src/ | High | Could | not-started | |
 | 12.2.7 | Add tests (with mocked LLM responses) and docs | 12.2.6 | packages/quivra-llm/tests/ | Medium | Could | not-started | |
 
@@ -911,7 +911,7 @@
 | 13.1.4 | Implement `lookup_coverage` metric - % of parent values used | 13.1.1 | Reverse of orphan | Low | Should | completed | A1 |
 | 13.1.5 | Implement `foreign_key_null_rate` metric - % of FK column that is null | 13.0.6 | Optional FK validation | Low | Could | completed | A1 |
 | 13.1.6 | Add integration test: star schema with 5 dimension tables | 13.1.1 | tests/integration/test_star_schema.py | Medium | Must | completed | A1 |
-| 13.1.7 | Add example: data-lake multi-table validation | 13.1.1 | examples/cross-table/ | Low | Should | not-started | |
+| 13.1.7 | Add example: data-lake multi-table validation | 13.1.1 | examples/cross-table/ | Low | Should | in-progress | A1 |
 
 ### 13.2 Join Cardinality
 
@@ -2099,10 +2099,10 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 23.7.1 | Implement config template system (reusable metric definitions) | None | src/quivra/config/ | Medium | Should | in-progress | A2 |
-| 23.7.2 | Add `extends:` keyword for config inheritance | 23.7.1 | src/quivra/config/ | Medium | Should | in-progress | A2 |
-| 23.7.3 | Support importing shared definitions from external files | 23.7.1 | src/quivra/config/ | Medium | Should | in-progress | A2 |
-| 23.7.4 | Document config templating and reuse patterns | 23.7.1 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
+| 23.7.1 | Implement config template system (reusable metric definitions) | None | src/quivra/config/ | Medium | Should | completed | A2 |
+| 23.7.2 | Add `extends:` keyword for config inheritance | 23.7.1 | src/quivra/config/ | Medium | Should | completed | A2 |
+| 23.7.3 | Support importing shared definitions from external files | 23.7.1 | src/quivra/config/ | Medium | Should | completed | A2 |
+| 23.7.4 | Document config templating and reuse patterns | 23.7.1 | docs/CONFIG_REFERENCE.md | Low | Should | completed | A2 |
 
 ### 23.8: Filter Pushdown & Query Optimization
 

@@ -574,21 +574,30 @@ class RootConfig(BaseModel):
     @staticmethod
     def merge(*configs: "RootConfig") -> "RootConfig":
         merged_data_sources: dict[str, DataSourceDefinition] = {}
-        merged_analysis_tasks: list[AnalysisTask] = []
+        merged_analysis_tasks: dict[str, AnalysisTask] = {}
         merged_outputs: list[dict[str, Any]] = []
         temp_metric_packages: set[str] = set()
 
         for cfg_idx, cfg in enumerate(configs):
             if cfg is None:
                 continue
+
+            # Merge Data Sources (Last wins)
             for ds_def in cfg.data_sources or []:
                 if ds_def.name in merged_data_sources:
                     logger.debug(
-                        f"Merging: DataSourceDefinition '{ds_def.name}' from source {cfg_idx + 1} overrides."
+                        f"Merging: DataSource '{ds_def.name}' from source {cfg_idx + 1} overrides previous."
                     )
                 merged_data_sources[ds_def.name] = ds_def
-            if cfg.analysis_tasks:
-                merged_analysis_tasks.extend(cfg.analysis_tasks)
+
+            # Merge Analysis Tasks (Last wins)
+            for task in cfg.analysis_tasks or []:
+                if task.name in merged_analysis_tasks:
+                    logger.debug(
+                        f"Merging: AnalysisTask '{task.name}' from source {cfg_idx + 1} overrides previous."
+                    )
+                merged_analysis_tasks[task.name] = task
+
             if cfg.outputs:
                 merged_outputs.extend(cfg.outputs)
             if cfg.metric_packages:
@@ -598,7 +607,7 @@ class RootConfig(BaseModel):
 
         return RootConfig(
             data_sources=list(merged_data_sources.values()),
-            analysis_tasks=merged_analysis_tasks,
+            analysis_tasks=list(merged_analysis_tasks.values()),
             metric_packages=sorted(list(temp_metric_packages)),
             outputs=merged_outputs,
         )

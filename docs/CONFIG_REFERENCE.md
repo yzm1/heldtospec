@@ -5,6 +5,9 @@ This document provides a complete reference for all configuration options availa
 ## Table of Contents
 
 1. [Root Configuration](#root-configuration)
+   - [Versioning](#versioning)
+   - [Templates & Inheritance](#templates--inheritance)
+   - [Main Sections](#main-sections)
 2. [Sources](#sources)
    - [File Sources](#file-sources)
    - [Database Sources](#database-sources)
@@ -57,6 +60,45 @@ sources: ...
 
 If no version is specified, Quivra attempts to detect it. You can upgrade legacy configurations using the CLI:
 `quivra migrate config.yaml`
+
+### Templates & Inheritance
+Quivra supports configuration re-use through loading external files (mixins) and inheritance.
+
+**`defaults` (Mixins)**:
+Load other configuration files before the current one. Useful for sharing common source definitions, output configurations, or metric packages. Items from these files are loaded first.
+
+**`extends` (Inheritance)**:
+Specify a "parent" configuration file. The current file inherits everything from the parent. The current file can override specific items by matching their `name`.
+
+**Merge Order (Precedence)**:
+1. `defaults` (lowest priority)
+2. `extends` (medium priority)
+3. Current File (highest priority - overrides others)
+
+**Overriding Rules**:
+- **Lists (`sources`, `validate`)**: Items with the same `name` replace the inherited item entirely. New items are appended.
+- **Lists (Basic)**: Simple lists (like `metric_packages`) are deduped and merged.
+- **Fields**: Top-level fields (like `degradation`) in the child overwrite the parent.
+
+```yaml
+# common.yaml
+metric_packages:
+  - quivra_ml
+
+# base.yaml
+defaults:
+  - common.yaml
+sources:
+  - name: transactions
+    files: [{alias: t1, path: old.csv}]
+
+# production.yaml (inherits base)
+extends: base.yaml
+sources:
+  - name: transactions
+    # Completely overrides 'transactions' source from base.yaml
+    files: [{alias: t1, path: new_production_data.csv}]
+```
 
 ### Main Sections
 The root level of a Quivra configuration file contains three main sections:
