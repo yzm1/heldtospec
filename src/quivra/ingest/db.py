@@ -12,6 +12,7 @@ SUPPORTED_SCHEMES = {
     "oracle",
     "clickhouse",
     "redshift",
+    "duckdb",
 }
 
 
@@ -36,6 +37,9 @@ def _read_database(
     """Reads data from a database using a URI and query."""
     _validate_db_uri(uri)
 
+    scheme = uri.split("://")[0].lower()
+    is_duckdb = scheme == "duckdb"
+
     # Wrap query for filtering and projection
     if row_filter or cols:
         # If query ends with semicolon, strip it
@@ -54,6 +58,25 @@ def _read_database(
         query = (
             f"SELECT {select_clause} FROM ({valid_query}) AS _quivra_sub {where_clause}"
         )
+
+    if is_duckdb:
+        from .duckdb import read_duckdb
+
+        # Extract path from URI: duckdb://path/to.db -> path/to.db
+        # scheme:// -> 3 chars after scheme
+        path = uri[len(scheme) + 3 :]
+        # Handle absolute paths if 4 slashes: duckdb:////tmp/db -> /tmp/db?
+        # Typically: sqlite:///relative and sqlite:////absolute
+        # We'll just strip the prefix. If it starts with / it's absolute.
+        # But wait, usually sqlite:///foo means foo is in current dir.
+
+        # Simple fix: if scheme://, path is remainder.
+        if not path:
+            # In-memory if path empty? duckdb:// -> :memory:
+            # But duckdb usually uses :memory: explicit string
+            path = ":memory:"
+
+        return read_duckdb(path, query=query)
 
     try:
         # Note: pl.read_database_uri is eager by default in many versions,

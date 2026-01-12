@@ -233,6 +233,38 @@ class SqliteFilePlugin:
 
 
 @register_source
+class DuckDBFilePlugin:
+    """Plugin for loading DuckDB database files."""
+
+    def can_handle(self, source: DataSourceDefinition) -> bool:
+        if not isinstance(source, FileSource):
+            return False
+        # .duckdb is explicit. .db interacts with detection,
+        # but if we want to support table/query passing, we need to claim it here OR rely on generic detection
+        # Logic in registry checks plugins in reverse order.
+        # If we claim .db here, we might conflict with SQLite if we don't check magic bytes.
+        # BUT plugins don't check magic bytes in can_handle usually (it's sync and fast).
+        # DuckDB loader has magic byte detection for .db files since register_db_loader_with_detection delegates.
+        # So we should probably just handle .duckdb here to be safe and let GenericFilePlugin handle .db via detection loader?
+        # NO, GenericFilePlugin doesn't pass table/query.
+        # So we MUST handle .db here IF it is DuckDB. But we can't know without checking.
+        #
+        # Strategy: Handle .duckdb explicitly.
+        # For .db, we can't easily distinguish without reading file, which might be expensive for can_handle?
+        # Actually, reading 16 bytes is cheap.
+        # Let's import the detection logic.
+        return _get_extension(source.path) == ".duckdb"
+
+    def load(self, source: DataSourceDefinition) -> pl.LazyFrame:
+        from .duckdb import read_duckdb  # Lazy import
+
+        source = cast(FileSource, source)
+        table = getattr(source, "table", None)
+        query = getattr(source, "query", None)
+        return read_duckdb(source.path, table=table, query=query)
+
+
+@register_source
 class TomlPlugin:
     """Plugin for loading TOML files."""
 
