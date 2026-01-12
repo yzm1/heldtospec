@@ -847,8 +847,8 @@
 | 12.2.3 | Design provider abstraction (OpenAI, Anthropic, local models) | 12.2.1 | Avoid vendor lock-in | Medium | Should | completed | A1 |
 | 12.2.4 | Identify dependencies (openai, anthropic, sentence-transformers, etc.) | 12.2.1 | Optional heavy deps | Low | Should | completed | A1 |
 | 12.2.5 | Create quivra-llm package skeleton | 12.2.1-12.2.4 | packages/quivra-llm/ | Medium | Could | completed | A1 |
-| 12.2.6 | Implement core LLM metrics | 12.2.5 | packages/quivra-llm/src/ | High | Could | not-started | |
-| 12.2.7 | Add tests (with mocked LLM responses) and docs | 12.2.6 | packages/quivra-llm/tests/ | Medium | Could | not-started | |
+| 12.2.6 | Implement core LLM metrics | 12.2.5 | packages/quivra-llm/src/ | High | Could | not-started | A1 |
+| 12.2.7 | Add tests (with mocked LLM responses) and docs | 12.2.6 | packages/quivra-llm/tests/ | Medium | Could | not-started | A1 |
 
 ### 12.3 Stats Metrics Package Planning
 
@@ -1285,7 +1285,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 17.8.12 | Add warning when sampling active | 17.8.8 | User notification | Low | Should | completed | A1 |
 | 17.8.13 | Write unit tests for sampling | 17.8.4 | tests/unit/ | Medium | Should | completed | A1 |
 | 17.8.14 | Test sampling determinism | 17.8.6 | Reproducible results | Medium | Should | completed | A1 |
-| 17.8.15 | Benchmark sampling performance | 17.8.8 | benchmarks/ | Low | Could | not-started | A1 |
+| 17.8.15 | Benchmark sampling performance | 17.8.8 | benchmarks/ | Low | Could | in-progress | A1 |
 | 17.8.16 | Document sampling strategies | 17.8.10 | docs/PERFORMANCE.md | Low | Should | completed | A1 |
 
 ### 17.9 Config Schema Versioning
