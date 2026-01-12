@@ -1,6 +1,7 @@
 from . import (
     junit,  # Register junit plugin
     plugins,  # Register built-in plugins
+    s3,  # Register S3 plugin
     slack,  # Register Slack webhook plugin
 )
 from .base import OutputTarget

@@ -279,3 +279,46 @@ Slack incoming webhooks have generous rate limits:
 - [Slack Block Kit](https://api.slack.com/block-kit) - Message formatting
 - [Example Configuration](../examples/ex_slack_output.yaml)
 - [Custom Output Plugins](#creating-a-plugin) - Building your own plugins
+
+## Built-in Plugins
+
+Quivra comes with several built-in output plugins:
+
+### S3 Output
+
+Writes validation results directly to an S3 bucket.
+
+**Requirements:**
+```bash
+pip install quivra[s3]
+```
+
+**Configuration:**
+```yaml
+outputs:
+  - type: s3
+    path: "s3://my-bucket/quality/results.json"  # Must start with s3://
+    format: "json"                               # json (default) or csv
+    compression: "gzip"                          # gzip or none (default)
+    aws_profile: "my-profile"                    # Optional AWS profile
+    endpoint_url: "https://minio.local"          # Optional custom endpoint
+```
+
+### JSON Output
+Writes results as a JSON file or prints to stdout.
+
+```yaml
+outputs:
+  - type: json
+    path: "results.json"
+    indent: 2
+```
+
+### CSV Output
+Writes results as a CSV file.
+
+```yaml
+outputs:
+  - type: csv
+    path: "results.csv"
+```
