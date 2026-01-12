@@ -46,14 +46,50 @@ class DataSampler:
 
         # RANDOM strategy
         if strategy == SamplingStrategy.RANDOM:
-            # Polars' LazyFrame.sample is available but usually requires full data scan implicitly?
-            # Actually pl.LazyFrame.sample(n=size) exists.
             if isinstance(df, pl.LazyFrame):
+                # Optimize: Avoid full collect() using deterministic hash sampling
+                # 1. Get total count
+                try:
+                    # Use collect_schema() to check if empty? No, need count.
+                    # select(len()) is generally fast even on large files (metadata or quick scan)
+                    total_rows = df.select(pl.len()).collect().item()
+                except Exception as e:
+                    logger.warning(
+                        f"Failed to get row count for sampling optimization: {e}. Falling back to eager sample."
+                    )
+                    return (
+                        df.collect()
+                        .sample(n=size, seed=seed, with_replacement=False)
+                        .lazy()
+                    )
+
+                if total_rows <= size:
+                    return df
+
+                # 2. Calculate fraction + buffer (10%)
+                # Add buffer to ensure we get enough rows after filtering
+                fraction = (size / total_rows) * 1.1
+                if fraction >= 1.0:
+                    return df
+
+                # 3. Use hash(row_index) for deterministic pseudo-random sampling
+                # Modulo 1e8 for precision
+                mod = 100_000_000
+                threshold = int(fraction * mod)
+
+                # Use provided seed for hash stability
+                hash_seed = seed if seed is not None else 42
+
                 return (
-                    df.collect()
-                    .sample(n=size, seed=seed, with_replacement=False)
-                    .lazy()
+                    df.with_row_index("_quivra_idx")
+                    .filter(
+                        (pl.col("_quivra_idx").hash(seed=hash_seed) % mod) < threshold
+                    )
+                    .drop("_quivra_idx")
+                    .head(size)  # Clamp to exact requested size
                 )
+
+            # DataFrame (eager)
             return df.sample(n=size, seed=seed, with_replacement=False)
 
         # STRATIFIED strategy (Placeholder)

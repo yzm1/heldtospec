@@ -258,6 +258,22 @@ POLARS_MAX_THREADS=4 quivra run -c config.yaml
 
 Quivra supports automatic data sampling to drastically speed up development and debugging on large datasets. When sampling is enabled, Quivra only loads a subset of your data, allowing you to iterate on metrics and configurations in seconds rather than minutes.
 
+### Data Sampling Optimization
+
+In **Random** sampling mode, Quivra uses a deterministic hash-based filtering technique to avoid materializing the full dataset.
+Instead of `df.collect().sample()`, it executes:
+
+```python
+df.filter((pl.col("row_index").hash() % modulus) < threshold)
+```
+
+This ensures that:
+- Sampling happens lazily during the scan.
+- Memory usage remains low even for large datasets.
+- Results are deterministic given the same seed.
+
+Note: This approach performs a full data scan to compute the hash, but is significantly more memory-efficient than eager sampling. For instant results at the cost of bias, use **Head** sampling strategy.
+
 ## Performance Audit Notes
 
 This section documents findings from performance audits of the codebase.

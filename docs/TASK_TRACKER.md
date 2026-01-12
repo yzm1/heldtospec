@@ -1939,10 +1939,10 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 22.9.1 | Optimize random sampling to avoid full materialization | None | src/quivra/sampling/sampler.py:53 | Medium | Should | in-progress | A1 |
+| 22.9.1 | Optimize random sampling to avoid full materialization | None | src/quivra/sampling/sampler.py:53 | Medium | Should | completed | A1 |
 | 22.9.2 | Implement lazy random sampling using reservoir sampling | 22.9.1 | src/quivra/sampling/sampler.py | High | Could | not-started | |
 | 22.9.3 | Implement stratified sampling without full collect() | None | src/quivra/sampling/sampler.py:71 | High | Could | not-started | |
-| 22.9.4 | Benchmark sampling strategies on 100M+ rows | 22.9.1 | benchmarks/ | Medium | Should | in-progress | A1 |
+| 22.9.4 | Benchmark sampling strategies on 100M+ rows | 22.9.1 | benchmarks/ | Medium | Should | completed | A1 |
 
 ### 22.10: Schema & Type Inference Optimization
 
