@@ -3,7 +3,7 @@
 **Status**: In Progress (v0.2.0 Development)
 **Last Updated**: 2026-01-12
 
-**Progress**: 974/1229 tasks complete (79.3%)
+**Progress**: 978/1229 tasks complete (79.6%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -1800,13 +1800,13 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 21.7.1 | Create `quivra[gsheets]` optional dependency | None | pyproject.toml | Low | Could | not-started | |
+| 21.7.1 | Create `quivra[gsheets]` optional dependency | None | pyproject.toml | Low | Could | completed | A1 |
 | 21.7.2 | Implement Google Sheets loader (via gspread or similar) | 21.7.1 | src/quivra/ingest/gsheets.py | Medium | Could | not-started | |
 | 21.7.3 | Document Google Sheets authentication setup | 21.7.2 | docs/CONFIG_REFERENCE.md | Low | Could | not-started | |
-| 21.7.4 | Create `quivra[snowflake]` optional dependency | None | pyproject.toml | Low | Could | not-started | |
+| 21.7.4 | Create `quivra[snowflake]` optional dependency | None | pyproject.toml | Low | Could | completed | A1 |
 | 21.7.5 | Implement Snowflake direct query loader | 21.7.4 | src/quivra/ingest/snowflake.py | High | Could | not-started | |
 | 21.7.6 | Document Snowflake connection setup | 21.7.5 | docs/CONFIG_REFERENCE.md | Low | Could | not-started | |
-| 21.7.7 | Create `quivra[bigquery]` optional dependency | None | pyproject.toml | Low | Could | not-started | |
+| 21.7.7 | Create `quivra[bigquery]` optional dependency | None | pyproject.toml | Low | Could | completed | A1 |
 | 21.7.8 | Implement BigQuery direct query loader | 21.7.7 | src/quivra/ingest/bigquery.py | High | Could | not-started | |
 | 21.7.9 | Document BigQuery authentication setup | 21.7.8 | docs/CONFIG_REFERENCE.md | Low | Could | not-started | |
 | 21.7.10 | Create `quivra[duckdb]` optional dependency | None | pyproject.toml | Low | Should | completed | A1 |
@@ -1972,7 +1972,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 22.13.1 | Add rechunk() after heavy operations to optimize memory layout | None | src/quivra/ingest/ | Low | Could | not-started | |
+| 22.13.1 | Add rechunk() after heavy operations to optimize memory layout | None | src/quivra/ingest/ | Low | Could | completed | A1 |
 | 22.13.2 | Implement explicit DataFrame release after processing | None | src/quivra/resources.py | Medium | Should | completed | A1 |
 | 22.13.3 | Add memory usage reporting in benchmark output | None | benchmarks/ | Low | Should | completed | A1 |
 
