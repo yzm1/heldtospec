@@ -138,9 +138,6 @@ Defines a file-based data source (CSV, TSV, JSON, JSONL, Parquet, Arrow/Feather,
 > **Security Warning:** The `row_query` field executes SQL expressions directly against your data. While Polars expressions are generally safe, avoid using untrusted input in `row_query` strings, especially if constructing configurations dynamically.
 
 | `data_path` | string \| null | No | `null` | For JSON files: JSONPath to extract nested data (e.g., `"data.records"`) |
-| `xpath` | string \| null | No | `null` | For XML files: XPath expression to select elements (e.g., `"//book"`) |
-| `table` | string \| null | No | `null` | For SQLite files: Table name to read |
-| `query` | string \| null | No | `null` | For SQLite files: SQL query to execute |
 | `xpath` | string \| null | No | `null` | For XML files: XPath expression to select elements (e.g., `"//book"`). Requires `quivra[xml]`. |
 | `table` | string \| null | No | `null` | For SQLite/DuckDB files: Name of the table to read. |
 | `query` | string \| null | No | `null` | For SQLite/DuckDB files: SQL query to execute. Takes precedence over `table`. |
@@ -364,10 +361,12 @@ Requires `quivra[db]` installation:
 pip install quivra[db]
 ```
 
-Supported via SQLAlchemy connection URIs:
+Supported via connection URIs:
 - PostgreSQL: `postgresql://user:password@host:port/database`
+- MySQL: `mysql://user:password@host:port/database`
 - SQLite: `sqlite:///path/to/database.db`
-- Other SQLAlchemy-compatible databases
+- DuckDB: `duckdb:///path/to/data.db` (Requires `quivra[duckdb]`)
+- Other connectorx-compatible databases (Oracle, MSSQL, Redshift, Clickhouse)
 
 ---
 
