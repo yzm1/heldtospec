@@ -2099,9 +2099,9 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 23.7.1 | Implement config template system (reusable metric definitions) | None | src/quivra/config/ | Medium | Should | not-started | |
-| 23.7.2 | Add `extends:` keyword for config inheritance | 23.7.1 | src/quivra/config/ | Medium | Should | not-started | |
-| 23.7.3 | Support importing shared definitions from external files | 23.7.1 | src/quivra/config/ | Medium | Should | not-started | |
+| 23.7.1 | Implement config template system (reusable metric definitions) | None | src/quivra/config/ | Medium | Should | in-progress | A2 |
+| 23.7.2 | Add `extends:` keyword for config inheritance | 23.7.1 | src/quivra/config/ | Medium | Should | in-progress | A2 |
+| 23.7.3 | Support importing shared definitions from external files | 23.7.1 | src/quivra/config/ | Medium | Should | in-progress | A2 |
 | 23.7.4 | Document config templating and reuse patterns | 23.7.1 | docs/CONFIG_REFERENCE.md | Low | Should | not-started | |
 
 ### 23.8: Filter Pushdown & Query Optimization
