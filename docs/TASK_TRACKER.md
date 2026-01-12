@@ -3,7 +3,7 @@
 **Status**: In Progress (v0.2.0 Development)
 **Last Updated**: 2026-01-10
 
-**Progress**: 831/1260 tasks complete (66.0%)
+**Progress**: 832/1260 tasks complete (66.0%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -1285,7 +1285,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 17.8.12 | Add warning when sampling active | 17.8.8 | User notification | Low | Should | completed | A1 |
 | 17.8.13 | Write unit tests for sampling | 17.8.4 | tests/unit/ | Medium | Should | completed | A1 |
 | 17.8.14 | Test sampling determinism | 17.8.6 | Reproducible results | Medium | Should | completed | A1 |
-| 17.8.15 | Benchmark sampling performance | 17.8.8 | benchmarks/ | Low | Could | in-progress | A1 |
+| 17.8.15 | Benchmark sampling performance | 17.8.8 | benchmarks/ | Low | Could | completed | A1 |
 | 17.8.16 | Document sampling strategies | 17.8.10 | docs/PERFORMANCE.md | Low | Should | completed | A1 |
 
 ### 17.9 Config Schema Versioning

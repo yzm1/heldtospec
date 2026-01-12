@@ -3,8 +3,9 @@
 Provides metrics for validating LLM outputs, including:
 - Response quality (length, completeness, format)
 - Performance tracking (latency, cost, tokens)
+- Semantic similarity (embeddings-based)
 - Safety and compliance (coming in v0.2)
-- Consistency checks (coming in v0.2)
+- Consistency checks (embedding drift)
 """
 
 from .base import LLMProvider
@@ -20,6 +21,11 @@ from .quality_metrics import (
     response_length,
 )
 from .reasoning_checks import ReasoningQualityAssessmentLLM
+from .semantic_metrics import (
+    embedding_drift,
+    response_relevance,
+    semantic_consistency,
+)
 from .utils import clean_llm_output, extract_json_from_markdown, truncate_text
 
 __version__ = "0.1.0"
@@ -37,6 +43,10 @@ __all__ = [
     "latency_check",
     "token_count",
     "cost_estimate",
+    # Semantic metrics
+    "response_relevance",
+    "semantic_consistency",
+    "embedding_drift",
     # Legacy
     "ReasoningQualityAssessmentLLM",
     # Utils
