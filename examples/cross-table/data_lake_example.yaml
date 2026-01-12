@@ -1,0 +1,168 @@
+---
+# Example: Data Lake Multi-Table Validation
+# Demonstrates cross-table validation in a typical data lake scenario
+# with fact and dimension tables, foreign key checks, and orphan detection
+
+sources:
+  # Dimension Tables
+  - name: dim_customers
+    files:
+      - alias: customers
+        path: examples/cross-table/data/dim_customers.parquet
+
+  - name: dim_products
+    files:
+      - alias: products
+        path: examples/cross-table/data/dim_products.parquet
+
+  - name: dim_stores
+    files:
+      - alias: stores
+        path: examples/cross-table/data/dim_stores.parquet
+
+  # Fact Table
+  - name: fact_sales
+    files:
+      - alias: sales
+        path: examples/cross-table/data/fact_sales.parquet
+
+validate:
+  # Task 1: Validate dimension table row counts
+  - name: validate_dim_customers
+    dataset: dim_customers
+    scope: table
+    checks:
+      - row_count
+    thresholds:
+      row_count:
+        min: 1
+
+  - name: validate_dim_products
+    dataset: dim_products
+    scope: table
+    checks:
+      - row_count
+    thresholds:
+      row_count:
+        min: 1
+
+  - name: validate_dim_stores
+    dataset: dim_stores
+    scope: table
+    checks:
+      - row_count
+    thresholds:
+      row_count:
+        min: 1
+
+  # Task 2: Validate fact table foreign keys using cross-table metrics
+  - name: validate_sales_customer_fk
+    dataset: fact_sales
+    scope: table
+    references:
+      customers: dim_customers
+    checks:
+      # Check for orphaned customer_id values (sales with unknown customers)
+      - name: orphan_count
+        parameters:
+          column: customer_id
+          parent: customers
+          parent_column: customer_id
+
+      # Get sample of orphaned rows for debugging
+      - name: orphan_rows
+        parameters:
+          column: customer_id
+          parent: customers
+          parent_column: customer_id
+          sample_size: 5
+
+      # Measure foreign key coverage (what % of customers have sales)
+      - name: lookup_coverage
+        parameters:
+          column: customer_id
+          parent: customers
+          parent_column: customer_id
+    thresholds:
+      orphan_count:
+        max: 0 # No orphans allowed - strict referential integrity
+
+  - name: validate_sales_product_fk
+    dataset: fact_sales
+    scope: table
+    references:
+      products: dim_products
+    checks:
+      - name: orphan_count
+        parameters:
+          column: product_id
+          parent: products
+          parent_column: product_id
+
+      - name: orphan_rows
+        parameters:
+          column: product_id
+          parent: products
+          parent_column: product_id
+          sample_size: 5
+    thresholds:
+      orphan_count:
+        max: 0
+
+  - name: validate_sales_store_fk
+    dataset: fact_sales
+    scope: table
+    references:
+      stores: dim_stores
+    checks:
+      - name: orphan_count
+        parameters:
+          column: store_id
+          parent: stores
+          parent_column: store_id
+
+      - name: orphan_rows
+        parameters:
+          column: store_id
+          parent: stores
+          parent_column: store_id
+          sample_size: 5
+    thresholds:
+      orphan_count:
+        max: 0
+
+  # Task 3: Validate fact table data quality
+  - name: validate_sales_amounts
+    dataset: fact_sales
+    scope: table
+    checks:
+      - row_count
+    thresholds:
+      row_count:
+        min: 1
+
+  # Task 4: Multi-table join cardinality validation
+  - name: validate_sales_join_patterns
+    dataset: fact_sales
+    scope: table
+    references:
+      customers: dim_customers
+      products: dim_products
+    checks:
+      # Validate join cardinality (avg sales per customer)
+      - name: cardinality_ratio
+        parameters:
+          column: customer_id
+          parent: customers
+          parent_column: customer_id
+
+      # Check join uniqueness (are dimension keys unique?)
+      - name: join_key_uniqueness
+        parameters:
+          columns: [customer_id]
+          side: right
+          parent: customers
+          parent_columns: [customer_id]
+    thresholds:
+      join_key_uniqueness:
+        min: 1.0 # Dimension keys must be 100% unique

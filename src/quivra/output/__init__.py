@@ -1,6 +1,7 @@
 from . import (
     junit,  # Register junit plugin
     plugins,  # Register built-in plugins
+    prometheus,  # Register Prometheus plugin
     s3,  # Register S3 plugin
     slack,  # Register Slack webhook plugin
 )

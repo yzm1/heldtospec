@@ -110,9 +110,15 @@ s3 = [
     "s3fs>=2023.1.0",
 ]
 
+# observability: Monitoring and metrics export
+# prometheus-client: Export metrics to Prometheus
+observability = [
+    "prometheus-client>=0.19.0",
+]
+
 # === Convenience Extras ===
 # all: Install all optional data source connectors and metric packages
-all = ["quivra[ml]", "quivra[llm]", "quivra[db]", "quivra[excel]", "quivra[xml]", "quivra[delta]", "quivra[iceberg]", "quivra[duckdb]", "quivra[s3]"]
+all = ["quivra[ml]", "quivra[llm]", "quivra[db]", "quivra[excel]", "quivra[xml]", "quivra[delta]", "quivra[iceberg]", "quivra[duckdb]", "quivra[s3]", "quivra[observability]"]
 # docs: Documentation building with MkDocs Material
 docs = [
     "mkdocs>=1.5.0",
