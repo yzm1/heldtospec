@@ -1311,7 +1311,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.10.1 | Add psutil to optional dependencies | None | pyproject.toml | Low | Could | not-started | |
+| 17.10.1 | Add psutil to optional dependencies | None | pyproject.toml | Low | Could | in-progress | A1 |
 | 17.10.2 | Create `src/quivra/memory/` package | 17.10.1 | PLAN_memory_limits.md | Low | Could | not-started | |
 | 17.10.3 | Implement MemoryConfig model | 17.10.2 | Config schema | Low | Could | not-started | |
 | 17.10.4 | Implement MemoryEstimator | 17.10.2 | Pre-load estimation | Medium | Could | not-started | |
@@ -1351,7 +1351,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.12.1 | Add `quivra --install-completion` command | None | PLAN_shell_completion.md | Low | Could | not-started | |
+| 17.12.1 | Add `quivra --install-completion` command | None | PLAN_shell_completion.md | Low | Could | in-progress | A1 |
 | 17.12.2 | Add `quivra --show-completion` command | 17.12.1 | Display script | Low | Could | not-started | |
 | 17.12.3 | Test bash completion installation | 17.12.1 | Manual testing | Low | Could | not-started | |
 | 17.12.4 | Test zsh completion installation | 17.12.1 | Manual testing | Low | Could | not-started | |
@@ -1787,7 +1787,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 21.6.1 | Implement `quivra init` - interactive config scaffolding | None | src/quivra/cli/init.py | Medium | Should | not-started | |
+| 21.6.1 | Implement `quivra init` - interactive config scaffolding | None | src/quivra/cli/init.py | Medium | Should | completed | A1 |
 | 21.6.2 | Add schema inference to `quivra init` (suggest checks based on data) | 21.6.1 | src/quivra/cli/init.py | High | Could | not-started | |
 | 21.6.3 | Implement `quivra doctor` - diagnose setup issues | None | src/quivra/cli/doctor.py | Medium | Should | not-started | |
 | 21.6.4 | Add Rich progress bars for long-running validations | None | src/quivra/progress/ | Medium | Should | not-started | |

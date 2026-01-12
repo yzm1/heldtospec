@@ -35,6 +35,7 @@ from ..validation.formatters import (
     ValidationFormatter,
     YamlFormatter,
 )
+from .completion import handle_completion_commands
 from .config_loader import load_configs_from_paths
 from .contract import lint_contract, verify_contract
 from .diff import handle_diff_command

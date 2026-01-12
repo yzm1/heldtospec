@@ -237,6 +237,23 @@ def create_parser() -> argparse.ArgumentParser:
     )
     util_group.add_argument("--version", action="version", version="%(prog)s 0.2.0")
 
+    # Shell Completion
+    util_group.add_argument(
+        "--install-completion",
+        action="store_true",
+        help="Install shell completion for the current shell",
+    )
+    util_group.add_argument(
+        "--show-completion",
+        action="store_true",
+        help="Show shell completion script",
+    )
+    util_group.add_argument(
+        "--completion-shell",
+        choices=["bash", "zsh", "fish"],
+        help="Specify shell for completion (auto-detected if not provided)",
+    )
+
     # History & Trends
     history_group = parser.add_argument_group("History & Trends")
     history_group.add_argument(

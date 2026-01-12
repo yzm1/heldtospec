@@ -116,9 +116,15 @@ observability = [
     "prometheus-client>=0.19.0",
 ]
 
+# memory: Memory monitoring and limiting
+# psutil: Cross-platform process and system utilities for memory tracking
+memory = [
+    "psutil>=5.9.0",
+]
+
 # === Convenience Extras ===
 # all: Install all optional data source connectors and metric packages
-all = ["quivra[ml]", "quivra[llm]", "quivra[db]", "quivra[excel]", "quivra[xml]", "quivra[delta]", "quivra[iceberg]", "quivra[duckdb]", "quivra[s3]", "quivra[observability]"]
+all = ["quivra[ml]", "quivra[llm]", "quivra[db]", "quivra[excel]", "quivra[xml]", "quivra[delta]", "quivra[iceberg]", "quivra[duckdb]", "quivra[s3]", "quivra[observability]", "quivra[memory]"]
 # docs: Documentation building with MkDocs Material
 docs = [
     "mkdocs>=1.5.0",
