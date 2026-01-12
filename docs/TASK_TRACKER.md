@@ -3,7 +3,7 @@
 **Status**: In Progress (v0.2.0 Development)
 **Last Updated**: 2026-01-12
 
-**Progress**: 972/1229 tasks complete (79.1%)
+**Progress**: 973/1229 tasks complete (79.2%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -1311,7 +1311,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.10.1 | Add psutil to optional dependencies | None | pyproject.toml | Low | Could | in-progress | A1 |
+| 17.10.1 | Add psutil to optional dependencies | None | pyproject.toml | Low | Could | completed | A1 |
 | 17.10.2 | Create `src/quivra/memory/` package | 17.10.1 | PLAN_memory_limits.md | Low | Could | not-started | |
 | 17.10.3 | Implement MemoryConfig model | 17.10.2 | Config schema | Low | Could | not-started | |
 | 17.10.4 | Implement MemoryEstimator | 17.10.2 | Pre-load estimation | Medium | Could | not-started | |
