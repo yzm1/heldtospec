@@ -3,7 +3,7 @@
 **Status**: In Progress (v0.2.0 Development)
 **Last Updated**: 2026-01-12
 
-**Progress**: 971/1229 tasks complete (79.0%)
+**Progress**: 972/1229 tasks complete (79.1%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -1118,7 +1118,7 @@
 | 16.5.10 | Implement `--fail-check` flag for negative tests | 16.5.7 | Constraint inversion | High | Could | not-started | |
 | 16.5.11 | Implement `--edge-cases` flag for boundary values | 16.5.7 | Edge case strategies | Medium | Could | not-started | |
 | 16.5.12 | Add Faker integration for realistic data (optional dep) | 16.5.4 | Names, addresses, etc. | Medium | Could | not-started | |
-| 16.5.13 | Document test data generation | 16.5.8 | docs/TEST_DATA.md | Low | Should | not-started | |
+| 16.5.13 | Document test data generation | 16.5.8 | docs/TEST_DATA.md | Low | Should | completed | A1 |
 
 ### 16.6 Diff Mode
 
