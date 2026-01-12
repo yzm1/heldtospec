@@ -858,8 +858,8 @@
 | 12.3.2 | Define advanced stats metrics (hypothesis tests, outlier detection, distribution fitting) | 12.3.1 | Beyond basic descriptive stats | Medium | Should | completed | A1 |
 | 12.3.3 | Identify dependencies (scipy, statsmodels, etc.) | 12.3.1 | Heavy scientific deps | Low | Should | completed | A1 |
 | 12.3.4 | Create quivra-stats package skeleton | 12.3.1-12.3.3 | packages/quivra-stats/ | Medium | Should | completed | A1 |
-| 12.3.5 | Migrate advanced statistical metrics from core | 12.3.4 | Keep basic stats in core | Medium | Should | not-started | |
-| 12.3.6 | Add tests and docs for quivra-stats | 12.3.5 | packages/quivra-stats/tests/ | Medium | Should | not-started | |
+| 12.3.5 | Migrate advanced statistical metrics from core | 12.3.4 | Keep basic stats in core | Medium | Should | completed | A1 |
+| 12.3.6 | Add tests and docs for quivra-stats | 12.3.5 | packages/quivra-stats/tests/ | Medium | Should | completed | A1 |
 
 ### 12.4 Schema Inference
 
