@@ -93,6 +93,8 @@ class PartitionedScope(Scope):
 
                 # Create a lazy filter for this partition
                 p_df = df_filtered.filter(pl.col(opts.partition_by) == p_val)
+                # Optimize memory layout after filtering
+                p_df = p_df.rechunk()
 
                 meta = {
                     "scope": self.scope_name,

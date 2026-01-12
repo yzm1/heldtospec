@@ -116,6 +116,8 @@ class WindowedScope(Scope):
 
                 # Filter [start, end)
                 slice_df = df.filter((pl.col(ts_col) >= start) & (pl.col(ts_col) < end))
+                # Optimize memory layout after filtering
+                slice_df = slice_df.rechunk()
 
                 # Apply column selection
                 final_columns = self.resolve_columns(

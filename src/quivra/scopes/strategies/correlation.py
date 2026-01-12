@@ -85,6 +85,8 @@ class PredictorTargetCorrelationScope(Scope):
                     filter_expr &= pl.col(key_col) == current_group_keys[i]
 
                 grp_df = df.filter(filter_expr)
+                # Optimize memory layout after filtering
+                grp_df = grp_df.rechunk()
                 meta.update(dict(zip(opts.group_by, current_group_keys, strict=False)))
 
             # Optimization: Materialize group data once to avoid repeated scans per target column

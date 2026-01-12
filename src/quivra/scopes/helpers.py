@@ -87,6 +87,9 @@ def vertical_iter(
             # Filter for this group
             group_df = df.filter(pl.col(id_col) == key)
 
+            # Optimize memory layout after filtering
+            group_df = group_df.rechunk()
+
             yield group_df.sort(order_col), {"id": key, "column_list": schema_cols}
     except Exception as e:
         raise ScopeError(f"Error in 'vertical-iter': {e}") from e
@@ -168,6 +171,8 @@ def impact(
                     expr &= pl.col(col) == val
 
                 group_df = df.filter(expr)
+                # Optimize memory layout after filtering
+                group_df = group_df.rechunk()
                 groups_to_process.append((row, group_df))
 
         for meta, group_df in groups_to_process:

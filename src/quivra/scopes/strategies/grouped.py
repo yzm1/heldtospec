@@ -1,8 +1,9 @@
 # src/quivra/scopes/strategies/grouped.py
+import logging
 from typing import Any, Iterator
+
 import polars as pl
 from pydantic import AliasChoices, Field
-import logging
 
 from ...capabilities import ScopeCapability
 from ...config import AnalysisTask, BaseScopeOptions
@@ -78,10 +79,7 @@ class GroupedColumnIterativeScope(Scope):
         try:
             # 1. Get unique groups
             groups_df = (
-                df_filtered.select(opts.group_by)
-                .unique()
-                .sort(opts.group_by)
-                .collect()
+                df_filtered.select(opts.group_by).unique().sort(opts.group_by).collect()
             )
 
             if groups_df.is_empty():
@@ -95,6 +93,8 @@ class GroupedColumnIterativeScope(Scope):
             for g_val in group_keys:
                 # 2. Filter by group(s)
                 slice_df = df_filtered.filter(pl.col(opts.group_by) == g_val)
+                # Optimize memory layout after filtering
+                slice_df = slice_df.rechunk()
                 # 3. Sort by order_by
                 slice_df = slice_df.sort(opts.order_by)
 

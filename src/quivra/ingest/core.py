@@ -253,6 +253,8 @@ def load_source(
             if original_cols_to_drop_after_norm:
                 try:
                     df_to_parse = lf.select(cols_for_parsing_selection).collect()
+                    # Optimize memory layout after collection
+                    df_to_parse = df_to_parse.rechunk()
                     all_normalized_data = []
                     all_join_keys = []
                     all_discovered_keys: set[str] = set()
