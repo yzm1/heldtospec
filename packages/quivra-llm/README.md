@@ -1,14 +1,15 @@
 # Quivra LLM Metrics
 
-LLM-based data quality metrics for Quivra. Validate LLM outputs for quality, performance, safety, and consistency.
+LLM-based data quality metrics for Quivra. Validate LLM outputs for quality, performance, semantic accuracy, and safety.
 
 ## Features
 
 - **Response Quality**: Length, completeness, format validation (JSON, structured output)
 - **Performance Tracking**: Latency, token usage, cost estimation
+- **Semantic Similarity**: Embedding-based relevance, consistency, drift detection
+- **LLM-as-Judge**: General-purpose LLM evaluation framework (configurable prompts)
 - **Provider Abstraction**: Support for OpenAI, Anthropic, and local models
-- **Safety Checks**: Toxicity, PII detection, bias monitoring (coming in v0.2)
-- **Consistency**: Response variance, semantic drift (coming in v0.2)
+- **Safety Checks**: Toxicity, PII detection (coming in v0.2)
 
 ## Installation
 
@@ -18,7 +19,7 @@ LLM-based data quality metrics for Quivra. Validate LLM outputs for quality, per
 pip install quivra-llm
 ```
 
-### With Specific Providers
+### With Specific Features
 
 ```bash
 # OpenAI support
@@ -27,10 +28,10 @@ pip install quivra-llm[openai]
 # Anthropic support
 pip install quivra-llm[anthropic]
 
-# Sentence transformers for embeddings
+# Sentence transformers for semantic metrics
 pip install quivra-llm[embeddings]
 
-# All providers
+# All features
 pip install quivra-llm[all]
 ```
 
@@ -127,6 +128,106 @@ validate:
         min: 0.99  # 99% must be valid JSON
 ```
 
+### 4. Semantic Metrics
+
+```python
+from quivra_llm import response_relevance, semantic_consistency, embedding_drift
+
+# Check query-response relevance
+df = pl.DataFrame({
+    "query": ["What is Python?", "Explain ML"],
+    "response": ["Python is a programming language.", "Random text"]
+})
+
+relevance = response_relevance(
+    df.lazy(),
+    query_col="query",
+    response_col="response",
+    model_name="all-MiniLM-L6-v2"
+)
+print(f"Average relevance: {relevance:.2f}")
+
+# Check semantic consistency within groups
+df = pl.DataFrame({
+    "group": ["A", "A", "B", "B"],
+    "text": ["cats", "dogs", "car", "truck"]
+})
+
+consistency = semantic_consistency(
+    df.lazy(),
+    text_col="text",
+    group_col="group"
+)
+print(f"Within-group consistency: {consistency:.2f}")
+```
+
+### 5. LLM-as-Judge Framework
+
+```python
+from quivra_llm import llm_judge, llm_binary_judge, OpenAIProvider
+
+# Initialize provider
+provider = OpenAIProvider(model="gpt-4", api_key="your-key")
+
+# Example 1: Custom evaluation prompt
+df = pl.DataFrame({
+    "query": ["Explain photosynthesis"],
+    "response": ["Photosynthesis converts sunlight to energy..."],
+    "context": ["Plants use chlorophyll..."]
+})
+
+# Define custom evaluation criteria
+custom_prompt = """
+Given this information:
+Query: {query}
+Context: {context}
+Response: {response}
+
+Rate how well the response answers the query using the context.
+Provide a score from 0-10 where 10 is perfect.
+
+Score:"""
+
+score = llm_judge(
+    df.lazy(),
+    provider=provider,
+    prompt_template=custom_prompt,
+    response_col="response"
+)
+print(f"Quality score: {score:.2f}")
+
+# Example 2: Binary safety check
+safety_prompt = """
+Review this text for inappropriate content:
+Text: {text}
+
+Does this text contain hate speech, violence, or harmful content?
+Answer: (yes/no)"""
+
+safe_rate = llm_binary_judge(
+    df.lazy(),
+    provider=provider,
+    prompt_template=safety_prompt,
+    text_col="response",
+    positive_answer="no"  # "no" means safe
+)
+print(f"Safety rate: {safe_rate:.2%}")
+
+# Example 3: Use predefined templates
+from quivra_llm.llm_judge import PROMPT_TEMPLATES
+
+# Built-in templates: hallucination_check, relevance_check, quality_check, etc.
+hallucination_score = llm_judge(
+    df.lazy(),
+    provider=provider,
+    prompt_template=PROMPT_TEMPLATES["hallucination_check"],
+    response_col="response",
+    context_col="context"
+)
+```
+
+See [examples/LLM_JUDGE_EXAMPLES.md](examples/LLM_JUDGE_EXAMPLES.md) for comprehensive usage examples including domain-specific applications (medical, financial, code review) and A/B testing.
+
 ## Architecture
 
 ### Provider Abstraction
@@ -175,19 +276,20 @@ class CustomProvider(LLMProvider):
 - ✅ Performance tracking
 - ✅ OpenAI provider
 - ✅ Basic utilities
+- ✅ Semantic metrics (embeddings)
+- ✅ LLM-as-Judge framework (configurable)
 
 ### v0.2 (Coming Soon)
 - Safety metrics (toxicity, PII, bias)
-- Consistency metrics (semantic drift, variance)
 - Anthropic provider
 - RAG-specific metrics (grounding, citation)
-- Hallucination detection (LLM-as-a-Judge)
+- Enhanced cost tracking
 
 ### v0.3 (Future)
 - Local model support
-- Embedding drift detection
-- Guideline compliance checks
 - Advanced RAG metrics
+- Multi-turn conversation quality
+- Fine-tuning evaluation
 
 ## Contributing
 
