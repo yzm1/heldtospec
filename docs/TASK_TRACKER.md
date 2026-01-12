@@ -1312,7 +1312,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 17.10.1 | Add psutil to optional dependencies | None | pyproject.toml | Low | Could | completed | A1 |
-| 17.10.2 | Create `src/quivra/memory/` package | 17.10.1 | PLAN_memory_limits.md | Low | Could | not-started | |
+| 17.10.2 | Create `src/quivra/memory/` package | 17.10.1 | PLAN_memory_limits.md | Low | Could | in-progress | A1 |
 | 17.10.3 | Implement MemoryConfig model | 17.10.2 | Config schema | Low | Could | not-started | |
 | 17.10.4 | Implement MemoryEstimator | 17.10.2 | Pre-load estimation | Medium | Could | not-started | |
 | 17.10.5 | Implement MemoryMonitor | 17.10.2 | Runtime tracking | Medium | Could | not-started | |
@@ -1352,16 +1352,16 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 17.12.1 | Add `quivra --install-completion` command | None | PLAN_shell_completion.md | Low | Could | completed | A1 |
-| 17.12.2 | Add `quivra --show-completion` command | 17.12.1 | Display script | Low | Could | not-started | |
+| 17.12.2 | Add `quivra --show-completion` command | 17.12.1 | Display script | Low | Could | completed | A1 |
 | 17.12.3 | Test bash completion installation | 17.12.1 | Manual testing | Low | Could | not-started | |
 | 17.12.4 | Test zsh completion installation | 17.12.1 | Manual testing | Low | Could | not-started | |
 | 17.12.5 | Test fish completion installation | 17.12.1 | Manual testing | Low | Could | not-started | |
 | 17.12.6 | Implement config file autocompletion | 17.12.1 | Glob patterns | Medium | Could | not-started | |
 | 17.12.7 | Implement output format completion | 17.12.1 | Enum values | Low | Could | not-started | |
-| 17.12.8 | Add completion to installation docs | 17.12.1 | docs/GETTING_STARTED.md | Low | Could | not-started | |
+| 17.12.8 | Add completion to installation docs | 17.12.1 | docs/GETTING_STARTED.md | Low | Could | in-progress | A1 |
 | 17.12.9 | Add completion scripts to repo | 17.12.1 | completions/ dir | Low | Could | not-started | |
 | 17.12.10 | Test completion with special chars | 17.12.6 | Edge cases | Low | Could | not-started | |
-| 17.12.11 | Document shell completion setup | 17.12.8 | docs/CLI.md | Low | Could | not-started | |
+| 17.12.11 | Document shell completion setup | 17.12.8 | docs/CLI.md | Low | Could | in-progress | A1 |
 
 ### 17.13 Validation Output
 

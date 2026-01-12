@@ -137,6 +137,117 @@ quivra run -c config.yaml
 
 ---
 
+## Shell Completion
+
+Quivra provides command-line completion for bash, zsh, and fish shells to speed up your workflow.
+
+### Installation
+
+**Automatic (Recommended):**
+```bash
+quivra --install-completion
+```
+
+This will:
+- Detect your current shell (bash, zsh, or fish)
+- Install the completion script to the appropriate location
+- Provide instructions for activating completion
+
+**Manual Installation:**
+
+1. Generate the completion script for your shell:
+   ```bash
+   quivra --show-completion
+   ```
+
+2. Save it to the appropriate location:
+
+   **Bash:**
+   ```bash
+   quivra --show-completion > ~/.local/share/bash-completion/completions/quivra
+   source ~/.local/share/bash-completion/completions/quivra
+   ```
+   
+   **Zsh:**
+   ```bash
+   quivra --show-completion > ~/.zsh/completions/_quivra
+   # Add to ~/.zshrc:
+   fpath=(~/.zsh/completions $fpath)
+   autoload -Uz compinit && compinit
+   ```
+   
+   **Fish:**
+   ```bash
+   quivra --show-completion > ~/.config/fish/completions/quivra.fish
+   ```
+
+3. Restart your shell or source your configuration file.
+
+### Features
+
+Once enabled, shell completion provides:
+
+- **Command completion**: Press `Tab` after `quivra ` to see available commands
+  ```bash
+  quivra <Tab>
+  # Suggests: run, validate, profile, diff, generate, lineage, ...
+  ```
+
+- **Option completion**: Press `Tab` after `--` to see available flags
+  ```bash
+  quivra run --<Tab>
+  # Suggests: --config, --format, --out, --verbose, --help, ...
+  ```
+
+- **Subcommand completion**: Works with all subcommands
+  ```bash
+  quivra contract <Tab>
+  # Suggests: lint, verify
+  ```
+
+### Troubleshooting
+
+**Completion not working after installation:**
+
+1. Make sure you've restarted your shell or sourced your rc file:
+   ```bash
+   # Bash
+   source ~/.bashrc
+   
+   # Zsh
+   source ~/.zshrc
+   
+   # Fish (automatic)
+   ```
+
+2. Verify the completion script was installed:
+   ```bash
+   # Bash
+   ls ~/.local/share/bash-completion/completions/quivra
+   
+   # Zsh
+   ls ~/.zsh/completions/_quivra
+   
+   # Fish
+   ls ~/.config/fish/completions/quivra.fish
+   ```
+
+3. For zsh, ensure completion is enabled in your `~/.zshrc`:
+   ```bash
+   autoload -Uz compinit && compinit
+   ```
+
+**Permission errors during installation:**
+
+If `--install-completion` fails due to permission errors, use manual installation or create the directory first:
+```bash
+mkdir -p ~/.local/share/bash-completion/completions  # Bash
+mkdir -p ~/.zsh/completions                           # Zsh
+mkdir -p ~/.config/fish/completions                   # Fish
+```
+
+---
+
 ## See Also
 
 - [Environment Variables Reference](ENV_REFERENCE.md) - All environment variables

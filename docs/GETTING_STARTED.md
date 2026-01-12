@@ -45,6 +45,29 @@ pip install -e ".[llm]"
 pip install -e packages/quivra-llm
 ```
 
+### Shell Completion (Optional)
+
+Quivra supports command-line completion for bash, zsh, and fish shells. To enable:
+
+**Automatic Installation:**
+```bash
+quivra --install-completion
+# Completion will be installed for your current shell
+# Restart your shell or source your rc file
+```
+
+**View Completion Script:**
+```bash
+quivra --show-completion
+# Outputs the completion script for your shell
+```
+
+After installation, you'll get autocomplete for:
+- Commands: `quivra run`, `quivra validate`, `quivra profile`, etc.
+- Flags: `--config`, `--format`, `--help`, etc.
+
+For detailed setup and troubleshooting, see [Shell Completion](CLI.md#shell-completion) in the CLI docs.
+
 ## Quick Start: Your First Quality Check
 
 ### Step 1: Prepare Sample Data
