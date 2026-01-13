@@ -19,6 +19,8 @@ These options apply to the default execution mode (running a pipeline) and most 
 | `--out <path>` | Output file path (defaults to stdout). |
 | `--format <fmt>` | Output format: `markdown` (default), `json`, `csv`, `parquet`, `yaml`, `junit`. |
 | `--validate-only` | Validate config and data source reachability, then exit. |
+| `--validate-config` | Validate config syntax and schema only (no data loading). |
+| `--show-resolved` | Display fully resolved config (after inheritance/includes) and exit. |
 | `--plan`, `--dry-run` | Show detailed execution plan without processing data. |
 | `--no-cache` | Disable file schema/data caching. |
 | `--timeout <sec>` | Hard timeout for execution in seconds. |

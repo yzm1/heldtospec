@@ -69,8 +69,12 @@ Later configs override earlier ones.
 quivra validate production.yaml
 
 # See the fully resolved config
-quivra validate production.yaml --show-resolved  # (Feature planned in 17.15.8)
+quivra --config production.yaml --show-resolved
 ```
+
+This will display the complete merged configuration, showing:
+- 2 data sources: extra_dataset (from sources.yaml) + base_dataset (from base.yaml)
+- 3 analysis tasks: extra_check (from tasks.yaml) + base_check (from base.yaml) + prod_check (from production.yaml)
 
 ## Benefits
 

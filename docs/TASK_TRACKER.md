@@ -3,7 +3,7 @@
 **Status**: In Progress (v0.2.0 Development)
 **Last Updated**: 2026-01-13
 
-**Progress**: 997/1229 tasks complete (81.1%)
+**Progress**: 998/1229 tasks complete (81.2%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -1411,7 +1411,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 17.15.5 | Implement remote config fetching | 17.15.2 | HTTP/S3 configs | High | Could | not-started | |
 | 17.15.6 | Add inheritance to config schema | 17.15.1 | Pydantic model | Low | Could | completed | A1 |
 | 17.15.7 | Implement override precedence | 17.15.3 | Child overrides parent | Medium | Could | not-started | |
-| 17.15.8 | Add `--show-resolved` CLI flag | 17.15.2 | Debug merged config | Low | Could | not-started | |
+| 17.15.8 | Add `--show-resolved` CLI flag | 17.15.2 | Debug merged config | Low | Could | completed | A1 |
 | 17.15.9 | Write unit tests for inheritance | 17.15.3 | tests/unit/ | Medium | Could | not-started | |
 | 17.15.10 | Test cycle detection | 17.15.4 | Error handling | Low | Could | not-started | |
 | 17.15.11 | Test remote config loading | 17.15.5 | Integration test | Medium | Could | not-started | |

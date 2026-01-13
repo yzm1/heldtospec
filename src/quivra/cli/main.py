@@ -65,6 +65,11 @@ def main() -> None:
     parser = create_parser()
     args = parser.parse_args()
 
+    # Handle completion commands first (--install-completion, --show-completion)
+    completion_exit_code = handle_completion_commands(args)
+    if completion_exit_code is not None:
+        sys.exit(completion_exit_code)
+
     redact = getattr(args, "redact_secrets", False)
 
     configure_logging(
@@ -208,6 +213,21 @@ def main() -> None:
         )
         console.print(f"  Data sources: {len(final_config.data_sources)}")
         console.print(f"  Analysis tasks: {len(final_config.analysis_tasks)}")
+        sys.exit(0)
+
+    # Handle --show-resolved: display fully resolved config and exit
+    if getattr(args, "show_resolved", False):
+        console = Console()
+        console.print("[bold cyan]Resolved Configuration:[/bold cyan]\n")
+
+        # Convert RootConfig to dict and print as YAML
+        import yaml
+
+        config_dict = final_config.model_dump(
+            mode="python", exclude_none=True, exclude_defaults=False
+        )
+        yaml_output = yaml.dump(config_dict, default_flow_style=False, sort_keys=False)
+        console.print(yaml_output)
         sys.exit(0)
 
     # Load metrics (needed for both config and no-config paths)

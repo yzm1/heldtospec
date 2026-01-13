@@ -72,6 +72,11 @@ def create_parser() -> argparse.ArgumentParser:
         help="Validate config syntax/schema only, without loading data or running.",
     )
     exec_group.add_argument(
+        "--show-resolved",
+        action="store_true",
+        help="Display the fully resolved config (after inheritance and includes) and exit.",
+    )
+    exec_group.add_argument(
         "--plan",
         action="store_true",
         help="Generate an execution plan without running analysis.",
