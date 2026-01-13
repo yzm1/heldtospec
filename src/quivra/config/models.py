@@ -28,6 +28,8 @@ from pydantic import (
 
 # from ..errors import ConfigError # Not directly used here anymore for model validation
 from ..log import logger
+from ..memory.models import MemoryConfig
+from ..ratelimit.models import RateLimitConfig
 from ..sampling import SamplingConfig
 from .anomaly import AnomalyDetectionConfig
 
@@ -141,12 +143,26 @@ class JoinRule(BaseModel):
 
 
 class DataSourceDefinition(BaseModel):
+    """
+    Data source definition with optional rate limiting.
+
+    Attributes:
+        name: Data source name/alias
+        files: List of file or database sources
+        join: Join rules for multiple sources
+        contract: Path to data contract file (optional)
+        rate_limit: Source-specific rate limiting configuration (optional)
+    """
+
     name: str
     files: list[FileSource | DatabaseSource]
     join: list[JoinRule] = Field(default_factory=list)
     contract: str | None = Field(
         default=None,
         description="Path to a data contract file (YAML) to validate this dataset against.",
+    )
+    rate_limit: RateLimitConfig | None = Field(
+        None, description="Source-specific rate limiting (overrides runtime.rate_limit)"
     )
 
 
@@ -529,8 +545,24 @@ class ConfigMetadata(BaseModel):
 
 
 class RuntimeConfig(BaseModel):
+    """
+    Runtime configuration for execution behavior.
+
+    Attributes:
+        health: Health check configuration
+        logging: Logging configuration
+        memory: Memory limits and monitoring (optional)
+        rate_limit: Rate limiting for remote sources (optional)
+    """
+
     health: HealthConfig = Field(default_factory=HealthConfig)
     logging: LoggingConfig = Field(default_factory=LoggingConfig)
+    memory: MemoryConfig | None = Field(
+        None, description="Memory limits and monitoring configuration"
+    )
+    rate_limit: RateLimitConfig | None = Field(
+        None, description="Rate limiting configuration for remote data sources"
+    )
 
 
 class RootConfig(BaseModel):
@@ -553,6 +585,10 @@ class RootConfig(BaseModel):
     metric_packages: list[str] = Field(default_factory=list)
     degradation: DegradationPolicy = Field(default_factory=DegradationPolicy)
     outputs: list[dict[str, Any]] = Field(default_factory=list)
+    runtime: RuntimeConfig = Field(
+        default_factory=RuntimeConfig,
+        description="Runtime execution configuration (health, logging, memory, rate limits)",
+    )
 
     @model_validator(mode="after")
     def expand_table_shorthands(self) -> "RootConfig":

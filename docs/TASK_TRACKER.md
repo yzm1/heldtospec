@@ -1320,7 +1320,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 17.10.7 | Integrate with data loading | 17.10.6 | Check before load | Medium | Could | not-started | |
 | 17.10.8 | Implement streaming fallback | 17.10.7 | Switch to lazy eval | High | Could | not-started | |
 | 17.10.9 | Add `--max-memory` CLI flag | 17.10.6 | Memory limit | Low | Could | not-started | |
-| 17.10.10 | Add `runtime.memory` config section | 17.10.3 | YAML schema | Low | Could | not-started | |
+| 17.10.10 | Add `runtime.memory` config section | 17.10.3 | YAML schema | Low | Could | in-progress | A1 |
 | 17.10.11 | Add memory usage to metrics output | 17.10.5 | Observability | Low | Could | not-started | |
 | 17.10.12 | Implement garbage collection hints | 17.10.5 | Manual GC trigger | Low | Could | not-started | |
 | 17.10.13 | Write unit tests for memory | 17.10.6 | tests/unit/ | Medium | Could | not-started | |
@@ -1339,8 +1339,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 17.11.5 | Implement RateLimiter facade | 17.11.3, 17.11.4 | Combined limiter | Medium | Could | not-started | |
 | 17.11.6 | Integrate with remote sources | 17.11.5 | S3/HTTP throttling | Medium | Could | not-started | |
 | 17.11.7 | Integrate with database queries | 17.11.5 | Query throttling | Medium | Could | not-started | |
-| 17.11.8 | Add source-level rate config | 17.11.2 | Per-source YAML | Low | Could | not-started | |
-| 17.11.9 | Add `runtime.rate_limit` config | 17.11.2 | Global defaults | Low | Could | not-started | |
+| 17.11.8 | Add source-level rate config | 17.11.2 | Per-source YAML | Low | Could | in-progress | A1 |
+| 17.11.9 | Add `runtime.rate_limit` config | 17.11.2 | Global defaults | Low | Could | in-progress | A1 |
 | 17.11.10 | Add rate limit logging | 17.11.5 | Throttle events | Low | Could | not-started | |
 | 17.11.11 | Write unit tests for rate limiting | 17.11.5 | tests/unit/ | Medium | Could | not-started | |
 | 17.11.12 | Test token bucket behavior | 17.11.3 | Algorithm correctness | Medium | Could | not-started | |
@@ -1359,7 +1359,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 17.12.6 | Implement config file autocompletion | 17.12.1 | Glob patterns | Medium | Could | not-started | |
 | 17.12.7 | Implement output format completion | 17.12.1 | Enum values | Low | Could | not-started | |
 | 17.12.8 | Add completion to installation docs | 17.12.1 | docs/GETTING_STARTED.md | Low | Could | completed | A1 |
-| 17.12.9 | Add completion scripts to repo | 17.12.1 | completions/ dir | Low | Could | not-started | |
+| 17.12.9 | Add completion scripts to repo | 17.12.1 | completions/ dir | Low | Could | in-progress | A1 |
 | 17.12.10 | Test completion with special chars | 17.12.6 | Edge cases | Low | Could | not-started | |
 | 17.12.11 | Document shell completion setup | 17.12.8 | docs/CLI.md | Low | Could | completed | A1 |
 
