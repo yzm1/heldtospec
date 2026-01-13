@@ -3,7 +3,7 @@
 **Status**: In Progress (v0.2.0 Development)
 **Last Updated**: 2026-01-12
 
-**Progress**: 989/1229 tasks complete (80.5%)
+**Progress**: 990/1229 tasks complete (80.6%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -1357,7 +1357,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 17.12.4 | Test zsh completion installation | 17.12.1 | Manual testing | Low | Could | not-started | |
 | 17.12.5 | Test fish completion installation | 17.12.1 | Manual testing | Low | Could | not-started | |
 | 17.12.6 | Implement config file autocompletion | 17.12.1 | Glob patterns | Medium | Could | not-started | |
-| 17.12.7 | Implement output format completion | 17.12.1 | Enum values | Low | Could | not-started | |
+| 17.12.7 | Implement output format completion | 17.12.1 | Enum values | Low | Could | completed | A1 |
 | 17.12.8 | Add completion to installation docs | 17.12.1 | docs/GETTING_STARTED.md | Low | Could | completed | A1 |
 | 17.12.9 | Add completion scripts to repo | 17.12.1 | completions/ dir | Low | Could | completed | A1 |
 | 17.12.10 | Test completion with special chars | 17.12.6 | Edge cases | Low | Could | not-started | |
