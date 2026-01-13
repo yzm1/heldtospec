@@ -3,7 +3,7 @@
 **Status**: In Progress (v0.2.0 Development)
 **Last Updated**: 2026-01-12
 
-**Progress**: 995/1229 tasks complete (81.0%)
+**Progress**: 996/1229 tasks complete (81.0%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -1345,7 +1345,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 17.11.11 | Write unit tests for rate limiting | 17.11.5 | tests/unit/ | Medium | Could | not-started | |
 | 17.11.12 | Test token bucket behavior | 17.11.3 | Algorithm correctness | Medium | Could | not-started | |
 | 17.11.13 | Test concurrent limiting | 17.11.4 | Threading tests | Medium | Could | not-started | |
-| 17.11.14 | Document rate limiting | 17.11.8 | docs/CONFIG_REFERENCE.md | Low | Could | in-progress | A1 |
+| 17.11.14 | Document rate limiting | 17.11.8 | docs/CONFIG_REFERENCE.md | Low | Could | completed | A1 |
 
 ### 17.12 Shell Completion
 
