@@ -1,0 +1,7 @@
+# sources.yaml - Partial config with additional data sources
+
+datasets:
+  - name: extra_dataset
+    files:
+      - alias: extra
+        path: data/extra.csv

@@ -1,0 +1,9 @@
+# tasks.yaml - Partial config with additional analysis tasks
+
+estimators:
+  - name: extra_check
+    dataset: extra_dataset
+    view: columns
+    metrics:
+      - row_count
+      - completeness

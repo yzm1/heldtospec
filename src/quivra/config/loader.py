@@ -42,7 +42,15 @@ class ConfigLoader:
         self, path: Path, ancestors: set[Path] | None = None
     ) -> RootConfig:
         """
-        Recursively load a config file, handling 'extends' and 'defaults'.
+        Recursively load a config file, handling 'extends', 'defaults', and 'includes'.
+
+        Supports three inheritance mechanisms:
+        - extends: Single parent inheritance (child overrides parent)
+        - defaults: Legacy multiple file imports (last wins)
+        - includes: Preferred syntax for multiple file composition (last wins)
+
+        Merge order: defaults -> includes -> extends -> current
+        Later configs override earlier ones.
         """
         abs_path = path.resolve()
         if ancestors is None:
@@ -76,10 +84,11 @@ class ConfigLoader:
             # Extract inheritance fields (and remove them from data so Pydantic doesn't complain)
             extends = data.pop("extends", None)
             defaults = data.pop("defaults", [])
+            includes = data.pop("includes", [])
 
             configs_to_merge = []
 
-            # 1. Load Defaults (Imports)
+            # 1. Load Defaults (Imports) - Legacy support
             # These are loaded as siblings/mixins, typically providing common definitions
             for default_path_str in defaults:
                 default_path = (abs_path.parent / default_path_str).resolve()
@@ -87,7 +96,15 @@ class ConfigLoader:
                     self._load_recursive(default_path, next_ancestors)
                 )
 
-            # 2. Load Extended Base
+            # 2. Load Includes (Composition) - Preferred syntax
+            # Similar to defaults, but uses the new 'includes' field
+            for include_path_str in includes:
+                include_path = (abs_path.parent / include_path_str).resolve()
+                configs_to_merge.append(
+                    self._load_recursive(include_path, next_ancestors)
+                )
+
+            # 3. Load Extended Base
             # This behaves like a parent class
             if extends:
                 extends_path = (abs_path.parent / extends).resolve()
@@ -95,7 +112,7 @@ class ConfigLoader:
                     self._load_recursive(extends_path, next_ancestors)
                 )
 
-            # 3. Process Current Config
+            # 4. Process Current Config
             # Perform version check and migration on the current file's data
             migrator = ConfigMigrator()
             data = migrator.migrate(data)
@@ -104,7 +121,7 @@ class ConfigLoader:
             current_cfg = RootConfig.model_validate(data)
             configs_to_merge.append(current_cfg)
 
-            # 4. Merge All: Defaults -> Extends -> Current
+            # 5. Merge All: Defaults -> Includes -> Extends -> Current
             # Later configs override earlier ones in RootConfig.merge
             return RootConfig.merge(*configs_to_merge)
 

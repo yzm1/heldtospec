@@ -1,0 +1,25 @@
+# production.yaml - Main config using extends and includes
+
+# Extend base configuration
+extends: base.yaml
+
+# Include additional partial configs
+includes:
+  - sources.yaml
+  - tasks.yaml
+
+# Override or add production-specific settings
+metadata:
+  name: "Production Config"
+  version: "1.0.0"
+  description: "Production configuration with inheritance"
+
+# Add production-specific analysis tasks
+estimators:
+  - name: prod_check
+    dataset: base_dataset
+    view: columns
+    metrics:
+      - row_count
+      - completeness
+      - uniqueness

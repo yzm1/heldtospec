@@ -1,0 +1,17 @@
+# Example: Config Inheritance and Composition
+
+# base.yaml - Base configuration
+extends: null # No parent
+
+datasets:
+  - name: base_dataset
+    files:
+      - alias: base
+        path: data/base.csv
+
+estimators:
+  - name: base_check
+    dataset: base_dataset
+    view: columns
+    metrics:
+      - not_null

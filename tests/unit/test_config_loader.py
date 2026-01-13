@@ -156,3 +156,136 @@ def test_invalid_yaml_error(tmp_path):
     loader = ConfigLoader()
     with pytest.raises(ConfigError, match="Error loading/validating"):
         loader.load_configs([bad_file])
+
+
+def test_includes_composition(tmp_path):
+    """Test the 'includes' field for config composition."""
+    # Create partial config files
+    sources_cfg = tmp_path / "sources.yaml"
+    sources_cfg.write_text("""
+datasets:
+  - name: ds1
+    files:
+      - alias: f1
+        path: data1.csv
+    """)
+
+    tasks_cfg = tmp_path / "tasks.yaml"
+    tasks_cfg.write_text("""
+estimators:
+  - name: task1
+    dataset: ds1
+    view: columns
+    """)
+
+    # Create main config that includes both
+    main_cfg = tmp_path / "main.yaml"
+    main_cfg.write_text("""
+includes:
+  - sources.yaml
+  - tasks.yaml
+    """)
+
+    loader = ConfigLoader()
+    cfg = loader.load_configs([main_cfg])
+
+    assert len(cfg.data_sources) == 1
+    assert cfg.data_sources[0].name == "ds1"
+    assert len(cfg.analysis_tasks) == 1
+    assert cfg.analysis_tasks[0].name == "task1"
+
+
+def test_includes_with_extends(tmp_path):
+    """Test combining 'includes' and 'extends'."""
+    # Base config
+    base_cfg = tmp_path / "base.yaml"
+    base_cfg.write_text("""
+datasets:
+  - name: base_ds
+    files:
+      - alias: base
+        path: base.csv
+    """)
+
+    # Partial config
+    extra_cfg = tmp_path / "extra.yaml"
+    extra_cfg.write_text("""
+datasets:
+  - name: extra_ds
+    files:
+      - alias: extra
+        path: extra.csv
+    """)
+
+    # Main config extends base and includes extra
+    main_cfg = tmp_path / "main.yaml"
+    main_cfg.write_text("""
+extends: base.yaml
+includes:
+  - extra.yaml
+    """)
+
+    loader = ConfigLoader()
+    cfg = loader.load_configs([main_cfg])
+
+    assert len(cfg.data_sources) == 2
+    names = {ds.name for ds in cfg.data_sources}
+    assert names == {"base_ds", "extra_ds"}
+
+
+def test_includes_override_order(tmp_path):
+    """Test that later includes override earlier ones."""
+    inc1 = tmp_path / "inc1.yaml"
+    inc1.write_text("""
+datasets:
+  - name: ds1
+    files:
+      - alias: f1
+        path: first.csv
+    """)
+
+    inc2 = tmp_path / "inc2.yaml"
+    inc2.write_text("""
+datasets:
+  - name: ds1
+    files:
+      - alias: f1
+        path: second.csv
+    """)
+
+    main_cfg = tmp_path / "main.yaml"
+    main_cfg.write_text("""
+includes:
+  - inc1.yaml
+  - inc2.yaml
+    """)
+
+    loader = ConfigLoader()
+    cfg = loader.load_configs([main_cfg])
+
+    assert len(cfg.data_sources) == 1
+    assert cfg.data_sources[0].files[0].path == "second.csv"
+
+
+def test_defaults_still_works(tmp_path):
+    """Test that legacy 'defaults' field still works for backward compatibility."""
+    default_cfg = tmp_path / "default.yaml"
+    default_cfg.write_text("""
+datasets:
+  - name: default_ds
+    files:
+      - alias: def
+        path: default.csv
+    """)
+
+    main_cfg = tmp_path / "main.yaml"
+    main_cfg.write_text("""
+defaults:
+  - default.yaml
+    """)
+
+    loader = ConfigLoader()
+    cfg = loader.load_configs([main_cfg])
+
+    assert len(cfg.data_sources) == 1
+    assert cfg.data_sources[0].name == "default_ds"
