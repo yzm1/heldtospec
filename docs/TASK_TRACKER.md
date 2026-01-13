@@ -1345,7 +1345,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 17.11.11 | Write unit tests for rate limiting | 17.11.5 | tests/unit/ | Medium | Could | not-started | |
 | 17.11.12 | Test token bucket behavior | 17.11.3 | Algorithm correctness | Medium | Could | not-started | |
 | 17.11.13 | Test concurrent limiting | 17.11.4 | Threading tests | Medium | Could | not-started | |
-| 17.11.14 | Document rate limiting | 17.11.8 | docs/CONFIG_REFERENCE.md | Low | Could | not-started | |
+| 17.11.14 | Document rate limiting | 17.11.8 | docs/CONFIG_REFERENCE.md | Low | Could | in-progress | A1 |
 
 ### 17.12 Shell Completion
 

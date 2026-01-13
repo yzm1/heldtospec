@@ -12,16 +12,21 @@ This document provides a complete reference for all configuration options availa
    - [File Sources](#file-sources)
    - [Database Sources](#database-sources)
    - [Join Rules](#join-rules)
-3. [Validate (Analysis Tasks)](#validate)
+3. [Runtime Configuration](#runtime-configuration)
+   - [Memory Management](#memory-management)
+   - [Rate Limiting](#rate-limiting)
+   - [Health Check](#health-check)
+   - [Logging](#logging)
+4. [Validate (Analysis Tasks)](#validate)
    - [Cross-Table References](#cross-table-references)
    - [Scopes](#scopes)
    - [Scope Options](#scope-options)
    - [Checks Configuration](#checks-configuration)
    - [Thresholds](#thresholds)
-4. [Document Validation](#document-validation)
-5. [Metric Packages](#metric-packages)
-6. [Feature Flags](#feature-flags)
-7. [Complete Example](#complete-example)
+5. [Document Validation](#document-validation)
+6. [Metric Packages](#metric-packages)
+7. [Feature Flags](#feature-flags)
+8. [Complete Example](#complete-example)
 
 ### Degradation (Partial Failures)
 By default, Quivra allows independent tasks to continue if one fails (`degradation: allow_partial`). You can enforce strict execution by setting `degradation: strict` or using the `--degradation-mode` CLI flag.
@@ -445,6 +450,107 @@ sources:
       - left: users.user_id
         right: orders.user_id
         how: left  # Keep all users, add matching orders
+```
+
+---
+
+## Runtime Configuration
+
+The **runtime** section configures execution behavior including memory management and rate limiting.
+
+### Memory Management
+
+Configure memory limits and monitoring (requires `pip install quivra[memory]`):
+
+```yaml
+runtime:
+  memory:
+    max_memory_mb: 8192              # Maximum memory usage in MB
+    buffer_mb: 500                   # Safety buffer to preserve
+    check_before_load: true          # Check available memory before loading
+    streaming_fallback: true         # Use streaming if memory insufficient
+    gc_threshold_mb: 6144            # Trigger garbage collection threshold
+    monitor_interval_sec: 5          # Background monitoring interval (0 = off)
+    log_usage: true                  # Log memory usage at key points
+```
+
+**Memory Fields**:
+- `max_memory_mb`: Hard limit on process memory (None = unlimited)
+- `buffer_mb`: Safety margin when checking available system memory
+- `check_before_load`: Pre-flight memory check before data loading
+- `streaming_fallback`: Automatically switch to streaming mode if needed
+- `gc_threshold_mb`: Trigger manual garbage collection when exceeded
+- `monitor_interval_sec`: How often to check memory (0 disables monitoring)
+- `log_usage`: Enable memory usage logging
+
+### Rate Limiting
+
+Configure rate limits for remote data sources to prevent overwhelming external systems:
+
+```yaml
+runtime:
+  rate_limit:
+    enabled: true                    # Enable rate limiting
+    requests_per_second: 100         # Max requests per second
+    burst_size: 200                  # Token bucket capacity (default: 2x rps)
+    max_concurrent: 10               # Max concurrent requests
+    retry_on_limit: true             # Retry on 429 errors
+    retry_delay_sec: 1.0             # Initial retry delay (exponential backoff)
+    max_retries: 3                   # Max retry attempts
+```
+
+**Rate Limit Fields**:
+- `enabled`: Master switch for rate limiting
+- `requests_per_second`: Sustained request rate limit
+- `burst_size`: Maximum burst capacity (auto: 2× requests_per_second)
+- `max_concurrent`: Maximum parallel requests
+- `retry_on_limit`: Automatically retry when rate limited
+- `retry_delay_sec`: Initial backoff delay (increases exponentially)
+- `max_retries`: Maximum retry attempts before failing
+
+**Source-Level Override**:
+
+You can override the global rate limit for specific data sources:
+
+```yaml
+sources:
+  - name: api_data
+    files:
+      - alias: api
+        path: https://api.example.com/data.json
+    rate_limit:                      # Override global rate_limit
+      requests_per_second: 10
+      max_concurrent: 2
+
+runtime:
+  rate_limit:                        # Global default
+    requests_per_second: 100
+    max_concurrent: 10
+```
+
+Source-level `rate_limit` takes precedence over `runtime.rate_limit`.
+
+### Health Check
+
+Configure health check endpoint:
+
+```yaml
+runtime:
+  health:
+    enabled: true
+    port: 8080
+    host: '0.0.0.0'
+```
+
+### Logging
+
+Configure logging behavior:
+
+```yaml
+runtime:
+  logging:
+    format: json                     # text or json
+    level: INFO                      # DEBUG, INFO, WARNING, ERROR, CRITICAL
 ```
 
 ---
