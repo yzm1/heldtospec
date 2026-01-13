@@ -1404,7 +1404,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.15.1 | Define extends/includes config fields | None | PLAN_config_inheritance.md | Low | Could | not-started | |
+| 17.15.1 | Define extends/includes config fields | None | PLAN_config_inheritance.md | Low | Could | in-progress | A1 |
 | 17.15.2 | Implement ConfigResolver | 17.15.1 | Resolve references | Medium | Could | not-started | |
 | 17.15.3 | Implement deep merge logic | 17.15.2 | Merge configs | High | Could | not-started | |
 | 17.15.4 | Implement cycle detection | 17.15.2 | Prevent infinite loops | Medium | Could | not-started | |

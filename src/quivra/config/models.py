@@ -566,6 +566,32 @@ class RuntimeConfig(BaseModel):
 
 
 class RootConfig(BaseModel):
+    """
+    Root configuration for Quivra.
+
+    Supports config inheritance and composition via extends/includes fields.
+
+    Attributes:
+        extends: Path to parent config file to inherit from (optional)
+        includes: List of partial config files to merge (optional)
+        metadata: Configuration metadata
+        data_sources: Data source definitions
+        analysis_tasks: Validation tasks
+        document: Document validation tasks
+        metric_packages: Custom metric packages
+        degradation: Degradation policy
+        outputs: Output configurations
+        runtime: Runtime execution configuration
+    """
+
+    extends: str | None = Field(
+        None,
+        description="Path to parent config file to inherit from (single inheritance)",
+    )
+    includes: list[str] = Field(
+        default_factory=list,
+        description="List of partial config files to merge (composition)",
+    )
     metadata: ConfigMetadata = Field(
         default_factory=ConfigMetadata,
         description="Optional metadata about this configuration (name, version, description, etc.).",
