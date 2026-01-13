@@ -3,7 +3,7 @@
 **Status**: In Progress (v0.2.0 Development)
 **Last Updated**: 2026-01-12
 
-**Progress**: 991/1229 tasks complete (80.6%)
+**Progress**: 995/1229 tasks complete (81.0%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -1353,9 +1353,9 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 17.12.1 | Add `quivra --install-completion` command | None | PLAN_shell_completion.md | Low | Could | completed | A1 |
 | 17.12.2 | Add `quivra --show-completion` command | 17.12.1 | Display script | Low | Could | completed | A1 |
-| 17.12.3 | Test bash completion installation | 17.12.1 | Manual testing | Low | Could | in-progress | A1 |
-| 17.12.4 | Test zsh completion installation | 17.12.1 | Manual testing | Low | Could | in-progress | A1 |
-| 17.12.5 | Test fish completion installation | 17.12.1 | Manual testing | Low | Could | in-progress | A1 |
+| 17.12.3 | Test bash completion installation | 17.12.1 | Manual testing | Low | Could | completed | A1 |
+| 17.12.4 | Test zsh completion installation | 17.12.1 | Manual testing | Low | Could | completed | A1 |
+| 17.12.5 | Test fish completion installation | 17.12.1 | Manual testing | Low | Could | completed | A1 |
 | 17.12.6 | Implement config file autocompletion | 17.12.1 | Glob patterns | Medium | Could | not-started | |
 | 17.12.7 | Implement output format completion | 17.12.1 | Enum values | Low | Could | completed | A1 |
 | 17.12.8 | Add completion to installation docs | 17.12.1 | docs/GETTING_STARTED.md | Low | Could | completed | A1 |
@@ -1409,7 +1409,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 17.15.3 | Implement deep merge logic | 17.15.2 | Merge configs | High | Could | not-started | |
 | 17.15.4 | Implement cycle detection | 17.15.2 | Prevent infinite loops | Medium | Could | not-started | |
 | 17.15.5 | Implement remote config fetching | 17.15.2 | HTTP/S3 configs | High | Could | not-started | |
-| 17.15.6 | Add inheritance to config schema | 17.15.1 | Pydantic model | Low | Could | in-progress | A1 |
+| 17.15.6 | Add inheritance to config schema | 17.15.1 | Pydantic model | Low | Could | completed | A1 |
 | 17.15.7 | Implement override precedence | 17.15.3 | Child overrides parent | Medium | Could | not-started | |
 | 17.15.8 | Add `--show-resolved` CLI flag | 17.15.2 | Debug merged config | Low | Could | not-started | |
 | 17.15.9 | Write unit tests for inheritance | 17.15.3 | tests/unit/ | Medium | Could | not-started | |
