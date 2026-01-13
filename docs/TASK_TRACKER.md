@@ -3,7 +3,7 @@
 **Status**: In Progress (v0.2.0 Development)
 **Last Updated**: 2026-01-12
 
-**Progress**: 990/1229 tasks complete (80.6%)
+**Progress**: 991/1229 tasks complete (80.6%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -1404,7 +1404,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 17.15.1 | Define extends/includes config fields | None | PLAN_config_inheritance.md | Low | Could | in-progress | A1 |
+| 17.15.1 | Define extends/includes config fields | None | PLAN_config_inheritance.md | Low | Could | completed | A1 |
 | 17.15.2 | Implement ConfigResolver | 17.15.1 | Resolve references | Medium | Could | not-started | |
 | 17.15.3 | Implement deep merge logic | 17.15.2 | Merge configs | High | Could | not-started | |
 | 17.15.4 | Implement cycle detection | 17.15.2 | Prevent infinite loops | Medium | Could | not-started | |
