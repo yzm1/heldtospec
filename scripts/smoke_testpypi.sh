@@ -1,73 +1,184 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# smoke_testpypi.sh - Test installation of quivra from TestPyPI across Python versions
+#
+# This script creates isolated virtual environments for multiple Python versions
+# and verifies that quivra can be installed and basic functionality works.
+#
+# Usage:
+#   ./scripts/smoke_testpypi.sh [VERSION]
+#
+# Arguments:
+#   VERSION - Optional quivra version to test (e.g., "0.2.0"). If omitted, tests latest.
+#
+# Requirements:
+#   - Python 3.10, 3.11, 3.12, 3.13, 3.14 available on PATH as python3.10, python3.11, etc.
+#   - Internet access to TestPyPI
+
 set -euo pipefail
 
-# Smoke test: Install quivra from TestPyPI and verify basic functionality
-# This script is invoked by tox's smoke-testpypi environment
+# Color output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m' # No Color
 
-echo "=== Quivra TestPyPI Smoke Test ==="
+# Configuration
+PYTHON_VERSIONS=("3.10" "3.11" "3.12" "3.13" "3.14")
+TESTPYPI_URL="https://test.pypi.org/simple/"
+PACKAGE_NAME="quivra"
+VERSION="${1:-}"
+
+# Temporary directory for test environments
+TEMP_DIR=$(mktemp -d -t quivra-smoke-XXXXXX)
+trap "rm -rf ${TEMP_DIR}" EXIT
+
+echo "============================================"
+echo "Quivra TestPyPI Smoke Test"
+echo "============================================"
+echo "Package: ${PACKAGE_NAME}"
+echo "Version: ${VERSION:-latest}"
+echo "TestPyPI URL: ${TESTPYPI_URL}"
+echo "Temp directory: ${TEMP_DIR}"
+echo "============================================"
 echo ""
 
-# Get Python version for reporting
-PYTHON_VERSION=$(python --version)
-echo "Python version: $PYTHON_VERSION"
-echo ""
+PASSED=0
+FAILED=0
+SKIPPED=0
 
-# Create a temporary virtual environment
-TEMP_VENV=$(mktemp -d)
-trap "rm -rf $TEMP_VENV" EXIT
+for py_version in "${PYTHON_VERSIONS[@]}"; do
+    py_bin="python${py_version}"
+    
+    echo -e "${YELLOW}Testing Python ${py_version}...${NC}"
+    
+    # Check if Python version is available
+    if ! command -v "${py_bin}" &> /dev/null; then
+        echo -e "${YELLOW}  ⚠ Python ${py_version} not found, skipping${NC}"
+        ((SKIPPED++))
+        echo ""
+        continue
+    fi
+    
+    # Verify Python version
+    actual_version=$("${py_bin}" --version 2>&1 | awk '{print $2}')
+    echo "  Found: Python ${actual_version}"
+    
+    # Create virtual environment
+    venv_dir="${TEMP_DIR}/venv-${py_version}"
+    echo "  Creating virtual environment: ${venv_dir}"
+    
+    if ! "${py_bin}" -m venv "${venv_dir}"; then
+        echo -e "${RED}  ✗ Failed to create venv${NC}"
+        ((FAILED++))
+        echo ""
+        continue
+    fi
+    
+    # Activate virtual environment
+    source "${venv_dir}/bin/activate"
+    
+    # Upgrade pip
+    echo "  Upgrading pip..."
+    if ! pip install --quiet --upgrade pip; then
+        echo -e "${RED}  ✗ Failed to upgrade pip${NC}"
+        deactivate
+        ((FAILED++))
+        echo ""
+        continue
+    fi
+    
+    # Install quivra from TestPyPI
+    echo "  Installing quivra from TestPyPI..."
+    if [ -n "${VERSION}" ]; then
+        install_spec="${PACKAGE_NAME}==${VERSION}"
+    else
+        install_spec="${PACKAGE_NAME}"
+    fi
+    
+    if ! pip install --index-url "${TESTPYPI_URL}" --extra-index-url https://pypi.org/simple/ "${install_spec}"; then
+        echo -e "${RED}  ✗ Failed to install ${install_spec}${NC}"
+        deactivate
+        ((FAILED++))
+        echo ""
+        continue
+    fi
+    
+    # Verify installation
+    echo "  Verifying installation..."
+    
+    # Check that quivra can be imported
+    if ! python -c "import quivra; print(f'  Installed version: {quivra.__version__}')"; then
+        echo -e "${RED}  ✗ Failed to import quivra${NC}"
+        deactivate
+        ((FAILED++))
+        echo ""
+        continue
+    fi
+    
+    # Check CLI is available
+    if ! command -v quivra &> /dev/null; then
+        echo -e "${RED}  ✗ quivra CLI not available${NC}"
+        deactivate
+        ((FAILED++))
+        echo ""
+        continue
+    fi
+    
+    # Test basic CLI functionality
+    echo "  Testing CLI --version..."
+    if ! quivra --version > /dev/null; then
+        echo -e "${RED}  ✗ quivra --version failed${NC}"
+        deactivate
+        ((FAILED++))
+        echo ""
+        continue
+    fi
+    
+    echo "  Testing CLI --help..."
+    if ! quivra --help > /dev/null; then
+        echo -e "${RED}  ✗ quivra --help failed${NC}"
+        deactivate
+        ((FAILED++))
+        echo ""
+        continue
+    fi
+    
+    # Test list-metrics command
+    echo "  Testing list-metrics..."
+    if ! quivra list-metrics > /dev/null; then
+        echo -e "${RED}  ✗ quivra list-metrics failed${NC}"
+        deactivate
+        ((FAILED++))
+        echo ""
+        continue
+    fi
+    
+    # Deactivate virtual environment
+    deactivate
+    
+    echo -e "${GREEN}  ✓ Python ${py_version} passed${NC}"
+    ((PASSED++))
+    echo ""
+done
 
-echo "Creating temporary venv at $TEMP_VENV..."
-python -m venv "$TEMP_VENV"
-source "$TEMP_VENV/bin/activate"
+# Summary
+echo "============================================"
+echo "Summary"
+echo "============================================"
+echo -e "Passed:  ${GREEN}${PASSED}${NC}"
+echo -e "Failed:  ${RED}${FAILED}${NC}"
+echo -e "Skipped: ${YELLOW}${SKIPPED}${NC}"
+echo "============================================"
 
-echo "Installing quivra from TestPyPI..."
-# Install from TestPyPI, with fallback to PyPI for dependencies
-pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ quivra
+if [ ${FAILED} -gt 0 ]; then
+    echo -e "${RED}Some tests failed${NC}"
+    exit 1
+fi
 
-echo ""
-echo "Verifying installation..."
+if [ ${PASSED} -eq 0 ]; then
+    echo -e "${YELLOW}No tests ran successfully${NC}"
+    exit 1
+fi
 
-# Test 1: Check package is importable
-echo "Test 1: Import quivra package"
-python -c "import quivra; print(f'✓ quivra version: {quivra.__version__}')"
-
-# Test 2: Verify CLI is available
-echo "Test 2: Check CLI availability"
-quivra --version
-
-# Test 3: List metrics command
-echo "Test 3: List metrics"
-quivra list-metrics | head -n 5
-
-# Test 4: Validate a simple config (if examples exist in package)
-echo "Test 4: Basic validation test"
-# Create a minimal test config
-cat > /tmp/smoke_test_config.yaml <<EOF
-version: "2"
-sources:
-  test_data:
-    path: /tmp/smoke_test.csv
-
-checks:
-  - name: basic_check
-    dataset: test_data
-    metrics:
-      - row_count
-EOF
-
-# Create minimal test data
-cat > /tmp/smoke_test.csv <<EOF
-id,value
-1,10
-2,20
-3,30
-EOF
-
-# Run validation
-quivra run --config /tmp/smoke_test_config.yaml --format json || {
-    echo "WARNING: Basic validation failed (this may be expected if v2 config isn't released yet)"
-}
-
-echo ""
-echo "=== ✓ Smoke test passed ==="
-echo "Package is installable from TestPyPI and basic functionality works"
+echo -e "${GREEN}All tests passed!${NC}"
+exit 0

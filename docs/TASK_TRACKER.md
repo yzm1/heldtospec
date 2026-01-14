@@ -3,7 +3,7 @@
 **Status**: In Progress (v0.2.0 Development)
 **Last Updated**: 2026-01-14
 
-**Progress**: 1000/1229 tasks complete (81.4%)
+**Progress**: 1002/1229 tasks complete (81.5%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -380,7 +380,7 @@
 | 8.5.5 | Run tox locally to verify tests pass on py310-py314 | 8.5.3 | Local testing | Medium | Should | blocked | A3 |
 | 8.5.6 | Document tox usage in CONTRIBUTING.md | 8.5.1 | CONTRIBUTING.md | Low | Should | completed | A3 |
 | 8.5.7 | Add Python 3.13, 3.14 classifiers to pyproject.toml | 8.2.1 | pyproject.toml | Low | Must | completed | |
-| 8.5.8 | Create TestPyPI smoke test script (per-version install check) | 8.3.5 | scripts/smoke_testpypi.sh | Low | Could | not-started | |
+| 8.5.8 | Create TestPyPI smoke test script (per-version install check) | 8.3.5 | scripts/smoke_testpypi.sh | Low | Could | completed | A1 |
 | 8.4.1 | Create GitHub Release with detailed changelog | 8.3.5, 8.2.6 | GitHub Releases, ROADMAP Phase 8.4 | Low | Should | not-started | |
 | 8.4.2 | Announcement: Tweet/post on X with demo GIF | 8.4.1 | ROADMAP Phase 8.4 | Low | Should | not-started | |
 | 8.4.3 | Announcement: Post on r/Python and r/dataengineering | 8.4.1 | ROADMAP Phase 8.4 | Low | Should | not-started | |
@@ -1379,7 +1379,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 17.13.10 | Add fix suggestions to errors | 17.13.2 | Actionable messages | Medium | Should | completed | A1 |
 | 17.13.11 | Add context to error messages | 17.13.2 | Line numbers, etc. | Medium | Should | completed | A1 |
 | 17.13.12 | Write unit tests for formatters | 17.13.3 | tests/unit/ | Medium | Should | completed | A1 |
-| 17.13.13 | Test JUnit integration with CI | 17.13.5 | Integration test | Low | Should | not-started | |
+| 17.13.13 | Test JUnit integration with CI | 17.13.5 | Integration test | Low | Should | completed | A1 |
 | 17.13.14 | Test SARIF with GitHub | 17.13.6 | Integration test | Medium | Could | not-started | |
 | 17.13.15 | Document validation output | 17.13.7 | docs/CLI.md | Low | Should | completed | A1 |
 
