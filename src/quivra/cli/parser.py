@@ -4,6 +4,7 @@ from pathlib import Path
 from ..sampling import SamplingStrategy
 from .contract import register_contract_commands
 from .create_plugin import register_create_plugin_commands
+from .dbt import register_export_dbt_commands
 from .diff import register_diff_commands
 from .generate import register_generate_commands
 from .help_text import (
@@ -297,5 +298,6 @@ def create_parser() -> argparse.ArgumentParser:
     register_migrate_commands(subparsers)
     register_plugins_commands(subparsers)
     register_create_plugin_commands(subparsers)
+    register_export_dbt_commands(subparsers)
 
     return parser

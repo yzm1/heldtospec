@@ -3,7 +3,7 @@
 **Status**: In Progress (v0.2.0 Development)
 **Last Updated**: 2026-01-14
 
-**Progress**: 1003/1229 tasks complete (81.6%)
+**Progress**: 1004/1229 tasks complete (81.7%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -698,7 +698,7 @@
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 10.5.1 | **Phase 1:** Implement `quivra export-dbt` CLI command | None | src/quivra/cli/dbt.py | Medium | Could | not-started | |
+| 10.5.1 | **Phase 1:** Implement `quivra export-dbt` CLI command | None | src/quivra/cli/dbt.py | Medium | Could | completed | A1 |
 | 10.5.2 | Export quivra checks to dbt schema.yml format | 10.5.1 | src/quivra/cli/dbt.py | Medium | Could | not-started | |
 | 10.5.3 | Map quivra metrics to dbt-utils equivalents where possible | 10.5.1 | src/quivra/cli/dbt.py | Medium | Could | not-started | |
 | 10.5.4 | Write tests for dbt export | 10.5.1 | tests/unit/test_dbt_export.py | Medium | Could | not-started | |
