@@ -5,6 +5,7 @@ import fsspec
 import polars as pl
 
 from ..errors import DataIngestError
+from ..resources import ManagedFsspecFile
 from .cache import CACHE_SIZE
 from .loaders import register_loader
 
@@ -77,7 +78,7 @@ def read_xml(path: str, xpath: str | None = None) -> pl.LazyFrame:
         )
 
     try:
-        with fsspec.open(path, "rb") as f:
+        with ManagedFsspecFile(path, "rb") as f:
             tree = etree.parse(f)
 
         if xpath:

@@ -799,7 +799,7 @@
 | 11.6.1 | Expose `ViewStrategy` registry via public API | 10.1 | src/quivra/views/registry.py | Low | Should | completed | A2 |
 | 11.6.2 | Create `@register_scope` decorator | 11.6.1 | src/quivra/api.py | Low | Should | completed | A2 |
 | 11.6.3 | Document how to implement custom scopes | 11.6.2 | docs/CUSTOM_SCOPES.md | Low | Should | completed | A2 |
-| 11.6.4 | **Example:** Geospatial Bounding Box Scope | 11.6.3 | examples/custom_scopes/geo.py | Medium | Could | not-started | |
+| 11.6.4 | **Example:** Geospatial Bounding Box Scope | 11.6.3 | examples/custom_scopes/geo.py | Medium | Could | in-progress | A1 |
 | 11.6.5 | **Example:** Time-Window Scope (rolling windows) | 11.6.3 | examples/custom_scopes/time.py | Medium | Could | not-started | |
 
 ### 11.7 Extensible Secrets & Config Providers
@@ -809,7 +809,7 @@
 | 11.7.1 | Refactor `substitute_env_vars` to use a provider registry | None | src/quivra/config/utils.py | Medium | Should | completed | A2 |
 | 11.7.2 | Define `ConfigProvider` protocol (e.g. `get(key) -> str`) | 11.7.1 | src/quivra/config/providers.py | Low | Should | completed | A2 |
 | 11.7.3 | Implement `EnvVarProvider` (default) | 11.7.2 | src/quivra/config/providers.py | Low | Should | completed | A2 |
-| 11.7.4 | **Example:** HashiCorp Vault Provider | 11.7.3 | examples/custom_providers/vault.py | Medium | Could | not-started | |
+| 11.7.4 | **Example:** HashiCorp Vault Provider | 11.7.3 | examples/custom_providers/vault.py | Medium | Could | in-progress | A1 |
 | 11.7.5 | **Example:** AWS Secrets Manager Provider | 11.7.3 | examples/custom_providers/aws.py | Medium | Could | not-started | |
 
 ### 11.8 Extensible Validators (Conditions)
@@ -1476,7 +1476,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 17.18.10 | Implement cleanup_scope context manager | 17.18.3 | Scoped cleanup | Medium | Should | completed | A1 |
 | 17.18.11 | Implement @ensure_cleanup decorator | 17.18.10 | Function cleanup | Low | Should | completed | A1 |
 | 17.18.12 | Integrate cleanup with signal handlers | 17.18.3, 17.1.3 | Signal cleanup | Medium | Should | completed | A1 |
-| 17.18.13 | Update data loaders to use managed resources | 17.18.6 | src/quivra/ingest.py | High | Should | not-started | |
+| 17.18.13 | Update data loaders to use managed resources | 17.18.6 | src/quivra/ingest.py | High | Should | completed | A1 |
 | 17.18.14 | Add cleanup action logging | 17.18.3 | Observability | Low | Should | completed | A1 |
 | 17.18.15 | Write unit tests for cleanup registry | 17.18.3 | tests/unit/ | Medium | Should | completed | A1 |
 | 17.18.16 | Write integration tests for cleanup | 17.18.12 | tests/integration/ | Medium | Should | completed | A1 |

@@ -5,6 +5,7 @@ import polars as pl
 import yaml
 
 from ..errors import DataIngestError
+from ..resources import ManagedFsspecFile
 
 
 def read_yaml(path: str, columns: tuple[str, ...] | None = None) -> pl.DataFrame:
@@ -13,7 +14,7 @@ def read_yaml(path: str, columns: tuple[str, ...] | None = None) -> pl.DataFrame
     Supports local and remote paths via fsspec.
     """
     try:
-        with fsspec.open(path, "r") as f:
+        with ManagedFsspecFile(path, "r") as f:
             data = yaml.safe_load(f)
 
         if data is None:

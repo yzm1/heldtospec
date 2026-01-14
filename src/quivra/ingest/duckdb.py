@@ -10,6 +10,7 @@ from pathlib import Path
 import polars as pl
 
 from ..errors import DataIngestError
+from ..resources import ManagedFileHandle
 from .cache import CACHE_SIZE
 from .loaders import register_loader
 
@@ -28,7 +29,7 @@ def _is_duckdb_file(path: str) -> bool:
         True if file is DuckDB format
     """
     try:
-        with open(path, "rb") as f:
+        with ManagedFileHandle(path, "rb") as f:
             header = f.read(16)
 
         # DuckDB magic number

@@ -6,6 +6,7 @@ import fsspec
 import polars as pl
 
 from ..errors import DataIngestError
+from ..resources import ManagedFsspecFile
 from .cache import CACHE_SIZE
 from .loaders import register_loader
 
@@ -34,7 +35,7 @@ def read_toml(path: str) -> pl.LazyFrame:
         )
 
     try:
-        with fsspec.open(path, "rb") as f:
+        with ManagedFsspecFile(path, "rb") as f:
             data = tomllib.load(f)
 
         if not data:

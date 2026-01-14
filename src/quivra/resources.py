@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from enum import IntEnum
 from typing import Any, Callable, Dict, Generator, List, Optional, Union
 
+import fsspec
+
 from .log import logger
 
 
@@ -538,3 +540,57 @@ class ManagedDataFrame(ManagedResource):
         if self._df is None:
             return f"<ManagedDataFrame {self.name} (cleaned)>"
         return repr(self._df)
+
+
+class ManagedFsspecFile(ManagedResource):
+    """
+    Wraps fsspec.open() usage to ensure the file handle is closed on cleanup.
+    Suitable for use with remote files (S3, HTTP, etc.) or local files via fsspec.
+    """
+
+    def __init__(
+        self,
+        path: str,
+        mode: str = "rb",
+        priority: CleanupPriority = CleanupPriority.NORMAL,
+        **kwargs: Any,
+    ):
+        self.path = path
+        # fsspec.open() returns an OpenFile object which is a context manager.
+        # When we enter it, we get the file-like object.
+        self._open_file_ctx = fsspec.open(path, mode=mode, **kwargs)
+        self._file = self._open_file_ctx.__enter__()
+
+        super().__init__(
+            name=f"fsspec-{path}-{id(self)}",
+            priority=priority,
+            description=f"Fsspec file handle: {path}",
+        )
+
+    def cleanup(self) -> None:
+        # We manually entered the context, so we should manually exit it.
+        # This will close the file object.
+        try:
+            self._open_file_ctx.__exit__(None, None, None)
+            logger.debug("Closed fsspec file: %s", self.path)
+        except Exception as e:
+            logger.warning("Error closing fsspec file %s: %s", self.path, e)
+
+    # Forwarding file methods
+    def read(self, *args, **kwargs):
+        return self._file.read(*args, **kwargs)
+
+    def write(self, *args, **kwargs):
+        return self._file.write(*args, **kwargs)
+
+    def seek(self, *args, **kwargs):
+        return self._file.seek(*args, **kwargs)
+
+    def tell(self, *args, **kwargs):
+        return self._file.tell(*args, **kwargs)
+
+    def flush(self):
+        return self._file.flush()
+
+    def __iter__(self):
+        return iter(self._file)

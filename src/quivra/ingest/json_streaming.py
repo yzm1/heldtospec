@@ -32,6 +32,7 @@ import polars as pl
 
 from ..errors import DataIngestError
 from ..log import logger
+from ..resources import ManagedFileHandle, ManagedFsspecFile
 
 if TYPE_CHECKING:
     from typing import Any
@@ -165,7 +166,7 @@ def stream_json_to_lazyframe(
     item_count = 0
 
     try:
-        with open(p, "rb") as f:
+        with ManagedFileHandle(str(p), "rb") as f:
             for obj in _iter_json_items(f, json_prefix, use_float=True):
                 if not isinstance(obj, dict):
                     # Wrap primitives or lists in a dict
@@ -254,7 +255,7 @@ def stream_json_remote(
     item_count = 0
 
     try:
-        with fsspec.open(url, "rb") as f:
+        with ManagedFsspecFile(url, "rb") as f:
             for obj in _iter_json_items(f, json_prefix, use_float=True):
                 if not isinstance(obj, dict):
                     obj = {"value": obj}
@@ -309,7 +310,7 @@ def infer_json_prefix(path: str, max_depth: int = 5) -> str | None:
     import ijson
 
     try:
-        with open(path, "rb") as f:
+        with ManagedFileHandle(str(path), "rb") as f:
             parser = ijson.parse(f)
             current_path: list[str] = []
 

@@ -6,6 +6,7 @@ import polars as pl
 
 from ..errors import DataIngestError, RemoteSourceError
 from ..log import logger
+from ..resources import ManagedFsspecFile
 from .cache import CACHE_SIZE
 
 
@@ -65,15 +66,10 @@ def _read_json_remote(
     Cache size is configurable via QUIVRA_FILE_CACHE_SIZE environment variable.
     """
     logger.debug(f"Reading remote JSON: {path_str}")
-    try:
-        import fsspec
-    except ImportError as e:
-        raise DataIngestError(
-            "fsspec is required for remote file access. Install with: pip install fsspec"
-        ) from e
+    # fsspec is a core dependency, but we can keep the check or rely on imports
 
     try:
-        with fsspec.open(path_str, "r", encoding="utf-8") as f:
+        with ManagedFsspecFile(path_str, "r", encoding="utf-8") as f:
             raw_text = f.read()
         data = json.loads(raw_text)
 
