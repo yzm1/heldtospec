@@ -69,16 +69,20 @@ If no version is specified, Quivra attempts to detect it. You can upgrade legacy
 ### Templates & Inheritance
 Quivra supports configuration re-use through loading external files (mixins) and inheritance.
 
-**`defaults` (Mixins)**:
+**`defaults` (Mixins - Legacy)**:
 Load other configuration files before the current one. Useful for sharing common source definitions, output configurations, or metric packages. Items from these files are loaded first.
+
+**`includes` (Composition - Recommended)**:
+Load and merge multiple partial configuration files. Similar to `defaults` but uses clearer naming. Items from included files are merged in order.
 
 **`extends` (Inheritance)**:
 Specify a "parent" configuration file. The current file inherits everything from the parent. The current file can override specific items by matching their `name`.
 
 **Merge Order (Precedence)**:
-1. `defaults` (lowest priority)
-2. `extends` (medium priority)
-3. Current File (highest priority - overrides others)
+1. `defaults` (lowest priority - legacy support)
+2. `includes` (low-medium priority - preferred over defaults)
+3. `extends` (medium priority - parent config)
+4. Current File (highest priority - overrides all others)
 
 **Overriding Rules**:
 - **Lists (`sources`, `validate`)**: Items with the same `name` replace the inherited item entirely. New items are appended.
@@ -86,24 +90,54 @@ Specify a "parent" configuration file. The current file inherits everything from
 - **Fields**: Top-level fields (like `degradation`) in the child overwrite the parent.
 
 ```yaml
-# common.yaml
-metric_packages:
-  - quivra_ml
+# common-sources.yaml
+sources:
+  - name: users
+    files: [{alias: u, path: data/users.csv}]
+
+# common-outputs.yaml
+outputs:
+  - type: markdown
+    path: results.md
 
 # base.yaml
-defaults:
-  - common.yaml
+extends: null  # No parent
 sources:
   - name: transactions
-    files: [{alias: t1, path: old.csv}]
+    files: [{alias: t1, path: base/transactions.csv}]
+validate:
+  - name: base_checks
+    dataset: transactions
+    view: table
+    metrics: [row_count]
 
-# production.yaml (inherits base)
+# production.yaml (inherits base, includes partials)
 extends: base.yaml
+includes:
+  - common-sources.yaml
+  - common-outputs.yaml
+
 sources:
   - name: transactions
     # Completely overrides 'transactions' source from base.yaml
-    files: [{alias: t1, path: new_production_data.csv}]
+    files: [{alias: t1, path: prod/transactions.csv}]
+  # 'users' source from common-sources.yaml is also available
+
+validate:
+  - name: prod_checks
+    dataset: users
+    view: columns
+    metrics: [not_null, completeness]
 ```
+
+**Using `--show-resolved` to Debug**:
+To see the final merged configuration after all inheritance and includes are applied:
+
+```bash
+quivra --config production.yaml --show-resolved
+```
+
+This outputs the complete, resolved configuration in YAML format, showing exactly what Quivra will use.
 
 ### Main Sections
 The root level of a Quivra configuration file contains three main sections:
@@ -121,9 +155,16 @@ metric_packages: # Optional: custom metric packages to load
 
 | Field | Type | Required | Aliases | Description |
 |-------|------|----------|---------|-------------|
+| `version` | string | Recommended | - | Config schema version (e.g., `"v0.2"`) |
+| `extends` | string | No | - | Path to parent config file to inherit from (single inheritance) |
+| `includes` | list[string] | No | - | Paths to partial config files to merge (composition) |
+| `defaults` | list[string] | No | - | Legacy: Paths to config files to load first (use `includes` instead) |
 | `sources` | list[[SourceDefinition](#sources)] | Yes | `data_sources`, `datasets` | Defines logical datasets from files or databases |
 | `validate` | list[[ValidationTask](#validate)] | Yes | `analysis_tasks`, `estimators` | Defines validation checks to run on data sources |
 | `metric_packages` | list[string] | No | - | Python packages/modules containing custom metrics |
+| `runtime` | [RuntimeConfig](#runtime-configuration) | No | - | Runtime execution configuration (health, logging, memory, rate limits) |
+| `degradation` | [DegradationPolicy](#degradation-partial-failures) | No | - | Policy for handling partial failures |
+| `outputs` | list[dict] | No | - | Output destinations for validation results |
 
 ---
 
