@@ -3,7 +3,7 @@
 **Status**: In Progress (v0.2.0 Development)
 **Last Updated**: 2026-01-14
 
-**Progress**: 1004/1229 tasks complete (81.7%)
+**Progress**: 1006/1229 tasks complete (81.9%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -790,7 +790,7 @@
 | 11.5.3 | Refactor `FileSource` and `DatabaseSource` to use plugin system | 11.5.2 | src/quivra/ingest/ | Medium | Should | completed | A1 |
 | 11.5.4 | Update `load_source` to dispatch to registered plugins | 11.5.3 | src/quivra/ingest/core.py | Medium | Should | completed | A1 |
 | 11.5.5 | **Example:** REST API Source Plugin | 11.5.4 | examples/custom_sources/api.py | Medium | Could | completed | A1 |
-| 11.5.6 | **Example:** S3/GCS Source Plugin (using fsspec) | 11.5.4 | examples/custom_sources/cloud.py | Medium | Could | in-progress | A1 |
+| 11.5.6 | **Example:** S3/GCS Source Plugin (using fsspec) | 11.5.4 | examples/custom_sources/cloud.py | Medium | Could | ✅ | A1 |
 
 ### 11.6 Extensible Scopes (View Strategies)
 
@@ -820,7 +820,7 @@
 | 11.8.2 | Create `@register_validator` decorator | 11.8.1 | src/quivra/validation/registry.py | Low | Should | completed | A2 |
 | 11.8.3 | Refactor `ThresholdRule` (min/max/eq) as standard validators | 11.8.2 | src/quivra/validation/builtin_validators.py | Medium | Should | completed | A2 |
 | 11.8.4 | Update `AnalysisTask` to accept list of validators | 11.8.3 | src/quivra/config/models.py | High | Should | completed | A2 |
-| 11.8.5 | **Example:** Relative Change Validator (vs previous run) | 11.8.4 | examples/custom_validators/drift.py | Medium | Could | in-progress | A1 |
+| 11.8.5 | **Example:** Relative Change Validator (vs previous run) | 11.8.4 | examples/custom_validators/drift.py | Medium | Could | ✅ | A1 |
 | 11.8.6 | **Example:** Statistical Test Validator (p-value check) | 11.8.4 | examples/custom_validators/stats.py | Medium | Could | not-started | |
 
 ---
