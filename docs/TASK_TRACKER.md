@@ -1,9 +1,9 @@
 # Quivra Task Tracker
 
 **Status**: In Progress (v0.2.0 Development)
-**Last Updated**: 2026-01-13
+**Last Updated**: 2026-01-14
 
-**Progress**: 998/1229 tasks complete (81.2%)
+**Progress**: 999/1229 tasks complete (81.3%)
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
@@ -1061,7 +1061,7 @@
 | 16.2.7 | Implement `quivra contract init` - generate contract from data | 16.2.2, 12.4 | Uses inference | Medium | Should | completed | A2 |
 | 16.2.8 | Implement contract version diffing - detect breaking changes | 16.2.2 | src/quivra/contracts/differ.py | High | Could | not-started | |
 | 16.2.9 | Implement `quivra contract diff` CLI command | 16.2.8 | CLI | Low | Could | not-started | |
-| 16.2.10 | Implement `quivra contract docs` - generate markdown from contract | 16.2.2 | Documentation | Low | Could | not-started | |
+| 16.2.10 | Implement `quivra contract docs` - generate markdown from contract | 16.2.2 | Documentation | Low | Could | completed | A1 |
 | 16.2.11 | Add `contract:` reference in dataset config | 16.2.3, 16.1.3 | Link datasets to contracts | Low | Should | completed | A2 |
 | 16.2.12 | Document contract workflow with examples | 16.2.6, 16.2.7 | docs/CONTRACTS.md | Low | Should | completed | A1 |
 

@@ -7,6 +7,7 @@ from rich.console import Console
 from rich.panel import Panel
 
 from quivra.cli.contract_init import handle_contract_init
+from quivra.contracts.docs_generator import generate_markdown
 from quivra.contracts.mapper import checks_to_v1_config, contract_to_checks
 from quivra.contracts.parser import load_contract
 from quivra.errors import ConfigError, ExitCode
@@ -113,6 +114,61 @@ def verify_contract(contract_path: Path, data_path: Path) -> int:
         return ExitCode.UNEXPECTED_ERROR
 
 
+def generate_contract_docs(contract_path: Path, output_path: Path | None = None) -> int:
+    """
+    Generate markdown documentation from a contract file.
+
+    Args:
+        contract_path: Path to the contract YAML file
+        output_path: Optional output path for the markdown file (defaults to stdout)
+
+    Returns:
+        Exit code (0 for success, non-zero for error)
+    """
+    logger.info(f"Generating documentation for contract: {contract_path}")
+
+    try:
+        contract_file = load_contract(contract_path)
+
+        if output_path:
+            with open(output_path, "w", encoding="utf-8") as f:
+                generate_markdown(contract_file.contract, f)
+
+            console.print(
+                Panel(
+                    f"[green]✓ Documentation generated:[/green]\n{output_path}",
+                    title="Contract Documentation",
+                    border_style="green",
+                )
+            )
+        else:
+            # Write to stdout
+            import sys
+
+            generate_markdown(contract_file.contract, sys.stdout)
+
+        return ExitCode.SUCCESS
+
+    except ConfigError as e:
+        console.print(
+            Panel(
+                f"[red]✗ Contract load failed:[/red]\n{e}",
+                title="Documentation Error",
+                border_style="red",
+            )
+        )
+        return ExitCode.CONFIG_ERROR
+    except Exception as e:
+        console.print(
+            Panel(
+                f"[red]✗ Unexpected error:[/red]\n{e}",
+                title="Documentation Error",
+                border_style="red",
+            )
+        )
+        return ExitCode.UNEXPECTED_ERROR
+
+
 def register_contract_commands(subparsers):
     """
     Register contract-related subcommands.
@@ -147,6 +203,18 @@ def register_contract_commands(subparsers):
         "data_path", type=Path, help="Path to the data file (CSV, Parquet, JSON)"
     )
 
+    # docs command
+    docs_parser = contract_subparsers.add_parser(
+        "docs", help="Generate markdown documentation from contract"
+    )
+    docs_parser.add_argument(
+        "contract_path", type=Path, help="Path to the contract YAML file"
+    )
+    docs_parser.add_argument(
+        "--output", "-o", type=Path, help="Output markdown file (defaults to stdout)"
+    )
+
+
 def handle_contract_command(args) -> ExitCode:
     if args.contract_command == "lint":
         result = lint_contract(args.path)
@@ -157,5 +225,8 @@ def handle_contract_command(args) -> ExitCode:
     elif args.contract_command == "init":
         result = handle_contract_init(args)
         # handle_contract_init likely returns int or ExitCode, assuming int based on other handlers
+        return ExitCode.SUCCESS if result == 0 else ExitCode.CONFIG_ERROR
+    elif args.contract_command == "docs":
+        result = generate_contract_docs(args.contract_path, args.output)
         return ExitCode.SUCCESS if result == 0 else ExitCode.CONFIG_ERROR
     return ExitCode.CONFIG_ERROR

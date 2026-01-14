@@ -37,7 +37,7 @@ from ..validation.formatters import (
 )
 from .completion import handle_completion_commands
 from .config_loader import load_configs_from_paths
-from .contract import lint_contract, verify_contract
+from .contract import generate_contract_docs, lint_contract, verify_contract
 from .diff import handle_diff_command
 from .errors import format_config_error, format_data_error, print_error
 from .generate import handle_generate_command
@@ -122,6 +122,8 @@ def main() -> None:
 
             handle_contract_init(args)
             sys.exit(0)
+        elif args.contract_command == "docs":
+            sys.exit(generate_contract_docs(args.contract_path, args.output))
 
     if hasattr(args, "command") and args.command == "watch":
         from .watch import learn_baselines, run_detection, show_status
