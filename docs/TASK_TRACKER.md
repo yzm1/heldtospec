@@ -7,6 +7,8 @@
 
 **Release Strategy**:
 - **v0.2.0**: Complete all Should/Could tasks → Tag & upload to TestPyPI for validation
+- **v0.3.0**: Enhanced extensibility, improved docs, production-ready features
+- **v0.4.0**: Breaking changes cleanup, security hardening, enterprise features
 - **v1.0.0**: After real-world testing and feedback, promote to stable production release
 
 ---
@@ -788,8 +790,7 @@
 | 11.5.3 | Refactor `FileSource` and `DatabaseSource` to use plugin system | 11.5.2 | src/quivra/ingest/ | Medium | Should | completed | A1 |
 | 11.5.4 | Update `load_source` to dispatch to registered plugins | 11.5.3 | src/quivra/ingest/core.py | Medium | Should | completed | A1 |
 | 11.5.5 | **Example:** REST API Source Plugin | 11.5.4 | examples/custom_sources/api.py | Medium | Could | completed | A1 |
-| 11.5.6 | **Example:** S3/GCS Source Plugin (using fsspec) | 11.5.4 | examples/custom_sources/cloud.py | Medium | Could | not-started | |
-| 11.5.6 | **Example:** S3/GCS Source Plugin (using fsspec) | 11.5.4 | examples/custom_sources/cloud.py | Medium | Could | not-started | |
+| 11.5.6 | **Example:** S3/GCS Source Plugin (using fsspec) | 11.5.4 | examples/custom_sources/cloud.py | Medium | Could | in-progress | A1 |
 
 ### 11.6 Extensible Scopes (View Strategies)
 
@@ -819,7 +820,7 @@
 | 11.8.2 | Create `@register_validator` decorator | 11.8.1 | src/quivra/validation/registry.py | Low | Should | completed | A2 |
 | 11.8.3 | Refactor `ThresholdRule` (min/max/eq) as standard validators | 11.8.2 | src/quivra/validation/builtin_validators.py | Medium | Should | completed | A2 |
 | 11.8.4 | Update `AnalysisTask` to accept list of validators | 11.8.3 | src/quivra/config/models.py | High | Should | completed | A2 |
-| 11.8.5 | **Example:** Relative Change Validator (vs previous run) | 11.8.4 | examples/custom_validators/drift.py | Medium | Could | not-started | |
+| 11.8.5 | **Example:** Relative Change Validator (vs previous run) | 11.8.4 | examples/custom_validators/drift.py | Medium | Could | in-progress | A1 |
 | 11.8.6 | **Example:** Statistical Test Validator (p-value check) | 11.8.4 | examples/custom_validators/stats.py | Medium | Could | not-started | |
 
 ---
@@ -2135,6 +2136,150 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 ---
 
+## Phase 24: Pre-0.4.0 Release Preparation (Weeks 40-44)
+
+### 24.1: Backward Compatibility Cleanup
+
+**Objective**: Remove all deprecated features and aliases to prepare for clean v0.4.0 release
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 24.1.1 | Audit codebase for all deprecation warnings and deprecated features | None | src/, tests/ | Low | Must | not-started | |
+| 24.1.2 | Remove deprecated view strategy names (`slice_column_iterative`, etc.) | 4.1.3, 10.2.6 | src/quivra/views/strategies.py | Low | Must | not-started | |
+| 24.1.3 | Remove deprecated config v0.1 format support and migration code | 10.1.1 | src/quivra/config/ | Medium | Must | not-started | |
+| 24.1.4 | Remove deprecated CLI flags and commands | 10.2.6 | src/quivra/cli/main.py | Low | Must | not-started | |
+| 24.1.5 | Remove deprecated metric names and aliases | 10.3.5 | src/quivra/metrics/ | Low | Must | not-started | |
+| 24.1.6 | Remove deprecated environment variable names | 2.1.1 | src/quivra/config/ | Low | Should | not-started | |
+| 24.1.7 | Remove backward-compatible import paths (if any) | None | src/quivra/ | Low | Should | not-started | |
+| 24.1.8 | Update all error messages to remove references to deprecated features | 24.1.2-24.1.7 | src/quivra/ | Medium | Must | not-started | |
+| 24.1.9 | Create comprehensive BREAKING_CHANGES.md document for v0.4.0 | 24.1.2-24.1.7 | docs/BREAKING_CHANGES.md | Medium | Must | not-started | |
+| 24.1.10 | Update CHANGELOG.md with all breaking changes for v0.4.0 | 24.1.9 | CHANGELOG.md | Low | Must | not-started | |
+| 24.1.11 | Test that old configs fail with helpful migration messages | 24.1.3 | tests/integration/test_breaking_changes.py | Medium | Should | not-started | |
+| 24.1.12 | Update migration guide for v0.3.0 → v0.4.0 upgrade path | 24.1.9 | docs/MIGRATION_GUIDE.md | Medium | Must | not-started | |
+| 24.1.13 | Remove compatibility shims and polyfills | None | src/quivra/ | Low | Should | not-started | |
+
+### 24.2: Protocol Extensions & Enterprise Storage
+
+**Objective**: Document Polars' native cloud support; add extensibility for protocols Polars doesn't support (HDFS, SFTP, APIs, Kafka)
+
+**Note**: Polars natively handles S3, GCS, Azure via fsspec. This phase focuses on:
+1. Documenting what we get for free
+2. Adding support for protocols Polars doesn't cover
+3. Enterprise authentication patterns
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 24.2.1 | Audit and document Polars' native protocol support (S3, GCS, Azure, HTTP) | 1.2.1-1.2.6 | docs/STORAGE_PROTOCOLS.md | Low | Must | not-started | |
+| 24.2.2 | Document S3 authentication methods (credentials, IAM roles, profiles) | 24.2.1 | docs/STORAGE_PROTOCOLS.md | Low | Must | not-started | |
+| 24.2.3 | Document GCS authentication (service accounts, ADC, GOOGLE_APPLICATION_CREDENTIALS) | 24.2.1 | docs/STORAGE_PROTOCOLS.md | Low | Must | not-started | |
+| 24.2.4 | Document Azure authentication (connection strings, service principals, managed identity) | 24.2.1 | docs/STORAGE_PROTOCOLS.md | Low | Must | not-started | |
+| 24.2.5 | Create ADR for protocol extension architecture | 24.2.1 | docs/ADR/0025-protocol-extensions.md | Medium | Must | not-started | |
+| 24.2.6 | Design protocol handler plugin interface for unsupported protocols | 24.2.5 | src/quivra/ingest/protocols.py | Medium | Must | not-started | |
+| 24.2.7 | Add cloud-specific error detection and troubleshooting guidance | 24.2.1 | src/quivra/ingest/utils.py | Medium | Must | not-started | |
+| 24.2.8 | Create example config for S3 sources with various auth methods | 24.2.2 | examples/storage/s3_example.yaml | Low | Must | not-started | |
+| 24.2.9 | Create example config for GCS sources | 24.2.3 | examples/storage/gcs_example.yaml | Low | Must | not-started | |
+| 24.2.10 | Create example config for Azure Blob sources | 24.2.4 | examples/storage/azure_example.yaml | Low | Must | not-started | |
+| 24.2.11 | Test S3 access with mocked boto3/s3fs | 1.2.6 | tests/integration/test_s3.py | Medium | Must | not-started | |
+| 24.2.12 | Test GCS access with mocked gcsfs | 24.2.9 | tests/integration/test_gcs.py | Medium | Must | not-started | |
+| 24.2.13 | Test Azure Blob access with mocked adlfs | 24.2.10 | tests/integration/test_azure_blob.py | Medium | Must | not-started | |
+| 24.2.14 | Implement HDFS protocol handler as example extension | 24.2.6 | examples/custom_protocols/hdfs_handler.py | High | Should | not-started | |
+| 24.2.15 | Implement SFTP protocol handler as example extension | 24.2.6 | examples/custom_protocols/sftp_handler.py | High | Should | not-started | |
+| 24.2.16 | Implement REST API data source adapter | 24.2.6 | examples/custom_protocols/rest_api_source.py | High | Should | not-started | |
+| 24.2.17 | Document how to write custom protocol handlers | 24.2.6 | docs/CUSTOM_PROTOCOLS.md | Medium | Must | not-started | |
+| 24.2.18 | Add optional `quivra[s3]` extras with `s3fs` for explicit S3 optimization | None | pyproject.toml | Low | Should | not-started | |
+| 24.2.19 | Add optional `quivra[gcs]` extras with `gcsfs` for GCS support | None | pyproject.toml | Low | Should | not-started | |
+| 24.2.20 | Add optional `quivra[azure]` extras with `adlfs` for Azure support | None | pyproject.toml | Low | Should | not-started | |
+| 24.2.21 | Add optional `quivra[cloud]` extras bundle (s3fs + gcsfs + adlfs) | 24.2.18-24.2.20 | pyproject.toml | Low | Should | not-started | |
+| 24.2.22 | Add optional `quivra[hdfs]` extras with `pyarrow[hdfs]` | 24.2.14 | pyproject.toml | Low | Could | not-started | |
+| 24.2.23 | Add optional `quivra[sftp]` extras with `paramiko` | 24.2.15 | pyproject.toml | Low | Could | not-started | |
+| 24.2.24 | Document MinIO and S3-compatible storage (via S3 protocol) | 24.2.2 | docs/STORAGE_PROTOCOLS.md | Low | Should | not-started | |
+| 24.2.25 | Add environment variable reference for storage credentials | 24.2.1 | docs/ENV_REFERENCE.md | Low | Should | not-started | |
+| 24.2.26 | Create troubleshooting guide for protocol access errors | 24.2.7 | docs/STORAGE_PROTOCOLS.md | Medium | Should | not-started | |
+| 24.2.27 | Test error handling for missing credentials | 24.2.11-24.2.13 | tests/integration/test_protocol_errors.py | Medium | Should | not-started | |
+| 24.2.28 | Test error handling for network failures | 24.2.11-24.2.13 | tests/integration/test_protocol_errors.py | Medium | Should | not-started | |
+| 24.2.29 | Add protocol detection utility function | 24.2.1 | src/quivra/ingest/utils.py | Low | Should | not-started | |
+| 24.2.30 | Design authentication middleware architecture | 24.2.6 | src/quivra/auth/ | Medium | Could | not-started | |
+| 24.2.31 | Implement Kerberos authentication helper (enterprise) | 24.2.30 | src/quivra/auth/kerberos.py | High | Could | not-started | |
+| 24.2.32 | Implement OAuth2 token management helper | 24.2.30 | src/quivra/auth/oauth.py | High | Could | not-started | |
+| 24.2.33 | Create Kafka streaming source example | 24.2.6 | examples/custom_protocols/kafka_source.py | High | Could | not-started | |
+| 24.2.34 | Document enterprise authentication patterns | 24.2.30 | docs/ENTERPRISE_AUTH.md | Medium | Could | not-started | |
+
+### 24.3: Test Coverage & Issue Resolution
+
+**Objective**: Achieve 90%+ test coverage and fix all issues found during coverage analysis
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 24.3.1 | Run comprehensive coverage analysis across all modules | 6.2.1 | pytest --cov --cov-report=html | Low | Must | not-started | |
+| 24.3.2 | Identify and document all uncovered code paths | 24.3.1 | coverage report | Medium | Must | not-started | |
+| 24.3.3 | Write tests for uncovered branches in config.py | 24.3.2 | tests/unit/test_config.py | Medium | Must | not-started | |
+| 24.3.4 | Write tests for uncovered branches in ingest.py | 24.3.2 | tests/unit/test_ingest.py | Medium | Must | not-started | |
+| 24.3.5 | Write tests for uncovered branches in evaluator.py | 24.3.2 | tests/unit/test_evaluator.py | Medium | Must | not-started | |
+| 24.3.6 | Write tests for uncovered branches in validator.py | 24.3.2 | tests/unit/test_validator.py | Medium | Must | not-started | |
+| 24.3.7 | Write tests for uncovered error handling paths | 24.3.2 | tests/unit/test_error_handling.py | High | Must | not-started | |
+| 24.3.8 | Write tests for edge cases (empty files, single row, all nulls) | 24.3.2 | tests/unit/test_edge_cases.py | Medium | Must | not-started | |
+| 24.3.9 | Add tests for CLI error conditions and validation | 24.3.2 | tests/unit/test_cli_errors.py | Medium | Should | not-started | |
+| 24.3.10 | Add tests for all metric edge cases (division by zero, etc.) | 24.3.2 | tests/metrics/test_metrics_edge_cases.py | High | Should | not-started | |
+| 24.3.11 | Add tests for concurrent execution scenarios | None | tests/integration/test_concurrency.py | High | Should | not-started | |
+| 24.3.12 | Add tests for memory usage and leak detection | 7.2.1 | tests/integration/test_memory.py | High | Should | not-started | |
+| 24.3.13 | Add tests for large file handling (>1GB) | 7.1.2 | tests/integration/test_large_files.py | Medium | Should | not-started | |
+| 24.3.14 | Fix any bugs discovered during coverage testing | 24.3.2-24.3.13 | src/quivra/ | High | Must | not-started | |
+| 24.3.15 | Add mutation testing with `mutmut` to verify test quality | 24.3.1 | tests/ | High | Could | not-started | |
+| 24.3.16 | Document testing strategy and coverage requirements | 24.3.1 | docs/TESTING.md | Low | Should | not-started | |
+| 24.3.17 | Set up coverage requirements in CI (fail if <90%) | 24.3.1 | .github/workflows/ci.yml | Low | Should | not-started | |
+| 24.3.18 | Add coverage badge to README | 24.3.17 | README.md | Low | Should | not-started | |
+
+### 24.4: Security Audit
+
+**Objective**: Comprehensive security review and remediation before v0.4.0 release
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 24.4.1 | Run automated security scan with `bandit` | None | bandit -r src/ | Low | Must | not-started | |
+| 24.4.2 | Run dependency vulnerability scan with `safety` | None | safety check | Low | Must | not-started | |
+| 24.4.3 | Review and audit credential handling in all modules | None | src/quivra/auth/, src/quivra/ingest/ | High | Must | not-started | |
+| 24.4.4 | Audit environment variable usage for sensitive data exposure | 2.1.1 | src/quivra/config/ | Medium | Must | not-started | |
+| 24.4.5 | Review SQL query construction for injection vulnerabilities | 1.3.4 | src/quivra/ingest/db.py | High | Must | not-started | |
+| 24.4.6 | Audit file path handling for traversal attacks | 1.1.1, 1.2.1 | src/quivra/ingest/ | High | Must | not-started | |
+| 24.4.7 | Review YAML parsing for code injection risks | None | src/quivra/config/ | High | Must | not-started | |
+| 24.4.8 | Audit custom metric loading for code injection | 3.2.1 | src/quivra/registry.py | High | Must | not-started | |
+| 24.4.9 | Review logging for sensitive data leaks (passwords, tokens) | 2.3.1 | src/quivra/ | Medium | Must | not-started | |
+| 24.4.10 | Audit error messages for information disclosure | 2.3.2 | src/quivra/cli/errors.py | Medium | Must | not-started | |
+| 24.4.11 | Review network request handling for SSRF vulnerabilities | 1.2.3 | src/quivra/ingest/remote.py | High | Must | not-started | |
+| 24.4.12 | Implement secrets redaction in logs and error output | 24.4.9 | src/quivra/logger.py | Medium | Must | not-started | |
+| 24.4.13 | Add input validation for all user-provided config values | 2.2.2 | src/quivra/validator.py | High | Must | not-started | |
+| 24.4.14 | Implement secure defaults for all configuration options | None | src/quivra/config/models.py | Medium | Must | not-started | |
+| 24.4.15 | Add rate limiting for remote data source access | 1.2.3 | src/quivra/ingest/remote.py | Medium | Should | not-started | |
+| 24.4.16 | Implement timeout protections for all I/O operations | None | src/quivra/ingest/ | Medium | Must | not-started | |
+| 24.4.17 | Review and restrict file permissions for output files | 2.4.1 | src/quivra/cli/output.py | Low | Should | not-started | |
+| 24.4.18 | Add content-type validation for remote files | 1.2.3 | src/quivra/ingest/remote.py | Medium | Should | not-started | |
+| 24.4.19 | Implement size limits for file uploads/downloads | 1.2.3 | src/quivra/ingest/remote.py | Medium | Should | not-started | |
+| 24.4.20 | Audit regex patterns for ReDoS vulnerabilities | 3.3.6 | src/metrics/validity_checks.py | Medium | Should | not-started | |
+| 24.4.21 | Add supply chain security checks (SBOM generation) | None | tools/ | Low | Should | not-started | |
+| 24.4.22 | Document security best practices for users | 24.4.3-24.4.20 | docs/SECURITY_BEST_PRACTICES.md | Medium | Must | not-started | |
+| 24.4.23 | Create security policy and vulnerability disclosure process | X.8.1 | SECURITY.md | Low | Must | not-started | |
+| 24.4.24 | Set up GitHub security advisories | None | GitHub repo settings | Low | Should | not-started | |
+| 24.4.25 | Add security testing to CI pipeline | 24.4.1, 24.4.2 | .github/workflows/security.yml | Medium | Must | not-started | |
+| 24.4.26 | Implement CSP headers for any web components | 16.4.1 | src/quivra/ | Low | Could | not-started | |
+| 24.4.27 | Review authentication mechanisms for cloud providers | 24.2.5, 24.2.7 | src/quivra/auth/ | High | Must | not-started | |
+| 24.4.28 | Add digital signature verification for plugins (future) | None | src/quivra/registry.py | High | Could | not-started | |
+| 24.4.29 | Conduct penetration testing for API endpoints (if any) | 16.4.1 | tests/security/ | High | Could | not-started | |
+| 24.4.30 | Create incident response plan | None | docs/INCIDENT_RESPONSE.md | Low | Should | not-started | |
+
+### 24.5: Documentation Updates for v0.4.0
+
+| ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
+|----|-------------|--------------|--------------|-----------|----------|--------|-------|
+| 24.5.1 | Update all documentation for v0.4.0 breaking changes | 24.1.9 | docs/ | Medium | Must | not-started | |
+| 24.5.2 | Update README with v0.4.0 features and changes | 24.1.10 | README.md | Low | Must | not-started | |
+| 24.5.3 | Create v0.3.0 → v0.4.0 migration video/tutorial | 24.1.12 | docs/ | Medium | Should | not-started | |
+| 24.5.4 | Update all example configs to v0.4.0 format | 24.1.3 | examples/ | Medium | Must | not-started | |
+| 24.5.5 | Document new cloud provider support | 24.2.3 | docs/CLOUD_PROVIDERS.md | Medium | Must | not-started | |
+| 24.5.6 | Update security documentation | 24.4.22 | docs/SECURITY_BEST_PRACTICES.md | Medium | Must | not-started | |
+| 24.5.7 | Create v0.4.0 release notes | 24.1.10 | docs/RELEASE_NOTES_0.4.0.md | Medium | Must | not-started | |
+
+---
+
 ## Summary Statistics (Final - Full Coverage)
 
 ### By Phase
@@ -2165,17 +2310,18 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | **21: Production Readiness** | 77 | 1 | 53 | 23 | 0 |
 | **22: Performance Optimization** | 86 | 0 | 63 | 23 | 0 |
 | **23: Extensibility & Enterprise** | 55 | 0 | 42 | 13 | 0 |
+| **24: Pre-0.4.0 Release** | 100 | 51 | 35 | 14 | 0 |
 | **X: Cross-Cutting** | 34 | 3 | 22 | 9 | 0 |
-| **TOTAL** | **1260** | **133** | **879** | **268** | **0** |
+| **TOTAL** | **1360** | **184** | **914** | **282** | **0** |
 
 ### By Priority
 
-| Priority | Count | Estimated Effort |
-|----------|-------|------------------|
-| **Must** | 133 | ~11% of roadmap |
-| **Should** | 879 | ~70% of roadmap |
-| **Could** | 268 | ~21% of roadmap |
-| **Won't** | 0 | N/A |
+| Priority | Count | Estimated Effort | Percentage |
+|----------|-------|------------------|------------|
+| **Must** | 184 | ~14% of roadmap | Critical path |
+| **Should** | 914 | ~67% of roadmap | Important features |
+| **Could** | 282 | ~21% of roadmap | Nice-to-haves |
+| **Won't** | 0 | N/A | Out of scope |
 
 ### Task Distribution by Complexity
 
