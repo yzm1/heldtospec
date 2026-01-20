@@ -6,11 +6,13 @@ import sys
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../src")))
 
 import json
+from datetime import date, datetime
 from pathlib import Path
 
 import polars as pl
 import pytest
 import yaml
+from hypothesis import strategies as st
 
 # --- Directory Fixtures (Unchanged) ---
 
@@ -377,7 +379,19 @@ def sample_df_with_outliers() -> pl.DataFrame:
     return pl.DataFrame(
         {
             "id": list(range(1, 12)),
-            "normal_values": [10, 12, 11, 13, 12, 11, 10, 12, 11, 1000, -500],  # Last two are outliers
+            "normal_values": [
+                10,
+                12,
+                11,
+                13,
+                12,
+                11,
+                10,
+                12,
+                11,
+                1000,
+                -500,
+            ],  # Last two are outliers
             "category": ["A"] * 5 + ["B"] * 6,
         }
     )
@@ -438,3 +452,129 @@ def mock_metric_result():
         return MetricResult(value=value, passed=passed, details=details or {})
 
     return _create
+
+
+# --- Task 21.2.3/21.2.4: Hypothesis Strategies ---
+
+
+_SAFE_NAME_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789_"
+
+
+def _safe_name_strategy(
+    min_size: int = 1, max_size: int = 12
+) -> st.SearchStrategy[str]:
+    """Strategy for safe identifiers used in config names."""
+    return st.text(
+        alphabet=_SAFE_NAME_ALPHABET,
+        min_size=min_size,
+        max_size=max_size,
+    ).filter(lambda value: value[0].isalpha())
+
+
+def _optional(strategy: st.SearchStrategy) -> st.SearchStrategy:
+    """Allow None values in a base strategy."""
+    return st.one_of(st.none(), strategy)
+
+
+st_int_values = _optional(st.integers(min_value=-(2**31), max_value=2**31 - 1))
+st_float_values = _optional(
+    st.floats(
+        allow_nan=False,
+        allow_infinity=False,
+        min_value=-1e6,
+        max_value=1e6,
+    )
+)
+st_string_values = _optional(
+    st.text(
+        min_size=0, max_size=50, alphabet=st.characters(blacklist_categories=("Cs",))
+    )
+)
+st_bool_values = _optional(st.booleans())
+st_date_values = _optional(
+    st.dates(min_value=date(2000, 1, 1), max_value=date(2030, 12, 31))
+)
+st_datetime_values = _optional(
+    st.datetimes(min_value=datetime(2000, 1, 1), max_value=datetime(2030, 12, 31))
+)
+
+
+@st.composite
+def st_column_spec(draw):
+    """Generate a column specification for DataFrame strategies."""
+    name = draw(_safe_name_strategy())
+    kind = draw(st.sampled_from(["int", "float", "string", "bool", "date", "datetime"]))
+    if kind == "int":
+        strategy = st_int_values
+    elif kind == "float":
+        strategy = st_float_values
+    elif kind == "string":
+        strategy = st_string_values
+    elif kind == "bool":
+        strategy = st_bool_values
+    elif kind == "date":
+        strategy = st_date_values
+    else:
+        strategy = st_datetime_values
+
+    return {"name": name, "strategy": strategy, "kind": kind}
+
+
+@st.composite
+def st_polars_dataframe(
+    draw,
+    min_rows: int = 1,
+    max_rows: int = 50,
+    min_cols: int = 1,
+    max_cols: int = 6,
+):
+    """Generate a Polars DataFrame with bounded size and mixed column types."""
+    row_count = draw(st.integers(min_value=min_rows, max_value=max_rows))
+    columns = draw(
+        st.lists(
+            st_column_spec(),
+            min_size=min_cols,
+            max_size=max_cols,
+            unique_by=lambda spec: spec["name"],
+        )
+    )
+
+    data: dict[str, list] = {}
+    for spec in columns:
+        values = draw(
+            st.lists(spec["strategy"], min_size=row_count, max_size=row_count)
+        )
+        data[spec["name"]] = values
+
+    return pl.DataFrame(data)
+
+
+@st.composite
+def st_valid_config(draw):
+    """Generate a minimal valid config dictionary."""
+    source_name = draw(_safe_name_strategy())
+    task_name = draw(_safe_name_strategy())
+    file_alias = draw(_safe_name_strategy())
+
+    config = {
+        "data_sources": [
+            {
+                "name": source_name,
+                "files": [
+                    {
+                        "alias": file_alias,
+                        "path": "data/sample.csv",
+                    }
+                ],
+            }
+        ],
+        "analysis_tasks": [
+            {
+                "name": task_name,
+                "dataset": source_name,
+                "view": "column_global",
+                "default_metrics": ["row_count"],
+            }
+        ],
+    }
+    return config

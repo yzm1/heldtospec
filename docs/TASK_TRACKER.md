@@ -1537,6 +1537,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 19.3.1 | Fix 10+ failing integration tests | None | tests/integration/ | Medium | Must | completed | A1 |
 | 19.3.2 | Resolve test collection error in integration suite | None | pytest output | Low | Must | completed | A1 |
 | 19.3.3 | Increase test coverage (currently ~78%) to 85%+ | 19.3.1 | pytest-cov | Medium | Should | in-progress | A3 |
+| 19.3.4 | Fix integration test import error in `test_new_metrics.py` | None | tests/integration/test_new_metrics.py | Low | Should | in-progress | A3 |
+| 19.3.5 | Resolve pytest import mismatch for duplicate `test_generator` modules | None | tests/generate/test_generator.py, tests/unit/migrate/gx/test_generator.py | Low | Should | in-progress | A3 |
 
 ### 19.4: Large File Refactoring
 
@@ -1736,8 +1738,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 21.2.1 | **Research:** Property-based testing best practices for data validation | None | Hypothesis docs, research | Medium | Must | completed | A2 |
 | 21.2.2 | Document property testing strategy (invariants, generators, shrinking) | 21.2.1 | docs/ADR/0030-property-testing.md | Low | Should | completed | A2 |
-| 21.2.3 | Create Hypothesis strategies for generating test DataFrames | 21.2.1 | tests/conftest.py | Medium | Should | not-started | |
-| 21.2.4 | Create Hypothesis strategies for generating valid configs | 21.2.3 | tests/conftest.py | Medium | Should | not-started | |
+| 21.2.3 | Create Hypothesis strategies for generating test DataFrames | 21.2.1 | tests/conftest.py | Medium | Should | completed | A2 |
+| 21.2.4 | Create Hypothesis strategies for generating valid configs | 21.2.3 | tests/conftest.py | Medium | Should | completed | A2 |
 | 21.2.5 | Add property tests for null-handling metrics (nulls anywhere shouldn't crash) | 21.2.3 | tests/property/ | Medium | Should | not-started | |
 | 21.2.6 | Add property tests for numeric metrics (edge cases: inf, nan, very large) | 21.2.3 | tests/property/ | Medium | Should | not-started | |
 | 21.2.7 | Add property tests for string metrics (unicode, empty, very long) | 21.2.3 | tests/property/ | Medium | Should | not-started | |
@@ -2144,7 +2146,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 24.1.1 | Audit codebase for all deprecation warnings and deprecated features | None | src/, tests/ | Low | Must | in-progress | A4 |
+| 24.1.1 | Audit codebase for all deprecation warnings and deprecated features | None | src/, tests/, docs/plans/PLAN_deprecation_audit.md | Low | Must | completed | A4 |
 | 24.1.2 | Remove deprecated view strategy names (`slice_column_iterative`, etc.) | 4.1.3, 10.2.6 | src/quivra/views/strategies.py | Low | Must | not-started | |
 | 24.1.3 | Remove deprecated config v0.1 format support and migration code | 10.1.1 | src/quivra/config/ | Medium | Must | not-started | |
 | 24.1.4 | Remove deprecated CLI flags and commands | 10.2.6 | src/quivra/cli/main.py | Low | Must | not-started | |
@@ -2169,13 +2171,13 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 24.2.1 | Audit and document Polars' native protocol support (S3, GCS, Azure, HTTP) | 1.2.1-1.2.6 | docs/STORAGE_PROTOCOLS.md | Low | Must | in-progress | A1 |
-| 24.2.2 | Document S3 authentication methods (credentials, IAM roles, profiles) | 24.2.1 | docs/STORAGE_PROTOCOLS.md | Low | Must | in-progress | A1 |
-| 24.2.3 | Document GCS authentication (service accounts, ADC, GOOGLE_APPLICATION_CREDENTIALS) | 24.2.1 | docs/STORAGE_PROTOCOLS.md | Low | Must | in-progress | A1 |
-| 24.2.4 | Document Azure authentication (connection strings, service principals, managed identity) | 24.2.1 | docs/STORAGE_PROTOCOLS.md | Low | Must | in-progress | A1 |
+| 24.2.1 | Audit and document Polars' native protocol support (S3, GCS, Azure, HTTP) | 1.2.1-1.2.6 | docs/STORAGE_PROTOCOLS.md | Low | Must | completed | A1 |
+| 24.2.2 | Document S3 authentication methods (credentials, IAM roles, profiles) | 24.2.1 | docs/STORAGE_PROTOCOLS.md | Low | Must | completed | A1 |
+| 24.2.3 | Document GCS authentication (service accounts, ADC, GOOGLE_APPLICATION_CREDENTIALS) | 24.2.1 | docs/STORAGE_PROTOCOLS.md | Low | Must | completed | A1 |
+| 24.2.4 | Document Azure authentication (connection strings, service principals, managed identity) | 24.2.1 | docs/STORAGE_PROTOCOLS.md | Low | Must | completed | A1 |
 | 24.2.5 | Create ADR for protocol extension architecture | 24.2.1 | docs/ADR/0025-protocol-extensions.md | Medium | Must | not-started | |
 | 24.2.6 | Design protocol handler plugin interface for unsupported protocols | 24.2.5 | src/quivra/ingest/protocols.py | Medium | Must | not-started | |
-| 24.2.7 | Add cloud-specific error detection and troubleshooting guidance | 24.2.1 | src/quivra/ingest/utils.py | Medium | Must | not-started | |
+| 24.2.7 | Add cloud-specific error detection and troubleshooting guidance | 24.2.1 | src/quivra/ingest/utils.py | Medium | Must | completed | A1 |
 | 24.2.8 | Create example config for S3 sources with various auth methods | 24.2.2 | examples/storage/s3_example.yaml | Low | Must | not-started | |
 | 24.2.9 | Create example config for GCS sources | 24.2.3 | examples/storage/gcs_example.yaml | Low | Must | not-started | |
 | 24.2.10 | Create example config for Azure Blob sources | 24.2.4 | examples/storage/azure_example.yaml | Low | Must | not-started | |
@@ -2186,18 +2188,18 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 24.2.15 | Implement SFTP protocol handler as example extension | 24.2.6 | examples/custom_protocols/sftp_handler.py | High | Should | not-started | |
 | 24.2.16 | Implement REST API data source adapter | 24.2.6 | examples/custom_protocols/rest_api_source.py | High | Should | not-started | |
 | 24.2.17 | Document how to write custom protocol handlers | 24.2.6 | docs/CUSTOM_PROTOCOLS.md | Medium | Must | not-started | |
-| 24.2.18 | Add optional `quivra[s3]` extras with `s3fs` for explicit S3 optimization | None | pyproject.toml | Low | Should | not-started | |
-| 24.2.19 | Add optional `quivra[gcs]` extras with `gcsfs` for GCS support | None | pyproject.toml | Low | Should | not-started | |
-| 24.2.20 | Add optional `quivra[azure]` extras with `adlfs` for Azure support | None | pyproject.toml | Low | Should | not-started | |
-| 24.2.21 | Add optional `quivra[cloud]` extras bundle (s3fs + gcsfs + adlfs) | 24.2.18-24.2.20 | pyproject.toml | Low | Should | not-started | |
+| 24.2.18 | Add optional `quivra[s3]` extras with `s3fs` for explicit S3 optimization | None | pyproject.toml | Low | Should | completed | A1 |
+| 24.2.19 | Add optional `quivra[gcs]` extras with `gcsfs` for GCS support | None | pyproject.toml | Low | Should | completed | A1 |
+| 24.2.20 | Add optional `quivra[azure]` extras with `adlfs` for Azure support | None | pyproject.toml | Low | Should | completed | A1 |
+| 24.2.21 | Add optional `quivra[cloud]` extras bundle (s3fs + gcsfs + adlfs) | 24.2.18-24.2.20 | pyproject.toml | Low | Should | completed | A1 |
 | 24.2.22 | Add optional `quivra[hdfs]` extras with `pyarrow[hdfs]` | 24.2.14 | pyproject.toml | Low | Could | not-started | |
 | 24.2.23 | Add optional `quivra[sftp]` extras with `paramiko` | 24.2.15 | pyproject.toml | Low | Could | not-started | |
-| 24.2.24 | Document MinIO and S3-compatible storage (via S3 protocol) | 24.2.2 | docs/STORAGE_PROTOCOLS.md | Low | Should | not-started | |
-| 24.2.25 | Add environment variable reference for storage credentials | 24.2.1 | docs/ENV_REFERENCE.md | Low | Should | not-started | |
-| 24.2.26 | Create troubleshooting guide for protocol access errors | 24.2.7 | docs/STORAGE_PROTOCOLS.md | Medium | Should | not-started | |
+| 24.2.24 | Document MinIO and S3-compatible storage (via S3 protocol) | 24.2.2 | docs/STORAGE_PROTOCOLS.md | Low | Should | completed | A1 |
+| 24.2.25 | Add environment variable reference for storage credentials | 24.2.1 | docs/ENV_REFERENCE.md | Low | Should | completed | A1 |
+| 24.2.26 | Create troubleshooting guide for protocol access errors | 24.2.7 | docs/STORAGE_PROTOCOLS.md | Medium | Should | completed | A1 |
 | 24.2.27 | Test error handling for missing credentials | 24.2.11-24.2.13 | tests/integration/test_protocol_errors.py | Medium | Should | not-started | |
 | 24.2.28 | Test error handling for network failures | 24.2.11-24.2.13 | tests/integration/test_protocol_errors.py | Medium | Should | not-started | |
-| 24.2.29 | Add protocol detection utility function | 24.2.1 | src/quivra/ingest/utils.py | Low | Should | not-started | |
+| 24.2.29 | Add protocol detection utility function | 24.2.1 | src/quivra/ingest/utils.py | Low | Should | completed | A1 |
 | 24.2.30 | Design authentication middleware architecture | 24.2.6 | src/quivra/auth/ | Medium | Could | not-started | |
 | 24.2.31 | Implement Kerberos authentication helper (enterprise) | 24.2.30 | src/quivra/auth/kerberos.py | High | Could | not-started | |
 | 24.2.32 | Implement OAuth2 token management helper | 24.2.30 | src/quivra/auth/oauth.py | High | Could | not-started | |
