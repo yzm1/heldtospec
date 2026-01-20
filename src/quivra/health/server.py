@@ -6,7 +6,7 @@ Runs in a background thread to avoid blocking the main execution.
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from ..log import logger
 from .status import HealthStatus, ServiceState
@@ -24,7 +24,7 @@ class HealthRequestHandler(BaseHTTPRequestHandler):
         "/status": "handle_status",
     }
 
-    def do_GET(self):  # noqa: N802
+    def do_GET(self) -> None:  # noqa: N802
         """Handle GET requests."""
         # Normalize path (remove query params)
         path = self.path.split("?")[0]
@@ -39,11 +39,11 @@ class HealthRequestHandler(BaseHTTPRequestHandler):
         else:
             self.send_error(404, "Not Found")
 
-    def log_message(self, format, *args):  # noqa: A002
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
         """Suppress default logging to stdout/stderr."""
         pass
 
-    def _send_json(self, data: dict, status: int = 200):
+    def _send_json(self, data: dict[str, Any], status: int = 200) -> None:
         """Send JSON response."""
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
@@ -52,19 +52,19 @@ class HealthRequestHandler(BaseHTTPRequestHandler):
 
     def _send_text(
         self, text: str, status: int = 200, content_type: str = "text/plain"
-    ):
+    ) -> None:
         """Send text response."""
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.end_headers()
         self.wfile.write(text.encode("utf-8"))
 
-    def handle_health(self):
+    def handle_health(self) -> None:
         """Liveness probe. Returns 200 if server is running."""
         # Simple check: if we are handling requests, we are alive.
         self._send_text("OK")
 
-    def handle_ready(self):
+    def handle_ready(self) -> None:
         """Readiness probe. Returns 200 if logic is ready, 503 if starting."""
         status = HealthStatus()
         state = status.state
@@ -76,12 +76,12 @@ class HealthRequestHandler(BaseHTTPRequestHandler):
         else:
             self._send_text("Ready")
 
-    def handle_status(self):
+    def handle_status(self) -> None:
         """Detailed JSON status."""
         status = HealthStatus()
         self._send_json(status.get_status_dict())
 
-    def handle_metrics(self):
+    def handle_metrics(self) -> None:
         """Prometheus-compatible metrics."""
         status = HealthStatus()
         metrics = status.get_status_dict()
@@ -109,14 +109,14 @@ class HealthRequestHandler(BaseHTTPRequestHandler):
 class HealthServer(threading.Thread):
     """Background thread running the HTTP server."""
 
-    def __init__(self, host: str = "0.0.0.0", port: int = 8080):
+    def __init__(self, host: str = "0.0.0.0", port: int = 8080) -> None:
         super().__init__(daemon=True)
         self.host = host
         self.port = port
-        self.server = None
+        self.server: ThreadingHTTPServer | None = None
         self._stop_event = threading.Event()
 
-    def run(self):
+    def run(self) -> None:
         try:
             self.server = ThreadingHTTPServer(
                 (self.host, self.port), HealthRequestHandler
@@ -126,7 +126,7 @@ class HealthServer(threading.Thread):
         except Exception as e:
             logger.error(f"Health server failed to start: {e}")
 
-    def stop(self):
+    def stop(self) -> None:
         """Stop the server."""
         if self.server:
             logger.info("Stopping health server...")

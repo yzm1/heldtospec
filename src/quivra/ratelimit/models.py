@@ -64,7 +64,7 @@ class RateLimitConfig(BaseModel):
     )
 
     @model_validator(mode="after")
-    def set_default_burst_size(self):
+    def set_default_burst_size(self) -> "RateLimitConfig":
         """Set default burst size based on requests_per_second if not specified."""
         if self.burst_size is None and self.requests_per_second:
             # Default burst size is 2x the per-second rate
