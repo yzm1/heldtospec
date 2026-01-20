@@ -41,7 +41,7 @@ def get_current_memory_usage() -> int:
         # ru_maxrss is in kilobytes on Linux
         usage_kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
         return usage_kb * 1024
-    except ImportError:
+    except ImportError as e:
         logger.debug(f"Failed to get memory usage: {e}")
         return 0
 
@@ -92,10 +92,14 @@ class CleanupRegistry:
     Supports scoping for localised cleanup.
     """
 
-    _instance = None
+    _instance: "CleanupRegistry | None" = None
     _lock = threading.RLock()
+    _initialized: bool
+    _scopes: list[dict[str, CleanupEntry]]
+    _is_cleaning: bool
+    _signal_handlers_installed: bool
 
-    def __new__(cls):
+    def __new__(cls) -> "CleanupRegistry":
         if cls._instance is None:
             with cls._lock:
                 if cls._instance is None:
@@ -103,7 +107,7 @@ class CleanupRegistry:
                     cls._instance._initialized = False
         return cls._instance
 
-    def __init__(self):
+    def __init__(self) -> None:
         if getattr(self, "_initialized", False):
             return
 
@@ -166,7 +170,7 @@ class CleanupRegistry:
                     name,
                 )
 
-    def cleanup_all(self, *args) -> None:
+    def cleanup_all(self, *args: Any) -> None:
         """
         Executes ALL registered cleanup tasks across ALL scopes.
         Used for atexit and signal handlers.
@@ -240,7 +244,7 @@ class CleanupRegistry:
         if self._signal_handlers_installed:
             return
 
-        def _handler(signum, frame):
+        def _handler(signum: int, frame: Any) -> None:
             logger.info("Received signal %s. Triggering cleanup...", signum)
             self.cleanup_all()
             # Restore default handler and re-raise (or exit with code)
@@ -264,10 +268,10 @@ cleanup_registry = CleanupRegistry()
 
 
 # Decorator for function-scope cleanup
-def ensure_cleanup(func):
+def ensure_cleanup(func: Callable[..., Any]) -> Callable[..., Any]:
     """Decorator to run the function within a cleanup_registry.cleanup_scope()."""
 
-    def wrapper(*args, **kwargs):
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
         with cleanup_registry.cleanup_scope():
             return func(*args, **kwargs)
 
@@ -323,10 +327,10 @@ class ManagedResource(ABC):
         finally:
             self._unregister()
 
-    def __enter__(self):
+    def __enter__(self) -> "ManagedResource":
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
         self.close()
 
 
@@ -362,16 +366,16 @@ class ManagedTempFile(ManagedResource):
             description=f"Temporary file: {self.name}",
         )
 
-    def write(self, *args, **kwargs):
+    def write(self, *args: Any, **kwargs: Any) -> Any:
         return self._file.write(*args, **kwargs)
 
-    def read(self, *args, **kwargs):
+    def read(self, *args: Any, **kwargs: Any) -> Any:
         return self._file.read(*args, **kwargs)
 
-    def seek(self, *args, **kwargs):
+    def seek(self, *args: Any, **kwargs: Any) -> Any:
         return self._file.seek(*args, **kwargs)
 
-    def flush(self):
+    def flush(self) -> None:
         return self._file.flush()
 
     def cleanup(self) -> None:
@@ -448,22 +452,22 @@ class ManagedFileHandle(ManagedResource):
                 logger.warning("Error closing file %s: %s", self.file_path, e)
 
     # Forwarding file methods
-    def read(self, *args, **kwargs):
+    def read(self, *args: Any, **kwargs: Any) -> Any:
         return self._file.read(*args, **kwargs)
 
-    def write(self, *args, **kwargs):
+    def write(self, *args: Any, **kwargs: Any) -> Any:
         return self._file.write(*args, **kwargs)
 
-    def seek(self, *args, **kwargs):
+    def seek(self, *args: Any, **kwargs: Any) -> Any:
         return self._file.seek(*args, **kwargs)
 
-    def tell(self, *args, **kwargs):
+    def tell(self, *args: Any, **kwargs: Any) -> Any:
         return self._file.tell(*args, **kwargs)
 
-    def flush(self):
+    def flush(self) -> None:
         return self._file.flush()
 
-    def __iter__(self):
+    def __iter__(self) -> Any:
         return iter(self._file)
 
 
@@ -577,20 +581,20 @@ class ManagedFsspecFile(ManagedResource):
             logger.warning("Error closing fsspec file %s: %s", self.path, e)
 
     # Forwarding file methods
-    def read(self, *args, **kwargs):
+    def read(self, *args: Any, **kwargs: Any) -> Any:
         return self._file.read(*args, **kwargs)
 
-    def write(self, *args, **kwargs):
+    def write(self, *args: Any, **kwargs: Any) -> Any:
         return self._file.write(*args, **kwargs)
 
-    def seek(self, *args, **kwargs):
+    def seek(self, *args: Any, **kwargs: Any) -> Any:
         return self._file.seek(*args, **kwargs)
 
-    def tell(self, *args, **kwargs):
+    def tell(self, *args: Any, **kwargs: Any) -> Any:
         return self._file.tell(*args, **kwargs)
 
-    def flush(self):
-        return self._file.flush()
+    def flush(self) -> None:
+        self._file.flush()
 
-    def __iter__(self):
+    def __iter__(self) -> Any:
         return iter(self._file)

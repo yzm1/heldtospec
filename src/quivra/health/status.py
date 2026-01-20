@@ -44,10 +44,12 @@ class _HealthStatusState:
 class HealthStatus:
     """Thread-safe singleton for tracking health status."""
 
-    _instance = None
+    _instance: "HealthStatus | None" = None
     _lock = threading.Lock()
+    _data: _HealthStatusState
+    _data_lock: threading.RLock
 
-    def __new__(cls):
+    def __new__(cls) -> "HealthStatus":
         if cls._instance is None:
             with cls._lock:
                 if cls._instance is None:

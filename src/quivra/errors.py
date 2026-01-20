@@ -15,7 +15,7 @@ Exception classes are organized into functional categories:
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -92,7 +92,7 @@ class ConfigError(QuivraError):
         *,
         config_path: str | Path | None = None,
         field: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         details = kwargs.pop("details", {})
         if config_path:
@@ -111,7 +111,7 @@ class ConfigParseError(ConfigError):
         *,
         line: int | None = None,
         column: int | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         details = kwargs.pop("details", {})
         if line is not None:
@@ -130,7 +130,7 @@ class ConfigValidationError(ConfigError):
 class MetricNotFoundError(ConfigError):
     """Raised when a metric referenced in config doesn't exist in registry."""
 
-    def __init__(self, metric_name: str, **kwargs) -> None:
+    def __init__(self, metric_name: str, **kwargs: Any) -> None:
         super().__init__(
             f"Unknown metric: '{metric_name}'",
             details={"metric_name": metric_name, **kwargs.pop("details", {})},
@@ -142,7 +142,7 @@ class MetricNotFoundError(ConfigError):
 class DataSourceNotFoundError(ConfigError):
     """Raised when a data source referenced in config doesn't exist."""
 
-    def __init__(self, source_name: str, **kwargs) -> None:
+    def __init__(self, source_name: str, **kwargs: Any) -> None:
         super().__init__(
             f"Unknown data source: '{source_name}'",
             details={"source_name": source_name, **kwargs.pop("details", {})},
@@ -167,7 +167,7 @@ class DataIngestError(QuivraError):
         message: str,
         *,
         source: str | Path | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         details = kwargs.pop("details", {})
         if source:
@@ -178,7 +178,7 @@ class DataIngestError(QuivraError):
 class FileNotFoundError_(DataIngestError):
     """Raised when a data file cannot be found."""
 
-    def __init__(self, path: str | Path, **kwargs) -> None:
+    def __init__(self, path: str | Path, **kwargs: Any) -> None:
         super().__init__(
             f"File not found: {path}",
             source=path,
@@ -189,7 +189,9 @@ class FileNotFoundError_(DataIngestError):
 class UnsupportedFormatError(DataIngestError):
     """Raised when the file format is not supported."""
 
-    def __init__(self, path: str | Path, format_: str | None = None, **kwargs) -> None:
+    def __init__(
+        self, path: str | Path, format_: str | None = None, **kwargs: Any
+    ) -> None:
         fmt_info = f" (detected: {format_})" if format_ else ""
         super().__init__(
             f"Unsupported file format{fmt_info}: {path}",
@@ -211,7 +213,7 @@ class RemoteSourceError(DataIngestError):
         *,
         url: str | None = None,
         status_code: int | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         details = kwargs.pop("details", {})
         if url:
@@ -230,7 +232,7 @@ class S3Error(RemoteSourceError):
         *,
         bucket: str | None = None,
         key: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         details = kwargs.pop("details", {})
         if bucket:
@@ -248,7 +250,7 @@ class DatabaseConnectionError(DataIngestError):
         message: str,
         *,
         connection_string: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         details = kwargs.pop("details", {})
         if connection_string:
@@ -265,7 +267,7 @@ class QueryExecutionError(DataIngestError):
         message: str,
         *,
         query: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         details = kwargs.pop("details", {})
         if query:
@@ -284,7 +286,7 @@ class DataJoinError(QuivraError):
         left_source: str | None = None,
         right_source: str | None = None,
         join_keys: list[str] | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         details = kwargs.pop("details", {})
         if left_source:
@@ -305,7 +307,7 @@ class SchemaError(DataIngestError):
         *,
         expected_columns: list[str] | None = None,
         actual_columns: list[str] | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         details = kwargs.pop("details", {})
         if expected_columns:
@@ -332,7 +334,7 @@ class MetricError(QuivraError):
         *,
         metric_name: str | None = None,
         column: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         details = kwargs.pop("details", {})
         if metric_name:
@@ -356,7 +358,7 @@ class MetricTimeoutError(MetricError):
         message: str,
         *,
         timeout_seconds: float | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         details = kwargs.pop("details", {})
         if timeout_seconds is not None:
@@ -373,7 +375,7 @@ class MetricParameterError(MetricError):
         *,
         parameter_name: str | None = None,
         parameter_value: object = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         details = kwargs.pop("details", {})
         if parameter_name:
@@ -393,7 +395,7 @@ class ThresholdViolationError(MetricError):
         actual_value: float | None = None,
         threshold: float | None = None,
         operator: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         details = kwargs.pop("details", {})
         if actual_value is not None:
@@ -421,7 +423,7 @@ class ScopeError(QuivraError):
         message: str,
         *,
         scope_type: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         details = kwargs.pop("details", {})
         if scope_type:
@@ -443,7 +445,7 @@ class ScopeIterationError(ScopeError):
         message: str,
         *,
         partition_key: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         details = kwargs.pop("details", {})
         if partition_key:
@@ -474,7 +476,7 @@ class OutputError(QuivraError):
         *,
         output_type: str | None = None,
         destination: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         details = kwargs.pop("details", {})
         if output_type:
@@ -513,7 +515,7 @@ class PluginError(QuivraError):
         *,
         plugin_name: str | None = None,
         entry_point: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         details = kwargs.pop("details", {})
         if plugin_name:
@@ -544,7 +546,7 @@ class PluginCompatibilityError(PluginError):
         *,
         required_version: str | None = None,
         current_version: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         details = kwargs.pop("details", {})
         if required_version:
@@ -577,7 +579,7 @@ class TimeoutExpiredError(ExecutionError):
         *,
         seconds: float | None = None,
         operation: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         details = kwargs.pop("details", {})
         if seconds is not None:
@@ -602,7 +604,7 @@ class RetryExhaustedError(ExecutionError):
         *,
         attempts: int | None = None,
         last_error: Exception | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         details = kwargs.pop("details", {})
         if attempts is not None:
@@ -618,7 +620,7 @@ class ResourceExhaustedError(ExecutionError):
         message: str,
         *,
         resource_type: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         details = kwargs.pop("details", {})
         if resource_type:
@@ -643,7 +645,7 @@ class ValidationError(QuivraError):
         *,
         failed_checks: int | None = None,
         total_checks: int | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         details = kwargs.pop("details", {})
         if failed_checks is not None:

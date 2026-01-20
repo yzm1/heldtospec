@@ -259,6 +259,8 @@ warn_unused_configs = true
 ignore_missing_imports = true # Be pragmatic, especially with optional deps
 disallow_untyped_defs = true
 check_untyped_defs = true
+# Note: pydantic.mypy plugin available but not yet enabled due to AliasChoices
+# compatibility issues. Enable after pydantic v2 models are fully annotated.
 
 [[tool.mypy.overrides]]
 module = "quivra.builder.*"

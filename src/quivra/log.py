@@ -115,6 +115,7 @@ logger = logging.getLogger(LOGGER_NAME)
 if not logger.hasHandlers():
     handler = logging.StreamHandler(sys.stderr)
 
+    formatter: logging.Formatter
     if _use_json:
         formatter = JSONFormatter()
     else:
@@ -197,6 +198,7 @@ def configure_logging(level: str | None = None, json_format: bool = False) -> No
 
     # 2. Add new handler
     handler = logging.StreamHandler(sys.stderr)
+    formatter: logging.Formatter
     if json_format:
         formatter = JSONFormatter()
     else:
