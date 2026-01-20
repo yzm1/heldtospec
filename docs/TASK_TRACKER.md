@@ -1740,7 +1740,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 21.2.2 | Document property testing strategy (invariants, generators, shrinking) | 21.2.1 | docs/ADR/0030-property-testing.md | Low | Should | completed | A2 |
 | 21.2.3 | Create Hypothesis strategies for generating test DataFrames | 21.2.1 | tests/conftest.py | Medium | Should | completed | A2 |
 | 21.2.4 | Create Hypothesis strategies for generating valid configs | 21.2.3 | tests/conftest.py | Medium | Should | completed | A2 |
-| 21.2.5 | Add property tests for null-handling metrics (nulls anywhere shouldn't crash) | 21.2.3 | tests/property/ | Medium | Should | not-started | |
+| 21.2.5 | Add property tests for null-handling metrics (nulls anywhere shouldn't crash) | 21.2.3 | tests/property/ | Medium | Should | completed | A2 |
 | 21.2.6 | Add property tests for numeric metrics (edge cases: inf, nan, very large) | 21.2.3 | tests/property/ | Medium | Should | not-started | |
 | 21.2.7 | Add property tests for string metrics (unicode, empty, very long) | 21.2.3 | tests/property/ | Medium | Should | not-started | |
 | 21.2.8 | Add property tests for temporal metrics (edge dates, timezones) | 21.2.3 | tests/property/ | Medium | Should | not-started | |
