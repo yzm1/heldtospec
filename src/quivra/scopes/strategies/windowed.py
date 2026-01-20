@@ -9,6 +9,7 @@ from ...capabilities import ScopeCapability
 from ...config import AnalysisTask, BaseScopeOptions
 from ...errors import ConfigError, ScopeError
 from ...log import logger
+from ..helpers import maybe_rechunk
 from .base import Scope
 from .registry import register_scope
 
@@ -117,7 +118,7 @@ class WindowedScope(Scope):
                 # Filter [start, end)
                 slice_df = df.filter((pl.col(ts_col) >= start) & (pl.col(ts_col) < end))
                 # Optimize memory layout after filtering
-                slice_df = slice_df.rechunk()
+                slice_df = maybe_rechunk(slice_df)
 
                 # Apply column selection
                 final_columns = self.resolve_columns(

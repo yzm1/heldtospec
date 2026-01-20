@@ -110,6 +110,27 @@ s3 = [
     "s3fs>=2023.1.0",
 ]
 
+# gcs: Google Cloud Storage Integration
+# gcsfs: Read/Write files on GCS
+gcs = [
+    "fsspec>=2023.1.0",
+    "gcsfs>=2023.1.0",
+]
+
+# azure: Azure Blob Storage Integration
+# adlfs: Read/Write files on Azure Blob/Data Lake
+azure = [
+    "fsspec>=2023.1.0",
+    "adlfs>=2023.1.0",
+]
+
+# cloud: All cloud storage connectors
+cloud = [
+    "quivra[s3]",
+    "quivra[gcs]",
+    "quivra[azure]",
+]
+
 # observability: Monitoring and metrics export
 # prometheus-client: Export metrics to Prometheus
 observability = [
@@ -145,7 +166,7 @@ bigquery = [
 
 # === Convenience Extras ===
 # all: Install all optional data source connectors and metric packages
-all = ["quivra[ml]", "quivra[llm]", "quivra[db]", "quivra[excel]", "quivra[xml]", "quivra[delta]", "quivra[iceberg]", "quivra[duckdb]", "quivra[s3]", "quivra[observability]", "quivra[memory]", "quivra[gsheets]", "quivra[snowflake]", "quivra[bigquery]"]
+all = ["quivra[ml]", "quivra[llm]", "quivra[db]", "quivra[excel]", "quivra[xml]", "quivra[delta]", "quivra[iceberg]", "quivra[duckdb]", "quivra[s3]", "quivra[gcs]", "quivra[azure]", "quivra[observability]", "quivra[memory]", "quivra[gsheets]", "quivra[snowflake]", "quivra[bigquery]"]
 # docs: Documentation building with MkDocs Material
 docs = [
     "mkdocs>=1.5.0",
@@ -248,7 +269,7 @@ ignore_errors = true  # Builder is Phase 5, not yet complete
 
 [tool.pytest.ini_options]
 minversion = "7.0"
-addopts = "-ra -q --strict-markers --color=yes" # Report all except passed, quiet, strict markers, force color
+addopts = "-ra -q --strict-markers --color=yes --import-mode=importlib" # Report all except passed, quiet, strict markers, force color
 testpaths = ["tests"] # Simpler path definition
 log_cli = true
 log_cli_level = "INFO"

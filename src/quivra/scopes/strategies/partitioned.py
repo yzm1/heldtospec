@@ -9,6 +9,7 @@ from ...capabilities import ScopeCapability
 from ...config import AnalysisTask, BaseScopeOptions
 from ...errors import ConfigError, ScopeError
 from ...log import logger
+from ..helpers import maybe_rechunk
 from .base import Scope
 from .registry import register_scope
 
@@ -94,7 +95,7 @@ class PartitionedScope(Scope):
                 # Create a lazy filter for this partition
                 p_df = df_filtered.filter(pl.col(opts.partition_by) == p_val)
                 # Optimize memory layout after filtering
-                p_df = p_df.rechunk()
+                p_df = maybe_rechunk(p_df)
 
                 meta = {
                     "scope": self.scope_name,

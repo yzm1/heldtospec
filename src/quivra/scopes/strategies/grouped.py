@@ -9,6 +9,7 @@ from ...capabilities import ScopeCapability
 from ...config import AnalysisTask, BaseScopeOptions
 from ...errors import ConfigError, ScopeError
 from ...log import logger
+from ..helpers import maybe_rechunk
 from .base import Scope
 from .registry import register_scope
 
@@ -94,7 +95,7 @@ class GroupedColumnIterativeScope(Scope):
                 # 2. Filter by group(s)
                 slice_df = df_filtered.filter(pl.col(opts.group_by) == g_val)
                 # Optimize memory layout after filtering
-                slice_df = slice_df.rechunk()
+                slice_df = maybe_rechunk(slice_df)
                 # 3. Sort by order_by
                 slice_df = slice_df.sort(opts.order_by)
 

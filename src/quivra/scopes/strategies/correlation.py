@@ -7,6 +7,7 @@ from ...capabilities import ScopeCapability
 from ...config import AnalysisTask, BaseScopeOptions
 from ...errors import ConfigError, ScopeError
 from ...log import logger
+from ..helpers import maybe_rechunk
 from .base import Scope
 from .registry import register_scope
 
@@ -86,7 +87,7 @@ class PredictorTargetCorrelationScope(Scope):
 
                 grp_df = df.filter(filter_expr)
                 # Optimize memory layout after filtering
-                grp_df = grp_df.rechunk()
+                grp_df = maybe_rechunk(grp_df)
                 meta.update(dict(zip(opts.group_by, current_group_keys, strict=False)))
 
             # Optimization: Materialize group data once to avoid repeated scans per target column

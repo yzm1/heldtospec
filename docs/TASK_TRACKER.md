@@ -1537,8 +1537,15 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | 19.3.1 | Fix 10+ failing integration tests | None | tests/integration/ | Medium | Must | completed | A1 |
 | 19.3.2 | Resolve test collection error in integration suite | None | pytest output | Low | Must | completed | A1 |
 | 19.3.3 | Increase test coverage (currently ~78%) to 85%+ | 19.3.1 | pytest-cov | Medium | Should | in-progress | A3 |
-| 19.3.4 | Fix integration test import error in `test_new_metrics.py` | None | tests/integration/test_new_metrics.py | Low | Should | in-progress | A3 |
-| 19.3.5 | Resolve pytest import mismatch for duplicate `test_generator` modules | None | tests/generate/test_generator.py, tests/unit/migrate/gx/test_generator.py | Low | Should | in-progress | A3 |
+| 19.3.4 | Fix integration test import error in `test_new_metrics.py` | None | tests/integration/test_new_metrics.py | Low | Should | completed | A3 |
+| 19.3.5 | Resolve pytest import mismatch for duplicate `test_generator` modules | None | tests/generate/test_generator.py, tests/unit/migrate/gx/test_generator.py | Low | Should | completed | A3 |
+| 19.3.6 | Fix LazyFrame rechunk usage in scope strategies | None | src/quivra/scopes/ | Low | Should | completed | A3 |
+| 19.3.7 | Update Prometheus output tests to handle missing dependency stubs | None | tests/unit/test_output_prometheus.py | Low | Should | not-started | |
+| 19.3.8 | Skip Delta Lake ingest tests when `deltalake` is not installed | None | tests/unit/test_ingest_delta.py | Low | Should | not-started | |
+| 19.3.9 | Stabilize remote source integration tests (network/mock setup) | None | tests/integration/test_remote_sources.py | Medium | Should | not-started | |
+| 19.3.10 | Fix JUnit CI integration test failures (XML output) | None | tests/integration/test_junit_ci_integration.py | Medium | Should | not-started | |
+| 19.3.11 | Fix migrate generator KeyError on `sources`/`validate` output | None | src/quivra/migrate/gx/generator.py, tests/unit/migrate/gx/test_generator.py | Low | Should | not-started | |
+| 19.3.12 | Fix parallel execution error handling test failures | None | tests/unit/test_parallel.py | Low | Should | not-started | |
 
 ### 19.4: Large File Refactoring
 

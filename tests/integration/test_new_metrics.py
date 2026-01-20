@@ -3,7 +3,7 @@
 import polars as pl
 import pytest
 
-from metrics.basic_stats import column_percentile
+from metrics.basic_stats import ColumnPercentile
 from metrics.completeness import DuplicateRowCount
 from metrics.validity_checks import (
     enum_check,
@@ -36,13 +36,14 @@ def sample_data_lf():
 
 def test_column_percentile(sample_data_lf):
     """Test column_percentile metric."""
+    metric = ColumnPercentile()
     # 50th percentile (median) of [10, 20, 30, 40, 50] is 30
-    result = column_percentile(sample_data_lf.select("score"), p=50)
+    result = metric(sample_data_lf.select("score"), p=50)
     assert isinstance(result, MetricResult)
     assert result.value == 30.0
 
     # 90th percentile
-    result_90 = column_percentile(sample_data_lf.select("score"), p=90)
+    result_90 = metric(sample_data_lf.select("score"), p=90)
     assert result_90.value == 46.0  # Linear interpolation: 40 + 0.6*(50-40) = 46
 
 

@@ -11,6 +11,15 @@ from ..errors import ConfigError, ScopeError
 from ..log import logger
 
 
+def maybe_rechunk(
+    df: pl.DataFrame | pl.LazyFrame,
+) -> pl.DataFrame | pl.LazyFrame:
+    """Rechunk only when a concrete DataFrame is available."""
+    if isinstance(df, pl.DataFrame):
+        return df.rechunk()
+    return df
+
+
 def _range(df: pl.LazyFrame, column_range_str: str) -> pl.LazyFrame:
     """Selects a contiguous range of columns based on names."""
     logger.debug("Horizontal view: Slicing columns by range '%s'", column_range_str)
@@ -88,7 +97,7 @@ def vertical_iter(
             group_df = df.filter(pl.col(id_col) == key)
 
             # Optimize memory layout after filtering
-            group_df = group_df.rechunk()
+            group_df = maybe_rechunk(group_df)
 
             yield group_df.sort(order_col), {"id": key, "column_list": schema_cols}
     except Exception as e:
@@ -172,7 +181,7 @@ def impact(
 
                 group_df = df.filter(expr)
                 # Optimize memory layout after filtering
-                group_df = group_df.rechunk()
+                group_df = maybe_rechunk(group_df)
                 groups_to_process.append((row, group_df))
 
         for meta, group_df in groups_to_process:
