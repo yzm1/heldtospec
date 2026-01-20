@@ -37,6 +37,10 @@ ADRs are short documents that capture important architectural decisions along wi
 - [ADR-0010: CLI Structure](0010-cli-structure.md) - Command-line interface design
 - [ADR-0026: Parallel Execution](0026-parallel-execution.md) - Concurrency model
 
+### Testing
+
+- [ADR-0030: Property-Based Testing Strategy](0030-property-testing.md) - Hypothesis-based testing guidance
+
 ### Project Management
 
 - [ADR-0011: Project Non-Goals](0011-project-non-goals.md) - What Quivra explicitly avoids

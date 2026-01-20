@@ -1525,7 +1525,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 19.2.1 | Fix 122 ruff linting errors across src/ | None | `ruff check src/` | Medium | Must | completed | A1 |
-| 19.2.2 | Fix 311 mypy type errors (48 files) | None | `mypy src/quivra` | High | Should | not-started | |
+| 19.2.2 | Fix 311 mypy type errors (48 files) | None | `mypy src/quivra` | High | Should | in-progress | A4 |
 | 19.2.3 | Remove build artifacts from repo (build/, htmlcov/, .egg-info) | None | .gitignore | Low | Must | completed | A1 |
 | 19.2.4 | Update .gitignore to prevent future artifact commits | 19.2.3 | .gitignore | Low | Must | completed | A1 |
 | 19.2.5 | Fix infer command KeyError bug (sources dict→list format) | None | src/quivra/infer/generator.py | Low | Must | completed | A3 |
@@ -1734,8 +1734,8 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 21.2.1 | **Research:** Property-based testing best practices for data validation | None | Hypothesis docs, research | Medium | Must | not-started | |
-| 21.2.2 | Document property testing strategy (invariants, generators, shrinking) | 21.2.1 | docs/ADR/0030-property-testing.md | Low | Should | not-started | |
+| 21.2.1 | **Research:** Property-based testing best practices for data validation | None | Hypothesis docs, research | Medium | Must | completed | A2 |
+| 21.2.2 | Document property testing strategy (invariants, generators, shrinking) | 21.2.1 | docs/ADR/0030-property-testing.md | Low | Should | completed | A2 |
 | 21.2.3 | Create Hypothesis strategies for generating test DataFrames | 21.2.1 | tests/conftest.py | Medium | Should | not-started | |
 | 21.2.4 | Create Hypothesis strategies for generating valid configs | 21.2.3 | tests/conftest.py | Medium | Should | not-started | |
 | 21.2.5 | Add property tests for null-handling metrics (nulls anywhere shouldn't crash) | 21.2.3 | tests/property/ | Medium | Should | not-started | |
@@ -1790,10 +1790,10 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 21.6.1 | Implement `quivra init` - interactive config scaffolding | None | src/quivra/cli/init.py | Medium | Should | completed | A1 |
 | 21.6.2 | Add schema inference to `quivra init` (suggest checks based on data) | 21.6.1 | src/quivra/cli/init.py | High | Could | not-started | |
-| 21.6.3 | Implement `quivra doctor` - diagnose setup issues | None | src/quivra/cli/doctor.py | Medium | Should | not-started | |
+| 21.6.3 | Implement `quivra doctor` - diagnose setup issues | None | src/quivra/cli/doctor.py | Medium | Should | in-progress | A1 |
 | 21.6.4 | Add Rich progress bars for long-running validations | None | src/quivra/progress/ | Medium | Should | not-started | |
 | 21.6.5 | Show ETA and task counts during execution | 21.6.4 | src/quivra/progress/ | Low | Should | not-started | |
-| 21.6.6 | Add `--quiet` mode (suppress progress, only show results) | 21.6.4 | src/quivra/cli/main.py | Low | Should | not-started | |
+| 21.6.6 | Add `--quiet` mode (suppress progress, only show results) | 21.6.4 | src/quivra/cli/main.py | Low | Should | in-progress | A1 |
 | 21.6.7 | Add `--verbose` / `-v` levels for debug output | None | src/quivra/cli/main.py | Low | Should | completed | A1 |
 | 21.6.8 | Colorize pass/fail in terminal output | None | src/quivra/cli/main.py | Low | Should | completed | A1 |
 
@@ -2144,7 +2144,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 24.1.1 | Audit codebase for all deprecation warnings and deprecated features | None | src/, tests/ | Low | Must | not-started | |
+| 24.1.1 | Audit codebase for all deprecation warnings and deprecated features | None | src/, tests/ | Low | Must | in-progress | A4 |
 | 24.1.2 | Remove deprecated view strategy names (`slice_column_iterative`, etc.) | 4.1.3, 10.2.6 | src/quivra/views/strategies.py | Low | Must | not-started | |
 | 24.1.3 | Remove deprecated config v0.1 format support and migration code | 10.1.1 | src/quivra/config/ | Medium | Must | not-started | |
 | 24.1.4 | Remove deprecated CLI flags and commands | 10.2.6 | src/quivra/cli/main.py | Low | Must | not-started | |
@@ -2169,10 +2169,10 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
-| 24.2.1 | Audit and document Polars' native protocol support (S3, GCS, Azure, HTTP) | 1.2.1-1.2.6 | docs/STORAGE_PROTOCOLS.md | Low | Must | not-started | |
-| 24.2.2 | Document S3 authentication methods (credentials, IAM roles, profiles) | 24.2.1 | docs/STORAGE_PROTOCOLS.md | Low | Must | not-started | |
-| 24.2.3 | Document GCS authentication (service accounts, ADC, GOOGLE_APPLICATION_CREDENTIALS) | 24.2.1 | docs/STORAGE_PROTOCOLS.md | Low | Must | not-started | |
-| 24.2.4 | Document Azure authentication (connection strings, service principals, managed identity) | 24.2.1 | docs/STORAGE_PROTOCOLS.md | Low | Must | not-started | |
+| 24.2.1 | Audit and document Polars' native protocol support (S3, GCS, Azure, HTTP) | 1.2.1-1.2.6 | docs/STORAGE_PROTOCOLS.md | Low | Must | in-progress | A1 |
+| 24.2.2 | Document S3 authentication methods (credentials, IAM roles, profiles) | 24.2.1 | docs/STORAGE_PROTOCOLS.md | Low | Must | in-progress | A1 |
+| 24.2.3 | Document GCS authentication (service accounts, ADC, GOOGLE_APPLICATION_CREDENTIALS) | 24.2.1 | docs/STORAGE_PROTOCOLS.md | Low | Must | in-progress | A1 |
+| 24.2.4 | Document Azure authentication (connection strings, service principals, managed identity) | 24.2.1 | docs/STORAGE_PROTOCOLS.md | Low | Must | in-progress | A1 |
 | 24.2.5 | Create ADR for protocol extension architecture | 24.2.1 | docs/ADR/0025-protocol-extensions.md | Medium | Must | not-started | |
 | 24.2.6 | Design protocol handler plugin interface for unsupported protocols | 24.2.5 | src/quivra/ingest/protocols.py | Medium | Must | not-started | |
 | 24.2.7 | Add cloud-specific error detection and troubleshooting guidance | 24.2.1 | src/quivra/ingest/utils.py | Medium | Must | not-started | |
