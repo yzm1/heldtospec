@@ -98,6 +98,84 @@ def _validate_column_names(columns: list[str], file_alias: str) -> None:
         )
 
 
+def detect_protocol(uri: str) -> str:
+    """Detect the protocol from a URI.
+
+    Args:
+        uri: The URI to check (e.g. s3://bucket/key)
+
+    Returns:
+        The protocol scheme (e.g. s3, gs, az, http) or 'file' if none.
+    """
+    if "://" not in uri:
+        return "file"
+
+    scheme = uri.split("://", 1)[0].lower()
+
+    # Normalize variants
+    if scheme in ("gcs", "gs"):
+        return "gs"
+    if scheme in ("abfs", "az", "abfss"):
+        return "az"
+
+    return scheme
+
+
+def analyze_protocol_error(uri: str, error: Exception) -> str | None:
+    """Analyze an error related to a specific protocol and return a helpful hint.
+
+    Args:
+        uri: The URI that failed
+        error: The exception caught
+
+    Returns:
+        A suggestion string or None if no specific advice is available.
+    """
+    protocol = detect_protocol(uri)
+    msg = str(error).lower()
+
+    if protocol == "s3":
+        if "forbidden" in msg or "403" in msg or "access denied" in msg:
+            return (
+                "S3 Access Denied. Check AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY "
+                "or ~/.aws/credentials. Verify IAM permissions."
+            )
+        if "no such bucket" in msg or "404" in msg:
+            return "S3 Bucket or Key not found. Check the URI and AWS_DEFAULT_REGION."
+        if "missing" in msg and "credential" in msg:
+            return (
+                "Missing AWS Credentials. Set AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY."
+            )
+        if "module" in msg or "import" in msg or "not found" in msg:
+            return "Missing S3 dependencies. Run: pip install quivra[s3]"
+
+    elif protocol == "gs":
+        if "forbidden" in msg or "403" in msg:
+            return (
+                "GCS Access Denied. Check GOOGLE_APPLICATION_CREDENTIALS "
+                "points to a valid JSON key file."
+            )
+        if "module" in msg or "import" in msg:
+            return "Missing GCS dependencies. Run: pip install quivra[gcs]"
+
+    elif protocol == "az":
+        if "authorization" in msg or "403" in msg:
+            return (
+                "Azure Authorization Failed. Check AZURE_STORAGE_CONNECTION_STRING "
+                "or Account Name/Key."
+            )
+        if "module" in msg or "import" in msg:
+            return "Missing Azure dependencies. Run: pip install quivra[azure]"
+
+    elif protocol in ("http", "https"):
+        if "403" in msg:
+            return "HTTP 403 Forbidden. The resource may require authentication."
+        if "404" in msg:
+            return "HTTP 404 Not Found. Check the URL."
+
+    return None
+
+
 def _apply_data_path(lf: pl.LazyFrame, data_path: str) -> pl.LazyFrame:
     """Navigates nested data structure in a LazyFrame based on a dot-path."""
     # Schema check requires collect_schema()

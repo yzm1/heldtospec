@@ -1,7 +1,7 @@
 # src/quivra/scopes/strategies/registry.py
 import logging
 import sys
-from typing import Type
+from typing import Callable, Type
 
 from ...errors import ConfigError
 from .base import Scope
@@ -32,10 +32,10 @@ _ALIASES = {
 }
 
 
-def register_scope(name: str):
+def register_scope(name: str) -> Callable[[type[Scope]], type[Scope]]:
     """Decorator to register a scope strategy."""
 
-    def decorator(cls: type[Scope]):
+    def decorator(cls: type[Scope]) -> type[Scope]:
         _SCOPE_REGISTRY[name] = cls
         cls.scope_name = name
         return cls

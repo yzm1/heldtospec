@@ -80,8 +80,8 @@ class MigrationV0_1ToV0_2(Migration):
                 return data
 
             # Construct a default task
-            task = {}
-            checks = []
+            task: dict[str, Any] = {}
+            checks: list[str | dict[str, Any]] = []
 
             if "metrics" in data:
                 # Old metrics: { my_metric: ... } -> New: list of metrics
@@ -150,7 +150,7 @@ class ConfigMigrator:
         self._migrations_map: dict[SchemaVersion, Migration] = {}
         self._build_migration_map()
 
-    def _build_migration_map(self):
+    def _build_migration_map(self) -> None:
         # Build strict graph: source -> migration
         # This simple implementation assumes a linear path v1 -> v2 -> v3
         for m_cls in ALL_MIGRATIONS:

@@ -70,10 +70,11 @@ def manage_integration_test_metrics():
 
 # --- Tests ---
 def test_pipeline_column_global(config_file_factory, sample_csv_path):
+    _csv = str(sample_csv_path).replace("\\", "/")
     cfg_content = f"""
 data_sources:
   - name: d1
-    files: [{{alias: f1, path: "{str(sample_csv_path)}"}}]
+    files: [{{alias: f1, path: "{_csv}"}}]
 analysis_tasks:
   - name: task_col_global
     dataset: d1 # Alias for data_source_name
@@ -112,10 +113,11 @@ analysis_tasks:
 
 
 def test_pipeline_slice_aggregate(config_file_factory, sample_csv_path):
+    _csv = str(sample_csv_path).replace("\\", "/")
     cfg_content = f"""
 data_sources:
   - name: d1
-    files: [{{alias: f1, path: "{str(sample_csv_path)}"}}] # id, group, value1, value2, text
+    files: [{{alias: f1, path: "{_csv}"}}] # id, group, value1, value2, text
 analysis_tasks:
   - name: task_slice_agg
     dataset: d1
@@ -143,10 +145,11 @@ analysis_tasks:
 
 
 def test_pipeline_grouped_column_iterative(config_file_factory, sample_csv_path):
+    _csv = str(sample_csv_path).replace("\\", "/")
     cfg_content = f"""
 data_sources:
   - name: d1
-    files: [{{alias: f1, path: "{str(sample_csv_path)}"}}] # id, group, value1, value2, text
+    files: [{{alias: f1, path: "{_csv}"}}] # id, group, value1, value2, text
 analysis_tasks:
   - name: task_grouped_iter
     dataset: d1
@@ -204,10 +207,11 @@ analysis_tasks:
 
 
 def test_pipeline_metric_failure_propagates(config_file_factory, sample_csv_path):
+    _csv = str(sample_csv_path).replace("\\", "/")
     cfg_content = f"""
 data_sources:
   - name: d1
-    files: [{{alias: f1, path: "{str(sample_csv_path)}"}}]
+    files: [{{alias: f1, path: "{_csv}"}}]
 analysis_tasks:
   - name: task_metric_fail
     dataset: d1
@@ -235,10 +239,11 @@ analysis_tasks:
 
 def test_pipeline_metric_capability_mismatch(config_file_factory, sample_csv_path):
     """Test that a metric requiring PROVIDES_AGGREGATE_SLICE fails with column_global."""
+    _csv = str(sample_csv_path).replace("\\", "/")
     cfg_content = f"""
 data_sources:
   - name: d1
-    files: [{{alias: f1, path: "{str(sample_csv_path)}"}}]
+    files: [{{alias: f1, path: "{_csv}"}}]
 analysis_tasks:
   - name: task_cap_mismatch
     dataset: d1

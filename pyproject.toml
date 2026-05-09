@@ -175,15 +175,16 @@ docs = [
     "pymdown-extensions>=10.7.0",
 ]
 # dev: Full development environment with testing, linting, and all optional deps
+# Note: excludes quivra[ml] and quivra[llm] as those require separate packages not on PyPI
 dev = [
     "pytest>=8.3.5",
-    "pytest-mock",
+    "pytest-mock>=3.14",
     "pytest-cov",
     "hypothesis",
     "ruff",
     "mypy",
     "tox",
-    "quivra[all]",
+    "quivra[db,excel,xml,delta,iceberg,duckdb,s3,gcs,azure,observability,memory,gsheets,snowflake,bigquery,streaming]",
     "quivra[docs]",
 ]
 

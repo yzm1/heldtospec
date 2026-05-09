@@ -211,3 +211,6 @@ Thumbs.db
 *.swp
 *.swo
 .quivra/
+
+# Temporary workspace files
+.tmp/

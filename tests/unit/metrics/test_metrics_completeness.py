@@ -21,10 +21,14 @@ from quivra.registry import metric
 
 
 # Discover and load all metrics before running tests
-@pytest.fixture(scope="module", autouse=True)
+@pytest.fixture(scope="function", autouse=True)
 def load_metrics():
     """Discover and load all metrics before tests run."""
-    discover_and_load_all_metrics(current_config=RootConfig())
+    from quivra import registry as _registry
+
+    # Skip expensive loader if core metrics are already registered
+    if "duplicate_row_count" not in _registry.get_all_metrics():
+        discover_and_load_all_metrics(current_config=RootConfig())
 
 
 class TestDuplicateRowCount:

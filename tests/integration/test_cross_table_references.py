@@ -270,6 +270,7 @@ analysis_tasks:
 
     # Should work fine without references
     config = load_configs_from_paths([config_path])
+    discover_and_load_all_metrics()
     results_df, exit_code, _ = run_pipeline(config)
     assert exit_code == 0
     assert len(results_df) >= 2  # row_count and null_count

@@ -6,6 +6,7 @@ Tests all major CLI subcommands with realistic usage scenarios.
 
 import json
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -52,11 +53,12 @@ def sample_csv_file_v2(temp_test_dir):
 def v1_config_file(temp_test_dir, sample_csv_file):
     """Create a v0.1 config file for migration testing."""
     config_path = temp_test_dir / "config_v1.yaml"
+    escaped_csv = str(sample_csv_file).replace("\\", "/")
     config_content = f"""data_sources:
   - name: test_data
     files:
       - alias: main
-        path: "{sample_csv_file}"
+        path: "{escaped_csv}"
 
 analysis_tasks:
   - name: basic_checks
@@ -73,11 +75,12 @@ analysis_tasks:
 def v2_config_file(temp_test_dir, sample_csv_file):
     """Create a v0.2 config file."""
     config_path = temp_test_dir / "config_v2.yaml"
+    escaped_csv = str(sample_csv_file).replace("\\", "/")
     config_content = f"""sources:
   - name: test_data
     files:
       - alias: main
-        path: "{sample_csv_file}"
+        path: "{escaped_csv}"
 
 validate:
   - name: basic_checks
@@ -90,7 +93,7 @@ validate:
     return config_path
 
 
-def run_quivra_cli(*args, input_text=None, timeout=30, cwd=None):
+def run_quivra_cli(*args, input_text=None, timeout=30, cwd=None, env=None):
     """Run quivra CLI and return result.
 
     Args:
@@ -98,18 +101,27 @@ def run_quivra_cli(*args, input_text=None, timeout=30, cwd=None):
         input_text: Optional stdin input
         timeout: Timeout in seconds
         cwd: Working directory for subprocess
+        env: Additional environment variables
 
     Returns:
         subprocess.CompletedProcess with stdout, stderr, returncode
     """
-    cmd = ["python", "-m", "quivra.cli"] + list(args)
+    import os
+    cmd = [sys.executable, "-m", "quivra.cli"] + list(args)
+    run_env = os.environ.copy()
+    run_env["PYTHONIOENCODING"] = "utf-8"
+    run_env["NO_COLOR"] = "1"  # Prevent Rich LegacyWindowsTerm encoding errors
+    if env:
+        run_env.update(env)
     result = subprocess.run(
         cmd,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         timeout=timeout,
         input=input_text,
         cwd=cwd,
+        env=run_env,
     )
     return result
 

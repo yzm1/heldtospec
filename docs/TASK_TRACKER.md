@@ -1525,7 +1525,7 @@ This phase addresses 18 design gaps identified during the architecture audit, fo
 | ID | Description | Dependencies | Related Info | Complexity | Priority | Status | Owner |
 |----|-------------|--------------|--------------|-----------|----------|--------|-------|
 | 19.2.1 | Fix 122 ruff linting errors across src/ | None | `ruff check src/` | Medium | Must | completed | A1 |
-| 19.2.2 | Fix 311 mypy type errors (48 files) | None | `mypy src/quivra` | High | Should | in-progress | A4 |
+| 19.2.2 | Fix mypy type errors (687→609, 78 fixed) | None | `mypy src/quivra`, [PLAN](plans/PLAN_mypy_type_fixes.md) | High | Should | in-progress | A4 |
 | 19.2.3 | Remove build artifacts from repo (build/, htmlcov/, .egg-info) | None | .gitignore | Low | Must | completed | A1 |
 | 19.2.4 | Update .gitignore to prevent future artifact commits | 19.2.3 | .gitignore | Low | Must | completed | A1 |
 | 19.2.5 | Fix infer command KeyError bug (sources dict→list format) | None | src/quivra/infer/generator.py | Low | Must | completed | A3 |

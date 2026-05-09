@@ -144,6 +144,7 @@ sources:
 validate:
   - name: xml_test
     dataset: test_data
+    scope: column_global
     checks:
       - row_count
 """
@@ -198,19 +199,21 @@ def test_junit_ci_integration_failure():
         config_path = tmpdir_path / "config.yaml"
         config_path.write_text(
             """
-version: "2"
 sources:
-  test_data:
-    path: test.csv
+  - name: test_data
+    files:
+      - alias: main
+        path: test.csv
 
-checks:
+validate:
   - name: failing_check
     dataset: test_data
-    metrics:
-      - row_count:
-          expected_min: 100  # This will fail (only 2 rows)
-      - column_count:
-          expected: 5  # This will fail (only 2 columns)
+    scope: column_global
+    checks:
+      - row_count
+    thresholds:
+      row_count:
+        max: 0
 """
         )
 
@@ -220,15 +223,14 @@ checks:
         # Run validation with JUnit output
         result = subprocess.run(
             [
-                "python",
+                sys.executable,
                 "-m",
                 "quivra",
-                "run",
-                "--config",
+                "-c",
                 str(config_path),
                 "--format",
                 "junit",
-                "--output",
+                "--out",
                 str(junit_path),
             ],
             capture_output=True,
@@ -279,17 +281,18 @@ def test_junit_ci_integration_error():
         config_path = tmpdir_path / "config.yaml"
         config_path.write_text(
             """
-version: "2"
 sources:
-  test_data:
-    path: test.csv
+  - name: test_data
+    files:
+      - alias: main
+        path: test.csv
 
-checks:
+validate:
   - name: error_check
     dataset: test_data
-    metrics:
-      - nonexistent_metric:  # This will cause an error
-          expected: 100
+    scope: column_global
+    checks:
+      - nonexistent_metric
 """
         )
 
@@ -299,15 +302,14 @@ checks:
         # Run validation with JUnit output
         result = subprocess.run(
             [
-                "python",
+                sys.executable,
                 "-m",
                 "quivra",
-                "run",
-                "--config",
+                "-c",
                 str(config_path),
                 "--format",
                 "junit",
-                "--output",
+                "--out",
                 str(junit_path),
             ],
             capture_output=True,
@@ -354,15 +356,17 @@ def test_junit_parseable_by_xmllint():
         config_path = tmpdir_path / "config.yaml"
         config_path.write_text(
             """
-version: "2"
 sources:
-  test_data:
-    path: test.csv
+  - name: test_data
+    files:
+      - alias: main
+        path: test.csv
 
-checks:
+validate:
   - name: xml_test
     dataset: test_data
-    metrics:
+    scope: column_global
+    checks:
       - row_count
 """
         )
@@ -371,7 +375,7 @@ checks:
         junit_path = tmpdir_path / "junit-results.xml"
 
         # Run validation
-        subprocess.run(
+        _run = subprocess.run(
             [
                 sys.executable,
                 "-m",
@@ -386,8 +390,8 @@ checks:
             capture_output=True,
             text=True,
             cwd=tmpdir,
-            check=True,
         )
+        assert _run.returncode == 0, f"quivra failed (rc={_run.returncode}): {_run.stderr}"
 
         # Verify XML is well-formed using xmllint (if available)
         try:
@@ -419,19 +423,21 @@ def test_junit_github_actions_compatible():
         config_path = tmpdir_path / "config.yaml"
         config_path.write_text(
             """
-version: "2"
 sources:
-  test_data:
-    path: test.csv
+  - name: test_data
+    files:
+      - alias: main
+        path: test.csv
 
-checks:
+validate:
   - name: mixed_check
     dataset: test_data
-    metrics:
-      - row_count:
-          expected: 1  # Pass
-      - column_count:
-          expected: 5  # Fail
+    scope: column_global
+    checks:
+      - row_count
+    thresholds:
+      row_count:
+        max: 0
 """
         )
 

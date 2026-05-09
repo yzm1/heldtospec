@@ -108,9 +108,11 @@ def print_available_metrics() -> None:
         return
 
     # Use a wider console width so column headers like "Capabilities" don't get
-    # truncated in captured/non-interactive output.
-    console = Console(width=120)
-    console.print("\n[bold cyan]🏹 Quivra Metrics[/bold cyan]")
+    # truncated in captured/non-interactive output. Use sys.stdout directly so
+    # pytest's capsys capture works; Rich handles Windows console encoding natively.
+    import sys
+    console = Console(file=sys.stdout, width=120, highlight=False)
+    console.print("\n[bold cyan]Quivra Metrics[/bold cyan]")
     console.print("=" * 70)
 
     # Create a rich table

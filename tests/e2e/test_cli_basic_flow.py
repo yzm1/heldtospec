@@ -41,11 +41,12 @@ def sample_csv_file(temp_test_dir):
 def basic_config_file(temp_test_dir, sample_csv_file):
     """Create a basic config YAML for testing."""
     config_path = temp_test_dir / "config.yaml"
+    escaped_csv = str(sample_csv_file).replace("\\", "/")
     config_content = f"""data_sources:
   - name: test_data
     files:
       - alias: main
-        path: "{sample_csv_file}"
+        path: "{escaped_csv}"
 
 analysis_tasks:
   - name: basic_checks
@@ -63,11 +64,12 @@ analysis_tasks:
 def config_with_thresholds(temp_test_dir, sample_csv_file):
     """Create a config with thresholds for testing violations."""
     config_path = temp_test_dir / "config_thresholds.yaml"
+    escaped_csv = str(sample_csv_file).replace("\\", "/")
     config_content = f"""data_sources:
   - name: test_data
     files:
       - alias: main
-        path: "{sample_csv_file}"
+        path: "{escaped_csv}"
 
 analysis_tasks:
   - name: checks_with_thresholds
@@ -96,11 +98,14 @@ def run_quivra_cli(*args, input_text=None, timeout=30, cwd=None, env=None):
     Returns:
         subprocess.CompletedProcess with stdout, stderr, returncode
     """
-    cmd = ["quivra"] + list(args)
+    import sys
+    cmd = [sys.executable, "-m", "quivra"] + list(args)
 
     # Merge env
     run_env = os.environ.copy()
     run_env["COLUMNS"] = "300"  # Force wide output
+    run_env["PYTHONIOENCODING"] = "utf-8"
+    run_env["NO_COLOR"] = "1"  # Prevent Rich LegacyWindowsTerm encoding errors
     if env:
         run_env.update(env)
 
@@ -108,6 +113,7 @@ def run_quivra_cli(*args, input_text=None, timeout=30, cwd=None, env=None):
         cmd,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         timeout=timeout,
         input=input_text,
         cwd=cwd,
@@ -268,11 +274,12 @@ data_sources:
 def test_multiple_analysis_tasks(temp_test_dir, sample_csv_file):
     """Test config with multiple analysis tasks."""
     config_path = temp_test_dir / "multi_task.yaml"
+    escaped_csv = str(sample_csv_file).replace("\\", "/")
     config_content = f"""data_sources:
   - name: test_data
     files:
       - alias: main
-        path: "{sample_csv_file}"
+        path: "{escaped_csv}"
 
 analysis_tasks:
   - name: task1
@@ -346,11 +353,12 @@ def test_parquet_to_json_pipeline(temp_test_dir):
 
     # 2. Create Config
     config_path = temp_test_dir / "parquet_config.yaml"
+    escaped_parquet = str(parquet_path).replace("\\", "/")
     config_content = f"""data_sources:
   - name: parquet_ds
     files:
       - alias: main
-        path: "{parquet_path}"
+        path: "{escaped_parquet}"
 
 analysis_tasks:
   - name: parquet_task
@@ -363,19 +371,11 @@ analysis_tasks:
 
     # 3. Run CLI
     output_json = temp_test_dir / "results.json"
-    cmd = [
-        "python3",
-        "-m",
-        "quivra",
-        "-c",
-        str(config_path),
-        "--format",
-        "json",
-        "--out",
-        str(output_json),
-    ]
-
-    result = subprocess.run(cmd, capture_output=True, text=True)
+    result = run_quivra_cli(
+        "-c", str(config_path),
+        "--format", "json",
+        "--out", str(output_json),
+    )
     assert result.returncode == 0, f"CLI failed: {result.stderr}"
 
     # 4. Verify Output

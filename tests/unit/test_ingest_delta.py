@@ -1,4 +1,5 @@
 import shutil
+import sys
 import tempfile
 
 import polars as pl
@@ -19,6 +20,7 @@ def delta_table():
         shutil.rmtree(tmp_dir)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Delta tables use Unix-style paths on Windows - known deltalake limitation")
 def test_read_delta(delta_table):
     lf = read_delta(delta_table)
     assert isinstance(lf, pl.LazyFrame)
@@ -27,6 +29,7 @@ def test_read_delta(delta_table):
     assert df["id"][0] == 1
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Delta tables use Unix-style paths on Windows - known deltalake limitation")
 def test_read_delta_not_found():
     with pytest.raises(DataIngestError):
         read_delta("non_existent.delta")

@@ -73,8 +73,13 @@ def _load_metrics_from_package_or_module(
                     module_info.name,
                 )
                 if module_info.name in sys.modules:
-                    logger.debug("Reloading module %s", module_info.name)
-                    importlib.reload(sys.modules[module_info.name])
+                    # Module already imported — skip reload to avoid expensive
+                    # re-execution of module-level code (e.g. numpy, polars).
+                    # Metrics registered by @register decorators persist in
+                    # _REGISTRY across calls, so re-registration is not needed.
+                    logger.debug(
+                        "Module %s already loaded, skipping reload", module_info.name
+                    )
                 else:
                     logger.debug("Importing module %s", module_info.name)
                     importlib.import_module(module_info.name)

@@ -6,6 +6,7 @@ from .contract import register_contract_commands
 from .create_plugin import register_create_plugin_commands
 from .dbt import register_export_dbt_commands
 from .diff import register_diff_commands
+from .doctor import register_doctor_commands
 from .generate import register_generate_commands
 from .help_text import (
     DESCRIPTION,
@@ -299,5 +300,6 @@ def create_parser() -> argparse.ArgumentParser:
     register_plugins_commands(subparsers)
     register_create_plugin_commands(subparsers)
     register_export_dbt_commands(subparsers)
+    register_doctor_commands(subparsers)
 
     return parser

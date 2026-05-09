@@ -16,7 +16,6 @@ from src.metrics.basic_stats import (
 )
 from tests.conftest import st_float_values
 
-
 NUMERIC_NULL_SAFE_METRICS = [
     ColumnNullPercentage(),
     ColumnUniquenessPercentage(),

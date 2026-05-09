@@ -32,12 +32,15 @@ def error_metric(lf: pl.LazyFrame) -> MetricResult:
 @pytest.fixture
 def setup_registry():
     """Registers custom metrics for testing."""
+    from quivra.registry import _REGISTRY
+    saved = _REGISTRY.copy()
     clear_registry()
     register(legacy_metric)
     register(new_metric)
     register(error_metric)
     yield
     clear_registry()
+    _REGISTRY.update(saved)
 
 
 @pytest.fixture

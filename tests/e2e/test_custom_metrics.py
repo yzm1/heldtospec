@@ -8,13 +8,15 @@ import pytest
 
 
 def run_quivra_cli(*args, env=None, cwd=None):
-    cmd = ["quivra"] + list(args)
+    cmd = [sys.executable, "-m", "quivra"] + list(args)
     # Merge env
     run_env = os.environ.copy()
+    run_env["PYTHONIOENCODING"] = "utf-8"
+    run_env["NO_COLOR"] = "1"
     if env:
         run_env.update(env)
 
-    result = subprocess.run(cmd, capture_output=True, text=True, env=run_env, cwd=cwd)
+    result = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", env=run_env, cwd=cwd)
     return result
 
 
@@ -35,6 +37,7 @@ def my_custom_metric(data):
 
     # 3. Create config file
     config_file = tmp_path / "config.yaml"
+    escaped_data = str(data_file).replace("\\", "/")
     config_file.write_text(f"""
 metric_packages:
   - my_custom_metrics
@@ -43,7 +46,7 @@ data_sources:
   - name: ds1
     files:
       - alias: f1
-        path: "{data_file}"
+        path: "{escaped_data}"
 
 analysis_tasks:
   - name: task1

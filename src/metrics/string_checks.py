@@ -214,7 +214,7 @@ class PhoneFormatCheck:
 
 @register
 class EncodingCheck:
-    """Checks for the presence of the Unicode replacement character (\ufffd).
+    """Checks for the presence of the Unicode replacement character (U+FFFD).
     This often indicates a decoding error when the data was originally loaded.
     Ignores nulls.
     Returns the percentage of strings that DO NOT contain the replacement character.

@@ -162,6 +162,21 @@ def main() -> None:
         exit_code = handle_init_command(args)
         sys.exit(exit_code)
 
+    if hasattr(args, "command") and args.command == "doctor":
+        from .doctor import run_doctor
+
+        config_path = None
+        if args.config:
+            if isinstance(args.config, list):
+                # If from root parser (-c ... doctor)
+                config_path = str(args.config[0])
+            else:
+                # If from doctor parser (doctor -c ...)
+                config_path = str(args.config)
+
+        run_doctor(config_path=config_path, quiet=args.quiet)
+        sys.exit(0)
+
     # Handle migrate subcommand or legacy flag
     if hasattr(args, "func"):
         # This handles subcommands configured with set_defaults(func=...)

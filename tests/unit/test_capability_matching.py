@@ -9,9 +9,11 @@ from quivra.validator import validate_metric_capabilities
 
 @pytest.fixture(autouse=True)
 def clear_registry():
+    saved = registry._REGISTRY.copy()
     registry._REGISTRY.clear()
     yield
     registry._REGISTRY.clear()
+    registry._REGISTRY.update(saved)
 
 
 def test_valid_capability_match():

@@ -32,12 +32,12 @@ class TestGenerator:
 
         config = result.config
         assert config["version"] == "v0.2"
-        assert len(config["sources"]) == 1
-        assert config["sources"][0]["name"] == "my_source"
-        assert config["sources"][0]["files"][0]["path"] == "data.csv"
+        assert len(config["data_sources"]) == 1
+        assert config["data_sources"][0]["name"] == "my_source"
+        assert config["data_sources"][0]["files"][0]["path"] == "data.csv"
 
-        assert len(config["validate"]) == 1
-        task = config["validate"][0]
+        assert len(config["analysis_tasks"]) == 1
+        task = config["analysis_tasks"][0]
         assert task["name"] == "test_suite"
         assert task["dataset"] == "my_source"
 
@@ -73,5 +73,5 @@ class TestGenerator:
         assert len(result.unsupported_specs) == 1
         assert result.unsupported_specs[0].type == "expect_something_weird"
 
-        checks = result.config["validate"][0]["checks"]
+        checks = result.config["analysis_tasks"][0]["checks"]
         assert len(checks) == 1

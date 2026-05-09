@@ -16,9 +16,11 @@ def clear_registry():
     """Clear registry before each test."""
     from quivra import registry
 
+    saved = registry._REGISTRY.copy()
     registry._REGISTRY.clear()
     yield
     registry._REGISTRY.clear()
+    registry._REGISTRY.update(saved)
 
 
 # --- Tests for parse_metric_spec() ---

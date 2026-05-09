@@ -90,8 +90,10 @@ def convert_to_report(
         if value is None and not error_msg:
             status = "skipped"
             skipped_count += 1
-        # Check for error
-        elif error_msg or str(value).startswith("ERROR:"):
+        # Check for error — either explicit error_msg, "ERROR:" value prefix, or error sentinel metric names
+        elif error_msg or str(value).startswith("ERROR:") or (
+            isinstance(metric_name, str) and metric_name.endswith("_ERROR")
+        ):
             status = "error"
             error_count += 1
             issue = ValidationIssue(
@@ -106,17 +108,17 @@ def convert_to_report(
             # A better way is if results had a 'violation' flag, but they don't yet.
             matched_violation = None
             for v in violations:
-                # Need to match strictly.
-                # ThresholdViolation doesn't seem to store 'source' or 'scope'?
-                # If distinct tasks use same metric/column, this is ambiguous.
-                # BUT `check_thresholds` runs PER TASK in `run_analysis_task`.
-                # Wait, `run_pipeline` aggregates all violations.
-                # `run_analysis_task` returns violations for THAT task.
-                # `run_pipeline` extends `all_violations`.
+                # Match metric and column; compare values numerically when possible
+                # since ThresholdViolation stores floats but the DF value is a string.
+                def _val_eq(a: Any, b: Any) -> bool:
+                    if a == b:
+                        return True
+                    try:
+                        return float(a) == float(b)
+                    except (ValueError, TypeError):
+                        return str(a) == str(b)
 
-                # If we rely on matching, we need source.
-                # Let's check `ThresholdViolation` definition in `src/quivra/config/models.py` or wherever.
-                if v.metric == metric_name and v.column == column and v.value == value:
+                if v.metric == metric_name and v.column == column and _val_eq(v.value, value):
                     # Good enough match?
                     matched_violation = v
                     break
