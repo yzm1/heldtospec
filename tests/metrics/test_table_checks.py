@@ -1,7 +1,14 @@
+from datetime import datetime, timedelta, timezone
+
 import polars as pl
 import pytest
 
-from metrics.table_checks import PrimaryKeyValid, column_order_check
+from metrics.table_checks import (
+    PrimaryKeyValid,
+    column_order_check,
+    freshness_check,
+    partition_balance,
+)
 
 
 def test_column_order_check_strict_success():
@@ -106,30 +113,6 @@ def test_primary_key_valid_both():
     assert result.details["null_count"] == 1
     assert result.details["duplicate_count"] == 1
 
-from metrics.table_checks import PrimaryKeyValid, freshness_check
-from datetime import datetime, timedelta, timezone
-
-def test_primary_key_valid_success():
-    df = pl.LazyFrame({"id": [1, 2, 3], "val": ["a", "b", "c"]})
-    check = PrimaryKeyValid()
-    result = check(df, key_columns=["id"])
-    assert result.value == 0  # 0 invalid rows
-
-def test_primary_key_valid_duplicates():
-    df = pl.LazyFrame({"id": [1, 1, 2], "val": ["a", "b", "c"]})
-    check = PrimaryKeyValid()
-    result = check(df, key_columns=["id"])
-    # 3 total rows, 2 unique rows (1, 2). 3-2 = 1 duplicate.
-    assert result.value == 1
-    assert result.details["duplicate_count"] == 1
-
-def test_primary_key_valid_nulls():
-    df = pl.LazyFrame({"id": [1, None, 2], "val": ["a", "b", "c"]})
-    check = PrimaryKeyValid()
-    result = check(df, key_columns=["id"])
-    # 1 null row.
-    assert result.value == 1
-    assert result.details["null_count"] == 1
 
 def test_primary_key_valid_composite():
     df = pl.LazyFrame({
@@ -166,7 +149,6 @@ def test_freshness_check_missing_col():
     result = freshness_check(df, timestamp_col="ts", max_age_seconds=3600)
     assert result.value is None
     assert "not found" in result.error
-from metrics.table_checks import partition_balance
 
 
 def test_partition_balance_perfect():

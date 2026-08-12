@@ -11,7 +11,7 @@ def test_retry_policy_defaults():
     assert policy.max_attempts == 3
     assert policy.initial_delay == 1.0
     assert policy.backoff_factor == 2.0
-    assert policy.jitter == True
+    assert policy.jitter
     assert policy.retryable_exceptions == (Exception,)
 
 
@@ -21,6 +21,9 @@ def test_execute_with_retry_success():
 
     # execute_with_retry takes a 0-arg callable
     result = execute_with_retry(lambda: func("arg1", kw="kwarg1"), policy)
+
+    assert result == "success"
+    func.assert_called_once_with("arg1", kw="kwarg1")
 
 
 def test_execute_with_retry_failure_then_success():

@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 
 import polars as pl
@@ -25,6 +26,14 @@ def read_delta(path: str) -> pl.LazyFrame:
         raise ImportError(
             "deltalake is required for Delta Lake support. Install with 'pip install quivra[delta]'"
         )
+
+    # pl.scan_delta() builds a lazy plan and does not touch the filesystem
+    # until collected, so a missing table would otherwise surface far from
+    # here (and outside this function's try/except) on the first .collect().
+    # Check eagerly so callers get a DataIngestError right away, matching the
+    # other loaders (see sqlite.py, duckdb.py, json_streaming.py).
+    if not os.path.exists(path):
+        raise DataIngestError(f"Delta table not found at path: '{path}'")
 
     try:
         # Polars supports scan_delta for lazy loading

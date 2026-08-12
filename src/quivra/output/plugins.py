@@ -277,5 +277,3 @@ class HttpOutput(OutputTarget):
         except Exception as e:
             console.print(f"[red]✗ Failed to send webhook: {e}[/red]")
             logger.error(f"Webhook failed: {e}", exc_info=True)
-
-        console.print(table)

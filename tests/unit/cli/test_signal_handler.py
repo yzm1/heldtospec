@@ -101,16 +101,16 @@ class TestSignalHandler:
             assert token.is_cancelled
             # No SystemExit raised
 
-    def test_custom_message(self):
+    def test_custom_message(self, capsys):
         """Test custom message on first signal."""
         token = CancellationToken()
         custom_msg = "Custom cancellation message"
         handler = SignalHandler(token, message_on_first_signal=custom_msg)
 
-        with patch("sys.stderr") as mock_stderr:
-            with handler:
-                handler._handler(signal.SIGINT, None)
-                # Message should be printed
+        with handler:
+            handler._handler(signal.SIGINT, None)
+
+        assert custom_msg in capsys.readouterr().err
 
     def test_repr(self):
         """Test repr shows handler state."""

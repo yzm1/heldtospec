@@ -50,8 +50,10 @@ def test_load_source_s3_json(mock_fsspec_open):
     assert df.height == 2
     assert df["col1"].to_list() == [1, 2]
 
-    # Verify fsspec.open was called correctly
-    mock_fsspec_open.assert_called_with("s3://bucket/data.json", "r", encoding="utf-8")
+    # Verify fsspec.open was called correctly.
+    # quivra.ingest.json routes remote reads through ManagedFsspecFile, which
+    # calls fsspec.open(path, mode=..., **kwargs) with mode as a keyword arg.
+    mock_fsspec_open.assert_called_with("s3://bucket/data.json", mode="r", encoding="utf-8")
 
 
 def test_load_source_s3_csv(mock_pl_scan_csv):
@@ -84,7 +86,7 @@ def test_load_source_s3_parquet(mock_pl_scan_parquet):
     source = FileSource(alias="s3_parquet", path="s3://bucket/data.parquet")
 
     # Execute
-    lf = load_source(source)
+    load_source(source)
 
     # Verify
     mock_pl_scan_parquet.assert_called_with("s3://bucket/data.parquet")
