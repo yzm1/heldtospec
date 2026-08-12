@@ -1,0 +1,151 @@
+{
+  "$schema": "https://raw.githubusercontent.com/yzm1/boundver/main/spec/boundary.lock.schema.json",
+  "schema": "boundary-lock/v2",
+  "project": "quivra",
+  "components": {
+    "quivra": {
+      "version": null,
+      "path": "src/quivra",
+      "boundary_provider": "python-exports",
+      "boundary_provider_version": "1",
+      "boundary_status": "ok",
+      "consumers": [],
+      "fingerprints": {
+        "exact": "2aac86f1c0a30f82821659e5282ee493180d0e294abe9d7d4b5332e900dd4522",
+        "behavior": null,
+        "boundary": "a45544e65493836a4182355cfef0fdcc7e2e1e8ce709793c687b61b916308637",
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
+    },
+    "quivra-metrics": {
+      "version": null,
+      "path": "src/quivra/metrics",
+      "boundary_provider": "python-exports",
+      "boundary_provider_version": "1",
+      "boundary_status": "ok",
+      "consumers": [],
+      "fingerprints": {
+        "exact": "42477ec042fc595dd93e9cbd202513a05a9a6a8cab7a73054f34a35b37f7f332",
+        "behavior": null,
+        "boundary": "85ef2b54a5c2a4c269de0b3b465cb315e11373f815eca7e5069c25d180f86c82",
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
+    },
+    "quivra-llm": {
+      "version": "0.1.0",
+      "path": "packages/quivra-llm",
+      "boundary_provider": "python-exports",
+      "boundary_provider_version": "1",
+      "boundary_status": "ok",
+      "consumers": [],
+      "fingerprints": {
+        "exact": "1560bd7b5f274794b8be8a1b67e52e68173642ff6ef65aff3741b124faabe78e",
+        "behavior": null,
+        "boundary": "7a19735f6ca1980a8d80be91a46e8569b1f93a504f9d70bc10c398ca3681d73e",
+        "compat": "bf2316229446c61e801947298ea567039ce23dc5406e82aef4cac1b6982c46af"
+      },
+      "semver": {
+        "compat_family": "0",
+        "api_surface": "0.1",
+        "exact_version": "0.1.0"
+      }
+    },
+    "quivra-ml": {
+      "version": "0.1.0",
+      "path": "packages/quivra-ml",
+      "boundary_provider": "python-exports",
+      "boundary_provider_version": "1",
+      "boundary_status": "ok",
+      "consumers": [],
+      "fingerprints": {
+        "exact": "fe2e866a1930206f662ef01d31d2a87031a46d64aba42e2550b943878b68c46b",
+        "behavior": null,
+        "boundary": "5cdc6b0a1fd67f64b3ced027a1f67ccbd815e159cb3f476059f54c1844deb0a6",
+        "compat": "34a990407924c681db8401d2a54d2ab83831b75effa75c6ab364796b1054fdf4"
+      },
+      "semver": {
+        "compat_family": "0",
+        "api_surface": "0.1",
+        "exact_version": "0.1.0"
+      }
+    },
+    "quivra-stats": {
+      "version": "0.1.0",
+      "path": "packages/quivra-stats",
+      "boundary_provider": "python-exports",
+      "boundary_provider_version": "1",
+      "boundary_status": "ok",
+      "consumers": [],
+      "fingerprints": {
+        "exact": "b42fff3f6483e4963c93b602a085d80c65f2bc965ac73c5aae661bb7dbe22a57",
+        "behavior": null,
+        "boundary": "6043f077b8f5a0f10280b05112d271fe4a31c1ab2e1b5713c67d9459edc5dd96",
+        "compat": "85d248aa948d7adde6746d839142567faec452b81ac0b27b23e4feee10dd1718"
+      },
+      "semver": {
+        "compat_family": "0",
+        "api_surface": "0.1",
+        "exact_version": "0.1.0"
+      }
+    }
+  },
+  "slices": {
+    "core": {
+      "description": "The main distribution (quivra + its built-in metrics). Boundary-mode: trips when the public export surface changes, not on internal refactors.",
+      "mode": "boundary",
+      "components": [
+        "quivra",
+        "quivra-metrics"
+      ],
+      "fingerprint": "ee9c1671c05c476ce8d09355305ae628f937b687d6a4e2ecad694d627b262665",
+      "component_digests": {
+        "quivra": "a45544e65493836a4182355cfef0fdcc7e2e1e8ce709793c687b61b916308637",
+        "quivra-metrics": "85ef2b54a5c2a4c269de0b3b465cb315e11373f815eca7e5069c25d180f86c82"
+      }
+    },
+    "satellites": {
+      "description": "Separately-versioned optional packages. Compat-mode: these carry their own pyproject version, so semver compatibility is meaningful here.",
+      "mode": "compat",
+      "components": [
+        "quivra-llm",
+        "quivra-ml",
+        "quivra-stats"
+      ],
+      "fingerprint": "c7bdefd8fe9a3df32a8f42a215ed781ada3213571f8b5aad124bdc8b79d54d03",
+      "component_digests": {
+        "quivra-llm": "bf2316229446c61e801947298ea567039ce23dc5406e82aef4cac1b6982c46af",
+        "quivra-ml": "34a990407924c681db8401d2a54d2ab83831b75effa75c6ab364796b1054fdf4",
+        "quivra-stats": "85d248aa948d7adde6746d839142567faec452b81ac0b27b23e4feee10dd1718"
+      }
+    },
+    "published": {
+      "description": "Everything that ships to PyPI. Boundary-mode because the core components take their version from the repo-root manifest and so have no per-component compat family.",
+      "mode": "boundary",
+      "components": [
+        "quivra",
+        "quivra-llm",
+        "quivra-metrics",
+        "quivra-ml",
+        "quivra-stats"
+      ],
+      "fingerprint": "5e22c861d697908617b0f66070338ffdc5041834110a7b5ad93a296a17fdca27",
+      "component_digests": {
+        "quivra": "a45544e65493836a4182355cfef0fdcc7e2e1e8ce709793c687b61b916308637",
+        "quivra-llm": "7a19735f6ca1980a8d80be91a46e8569b1f93a504f9d70bc10c398ca3681d73e",
+        "quivra-metrics": "85ef2b54a5c2a4c269de0b3b465cb315e11373f815eca7e5069c25d180f86c82",
+        "quivra-ml": "5cdc6b0a1fd67f64b3ced027a1f67ccbd815e159cb3f476059f54c1844deb0a6",
+        "quivra-stats": "6043f077b8f5a0f10280b05112d271fe4a31c1ab2e1b5713c67d9459edc5dd96"
+      }
+    }
+  }
+}

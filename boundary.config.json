@@ -1,0 +1,110 @@
+{
+  "$schema": "https://raw.githubusercontent.com/yzm1/boundver/main/boundary.config.schema.json",
+  "project": "quivra",
+  "defaults": {
+    "compat_mode": "semver_major_minor",
+    "verify_facets": [
+      "boundary"
+    ]
+  },
+  "components": {
+    "quivra": {
+      "path": "src/quivra",
+      "ecosystem": "python",
+      "version_source": null,
+      "boundary": {
+        "provider": "python-exports",
+        "paths": [
+          "__init__.py",
+          "api.py",
+          "stable.py"
+        ],
+        "note": "Public API surface: the re-export facade, the documented api module, and the stable-API module. Internal modules move freely without tripping the boundary facet. Version lives in the repo-root pyproject.toml, which sits outside any legal component root (boundver forbids '..' escapes and root-level component paths). Left null deliberately: the boundary facet is what matters here. Revisit if this package ever gets its own manifest or release tags."
+      }
+    },
+    "quivra-metrics": {
+      "path": "src/quivra/metrics",
+      "ecosystem": "python",
+      "version_source": null,
+      "boundary": {
+        "provider": "python-exports",
+        "paths": [
+          "__init__.py"
+        ],
+        "note": "Built-in metric package, nested under the quivra namespace so the distribution no longer claims the generic top-level 'metrics' import name (taken on PyPI). Version comes from the repo-root pyproject.toml, outside any legal component root, so left null."
+      }
+    },
+    "quivra-llm": {
+      "path": "packages/quivra-llm",
+      "ecosystem": "python",
+      "version_source": {
+        "file": "pyproject.toml",
+        "field": "project.version"
+      },
+      "boundary": {
+        "provider": "python-exports",
+        "paths": [
+          "src/quivra_llm/__init__.py"
+        ]
+      }
+    },
+    "quivra-ml": {
+      "path": "packages/quivra-ml",
+      "ecosystem": "python",
+      "version_source": {
+        "file": "pyproject.toml",
+        "field": "project.version"
+      },
+      "boundary": {
+        "provider": "python-exports",
+        "paths": [
+          "src/quivra_ml/__init__.py"
+        ]
+      }
+    },
+    "quivra-stats": {
+      "path": "packages/quivra-stats",
+      "ecosystem": "python",
+      "version_source": {
+        "file": "pyproject.toml",
+        "field": "project.version"
+      },
+      "boundary": {
+        "provider": "python-exports",
+        "paths": [
+          "src/quivra_stats/__init__.py"
+        ]
+      }
+    }
+  },
+  "slices": {
+    "core": {
+      "description": "The main distribution (quivra + its built-in metrics). Boundary-mode: trips when the public export surface changes, not on internal refactors.",
+      "mode": "boundary",
+      "components": [
+        "quivra",
+        "quivra-metrics"
+      ]
+    },
+    "satellites": {
+      "description": "Separately-versioned optional packages. Compat-mode: these carry their own pyproject version, so semver compatibility is meaningful here.",
+      "mode": "compat",
+      "components": [
+        "quivra-llm",
+        "quivra-ml",
+        "quivra-stats"
+      ]
+    },
+    "published": {
+      "description": "Everything that ships to PyPI. Boundary-mode because the core components take their version from the repo-root manifest and so have no per-component compat family.",
+      "mode": "boundary",
+      "components": [
+        "quivra",
+        "quivra-metrics",
+        "quivra-llm",
+        "quivra-ml",
+        "quivra-stats"
+      ]
+    }
+  }
+}

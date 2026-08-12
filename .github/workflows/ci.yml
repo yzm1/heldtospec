@@ -62,6 +62,36 @@ jobs:
       - name: Run Ruff
         run: ruff check src/ tests/
 
+  boundary:
+    name: API Boundary
+    runs-on: ubuntu-latest
+    steps:
+      # boundver is Git-aware and diffs against the committed lockfile,
+      # so it needs real history rather than a shallow clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install boundver
+        run: |
+          python -m pip install --upgrade pip
+          pip install "boundver==0.10.0"
+
+      - name: Validate boundary config
+        run: boundver validate-config
+
+      # Fails when the public export surface drifts from boundary.lock.json.
+      # If the change is intended, regenerate the lockfile and commit it:
+      #   boundver generate --source working-tree
+      - name: Verify API boundary
+        run: boundver verify --source working-tree --facets boundary
+
   typecheck:
     name: Type Check
     runs-on: ubuntu-latest
