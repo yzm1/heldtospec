@@ -138,7 +138,7 @@ def test_hooks_on_error(mock_run_task, mock_build_ds, clean_executor):
     deg.model_copy.return_value = deg
     cfg.degradation = deg
 
-    result = clean_executor.execute(cfg)
+    clean_executor.execute(cfg)
 
     assert hook.call_counts["on_task_start"] == 1
     assert hook.call_counts["on_task_error"] == 1

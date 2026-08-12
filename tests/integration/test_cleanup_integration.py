@@ -5,7 +5,12 @@ import time
 
 import pytest
 
-from quivra.resources import CleanupPriority, ManagedTempFile, ensure_cleanup, cleanup_registry
+from quivra.resources import (
+    CleanupPriority,
+    ManagedTempFile,
+    cleanup_registry,
+    ensure_cleanup,
+)
 
 
 @pytest.mark.integration

@@ -62,7 +62,7 @@ class TestManagedDBConnection:
         # Setup mock to have dispose but not close (simulating engine)
         del mock_engine.close
 
-        with ManagedDBConnection(mock_engine, name="sql-engine") as conn:
+        with ManagedDBConnection(mock_engine, name="sql-engine"):
             assert "sql-engine" in cleanup_registry._current_scope
 
         mock_engine.dispose.assert_called_once()
@@ -73,7 +73,7 @@ class TestManagedDBConnection:
         # Setup mock to have close but not dispose
         del mock_conn.dispose
 
-        with ManagedDBConnection(mock_conn, name="db-conn") as conn:
+        with ManagedDBConnection(mock_conn, name="db-conn"):
             pass
 
         mock_conn.close.assert_called_once()

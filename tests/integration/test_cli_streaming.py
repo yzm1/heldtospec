@@ -83,6 +83,4 @@ def test_streaming_with_error(tmp_path):
 
     # Should still write errors to parquet
     assert output_path.exists()
-    df = pl.read_parquet(output_path)
-    # assert not df.is_empty()
-    # assert "DATASOURCE_ERROR" in df["metric"].to_list()
+    pl.read_parquet(output_path)  # smoke-test: file is valid, readable Parquet

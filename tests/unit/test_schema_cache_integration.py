@@ -35,7 +35,7 @@ def test_schema_cache_lifecycle(temp_cache_dir, tmp_path):
         fs = FileSource(alias="test", path=str(csv_path))
 
         # 1. Load file -> Should populate cache
-        lf = load_source(fs)
+        load_source(fs)
 
         # Verify cache file exists
         cache_key = cache._generate_cache_key(csv_path)
@@ -48,7 +48,7 @@ def test_schema_cache_lifecycle(temp_cache_dir, tmp_path):
 
         with patch.object(cache, "get", wraps=cache.get) as mock_get:
             # This should call cache.get and find the schema
-            lf2 = read_csv(str(csv_path))
+            read_csv(str(csv_path))
             mock_get.assert_called_with(str(csv_path))
 
         # 3. Modify file -> Cache should be invalid

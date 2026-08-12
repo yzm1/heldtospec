@@ -4,7 +4,7 @@ import pytest
 from quivra.capabilities import ScopeCapability
 from quivra.config import AnalysisTask
 from quivra.errors import ConfigError
-from quivra.scopes.strategies import PartitionedScopeOptions, PartitionedScope
+from quivra.scopes.strategies import PartitionedScope, PartitionedScopeOptions
 
 
 # --- Test Data ---

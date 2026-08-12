@@ -391,7 +391,7 @@ class TestS3Loading:
     def test_s3_csv_auth_error(self, mocker):
         """Test S3 loading with authentication failure."""
         # Mock scan_csv to raise an exception indicating auth failure
-        mock_scan_csv = mocker.patch(
+        mocker.patch(
             "polars.scan_csv", side_effect=Exception("403 Forbidden: Access Denied")
         )
 
@@ -405,7 +405,7 @@ class TestS3Loading:
 
     def test_s3_csv_bucket_not_found(self, mocker):
         """Test S3 loading with non-existent bucket."""
-        mock_scan_csv = mocker.patch(
+        mocker.patch(
             "polars.scan_csv",
             side_effect=Exception("404 Not Found: The specified bucket does not exist"),
         )

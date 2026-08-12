@@ -4,7 +4,7 @@ import duckdb
 import polars as pl
 import pytest
 
-from quivra.config import DatabaseSource, DataSourceDefinition, FileSource, JoinRule
+from quivra.config import DatabaseSource, FileSource, JoinRule
 from quivra.ingest import load_source
 
 
@@ -23,8 +23,6 @@ def test_duckdb_file_source_basic(duckdb_file):
         alias="duck_users",
         path=duckdb_file,
     )
-    defn = DataSourceDefinition(name="test", files=[source])
-
     lf = load_source(source)
     assert isinstance(lf, pl.LazyFrame)
     df = lf.collect()
@@ -38,8 +36,6 @@ def test_duckdb_file_source_with_query(duckdb_file):
         path=duckdb_file,
         query="SELECT * FROM users WHERE id = 2",
     )
-    defn = DataSourceDefinition(name="test", files=[source])
-
     lf = load_source(source)
     df = lf.collect()
     assert df.shape == (1, 2)
@@ -54,8 +50,6 @@ def test_duckdb_file_source_with_table(duckdb_file):
     con.close()
 
     source = FileSource(alias="duck_items", path=duckdb_file, table="items")
-    defn = DataSourceDefinition(name="test", files=[source])
-
     lf = load_source(source)
     df = lf.collect()
     assert df.shape == (1, 2)
@@ -68,8 +62,6 @@ def test_duckdb_database_source(duckdb_file):
     source = DatabaseSource(
         alias="duck_db_source", connection_uri=uri, query="SELECT * FROM users"
     )
-    defn = DataSourceDefinition(name="test", files=[source])
-
     lf = load_source(source)
     df = lf.collect()
     assert df.shape == (2, 2)
@@ -84,8 +76,6 @@ def test_duckdb_database_source_with_row_filter(duckdb_file):
         query="SELECT * FROM users",
         row_filter="id > 1",
     )
-    defn = DataSourceDefinition(name="test", files=[source])
-
     lf = load_source(source)
     df = lf.collect()
     assert df.shape == (1, 2)

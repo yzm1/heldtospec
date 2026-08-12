@@ -91,7 +91,8 @@ class TestProgressCallback:
     def test_lambda_is_valid(self):
         """A lambda matching the signature should work as ProgressCallback."""
         results = []
-        callback: ProgressCallback = lambda current, total: results.append(
+        # Test subject is specifically lambda-compatibility with ProgressCallback.
+        callback: ProgressCallback = lambda current, total: results.append(  # noqa: E731
             (current, total)
         )
 

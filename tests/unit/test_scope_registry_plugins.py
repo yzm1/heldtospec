@@ -1,4 +1,3 @@
-import sys
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -50,24 +49,10 @@ def test_load_plugin_success():
     # entry_points(group="quivra.scopes") -> [mock_ep]
 
     with patch("quivra.scopes.strategies.registry.metadata.entry_points") as mock_eps:
-        # Configure the mock to return our entry point when searched
-        if sys.version_info >= (3, 10):
-            # Python 3.10+ returns a SelectableGroups object or we filter it
-            # But our code uses entry_points(group=...) which returns a list/iterable
-            mock_eps.return_value = [mock_ep]
-        else:
-            # Older versions might return a dict or object with .get
-            # Our code handles both via try-except.
-            # Let's mock the 'select' method approach or the dict approach
-            mock_eps.return_value = {"quivra.scopes": [mock_ep]}
-
-        # Just to be safe for the fallback logic in our code:
-        # Our code calls: metadata.entry_points(group=ENTRY_POINT_GROUP)
-        # So setting return_value to strict list might fail if it expects to be called without args first
-        # But we assume the code uses the argument.
-
-        # Actually, let's look at the implementation I wrote:
-        # try: eps = metadata.entry_points(group=ENTRY_POINT_GROUP)
+        # Our code calls metadata.entry_points(group=ENTRY_POINT_GROUP), which on
+        # the package's supported Python versions (3.10+) returns an iterable of
+        # entry points directly.
+        mock_eps.return_value = [mock_ep]
 
         scope = get_scope("mock_scope")
         assert isinstance(scope, MockScope)

@@ -93,7 +93,7 @@ def generate_config(
         if col.unique_percentage > 0.99:  # Candidate for unique key
             # Enforce 100% if currently 100%
             threshold = 1.0 if col.unique_percentage == 1.0 else col.unique_percentage
-            if not (strictness == "strict") and threshold == 1.0:
+            if strictness != "strict" and threshold == 1.0:
                 threshold = (
                     0.99  # Allow slight dups in moderate/relaxed? Maybe not for IDs.
                 )

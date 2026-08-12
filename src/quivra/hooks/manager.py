@@ -1,5 +1,5 @@
 import logging
-import sys
+from importlib import metadata
 from typing import TYPE_CHECKING, Any
 
 import polars as pl
@@ -10,11 +10,6 @@ from .base import PipelineHook
 if TYPE_CHECKING:
     from ..config import AnalysisTask, RootConfig
     from ..results import RunResult, TaskResult
-
-if sys.version_info >= (3, 10):
-    from importlib import metadata
-else:
-    import importlib_metadata as metadata  # type: ignore
 
 ENTRY_POINT_GROUP = "quivra.hooks"
 

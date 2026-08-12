@@ -81,7 +81,7 @@ class ExampleWebhookOutput:
                 if status >= 400:
                     raise RuntimeError(f"Webhook returned status {status}")
         except urllib.error.URLError as e:
-            raise RuntimeError(f"Failed to send to webhook: {e}")
+            raise RuntimeError(f"Failed to send to webhook: {e}") from e
 
     def _build_payload(self, result: Any, include_details: bool) -> dict[str, Any]:
         """Build JSON payload from ValidationResult."""

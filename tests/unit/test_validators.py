@@ -498,7 +498,7 @@ class TestValidateResults:
         # Each result yields one outcome
         assert len(outcomes) == 2
         # All should pass since values > 0
-        for result, outcome in outcomes:
+        for _result, outcome in outcomes:
             assert outcome.status == ValidationStatus.PASSED
 
     def test_column_validators(self) -> None:

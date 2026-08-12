@@ -3,7 +3,6 @@
 import subprocess
 import sys
 
-
 from quivra.errors import ExitCode
 
 

@@ -47,12 +47,12 @@ class GXParser:
         try:
             with open(path, encoding="utf-8") as f:
                 data = json.load(f)
-        except FileNotFoundError:
-            raise GXParserError(f"File not found: {path}")
+        except FileNotFoundError as e:
+            raise GXParserError(f"File not found: {path}") from e
         except json.JSONDecodeError as e:
-            raise GXParserError(f"Invalid JSON in {path}: {e}")
+            raise GXParserError(f"Invalid JSON in {path}: {e}") from e
         except Exception as e:
-            raise GXParserError(f"Error reading file {path}: {e}")
+            raise GXParserError(f"Error reading file {path}: {e}") from e
 
         return self.parse_dict(data)
 

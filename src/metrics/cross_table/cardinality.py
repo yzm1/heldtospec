@@ -350,10 +350,7 @@ def cardinality_ratio(
 
         # Calculate ratio: child_count / referenced_parent_count
         # This tells us average children per (referenced) parent
-        if distinct_fk_count == 0:
-            ratio = 0.0
-        else:
-            ratio = child_count / distinct_fk_count
+        ratio = 0.0 if distinct_fk_count == 0 else child_count / distinct_fk_count
 
         return MetricResult(
             value=round(ratio, 4),

@@ -200,7 +200,6 @@ class TestCompletenessExceptions:
         def mock_collect(self):
             result = original_collect(self)
             # Patch the series to_series to raise
-            original_to_series = result.to_series
 
             def bad_to_series():
                 raise RuntimeError("Simulated n_unique failure")

@@ -44,9 +44,6 @@ def test_build_dataset_parallel(executor):
 def test_yield_analysis_task_results_parallel(executor):
     """Test that yield_analysis_task_results uses the executor when provided."""
 
-    # Setup mock data
-    df = pl.DataFrame({"group": ["A", "B"], "val": [1, 2]})
-
     task = AnalysisTask(
         name="test_task",
         dataset="test_ds",
@@ -81,8 +78,6 @@ def test_yield_analysis_task_results_parallel(executor):
 def test_yield_analysis_task_results_parallel_exception(executor):
     """Test exception handling in parallel execution."""
 
-    df = pl.DataFrame({"group": ["A", "B"], "val": [1, 2]})
-
     task = AnalysisTask(
         name="test_task",
         dataset="test_ds",
@@ -106,9 +101,7 @@ def test_yield_analysis_task_results_parallel_exception(executor):
             return [{"metric": "error", "error": "Test Error", "slice_value": "A"}]
         return [{"metric": "result", "slice_value": "B"}]
 
-    with patch(
-        "quivra.evaluator._process_slice_safe", side_effect=side_effect
-    ) as mock_run:
+    with patch("quivra.evaluator._process_slice_safe", side_effect=side_effect):
         results = list(yield_analysis_task_results(task, iterator, executor=executor))
 
         # Should get 2 results: one success, one error (returned as result)

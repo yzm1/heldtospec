@@ -4,7 +4,7 @@ import polars as pl
 import pytest
 
 from quivra.config import AnalysisTask
-from quivra.scopes.strategies import WindowedScopeOptions, WindowedScope
+from quivra.scopes.strategies import WindowedScope, WindowedScopeOptions
 
 
 def test_windowed_strategy_generation():

@@ -312,7 +312,6 @@ def infer_json_prefix(path: str, max_depth: int = 5) -> str | None:
     try:
         with ManagedFileHandle(str(path), "rb") as f:
             parser = ijson.parse(f)
-            current_path: list[str] = []
 
             for prefix, event, _value in parser:
                 if event == "map_key":

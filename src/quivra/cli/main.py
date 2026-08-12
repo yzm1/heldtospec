@@ -544,7 +544,7 @@ def main() -> None:
                             results_df, passed, violations, metadata
                         )
 
-                        for out_name, out_cfg in final_config.outputs.items():
+                        for _out_name, out_cfg in final_config.outputs.items():
                             out_type = out_cfg.type
                             if not out_type:
                                 continue

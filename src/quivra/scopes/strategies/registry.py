@@ -1,15 +1,10 @@
 # src/quivra/scopes/strategies/registry.py
 import logging
-import sys
+from importlib import metadata
 from typing import Callable, Type
 
 from ...errors import ConfigError
 from .base import Scope
-
-if sys.version_info >= (3, 10):
-    from importlib import metadata
-else:
-    import importlib_metadata as metadata  # type: ignore
 
 logger = logging.getLogger(__name__)
 

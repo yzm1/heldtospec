@@ -248,7 +248,9 @@ class TestNullTimeoutContext:
 
         def process_with_timeout(
             data: list,
-            timeout: TimeoutContext | NullTimeoutContext = NullTimeoutContext(),
+            # Test subject is specifically NullTimeoutContext used as a default;
+            # it's an immutable no-op sentinel, so this is safe here.
+            timeout: TimeoutContext | NullTimeoutContext = NullTimeoutContext(),  # noqa: B008
         ) -> int:
             result = 0
             with timeout:

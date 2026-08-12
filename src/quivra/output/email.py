@@ -376,9 +376,6 @@ class EmailOutput(OutputTarget):
                 f"Sending email notification from {masked_from} to {len(smtp_config['to_addresses'])} recipient(s)"
             )
 
-            # Collect all recipients
-            all_recipients = smtp_config["to_addresses"] + smtp_config["cc_addresses"]
-
             # Connect to SMTP server
             if smtp_config["use_ssl"]:
                 # SSL connection (port 465)

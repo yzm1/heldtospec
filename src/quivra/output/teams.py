@@ -263,10 +263,7 @@ class TeamsOutput(OutputTarget):
             threshold_value = v.get("threshold_value", "")
 
             # Build violation description
-            if scope:
-                desc = f"• {metric_name} ({scope})"
-            else:
-                desc = f"• {metric_name}"
+            desc = f"• {metric_name} ({scope})" if scope else f"• {metric_name}"
 
             # Add comparison
             if threshold_type and threshold_value is not None:

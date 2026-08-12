@@ -52,7 +52,7 @@ def test_generate_basic():
     assert col1.data_type == DataType.FLOAT
 
     col2 = next(c for c in table.columns if c.name == "col2")
-    assert col2.unique == True
+    assert col2.unique
 
     generator = DataGenerator(plan)
     dfs = generator.generate()
@@ -95,7 +95,7 @@ def test_generate_regex():
     plan = planner.plan({"ds1": 10}, seed=42)
 
     generator = DataGenerator(plan)
-    df = dfs = generator.generate()["ds1"]
+    df = generator.generate()["ds1"]
 
     assert df.height == 10
     # Check pattern

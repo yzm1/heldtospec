@@ -27,7 +27,7 @@ def test_executor_plan_structure(basic_config):
     # Mock validator dependencies
     with (
         patch("quivra.validator.validate_data_source") as mock_validate_ds,
-        patch("quivra.registry.get_metric_metadata") as mock_get_metric,
+        patch("quivra.registry.get_metric_metadata"),
         patch(
             "quivra.config.utils.get_all_metrics_from_task"
         ) as mock_get_metrics_from_task,

@@ -107,7 +107,7 @@ def test_unmapped_metric_warning(sample_config):
     )
 
     exporter = DbtExporter(sample_config)
-    result = exporter.export()
+    exporter.export()
 
     # Check that unmapped metrics were recorded
     assert len(exporter.unmapped_metrics) == 1

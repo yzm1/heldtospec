@@ -23,7 +23,7 @@ def mock_path(tmp_path):
 
 
 def test_load_simple_extends(clean_loader, mock_path):
-    base = mock_path(
+    mock_path(
         "base.yaml",
         """
     sources:
@@ -53,7 +53,7 @@ def test_load_simple_extends(clean_loader, mock_path):
 
 
 def test_load_defaults(clean_loader, mock_path):
-    common = mock_path(
+    mock_path(
         "common.yaml",
         """
     sources:
@@ -86,7 +86,7 @@ def test_load_defaults(clean_loader, mock_path):
 def test_circular_dependency(clean_loader, mock_path):
     # a extends b, b extends a
     a = mock_path("a.yaml", "extends: b.yaml")
-    b = mock_path("b.yaml", "extends: a.yaml")
+    mock_path("b.yaml", "extends: a.yaml")
 
     with pytest.raises(Exception) as exc:
         clean_loader.load_configs([a])
@@ -94,7 +94,7 @@ def test_circular_dependency(clean_loader, mock_path):
 
 
 def test_override_source(clean_loader, mock_path):
-    base = mock_path(
+    mock_path(
         "base.yaml",
         """
     sources:

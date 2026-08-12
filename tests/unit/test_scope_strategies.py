@@ -320,7 +320,7 @@ def test_all_strategies_have_unique_names_and_are_testable():
     )
 
     # Test instantiation for all registered names (including aliases)
-    for name in ALL_SCOPES.keys():
+    for name in ALL_SCOPES:
         instance = get_scope(name)
         assert isinstance(instance, tuple(unique_strategies))
 

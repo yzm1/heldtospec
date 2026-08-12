@@ -1,11 +1,14 @@
-import pytest
+from datetime import date, datetime
+
 import polars as pl
-from datetime import datetime, date
+import pytest
+
 from quivra.generate.models import ColumnSpec, DataType, DistributionType
+from quivra.generate.strategies.boolean import BooleanGenerator
 from quivra.generate.strategies.numeric import NumericGenerator
 from quivra.generate.strategies.string import StringGenerator
 from quivra.generate.strategies.temporal import TemporalGenerator
-from quivra.generate.strategies.boolean import BooleanGenerator
+
 
 def test_numeric_strategy_uniform():
     spec = ColumnSpec(
@@ -18,7 +21,7 @@ def test_numeric_strategy_uniform():
     strategy = NumericGenerator(spec)
     # Wrap in Series as strategies return lists/arrays
     series = pl.Series(strategy.generate(100))
-    
+
     assert series.dtype == pl.Float64
     assert series.len() == 100
     assert series.min() >= 10
@@ -33,7 +36,7 @@ def test_numeric_strategy_integer():
     )
     strategy = NumericGenerator(spec)
     series = pl.Series(strategy.generate(50))
-    
+
     assert series.dtype == pl.Int64
     assert series.min() >= 0
     assert series.max() <= 10
@@ -50,7 +53,7 @@ def test_string_strategy_categorical():
     )
     strategy = StringGenerator(spec)
     series = pl.Series(strategy.generate(100))
-    
+
     assert series.dtype == pl.String
     assert set(series.unique().to_list()).issubset(set(allowed))
 
@@ -62,7 +65,7 @@ def test_string_strategy_regex():
     )
     strategy = StringGenerator(spec)
     series = pl.Series(strategy.generate(20))
-    
+
     import re
     pattern = re.compile(r"user_\d{3}")
     for val in series:
@@ -77,7 +80,7 @@ def test_temporal_strategy_date():
     )
     strategy = TemporalGenerator(spec)
     series = pl.Series(strategy.generate(50))
-    
+
     assert series.dtype == pl.Date
     min_date = date(2023, 1, 1)
     max_date = date(2023, 1, 31)
@@ -91,7 +94,7 @@ def test_boolean_strategy():
     )
     strategy = BooleanGenerator(spec)
     series = pl.Series(strategy.generate(100))
-    
+
     assert series.dtype == pl.Boolean
     assert series.len() == 100
     # Should likely have both True and False with enough samples
