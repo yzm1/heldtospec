@@ -189,10 +189,19 @@ class TestCacheSizeEnvironmentVariable:
     """Tests for QUIVRA_FILE_CACHE_SIZE environment variable."""
 
     def test_default_cache_size(self):
-        """Test that default cache size is 32."""
-        # This is tested implicitly - the default should work
-        # We can't easily test the exact size without introspection
-        pass
+        """The default file-cache size is 32 when the env var is unset."""
+        import importlib
+
+        import quivra.ingest.cache as cache_mod
+
+        monkey = os.environ.pop("QUIVRA_FILE_CACHE_SIZE", None)
+        try:
+            importlib.reload(cache_mod)
+            assert cache_mod.CACHE_SIZE == 32
+        finally:
+            if monkey is not None:
+                os.environ["QUIVRA_FILE_CACHE_SIZE"] = monkey
+            importlib.reload(cache_mod)
 
     def test_custom_cache_size_via_env_var(self, tmp_path):
         """Test that custom cache size can be set via environment variable."""

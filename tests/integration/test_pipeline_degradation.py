@@ -90,4 +90,48 @@ def test_pipeline_degradation_partial_continues_on_bad_source(tmp_path):
 
 
 def test_pipeline_degradation_partial_continues_on_bad_task(tmp_path):
-    pass
+    """A bad *task* (not a bad source) must not stop the remaining tasks.
+
+    The sibling test covers a bad data source; this one covers a task that
+    fails against a perfectly good source - here by asking for a metric that
+    isn't registered. In PARTIAL mode the good task must still produce records.
+    """
+    good_file = tmp_path / "good.csv"
+    good_file.write_text("id,val\n1,10\n2,20")
+
+    cfg = RootConfig(
+        data_sources=[
+            DataSourceDefinition(
+                name="good_ds", files=[FileSource(alias="good", path=str(good_file))]
+            ),
+        ],
+        analysis_tasks=[
+            AnalysisTask(
+                name="bad_task",
+                dataset="good_ds",
+                default_metrics=["definitely_not_a_registered_metric"],
+                scope="table",
+            ),
+            AnalysisTask(
+                name="good_task",
+                dataset="good_ds",
+                default_metrics=["row_count"],
+                scope="table",
+            ),
+        ],
+    )
+
+    executor = PipelineExecutor(mode=DegradationMode.ALLOW_PARTIAL)
+    result = executor.execute(cfg)
+
+    good_task = next((t for t in result.tasks if t.task_name == "good_task"), None)
+    assert good_task is not None, "the healthy task must still be tracked"
+    # The substantive guarantee of PARTIAL mode: the healthy task still ran and
+    # produced its results despite a sibling task failing.
+    assert len(good_task.records) > 0, "the healthy task should produce records"
+    assert not any(
+        str(r.get("value", "")).startswith("ERROR:") for r in good_task.records
+    ), "the healthy task's own records should contain no metric errors"
+
+    bad_task = next((t for t in result.tasks if t.task_name == "bad_task"), None)
+    assert bad_task is not None, "the failing task must still be reported, not dropped"

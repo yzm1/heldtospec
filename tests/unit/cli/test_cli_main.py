@@ -166,16 +166,21 @@ def create_mock_args(**kwargs):
     return argparse.Namespace(**defaults)
 
 
-@patch("quivra.cli.main.configure_logging")
-@patch("quivra.cli.main.create_parser")
-def test_main_version(mock_create_parser, mock_configure_logging, capsys):
-    mock_create_parser.return_value.parse_args.return_value = create_mock_args(
-        version=True
-    )
-    # main doesn't explicitly handle version (argparse does)
-    # If using parser.parse_args(), it would exit if version is handled by parser.
-    # But we mock create_parser.
-    pass
+def test_main_version(capsys):
+    """--version must report the real package version.
+
+    It was hardcoded to "0.2.0" while the package shipped 0.3.0; the previous
+    version of this test mocked the parser out and asserted nothing.
+    """
+    from quivra import __version__
+    from quivra.cli.parser import create_parser
+
+    parser = create_parser()
+    with pytest.raises(SystemExit) as exc:
+        parser.parse_args(["--version"])
+
+    assert exc.value.code == 0
+    assert __version__ in capsys.readouterr().out
 
 
 @patch("quivra.cli.main.cleanup_registry")
