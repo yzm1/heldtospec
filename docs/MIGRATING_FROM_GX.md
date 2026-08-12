@@ -61,7 +61,7 @@ checks:
 
 ```bash
 # Run validation
-quivra run config.yaml
+quivra -c config.yaml
 ```
 
 ## Concept Mapping
@@ -264,7 +264,7 @@ Run both GX and Quivra on the same data to verify equivalence:
 great_expectations checkpoint run your_checkpoint
 
 # Run Quivra
-quivra run config.yaml --format json --output quivra_results.json
+quivra -c config.yaml --format json --output quivra_results.json
 
 # Compare results
 ```
@@ -276,7 +276,7 @@ quivra run config.yaml --format json --output quivra_results.json
 time great_expectations checkpoint run your_checkpoint
 
 # Time Quivra
-time quivra run config.yaml
+time quivra -c config.yaml
 ```
 
 Expect 5-10x speedup with Quivra on large datasets (>1M rows).

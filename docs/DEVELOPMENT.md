@@ -129,7 +129,7 @@ Configs are YAML files defining data sources and analysis tasks. See [CONFIG_REF
 python -m quivra.cli run examples/basic_config.yaml
 
 # Or use the installed entry point
-quivra run examples/basic_config.yaml
+quivra -c examples/basic_config.yaml
 
 # With debug output
 quivra -v run examples/basic_config.yaml

@@ -293,7 +293,7 @@ runtime:
 
 ```bash
 # Use config with inheritance
-quivra run prod.yaml
+quivra -c prod.yaml
 
 # Show resolved config (after inheritance)
 quivra config show prod.yaml --resolved
@@ -302,7 +302,7 @@ quivra config show prod.yaml --resolved
 quivra config validate prod.yaml --check-extends
 
 # Use with environment override
-QUIVRA_ENV=staging quivra run config.yaml
+QUIVRA_ENV=staging quivra -c config.yaml
 ```
 
 ### 4.7 Path Resolution

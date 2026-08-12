@@ -43,7 +43,7 @@ python examples/cross-table/generate_data.py
 
 2. Run validation:
 ```bash
-quivra run examples/cross-table/data_lake_example.yaml
+quivra -c examples/cross-table/data_lake_example.yaml
 ```
 
 ## Expected Results

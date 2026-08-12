@@ -160,5 +160,5 @@ datasets:
 Use `QUIVRA_LOG_LEVEL=DEBUG` to see more verbose output regarding file discovery.
 
 ```bash
-QUIVRA_LOG_LEVEL=DEBUG quivra validate my_config.yaml
+QUIVRA_LOG_LEVEL=DEBUG quivra -c my_config.yaml --validate
 ```

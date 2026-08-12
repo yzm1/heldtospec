@@ -471,7 +471,7 @@ Run validation on generated data to ensure it meets your rules:
 
 ```bash
 quivra generate -c config.yaml --rows 1000 --output test_data/
-quivra run config.yaml --override-path test_data/
+quivra -c config.yaml --override-path test_data/
 ```
 
 ### 4. Use Realistic Distributions
@@ -630,5 +630,5 @@ allowed_values=["AB1234-XYZ", "CD5678-PQR", "EF9012-LMN"]
 
 **Next Steps:**
 - Try generating test data: `quivra generate -c examples/example.yaml --preview`
-- Validate generated data: `quivra run config.yaml`
+- Validate generated data: `quivra -c config.yaml`
 - Explore real-world examples: `examples/cross-table/generate_data.py`

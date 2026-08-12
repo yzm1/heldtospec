@@ -385,16 +385,16 @@ def load_with_memory_check(
 
 ```bash
 # Use default memory management
-quivra run config.yaml
+quivra -c config.yaml
 
 # Set memory limit
-quivra run config.yaml --memory-limit 4GB
+quivra -c config.yaml --memory-limit 4GB
 
 # Disable memory checks
-quivra run config.yaml --no-memory-check
+quivra -c config.yaml --no-memory-check
 
 # Show memory usage report
-quivra run config.yaml --memory-report
+quivra -c config.yaml --memory-report
 ```
 
 ### 4.6 Memory Report Output

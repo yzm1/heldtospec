@@ -187,7 +187,7 @@ jobs:
       run: pip install quivra
       
     - name: Run Validation
-      run: quivra run config/ci_validation.yaml
+      run: quivra -c config/ci_validation.yaml
 
 ---
 
@@ -201,7 +201,7 @@ You can enable the health server via CLI or Configuration.
 
 **CLI:**
 ```bash
-quivra run config.yaml --health-port 8080
+quivra -c config.yaml --health-port 8080
 ```
 
 **Configuration (`quivra.yaml`):**

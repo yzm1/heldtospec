@@ -34,7 +34,7 @@ with ProcessPoolExecutor(max_workers=4) as executor:
 CLI provides convenient flags for common patterns:
 
 ```bash
-quivra run config.yaml --parallel --workers 4
+quivra -c config.yaml --parallel --workers 4
 ```
 
 **Flag Behavior**:

@@ -117,7 +117,7 @@ def parse_polars_expr(expr_str: str) -> pl.Expr:
 ### Mitigations
 - Document common expression patterns
 - Provide helpful error messages with examples
-- `quivra validate --dry-run` to test expressions
+- `quivra -c config.yaml --validate` to test expressions
 
 ## References
 

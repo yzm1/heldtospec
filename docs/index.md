@@ -43,7 +43,7 @@ validate:
 EOF
 
 # Run validation
-quivra validate -c config.yaml
+quivra -c config.yaml --validate
 ```
 
 ## Key Features

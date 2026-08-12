@@ -94,7 +94,7 @@ Current milestone: **0.3.0** → TestPyPI validation → **1.0.0** stable produc
 ### Breaking Changes
 - **Strategy Names**: Old strategy names (`column_global`, `slice_column_iterative`) are deprecated in favor of scope names (`each_column`, `per_group`). Old names still work but emit warnings.
 - **Import Paths**: `from quivra.view_strategies import ...` is deprecated. Use `from quivra.views.strategies import ...` instead.
-- **Builder Module**: Interactive builder (`quivra build`) temporarily disabled pending refactoring.
+- **Builder Module**: Interactive builder (`quivra --build-config`) temporarily disabled pending refactoring.
 
 ## [0.1.0] - 2025-06-10
 

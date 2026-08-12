@@ -18,7 +18,7 @@ These options apply to the default execution mode (running a pipeline) and most 
 | `-c, --config <file>` | Path to a YAML config file. Repeatable for merging. |
 | `--out <path>` | Output file path (defaults to stdout). |
 | `--format <fmt>` | Output format: `markdown` (default), `json`, `csv`, `parquet`, `yaml`, `junit`. |
-| `--validate-only` | Validate config and data source reachability, then exit. |
+| `--validate-config` | Validate config and data source reachability, then exit. |
 | `--validate-config` | Validate config syntax and schema only (no data loading). |
 | `--show-resolved` | Display fully resolved config (after inheritance/includes) and exit. |
 | `--plan`, `--dry-run` | Show detailed execution plan without processing data. |
@@ -109,7 +109,7 @@ Quivra supports various output formats suitable for different consumers:
 To generate a JUnit report for your CI pipeline:
 
 ```bash
-quivra run config.yaml --format junit --out test-results.xml
+quivra -c config.yaml --format junit --out test-results.xml
 ```
 
 ---
@@ -130,11 +130,11 @@ For environment variables without dedicated CLI flags, use shell syntax:
 
 ```bash
 # Set streaming batch size for this run only
-QUIVRA_JSON_STREAMING_BATCH_SIZE=50000 quivra run -c config.yaml
+QUIVRA_JSON_STREAMING_BATCH_SIZE=50000 quivra -c config.yaml
 
 # Or export for the session
 export QUIVRA_FILE_CACHE_SIZE=0
-quivra run -c config.yaml
+quivra -c config.yaml
 ```
 
 ---
@@ -197,7 +197,7 @@ Once enabled, shell completion provides:
 
 - **Option completion**: Press `Tab` after `--` to see available flags
   ```bash
-  quivra run --<Tab>
+  quivra --<Tab>
   # Suggests: --config, --format, --out, --verbose, --help, ...
   ```
 

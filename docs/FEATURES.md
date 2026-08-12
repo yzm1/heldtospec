@@ -177,7 +177,7 @@ quivra [OPTIONS] -c CONFIG_FILE [CONFIG_FILE ...]
 ### Builder Command
 
 ```bash
-quivra build
+quivra --build-config
 ```
 
 Interactive config builder with:

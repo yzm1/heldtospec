@@ -66,7 +66,7 @@ Later configs override earlier ones.
 
 ```bash
 # Validate the production config (which inherits from base and includes sources/tasks)
-quivra validate production.yaml
+quivra -c production.yaml --validate
 
 # See the fully resolved config
 quivra --config production.yaml --show-resolved

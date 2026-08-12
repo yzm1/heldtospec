@@ -300,9 +300,9 @@ validate:
     scope: each_column
     column_metrics:
       - cols: [email]
-        metrics: [completeness_pct, unique_count]
+        metrics: [column_null_percentage, column_uniqueness_percentage]
     thresholds:
-      completeness_pct:
+      column_null_percentage:
         min: 1.0  # All emails must be present
 ```
 
@@ -335,7 +335,7 @@ validate:
     scope: each_column
     column_metrics:
       - cols: [name, email]  # Columns from JSON
-        metrics: [completeness_pct]
+        metrics: [column_null_percentage]
       - cols: [amount]  # Column from CSV
         metrics: [mean, stddev]
 ```
@@ -881,7 +881,7 @@ Define column-specific metrics using exact column names or regex patterns.
 ```yaml
 column_metrics:
   - cols: [id, user_id]          # Exact column names
-    metrics: [column_unique_count]
+    metrics: [column_uniqueness_percentage]
   
   - cols: ["^score_.*$"]         # Regex pattern (all columns starting with "score_")
     metrics: [column_mean, column_std]
@@ -919,7 +919,7 @@ Apply to all columns using a specific metric:
 ```yaml
 thresholds:
   column_null_percentage:
-    max: 0.05          # Alert if >5% nulls in ANY column
+    max: 5.0           # Alert if >5% nulls in ANY column (0-100 scale)
   
   column_mean:
     min: 0.0           # Alert if mean <0 in ANY column
@@ -938,7 +938,7 @@ column_thresholds:
   user_id:                       # Column name
     column_null_percentage:
       max: 0.0                   # user_id must have 0% nulls (stricter than global)
-    column_unique_count:
+    column_uniqueness_percentage:
       min: 100                   # At least 100 unique user IDs
   
   revenue:
@@ -1136,13 +1136,13 @@ validate:
     checks:
       - row_count
       - column_null_percentage
-      - column_unique_count
+      - column_uniqueness_percentage
     column_metrics:
       - cols: [revenue, units]
         metrics: [column_mean, column_stddev, column_min, column_max]
     thresholds:
       column_null_percentage:
-        max: 0.01  # Max 1% nulls globally
+        max: 1.0  # Max 1% nulls globally (column_null_percentage is 0-100)
       row_count:
         min: 1000  # At least 1000 sales records
     column_thresholds:
@@ -1192,7 +1192,7 @@ Quivra uses feature flags to enable/disable certain capabilities, typically for 
 
 - **Location**: `src/quivra/cli/main.py`
 - **Default**: `True` (since v0.2.0)
-- **Purpose**: Controls availability of the `quivra build` interactive configuration builder
+- **Purpose**: Controls availability of the `quivra --build-config` interactive configuration builder
 - **Usage**: Set to `False` to disable the `build` command in minimal installations or when the interactive builder dependencies are not available
 
 **Example** (for library integrators):
@@ -1203,7 +1203,7 @@ from quivra.cli import main
 main.BUILDER_AVAILABLE = False
 ```
 
-When disabled, users attempting to run `quivra build` will see:
+When disabled, users attempting to run `quivra --build-config` will see:
 ```
 Error: Interactive builder is not available in this installation.
 ```

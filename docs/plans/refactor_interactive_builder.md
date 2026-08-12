@@ -47,7 +47,7 @@ src/quivra/builder/
     *   Update `src/quivra/builder/interactive.py` to import from new modules.
     *   (Optionally) rename `interactive.py` to `core.py` and expose via `__init__.py`.
 5.  **Verify**:
-    *   The `quivra build-config` command (via restored `main.py`) relies on `quivra.builder.interactive.run_interactive_builder`. We must ensure the public API remains compatible.
+    *   The `quivra --build-config` command (via restored `main.py`) relies on `quivra.builder.interactive.run_interactive_builder`. We must ensure the public API remains compatible.
 
 ## Testing Strategy
 *   Since `interactive` is hard to unit test (requires partial mocking of user input), we will focus on regression testing the pure functions (inspection logic) and verifying the module imports correct.

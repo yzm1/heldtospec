@@ -15,7 +15,7 @@ Quivra now supports persisting metric execution results to a local SQLite databa
 To save the results of a run, add the `--store-results` flag:
 
 ```bash
-quivra run config.yaml --store-results
+quivra -c config.yaml --store-results
 ```
 
 This will:
@@ -28,7 +28,7 @@ This will:
 To check if the current run deviates from history, add `--compare-to-baseline`:
 
 ```bash
-quivra run config.yaml --store-results --compare-to-baseline
+quivra -c config.yaml --store-results --compare-to-baseline
 ```
 
 Optional flags:

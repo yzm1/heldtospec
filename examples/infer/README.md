@@ -21,7 +21,7 @@ This example demonstrates how to bootstrap a Quivra configuration from a raw CSV
 3. **Validate**:
    Run validation using the generated config:
    ```bash
-   python -m quivra validate -c config.yaml
+   python -m quivra -c config.yaml --validate
    ```
 
 ## Try it yourself

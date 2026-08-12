@@ -169,7 +169,7 @@ output:
 To migrate an existing v1 configuration file, use the CLI command:
 
 ```bash
-quivra config migrate old_config.yaml
+quivra migrate config old_config.yaml
 ```
 
 This will convert your configuration to the v2 format in place (or use `--output` to save to a new file).

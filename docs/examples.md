@@ -41,10 +41,10 @@ cd quivra
 pip install -e .
 
 # Run an example
-quivra validate -c examples/example.yaml
+quivra -c examples/example.yaml --validate
 
 # Run with verbose output
-quivra validate -c examples/ex_ci_gates.yaml -v
+quivra -c examples/ex_ci_gates.yaml --validate -v
 ```
 
 ## Example Template

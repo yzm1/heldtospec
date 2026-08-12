@@ -1045,7 +1045,7 @@
 | 16.1.9 | Implement `settings:` block for global options | 16.1.2 | fail_fast, parallel, etc. | Low | Should | completed | A1 |
 | 16.1.10 | Generate JSON Schema from v2 Pydantic models | 16.1.2 | IDE autocomplete | Medium | Should | completed | A1 |
 | 16.1.11 | Implement backward compatibility layer for v1 configs | 16.1.2-16.1.9 | Auto-detect version | High | Must | completed | A1 |
-| 16.1.12 | Create `quivra config migrate` CLI command | 16.1.11 | v1 → v2 conversion | Medium | Should | completed | A1 |
+| 16.1.12 | Create `quivra migrate config` CLI command | 16.1.11 | v1 → v2 conversion | Medium | Should | completed | A1 |
 | 16.1.13 | Document DSL v2 with comprehensive examples | 16.1.2-16.1.9 | docs/CONFIG_REFERENCE_V2.md | Medium | Must | completed | A1 |
 | 16.1.14 | Create ADR for DSL v2 design decisions | 16.1.1 | docs/ADR/0023-dsl-v2.md | Low | Should | completed | A1 |
 
@@ -1168,7 +1168,7 @@
 | 16.8.3 | Create expectation → metric mapping registry | 16.8.1 | src/quivra/migrate/gx/mappings.py | Medium | Should | completed | A2 |
 | 16.8.4 | Implement core expectation mappings (15 most common) | 16.8.3 | See PLAN_gx_migration.md | Medium | Should | completed | A2 |
 | 16.8.5 | Implement Quivra config generator from mappings | 16.8.4 | src/quivra/migrate/gx/generator.py | Medium | Should | completed | A2 |
-| 16.8.6 | Implement `quivra migrate from-gx` CLI command | 16.8.5 | CLI | Low | Should | completed | A2 |
+| 16.8.6 | Implement `quivra migrate gx` CLI command | 16.8.5 | CLI | Low | Should | completed | A2 |
 | 16.8.7 | Implement migration report (success, partial, unsupported) | 16.8.5 | Console output | Low | Should | completed | A2 |
 | 16.8.8 | Implement extended expectation mappings | 16.8.4 | Additional expectations | Medium | Could | not-started | |
 | 16.8.9 | Implement `--preview` flag for dry run | 16.8.6 | CLI option | Low | Should | completed | A2 |

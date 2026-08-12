@@ -624,7 +624,7 @@ Set `QUIVRA_METRIC_PATH` to your custom metrics directory:
 
 ```bash
 export QUIVRA_METRIC_PATH=/path/to/my_metrics
-quivra run config.yaml
+quivra -c config.yaml
 ```
 
 **Directory structure:**
@@ -664,7 +664,7 @@ setup(
 **Install and use:**
 ```bash
 pip install -e /path/to/my_metrics
-quivra run config.yaml  # Metrics auto-discovered
+quivra -c config.yaml  # Metrics auto-discovered
 ```
 
 ---
@@ -684,7 +684,7 @@ project/
 
 **Run with path:**
 ```bash
-QUIVRA_METRIC_PATH=./metrics quivra run config.yaml
+QUIVRA_METRIC_PATH=./metrics quivra -c config.yaml
 ```
 
 ---

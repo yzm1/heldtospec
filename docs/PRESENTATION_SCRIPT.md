@@ -261,7 +261,7 @@ def revenue_sanity_check(lf: pl.LazyFrame) -> float:
 
 ```bash
 # Validate config without running
-quivra -c config.yaml --validate-only
+quivra -c config.yaml --validate-config
 
 # Preview execution plan
 quivra -c config.yaml --dry-run
@@ -286,7 +286,7 @@ quivra watch run -c config.yaml
 
 > "The CLI is designed for both interactive exploration and CI/CD automation.
 >
-> Use `--validate-only` to check your config syntax and data source reachability before a long run.
+> Use `--validate-config` to check your config syntax and data source reachability before a long run.
 >
 > Use `--dry-run` to see exactly what Quivra plans to execute — helpful for debugging complex configs.
 >

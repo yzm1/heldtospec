@@ -168,7 +168,7 @@ nav:
   - Advanced:
       - Performance Optimization: PERFORMANCE.md
       - Library Usage: LIBRARY_USAGE.md
-      - Plugin System: PLUGINS.md
+      - Plugin System: plugins.md
       - Deployment: DEPLOYMENT.md
       - Debugging: DEBUGGING.md
       - Security: SECURITY.md
@@ -191,6 +191,21 @@ nav:
       - Code of Conduct: CODE_OF_CONDUCT.md
       - License: LICENSE.md
       - Changelog: CHANGELOG.md
+
+# Keep proposals, archives and maintainer-only notes out of the published site.
+# Without this every file under docs/ is built and search-indexed even when it
+# isn't in the nav, so searching (say) "dbt" returned unimplemented proposals
+# alongside real documentation, with nothing marking which was which.
+exclude_docs: |
+  plans/
+  archive/
+  TASK_TRACKER.md
+  DOCS_AUDIT.md
+  PRESENTATION_SCRIPT.md
+  OSS_READINESS_REVIEW.md
+  AUDIT_*.md
+  README_DOCS.md
+  RESEARCH_SPHINX_VS_MKDOCS.md
 
 # Validation
 strict: false  # Allow warnings (strict mode fails on broken links)

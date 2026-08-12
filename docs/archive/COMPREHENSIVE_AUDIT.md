@@ -364,7 +364,7 @@ make install-dev test lint format
 ### CLI Interface ✅
 ```bash
 quivra -c config.yaml              # Run pipeline
-quivra --validate-only             # Dry-run validation
+quivra --validate-config             # Dry-run validation
 quivra --list-metrics              # Show available metrics
 quivra --format json --out out.json  # JSON output
 quivra generate -c config.yaml     # Generate test data

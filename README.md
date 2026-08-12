@@ -171,7 +171,10 @@ validate:
       - column_null_percentage
       - column_mean
     thresholds:
-      column_null_percentage: 0.05  # Fail if >5% nulls
+      # column_null_percentage is reported on a 0-100 scale, and thresholds
+      # take a mapping (min/max/eq), not a bare number.
+      column_null_percentage:
+        max: 5.0  # Fail if >5% nulls
 ```
 
 ### Grouped Analysis
@@ -251,7 +254,7 @@ validate:
 
 ```bash
 quivra -c config.yaml                    # Run pipeline
-quivra -c config.yaml --out results.csv  # Save to CSV
+quivra -c config.yaml --format csv --out results.csv  # Save to CSV (--out needs --format)
 quivra -c config.yaml --validate         # Dry-run validation only
 quivra --list-metrics                    # Show available metrics
 quivra --version                         # Show version
@@ -301,7 +304,7 @@ validate:
 
 ## Extending Quivra
 
-- **Custom Data Loaders**: See [docs/PLUGINS.md](docs/PLUGINS.md) for custom file format support.
+- **Custom Data Loaders**: See [docs/plugins.md](docs/plugins.md) for custom file format support.
 - **Custom Metrics**: See [docs/CUSTOM_METRICS.md](docs/CUSTOM_METRICS.md) for advanced metric development.
 
 ---
@@ -313,7 +316,7 @@ validate:
 - [Built-in Metrics](docs/METRICS.md): Complete list of built-in metrics
 - [Custom Metrics](docs/CUSTOM_METRICS.md): Writing your own metrics
 - [Performance Guide](docs/PERFORMANCE.md): Optimization tips
-- [Plugin System](docs/PLUGINS.md): Custom data loaders
+- [Plugin System](docs/plugins.md): Custom data loaders
 - [Debugging Guide](docs/DEBUGGING.md): Troubleshooting common issues
 
 ---

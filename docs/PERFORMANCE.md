@@ -111,7 +111,7 @@ Quivra leverages Polars' streaming engine to handle datasets larger than availab
 Use the `--streaming` CLI flag:
 
 ```bash
-quivra run --config my_analysis.yaml --streaming
+quivra -c my_analysis.yaml --streaming
 ```
 
 Or set the environment variable:
@@ -143,7 +143,7 @@ Quivra provides built-in tools to help you understand where time and resources a
 Use the `--profile-timing` flag to output detailed execution timing and memory usage tables at the end of a run.
 
 ```bash
-quivra run -c config.yaml --profile-timing
+quivra -c config.yaml --profile-timing
 ```
 
 This generates two tables:
@@ -157,7 +157,7 @@ It also includes a **Mem Delta (MB)** column, showing the change in resident mem
 To debug query performance, use the `--explain` flag. This prints the optimized query plan that Polars will execute for each data source.
 
 ```bash
-quivra run -c config.yaml --explain
+quivra -c config.yaml --explain
 ```
 
 Look for:
@@ -212,13 +212,13 @@ Quivra supports parallel execution of tasks and metrics to speed up processing o
 Use the `--parallel` flag to enable parallel execution.
 
 ```bash
-quivra run -c config.yaml --parallel
+quivra -c config.yaml --parallel
 ```
 
 By default, this uses all available CPU cores. You can limit the number of workers using the `--workers` (or `-j`) flag:
 
 ```bash
-quivra run -c config.yaml --workers 4
+quivra -c config.yaml --workers 4
 ```
 
 Note: Setting `--workers > 1` automatically enables parallel mode.
@@ -242,7 +242,7 @@ Polars uses a global thread pool for parallel execution of queries. You can cont
 export POLARS_MAX_THREADS=4
 
 # Run quivra with limited threading
-POLARS_MAX_THREADS=4 quivra run -c config.yaml
+POLARS_MAX_THREADS=4 quivra -c config.yaml
 ```
 
 **When to limit threads:**
@@ -417,10 +417,10 @@ You can enable sampling directly from the CLI without modifying your config:
 
 ```bash
 # Use default head sampling (1000 rows)
-quivra run config.yaml --sample
+quivra -c config.yaml --sample
 
 # Customize sample size
-quivra run config.yaml --sample --sample-size 5000
+quivra -c config.yaml --sample --sample-size 5000
 ```
 
 #### Configuration (Permanent)
@@ -579,5 +579,5 @@ Benchmarks on 2 million rows with 8 metrics per column show significant speedups
 Batching is enabled by default. To disable it (e.g., for debugging or if a custom metric requires isolation), use:
 
 ```bash
-quivra validate config.yaml --no-batch-metrics
+quivra -c config.yaml --validate --no-batch-metrics
 ```

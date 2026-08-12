@@ -345,7 +345,7 @@ quivra baseline learn \
     --output baselines.json
 
 # Apply baselines in validation
-quivra run -c config.yaml --baselines baselines.json
+quivra -c config.yaml --baselines baselines.json
 ```
 
 ### 6.3 Baseline File Format
