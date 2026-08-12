@@ -6,6 +6,7 @@ import questionary  # type: ignore
 
 from ...config import RootConfig
 from ...log import logger
+from .prompts import safe_print
 
 
 # --- File Inspection ---
@@ -19,11 +20,7 @@ def inspect_file_schema(
         print_result = questionary.print(
             f"Error: File not found at '{file_path_str}'", style="fg:red"
         )
-        if print_result is not None:
-            try:
-                print_result.ask()
-            except Exception:
-                pass
+        safe_print(print_result)
         return []
 
     n_rows_inspect = 10
@@ -84,11 +81,11 @@ def _get_available_columns_for_estimator(
                 current_cols.update(initial_cols)
             elif isinstance(fs.cols, list):
                 current_cols.update(c for c in fs.cols if c in initial_cols)
-            
+
             rename_map = fs.rename if fs.rename else {}
             renamed_cols = {rename_map.get(c, c) for c in current_cols}
             all_cols.update(renamed_cols)
-            
+
             if fs.json_columns_to_normalize:
                 for norm_col in fs.json_columns_to_normalize:
                     if norm_col in renamed_cols:
@@ -99,5 +96,5 @@ def _get_available_columns_for_estimator(
                 f"Ignoring error during heuristic column gathering for {fs.alias}: {e}"
             )
             pass
-            
+
     return sorted(list(all_cols))

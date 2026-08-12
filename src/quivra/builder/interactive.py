@@ -11,6 +11,7 @@ from ..log import logger
 from .steps.analysistask import prompt_estimator
 from .steps.datasource import prompt_dataset
 from .utils.inspection import inspect_file_schema as _inspect_file_schema
+from .utils.prompts import safe_print
 
 
 # --- Backward Compatibility / Helper ---
@@ -45,20 +46,12 @@ def run_interactive_builder(output_config_path: Path | None = None):
                         f"Loaded {len(config.data_sources)} dataset(s) and {len(config.analysis_tasks)} estimator(s).",
                         style="fg:green",
                     )
-                    if print_result is not None:
-                        try:
-                            print_result.ask()
-                        except Exception:
-                            pass
+                    safe_print(print_result)
             except Exception as e:
                 print_result = questionary.print(
                     f"Error loading existing config: {e}", style="fg:red"
                 )
-                if print_result is not None:
-                    try:
-                        print_result.ask()
-                    except Exception:
-                        pass
+                safe_print(print_result)
 
     while True:
         action_prompt = questionary.select(
@@ -95,31 +88,19 @@ def run_interactive_builder(output_config_path: Path | None = None):
                     config.data_sources.append(new_ds)
             elif ds_action == "List":
                 print_result = questionary.print("Defined Datasets:", style="fg:bold")
-                if print_result is not None:
-                    try:
-                        print_result.ask()
-                    except Exception:
-                        pass
+                safe_print(print_result)
                 if config.data_sources:
                     for i, ds in enumerate(config.data_sources):
                         print_result = questionary.print(
                             f" {i + 1}. {ds.name} ({len(ds.files)} files, {len(ds.join)} joins)",
                             style="fg:cyan",
                         )
-                        if print_result is not None:
-                            try:
-                                print_result.ask()
-                            except Exception:
-                                pass
+                        safe_print(print_result)
                 else:
                     print_result = questionary.print(
                         "No datasets defined.", style="fg:yellow"
                     )
-                    if print_result is not None:
-                        try:
-                            print_result.ask()
-                        except Exception:
-                            pass
+                    safe_print(print_result)
 
         elif action == "Manage Estimators":
             select_prompt = questionary.select(
@@ -134,31 +115,19 @@ def run_interactive_builder(output_config_path: Path | None = None):
                     config.analysis_tasks.append(new_est)
             elif est_action == "List":
                 print_result = questionary.print("Defined Estimators:", style="fg:bold")
-                if print_result is not None:
-                    try:
-                        print_result.ask()
-                    except Exception:
-                        pass
+                safe_print(print_result)
                 if config.analysis_tasks:
                     for i, est in enumerate(config.analysis_tasks):
                         print_result = questionary.print(
                             f" {i + 1}. {est.name} (dataset: {est.dataset}, strategy: {est.view})",
                             style="fg:cyan",
                         )
-                        if print_result is not None:
-                            try:
-                                print_result.ask()
-                            except Exception:
-                                pass
+                        safe_print(print_result)
                 else:
                     print_result = questionary.print(
                         "No estimators defined.", style="fg:yellow"
                     )
-                    if print_result is not None:
-                        try:
-                            print_result.ask()
-                        except Exception:
-                            pass
+                    safe_print(print_result)
 
         elif action == "View Current Config":
             try:
@@ -171,34 +140,18 @@ def run_interactive_builder(output_config_path: Path | None = None):
                 print_result = questionary.print(
                     "\n--- Current Configuration ---", style="fg:bold"
                 )
-                if print_result is not None:
-                    try:
-                        print_result.ask()
-                    except Exception:
-                        pass
+                safe_print(print_result)
                 print_result = questionary.print(yaml_str, style="fg:grey")
-                if print_result is not None:
-                    try:
-                        print_result.ask()
-                    except Exception:
-                        pass
+                safe_print(print_result)
                 print_result = questionary.print(
                     "--- End Configuration ---", style="fg:bold"
                 )
-                if print_result is not None:
-                    try:
-                        print_result.ask()
-                    except Exception:
-                        pass
+                safe_print(print_result)
             except Exception as e:
                 print_result = questionary.print(
                     f"Error generating config view: {e}", style="fg:red"
                 )
-                if print_result is not None:
-                    try:
-                        print_result.ask()
-                    except Exception:
-                        pass
+                safe_print(print_result)
 
         elif action == "Save Config and Exit":
             save_path = output_config_path
@@ -211,11 +164,7 @@ def run_interactive_builder(output_config_path: Path | None = None):
                     print_result = questionary.print(
                         "Save cancelled.", style="fg:yellow"
                     )
-                    if print_result is not None:
-                        try:
-                            print_result.ask()
-                        except Exception:
-                            pass
+                    safe_print(print_result)
                     continue
                 save_path = Path(save_path_str)
 
@@ -237,30 +186,18 @@ def run_interactive_builder(output_config_path: Path | None = None):
                 print_result = questionary.print(
                     f"Configuration successfully saved to {save_path}", style="fg:green"
                 )
-                if print_result is not None:
-                    try:
-                        print_result.ask()
-                    except Exception:
-                        pass
+                safe_print(print_result)
                 break
             except (PydanticValidationError, ConfigError) as e:
                 print_result = questionary.print(
                     f"Configuration is invalid, cannot save: {e}", style="fg:red"
                 )
-                if print_result is not None:
-                    try:
-                        print_result.ask()
-                    except Exception:
-                        pass
+                safe_print(print_result)
             except Exception as e:
                 print_result = questionary.print(
                     f"Error saving configuration to {save_path}: {e}", style="fg:red"
                 )
-                if print_result is not None:
-                    try:
-                        print_result.ask()
-                    except Exception:
-                        pass
+                safe_print(print_result)
 
         elif action == "Exit Without Saving":
             confirm_prompt = questionary.confirm(

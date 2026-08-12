@@ -7,6 +7,7 @@ from ...config import AnalysisTask, ColumnMetricRule, RootConfig
 from ...errors import ConfigError
 from ...registry import get_all_metrics
 from ..utils.inspection import _get_available_columns_for_estimator
+from ..utils.prompts import safe_print
 from .metrics import prompt_metric_parameters, prompt_thresholds
 
 
@@ -16,11 +17,7 @@ def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
         print_result = questionary.print(
             "No datasets defined. Please add a dataset first.", style="fg:red"
         )
-        if print_result is not None:
-            try:
-                print_result.ask()
-            except Exception:
-                pass
+        safe_print(print_result)
         return None
 
     text_prompt = questionary.text("Enter estimator name:")
@@ -31,11 +28,7 @@ def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
         print_result = questionary.print(
             f"Estimator name '{name}' already exists.", style="fg:red"
         )
-        if print_result is not None:
-            try:
-                print_result.ask()
-            except Exception:
-                pass
+        safe_print(print_result)
         return prompt_estimator(config)
 
     select_prompt = questionary.select(
@@ -53,21 +46,13 @@ def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
             f"Heuristic columns for '{dataset_name}': {', '.join(available_cols)}",
             style="fg:cyan",
         )
-        if print_result is not None:
-            try:
-                print_result.ask()
-            except Exception:
-                pass
+        safe_print(print_result)
     else:
         print_result = questionary.print(
             f"Warning: Could not determine columns for '{dataset_name}'. Enter manually.",
             style="fg:yellow",
         )
-        if print_result is not None:
-            try:
-                print_result.ask()
-            except Exception:
-                pass
+        safe_print(print_result)
 
     select_prompt = questionary.select(
         "Select view type:",
@@ -163,11 +148,7 @@ def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
             "Warning: No metrics registered. Estimator will have no metrics.",
             style="fg:yellow",
         )
-        if print_result is not None:
-            try:
-                print_result.ask()
-            except Exception:
-                pass
+        safe_print(print_result)
     else:
         checkbox_prompt = questionary.checkbox(
             "Select default metrics (applied if no column rule matches):",
@@ -232,21 +213,13 @@ def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
                         print_result = questionary.print(
                             f"Error in column rule definition: {e}", style="fg:red"
                         )
-                        if print_result is not None:
-                            try:
-                                print_result.ask()
-                            except Exception:
-                                pass
+                        safe_print(print_result)
                 else:
                     print_result = questionary.print(
                         "No metrics selected for this rule. Skipping.",
                         style="fg:yellow",
                     )
-                    if print_result is not None:
-                        try:
-                            print_result.ask()
-                        except Exception:
-                            pass
+                    safe_print(print_result)
 
     # Collect all used metrics for threshold configuration
     all_used_metrics = []

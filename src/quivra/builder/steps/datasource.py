@@ -6,6 +6,7 @@ from pydantic import ValidationError as PydanticValidationError
 
 from ...config import DataSourceDefinition, FileSource, JoinRule
 from ..utils.inspection import inspect_file_schema
+from ..utils.prompts import safe_print
 
 
 def prompt_file_spec(existing_aliases: list[str]) -> FileSource | None:
@@ -18,11 +19,7 @@ def prompt_file_spec(existing_aliases: list[str]) -> FileSource | None:
     path = Path(path_str)
     if not path.is_file():
         print_result = questionary.print(f"File not found: {path_str}", style="fg:red")
-        if print_result is not None:
-            try:
-                print_result.ask()
-            except Exception:
-                pass
+        safe_print(print_result)
         return prompt_file_spec(existing_aliases)  # Retry
 
     default_alias = path.stem.replace(" ", "_").replace("-", "_")
@@ -39,11 +36,7 @@ def prompt_file_spec(existing_aliases: list[str]) -> FileSource | None:
         print_result = questionary.print(
             f"Alias '{alias}' already used. Choose another.", style="fg:red"
         )
-        if print_result is not None:
-            try:
-                print_result.ask()
-            except Exception:
-                pass
+        safe_print(print_result)
         return prompt_file_spec(existing_aliases)
 
     available_cols = inspect_file_schema(path_str)
@@ -210,11 +203,7 @@ def prompt_dataset(existing_dataset_names: list[str]) -> DataSourceDefinition | 
         print_result = questionary.print(
             f"Dataset name '{name}' already exists.", style="fg:red"
         )
-        if print_result is not None:
-            try:
-                print_result.ask()
-            except Exception:
-                pass
+        safe_print(print_result)
         return prompt_dataset(existing_dataset_names)
 
     files: list[FileSource] = []
@@ -236,11 +225,7 @@ def prompt_dataset(existing_dataset_names: list[str]) -> DataSourceDefinition | 
         print_result = questionary.print(
             f"Dataset '{name}' must have at least one file.", style="fg:red"
         )
-        if print_result is not None:
-            try:
-                print_result.ask()
-            except Exception:
-                pass
+        safe_print(print_result)
         return None
 
     joins: list[JoinRule] = []
@@ -258,11 +243,7 @@ def prompt_dataset(existing_dataset_names: list[str]) -> DataSourceDefinition | 
                 "Available file aliases: " + ", ".join(file_aliases_in_ds),
                 style="fg:cyan",
             )
-            if print_result is not None:
-                try:
-                    print_result.ask()
-                except Exception:
-                    pass
+            safe_print(print_result)
 
             left_prompt = questionary.text("Left join key (format: alias.column):")
             left_str = left_prompt.ask()
@@ -289,11 +270,7 @@ def prompt_dataset(existing_dataset_names: list[str]) -> DataSourceDefinition | 
                         print_result = questionary.print(
                             "Invalid key format. Use 'alias.column'.", style="fg:yellow"
                         )
-                        if print_result is not None:
-                            try:
-                                print_result.ask()
-                            except Exception:
-                                pass
+                        safe_print(print_result)
                         continue
                     joins.append(
                         JoinRule(left=left_str, right=right_str, how=how_choice)
@@ -302,20 +279,12 @@ def prompt_dataset(existing_dataset_names: list[str]) -> DataSourceDefinition | 
                     print_result = questionary.print(
                         f"Error in join rule definition: {e}", style="fg:red"
                     )
-                    if print_result is not None:
-                        try:
-                            print_result.ask()
-                        except Exception:
-                            pass
+                    safe_print(print_result)
             else:
                 print_result = questionary.print(
                     "Join rule incomplete. Skipping.", style="fg:yellow"
                 )
-                if print_result is not None:
-                    try:
-                        print_result.ask()
-                    except Exception:
-                        pass
+                safe_print(print_result)
 
     try:
         return DataSourceDefinition(name=name, files=files, join=joins)

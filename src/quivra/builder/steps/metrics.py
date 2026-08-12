@@ -4,14 +4,17 @@ from typing import Any
 import questionary  # type: ignore
 
 from ...config import ThresholdRule
+from ...errors import ConfigError
 from ...registry import get_metric_metadata
+from ..utils.prompts import safe_print
 
 
 def prompt_metric_parameters(metric_name: str) -> dict[str, Any] | None:
     """Prompts for parameters if the metric requires them."""
     try:
         metadata = get_metric_metadata(metric_name)
-    except Exception:
+    except ConfigError:
+        # Metric isn't registered / has no metadata - nothing to prompt for.
         return None
 
     if not metadata.parameters:
@@ -21,11 +24,7 @@ def prompt_metric_parameters(metric_name: str) -> dict[str, Any] | None:
     print_result = questionary.print(
         f"Configuring parameters for '{metric_name}':", style="fg:cyan"
     )
-    if print_result is not None:
-        try:
-            print_result.ask()
-        except Exception:
-            pass
+    safe_print(print_result)
 
     for param_name, param_info in metadata.parameters.items():
         p_type = param_info.get("type", "str")
@@ -98,11 +97,7 @@ def prompt_thresholds(metrics: list[str | dict]) -> dict[str, ThresholdRule]:
 
     for m_name in selected_metrics:
         print_result = questionary.print(f"Thresholds for '{m_name}':", style="fg:cyan")
-        if print_result:
-            try:
-                print_result.ask()
-            except Exception:
-                pass
+        safe_print(print_result)
 
         min_val = questionary.text("  Min value (leave empty to skip):").ask()
         max_val = questionary.text("  Max value (leave empty to skip):").ask()
