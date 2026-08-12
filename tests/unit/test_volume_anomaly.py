@@ -3,7 +3,7 @@
 import polars as pl
 import pytest
 
-from metrics.stability_checks import volume_anomaly
+from quivra.metrics.stability_checks import volume_anomaly
 
 
 class TestVolumeAnomaly:
