@@ -544,14 +544,30 @@ def main() -> None:
                             results_df, passed, violations, metadata
                         )
 
-                        for _out_name, out_cfg in final_config.outputs.items():
-                            out_type = out_cfg.type
+                        # config.outputs is a list of plain dicts (see
+                        # RootConfig.outputs), each carrying a 'type' key that
+                        # selects the registered output plugin.
+                        for out_cfg in final_config.outputs:
+                            out_type = out_cfg.get("type")
                             if not out_type:
+                                logger.error(
+                                    "Skipping output entry with no 'type' key: %r",
+                                    out_cfg,
+                                )
                                 continue
                             try:
                                 plugin_cls = output_registry.get(out_type)
-                                plugin = plugin_cls()
-                                plugin.write(result_obj, out_cfg)
+                            except KeyError:
+                                # An unknown output type shouldn't sink a run whose
+                                # metrics already computed successfully.
+                                logger.error(
+                                    "Unknown output type '%s'. Available types: %s",
+                                    out_type,
+                                    ", ".join(output_registry.list_available()),
+                                )
+                                continue
+                            try:
+                                plugin_cls().write(result_obj, out_cfg)
                             except Exception as e:
                                 logger.error(
                                     f"Configured output '{out_type}' failed: {e}"

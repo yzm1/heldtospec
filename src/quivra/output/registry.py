@@ -61,8 +61,6 @@ class OutputRegistry:
         """List available output target names."""
         cls.load_plugins()
         return list(cls._registry.keys())
-        """List available output target names."""
-        return list(cls._registry.keys())
 
 
 # Global registry instance (if needed, but class methods are fine)

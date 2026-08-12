@@ -1,0 +1,129 @@
+"""Regression tests for the `outputs:` config block.
+
+`cli/main.py` used to iterate `config.outputs` as if it were a dict
+(`.items()`), but `RootConfig.outputs` is a list of dicts. Every config with an
+`outputs:` block therefore died with `AttributeError: 'list' object has no
+attribute 'items'` after computing results, taking the whole configured-output
+plugin system (stdout/webhook/slack/s3/...) down with it. Nothing covered this
+path, so the suite stayed green.
+"""
+
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import pytest
+
+
+def _write_project(tmpdir: Path, outputs_block: str) -> Path:
+    (tmpdir / "data.csv").write_text("id,name\n1,alice\n2,bob\n", encoding="utf-8")
+    config = tmpdir / "config.yaml"
+    config.write_text(
+        f"""
+sources:
+  - name: my_data
+    files:
+      - alias: main
+        path: data.csv
+
+validate:
+  - name: quality_checks
+    dataset: my_data
+    scope: each_column
+    checks:
+      - row_count
+{outputs_block}
+""",
+        encoding="utf-8",
+    )
+    return config
+
+
+def _run(tmpdir: Path, config: Path) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, "-m", "quivra", "-c", str(config)],
+        capture_output=True,
+        text=True,
+        cwd=tmpdir,
+    )
+
+
+def test_stdout_output_does_not_crash():
+    """A config with `outputs:` must exit 0, not AttributeError."""
+    with tempfile.TemporaryDirectory() as td:
+        tmpdir = Path(td)
+        config = _write_project(tmpdir, "\noutputs:\n  - type: stdout\n")
+        result = _run(tmpdir, config)
+
+        assert "AttributeError" not in result.stderr, result.stderr
+        assert "'list' object has no attribute" not in result.stderr, result.stderr
+        assert result.returncode == 0, (
+            f"rc={result.returncode}\nstdout={result.stdout}\nstderr={result.stderr}"
+        )
+
+
+def test_csv_output_plugin_actually_writes_file():
+    """The output plugin must really run, not just avoid crashing."""
+    with tempfile.TemporaryDirectory() as td:
+        tmpdir = Path(td)
+        config = _write_project(
+            tmpdir, "\noutputs:\n  - type: csv\n    path: out_results.csv\n"
+        )
+        result = _run(tmpdir, config)
+
+        assert result.returncode == 0, result.stderr
+        written = tmpdir / "out_results.csv"
+        assert written.exists(), (
+            f"csv output plugin did not write its file.\nstderr={result.stderr}"
+        )
+        assert "row_count" in written.read_text(encoding="utf-8")
+
+
+def test_unknown_output_type_is_reported_not_swallowed():
+    """An unregistered type should log a clear error listing valid types."""
+    with tempfile.TemporaryDirectory() as td:
+        tmpdir = Path(td)
+        config = _write_project(tmpdir, "\noutputs:\n  - type: not_a_real_output\n")
+        result = _run(tmpdir, config)
+
+        combined = result.stdout + result.stderr
+        assert "not_a_real_output" in combined
+        assert "Unknown output type" in combined
+        # Available types should be surfaced so the mistake is fixable.
+        assert "stdout" in combined
+
+
+def test_output_entry_without_type_is_skipped():
+    """A malformed entry must not take the whole run down."""
+    with tempfile.TemporaryDirectory() as td:
+        tmpdir = Path(td)
+        config = _write_project(tmpdir, "\noutputs:\n  - path: nowhere.csv\n")
+        result = _run(tmpdir, config)
+
+        assert "AttributeError" not in result.stderr, result.stderr
+        assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    "example",
+    ["ex_custom_outputs.yaml", "ex_join_validation.yaml", "ex_slack_output.yaml"],
+)
+def test_shipped_examples_with_outputs_parse_and_dispatch(example):
+    """The three shipped examples that use `outputs:` all crashed before.
+
+    Run them in --validate-config mode: it exercises config loading of the
+    outputs block without needing their data files or live webhooks.
+    """
+    repo_root = Path(__file__).resolve().parents[2]
+    example_path = repo_root / "examples" / example
+    if not example_path.exists():
+        pytest.skip(f"{example} not present")
+
+    result = subprocess.run(
+        [sys.executable, "-m", "quivra", "-c", str(example_path), "--validate-config"],
+        capture_output=True,
+        text=True,
+        cwd=repo_root,
+    )
+    assert "'list' object has no attribute" not in result.stderr, result.stderr

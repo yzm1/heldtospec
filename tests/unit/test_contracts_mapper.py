@@ -74,3 +74,55 @@ def test_contract_to_checks_sla():
     assert c.metric.name == "freshness_check"
     assert c.metric.params["timestamp_col"] == "ts"
     assert c.metric.params["max_age_seconds"] == 86400.0
+
+
+# --- Regression tests for the checks_to_v1_config AttributeError ---
+# checks_to_v1_config referenced `check.metrics`, a field that has never existed
+# on CheckDefinition (its field is the singular `metric`), so it raised
+# AttributeError for every contract producing a check - i.e. `quivra contract
+# verify` was unusable. The tests in tests/cli/test_contract_verify.py @patch
+# this function out entirely, so they passed regardless.
+
+from pathlib import Path  # noqa: E402
+
+from quivra.contracts.mapper import (  # noqa: E402
+    CheckDefinition,
+    ParameterizedMetric,
+    checks_to_v1_config,
+)
+
+
+def test_single_string_metric():
+    check = CheckDefinition(dataset="d", scope="each_column", metric="row_count")
+    cfg = checks_to_v1_config([check], Path("data.csv"))
+
+    assert len(cfg.analysis_tasks) == 1
+    assert len(cfg.data_sources) == 1
+
+
+def test_parameterized_metric():
+    check = CheckDefinition(
+        dataset="d",
+        scope="each_column",
+        metric=ParameterizedMetric(name="column_percentile", params={"percentile": 95}),
+    )
+    cfg = checks_to_v1_config([check], Path("data.csv"))
+
+    assert len(cfg.analysis_tasks) == 1
+
+
+def test_multiple_checks_all_translate():
+    checks = [
+        CheckDefinition(dataset="d", scope="each_column", metric="row_count"),
+        CheckDefinition(
+            dataset="d", scope="each_column", metric="column_null_percentage"
+        ),
+    ]
+    cfg = checks_to_v1_config(checks, Path("data.csv"))
+
+    assert len(cfg.analysis_tasks) >= 1
+
+
+def test_empty_check_list_is_safe():
+    cfg = checks_to_v1_config([], Path("data.csv"))
+    assert cfg is not None

@@ -229,11 +229,11 @@ def checks_to_v1_config(checks: list[CheckDefinition], data_path: Path) -> RootC
                 return {"name": m.name, "parameters": m.params}
             return m  # Fallback
 
-        if hasattr(check, "metric") and check.metric:
+        # CheckDefinition.metric is a single required field. An earlier plural
+        # `check.metrics` branch lived here and raised AttributeError on every
+        # call, because no such field has ever existed on the model.
+        if check.metric:
             metrics_v1.append(convert_metric(check.metric))
-        if check.metrics:
-            for m in check.metrics:
-                metrics_v1.append(convert_metric(m))
 
         # Convert expectations to thresholds
         thresholds = {}
