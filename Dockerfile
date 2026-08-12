@@ -13,11 +13,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Copy the current directory contents into the container at /app
 COPY . /app
 
-# Install the package
-# We install with [all] to include optional dependencies if desired, 
-# or just standard install. Let's do standard + dev for now or just standard.
-# Using .[ml,llm] to include extras.
-RUN pip install --no-cache-dir -e .[ml,llm]
+# Install the package.
+# Note: the [ml] and [llm] extras pull in the separate quivra-ml / quivra-llm
+# packages, which are not currently published to PyPI (they build fine from
+# packages/ in this repo, but `pip install quivra[ml,llm]` 404s). Install the
+# base package here; add those extras back once they're published.
+RUN pip install --no-cache-dir -e .
 
 # Run the help command to verify installation
 RUN quivra --help
