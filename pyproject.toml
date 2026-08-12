@@ -180,10 +180,13 @@ dev = [
     "pytest>=8.3.5",
     "pytest-mock>=3.14",
     "pytest-cov",
+    "pytest-asyncio>=0.24",  # For quivra.ratelimit.TokenBucket tests
     "hypothesis",
     "ruff",
     "mypy",
     "tox",
+    "build",       # Needed by tests/unit/test_package_contents.py (sdist/wheel build checks)
+    "fastavro",    # Needed by tests/unit/test_ingest_avro.py to author .avro fixtures
     "quivra[db,excel,xml,delta,iceberg,duckdb,s3,gcs,azure,observability,memory,gsheets,snowflake,bigquery,streaming]",
     "quivra[docs]",
 ]
@@ -243,7 +246,14 @@ lint.ignore = [
     "SIM210", # Allow explicit True/False over bool() for clarity
     "B017", # Allow pytest.raises(Exception) in tests for broad exception checks
 ]
-    
+
+[tool.ruff.lint.per-file-ignores]
+# Deliberate re-export facade: star-imports from submodules, re-listed in
+# __all__. Ruff can't trace each __all__ entry back through the wildcard
+# imports, so it flags every entry as F405; the wildcards themselves are
+# already marked `# noqa: F401, F403` a few lines above.
+"src/quivra/testing/__init__.py" = ["F405"]
+
 [tool.ruff.format]
 quote-style = "double"
 
@@ -254,7 +264,12 @@ quote-style = "double"
 # line-length = 88
 
 [tool.mypy]
-python_version = "3.10"
+# Matches the Python version used by the mypy CI job (.github/workflows/ci.yml).
+# Note: this is deliberately newer than the package's minimum supported runtime
+# (3.10, see requires-python) because numpy's bundled .pyi stubs use PEP 695
+# `type` statements that mypy can only parse when targeting 3.12+; targeting
+# 3.10 here made mypy abort before checking a single quivra file.
+python_version = "3.12"
 warn_return_any = true
 warn_unused_configs = true
 ignore_missing_imports = true # Be pragmatic, especially with optional deps
@@ -277,6 +292,9 @@ testpaths = ["tests"] # Simpler path definition
 log_cli = true
 log_cli_level = "INFO"
 log_cli_format = "%(levelname)-8s [%(name)s] %(message)s"
+markers = [
+    "integration: marks tests that exercise real external systems (deselect with '-m \"not integration\"')",
+]
 filterwarnings = [
     "ignore::DeprecationWarning", # Example: Ignore specific warnings if needed
 ]
