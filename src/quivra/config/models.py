@@ -558,11 +558,37 @@ class RuntimeConfig(BaseModel):
     health: HealthConfig = Field(default_factory=HealthConfig)
     logging: LoggingConfig = Field(default_factory=LoggingConfig)
     memory: MemoryConfig | None = Field(
-        None, description="Memory limits and monitoring configuration"
+        None,
+        description=(
+            "Memory limits and monitoring configuration. "
+            "NOT YET ENFORCED - accepted and validated, but no component reads it."
+        ),
     )
     rate_limit: RateLimitConfig | None = Field(
-        None, description="Rate limiting configuration for remote data sources"
+        None,
+        description=(
+            "Rate limiting configuration for remote data sources. "
+            "NOT YET ENFORCED - quivra.ratelimit.TokenBucket exists but is not "
+            "wired into the ingest path."
+        ),
     )
+
+    @model_validator(mode="after")
+    def _warn_on_unenforced_blocks(self) -> "RuntimeConfig":
+        """Say so out loud when a declared block does nothing.
+
+        Silently ignoring configuration a user deliberately wrote is worse than
+        rejecting it - they believe a limit is in force when it isn't.
+        """
+        for field_name in ("memory", "rate_limit"):
+            if getattr(self, field_name) is not None:
+                logger.warning(
+                    "runtime.%s is set but is NOT enforced in this version - "
+                    "the setting is accepted and validated, but nothing applies it. "
+                    "Do not rely on it as a safety limit.",
+                    field_name,
+                )
+        return self
 
 
 class RootConfig(BaseModel):

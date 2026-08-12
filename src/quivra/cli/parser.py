@@ -1,6 +1,7 @@
 import argparse
 from pathlib import Path
 
+from .. import __version__
 from ..sampling import SamplingStrategy
 from .contract import register_contract_commands
 from .create_plugin import register_create_plugin_commands
@@ -242,7 +243,11 @@ def create_parser() -> argparse.ArgumentParser:
         type=Path,
         help="Migrate a configuration file to the latest version.",
     )
-    util_group.add_argument("--version", action="version", version="%(prog)s 0.2.0")
+    # Read the real package version rather than hardcoding it - a literal here
+    # silently drifted to 0.2.0 while the package shipped 0.3.0.
+    util_group.add_argument(
+        "--version", action="version", version=f"%(prog)s {__version__}"
+    )
 
     # Shell Completion
     util_group.add_argument(

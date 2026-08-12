@@ -17,8 +17,15 @@ __all__ = [
     "get_memory_usage",
     "format_bytes",
     "check_memory_available",
+    "get_system_memory_info",
     "MemoryConfig",
     "MemoryStats",
 ]
 
 from quivra.memory.models import MemoryConfig, MemoryStats
+from quivra.memory.utils import (
+    check_memory_available,
+    format_bytes,
+    get_memory_usage,
+    get_system_memory_info,
+)
