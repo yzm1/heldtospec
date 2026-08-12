@@ -1,0 +1,8 @@
+# Normalize line endings to LF for everything git considers text, regardless
+# of what a contributor's local core.autocrlf / editor / OS does to the
+# working tree. Without this, CRLF creeps back in on Windows checkouts and
+# every touched file shows a full-file diff.
+* text=auto eol=lf
+
+# Parquet fixtures under examples/ are binary; keep git from ever touching them.
+*.parquet binary

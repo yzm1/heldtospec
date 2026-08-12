@@ -43,7 +43,7 @@ def print_error(error: QuivraUserError | str | Exception) -> None:
         error = QuivraUserError(title="Error", message=error)
     elif isinstance(error, Exception):
         error = QuivraUserError(title=type(error).__name__, message=str(error))
-    
+
     # Now error is guaranteed to be QuivraUserError
     lines = [error.message]
 

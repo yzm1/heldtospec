@@ -18,7 +18,7 @@ if sys.version_info < (3, 11):
 def test_read_toml_basic(tmp_path):
     toml_content = """
     title = "TOML Example"
-    
+
     [owner]
     name = "Tom Preston-Werner"
     dob = 1979-05-27T07:32:00-08:00

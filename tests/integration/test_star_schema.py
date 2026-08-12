@@ -367,27 +367,27 @@ data_sources:
     files:
       - alias: customers
         path: {star_schema_data["customers_path"]}
-  
+
   - name: products
     files:
       - alias: products
         path: {star_schema_data["products_path"]}
-  
+
   - name: stores
     files:
       - alias: stores
         path: {star_schema_data["stores_path"]}
-  
+
   - name: dates
     files:
       - alias: dates
         path: {star_schema_data["dates_path"]}
-  
+
   - name: promotions
     files:
       - alias: promotions
         path: {star_schema_data["promotions_path"]}
-  
+
   - name: facts
     files:
       - alias: sales
@@ -397,10 +397,10 @@ analysis_tasks:
   - name: validate_customer_fk
     dataset: facts
     scope: each_column
-    
+
     references:
       dim_customers: customers
-    
+
     column_metrics:
       - cols: [customer_id]
         metrics:
@@ -409,14 +409,14 @@ analysis_tasks:
               column: customer_id
               parent: dim_customers
               parent_column: customer_id
-  
+
   - name: validate_product_fk
     dataset: facts
     scope: each_column
-    
+
     references:
       dim_products: products
-    
+
     column_metrics:
       - cols: [product_id]
         metrics:
@@ -425,14 +425,14 @@ analysis_tasks:
               column: product_id
               parent: dim_products
               parent_column: product_id
-  
+
   - name: validate_store_fk
     dataset: facts
     scope: each_column
-    
+
     references:
       dim_stores: stores
-    
+
     column_metrics:
       - cols: [store_id]
         metrics:
@@ -441,14 +441,14 @@ analysis_tasks:
               column: store_id
               parent: dim_stores
               parent_column: store_id
-  
+
   - name: validate_date_fk
     dataset: facts
     scope: each_column
-    
+
     references:
       dim_dates: dates
-    
+
     column_metrics:
       - cols: [date_id]
         metrics:
@@ -457,14 +457,14 @@ analysis_tasks:
               column: date_id
               parent: dim_dates
               parent_column: date_id
-  
+
   - name: validate_promo_fk
     dataset: facts
     scope: each_column
-    
+
     references:
       dim_promos: promotions
-    
+
     column_metrics:
       - cols: [promo_id]
         metrics:
@@ -549,17 +549,17 @@ data_sources:
     files:
       - alias: customers
         path: {star_schema_data["customers_path"]}
-  
+
   - name: products
     files:
       - alias: products
         path: {star_schema_data["products_path"]}
-  
+
   - name: stores
     files:
       - alias: stores
         path: {star_schema_data["stores_path"]}
-  
+
   - name: facts
     files:
       - alias: sales
@@ -569,10 +569,10 @@ analysis_tasks:
   - name: find_customer_orphans
     dataset: facts
     scope: each_column
-    
+
     references:
       dim_customers: customers
-    
+
     column_metrics:
       - cols: [customer_id]
         metrics:
@@ -581,21 +581,21 @@ analysis_tasks:
               column: customer_id
               parent: dim_customers
               parent_column: customer_id
-          
+
           - name: orphan_rows
             parameters:
               column: customer_id
               parent: dim_customers
               parent_column: customer_id
               sample_size: 10
-  
+
   - name: find_product_orphans
     dataset: facts
     scope: each_column
-    
+
     references:
       dim_products: products
-    
+
     column_metrics:
       - cols: [product_id]
         metrics:
@@ -604,14 +604,14 @@ analysis_tasks:
               column: product_id
               parent: dim_products
               parent_column: product_id
-  
+
   - name: find_store_orphans
     dataset: facts
     scope: each_column
-    
+
     references:
       dim_stores: stores
-    
+
     column_metrics:
       - cols: [store_id]
         metrics:
@@ -687,12 +687,12 @@ data_sources:
     files:
       - alias: customers
         path: {star_schema_data["customers_path"]}
-  
+
   - name: products
     files:
       - alias: products
         path: {star_schema_data["products_path"]}
-  
+
   - name: facts
     files:
       - alias: sales
@@ -702,10 +702,10 @@ analysis_tasks:
   - name: customer_coverage
     dataset: facts
     scope: each_column
-    
+
     references:
       dim_customers: customers
-    
+
     column_metrics:
       - cols: [customer_id]
         metrics:
@@ -714,14 +714,14 @@ analysis_tasks:
               column: customer_id
               parent: dim_customers
               parent_column: customer_id
-  
+
   - name: product_coverage
     dataset: facts
     scope: each_column
-    
+
     references:
       dim_products: products
-    
+
     column_metrics:
       - cols: [product_id]
         metrics:
@@ -775,27 +775,27 @@ data_sources:
     files:
       - alias: customers
         path: {star_schema_data["customers_path"]}
-  
+
   - name: products
     files:
       - alias: products
         path: {star_schema_data["products_path"]}
-  
+
   - name: stores
     files:
       - alias: stores
         path: {star_schema_data["stores_path"]}
-  
+
   - name: dates
     files:
       - alias: dates
         path: {star_schema_data["dates_path"]}
-  
+
   - name: promotions
     files:
       - alias: promotions
         path: {star_schema_data["promotions_path"]}
-  
+
   - name: facts
     files:
       - alias: sales
@@ -805,14 +805,14 @@ analysis_tasks:
   - name: comprehensive_validation
     dataset: facts
     scope: each_column
-    
+
     references:
       dim_customers: customers
       dim_products: products
       dim_stores: stores
       dim_dates: dates
       dim_promos: promotions
-    
+
     column_metrics:
       # Customer FK metrics
       - cols: [customer_id]
@@ -832,7 +832,7 @@ analysis_tasks:
               column: customer_id
               parent: dim_customers
               parent_column: customer_id
-      
+
       # Product FK metrics
       - cols: [product_id]
         metrics:
@@ -846,7 +846,7 @@ analysis_tasks:
               column: product_id
               parent: dim_products
               parent_column: product_id
-      
+
       # Store FK metrics
       - cols: [store_id]
         metrics:
@@ -860,7 +860,7 @@ analysis_tasks:
               column: store_id
               parent: dim_stores
               parent_column: store_id
-      
+
       # Date FK - should be 100% valid
       - cols: [date_id]
         metrics:
@@ -869,7 +869,7 @@ analysis_tasks:
               column: date_id
               parent: dim_dates
               parent_column: date_id
-      
+
       # Also track basic column metrics
       - cols: [customer_id, product_id, store_id, date_id, promo_id]
         metrics:
@@ -919,7 +919,7 @@ data_sources:
     files:
       - alias: promotions
         path: {star_schema_data["promotions_path"]}
-  
+
   - name: facts
     files:
       - alias: sales
@@ -929,10 +929,10 @@ analysis_tasks:
   - name: validate_promo_with_nulls
     dataset: facts
     scope: each_column
-    
+
     references:
       dim_promos: promotions
-    
+
     column_metrics:
       - cols: [promo_id]
         metrics:
@@ -942,7 +942,7 @@ analysis_tasks:
               column: promo_id
               parent: dim_promos
               parent_column: promo_id
-          
+
           # Explicit null rate check using standard column metric
           - column_null_percentage
 """

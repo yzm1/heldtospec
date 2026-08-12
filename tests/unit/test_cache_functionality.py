@@ -141,7 +141,7 @@ data_sources:
     files:
       - alias: test_data
         path: {csv_file}
-    
+
 analysis_tasks:
   - name: basic_test
     dataset: test_ds

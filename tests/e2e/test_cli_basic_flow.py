@@ -287,7 +287,7 @@ analysis_tasks:
     view: column_global
     default_metrics:
       - row_count
-  
+
   - name: task2
     dataset: test_data
     view: column_global

@@ -86,7 +86,7 @@ def test_columns_shorthand():
     col1_rule = next(r for r in rules if "col1" in r.cols)
     assert "check1" in col1_rule.metrics
     assert "check2" in col1_rule.metrics
-    
+
     col2_rule = next(r for r in rules if "col2" in r.cols)
     assert "check3" in col2_rule.metrics
 
@@ -105,12 +105,12 @@ def test_table_shorthand():
     config = RootConfig(**config_dict)
     # Should be expanded into two tasks
     assert len(config.analysis_tasks) == 2
-    
+
     task1 = config.analysis_tasks[0]
     assert task1.name == "task1"
     assert task1.scope == "each_column"
     assert "null_percentage" in task1.default_metrics
-    
+
     task2 = config.analysis_tasks[1]
     assert task2.name == "task1_table_checks"
     assert task2.scope == "table"

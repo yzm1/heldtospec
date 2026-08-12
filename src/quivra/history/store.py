@@ -58,7 +58,7 @@ class ResultStore:
 
             # Index for faster lookup of specific metrics
             conn.execute("""
-                CREATE INDEX IF NOT EXISTS idx_metric_lookup 
+                CREATE INDEX IF NOT EXISTS idx_metric_lookup
                 ON metric_results(source_name, metric_name, column_name, run_id)
             """)
 
@@ -103,7 +103,7 @@ class ResultStore:
                 conn.executemany(
                     """
                     INSERT INTO metric_results (
-                        run_id, source_name, metric_name, column_name, 
+                        run_id, source_name, metric_name, column_name,
                         metric_value, metric_value_str, attributes, passed
                     )
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -147,11 +147,11 @@ class ResultStore:
         Returns list of floats (most recent first).
         """
         query = """
-            SELECT metric_value 
+            SELECT metric_value
             FROM metric_results mr
             JOIN runs r ON mr.run_id = r.run_id
-            WHERE mr.source_name = ? 
-              AND mr.metric_name = ? 
+            WHERE mr.source_name = ?
+              AND mr.metric_name = ?
               AND mr.metric_value IS NOT NULL
         """
         params = [source_name, metric_name]

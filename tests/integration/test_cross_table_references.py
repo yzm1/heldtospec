@@ -76,7 +76,7 @@ data_sources:
     files:
       - alias: customers
         path: {cross_table_test_data["customers_path"]}
-  
+
   - name: orders
     files:
       - alias: orders
@@ -86,10 +86,10 @@ analysis_tasks:
   - name: validate_orders
     dataset: orders
     scope: each_column
-    
+
     references:
       customers: customers
-    
+
     column_metrics:
       - cols: [".*"]
         metrics:
@@ -122,13 +122,13 @@ def test_cross_count(
 ) -> dict:
     '''Test metric that counts rows and references.'''
     row_count = df.select(pl.count()).collect().item()
-    
+
     ref_info = {}
     if references:
         for alias, ref_df in references.items():
             ref_count = ref_df.select(pl.count()).collect().item()
             ref_info[alias] = ref_count
-    
+
     return {
         "value": row_count,
         "details": {
@@ -144,12 +144,12 @@ data_sources:
     files:
       - alias: customers
         path: {cross_table_test_data["customers_path"]}
-  
+
   - name: orders
     files:
       - alias: orders
         path: {cross_table_test_data["orders_path"]}
-  
+
   - name: products
     files:
       - alias: products
@@ -161,11 +161,11 @@ analysis_tasks:
   - name: validate_orders_with_refs
     dataset: orders
     scope: table
-    
+
     references:
       customers: customers
       products: products
-    
+
     checks:
       - test_cross_count
 """
@@ -217,7 +217,7 @@ data_sources:
     files:
       - alias: customers
         path: {cross_table_test_data["customers_path"]}
-  
+
   - name: orders
     files:
       - alias: orders
@@ -227,10 +227,10 @@ analysis_tasks:
   - name: validate_orders_bad_ref
     dataset: orders
     scope: table
-    
+
     references:
       invalid_table: nonexistent_source
-    
+
     checks:
       - row_count
 """
