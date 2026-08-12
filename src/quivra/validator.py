@@ -194,6 +194,37 @@ def validate_analysis_task(
         schema = dataset_schemas[task.data_source_name]
         view_opts = task.scope_options or {}
 
+        # Helper to detect regex/glob patterns, which may legitimately match
+        # nothing at validation time.
+        def is_regex(s: str) -> bool:
+            return any(c in s for c in "*?[]^$")
+
+        # Check column_metrics rules. These are the main way users target
+        # columns, and they went entirely unvalidated - a config naming a
+        # column that doesn't exist was reported as fully valid.
+        rule_cols: list[str] = []
+        for rule in task.column_metrics or []:
+            rule_cols.extend(rule.cols or [])
+
+        missing_rule_cols = [
+            c for c in rule_cols if not is_regex(c) and c not in schema.names()
+        ]
+        if missing_rule_cols:
+            msg = (
+                f"Task '{task.name}' column_metrics reference missing columns: "
+                f"{missing_rule_cols}"
+            )
+            logger.error(f"  [FAIL] {msg}")
+            issues.append(
+                ValidationIssue(
+                    code=ValidationErrorCode.SCHEMA_MISMATCH,
+                    message=msg,
+                    context={"task": task.name, "missing": missing_rule_cols},
+                    suggestion="Verify column names in the dataset schema or correct the configuration.",
+                )
+            )
+            task_valid = False
+
         # Check 'columns' option if present (common in many strategies)
         if "columns" in view_opts:
             cols = view_opts["columns"]
@@ -201,10 +232,6 @@ def validate_analysis_task(
                 cols = [c.strip() for c in cols.split(",")]
 
             if isinstance(cols, list):
-                # Helper to detect regex
-                def is_regex(s: str) -> bool:
-                    return any(c in s for c in "*?[]^$")
-
                 missing_cols = [
                     c for c in cols if not is_regex(c) and c not in schema.names()
                 ]

@@ -3,7 +3,12 @@ from unittest.mock import MagicMock, patch
 import polars as pl
 import pytest
 
-from quivra.config import AnalysisTask, DataSourceDefinition, RootConfig
+from quivra.config import (
+    AnalysisTask,
+    ColumnMetricRule,
+    DataSourceDefinition,
+    RootConfig,
+)
 from quivra.errors import DataIngestError
 from quivra.registry import MetricMetadata
 from quivra.validator import validate_config
@@ -126,3 +131,28 @@ def test_validate_config_missing_column(
         callable=MagicMock(), name="metric1", description="Test metric"
     )
     mock_get_metadata.return_value = mock_metadata
+
+    # The dataset only has 'col1', but the task asks for 'missing_col'.
+    config = RootConfig(
+        datasets=[DataSourceDefinition(name="ds1", files=[])],
+        analysis_tasks=[
+            AnalysisTask(
+                name="task1",
+                dataset="ds1",
+                scope="column_global",
+                column_metrics=[
+                    ColumnMetricRule(cols=["missing_col"], metrics=["metric1"])
+                ],
+            )
+        ],
+    )
+
+    report = validate_config(config)
+
+    assert report.summary.status != "passed", (
+        "validating a config that references a column absent from the schema "
+        "must not report success"
+    )
+    assert "missing_col" in str(report), (
+        "the report should name the offending column so it's actionable"
+    )
