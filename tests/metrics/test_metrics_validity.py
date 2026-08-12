@@ -3,7 +3,8 @@ from datetime import datetime, timedelta
 import polars as pl
 import pytest
 
-from metrics.validity_checks import (
+from quivra.metric_result import MetricResult
+from quivra.metrics.validity_checks import (
     AllowedValues,
     ForbiddenValues,
     FutureDateCheck,
@@ -12,7 +13,6 @@ from metrics.validity_checks import (
     ValueRange,
     monotonic_check,
 )
-from quivra.metric_result import MetricResult
 
 
 def test_value_range():
@@ -132,7 +132,7 @@ def test_monotonic_check_decreasing():
 
     result = monotonic_check(df, direction="decreasing", strict=False)
     assert result.value == 0  # 4->4 is non-increasing
-from metrics.validity_checks import date_format_consistency
+from quivra.metrics.validity_checks import date_format_consistency
 
 
 def test_date_format_consistency_valid():

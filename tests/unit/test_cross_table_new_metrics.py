@@ -3,7 +3,7 @@
 import polars as pl
 import pytest
 
-from metrics.cross_table import cardinality_ratio, join_key_uniqueness
+from quivra.metrics.cross_table import cardinality_ratio, join_key_uniqueness
 
 
 class TestJoinKeyUniqueness:

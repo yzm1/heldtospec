@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from metrics.distribution import (
+from quivra.metrics.distribution import (
     ZeroVarianceCheck,
     correlation_bounds,
     outlier_count,

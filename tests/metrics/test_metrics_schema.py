@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from metrics.schema_checks import (
+from quivra.metrics.schema_checks import (
     ColumnExistence,
     NoExtraColumns,
     RowCountRange,

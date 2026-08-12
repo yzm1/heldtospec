@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from metrics.basic_stats import ColumnMaxLength, ColumnMinLength, ColumnSum
+from quivra.metrics.basic_stats import ColumnMaxLength, ColumnMinLength, ColumnSum
 
 
 def test_column_sum():

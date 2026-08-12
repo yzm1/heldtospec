@@ -12,7 +12,7 @@ sys.path.append(
     os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../src"))
 )
 
-from metrics.network.source_validation import (
+from quivra.metrics.network.source_validation import (
     ResearchSourceHallucinationProxy,
     ResearchSourceUrlValidity,
 )

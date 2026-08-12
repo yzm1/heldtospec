@@ -10,8 +10,8 @@ sys.path.append(
     os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../src"))
 )
 
-from metrics.consistency_checks import JudgeExpertScoreConsistency
 from quivra.errors import MetricError
+from quivra.metrics.consistency_checks import JudgeExpertScoreConsistency
 
 
 @pytest.fixture

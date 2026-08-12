@@ -11,7 +11,7 @@ sys.path.append(
     os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../src"))
 )
 
-from metrics.stability_checks import (
+from quivra.metrics.stability_checks import (
     CrossRunOutputStability,
     ValueAnomalyZScore,
 )

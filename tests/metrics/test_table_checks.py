@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import polars as pl
 import pytest
 
-from metrics.table_checks import (
+from quivra.metrics.table_checks import (
     PrimaryKeyValid,
     column_order_check,
     freshness_check,

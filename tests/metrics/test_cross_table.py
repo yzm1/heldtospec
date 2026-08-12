@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from metrics.cross_table import composite_key_unique
+from quivra.metrics.cross_table import composite_key_unique
 
 
 def test_composite_key_unique_basic():

@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from metrics.stats import (
+from quivra.metrics.stats import (
     column_entropy,
     column_kurtosis,
     column_skewness,

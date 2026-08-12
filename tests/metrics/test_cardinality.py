@@ -2,12 +2,12 @@ import polars as pl
 import pytest
 
 from quivra.metric_result import MetricResult
-from src.metrics.cross_table import (
+from quivra.metrics.cross_table import (
     cardinality_match,
     cardinality_violations,
     join_cardinality,
 )
-from src.metrics.cross_table.cardinality import _get_cardinality
+from quivra.metrics.cross_table.cardinality import _get_cardinality
 
 
 # Helpers to create LazyFrames

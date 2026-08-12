@@ -640,7 +640,7 @@ def bench_quivra_single_metric(file_path: Path, iterations: int = 3) -> Benchmar
     NOTE: This is NOT equivalent to the Polars 1BRC baseline (no grouping).
     """
     # Import Quivra components
-    import metrics  # Ensure metrics are registered
+    import quivra.metrics  # Ensure metrics are registered
     from quivra.registry import get_metric_metadata
 
     times = []
@@ -698,7 +698,7 @@ def bench_quivra_multiple_metrics(
     Computes global min/mean/max without grouping by station.
     NOTE: This is NOT equivalent to the Polars 1BRC baseline (no group_by).
     """
-    import metrics
+    import quivra.metrics
     from quivra.registry import get_metric_metadata
 
     times = []

@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 
 from memory_utils import MemoryTracker
 
-import metrics  # Import to register metrics
+import quivra.metrics  # Import to register metrics
 from benchmarks.generate_test_data import _build_frame, _write
 from quivra.config import FileSource
 from quivra.ingest import load_source

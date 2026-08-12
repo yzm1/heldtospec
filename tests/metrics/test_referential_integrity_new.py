@@ -4,7 +4,7 @@ import polars as pl
 import pytest
 
 from quivra.metric_result import MetricResult
-from src.metrics.cross_table import (
+from quivra.metrics.cross_table import (
     foreign_key_null_rate,
     lookup_coverage,
     orphan_count,

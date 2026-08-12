@@ -93,7 +93,7 @@ def run_benchmark(rows: int, iterations: int):
         times = []
         for i in range(iterations):
             # Re-create iterator for each run
-            import metrics.basic_stats  # noqa: F401
+            import quivra.metrics.basic_stats  # noqa: F401
             from quivra.scopes.strategies.registry import get_scope
 
             strategy = get_scope("each_column")

@@ -4,7 +4,7 @@ import polars as pl
 import pytest
 
 # Force import of basic metrics to register them
-import src.metrics.basic_stats  # noqa: F401
+import quivra.metrics.basic_stats  # noqa: F401
 from quivra.config import AnalysisTask
 from quivra.evaluator import (
     _evaluate_batched_metrics,

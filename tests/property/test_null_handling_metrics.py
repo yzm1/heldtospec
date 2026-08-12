@@ -4,7 +4,7 @@ import polars as pl
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from src.metrics.basic_stats import (
+from quivra.metrics.basic_stats import (
     ColumnMax,
     ColumnMean,
     ColumnMedian,

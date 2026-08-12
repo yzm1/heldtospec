@@ -404,7 +404,7 @@ def late_arriving_data(df: pl.LazyFrame, cutoff_timestamp: str) -> MetricResult:
 
 
 @register(
-    description="Check data freshness by comparing max timestamp to threshold",
+    description="Report dataset age in hours since the most recent timestamp",
     parameters={
         "max_age_hours": {
             "type": float,
@@ -426,7 +426,7 @@ def late_arriving_data(df: pl.LazyFrame, cutoff_timestamp: str) -> MetricResult:
         },
     },
 )
-def freshness_check(
+def data_age_hours(
     df: pl.LazyFrame,
     max_age_hours: float = 24.0,
     reference_time: str | None = None,
@@ -456,7 +456,7 @@ def freshness_check(
 
     Examples:
         >>> df = pl.DataFrame({"ts": [datetime(2026, 1, 10, 12, 0)]}).lazy()
-        >>> result = freshness_check(df, max_age_hours=24.0)
+        >>> result = data_age_hours(df, max_age_hours=24.0)
         >>> assert result.value >= 0  # Hours old
     """
     from datetime import datetime, timezone

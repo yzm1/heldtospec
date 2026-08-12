@@ -162,7 +162,7 @@ def discover_and_load_all_metrics(
     # rely on test fixtures to clear before tests.
 
     # 1. Load built-in metrics
-    BUILTIN_METRICS_PACKAGE_NAME = "metrics"
+    BUILTIN_METRICS_PACKAGE_NAME = "quivra.metrics"
     builtin_metrics_path_list: list[str] | None = None
 
     if builtin_path_override:
@@ -172,7 +172,7 @@ def discover_and_load_all_metrics(
         # Ensure it's a list of strings for walk_packages
         builtin_metrics_path_list = [str(builtin_path_override)]
         # The fixture is responsible for ensuring the parent path is in sys.path
-        # so that 'import metrics' can resolve to the dummy package.
+        # so that 'import quivra.metrics' can resolve to the dummy package.
         try:
             # Import the dummy package to ensure it's accessible via the name
             importlib.import_module(BUILTIN_METRICS_PACKAGE_NAME)

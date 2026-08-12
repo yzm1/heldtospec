@@ -3,16 +3,16 @@
 import polars as pl
 import pytest
 
-from metrics.basic_stats import ColumnPercentile
-from metrics.completeness import DuplicateRowCount
-from metrics.validity_checks import (
+from quivra.metric_result import MetricResult
+from quivra.metrics.basic_stats import ColumnPercentile
+from quivra.metrics.completeness import DuplicateRowCount
+from quivra.metrics.validity_checks import (
     enum_check,
     range_check,
     regex_match,
     type_mismatch_check,
     unique_key_check,
 )
-from quivra.metric_result import MetricResult
 
 
 @pytest.fixture

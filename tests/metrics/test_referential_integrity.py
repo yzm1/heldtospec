@@ -4,11 +4,11 @@
 import polars as pl
 import pytest
 
-from metrics.cross_table import (
+from quivra.metrics.cross_table import (
     composite_key_unique,
     referential_integrity_percentage,
 )
-from metrics.cross_table import (
+from quivra.metrics.cross_table import (
     referential_integrity_legacy as referential_integrity,
 )
 

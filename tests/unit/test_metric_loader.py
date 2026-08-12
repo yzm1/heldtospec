@@ -63,7 +63,7 @@ class PluginMetricInLoaderTest: # Changed name
 """
     )
 
-    monkeypatch.syspath_prepend(str(src_dir))  # For 'import metrics'
+    monkeypatch.syspath_prepend(str(src_dir))  # For 'import quivra.metrics'
     monkeypatch.syspath_prepend(str(test_env_dir))  # For 'import my_loader_test_plugin'
 
     def mock_eps_func_loader():
@@ -97,11 +97,21 @@ class PluginMetricInLoaderTest: # Changed name
 #     reason="Complex mocking of walk_packages. Covered by CLI/integration."
 # )
 def test_discover_and_load_all_metrics_full_flow(
-    setup_test_environment_for_loader, caplog
+    setup_test_environment_for_loader, caplog, monkeypatch
 ):
     caplog.set_level(logging.DEBUG, logger="quivra")
     env_details = setup_test_environment_for_loader
     config = RootConfig(metric_packages=[env_details["plugin_module_path"]])
+
+    # Built-ins live at the dotted name quivra.metrics, so the loader walks the
+    # override path with a "quivra.metrics." prefix. Point the real package's
+    # __path__ at the dummy directory so those submodules actually resolve.
+    import quivra.metrics as builtin_metrics_pkg
+
+    monkeypatch.setattr(
+        builtin_metrics_pkg, "__path__", [str(env_details["core_path"])]
+    )
+
     discover_and_load_all_metrics(
         current_config=config, builtin_path_override=env_details["core_path"]
     )

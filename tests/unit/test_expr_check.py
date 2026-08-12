@@ -1,8 +1,8 @@
 import polars as pl
 import pytest
 
-from metrics.validity_checks import expr_check
 from quivra.config import AnalysisTask, ParameterizedMetric
+from quivra.metrics.validity_checks import expr_check
 
 
 def test_expr_check_boolean_pass():

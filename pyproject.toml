@@ -227,7 +227,7 @@ quivra = "quivra.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["./src"]
-include = ["quivra*", "metrics*"]
+include = ["quivra*"]
 exclude = ["tests*"]
 
 [tool.ruff]

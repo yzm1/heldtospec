@@ -160,7 +160,7 @@ validate:
 ### Python API
 
 ```python
-from metrics.temporal import freshness_check
+from quivra.metrics.temporal import freshness_check
 import polars as pl
 from datetime import datetime, timezone, timedelta
 

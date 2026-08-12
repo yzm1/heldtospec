@@ -13,10 +13,10 @@ sys.path.append(
     os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../src"))
 )
 
-# Explicitly import metrics to ensure registration
-from metrics import completeness
+# Explicitly import quivra.metrics to ensure registration
 from quivra.config import RootConfig
 from quivra.metric_loader import discover_and_load_all_metrics
+from quivra.metrics import completeness
 from quivra.registry import metric
 
 
@@ -162,7 +162,7 @@ class TestCompletenessExceptions:
 
     def test_duplicate_row_count_with_exception(self, monkeypatch):
         """Test DuplicateRowCount error handling."""
-        from metrics.completeness import DuplicateRowCount
+        from quivra.metrics.completeness import DuplicateRowCount
 
         metric_instance = DuplicateRowCount()
 
@@ -180,7 +180,7 @@ class TestCompletenessExceptions:
 
     def test_column_cardinality_with_exception(self, monkeypatch):
         """Test ColumnCardinality error handling."""
-        from metrics.completeness import ColumnCardinality
+        from quivra.metrics.completeness import ColumnCardinality
 
         metric_instance = ColumnCardinality()
 

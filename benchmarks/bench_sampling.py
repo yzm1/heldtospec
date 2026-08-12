@@ -15,8 +15,8 @@ from generate_test_data import _build_frame, _write
 from memory_utils import MemoryTracker
 
 # Register metrics
-import metrics
-from metrics import table_checks
+import quivra.metrics
+from quivra.metrics import table_checks
 from quivra.config import (
     AnalysisTask,
     DataSourceDefinition,

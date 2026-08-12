@@ -7,7 +7,10 @@ import pytest
 from quivra.metric_result import MetricResult
 
 try:
-    from metrics.stability_checks import CrossRunOutputStability, ValueAnomalyZScore
+    from quivra.metrics.stability_checks import (
+        CrossRunOutputStability,
+        ValueAnomalyZScore,
+    )
 
     METRICS_STABILITY_AVAILABLE = True
 except ImportError:

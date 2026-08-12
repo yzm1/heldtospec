@@ -3,11 +3,11 @@ from datetime import datetime, time, timedelta, timezone
 import polars as pl
 import pytest
 
-from metrics.temporal import (
+from quivra.metrics.temporal import (
     DuplicateTimestamps,
     TimestampOrdering,
     business_hours_check,
-    freshness_check,
+    data_age_hours,
     gap_detection,
     late_arriving_data,
     sequence_gaps,
@@ -202,10 +202,10 @@ def test_timestamp_ordering():
     assert result.value == 1  # Only the 3rd row is invalid
 
 
-# freshness_check tests
+# data_age_hours tests
 
 
-def test_freshness_check_fresh_data():
+def test_data_age_hours_fresh_data():
     """Data less than max_age_hours old should pass."""
     now = datetime.now(timezone.utc)
     df = pl.LazyFrame(
@@ -218,14 +218,14 @@ def test_freshness_check_fresh_data():
         }
     )
 
-    result = freshness_check(df, max_age_hours=24.0)
+    result = data_age_hours(df, max_age_hours=24.0)
     assert result.value is not None
     assert result.value < 24.0  # Less than 24 hours old
     assert result.details["is_fresh"] is True
     assert result.details["column_used"] == "timestamp"
 
 
-def test_freshness_check_stale_data():
+def test_data_age_hours_stale_data():
     """Data older than max_age_hours should fail."""
     now = datetime.now(timezone.utc)
     df = pl.LazyFrame(
@@ -238,33 +238,33 @@ def test_freshness_check_stale_data():
         }
     )
 
-    result = freshness_check(df, max_age_hours=24.0)
+    result = data_age_hours(df, max_age_hours=24.0)
     assert result.value is not None
     assert result.value > 24.0  # More than 24 hours old
     assert result.details["is_fresh"] is False
 
 
-def test_freshness_check_empty_dataset():
+def test_data_age_hours_empty_dataset():
     """Empty dataset should return None."""
     df = pl.LazyFrame({"timestamp": []}, schema={"timestamp": pl.Datetime})
 
-    result = freshness_check(df, max_age_hours=24.0)
+    result = data_age_hours(df, max_age_hours=24.0)
     assert result.value is None
     assert result.error is not None  # Should have an error message
 
 
-def test_freshness_check_all_nulls():
+def test_data_age_hours_all_nulls():
     """All null timestamps should return None."""
     df = pl.LazyFrame(
         {"timestamp": [None, None, None]}, schema={"timestamp": pl.Datetime}
     )
 
-    result = freshness_check(df, max_age_hours=24.0)
+    result = data_age_hours(df, max_age_hours=24.0)
     assert result.value is None
     assert "null" in result.error.lower()
 
 
-def test_freshness_check_custom_reference_time():
+def test_data_age_hours_custom_reference_time():
     """Should use custom reference_time when provided."""
     df = pl.LazyFrame(
         {
@@ -277,7 +277,7 @@ def test_freshness_check_custom_reference_time():
 
     # Reference time 24 hours after max timestamp
     ref_time = "2026-01-11T12:00:00Z"
-    result = freshness_check(df, max_age_hours=48.0, reference_time=ref_time)
+    result = data_age_hours(df, max_age_hours=48.0, reference_time=ref_time)
 
     assert result.value is not None
     assert 23.9 < result.value < 24.1  # ~24 hours old
@@ -285,7 +285,7 @@ def test_freshness_check_custom_reference_time():
     assert result.details["reference_time"] == "2026-01-11T12:00:00+00:00"
 
 
-def test_freshness_check_future_timestamp():
+def test_data_age_hours_future_timestamp():
     """Future timestamps should return negative hours."""
     now = datetime.now(timezone.utc)
     df = pl.LazyFrame(
@@ -296,13 +296,13 @@ def test_freshness_check_future_timestamp():
         }
     )
 
-    result = freshness_check(df, max_age_hours=24.0)
+    result = data_age_hours(df, max_age_hours=24.0)
     assert result.value is not None
     assert result.value < 0  # Negative (future)
     assert result.details["is_fresh"] is True  # Future is "fresh"
 
 
-def test_freshness_check_specific_column():
+def test_data_age_hours_specific_column():
     """Should use specific column when provided."""
     now = datetime.now(timezone.utc)
     df = pl.LazyFrame(
@@ -313,40 +313,40 @@ def test_freshness_check_specific_column():
     )
 
     # Check created_at (old)
-    result1 = freshness_check(df, max_age_hours=24.0, column="created_at")
+    result1 = data_age_hours(df, max_age_hours=24.0, column="created_at")
     assert result1.value > 24.0
     assert result1.details["column_used"] == "created_at"
 
     # Check updated_at (fresh)
-    result2 = freshness_check(df, max_age_hours=24.0, column="updated_at")
+    result2 = data_age_hours(df, max_age_hours=24.0, column="updated_at")
     assert result2.value < 24.0
     assert result2.details["column_used"] == "updated_at"
 
 
-def test_freshness_check_no_temporal_columns():
+def test_data_age_hours_no_temporal_columns():
     """Should return error if no temporal columns exist."""
     df = pl.LazyFrame({"id": [1, 2, 3], "value": ["a", "b", "c"]})
 
-    result = freshness_check(df, max_age_hours=24.0)
+    result = data_age_hours(df, max_age_hours=24.0)
     assert result.value is None
     assert "no temporal columns" in result.error.lower()
 
 
-def test_freshness_check_column_not_found():
+def test_data_age_hours_column_not_found():
     """Should return error if specified column doesn't exist."""
     now = datetime.now(timezone.utc)
     df = pl.LazyFrame({"timestamp": [now]})
 
-    result = freshness_check(df, max_age_hours=24.0, column="nonexistent")
+    result = data_age_hours(df, max_age_hours=24.0, column="nonexistent")
     assert result.value is None
     assert "not found" in result.error.lower()
 
 
-def test_freshness_check_invalid_reference_time():
+def test_data_age_hours_invalid_reference_time():
     """Should return error for invalid ISO timestamp."""
     now = datetime.now(timezone.utc)
     df = pl.LazyFrame({"timestamp": [now]})
 
-    result = freshness_check(df, max_age_hours=24.0, reference_time="invalid-timestamp")
+    result = data_age_hours(df, max_age_hours=24.0, reference_time="invalid-timestamp")
     assert result.value is None
     assert "invalid" in result.error.lower()

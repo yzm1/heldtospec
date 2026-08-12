@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from metrics.string_checks import (
+from quivra.metrics.string_checks import (
     EmailFormatCheck,
     EncodingCheck,
     JsonParseableCheck,

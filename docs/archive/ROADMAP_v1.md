@@ -2023,7 +2023,7 @@ from hypothesis import given, strategies as st, assume
 import polars as pl
 import math
 
-from metrics.basic_stats import ColumnMean, ColumnNullPercentage
+from quivra.metrics.basic_stats import ColumnMean, ColumnNullPercentage
 
 class TestColumnMeanProperties:
     @given(st.lists(st.floats(allow_nan=False, allow_infinity=False), min_size=1))
