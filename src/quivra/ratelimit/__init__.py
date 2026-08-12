@@ -18,6 +18,9 @@ Usage:
 
 __all__ = [
     "RateLimitConfig",
+    "RateLimitStats",
+    "TokenBucket",
 ]
 
-from quivra.ratelimit.models import RateLimitConfig
+from quivra.ratelimit.bucket import TokenBucket
+from quivra.ratelimit.models import RateLimitConfig, RateLimitStats
