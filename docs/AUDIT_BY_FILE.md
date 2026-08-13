@@ -1,0 +1,474 @@
+# Audit by filepath
+
+A third audit pass, structured differently from the previous two. Those were
+organised by *dimension* (dead code, type errors, test quality, docs) — good at
+finding classes of defect, but with no way to prove a given file was ever
+looked at. This one walks the tree **file by file, in filepath order**, so
+coverage is provable and gaps are visible rather than assumed.
+
+Companion document: cross-module questions raised here are tracked in the
+integration-checks scratchpad (see [Method](#method)), because defects that
+live *between* modules don't belong to any single file.
+
+Previous passes: [OSS_READINESS_REVIEW.md](OSS_READINESS_REVIEW.md),
+[AUDIT_2026-08-12_post-fix.md](AUDIT_2026-08-12_post-fix.md).
+
+## Method
+
+- **Inventory:** 255 Python files under `src/`, 35,459 LOC (`git ls-files 'src/**/*.py'`).
+- **Order:** alphabetical by path — deterministic, so the audit is resumable
+  and skipped files are obvious.
+- **Depth-first:** each file is finished — read, claims verified by running
+  code, findings written down — before the next is opened. No batching.
+- **Verification:** every claim below was checked by executing something, not
+  by reading alone. Commands are shown so findings can be reproduced.
+- **Cross-module questions** go to the integration scratchpad rather than being
+  guessed at inline.
+
+## Coverage
+
+| | Count |
+|---|---|
+| Files in scope | 255 |
+| Audited so far | 7 (+5 partial, unverified) |
+| Findings open | 11 |
+
+Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
+
+---
+
+## `src/quivra/`
+
+### ⚠️ `__init__.py` — 136 LOC — public API facade
+
+Re-exports the public surface: `validate`/`validate_config`/`ValidationResult`,
+`RootConfig`, the full error hierarchy, `register`/`register_scope`/
+`MetricResult`/`ScopeCapability`, and (deliberately undeclared) the resource
+managers.
+
+**Verified**
+
+```python
+missing = [n for n in quivra.__all__ if not hasattr(quivra, n)]   # -> none
+```
+
+All 46 `__all__` entries resolve. Worth stating explicitly because
+`quivra/memory/__init__.py` had exactly this bug (three names exported that were
+never imported, raising ImportError); the top-level facade is clean.
+
+**Finding 1 — `__version__` is a second source of truth, unguarded.**
+
+`__init__.py:1` hardcodes `__version__ = "0.3.0"`; `pyproject.toml` declares the
+version independently. They agree today:
+
+```
+__init__.__version__='0.3.0'  pyproject='0.3.0'  match=True
+```
+
+but nothing enforces that. This is precisely the failure mode that produced the
+`--version` bug fixed in the previous pass, where a third hardcoded literal in
+`cli/parser.py` drifted to `0.2.0` and stayed wrong. That fix pointed the CLI at
+`__version__` — which removes one copy but leaves two, and the remaining pair is
+untested: `grep -rn "pyproject" tests/ | grep -i version` returns nothing. The
+one test that mentions `__version__` compares the CLI against `__version__`
+itself, so it stays green even if both drift from the package metadata.
+
+*Fix options:* derive `__version__` from installed metadata
+(`importlib.metadata.version("quivra")`), or add a test asserting the two agree.
+The first removes the class of bug; the second only detects it.
+
+**Observation — 10 undeclared-but-importable names.**
+
+`from quivra import ManagedTempFile` works, as do `CleanupPriority`,
+`CleanupRegistry`, `ManagedDataFrame`, `ManagedDBConnection`,
+`ManagedFileHandle`, `ManagedResource`, `ManagedTempDir`, `cleanup_registry`
+and `ensure_cleanup`. The source comments them as *"Internal resources -
+available but not part of public API"*, but importing them into the package
+namespace makes them de-facto public: users will find them, and removing them
+later is a breaking change regardless of `__all__`.
+
+This also interacts with the boundary tracking added in the previous pass —
+`boundver`'s `python-exports` provider reads this module, so these names are
+inside the fingerprinted surface. Not a defect; a decision to make deliberately
+rather than by accident. Recorded as an integration question rather than a
+finding, since resolving it depends on `resources.py` (not yet audited).
+
+### ✅ `__main__.py` — 4 LOC — `python -m quivra` entry
+
+```python
+from .cli.main import main
+if __name__ == "__main__":
+    main()
+```
+
+**Verified** both entry paths reach the same code and agree:
+
+```
+$ python -m quivra --version   ->  quivra 0.3.0
+$ quivra --version             ->  quivra 0.3.0
+```
+
+The console script (`pyproject.toml:199`, `quivra = "quivra.cli:main"`) resolves
+to a function, confirmed via `entry_points()`, not to the same-named submodule —
+so the two entry paths are genuinely equivalent. No issues in this file.
+
+The name collision that makes that worth checking (`quivra.cli.main` is both a
+submodule and, after `cli/__init__.py` runs, a function attribute) is a property
+of `cli/__init__.py`, not of this file. Recorded as IC-03 and to be settled when
+the audit reaches that file.
+
+## `src/quivra/anomaly/`
+
+### ⚠️ `baseline.py` — 78 LOC — baseline persistence (JSON on disk)
+
+`BaselineStore` writes one JSON file per dataset under `.quivra/baselines`,
+keyed inside the file by `MetricIdentity.to_key()`. Three findings, all
+reproduced.
+
+**Finding 2 — distinct datasets collide into one file, and `list_baselines`
+returns the wrong dataset's baselines.**
+
+`_get_file_path` (line 21) strips every character that isn't alphanumeric, `-`
+or `_`. That correctly blocks path traversal —
+
+```
+"../../etc/passwd"  ->  etcpasswd.json      # traversal prevented, good
+```
+
+— but it is not injective: `sales.v1` and `salesv1` both become `salesv1.json`.
+Entries survive individually (`to_key()` includes the dataset name, so `load()`
+is safe), but `list_baselines` filters by *file*, never re-checking
+`identity.dataset`:
+
+```python
+store.save(mk("sales.v1")); store.save(mk("salesv1"))
+# files on disk:                          ['salesv1.json']
+# list_baselines(dataset='sales.v1') ->   ['sales.v1', 'salesv1']   # foreign baseline leaked
+```
+
+For an anomaly-detection feature this means comparing a metric against another
+dataset's baseline. Dots are the common case — `schema.table` names are
+ordinary. Two independent fixes: make the sanitiser injective (hash or
+percent-encode rather than delete), and have `list_baselines` filter on
+`identity.dataset`. Both are worth doing; either alone closes the leak.
+
+Also, `""` and `"..."` both yield the filename `.json` — a hidden file that
+every such dataset shares.
+
+**Finding 3 — one corrupt file silently destroys every baseline for that
+dataset.**
+
+`save()` (lines 30-36) reads the existing file, catches `json.JSONDecodeError`
+with a bare `pass` leaving `data = {}`, then writes — discarding everything the
+file held. Reproduced with a truncated write:
+
+```
+baselines before corruption:                 2
+baselines after saving into corrupt file:    1     # the other two are gone
+keys kept: ['ds::c::third_metric']
+```
+
+A crash or full disk mid-write is enough to trigger it, and the loss is silent —
+`load()` returns `None` and `list_baselines()` `continue`s on the same error, so
+the user is told nothing. The source comment (`# If file is corrupted, start
+fresh (or maybe backup?)`) shows the author saw the gap and left it.
+
+Minimum fix: don't destroy unreadable data — rename to `.corrupt` and log at
+error level. Better: write via a temp file and atomic `os.replace`, which
+prevents the truncated state in the first place.
+
+**Finding 4 — unused imports, invisible to the linter.**
+
+`os`, `Dict` and `Optional` are imported and never used. Ruff can't catch these
+because `F401` is disabled repo-wide in `pyproject.toml` with the rationale
+*"handled by isort"* — isort orders imports, it does not remove unused ones. So
+the whole codebase is unguarded against this. Cosmetic here, but the disabled
+rule is a systemic gap worth revisiting (tracked as IC-05).
+
+No logging exists anywhere in this module, which is what makes findings 2 and 3
+silent rather than merely wrong.
+
+### ⚠️ `detectors.py` — 312 LOC — z-score / IQR / MAD anomaly detectors
+
+Three `AnomalyDetector` implementations plus a `get_detector` factory. The
+obvious hazard here is division by a zero spread, so each site was checked
+against its guard rather than assumed:
+
+| Division | Guard | Verdict |
+|---|---|---|
+| `(value - mean) / stddev` (:84) | `stddev == 0` and `None` at :72 | safe |
+| `(value - median) / iqr` (:185, :191) | `iqr == 0` at :182 | safe |
+| `abs(value - median) / mad` (:278) | `mad is None` at :247, `mad == 0` at :258 **returns early** | safe |
+
+An initial read suggested the MAD zero-branch fell through to the division
+below it; reading the whole method showed it returns first. No division bug
+exists in this file.
+
+**Finding 5 — the default detector silently misses the clearest kind of
+anomaly, and misreports why.**
+
+Behaviour on a constant baseline differs between algorithms. Same baseline
+(`[5.0] × 30`), same probe value:
+
+```
+zscore  value=9.9 -> is_anomaly=False  score=0.0   "Insufficient baseline data for Z-Score"
+iqr     value=9.9 -> is_anomaly=True   score=inf
+mad     value=9.9 -> is_anomaly=True   score=inf
+```
+
+IQR and MAD treat any deviation from a constant baseline as definitively
+anomalous. Z-score treats it as *undetectable* and reports normal. Two problems
+compound:
+
+1. **`zscore` is the default** (`config/anomaly.py:11`, `anomaly/models.py:12`),
+   so this is what users get unless they opt out.
+2. A metric that has been perfectly stable and then jumps is the single most
+   obvious anomaly there is — precisely the case the feature exists to catch —
+   and the default algorithm returns "normal" with `severity="info"`.
+
+The message is wrong on its own terms too: `sample_count=30`, so the data is not
+insufficient. Zero variance is being reported as missing data, which sends
+anyone debugging it looking in the wrong place.
+
+The same guard also swallows single-sample baselines (`stddev=0`), where zscore
+says normal while IQR and MAD say `inf`.
+
+*Fix:* mirror the IQR/MAD treatment — when `stddev == 0` and `mean is not None`,
+any `value != mean` is an anomaly with infinite score; keep "insufficient data"
+strictly for `mean is None` / empty baselines. Whatever is chosen, the three
+detectors should agree, since users switch algorithms expecting a different
+sensitivity, not a different definition of "anomaly".
+
+Note this is a *behavioural* bug: no exception, no log, a green run. Nothing in
+the test suite covers a constant baseline for any detector.
+
+### ⚠️ `models.py` — 73 LOC — anomaly Pydantic models
+
+`AnomalyConfig`, `MetricIdentity`, `BaselineStats`, `Baseline`, `AnomalyResult`.
+
+**Finding 6 — an infinite anomaly score serialises to `null`.**
+
+IQR and MAD deliberately return `score = float("inf")` to mean "deviation from a
+constant baseline, definitively anomalous" (see Finding 5). Pydantic writes that
+as JSON `null`:
+
+```
+AnomalyResult(score=float("inf")).model_dump_json()   ->   "score":null
+```
+
+`is_anomaly: true` survives, so the verdict is not lost — but the magnitude is,
+and `null` is indistinguishable from "not computed". Anything downstream that
+sorts or thresholds on `score` sees a missing value exactly when the signal is
+strongest. Worth noting the JSON stays spec-valid (`json.loads` accepts it), so
+this fails quietly rather than loudly.
+
+*Fix:* clamp to a large finite sentinel, or emit a separate
+`score_is_infinite` flag, so serialisation preserves meaning.
+
+**Finding 7 — baseline timestamps are naive while the rest of the codebase is
+UTC-aware.**
+
+`BaselineStats.last_updated` and `AnomalyResult.timestamp` default to
+`datetime.now()` — naive local time. The codebase overwhelmingly uses aware UTC
+elsewhere: 19 occurrences of `datetime.now(timezone.utc)` versus 5 naive calls,
+including in `metrics/temporal.py` and `metrics/table_checks.py`, which is where
+freshness logic lives. Mixing the two raises:
+
+```
+aware - baseline.last_updated
+TypeError: can't subtract offset-naive and offset-aware datetimes
+```
+
+So any future code comparing a baseline's age against a freshness reference
+crashes, and baselines written on machines in different timezones are not
+comparable at all — the stored value has no offset to reconcile them by.
+
+*Fix:* `Field(default_factory=lambda: datetime.now(timezone.utc))`, matching the
+majority convention already in the codebase.
+
+**Verified, not a problem:** `min_samples` is genuinely honoured — `cli/watch.py:82`
+skips metrics with too few samples during `learn`, and `:266` threads the
+configured value through. It is not the inert setting it first appeared to be
+(unlike `runtime.memory` / `runtime.rate_limit`).
+
+**Observation:** `MetricIdentity.to_key()` joins parts with `"::"` without
+escaping, so a dataset named `a::b` with check `c` produces the same key as
+dataset `a` with check `b::c`. Contrived, but it is the same non-injective
+mapping as Finding 2 and costs one `repr`/escape to close.
+
+`AnomalyConfig` here duplicates `config/anomaly.py::AnomalyDetectionConfig`
+field-for-field; tracked as IC-06.
+
+---
+
+## Root tier (`src/quivra/*.py`) — partial
+
+A workflow was launched to audit the 20 package-root modules, one agent per
+file, each followed by an independent skeptic re-testing every claim.
+
+**It did not complete.** 44 of 51 agents died on a session limit: 13 of the 20
+file audits, and **every one of the refute agents**. Seven files were audited
+(`api.py`, `batching.py`, `capabilities.py`, `dag.py`, `log.py`,
+`metric_result.py`, `resilience.py`), producing **31 claimed findings with zero
+verification passes completed**.
+
+Those 31 claims are **not** recorded as findings here. The workflow's
+post-processing classified verdict-less claims as "refuted", which is wrong in
+the other direction — they are *unverified*, neither confirmed nor refuted. Given
+that two of my own hand-formed suspicions earlier in this audit turned out to be
+false on verification, publishing 31 unverified agent claims as findings would
+be exactly the trust-destroying move this document's method section rules out.
+
+The raw claims are preserved in the workflow journal
+(`…/workflows/wf_2dd8fac9-4a9/journal.jsonl`) and are worth re-verifying when
+capacity allows. Two were verified by hand below; the rest remain open.
+
+### ⚠️ `dag.py` — 230 LOC — dataset assembly (load files, apply joins)
+
+Verified by hand, since the skeptic pass never ran. One agent claim was
+**partly correct and needed narrowing**.
+
+**Claim as filed:** *"Chained joins silently discard the previous join's result
+(only the last join survives)."* As written this overstates: the common pattern
+works correctly.
+
+**Finding 8 — joins that don't share a left alias silently lose earlier join
+results.**
+
+Each join writes its output back under the *left* alias (`frames[l_alias] =
+current_lf`, :208) and the function returns whichever frame the last join
+produced. Two behaviours follow:
+
+```
+A) shared-left    a<->b then a<->c  ->  ['id','a_val','b_val','c_val']   correct
+B) different-left a<->b then c<->b  ->  ['id','c_val','b_val']           a_val silently gone
+```
+
+In (B) the `a⋈b` result is discarded with no warning, no log, no error — the
+returned dataset simply lacks the columns the user configured. Metrics then run
+against a silently different shape. Chaining through one left alias (A), which
+is what the docs show, is safe — so the blast radius is narrower than claimed,
+but the failure is silent when it does occur.
+
+*Fix:* either accumulate into a single evolving frame regardless of alias, or
+reject a join whose left alias is not the current evolving frame with a clear
+error naming both aliases.
+
+### ⚠️ Config schema (found while verifying `dag.py`, applies repo-wide)
+
+**Finding 9 — HIGH: any misspelled config key is silently ignored, and
+`--validate-config` reports success.**
+
+Pydantic models in `quivra.config` use the default `extra='ignore'`, so unknown
+keys are dropped without comment. This is not a Python-API-only concern; it
+reaches users through YAML. A config with four typos:
+
+```yaml
+    threshold:            # should be "thresholds"
+      row_count: {max: 0}
+    colum_metrics: []     # should be "column_metrics"
+runtim:                   # should be "runtime"
+    joins:                # should be "join"   (verified separately)
+```
+
+produces:
+
+```
+$ quivra -c typos.yaml --validate-config
+✓ Config syntax and schema validated successfully
+  Data sources: 1
+  Analysis tasks: 1
+
+$ quivra -c typos.yaml ; echo $?
+0        # the `max: 0` threshold that should have FAILED the run never ran
+```
+
+For a data-quality tool this is the worst available failure mode: a typo in a
+threshold key means the quality gate silently does not exist, while the tool
+reports success on both the config and the run. A crash would be strictly
+better. It also makes `--validate-config` actively misleading — its entire
+purpose is catching config mistakes before compute.
+
+This is the same mechanism behind two earlier observations:
+`AnalysisTask(metrics=[...])` being silently dropped (it is not an alias for
+`default_metrics`), and `DataSourceDefinition(joins=...)` above.
+
+*Fix:* set `model_config = ConfigDict(extra="forbid")` on the config models, or
+at minimum warn on unknown keys during load. `extra="forbid"` will surface
+existing typos in user configs, so it is a breaking change — which is the point.
+Worth pairing with a "did you mean?" suggestion, since the codebase already has
+`suggest_similar` in `cli/errors.py`.
+
+### ⚠️ `log.py` — 319 LOC — logging setup (hand-verified)
+
+Two agent claims about this file were verified by hand. Both hold.
+
+**Finding 10 — HIGH (security): the contents of `.env`, including secrets, are
+printed to stderr.**
+
+`get_log_level_from_env` (:71-89) reads the entire file and splits on the
+*first* `=`:
+
+```python
+content = env_path.read_text(encoding="utf-8").strip()
+if "=" in content:
+    key, value = content.split("=", 1)
+```
+
+On any `.env` with more than one line, `value` becomes everything after the
+first `=` — the rest of the file. The level then fails validation and the whole
+blob is echoed to stderr. Reproduced through the real CLI, with an ordinary
+`.env` in the working directory:
+
+```
+$ quivra -c c.yaml            # stderr:
+[PRE-LOG WARNING] Invalid log level 'DEBUG
+AWS_SECRET_ACCESS_KEY=SUPERSECRET123
+DB_PASSWORD=HUNTER2' found, defaulting to INFO.
+```
+
+`.env` is *by convention* where secrets live, and this fires at **import time**
+(`:93`), so merely running any `quivra` command in such a directory leaks them
+to stderr — which routinely lands in CI logs, terminal scrollback and log
+aggregators. Note the values are also upper-cased, so they are mangled but still
+fully recoverable.
+
+Two defects compound: the parser is wrong (it should parse line-by-line), and
+the error handler prints untrusted file content verbatim. Both need fixing —
+correct parsing alone would still leak on a malformed file.
+
+*Fix:* parse per line (`for line in content.splitlines()`), match on the
+`LOG_LEVEL` key only, and never echo file contents in the warning — report the
+offending *key* and the path, not the value.
+
+**Finding 11 — MEDIUM: both documented log-level environment variables are
+inert.**
+
+The only source consulted is a `.env` *file* in the process's current working
+directory (`Path(ENV_FILE_NAME)`, :93 — a relative path). `os.environ` is never
+consulted, so behaviour also changes silently depending on which directory the
+command is run from.
+
+The docs promise two different variables, in five places, and neither works:
+
+| Documented | Where | Read in source? |
+|---|---|---|
+| `QUIVRA_LOG_LEVEL` | `DEBUGGING.md:131`, `FEATURES.md:294`, `STORAGE_PROTOCOLS.md:160` | never (`grep` finds no occurrence) |
+| `LOG_LEVEL` | `DEPLOYMENT.md:57`, and the env-var table at `:249` | only via a `.env` file, never from the environment |
+
+Verified — neither changes verbosity:
+
+```
+QUIVRA_LOG_LEVEL=DEBUG quivra -c c.yaml   ->  0 DEBUG lines
+LOG_LEVEL=DEBUG        quivra -c c.yaml   ->  0 DEBUG lines
+(no env var)                              ->  0 DEBUG lines
+```
+
+Worth noting other `QUIVRA_*` variables *are* honoured (`QUIVRA_FILE_CACHE_SIZE`,
+`QUIVRA_SCHEMA_CACHE`, `QUIVRA_LOG_FORMAT`, …), so users have every reason to
+expect `QUIVRA_LOG_LEVEL` to work. `DEPLOYMENT.md:57` puts `LOG_LEVEL=INFO` in a
+docker-compose `environment:` block, which is exactly the case that cannot
+work — a container env var, never a `.env` file in the CWD.
+
+*Fix:* read `QUIVRA_LOG_LEVEL` (then `LOG_LEVEL`) from `os.environ` first,
+falling back to `.env`; then correct the docs to name one variable.
