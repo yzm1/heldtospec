@@ -108,3 +108,67 @@ def test_record_result_manual():
 
     with pytest.raises(RuntimeError, match="Max failures"):
         executor.record_result(False, "Fail 2")
+
+
+# --- map() must not carry stale counters between batches -------------------
+
+
+def _maybe_fail(x):
+    if x:
+        raise ValueError("boom")
+    return x
+
+
+def test_map_resets_counters_between_batches():
+    """map() reset total_count but not failure_count.
+
+    Resetting the denominator while carrying the numerator over made the
+    failure ratio meaningless: 5 failures recorded against a later 2-item batch
+    evaluated as 250% and aborted a batch in which nothing had failed.
+    """
+    from quivra.config import DegradationPolicy
+    from quivra.resilience import ResilientExecutor
+
+    ex = ResilientExecutor(
+        DegradationPolicy(continue_on_error=True, max_failure_percentage=0.6)
+    )
+    # 5 of 10 fail = 50%, under the limit.
+    list(ex.map(_maybe_fail, [1] * 5 + [0] * 5))
+
+    # A completely healthy batch must not inherit the previous failures.
+    assert list(ex.map(_maybe_fail, [0, 0])) == [0, 0]
+    assert ex.failure_count == 0
+    assert ex.total_count == 2
+
+
+def test_map_still_aborts_within_a_single_batch():
+    """The reset must not disable the policy it is meant to keep honest."""
+    from quivra.config import DegradationPolicy
+    from quivra.resilience import ResilientExecutor
+
+    ex = ResilientExecutor(
+        DegradationPolicy(continue_on_error=True, max_failure_percentage=0.3)
+    )
+    with pytest.raises(RuntimeError, match="Max failure percentage"):
+        list(ex.map(_maybe_fail, [1] * 5 + [0] * 5))
+
+
+def test_max_failures_tolerates_exactly_that_many():
+    """`max_failures=2` allows two failures and aborts on the third.
+
+    _check_abort uses a strict `>`, so the threshold is "how many are
+    tolerated", not "abort once this many occur".
+    """
+    from quivra.config import DegradationPolicy
+    from quivra.resilience import ResilientExecutor
+
+    ex = ResilientExecutor(
+        DegradationPolicy(continue_on_error=True, max_failures=2)
+    )
+    assert list(ex.map(_maybe_fail, [1, 1, 0])) == [0]
+
+    ex2 = ResilientExecutor(
+        DegradationPolicy(continue_on_error=True, max_failures=2)
+    )
+    with pytest.raises(RuntimeError, match="Max failures"):
+        list(ex2.map(_maybe_fail, [1, 1, 1, 0]))

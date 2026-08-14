@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 20 (+1 partial, unverified) |
-| Findings open | 35 (34 fixed, 1 recorded) |
+| Audited so far | 21 (+1 partial, unverified) |
+| Findings open | 36 (35 fixed, 1 recorded) |
 
 Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
 
@@ -1295,3 +1295,65 @@ what lets `expression`-style duck-typing still work through the wrapper;
 rather than first use; re-registering an identical metric logs at debug while a
 genuinely different one warns loudly (the mechanism that surfaced the duplicate
 `freshness_check` in Finding 9).
+
+### ⚠️ `resilience.py` — 139 LOC — degradation policy enforcement
+
+`ResilientExecutor` runs a batch of items, counts successes/failures, and
+aborts when the configured thresholds are exceeded. Six claims about this file
+came from the aborted workflow; verifying them by hand confirmed one, refuted
+one, and reclassified the rest as documented behaviour.
+
+**Finding 36 — LOW (latent): `map()` reset the denominator but not the
+numerator.**
+
+`map()` sets `self.total_count = len(item_list)` for each new batch but leaves
+`failure_count` and `success_count` carrying over. The failure ratio is then
+computed from mismatched batches:
+
+```
+after batch 1: failure_count=5 total_count=10   -> 50%, under the 60% limit
+batch 2 (all healthy, 2 items) ABORTS: Max failure percentage (60.0%) reached
+  stale ratio = 5/2 = 250%
+```
+
+A batch in which nothing failed aborts, because it inherited the previous
+batch's failures against its own smaller denominator.
+
+Latent in-repo: `dag.py` and `pipeline_executor.py` each construct a fresh
+`ResilientExecutor`, and `dag.py` calls `map()` exactly once per instance. It is
+live for anyone reusing the class, which is importable from `quivra.resilience`.
+Fixed by resetting the whole counter set in `map()`, since resetting only part
+of it is what made the state inconsistent. Callers that accumulate deliberately
+across sources *and* tasks (`pipeline_executor`) use `record_result()` and never
+call `map()`, so they are unaffected — asserted by a test that the policy still
+aborts *within* a single batch, since the risk of this fix is quietly disabling
+the thing it protects.
+
+**Refuted: "a reused executor aborts a healthy batch via `max_failures`."**
+
+The claim was directionally right but the specific mechanism was wrong. My first
+reproduction attempt used `max_failures=2` with two failures and the healthy
+batch ran fine — `_check_abort` compares `failure_count > max_failures`, so
+`max_failures=2` means *two failures are tolerated, abort on the third*. Only
+the percentage path exhibits the stale-denominator bug. Recording this because
+the near-miss matters: had I stopped at the first negative result I would have
+marked the whole area clean and missed Finding 36.
+
+**Documented behaviour, not defects** (the remaining workflow claims):
+
+- *"The parallel path submits every item up front, so abort policies never stop
+  work."* True as described (`:102-105` submits all futures before consuming
+  any), but that is inherent to `executor.submit` fan-out — the abort stops
+  *consumption*, not already-submitted work. Worth knowing, not a defect to fix
+  here.
+- *"`map()` with an executor yields in completion order, not input order."*
+  True (`as_completed`). The only in-repo caller is `dag.py`, which pairs each
+  result with its alias (`(alias, lf)`) precisely so order does not matter.
+- *"`max_failures` aborts even when `max_failure_percentage` is set."* Both
+  checks run; neither is documented as overriding the other, so this is a
+  documentation question rather than a bug.
+
+**Verified clean:** `record_result` accepts a `str` or an `Exception` and wraps
+appropriately; `_handle_failure` re-raises immediately under
+`continue_on_error=False` (which is what makes strict mode strict); a failing
+item in the sequential path does not stop iteration under a permissive policy.

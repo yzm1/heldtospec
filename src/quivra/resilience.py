@@ -48,7 +48,17 @@ class ResilientExecutor:
         # If we want to support streaming, we'd need to assume total is unknown or passed explicitly.
         # For now, we assume finite lists.
         item_list = list(items)
+        # Reset the whole counter set, not just total_count. Resetting the
+        # denominator while carrying the numerator over from a previous batch
+        # made the failure ratio meaningless: 5 failures recorded against a
+        # later 2-item batch evaluated as 250% and aborted a batch in which
+        # nothing had failed.
+        #
+        # Callers that accumulate deliberately across many items use
+        # record_result() and never call map(), so they are unaffected.
         self.total_count = len(item_list)
+        self.success_count = 0
+        self.failure_count = 0
 
         if executor:
             return self._execute_parallel(func, item_list, executor, task_name_fn)
