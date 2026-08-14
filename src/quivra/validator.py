@@ -419,9 +419,15 @@ def validate_metric_capabilities(
         # Check if scope provides ALL required capabilities
         missing = required_capabilities - provided_capabilities
         if missing:
-            missing_names = [c.name for c in missing]
-            provided_names = [c.name for c in provided_capabilities]
+            # Sorted, not set-ordered: capability sets iterate in a
+            # per-process order, so the same misconfiguration produced a
+            # differently-ordered message on every run - unreproducible in
+            # tests, bug reports and CI diffs.
+            missing_names = sorted(c.name for c in missing)
+            required_names = sorted(c.name for c in required_capabilities)
+            provided_names = sorted(c.name for c in provided_capabilities)
             raise ConfigError(
-                f"Metric '{metric_name}' needs capabilities {missing_names} (Missing: {missing_names}) which are not provided "
+                f"Metric '{metric_name}' needs capabilities {required_names} "
+                f"(missing: {missing_names}) which are not provided "
                 f"by scope '{task.scope}' (provides {provided_names})."
             )

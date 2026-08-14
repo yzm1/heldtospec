@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 9 (+3 partial, unverified) |
-| Findings open | 14 |
+| Audited so far | 10 (+2 partial, unverified) |
+| Findings open | 16 (all fixed) |
 
 Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
 
@@ -642,3 +642,65 @@ so ADR-0028 is the *only* written description of this contract, and it is wrong.
 it (`isinstance(m, BatchableMetric)` in the evaluator instead of `hasattr`).
 Keeping an unreferenced Protocol whose docs contradict the code is the worst of
 the three options.
+
+### ⚠️ `capabilities.py` — 36 LOC — `ScopeCapability` enum
+
+Seven-member enum describing what a scope strategy provides and what a metric
+requires. No logic beyond `__str__`. The file itself is sound; both findings are
+about how it is *documented* and *rendered*.
+
+**Finding 15 — MEDIUM: the custom-scope guide documents capabilities that don't
+exist, and its example crashes on import.**
+
+`docs/CUSTOM_SCOPES.md:180-184` listed four capabilities. Only one was real:
+
+| Documented | Reality |
+|---|---|
+| `PROVIDES_FULL_DATASOURCE` | exists |
+| `PROVIDES_COLUMN_ITERATOR` | does not exist (real name: `ITERATES_OVER_COLUMNS`) |
+| `PROVIDES_ROW_ITERATOR` | does not exist |
+| `PROVIDES_GROUP_ITERATOR` | does not exist (nearest: `ACCEPTS_DATASOURCE_GROUPING`) |
+
+The worked `RollingWindowScope` example (`:258`) used `PROVIDES_GROUP_ITERATOR`
+inside the class body, so a plugin author copying it does not get a graceful
+error at run time — the module fails to import:
+
+```
+AttributeError: type object 'ScopeCapability' has no attribute 'PROVIDES_GROUP_ITERATOR'
+```
+
+Since capabilities are referenced in a class body, every such mistake is an
+import-time failure. Fixed: the table now lists all seven real members, the
+example uses `ACCEPTS_DATASOURCE_GROUPING`, and
+`tests/unit/test_capabilities.py` fails if the docs ever name a capability that
+isn't in the enum.
+
+**Finding 16 — LOW: capability error messages differ between runs, and one
+printed the same list twice.**
+
+Both sites that report a capability mismatch built their text straight from a
+set, and set iteration order varies per process:
+
+```
+needs: ['PROVIDES_AGGREGATE', 'ITERATES_OVER_COLU', 'ACCEPTS_DATASOURCE']
+needs: ['ITERATES_OVER_COLU', 'PROVIDES_AGGREGATE', 'ACCEPTS_DATASOURCE']
+needs: ['PROVIDES_AGGREGATE', 'ITERATES_OVER_COLU', 'ACCEPTS_DATASOURCE']
+```
+
+So the same misconfiguration produces a different message each run —
+unreproducible in tests, issue reports and CI log diffs.
+
+Separately, `validator.py:425` interpolated `missing_names` into *both* halves
+of its sentence: `needs capabilities {missing_names} (Missing: {missing_names})`.
+The "needs" half was meant to show the required set, so the message stated the
+same list twice and never told the user what the metric actually required.
+
+Both fixed: names are `sorted()` at all three sites, and the required set is now
+printed for "needs". A test asserts the message text is stable across 25 runs.
+
+**Verified clean:** `__str__` returns the bare member name; `auto()` values are
+unique; no duplicate member definitions; the enum is exported through
+`quivra/__init__.py` and genuinely used by `validator.py`,
+`cli/introspection.py`, `validation/capabilities.py` and the scope strategies —
+not dead code. The commented-out `METRIC_OPERATES_ON_*` block (`:31-33`) is
+inert documentation, referenced nowhere.

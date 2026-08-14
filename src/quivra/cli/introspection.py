@@ -35,10 +35,14 @@ def validate_metric_capabilities(
                 continue
             if not required_caps.issubset(strategy_capabilities):
                 missing_caps = required_caps - strategy_capabilities
+                # Sorted for reproducibility: set iteration order varies
+                # between processes.
                 raise ConfigError(
-                    f"Task '{task_config.name}': Metric '{metric_name}' needs { {str(c) for c in required_caps} } "
-                    f"not fully by strategy '{task_config.scope}' (provides { {str(c) for c in strategy_capabilities} }). "
-                    f"Missing: { {str(c) for c in missing_caps} }."
+                    f"Task '{task_config.name}': Metric '{metric_name}' needs "
+                    f"{sorted(str(c) for c in required_caps)}, "
+                    f"not fully provided by scope '{task_config.scope}' "
+                    f"(provides {sorted(str(c) for c in strategy_capabilities)}). "
+                    f"Missing: {sorted(str(c) for c in missing_caps)}."
                 )
         except ConfigError as e:
             raise e

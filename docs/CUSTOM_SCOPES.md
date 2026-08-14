@@ -178,10 +178,17 @@ Scopes declare their capabilities via `provides_capabilities`:
 
 | Capability | Description |
 |------------|-------------|
-| `PROVIDES_FULL_DATASOURCE` | Yields entire dataframe slices |
-| `PROVIDES_COLUMN_ITERATOR` | Yields individual columns |
-| `PROVIDES_ROW_ITERATOR` | Yields individual rows |
-| `PROVIDES_GROUP_ITERATOR` | Yields grouped data |
+| `ITERATES_OVER_COLUMNS` | Metrics process one column at a time from the slice |
+| `PROVIDES_AGGREGATE_SLICE` | Yields a multi-column slice for whole-slice metrics |
+| `PROVIDES_FULL_DATASOURCE` | Yields the entire data source as a single slice |
+| `PROVIDES_PREDICTOR_TARGET_PAIR` | Yields `(X, y)` for correlation analysis |
+| `ACCEPTS_DATASOURCE_GROUPING` | Can process data grouped by given columns |
+| `ACCEPTS_DATASOURCE_ORDERING` | Can process data ordered by given columns |
+| `ACCEPTS_COLUMN_RANGE_SLICING` | Selects a horizontal subset via `start_col,end_col` |
+
+These are the complete contents of `ScopeCapability` (`src/quivra/capabilities.py`).
+Referencing a name that isn't in that enum raises `AttributeError` at
+class-definition time, i.e. on import - not at run time.
 
 Capabilities help the engine optimize execution and validate metric compatibility.
 
@@ -255,7 +262,7 @@ class RollingWindowScope(Scope):
     scope_name = "rolling_window"
     options_model = RollingWindowOptions
     provides_capabilities: set[ScopeCapability] = {
-        ScopeCapability.PROVIDES_GROUP_ITERATOR,
+        ScopeCapability.ACCEPTS_DATASOURCE_GROUPING,
     }
     
     def validate_options_against_schema(
