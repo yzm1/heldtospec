@@ -30,8 +30,8 @@ Previous passes: [OSS_READINESS_REVIEW.md](OSS_READINESS_REVIEW.md),
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 7 (+5 partial, unverified) |
-| Findings open | 11 |
+| Audited so far | 9 (+3 partial, unverified) |
+| Findings open | 14 |
 
 Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
 
@@ -472,3 +472,127 @@ work — a container env var, never a `.env` file in the CWD.
 
 *Fix:* read `QUIVRA_LOG_LEVEL` (then `LOG_LEVEL`) from `os.environ` first,
 falling back to `.env`; then correct the docs to name one variable.
+
+### ⚠️ `api.py` — 253 LOC — public Python API (`validate`, `validate_config`, `ValidationResult`)
+
+Audited in full, solo. Three HIGH claims carried over from the aborted workflow
+were verified by hand; all three hold.
+
+**Finding 12 — HIGH: `validate_config()` doesn't validate the config, and
+`validate_config_only=True` runs the whole pipeline.**
+
+Both `validate_only` branches inside `run_pipeline` are literally `pass`
+(`cli/runner.py:84-92` and `:96-100`), so the flag is documented but inert. The
+shipped source still carries the author's thinking-aloud at those lines
+(*"Wait, the file content I read has mixed validation and building"*,
+*"I will preserve it for now"*).
+
+Consequences, both reproduced on a **perfectly valid** config whose data happens
+to breach a threshold:
+
+```python
+quivra.validate_config("c.yaml")                 # -> False      (config is valid!)
+quivra.validate("c.yaml", validate_config_only=True)
+#   -> 3 metric rows computed, exit_code=3, 3.1s elapsed
+```
+
+`validate_config`'s docstring promises *"Validate a configuration without running
+metrics"* and *"Returns: True if configuration is valid"*. It does neither: it
+runs every metric, then returns `exit_code == 0`, conflating *"your YAML is
+malformed"* with *"your data is failing quality gates"*. Those demand different
+responses — fix the config vs. investigate the data — and a caller using this in
+CI to pre-flight a config gets a false failure whenever data is merely bad.
+
+It is also as expensive as a full run, which defeats the point of a config-only
+check on a large dataset.
+
+**Finding 13 — HIGH: a missing data file produces a passing run, and the
+documented way to prevent that is inert.**
+
+With the default degradation mode, a config pointing at a nonexistent file
+returns success — through both the API and the CLI:
+
+```
+data file missing entirely -> passed=True  exit_code=0  rows=0
+$ quivra -c missing.yaml ; echo $?        ->  0
+```
+
+The logs say `Dataset 't': All sources failed to load.` while the exit code says
+success. For a data-quality tool wired into CI, this is the failure mode that
+matters most: a broken data path shows green, and nothing was actually checked.
+
+Three things compound it:
+
+1. `run_pipeline`'s `degradation_mode` defaults to `"allow_partial"`
+   (`cli/runner.py:28`), while the YAML model `DegradationPolicy.continue_on_error`
+   defaults to `False`. The two defaults contradict each other.
+2. **The YAML policy is ignored.** Verified — the documented knob changes
+   nothing:
+   ```
+   degradation.continue_on_error: false  -> CLI exit=0
+   degradation.continue_on_error: true   -> CLI exit=0
+   ```
+   Same class of defect as `runtime.memory` / `runtime.rate_limit`: accepted,
+   validated, never applied.
+3. `validate()` never forwards `degradation_mode`, so a library user has **no
+   way at all** to ask for strict behaviour. Passing it directly to
+   `run_pipeline` does work (`strict -> exit_code=2`), so the capability exists
+   and is simply unreachable through the public API.
+
+*Fix:* honour `cfg.degradation` in `run_pipeline`, expose `strict` on
+`validate()`, and reconcile the two defaults. Given this is a quality gate,
+failing closed (strict by default) is the safer choice.
+
+**Verified clean** (checked, no defect): mutable-default aliasing on
+`ValidationResult.violations` (`field(default_factory=list)` is correct — two
+instances stay independent); empty and zero-row DataFrames render through
+`__repr__`/`to_dict`/`to_json`/`_repr_html_` without error; all three exported
+symbols are live public API, re-exported by `__init__.py` and wrapped by
+`stable.py`; `discover_and_load_all_metrics()` is idempotent, so the
+unconditional call at `:197` does not duplicate registrations across repeated
+`validate()` calls; and the `isinstance` dispatch at `:200-208` is exhaustive —
+`validate(12345)`, `validate(None)` and a directory path all raise `ConfigError`
+rather than silently succeeding.
+
+### ⚠️ `batching.py` — 22 LOC — `BatchableMetric` protocol
+
+Declares a `runtime_checkable` Protocol describing the `expression()` method the
+evaluator fuses into a single Polars `select()`. Pure interface — no logic, no
+state.
+
+**Finding 14 — LOW: the batching contract is unenforced, and the ADR that
+defines it documents a signature that would break.**
+
+Two things, together:
+
+1. **The module is dead.** `BatchableMetric` has zero importers across `src/`
+   and `tests/`. The evaluator does not use it — it duck-types with
+   `hasattr(metric_callable, "expression")` (`evaluator.py:295`) and then calls
+   `expression(col=col_name, **params)` (`:296`). So the Protocol enforces
+   nothing, statically or at runtime.
+
+2. **ADR-0028 (status: Accepted) documents the wrong parameter name.** The ADR
+   specifies `def expression(self, col_name: str, **params)`; the code and all
+   ten real implementations use `col`. A plugin author following the ADR writes
+   a metric that the evaluator cannot call:
+
+   ```
+   isinstance(AdrStyle(), BatchableMetric) -> True        # Protocol says fine
+   m.expression(col="x")                                  # evaluator's actual call
+   -> TypeError: AdrStyle.expression() missing 1 required positional argument: 'col_name'
+   ```
+
+   The `runtime_checkable` Protocol is what makes this worse than a plain docs
+   typo: it reports `True`, because `runtime_checkable` verifies only that a
+   method of that *name* exists — it never checks the signature. So the one
+   mechanism that looks like it would catch the mistake actively confirms it.
+
+Blast radius is limited: all 10 built-in batchable metrics (`RowCount`,
+`ColumnMean`, `ColumnNullPercentage`, …, all in `metrics/basic_stats.py`) use
+`col` correctly, and `docs/CUSTOM_METRICS.md` never mentions batching at all —
+so ADR-0028 is the *only* written description of this contract, and it is wrong.
+
+*Fix:* correct the ADR to `col`, and either delete `batching.py` or actually use
+it (`isinstance(m, BatchableMetric)` in the evaluator instead of `hasattr`).
+Keeping an unreferenced Protocol whose docs contradict the code is the worst of
+the three options.
