@@ -7,6 +7,7 @@ from enum import Enum
 from typing import TYPE_CHECKING, Any, List, Optional
 
 from .config import RootConfig
+from .errors import ConfigError
 
 if TYPE_CHECKING:
     from .validation.models import ValidationIssue
@@ -122,9 +123,35 @@ class DryRunExecutor:
         from .registry import get_metric_metadata
         from .validation.models import ValidationErrorCode, ValidationIssue
 
+        known_sources = {ds.name for ds in self.config.data_sources}
+
         for task in self.config.analysis_tasks:
             plan.tasks.append(task.name)
             source_step_id = f"load_{task.data_source_name}"
+
+            # A task pointing at a data source that isn't defined can never run,
+            # yet the plan was reported valid and the compute step was given a
+            # dangling `depends_on` referencing a load step that does not exist.
+            if task.data_source_name not in known_sources:
+                plan.valid = False
+                plan.issues.append(
+                    ValidationIssue(
+                        code=ValidationErrorCode.UNKNOWN_SOURCE,
+                        message=(
+                            f"Task '{task.name}' references unknown data source "
+                            f"'{task.data_source_name}'"
+                        ),
+                        context={
+                            "task": task.name,
+                            "dataset": task.data_source_name,
+                        },
+                        suggestion=(
+                            f"Known data sources: {sorted(known_sources)}"
+                            if known_sources
+                            else "No data sources are defined in this config."
+                        ),
+                    )
+                )
 
             # Resolve metrics
             metric_specs = get_all_metrics_from_task(task)
@@ -144,7 +171,11 @@ class DryRunExecutor:
                 for metric_name, _ in metric_specs:
                     try:
                         get_metric_metadata(metric_name)
-                    except KeyError:
+                    except (ConfigError, KeyError):
+                        # get_metric_metadata raises ConfigError, not KeyError,
+                        # so this never caught anything: the first unknown metric
+                        # aborted the whole dry run instead of being collected.
+                        # The point of --plan is to report every problem at once.
                         plan.valid = False
                         plan.issues.append(
                             ValidationIssue(

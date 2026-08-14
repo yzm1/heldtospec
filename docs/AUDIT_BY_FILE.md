@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 11 (+2 partial, unverified) |
-| Findings open | 20 (all fixed) |
+| Audited so far | 12 (+2 partial, unverified) |
+| Findings open | 23 (22 fixed, 1 recorded) |
 
 Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
 
@@ -765,3 +765,73 @@ honours `continue_on_error` in both directions; join columns are checked against
 both schemas before the join, with the offending column and available columns
 named; `left`/`outer`/`semi`/`anti` joins behave as expected (verified a `left`
 join keeps unmatched rows as nulls).
+
+### ⚠️ `dry_run.py` — 156 LOC — `--plan` / dry-run planning
+
+Builds an `ExecutionPlan` (sources, tasks, steps, issues) without running
+metrics. Three findings, all reproduced.
+
+**Finding 21 — HIGH: the first unknown metric aborts the dry run instead of
+being reported.**
+
+`_plan_tasks` guarded the metric lookup with `except KeyError` (:147), but
+`get_metric_metadata` raises `ConfigError`:
+
+```
+get_metric_metadata('definitely_not_a_metric') raises: ConfigError
+  is it KeyError? False
+```
+
+So the handler never fired, and `create_plan()` propagated instead of
+collecting:
+
+```
+create_plan RAISED instead of collecting the issue:
+    ConfigError Metric 'no_such_metric' not found. Available metrics: [...]
+```
+
+This defeats the purpose of `--plan`, which exists to surface *every* problem
+before anything runs. With several bad metrics you fix one, re-run, and
+discover the next — instead of seeing them all at once. Now catches
+`ConfigError` (and `KeyError` defensively).
+
+**Finding 22 — MEDIUM: a task pointing at an undefined data source produced a
+valid plan with a dangling dependency.**
+
+Nothing checked `task.data_source_name` against the configured sources:
+
+```
+dangling depends_on: [('compute_t', 'load_MISSPELLED')]
+plan.valid: True
+```
+
+So `--plan` reported a runnable plan for a config that cannot possibly run, and
+emitted a compute step depending on a load step that was never created — which
+would silently break any consumer walking the DAG. Now marks the plan invalid
+with an `UNKNOWN_SOURCE` issue listing the known source names.
+
+Both problems are now reported in a single pass:
+
+```
+plan.valid: False
+issues collected: 2
+   - Unknown metric type 'no_such_metric' in task 't1'
+   - Task 't2' references unknown data source 'MISSPELLED'
+```
+
+**Finding 23 — LOW (not fixed, recorded): `DryRunLevel.CONFIG` does nothing.**
+
+`create_plan` branches on `SOURCES`/`PLAN` only, so `level=CONFIG` returns a
+completely empty plan with `valid=True` — no sources, no tasks, no checks.
+Arguably defensible (the `RootConfig` object is already parsed and validated by
+the time it gets here, which is what the enum member documents), but reporting
+`valid=True` having verified nothing is the same shape as the silent-success
+defects elsewhere. Left as-is because changing it needs a decision about what
+"config level" should assert; flagged rather than guessed at.
+
+**Verified clean:** `ValidationErrorCode` and `ValidationIssue` do resolve from
+`.validation.models` despite living in `.validation.codes` (re-exported);
+`DryRunConfig` defaults are sane (`PLAN`, both checks on); the `hasattr(f,
+"path")` / `hasattr(f, "connection_uri")` branch covers both `FileSource` and
+`DatabaseSource`; `check_source_paths=False` correctly skips filesystem access,
+which is what makes the unit tests above fast and hermetic.

@@ -73,3 +73,94 @@ def test_executor_invalid_metric(basic_config):
         assert plan.valid is False
         assert len(plan.issues) > 0
         assert plan.issues[0].code == "E1003"  # UNKNOWN_METRIC
+
+
+# --- A dry run must REPORT problems, not abort on the first one -----------
+
+
+def _cfg_with(tasks):
+    from quivra.config import DataSourceDefinition, FileSource
+
+    return RootConfig(
+        data_sources=[
+            DataSourceDefinition(
+                name="ds1", files=[FileSource(alias="a", path="nonexistent.csv")]
+            )
+        ],
+        analysis_tasks=tasks,
+    )
+
+
+def test_unknown_metric_is_collected_not_raised():
+    """get_metric_metadata raises ConfigError, but the handler caught KeyError.
+
+    So the first unknown metric aborted the entire dry run instead of being
+    recorded - defeating the point of --plan, which is to surface every problem
+    before anything runs.
+    """
+    cfg = _cfg_with(
+        [
+            AnalysisTask(
+                name="t",
+                dataset="ds1",
+                scope="each_column",
+                default_metrics=["definitely_not_a_metric"],
+            )
+        ]
+    )
+    plan = DryRunExecutor(
+        cfg, DryRunConfig(check_source_paths=False)
+    ).create_plan()
+
+    assert plan.valid is False
+    assert any("definitely_not_a_metric" in str(i.message) for i in plan.issues)
+
+
+def test_task_referencing_unknown_source_invalidates_plan():
+    """A task pointing at a source that isn't defined can never run.
+
+    The plan previously reported valid=True and emitted a compute step whose
+    depends_on referenced a load step that does not exist.
+    """
+    cfg = _cfg_with(
+        [
+            AnalysisTask(
+                name="t",
+                dataset="MISSPELLED",
+                scope="each_column",
+                default_metrics=["row_count"],
+            )
+        ]
+    )
+    plan = DryRunExecutor(
+        cfg, DryRunConfig(check_source_paths=False)
+    ).create_plan()
+
+    assert plan.valid is False
+    assert any("MISSPELLED" in str(i.message) for i in plan.issues)
+
+
+def test_all_problems_reported_in_one_pass():
+    """Several independent problems must all appear, not just the first."""
+    cfg = _cfg_with(
+        [
+            AnalysisTask(
+                name="t1",
+                dataset="ds1",
+                scope="each_column",
+                default_metrics=["no_such_metric"],
+            ),
+            AnalysisTask(
+                name="t2",
+                dataset="MISSPELLED",
+                scope="each_column",
+                default_metrics=["row_count"],
+            ),
+        ]
+    )
+    plan = DryRunExecutor(
+        cfg, DryRunConfig(check_source_paths=False)
+    ).create_plan()
+
+    assert plan.valid is False
+    assert len(plan.issues) >= 2, "each independent problem should be reported"
