@@ -39,22 +39,20 @@ KV_PASSWORD_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+#: Key names redacted by the default filter. `access_key` also covers
+#: `aws_secret_access_key` by substring. `api_key`/`apikey`/`secret` were
+#: defined in KV_PASSWORD_PATTERN above but never reached DEFAULT_PATTERNS, so
+#: a user who explicitly asked for redaction still had them logged in clear.
+_KV_SECRET_KEYS = r"password|passwd|pwd|secret|token|api_key|apikey|access_key|accountkey|sharedaccesskey"
+
+KV_SECRET_PATTERN = re.compile(
+    rf"(?P<prefix>(?:{_KV_SECRET_KEYS})\s*[=:]\s*)(?P<secret>[^\s,;'\"]+)",
+    re.IGNORECASE,
+)
+
 DEFAULT_PATTERNS = [
     SecretPattern("URI_PASSWORD", URI_PASSWORD_PATTERN),
-    # AWS_SECRET_KEY, KV_PASSWORD etc can be added.
-    # Caution with KV as it might match "secret=true" which isn't a secret.
-    # Let's keep it minimal for now to avoid false positives in library usage.
-    SecretPattern(
-        "KV_PASSWORD_STRICT",
-        re.compile(
-            # Matched token = abcdef... but regex requires "password|access_key"
-            # The test uses "token = ...". So DEFAULT_PATTERNS misses "token".
-            # The KV_PASSWORD_PATTERN above has "token" but isn't in DEFAULT_PATTERNS list.
-            # Let's add "token" to the strict pattern or include KV_PASSWORD_PATTERN.
-            r"(?P<prefix>(?:password|access_key|token)\s*=\s*)(?P<secret>[^\s]+)",
-            re.IGNORECASE,
-        ),
-    ),
+    SecretPattern("KV_SECRET", KV_SECRET_PATTERN),
 ]
 
 
@@ -78,17 +76,29 @@ class RedactingFilter(logging.Filter):
         # Standard practice: redaction usually happens on the final formatted string, but Filters work on Record.
         # Let's redact record.msg. If args are strings, redact them too.
 
-        if isinstance(record.msg, str):
-            record.msg = self._redact(record.msg)
-
+        # Format first, then redact, then clear args.
+        #
+        # Redacting record.msg while args are still pending is unsafe: a call
+        # like logger.info("password=%s", secret) has the *placeholder* inside
+        # the pattern's match, so `%s` itself was replaced by [REDACTED]. The
+        # message then had no placeholder left and emission failed with
+        # "TypeError: not all arguments converted during string formatting" -
+        # enabling redaction broke the log call instead of cleaning it.
+        #
+        # Formatting up front also catches secrets that only appear once msg
+        # and args are combined, which inspecting them separately cannot.
         if record.args:
-            new_args = []
-            for arg in record.args:
-                if isinstance(arg, str):
-                    new_args.append(self._redact(arg))
-                else:
-                    new_args.append(arg)
-            record.args = tuple(new_args)
+            try:
+                record.msg = self._redact(record.getMessage())
+            except Exception:
+                # Malformed format string - redact the parts we can rather
+                # than letting the filter raise and drop the record.
+                if isinstance(record.msg, str):
+                    record.msg = self._redact(record.msg)
+                return True
+            record.args = ()
+        elif isinstance(record.msg, str):
+            record.msg = self._redact(record.msg)
 
         return True
 

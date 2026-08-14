@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 18 (+1 partial, unverified) |
-| Findings open | 31 (30 fixed, 1 recorded) |
+| Audited so far | 19 (+1 partial, unverified) |
+| Findings open | 34 (33 fixed, 1 recorded) |
 
 Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
 
@@ -1175,3 +1175,78 @@ a faster signal than `--plan`.
 the defined-but-unloadable path still skips and lets sibling tasks succeed under
 `continue_on_error`; `res_exec.total_count` is only decremented on the genuine
 skip path, so the failure-percentage arithmetic still counts attempted tasks.
+
+### ⚠️ `redaction.py` — 112 LOC — `--redact-secrets` logging filter
+
+Wired up at `cli/log.py:61`, behind the `--redact-secrets` flag. Two findings,
+plus a third that only surfaced from an end-to-end test.
+
+**Finding 32 — MEDIUM (security): the opt-in redaction filter missed
+`api_key=` and `secret=`.**
+
+The module defines four patterns but `DEFAULT_PATTERNS` contained only two —
+a locally-inlined "strict" variant covering `password|access_key|token`.
+`KV_PASSWORD_PATTERN` (which *does* include `secret` and `api_key`) and
+`AWS_SECRET_KEY_PATTERN` were defined and never referenced:
+
+```
+LEAK  api_key=sk-live-123
+LEAK  secret=topsecret
+```
+
+A user who explicitly asks for redaction and then sees `[REDACTED]` in their
+logs has every reason to believe it worked. AWS keys turned out to be covered
+incidentally — `access_key` matches `aws_secret_access_key` by substring — but
+that was luck rather than design. The key list is now a single named constant
+covering the same set as `errors._CREDENTIAL_KEYS`.
+
+The file also still carries the author's thinking-aloud in shipped source
+(`:50-53`: *"The KV_PASSWORD_PATTERN above has 'token' but isn't in
+DEFAULT_PATTERNS list. Let's add..."*), which is where the gap came from.
+
+**Finding 33 — MEDIUM: dict-style log args were destroyed.**
+
+`record.args` is a **dict** when the caller uses `%(name)s` formatting. The
+filter iterated it — yielding keys — and assigned a tuple back:
+
+```
+args before filter: {'user': 'bob', 'pw': 'password=hunter2'}  dict
+args after  filter: ('user', 'pw')                             tuple
+getMessage() RAISES: TypeError: format requires a mapping
+```
+
+So enabling redaction broke the log call outright instead of cleaning it.
+
+**Finding 34 — MEDIUM: redaction consumed format placeholders.**
+
+This one only appeared when I wrote an end-to-end test through a real handler,
+rather than calling `_redact` directly. For `logger.info("password=%s", secret)`
+the pattern matches `password=%s` and replaces the **placeholder**:
+
+```
+Message: 'connecting with password=[REDACTED]'
+Arguments: ('sUp3rS3cr3tV4lue',)
+TypeError: not all arguments converted during string formatting
+```
+
+The message lost its `%s` while the argument — the actual secret — survived
+untouched in `record.args`. So the filter simultaneously broke emission *and*
+failed to redact the thing it was there to redact.
+
+All three are fixed the way the module's own comments already proposed
+(`:70-79`, which describe exactly this msg-vs-args timing problem): format the
+message first, redact the result, then clear `args`. That also catches secrets
+that only appear once msg and args are combined, which inspecting them
+separately cannot. A malformed format string degrades to redacting `msg` alone
+rather than letting the filter raise and drop the record.
+
+**Note on my own testing:** the dict-args test initially asserted
+`isinstance(record.args, dict)`. That encoded the *first* fix's implementation
+rather than the requirement — the correct behaviour is that `getMessage()`
+works and the secret is gone, whatever happens to `args`. The assertion was
+corrected rather than the code bent to satisfy it.
+
+**Verified clean:** ordinary log lines pass through byte-identical (no
+over-redaction of normal messages); non-string args are left alone; `filter()`
+returns `True` so records are never suppressed; URI-style passwords are
+redacted while the surrounding user/host stay readable.
