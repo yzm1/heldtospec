@@ -146,14 +146,16 @@ if not logger.hasHandlers():
 
     handler.setFormatter(formatter)
 
-    logging.basicConfig(
-        level=_numeric_level,
-        handlers=[handler],
-        # force=True # Avoid force=True as it can interfere with pytest caplog
-    )
-    # Ensure our specific logger gets the level set by basicConfig
+    # Attach the handler to the quivra logger itself, NOT to root via
+    # basicConfig. basicConfig installs handlers on the ROOT logger, and
+    # propagate=False immediately below cuts this logger off from root - so
+    # the handler built above was unreachable and every quivra log record was
+    # discarded. Anyone using quivra as a library (rather than through the
+    # CLI, which calls configure_logging() and installs its own handler) saw
+    # complete silence, including warnings and errors.
+    logger.addHandler(handler)
     logger.setLevel(_numeric_level)
-    logger.propagate = False  # Prevent double logging if root also got configured
+    logger.propagate = False  # Prevent double logging via the root logger
 else:
     # If handlers already exist (e.g., from pytest), just set the level
     logger.setLevel(_numeric_level)

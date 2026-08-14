@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 14 (+2 partial, unverified) |
-| Findings open | 27 (26 fixed, 1 recorded) |
+| Audited so far | 15 (+1 partial, unverified) |
+| Findings open | 28 (27 fixed, 1 recorded) |
 
 Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
 
@@ -962,3 +962,57 @@ through untouched; ordinary dicts/lists are unchanged; the `TypeError` fallback
 to `str(value)` for genuinely unserialisable objects still works; and
 `EVALUATION_HANDLERS` covers every scope name registered in
 `scopes/strategies/registry.py`.
+
+### ⚠️ `log.py` (remainder) — 319 LOC — logging setup
+
+Findings 10 and 11 (the `.env` secret leak and the inert log-level env vars)
+came from the partial pass. Completing the file found one more, and it is the
+most consequential of the three.
+
+**Finding 28 — HIGH: the `quivra` logger discarded every record in library mode.**
+
+The import-time block builds a `StreamHandler`, then:
+
+```python
+logging.basicConfig(level=..., handlers=[handler])   # installs on ROOT
+logger.setLevel(_numeric_level)
+logger.propagate = False                             # cuts logger off from ROOT
+```
+
+`basicConfig` attaches handlers to the **root** logger. Setting
+`propagate = False` on `quivra` immediately after means records from `quivra`
+never reach root — so the handler that was just constructed is unreachable, and
+the logger has none of its own. Reproduced on a bare import:
+
+```
+quivra logger handlers: []
+quivra propagate      : False
+root handlers         : [<StreamHandler <stderr> (NOTSET)>]
+logger.info("VISIBLE_MARKER_12345")   ->   (no output)
+```
+
+The CLI hides this because it calls `configure_logging()`, which installs a
+handler directly on the logger (`:231`). Anyone using quivra as a **library** —
+`import quivra; quivra.validate(...)` — got total silence, including
+`WARNING` and `ERROR`.
+
+That matters more than usual here, because this codebase routes genuinely
+important signals through `logger.error`/`logger.warning` rather than
+exceptions: *"All sources failed to load"*, the corrupt-baseline notice, and
+the *"runtime.memory is set but is NOT enforced"* warning added earlier in this
+audit. In library mode every one of those vanished.
+
+Fixed by attaching the handler to the `quivra` logger instead of to root.
+`propagate` stays `False`, so there is still no double-logging — asserted by a
+test that adds a root handler and checks the record appears exactly once.
+
+Both regression tests run in a **subprocess**, because pytest installs its own
+handlers and would otherwise take the `else` branch, never exercising the code
+under test. An in-process test here would have passed while the bug remained.
+
+**Verified clean:** the `hasHandlers()` guard correctly defers to pre-existing
+handlers (which is why pytest's `caplog` keeps working — 70 caplog-dependent
+tests still pass); `JSONFormatter` emits parseable JSON and includes the
+correlation id when set; `correlation_scope` restores the previous value on
+exit, including when the body raises; `set_log_level` and `get_logger` behave as
+documented.

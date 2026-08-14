@@ -101,3 +101,55 @@ def test_directory_instead_of_file_returns_default(tmp_path):
     d = tmp_path / ".env"
     d.mkdir()
     assert get_log_level_from_env(d) == "INFO"
+
+
+# --- The logger must actually emit ----------------------------------------
+
+
+def test_quivra_logger_can_emit_in_library_mode():
+    """A fresh import must produce a usable logger.
+
+    The import-time setup built a StreamHandler, installed it on the ROOT
+    logger via basicConfig, and then set `propagate = False` on the quivra
+    logger - which cut it off from the very handler that had just been made.
+    The logger had no handlers of its own, so every record was discarded.
+
+    The CLI masked this by calling configure_logging(), which installs its own
+    handler. Anyone using quivra as a library saw complete silence, including
+    warnings and errors.
+    """
+    import subprocess
+    import sys
+
+    # A subprocess is required: pytest installs its own handlers, so the
+    # import-time branch under test is not the one that runs in-process.
+    code = (
+        "from quivra.log import logger\n"
+        "logger.warning('MARKER_LIBRARY_MODE')\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True
+    )
+    assert "MARKER_LIBRARY_MODE" in result.stderr, (
+        "quivra logger produced no output on a bare import; "
+        f"stderr was {result.stderr!r}"
+    )
+
+
+def test_logger_does_not_double_log():
+    """propagate stays False so records don't also surface via root."""
+    import subprocess
+    import sys
+
+    code = (
+        "import logging\n"
+        "from quivra.log import logger\n"
+        "logging.getLogger().addHandler(logging.StreamHandler())\n"
+        "logger.warning('MARKER_ONCE')\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True
+    )
+    assert result.stderr.count("MARKER_ONCE") == 1, (
+        f"expected exactly one emission, got {result.stderr!r}"
+    )
