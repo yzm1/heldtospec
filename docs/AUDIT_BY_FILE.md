@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 19 (+1 partial, unverified) |
-| Findings open | 34 (33 fixed, 1 recorded) |
+| Audited so far | 20 (+1 partial, unverified) |
+| Findings open | 35 (34 fixed, 1 recorded) |
 
 Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
 
@@ -1250,3 +1250,48 @@ corrected rather than the code bent to satisfy it.
 over-redaction of normal messages); non-string args are left alone; `filter()`
 returns `True` so records are never suppressed; URI-style passwords are
 redacted while the surrounding user/host stay readable.
+
+### ⚠️ `registry.py` — 446 LOC — metric registry and `@register`
+
+The central registry: `@register`, metadata validation, lookup, and the
+error-wrapping decorator applied to every metric.
+
+**Finding 35 — LOW (latent): the metric wrapper swallowed cancellation and
+timeout.**
+
+`_catch_and_log_metric` wraps every registered metric and converts any
+`Exception` into `MetricError`. Both `OperationCancelledError` and
+`TimeoutExpiredError` subclass `Exception`, so a stop request raised inside a
+metric was downgraded into an ordinary metric failure:
+
+```
+OperationCancelledError    -> SWALLOWED, became MetricError
+TimeoutExpiredError        -> SWALLOWED, became MetricError
+KeyboardInterrupt          -> propagates (correct - it subclasses BaseException)
+```
+
+The pipeline then treats a `MetricError` as "this metric failed" and, under a
+permissive degradation policy, carries on — so a cancellation could fail to
+stop the run it was asked to stop.
+
+**Scoped honestly: this is latent, not live.** `TimeoutContext` is
+*cooperative* — `check()` is polled between metrics rather than raised inside
+them (`timeout/context.py:5-6` explicitly chose threading over signals for
+cross-platform reasons), so the built-in timeout never fires inside a metric
+callable. It is reachable for a custom metric that cooperates with
+cancellation, and would become live immediately if timeouts ever moved to
+signal-based interruption.
+
+Fixed anyway: converting control flow into a result is wrong regardless of
+current reachability, and the guard is one `except` clause. Genuine failures
+still wrap as before — asserted by a test, since the risk of a fix like this is
+silently disabling the error handling it sits in front of.
+
+**Verified clean:** `KeyboardInterrupt` and `SystemExit` already propagated
+correctly (they subclass `BaseException`, which `except Exception` does not
+catch); `@wraps` preserves the wrapped metric's name and docstring, which is
+what lets `expression`-style duck-typing still work through the wrapper;
+`_validate_parameters` rejects malformed parameter schemas at registration time
+rather than first use; re-registering an identical metric logs at debug while a
+genuinely different one warns loudly (the mechanism that surfaced the duplicate
+`freshness_check` in Finding 9).

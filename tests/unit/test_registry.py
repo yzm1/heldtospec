@@ -641,3 +641,62 @@ def test_register_capabilities_from_class_attribute():
     metadata = registry.get_metric_metadata("metric_with_caps")
     assert metadata.capabilities == {ScopeCapability.PROVIDES_AGGREGATE_SLICE}
     assert metadata.category == "validity"
+
+
+# --- Cancellation and timeout are control flow, not metric failures --------
+
+
+def test_cancellation_propagates_through_the_metric_wrapper():
+    """A stop request must not be downgraded into a metric result.
+
+    OperationCancelledError and TimeoutExpiredError both subclass Exception, so
+    the wrapper's blanket handler converted them into MetricError. The pipeline
+    then treats that as "this metric failed" and, under a permissive
+    degradation policy, keeps going - so a cancellation could fail to stop the
+    run.
+    """
+    from quivra.errors import MetricError, OperationCancelledError
+    from quivra.registry import _catch_and_log_metric
+
+    def cancels(*_a, **_k):
+        raise OperationCancelledError("stop now")
+
+    with pytest.raises(OperationCancelledError):
+        _catch_and_log_metric(cancels, "m")(None)
+
+    # And specifically NOT as a MetricError.
+    try:
+        _catch_and_log_metric(cancels, "m")(None)
+    except MetricError:  # pragma: no cover - would be the bug
+        pytest.fail("cancellation was swallowed into MetricError")
+    except OperationCancelledError:
+        pass
+
+
+def test_timeout_propagates_through_the_metric_wrapper():
+    from quivra.errors import TimeoutExpiredError
+    from quivra.registry import _catch_and_log_metric
+
+    def times_out(*_a, **_k):
+        raise TimeoutExpiredError("deadline")
+
+    with pytest.raises(TimeoutExpiredError):
+        _catch_and_log_metric(times_out, "m")(None)
+
+
+def test_ordinary_errors_are_still_wrapped():
+    """The wrapper must keep converting real failures into MetricError."""
+    from quivra.errors import MetricError
+    from quivra.registry import _catch_and_log_metric
+
+    def boom(*_a, **_k):
+        raise ValueError("bad data")
+
+    with pytest.raises(MetricError, match="bad data"):
+        _catch_and_log_metric(boom, "m")(None)
+
+
+def test_successful_metric_is_unaffected():
+    from quivra.registry import _catch_and_log_metric
+
+    assert _catch_and_log_metric(lambda *_a, **_k: 42, "m")(None) == 42

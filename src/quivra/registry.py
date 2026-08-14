@@ -7,7 +7,12 @@ from typing import Any, Callable, Dict, Optional, cast
 from typing import List as TypingList
 
 from .capabilities import ScopeCapability
-from .errors import ConfigError, MetricError
+from .errors import (
+    ConfigError,
+    MetricError,
+    OperationCancelledError,
+    TimeoutExpiredError,
+)
 
 # Import the configured logger instance directly
 from .log import logger
@@ -140,6 +145,11 @@ def _validate_parameters(schema: dict[str, dict[str, Any]], metric_name: str) ->
             )
 
 
+#: Exceptions that mean "stop", not "this metric produced an error". They must
+#: propagate unchanged rather than being wrapped as MetricError.
+_CONTROL_FLOW_ERRORS = (OperationCancelledError, TimeoutExpiredError)
+
+
 def _catch_and_log_metric(
     metric_callable: Callable[..., Any], metric_name_for_log: str
 ) -> Callable[..., Any]:
@@ -154,6 +164,19 @@ def _catch_and_log_metric(
             result = metric_callable(*args, **kwargs)
             logger.debug("Metric '%s' Succeeded.", metric_name_for_log)
             return result
+        except _CONTROL_FLOW_ERRORS:
+            # Cancellation and timeout are control flow, not metric failures.
+            # Both subclass Exception, so the blanket handler below converted
+            # them into MetricError - which the pipeline then treats as "this
+            # metric failed" and, depending on the degradation policy, keeps
+            # going. A request to stop must not be downgraded into a result.
+            #
+            # Not currently reachable from the built-in machinery: the timeout
+            # is cooperative and polled between metrics rather than raised
+            # inside them. It is reachable for a custom metric that cooperates
+            # with cancellation, and would become live if timeouts ever moved
+            # to signal-based interruption.
+            raise
         except Exception as exc:
             # Log the full error details here using the imported logger
             logger.error(
