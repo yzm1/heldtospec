@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 22 (+1 partial, unverified) |
-| Findings open | 37 (36 fixed, 1 recorded) |
+| Audited so far | 23 (+1 partial, unverified) |
+| Findings open | 38 (37 fixed, 1 recorded) |
 
 Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
 
@@ -1405,3 +1405,39 @@ one thread remain LIFO; entries execute in priority order; `_is_cleaning`
 prevents re-entrant registration during teardown; the singleton's `__new__`
 double-checked lock uses a class-level `RLock` (so it is safe before `__init__`
 ever runs).
+
+### ⚠️ `results.py` — 173 LOC — `TaskResult` / `RunResult` + Jupyter reprs
+
+**Finding 38 — MEDIUM (security): the Jupyter HTML reprs did not escape their
+content.**
+
+`TaskResult._repr_html_` interpolated `task_name` and `error` straight into an
+HTML string, and `ValidationResult._repr_html_` in `api.py` did the same for
+every violation field:
+
+```
+task_name injected raw: True
+error injected raw    : True
+escaped anywhere?     : False
+```
+
+Jupyter renders `_repr_html_` output, so markup in any of those fields
+executes.
+
+What lifts this above self-XSS is the violation **`value`** field: it carries
+data-derived content. A value inside an untrusted dataset — the exact thing
+this tool exists to inspect — is rendered into the notebook of whoever
+validates it. The natural workflow is "someone hands me a suspect dataset, I
+run quivra on it in a notebook", which is precisely the untrusted-input path.
+
+Both files fixed with `html.escape` on every interpolated field. This also
+confirms one of the unverified claims inherited from the aborted workflow,
+which had flagged `api.py:_repr_html_` — recorded there as unverified and now
+reproduced.
+
+**Verified clean:** ordinary content still renders readably after escaping;
+`RunResult._repr_html_` survives hostile task content; `is_success` compares
+against `ExecutionStatus.SUCCESS` only, so PARTIAL is correctly not a success;
+`duration_seconds` handles `end_time == 0.0` (an unfinished run) without
+raising; `metric_count`/`violation_count` sum across tasks without assuming
+non-empty lists.

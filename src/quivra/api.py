@@ -12,6 +12,7 @@ Example:
     ...     print(f"Violations: {len(result.violations)}")
 """
 
+import html as _html
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -118,11 +119,14 @@ class ValidationResult:
                     if i % 2 == 0
                     else "background-color: #fffbec;"
                 )
-                metric = v.get("metric", "")
-                column = v.get("column", "") or "—"
-                value = v.get("value", "")
-                threshold_type = v.get("threshold_type", "")
-                threshold = v.get("threshold", "")
+                # Escape everything: `value` and `threshold` carry data-derived
+                # content, so an untrusted dataset could otherwise inject markup
+                # into a notebook that renders this result.
+                metric = _html.escape(str(v.get("metric", "")))
+                column = _html.escape(str(v.get("column", "") or "—"))
+                value = _html.escape(str(v.get("value", "")))
+                threshold_type = _html.escape(str(v.get("threshold_type", "")))
+                threshold = _html.escape(str(v.get("threshold", "")))
                 threshold_str = f"{threshold_type} {threshold}"
 
                 html_parts.append(

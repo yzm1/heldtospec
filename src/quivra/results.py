@@ -1,3 +1,4 @@
+import html as _html
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Optional
@@ -65,7 +66,7 @@ class TaskResult:
 
         html = [
             '<div style="font-family: system-ui, -apple-system, sans-serif; border: 1px solid #dee2e6; border-radius: 4px; padding: 12px; margin: 8px 0; background-color: #f8f9fa;">',
-            f'<h4 style="margin: 0 0 8px 0; color: #212529;">Task: {self.task_name} {status_badge}</h4>',
+            f'<h4 style="margin: 0 0 8px 0; color: #212529;">Task: {_html.escape(str(self.task_name))} {status_badge}</h4>',
             '<div style="font-size: 13px;">',
             f"<strong>Records:</strong> {len(self.records)} | ",
             f"<strong>Violations:</strong> {len(self.violations)} | ",
@@ -74,7 +75,7 @@ class TaskResult:
 
         if self.error:
             html.append(
-                f'<br><span style="color: #dc3545;"><strong>Error:</strong> {self.error}</span>'
+                f'<br><span style="color: #dc3545;"><strong>Error:</strong> {_html.escape(str(self.error))}</span>'
             )
 
         html.append("</div>")
