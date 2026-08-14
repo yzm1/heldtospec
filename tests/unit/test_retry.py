@@ -93,3 +93,85 @@ def test_exponential_backoff(monkeypatch):
     # First delay: 10.0
     # Second delay: 10.0 * 2.0 = 20.0
     mock_sleep.assert_has_calls([call(10.0), call(20.0)])
+
+
+# --- Cancellation and timeout must never be retried ------------------------
+
+
+def test_cancellation_is_not_retried():
+    """retryable_exceptions defaults to (Exception,), which matched a cancel.
+
+    A cancelled operation slept through the backoff and tried again - the
+    opposite of what cancelling means.
+    """
+    from quivra.errors import OperationCancelledError
+    from quivra.retry import RetryPolicy, execute_with_retry
+
+    calls = []
+
+    def fn():
+        calls.append(1)
+        raise OperationCancelledError("stop")
+
+    with pytest.raises(OperationCancelledError):
+        execute_with_retry(
+            fn, RetryPolicy(max_attempts=3, initial_delay=0.01, jitter=False)
+        )
+    assert len(calls) == 1, f"cancellation was retried {len(calls)} times"
+
+
+def test_timeout_is_not_retried():
+    """An expired deadline must not be answered by waiting longer."""
+    from quivra.errors import TimeoutExpiredError
+    from quivra.retry import RetryPolicy, execute_with_retry
+
+    calls = []
+
+    def fn():
+        calls.append(1)
+        raise TimeoutExpiredError("deadline")
+
+    with pytest.raises(TimeoutExpiredError):
+        execute_with_retry(
+            fn, RetryPolicy(max_attempts=3, initial_delay=0.01, jitter=False)
+        )
+    assert len(calls) == 1
+
+
+def test_ordinary_errors_are_still_retried():
+    """The guard must not disable retrying, which is the point of the module."""
+    from quivra.retry import RetryPolicy, execute_with_retry
+
+    calls = []
+
+    def fn():
+        calls.append(1)
+        raise ValueError("transient")
+
+    with pytest.raises(ValueError):
+        execute_with_retry(
+            fn, RetryPolicy(max_attempts=3, initial_delay=0.01, jitter=False)
+        )
+    assert len(calls) == 3
+
+
+def test_explicit_retryable_exceptions_cannot_re_enable_cancellation():
+    """Even naming it explicitly must not make a cancel retryable."""
+    from quivra.errors import OperationCancelledError
+    from quivra.retry import RetryPolicy, execute_with_retry
+
+    calls = []
+
+    def fn():
+        calls.append(1)
+        raise OperationCancelledError("stop")
+
+    policy = RetryPolicy(
+        max_attempts=3,
+        initial_delay=0.01,
+        jitter=False,
+        retryable_exceptions=(OperationCancelledError,),
+    )
+    with pytest.raises(OperationCancelledError):
+        execute_with_retry(fn, policy)
+    assert len(calls) == 1

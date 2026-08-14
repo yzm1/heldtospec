@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 23 (+1 partial, unverified) |
-| Findings open | 38 (37 fixed, 1 recorded) |
+| Audited so far | 25 (+1 partial, unverified) |
+| Findings open | 40 (39 fixed, 1 recorded) |
 
 Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
 
@@ -1441,3 +1441,99 @@ against `ExecutionStatus.SUCCESS` only, so PARTIAL is correctly not a success;
 `duration_seconds` handles `end_time == 0.0` (an unfinished run) without
 raising; `metric_count`/`violation_count` sum across tasks without assuming
 non-empty lists.
+
+### ⚠️ `retry.py` — 104 LOC — retry policy and backoff
+
+**Finding 39 — MEDIUM: cancellation and timeout were retried with backoff.**
+
+`RetryPolicy.retryable_exceptions` defaults to `(Exception,)`, and both
+`OperationCancelledError` and `TimeoutExpiredError` subclass `Exception`, so
+`should_retry` returned `True` for them:
+
+```
+OperationCancelledError    attempts=3  elapsed=0.030s
+TimeoutExpiredError        attempts=3  elapsed=0.030s
+```
+
+A cancelled operation slept through the backoff and tried again — the opposite
+of what cancelling means. The timeout case is worse in kind: the deadline had
+just expired, and the response was to wait longer and extend the run past the
+limit it blew.
+
+This is the same root cause as Finding 35 (`registry.py` wrapping control-flow
+exceptions as `MetricError`) showing up in a second module. Both come from
+treating `Exception` as "anything that went wrong" when two of its subclasses
+mean "stop".
+
+**Reachability, corrected mid-investigation.** `ingest/core.py:122` calls
+`raise_if_cancelled()` *inside* `_do_load`, which is the callable handed to
+`execute_with_retry` — so this looked live. The end-to-end reproduction then
+returned in `0.00s` with no retries, because `core.py:72` **also** checks
+cancellation at function entry, before the retry path, and short-circuits the
+common case. The exposure is therefore a narrow race: a cancel arriving after
+the entry check but during the retry window is retried with backoff. Reported
+as that, rather than as the broader live bug the first reading suggested.
+
+Fixed in `should_retry`, so the guard holds for every caller rather than each
+call site remembering to pre-check. A test asserts that naming
+`OperationCancelledError` in `retryable_exceptions` explicitly *still* does not
+make it retryable — the guard is deliberately not overridable — and another
+asserts ordinary errors are still retried, since the risk of this change is
+disabling the module's entire purpose.
+
+**Verified clean:** exponential backoff produces the documented delays (10.0,
+20.0 for factor 2.0), asserted by an existing test; `max_delay` caps growth;
+`should_retry` respects `max_attempts` before considering the exception type.
+
+**Observation (not fixed):** with `jitter=True` the delay is multiplied by
+`0.5 + random.random()`, i.e. up to 1.5x, so a jittered delay can exceed
+`max_delay` by half. Harmless in practice and arguably intended as
+"full jitter", but it does mean `max_delay` is not a hard ceiling.
+
+### ⚠️ `schema_cache.py` — 170 LOC — persistent schema cache
+
+Caches inferred Polars schemas on disk to avoid re-inference. **Enabled by
+default** (`QUIVRA_SCHEMA_CACHE` defaults to `"1"`), so this affects every user.
+
+**Finding 40 — MEDIUM: a stale schema could be served for changed content.**
+
+Validity was checked against `(size, st_mtime)`. `st_mtime` is a float in
+seconds, so a same-size rewrite that lands on the same mtime compares equal and
+the cached schema is returned for different data:
+
+```
+v1 schema: {'a': Int64, 'b': Int64} | size=8
+v2 size:   8 | mtime restored: True
+cache returns: {'a': Int64, 'b': Int64}
+actual schema: {'a': String, 'b': String}
+STALE SCHEMA SERVED: True
+```
+
+Metrics then run against the wrong dtypes — silently, since nothing signals a
+cache hit.
+
+**Stated plainly: the reproduction forces the mtime with `os.utime`.** A normal
+rewrite updates mtime, so this is not an everyday occurrence. It is reachable
+where mtime is preserved or coarse: `rsync -a`, `tar -p` and `cp -p` all
+preserve mtime, so restoring a different version of a same-size file hits it,
+as do filesystems with one-second mtime granularity.
+
+Fixed by keying on `st_mtime_ns` — an exact integer at nanosecond resolution
+rather than a float in seconds. That narrows the window enormously at zero
+cost. It cannot defeat a deliberate `touch -r`, and no cheap check can:
+verifying content means hashing the file, which defeats the purpose of caching
+a multi-GB file's schema in the first place. Entries written before this key
+existed lack `mtime_ns` and are treated as stale, so the migration is safe.
+
+Writes also now go through a temp file and atomic replace, matching the fix
+applied to `anomaly/baseline.py` (Finding 3) — an interrupted write previously
+left a truncated entry to be caught and discarded on every later read.
+
+The obvious risk of this change is *disabling* the cache and silently
+regressing performance rather than correctness, so a test asserts an unmodified
+file is still a cache **hit** with a matching schema.
+
+**Verified clean:** a genuinely modified file invalidates; a missing file
+returns `None`; a corrupt entry degrades to a miss instead of raising;
+`QUIVRA_SCHEMA_CACHE=0` disables both read and write; no `.tmp` files are left
+behind.

@@ -5,7 +5,11 @@ from dataclasses import dataclass, field
 from functools import wraps
 from typing import Any, Callable, ParamSpec, TypeVar
 
+from .errors import OperationCancelledError, TimeoutExpiredError
 from .log import logger
+
+#: Never retried, whatever retryable_exceptions says - these mean stop.
+_NEVER_RETRY = (OperationCancelledError, TimeoutExpiredError)
 
 P = ParamSpec("P")
 T = TypeVar("T")
@@ -27,6 +31,13 @@ class RetryPolicy:
     def should_retry(self, attempt: int, exception: Exception) -> bool:
         """Determines if a retry should be attempted."""
         if attempt >= self.max_attempts:
+            return False
+        if isinstance(exception, _NEVER_RETRY):
+            # Cancellation and timeout mean "stop", so retrying them is
+            # actively wrong: retryable_exceptions defaults to (Exception,),
+            # which matched both. A cancelled operation slept through the
+            # backoff and tried again, and an expired deadline responded by
+            # waiting longer and extending the run past the limit it just blew.
             return False
         return isinstance(exception, self.retryable_exceptions)
 

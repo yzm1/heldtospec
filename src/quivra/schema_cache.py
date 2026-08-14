@@ -55,10 +55,16 @@ class SchemaCache:
             with open(cache_file) as f:
                 data = json.load(f)
 
-            # Verify metadata matches (size, mtime) to ensure file hasn't changed
+            # Verify metadata matches to ensure the file hasn't changed.
+            # st_mtime_ns is an exact integer at nanosecond resolution;
+            # st_mtime is a float in seconds, so on filesystems with coarse
+            # mtime granularity a same-size rewrite within one tick compared
+            # equal and a stale schema was served. Entries written before this
+            # key existed have no "mtime_ns" and are simply treated as stale.
+            stat = path.stat()
             if (
-                data.get("size") != path.stat().st_size
-                or data.get("mtime") != path.stat().st_mtime
+                data.get("size") != stat.st_size
+                or data.get("mtime_ns") != stat.st_mtime_ns
             ):
                 logger.debug("Cache invalid for %s (file changed).", path)
                 return None
@@ -83,15 +89,21 @@ class SchemaCache:
             cache_key = self._generate_cache_key(path)
             cache_file = self.cache_dir / f"{cache_key}.json"
 
+            stat = path.stat()
             data = {
                 "file_path": str(path.absolute()),
-                "size": path.stat().st_size,
-                "mtime": path.stat().st_mtime,
+                "size": stat.st_size,
+                "mtime_ns": stat.st_mtime_ns,
                 "schema": self._serialize_schema(schema),
             }
 
-            with open(cache_file, "w") as f:
+            # Write via a temp file and atomic replace: a truncated cache file
+            # from an interrupted write would otherwise have to be caught and
+            # discarded on every later read.
+            tmp_file = cache_file.with_suffix(".json.tmp")
+            with open(tmp_file, "w") as f:
                 json.dump(data, f)
+            tmp_file.replace(cache_file)
 
             logger.debug("Saved schema cache for %s", path)
         except Exception as e:
