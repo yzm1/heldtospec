@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 16 (+1 partial, unverified) |
-| Findings open | 28 (27 fixed, 1 recorded) |
+| Audited so far | 17 (+1 partial, unverified) |
+| Findings open | 30 (29 fixed, 1 recorded) |
 
 Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
 
@@ -1057,3 +1057,59 @@ Also verified:
   supported Python versions (`requires-python >= 3.10`, where `entry_points()`
   always returns a selectable object), but it is harmless defensive code rather
   than a defect.
+
+### ⚠️ `metric_result.py` — 146 LOC — `MetricResult` container
+
+The standard return type for metrics, plus `from_legacy` for metrics that
+return raw values. Two findings.
+
+**Finding 29 — MEDIUM: `to_output_row` could crash or emit invalid JSON.**
+
+`json.dumps(self.details)` ran with no guards, on a path that is live in
+production (`output/processing.py:59`). Two distinct failures:
+
+```
+inf details      -> {"ratio": Infinity}   -> strict parse REJECTS
+datetime details -> RAISES TypeError: Object of type datetime is not JSON serializable
+set details      -> RAISES TypeError: Object of type set is not JSON serializable
+```
+
+The `TypeError` is the more damaging shape: it propagates out of
+`to_output_row` and takes down the entire DataFrame build, so one custom
+metric putting a `datetime` in its details loses *every* result in the run,
+not just its own field. No built-in metric currently does this — checked — so
+it is a plugin-author trap rather than a live crash, but nothing prevented it.
+
+The `Infinity` case *is* reachable from built-ins (an anomaly score against a
+constant baseline is `inf`, Finding 5).
+
+Fixed with `default=str` for unserialisable objects and the shared `json_safe`
+helper for non-finite floats. Note this is the **same defect as Finding 27** in
+a second, independent code path — `evaluator.py` and `MetricResult` both
+serialise details, and only one was fixed at the time. The helper now lives in
+`metric_result.py` (a leaf module) and `evaluator.py` imports it, so there is a
+single implementation rather than two that can drift.
+
+**Finding 30 — LOW: the `from_legacy` docstring documented the opposite of the
+code.**
+
+It claimed a string input produces `value=None, details={'raw': ...}`, but
+`str` is in the scalar tuple at `:142`, so the string becomes the value. Two of
+the ten doctests in this module failed:
+
+```
+Failed example: result.value is None
+Expected: True
+Got: False
+```
+
+The code is right — a metric returning a string (a most-common-category, say)
+is legitimate — so the docstring was corrected rather than the behaviour, and a
+new example covers the genuinely non-scalar case. A test now runs
+`doctest.testmod` on the module, so the examples cannot drift again.
+
+**Verified clean:** `field(default_factory=dict)` is used for both mutable
+defaults, so instances do not share state (checked by mutating one and
+inspecting another); the `error` branch of `to_output_row` is exclusive of
+neither `value` nor `details`, matching the docstring; `from_legacy` returns an
+existing `MetricResult` identically (`is` check) rather than copying.

@@ -6,6 +6,28 @@ from dataclasses import dataclass, field
 from typing import Any
 
 
+def json_safe(value: Any) -> Any:
+    """Recursively replace non-finite floats so a structure is valid JSON.
+
+    `inf`/`-inf`/`nan` have no JSON representation. `json.dumps` emits bare
+    `Infinity`/`NaN` tokens, which Python's own `loads` accepts but which are
+    invalid per RFC 8259 - JavaScript, jq, Go and Postgres all reject them.
+    They are rendered as strings so sign and magnitude survive for a reader
+    rather than being silently dropped.
+    """
+    import math
+
+    if isinstance(value, float) and not math.isfinite(value):
+        if math.isnan(value):
+            return "NaN"
+        return "Infinity" if value > 0 else "-Infinity"
+    if isinstance(value, dict):
+        return {k: json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [json_safe(v) for v in value]
+    return value
+
+
 @dataclass
 class MetricResult:
     """Standardized container for metric output.
@@ -77,7 +99,12 @@ class MetricResult:
         row: dict[str, Any] = {"value": self.value}
 
         if self.details:
-            row["details"] = json.dumps(self.details)
+            # default=str: details may legitimately hold datetimes, sets or
+            # other objects from a custom metric; an unguarded json.dumps
+            # raised TypeError and took the whole DataFrame build down.
+            # json_safe: non-finite floats would otherwise emit bare
+            # Infinity/NaN, which is not valid JSON.
+            row["details"] = json.dumps(json_safe(self.details), default=str)
 
         if self.error:
             row["error"] = self.error
@@ -118,12 +145,19 @@ class MetricResult:
             >>> result.details
             {'mean': 95.5, 'count': 100}
 
-            >>> # Non-numeric value
+            >>> # Strings are scalars - a metric may legitimately return one
             >>> result = MetricResult.from_legacy("some string")
+            >>> result.value
+            'some string'
+            >>> result.details
+            {}
+
+            >>> # Genuinely non-scalar values are stored as a raw detail
+            >>> result = MetricResult.from_legacy({1, 2})
             >>> result.value is None
             True
-            >>> result.details
-            {'raw': 'some string'}
+            >>> sorted(result.details)
+            ['raw']
         """
         # Already a MetricResult
         if isinstance(raw_value, MetricResult):

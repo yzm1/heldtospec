@@ -17,7 +17,7 @@ from .cancellation import CancellationToken
 from .config import AnalysisTask, ColumnMetricRule, MetricSpec
 from .config.utils import parse_metric_spec
 from .errors import ExitCode
-from .metric_result import MetricResult
+from .metric_result import MetricResult, json_safe
 from .progress import ProgressCallback
 from .registry import get_metric_metadata
 from .registry import metrics as get_metric_funcs
@@ -84,7 +84,7 @@ def _serialize_metric_value(metric_name: str, task_name: str, value: Any) -> Any
         except ValueError:
             # Out-of-range float somewhere in the structure - replace just the
             # offending values rather than degrading the whole thing to str().
-            return json.dumps(_json_safe(value))
+            return json.dumps(json_safe(value))
         except TypeError as e:
             logger.error(
                 f"Metric '{metric_name}' for AnalysisTask '{task_name}' produced a complex type "
@@ -99,25 +99,6 @@ def _serialize_metric_value(metric_name: str, task_name: str, value: Any) -> Any
         return str(value)  # Fallback for other complex types
     return value  # Return scalars as is
 
-
-def _json_safe(value: Any) -> Any:
-    """Recursively replace non-finite floats so the result is valid JSON.
-
-    `inf`/`-inf`/`nan` have no JSON representation. They are rendered as
-    strings so the magnitude and sign survive for a human reader, rather than
-    being silently dropped or emitted as a token no standard parser accepts.
-    """
-    import math
-
-    if isinstance(value, float) and not math.isfinite(value):
-        if math.isnan(value):
-            return "NaN"
-        return "Infinity" if value > 0 else "-Infinity"
-    if isinstance(value, dict):
-        return {k: _json_safe(v) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_json_safe(v) for v in value]
-    return value
 
 
 def _process_metric_result(
@@ -141,7 +122,7 @@ def _process_metric_result(
         # and reached the output writers as a raw dict, so a non-finite float
         # inside it produced a `details` string that no standard JSON parser
         # would accept.
-        output["details"] = _json_safe(result.details)
+        output["details"] = json_safe(result.details)
 
     return output
 

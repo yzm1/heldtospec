@@ -246,3 +246,60 @@ def test_details_json_serialization():
     assert details_parsed["list"] == [1, 2, 3]
     assert details_parsed["bool"] is True
     assert details_parsed["null"] is None
+
+
+# --- to_output_row must always produce valid JSON --------------------------
+
+
+def test_docstrings_are_accurate():
+    """The from_legacy docstring documented the opposite of the code.
+
+    It claimed a string input yields value=None and details={'raw': ...}, but
+    `str` is in the scalar tuple, so the string becomes the value. Two of ten
+    doctests failed. Running them here keeps the examples honest.
+    """
+    import doctest
+
+    import quivra.metric_result as mod
+
+    results = doctest.testmod(mod, verbose=False)
+    assert results.failed == 0, f"{results.failed} doctest(s) failed in {mod.__name__}"
+
+
+def test_non_finite_details_serialise_to_valid_json():
+    """json.dumps emits bare Infinity/NaN, which is not valid JSON."""
+    import json
+
+    def reject(_c):
+        raise ValueError("non-standard JSON constant")
+
+    row = MetricResult(value=1.0, details={"ratio": float("inf")}).to_output_row()
+    json.loads(row["details"], parse_constant=reject)
+
+
+def test_unserialisable_details_do_not_raise():
+    """A custom metric may put a datetime or set in details.
+
+    Previously an unguarded json.dumps raised TypeError, taking down the whole
+    DataFrame build rather than degrading that one field.
+    """
+    import datetime
+
+    for obj in (datetime.datetime(2026, 1, 1), {1, 2}, object()):
+        row = MetricResult(value=1, details={"x": obj}).to_output_row()
+        assert isinstance(row["details"], str)
+
+
+def test_ordinary_details_round_trip_unchanged():
+    import json
+
+    details = {"mean": 95.5, "count": 100, "name": "x"}
+    row = MetricResult(value=95.5, details=details).to_output_row()
+    assert json.loads(row["details"]) == details
+
+
+def test_string_metric_value_is_kept_as_the_value():
+    """Regression for the behaviour the docstring got wrong."""
+    result = MetricResult.from_legacy("most_common_category")
+    assert result.value == "most_common_category"
+    assert result.details == {}
