@@ -152,6 +152,29 @@ class PipelineExecutor:
 
             # Check dependency
             if task_config.data_source_name not in data_sources_cache:
+                # Two different situations, previously conflated. A dataset that
+                # is DEFINED but failed to load is a degradation decision, and
+                # skipping is right. A dataset name that appears nowhere in the
+                # config is a typo: skipping it silently meant every task could
+                # be skipped and the run still exited 0, having computed nothing.
+                defined_sources = {ds.name for ds in (cfg.data_sources or [])}
+                if task_config.data_source_name not in defined_sources:
+                    msg = (
+                        f"Task '{task_config.name}' references unknown data source "
+                        f"'{task_config.data_source_name}'. "
+                        f"Defined data sources: {sorted(defined_sources)}."
+                    )
+                    logger.error(msg)
+                    global_errors.append(msg)
+                    tasks_results.append(
+                        TaskResult(
+                            task_name=task_config.name,
+                            status=ExecutionStatus.FAILURE,
+                            error=msg,
+                        )
+                    )
+                    continue
+
                 msg = f"Skipping task '{task_config.name}': DataSource '{task_config.data_source_name}' not available."
                 logger.warning(msg)
                 tasks_results.append(

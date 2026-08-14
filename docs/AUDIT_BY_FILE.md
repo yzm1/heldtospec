@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 17 (+1 partial, unverified) |
-| Findings open | 30 (29 fixed, 1 recorded) |
+| Audited so far | 18 (+1 partial, unverified) |
+| Findings open | 31 (30 fixed, 1 recorded) |
 
 Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
 
@@ -1113,3 +1113,65 @@ defaults, so instances do not share state (checked by mutating one and
 inspecting another); the `error` branch of `to_output_row` is exclusive of
 neither `value` nor `details`, matching the docstring; `from_legacy` returns an
 existing `MetricResult` identically (`is` check) rather than copying.
+
+### ⚠️ `pipeline_executor.py` — 398 LOC — pipeline orchestration
+
+Builds sources, runs tasks, applies the degradation policy and computes the
+final run status. Two findings from earlier passes already landed here (the
+duplicate `DATASOURCE_ERROR` row, and threshold violations being counted as
+execution failures). Completing the file found one more.
+
+**Finding 31 — HIGH: a typo'd `dataset:` silently skipped the task and the run
+still exited 0.**
+
+A task whose data source is absent from the cache was marked `SKIPPED`
+(`:154-167`), and the final-status calculation explicitly excludes skipped
+tasks:
+
+```python
+has_failures = global_errors or any(
+    not t.is_success and t.status != ExecutionStatus.SKIPPED   # skipped excluded
+    for t in tasks_results
+)
+```
+
+So a config where every task misspelled its `dataset:` skipped everything and
+reported success, having computed nothing:
+
+```
+WARNING Skipping task 'q': DataSource 'MISSPELLED_ds' not available.
+exit=0
+```
+
+This is the *execution-path twin* of Finding 22, which was fixed only in the
+dry-run path — so `--plan` rejected the config while an actual run passed it.
+The two disagreeing is worse than either behaviour alone: a user who validates
+with `--plan` and then runs gets contradictory answers.
+
+Fixed with the same distinction already applied in `dag.py` (Finding 18): a
+dataset that is **defined but failed to load** is a degradation decision and is
+still skipped under `continue_on_error`; a dataset name that appears **nowhere
+in the config** is a typo and now fails the run, naming the defined sources:
+
+```
+ERROR Task 'q' references unknown data source 'MISSPELLED_ds'. Defined data sources: ['real_ds'].
+exit=2
+```
+
+A regression test asserts `--plan` and execution agree, since their
+disagreement is what made this hard to notice.
+
+**Observation (not a finding): `--validate-config` does not catch it.**
+
+While writing that test I parametrised it over `--validate-config` too, and it
+failed — that flag returns 0 for the same config. It is documented as checking
+*"config syntax/schema only, without loading"*, so not resolving a
+task→data-source cross-reference is consistent with its contract, and the test
+was narrowed rather than the code changed. Still worth noting: this check needs
+no data access, so `--validate-config` could reasonably catch it and give users
+a faster signal than `--plan`.
+
+**Verified clean:** a healthy config is unaffected (exit 0, metrics produced);
+the defined-but-unloadable path still skips and lets sibling tasks succeed under
+`continue_on_error`; `res_exec.total_count` is only decremented on the genuine
+skip path, so the failure-percentage arithmetic still counts attempted tasks.
