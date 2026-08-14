@@ -76,7 +76,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 15 (+1 partial, unverified) |
+| Audited so far | 16 (+1 partial, unverified) |
 | Findings open | 28 (27 fixed, 1 recorded) |
 
 Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
@@ -1016,3 +1016,44 @@ tests still pass); `JSONFormatter` emits parseable JSON and includes the
 correlation id when set; `correlation_scope` restores the previous value on
 exit, including when the body raises; `set_log_level` and `get_logger` behave as
 documented.
+
+### ✅ `metric_loader.py` — 297 LOC — built-in, entry-point and config metric discovery
+
+Three-stage loader: built-in metrics from the `quivra.metrics` package, plugins
+from `quivra.metrics` entry points, then packages named in a config's
+`metric_packages`. No findings — the failure paths behave correctly.
+
+**Verified clean**
+
+A `metric_packages` entry that cannot be imported warns and continues rather
+than aborting, which is right: the run remains valid using the built-ins, and a
+metric that genuinely came from the missing package fails later with the
+"unknown metric" error, which names the metric:
+
+```
+INFO    Loading metrics from packages specified in configuration: ['package_that_does_not_exist']
+WARNING Metrics package/module 'package_that_does_not_exist' not found. Ensure it's installed and in PYTHONPATH.
+exit=0
+```
+
+Worth noting **that warning was invisible in library mode until Finding 28 was
+fixed** — the logger discarded every record. Several diagnostics in this module
+are the only signal a user gets that a plugin failed to load, so the two
+findings compound: a broken plugin produced silence, and then an "unknown
+metric" error with no explanation of why the metric was missing. This is a good
+argument for auditing `log.py` early rather than late.
+
+Also verified:
+
+- **Idempotent.** Two consecutive `discover_and_load_all_metrics()` calls leave
+  the registry at 82 metrics — no duplicate registrations. This matters because
+  `api.validate()` calls it unconditionally on every invocation.
+- **No `sys.path` mutation.** The loader does not leak entries into `sys.path`,
+  so repeated calls cannot progressively alter import resolution for the host
+  application.
+- A failing plugin entry point is caught per-plugin (`:253`), so one broken
+  plugin cannot prevent the others — or the built-ins — from loading.
+- The `hasattr(eps, "select")` / dict fallback (`:236-239`) is dead on the
+  supported Python versions (`requires-python >= 3.10`, where `entry_points()`
+  always returns a selectable object), but it is harmless defensive code rather
+  than a defect.
