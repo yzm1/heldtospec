@@ -75,7 +75,16 @@ def _serialize_metric_value(metric_name: str, task_name: str, value: Any) -> Any
     """
     if isinstance(value, (dict, list)):
         try:
-            return json.dumps(value)
+            # allow_nan=False: json.dumps otherwise emits bare `Infinity`/`NaN`,
+            # which Python's own loads() accepts but which is not valid JSON
+            # (RFC 8259) - every other consumer (JS JSON.parse, jq, Go,
+            # Postgres) rejects it. Metrics legitimately produce inf, e.g. an
+            # anomaly score against a constant baseline.
+            return json.dumps(value, allow_nan=False)
+        except ValueError:
+            # Out-of-range float somewhere in the structure - replace just the
+            # offending values rather than degrading the whole thing to str().
+            return json.dumps(_json_safe(value))
         except TypeError as e:
             logger.error(
                 f"Metric '{metric_name}' for AnalysisTask '{task_name}' produced a complex type "
@@ -89,6 +98,26 @@ def _serialize_metric_value(metric_name: str, task_name: str, value: Any) -> Any
         )
         return str(value)  # Fallback for other complex types
     return value  # Return scalars as is
+
+
+def _json_safe(value: Any) -> Any:
+    """Recursively replace non-finite floats so the result is valid JSON.
+
+    `inf`/`-inf`/`nan` have no JSON representation. They are rendered as
+    strings so the magnitude and sign survive for a human reader, rather than
+    being silently dropped or emitted as a token no standard parser accepts.
+    """
+    import math
+
+    if isinstance(value, float) and not math.isfinite(value):
+        if math.isnan(value):
+            return "NaN"
+        return "Infinity" if value > 0 else "-Infinity"
+    if isinstance(value, dict):
+        return {k: _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(v) for v in value]
+    return value
 
 
 def _process_metric_result(
@@ -108,7 +137,11 @@ def _process_metric_result(
         output["value"] = _serialize_metric_value(metric_name, task_name, result.value)
 
     if result.details:
-        output["details"] = result.details
+        # Sanitise here too: details skipped _serialize_metric_value entirely
+        # and reached the output writers as a raw dict, so a non-finite float
+        # inside it produced a `details` string that no standard JSON parser
+        # would accept.
+        output["details"] = _json_safe(result.details)
 
     return output
 

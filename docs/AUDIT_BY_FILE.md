@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 13 (+2 partial, unverified) |
-| Findings open | 26 (25 fixed, 1 recorded) |
+| Audited so far | 14 (+2 partial, unverified) |
+| Findings open | 27 (26 fixed, 1 recorded) |
 
 Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
 
@@ -906,3 +906,59 @@ Slack path never leaked; masking preserves host, user and database name, so it
 stays useful for debugging; a connection string with no credentials passes
 through unchanged; every name in `quivra.__all__`'s error section resolves to a
 class defined here.
+
+### ⚠️ `evaluator.py` — 709 LOC — metric evaluation across scopes
+
+The largest file in the package: per-scope evaluation handlers, batching,
+serialisation and the `run_analysis_task` entry point.
+
+**Finding 27 — MEDIUM: metric output could serialise to invalid JSON.**
+
+`_serialize_metric_value` called `json.dumps(value)` with default settings,
+which emits bare `Infinity`/`NaN` for non-finite floats:
+
+```
+{"score": float("inf")}  ->  '{"score": Infinity}'
+{"r": float("nan")}      ->  '{"r": NaN}'
+```
+
+This is reachable rather than theoretical — metrics legitimately produce `inf`
+(an anomaly score against a constant baseline is exactly that, see Finding 5).
+
+Worth recording how nearly this was missed: Python's own `json.loads` **accepts**
+`Infinity` and `NaN`, so a naive round-trip inside Python reports success. The
+first check printed "parses" and looked clean. Re-testing with
+`parse_constant=` rejecting non-standard tokens — which is how JavaScript, jq,
+Go and Postgres behave — showed the truth:
+
+```
+strict parse REJECTS: non-standard JSON constant
+```
+
+**`details` was worse: it skipped serialisation entirely.**
+`_process_metric_result` passed `result.details` straight through, so it reached
+the output writers as a raw dict and was dumped there without any guard. End to
+end, the written `.json` file *itself* parsed, but its `details` field was a
+string that no standard parser could read:
+
+```
+outer file parses:      yes
+details field type:     str
+details raw:            {"ratio": Infinity}
+nested details REJECTED: non-standard constant
+```
+
+That double-encoding is what made it invisible: a consumer validating the file
+sees valid JSON and only fails later, on `JSON.parse(row.details)`.
+
+Fixed with `allow_nan=False` plus a recursive `_json_safe` fallback that renders
+non-finite floats as `"Infinity"` / `"-Infinity"` / `"NaN"` strings, so sign and
+magnitude survive for a human reader instead of being dropped. `details` is now
+sanitised on the same path.
+
+**Verified clean:** the `"ERROR:"` value prefix convention is preserved (other
+modules grep for it, so changing it would break error accounting); scalars pass
+through untouched; ordinary dicts/lists are unchanged; the `TypeError` fallback
+to `str(value)` for genuinely unserialisable objects still works; and
+`EVALUATION_HANDLERS` covers every scope name registered in
+`scopes/strategies/registry.py`.
