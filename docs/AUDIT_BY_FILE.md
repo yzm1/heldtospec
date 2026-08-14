@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 21 (+1 partial, unverified) |
-| Findings open | 36 (35 fixed, 1 recorded) |
+| Audited so far | 22 (+1 partial, unverified) |
+| Findings open | 37 (36 fixed, 1 recorded) |
 
 Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
 
@@ -1357,3 +1357,51 @@ marked the whole area clean and missed Finding 36.
 appropriately; `_handle_failure` re-raises immediately under
 `continue_on_error=False` (which is what makes strict mode strict); a failing
 item in the sequential path does not stop iteration under a permissive policy.
+
+### ⚠️ `resources.py` — 600 LOC — cleanup registry and managed resources
+
+The singleton `CleanupRegistry` (scoped cleanup, atexit and signal handlers)
+plus the `Managed*` wrappers. This is the module behind the ten names
+`quivra/__init__.py` exposes without declaring them public (IC-02).
+
+**Finding 37 — MEDIUM: cleanup scopes were shared across threads, so one
+thread destroyed another's resources.**
+
+`_scopes` was a single global LIFO stack. Each `cleanup_scope()` exit popped
+"the top scope" — which belongs to whichever thread pushed last, not to the
+thread exiting. With two scopes open and closing out of order:
+
+```
+A exited. cleaned: ['B']        <- A destroyed B's resource, while B was still using it
+B exited. cleaned: ['B', 'A']
+```
+
+Both threads cleaned the wrong resources. For `ManagedTempFile` /
+`ManagedFileHandle` that means a file closed or deleted underneath its owner.
+
+Getting the reproduction right took two attempts. My first interleaving had B
+enter *after* A and exit first, which is well-formed LIFO and passed — the bug
+needs the scopes to close **out of order** (A enters, B enters, A exits first).
+A negative result from the first attempt would have been a false all-clear.
+
+**Reachability, stated honestly:** latent in-repo. `cleanup_scope()` is used in
+exactly one place (`cli/main.py:408`), on the main thread, once per run, and
+the pipeline parallelises with `ProcessPoolExecutor` — separate processes get
+separate singletons. It is live for library users, and `ensure_cleanup` is one
+of the names importable straight from `quivra`.
+
+Fixed by making the *nested* scope stack thread-local while keeping the **root
+scope global**, because `register()` outside any scope, `atexit` and the signal
+handlers all depend on the root. `cleanup_all` now walks the root plus every
+live thread stack, so global cleanup still reaches resources owned by other
+threads — asserted by a test, since a naive thread-local change would silently
+narrow atexit's reach and leak temp files instead of crashing.
+
+A `_scopes` setter was kept so the existing test-reset idiom
+(`registry._scopes = [{}]`) keeps working rather than churning twelve tests.
+
+**Verified clean:** a scope still cleans when its body raises; nested scopes on
+one thread remain LIFO; entries execute in priority order; `_is_cleaning`
+prevents re-entrant registration during teardown; the singleton's `__new__`
+double-checked lock uses a class-level `RLock` (so it is safe before `__init__`
+ever runs).

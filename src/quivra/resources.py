@@ -111,8 +111,22 @@ class CleanupRegistry:
         if getattr(self, "_initialized", False):
             return
 
-        # Stack of scopes. Each scope is a dict of name -> CleanupEntry
-        self._scopes: list[dict[str, CleanupEntry]] = [{}]
+        # Scope storage.
+        #
+        # `_scopes` was a single global LIFO stack shared by every thread, so
+        # two threads whose scopes overlapped popped each other's: thread A
+        # exiting cleaned thread B's resources while B was still using them,
+        # and B's exit then cleaned A's. Verified by interleaving two threads
+        # so their scopes closed out of order.
+        #
+        # The root scope stays global - `register()` outside any scope, plus
+        # atexit and signal cleanup, all rely on it. Only the *nested* scope
+        # stack is per-thread, which matches what a scope means: a bracket
+        # around one execution context.
+        self._root_scope: dict[str, CleanupEntry] = {}
+        self._thread_local = threading.local()
+        # Every live thread stack, so cleanup_all can still reach them all.
+        self._live_stacks: list[list[dict[str, CleanupEntry]]] = []
         self._is_cleaning = False
         self._lock = threading.RLock()  # Instance lock
         self._signal_handlers_installed = False
@@ -124,8 +138,43 @@ class CleanupRegistry:
         logger.debug("CleanupRegistry initialized.")
 
     @property
+    def _thread_stack(self) -> list[dict[str, CleanupEntry]]:
+        """The calling thread's stack of nested scopes (never the root)."""
+        stack = getattr(self._thread_local, "stack", None)
+        if stack is None:
+            stack = []
+            self._thread_local.stack = stack
+            with self._lock:
+                self._live_stacks.append(stack)
+        return stack
+
+    @property
     def _current_scope(self) -> dict[str, CleanupEntry]:
-        return self._scopes[-1]
+        stack = self._thread_stack
+        return stack[-1] if stack else self._root_scope
+
+    @property
+    def _scopes(self) -> list[dict[str, CleanupEntry]]:
+        """All scopes visible to this thread, root first.
+
+        Retained because tests and callers reach for it directly.
+        """
+        return [self._root_scope, *self._thread_stack]
+
+    @_scopes.setter
+    def _scopes(self, value: list[dict[str, CleanupEntry]]) -> None:
+        """Reset scope state. Used by tests to get a clean registry.
+
+        Accepts the old list-of-scopes shape: the first element becomes the
+        root and any remainder becomes this thread's nested stack.
+        """
+        with self._lock:
+            self._root_scope = dict(value[0]) if value else {}
+            for stack in self._live_stacks:
+                stack.clear()
+            self._thread_local.stack = list(value[1:]) if len(value) > 1 else []
+            if self._thread_local.stack not in self._live_stacks:
+                self._live_stacks.append(self._thread_local.stack)
 
     def register(
         self,
@@ -184,9 +233,12 @@ class CleanupRegistry:
 
         all_entries: list[CleanupEntry] = []
         with self._lock:
-            # Copy all entries to list
-            for scope in self._scopes:
-                all_entries.extend(scope.values())
+            # Root plus every live thread's scopes - atexit and signal cleanup
+            # must reach resources owned by threads other than this one.
+            all_entries.extend(self._root_scope.values())
+            for stack in self._live_stacks:
+                for scope in stack:
+                    all_entries.extend(scope.values())
 
         # Sort by priority descending
         entries = sorted(all_entries, key=lambda x: x.priority, reverse=True)
@@ -199,7 +251,9 @@ class CleanupRegistry:
             entry.execute()
 
         with self._lock:
-            self._scopes = [{}]  # Reset to single empty root scope
+            self._root_scope = {}
+            for stack in self._live_stacks:
+                stack.clear()
             self._is_cleaning = False
 
         logger.info("Global cleanup completed.")
@@ -210,9 +264,8 @@ class CleanupRegistry:
         Context manager that creates a new cleanup scope.
         Resources registered inside are cleaned up when the context exits.
         """
-        with self._lock:
-            self._scopes.append({})
-            logger.debug("Entered new cleanup scope.")
+        self._thread_stack.append({})
+        logger.debug("Entered new cleanup scope.")
 
         try:
             yield
@@ -222,10 +275,12 @@ class CleanupRegistry:
     def _cleanup_scope_entries(self) -> None:
         """Clean up the top scope."""
         entries_to_run = []
+        stack = self._thread_stack
         with self._lock:
-            if not self._scopes:
+            if not stack:
+                # No nested scope open on this thread; never pop the root.
                 return
-            scope = self._scopes.pop()
+            scope = stack.pop()
             entries_to_run = list(scope.values())
             logger.debug(
                 "Exiting cleanup scope. Cleaning %d resources.", len(entries_to_run)
