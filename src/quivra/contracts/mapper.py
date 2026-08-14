@@ -262,11 +262,15 @@ def checks_to_v1_config(checks: list[CheckDefinition], data_path: Path) -> RootC
         if check.scope == "each_row":
             view = "each_row"
 
+        # `metrics=` is not a field on AnalysisTask (the field is
+        # `default_metrics`, aliased `checks`). Pydantic silently discarded it,
+        # so every contract-derived task was built with NO metrics at all -
+        # `quivra contract verify` ran, reported success, and checked nothing.
         task = AnalysisTask(
             name=f"contract_check_{i}",
             dataset=check.dataset,
-            metrics=metrics_v1,
-            view=view,
+            default_metrics=metrics_v1,
+            scope=view,
             thresholds=thresholds,
         )
         tasks.append(task)

@@ -69,25 +69,45 @@ class JSONFormatter(logging.Formatter):
 
 
 # --- Helper Function ---
+#: Environment variables consulted for the log level, in precedence order.
+#: QUIVRA_LOG_LEVEL is the documented, namespaced form (docs/DEBUGGING.md,
+#: docs/FEATURES.md); LOG_LEVEL is the generic form used by docs/DEPLOYMENT.md's
+#: docker-compose example. Both were previously ignored entirely.
+_LOG_LEVEL_ENV_VARS = ("QUIVRA_LOG_LEVEL", "LOG_LEVEL")
+
+
 def get_log_level_from_env(env_path: Path) -> str:
-    """Reads log level from .env file, returning default if not found/invalid."""
-    level_str = DEFAULT_LOG_LEVEL
+    """Resolve the log level from the environment, falling back to a .env file.
+
+    Precedence: QUIVRA_LOG_LEVEL > LOG_LEVEL > LOG_LEVEL in `env_path` > default.
+
+    The .env file is parsed line by line. An earlier version split the *entire*
+    file on the first "=", which meant the level was unusable on any multi-line
+    .env and - far worse - the whole file (a conventional home for secrets) was
+    echoed to stderr in the "invalid level" warning. File contents are never
+    included in output here; only the key and path are.
+    """
+    for var in _LOG_LEVEL_ENV_VARS:
+        value = os.environ.get(var)
+        if value and value.strip():
+            return value.strip().upper()
+
     if env_path.exists() and env_path.is_file():
         try:
-            content = env_path.read_text(encoding="utf-8").strip()
-            if "=" in content:
-                key, value = content.split("=", 1)
+            for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, value = line.split("=", 1)
                 if key.strip().upper() == "LOG_LEVEL":
-                    level_str = value.strip().upper()
-            elif content:
-                level_str = content.upper()
-        except Exception as e:
+                    return value.strip().strip("\"'").upper()
+        except OSError as e:
+            # Report the failure without echoing any file content.
             print(
-                f"[PRE-LOG WARNING] Failed to parse .env file at {env_path}: {e}",
+                f"[PRE-LOG WARNING] Could not read {env_path}: {e.__class__.__name__}",
                 file=sys.stderr,
             )
-            level_str = DEFAULT_LOG_LEVEL
-    return level_str
+    return DEFAULT_LOG_LEVEL
 
 
 # --- Initialization ---
@@ -95,8 +115,11 @@ _log_level_str = get_log_level_from_env(Path(ENV_FILE_NAME))
 _numeric_level = getattr(logging, _log_level_str, None)
 
 if not isinstance(_numeric_level, int):
+    # Truncate before echoing: this value comes from the environment or a .env
+    # file, and must never become a channel for dumping secrets to stderr.
+    _shown = _log_level_str[:20] + ("..." if len(_log_level_str) > 20 else "")
     print(
-        f"[PRE-LOG WARNING] Invalid log level '{_log_level_str}' found, defaulting to {DEFAULT_LOG_LEVEL}.",
+        f"[PRE-LOG WARNING] Invalid log level '{_shown}' found, defaulting to {DEFAULT_LOG_LEVEL}.",
         file=sys.stderr,
     )
     _numeric_level = getattr(logging, DEFAULT_LOG_LEVEL)

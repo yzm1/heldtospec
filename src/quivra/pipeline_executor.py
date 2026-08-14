@@ -324,11 +324,19 @@ class PipelineExecutor:
                 )
                 error_count = len(raw_results) - success_count
 
-                if success_count > 0 and error_count > 0:
+                if error_count == 0:
+                    # The pipeline-level exit code says METRIC_ERROR, but none of
+                    # *this* task's rows are errors - another task failed. Marking
+                    # this one FAILURE produced the self-contradictory log line
+                    # "Task completed with 0 metric errors".
+                    status = ExecutionStatus.SUCCESS
+                    error_msg = None
+                elif success_count > 0:
                     status = ExecutionStatus.PARTIAL
+                    error_msg = f"Task completed with {error_count} metric errors"
                 else:
                     status = ExecutionStatus.FAILURE
-                error_msg = f"Task completed with {error_count} metric errors"
+                    error_msg = f"Task completed with {error_count} metric errors"
             elif exit_code == ExitCode.THRESHOLD_VIOLATION:
                 # Violations are technically 'success' in execution, but 'failure' in validation
                 # TaskResult status usually reflects execution health.

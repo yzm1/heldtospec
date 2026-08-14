@@ -77,14 +77,30 @@ def test_view_alias_still_works():
     assert strategy.scope_name == "each_column"
 
 
-def test_mixed_scope_and_view():
-    # Pydantic V2 AliasChoices: checks in order. If 'scope' is present, it uses it.
-    task = AnalysisTask.model_validate(
-        {
-            "name": "test_task",
-            "dataset": "ds1",
-            "scope": "each_column",
-            "view": "columns",
-        }
-    )
-    assert task.scope == "each_column"
+def test_mixed_scope_and_view_is_rejected():
+    """Supplying both aliases for the same field is contradictory - reject it.
+
+    `scope` and `view` are AliasChoices for one field. Previously the extra key
+    was silently discarded and whichever alias pydantic checked first won, so a
+    config saying `scope: each_column` *and* `view: columns` ran as one of them
+    with no indication which. Config models now set extra="forbid", so the
+    ambiguity is surfaced instead of resolved by accident.
+    """
+    with pytest.raises(ValidationError, match="view"):
+        AnalysisTask.model_validate(
+            {
+                "name": "test_task",
+                "dataset": "ds1",
+                "scope": "each_column",
+                "view": "columns",
+            }
+        )
+
+
+def test_either_alias_alone_still_works():
+    """Backward compatibility: each alias on its own must keep working."""
+    for key in ("scope", "view"):
+        task = AnalysisTask.model_validate(
+            {"name": "test_task", "dataset": "ds1", key: "each_column"}
+        )
+        assert task.scope == "each_column"

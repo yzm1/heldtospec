@@ -25,7 +25,9 @@ def run_pipeline(
     validate_only: bool = False,
     stream_output_path: Path | None = None,
     # New options
-    degradation_mode: str = "allow_partial",  # "strict" or "allow_partial" (default)
+    # None = derive from cfg.degradation.continue_on_error (fails closed).
+    # An explicit "strict"/"allow_partial" overrides the config.
+    degradation_mode: str | None = None,
     executor: Executor | None = None,
     timeout_ctx: TimeoutContext | NullTimeoutContext | None = None,
     cancellation_token: CancellationToken | None = None,
@@ -126,6 +128,26 @@ def run_pipeline(
     # Filter out invalid tasks for execution
     original_tasks = cfg.analysis_tasks
     cfg.analysis_tasks = valid_tasks
+
+    # `validate_only` means "check the config, don't compute metrics". Both
+    # branches that claimed to handle it above were bare `pass`, so the flag was
+    # documented but inert: callers (including quivra.validate_config) executed
+    # the entire pipeline and then judged the *config* by the *data's* exit code.
+    if validate_only:
+        cfg.analysis_tasks = original_tasks
+        if validation_failures:
+            detail = "; ".join(f"{k}: {v}" for k, v in validation_failures.items())
+            raise ConfigError(f"Task configuration errors: {detail}")
+        logger.info("Config validated successfully (no metrics executed).")
+        return results_to_dataframe([]), ExitCode.SUCCESS, []
+
+    # Resolve the degradation policy. An explicit argument wins; otherwise the
+    # config's own policy decides. Previously this read only the argument, so
+    # `degradation.continue_on_error` in YAML had no effect whatsoever and a
+    # completely missing data file still produced exit code 0.
+    if degradation_mode is None:
+        continue_on_error = getattr(cfg.degradation, "continue_on_error", False)
+        degradation_mode = "allow_partial" if continue_on_error else "strict"
 
     mode = DegradationMode(degradation_mode)
     pipeline_exec = PipelineExecutor(

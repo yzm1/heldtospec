@@ -218,7 +218,7 @@ def test_check_thresholds_skips_invalid_rows():
 
 def test_check_thresholds_eq_violation():
     metrics = [{"metric": "count", "column": "all", "value": 100}]
-    rules = {"count": ThresholdRule(metric="count", column="all", eq=50)}
+    rules = {"count": ThresholdRule(eq=50)}
     violations = check_thresholds(metrics, rules, {})
     assert len(violations) == 1
     assert violations[0].threshold_type == "eq"
@@ -228,14 +228,14 @@ def test_check_thresholds_eq_violation():
 
 def test_check_thresholds_eq_no_violation():
     metrics = [{"metric": "count", "column": "all", "value": 50}]
-    rules = {"count": ThresholdRule(metric="count", column="all", eq=50)}
+    rules = {"count": ThresholdRule(eq=50)}
     violations = check_thresholds(metrics, rules, {})
     assert len(violations) == 0
 
 
 def test_check_thresholds_eq_with_float():
     metrics = [{"metric": "ratio", "column": "all", "value": 0.75}]
-    rules = {"ratio": ThresholdRule(metric="ratio", column="all", eq=0.5)}
+    rules = {"ratio": ThresholdRule(eq=0.5)}
     violations = check_thresholds(metrics, rules, {})
     assert len(violations) == 1
     assert violations[0].threshold_type == "eq"
@@ -247,7 +247,7 @@ def test_check_thresholds_eq_combined_with_min_max():
     # Test that eq can be used alongside min/max in the same rule
     metrics = [{"metric": "value", "column": "all", "value": 50}]
     rules = {
-        "value": ThresholdRule(metric="value", column="all", min=0, max=100, eq=50)
+        "value": ThresholdRule(min=0, max=100, eq=50)
     }
     violations = check_thresholds(metrics, rules, {})
     # Should pass eq, min, and max checks

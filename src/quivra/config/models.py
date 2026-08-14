@@ -123,7 +123,7 @@ class FileSource(BaseModel):
     query: str | None = None
     sampling: SamplingConfig | None = None
 
-    model_config = ConfigDict(populate_by_name=True)
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
 
 class DatabaseSource(BaseModel):
@@ -135,11 +135,15 @@ class DatabaseSource(BaseModel):
     rename: dict[str, str] = Field(default_factory=dict)
     sampling: SamplingConfig | None = None
 
+    model_config = ConfigDict(extra="forbid")
+
 
 class JoinRule(BaseModel):
     left: str
     right: str
     how: Literal["inner", "left", "right", "outer", "cross", "semi", "anti"] = "inner"
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class DataSourceDefinition(BaseModel):
@@ -165,16 +169,22 @@ class DataSourceDefinition(BaseModel):
         None, description="Source-specific rate limiting (overrides runtime.rate_limit)"
     )
 
+    model_config = ConfigDict(extra="forbid")
+
 
 class ColumnMetricRule(BaseModel):
     cols: list[str]
     metrics: list[MetricSpec]  # Changed from list[str] to support parameterized metrics
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class ThresholdRule(BaseModel):
     min: float | None = None
     max: float | None = None
     eq: float | None = None  # Exact value match
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class ValidatorConfig(BaseModel):
@@ -362,7 +372,7 @@ class AnalysisTask(BaseModel):
         validation_alias=AliasChoices("anomaly_detection", "anomaly"),
     )
 
-    model_config = ConfigDict(populate_by_name=True)
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     def get_effective_validators(
         self,
@@ -420,6 +430,8 @@ class DegradationPolicy(BaseModel):
         default=None,
         description="Maximum percentage of allowed failures (0.0 to 1.0). Overrides max_failures if set.",
     )
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class DocumentCheck(BaseModel):
@@ -510,12 +522,16 @@ class HealthConfig(BaseModel):
     port: int = 8080
     host: str = "0.0.0.0"
 
+    model_config = ConfigDict(extra="forbid")
+
 
 class LoggingConfig(BaseModel):
     """Configuration for application logging."""
 
     format: Literal["text", "json"] = "text"
     level: str = "INFO"
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class ConfigMetadata(BaseModel):
@@ -590,6 +606,8 @@ class RuntimeConfig(BaseModel):
                 )
         return self
 
+    model_config = ConfigDict(extra="forbid")
+
 
 class RootConfig(BaseModel):
     """
@@ -610,6 +628,11 @@ class RootConfig(BaseModel):
         runtime: Runtime execution configuration
     """
 
+    version: str | None = Field(
+        None,
+        description="Config schema version (e.g. '0.3'). Used by the migration "
+        "layer to decide which upgrades to apply.",
+    )
     extends: str | None = Field(
         None,
         description="Path to parent config file to inherit from (single inheritance)",
@@ -618,6 +641,17 @@ class RootConfig(BaseModel):
         default_factory=list,
         description="List of partial config files to merge (composition)",
     )
+
+    @field_validator("version", mode="before")
+    @classmethod
+    def _version_to_str(cls, v: Any) -> str | None:
+        """Accept `version: 1` and `version: 0.2` as well as quoted strings.
+
+        Shipped examples use both forms (ex_custom_outputs.yaml writes `1`,
+        ex_custom_source.yaml writes `"0.2"`), and versioning.py stringifies it
+        before parsing, so all three are legitimate input.
+        """
+        return None if v is None else str(v)
     metadata: ConfigMetadata = Field(
         default_factory=ConfigMetadata,
         description="Optional metadata about this configuration (name, version, description, etc.).",
@@ -693,11 +727,31 @@ class RootConfig(BaseModel):
                     if isinstance(pkg_name, str) and pkg_name:
                         temp_metric_packages.add(pkg_name)
 
+        # Scalar//sub-model sections are not accumulated - the last config that
+        # explicitly sets one wins. Previously they were omitted from this
+        # constructor entirely, so `runtime:`, `degradation:`, `metadata:`,
+        # `document:` and `version:` were silently discarded on *every* load
+        # (merge runs even for a single config file).
+        carried: dict[str, Any] = {}
+        for cfg in configs:
+            for field_name in (
+                "version",
+                "metadata",
+                "degradation",
+                "runtime",
+                "document",
+            ):
+                # model_fields_set records what the user actually supplied, so a
+                # later config's defaults don't clobber an earlier explicit value.
+                if field_name in cfg.model_fields_set:
+                    carried[field_name] = getattr(cfg, field_name)
+
         return RootConfig(
             data_sources=list(merged_data_sources.values()),
             analysis_tasks=list(merged_analysis_tasks.values()),
             metric_packages=sorted(list(temp_metric_packages)),
             outputs=merged_outputs,
+            **carried,
         )
 
-    model_config = ConfigDict(populate_by_name=True)
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")

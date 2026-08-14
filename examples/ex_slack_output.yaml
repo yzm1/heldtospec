@@ -15,26 +15,32 @@ sources:
       - alias: orders
         path: examples/data/orders.csv
 
-tasks:
-  - name: Order Data Quality Checks
-    source: orders
+validate:
+  # Table-level: how many orders did we get?
+  - name: Order Volume
+    dataset: orders
     scope: table
-    metrics:
-      - name: row_count
-        parameters:
-          min: 100
-      - name: completeness
-        parameters:
-          columns:
-            - order_id
-            - customer_id
-            - product
-            - order_date
-          min: 0.95
-      - name: uniqueness
-        parameters:
-          column: order_id
-          min: 1.0
+    checks:
+      - row_count
+    thresholds:
+      row_count:
+        min: 1
+
+  # Column-level: completeness and uniqueness of key fields.
+  - name: Order Data Quality Checks
+    dataset: orders
+    scope: each_column
+    column_metrics:
+      - cols: [order_id, user_id, product, order_date]
+        metrics: [column_null_percentage]
+      - cols: [order_id]
+        metrics: [column_uniqueness_percentage]
+    thresholds:
+      # column_null_percentage is reported on a 0-100 scale.
+      column_null_percentage:
+        max: 5.0
+      column_uniqueness_percentage:
+        min: 100.0
 
 # Basic Slack notification (send all results)
 outputs:

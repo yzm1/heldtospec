@@ -47,7 +47,7 @@ def test_evaluator_progress_callback():
         name="test_task",
         dataset="test_ds",
         scope="each_column",
-        metrics=["row_count"],
+        default_metrics=["row_count"],
     )
 
     # Mock iterator (slices)

@@ -98,6 +98,10 @@ def test_single_string_metric():
 
     assert len(cfg.analysis_tasks) == 1
     assert len(cfg.data_sources) == 1
+    # The metric must actually reach the task. `metrics=` was silently dropped
+    # by pydantic (the field is `default_metrics`), so tasks were built empty
+    # and `contract verify` checked nothing while reporting success.
+    assert cfg.analysis_tasks[0].default_metrics == ["row_count"]
 
 
 def test_parameterized_metric():
@@ -109,6 +113,9 @@ def test_parameterized_metric():
     cfg = checks_to_v1_config([check], Path("data.csv"))
 
     assert len(cfg.analysis_tasks) == 1
+    metrics = cfg.analysis_tasks[0].default_metrics
+    assert len(metrics) == 1, "parameterized metric must reach the task"
+    assert metrics[0].name == "column_percentile"
 
 
 def test_multiple_checks_all_translate():
@@ -121,6 +128,9 @@ def test_multiple_checks_all_translate():
     cfg = checks_to_v1_config(checks, Path("data.csv"))
 
     assert len(cfg.analysis_tasks) >= 1
+    all_metrics = [m for t in cfg.analysis_tasks for m in t.default_metrics]
+    assert "row_count" in all_metrics
+    assert "column_null_percentage" in all_metrics
 
 
 def test_empty_check_list_is_safe():

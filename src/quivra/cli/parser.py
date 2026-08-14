@@ -144,8 +144,15 @@ def create_parser() -> argparse.ArgumentParser:
     exec_group.add_argument(
         "--degradation-mode",
         choices=["strict", "allow_partial"],
-        default="allow_partial",
-        help="Degradation mode: 'strict' (fail fast) or 'allow_partial' (continue on error). Default: allow_partial",
+        # Default None so the config's `degradation.continue_on_error` decides.
+        # A hardcoded "allow_partial" here overrode the config entirely, which is
+        # why a completely missing data file still exited 0.
+        default=None,
+        help=(
+            "Degradation mode: 'strict' (fail fast) or 'allow_partial' (continue "
+            "on error). Overrides the config's degradation.continue_on_error; "
+            "defaults to strict unless the config opts into partial runs."
+        ),
     )
     exec_group.add_argument(
         "--retry-attempts",

@@ -1,7 +1,7 @@
 # src/quivra/config/loader.py
 
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import yaml
 from pydantic import ValidationError
@@ -128,9 +128,93 @@ class ConfigLoader:
         except (yaml.YAMLError, ValidationError, Exception) as e:
             if isinstance(e, ConfigError):
                 raise
+            if isinstance(e, ValidationError):
+                raise ConfigError(_format_validation_error(path, e)) from e
             raise ConfigError(
                 f"Error loading/validating {path} ({type(e).__name__}): {e}"
             ) from e
+
+
+def _format_validation_error(path: Path, exc: ValidationError) -> str:
+    """Render a Pydantic ValidationError with a 'did you mean?' for typos.
+
+    Unknown keys are rejected rather than silently dropped (every config model
+    sets extra="forbid"), which only helps if the message says what the valid
+    key was - a bare "extra_forbidden" leaves the user hunting.
+    """
+    from ..cli.errors import suggest_similar
+
+    lines: list[str] = []
+    for err in exc.errors():
+        loc = ".".join(str(p) for p in err["loc"])
+        if err["type"] == "extra_forbidden":
+            bad_key = str(err["loc"][-1]) if err["loc"] else "?"
+            # Resolve the model that rejected the key so we can list its fields.
+            model = getattr(exc, "title", None)
+            valid = _valid_fields_for(exc, err["loc"])
+            hint = suggest_similar(bad_key, valid) if valid else None
+            msg = f"  {loc}: unknown option '{bad_key}'"
+            if hint:
+                msg += f" - did you mean '{hint}'?"
+            elif valid:
+                msg += f" (valid here: {', '.join(sorted(valid)[:8])})"
+            if model:
+                msg += ""
+            lines.append(msg)
+        else:
+            lines.append(f"  {loc}: {err['msg']}")
+    detail = "\n".join(lines)
+    return f"Invalid configuration in {path}:\n{detail}"
+
+
+def _valid_fields_for(exc: ValidationError, loc: tuple) -> list[str]:
+    """Best-effort lookup of the field names valid at the given error location."""
+    from .models import RootConfig
+
+    model: Any = RootConfig
+    for part in loc[:-1]:
+        fields = getattr(model, "model_fields", None)
+        if not fields:
+            return []
+        if isinstance(part, int):
+            continue  # list index - stay on the same model
+        field = fields.get(str(part)) or _field_by_alias(fields, str(part))
+        if field is None:
+            return []
+        model = _unwrap_model(field.annotation)
+        if model is None:
+            return []
+    fields = getattr(model, "model_fields", None)
+    return list(fields.keys()) if fields else []
+
+
+def _field_by_alias(fields: dict, name: str) -> Any:
+    """Find a field by its YAML alias (e.g. 'validate' -> analysis_tasks)."""
+    from pydantic import AliasChoices
+
+    for field in fields.values():
+        alias = getattr(field, "validation_alias", None)
+        if alias is None:
+            continue
+        if isinstance(alias, AliasChoices):
+            if name in [str(c) for c in alias.choices]:
+                return field
+        elif str(alias) == name:
+            return field
+    return None
+
+
+def _unwrap_model(annotation: Any) -> Any:
+    """Pull a BaseModel out of Optional[...] / list[...] / unions."""
+    from pydantic import BaseModel
+
+    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+        return annotation
+    for arg in get_args(annotation) or ():
+        found = _unwrap_model(arg)
+        if found is not None:
+            return found
+    return None
 
 
 def load_configs_from_paths(paths: list[Path]) -> RootConfig:

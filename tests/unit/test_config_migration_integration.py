@@ -31,7 +31,8 @@ def v0_2_config_file(tmp_path):
             {
                 "name": "default_task",
                 "checks": [{"name": "row_count", "parameters": {"min": 10}}],
-                "data_sources": [{"name": "ds1", "type": "file", "path": "data.csv"}],
+                # `data_sources` is a RootConfig-level key, not a task key; it
+                # was silently dropped here. `dataset` is the real task field.
                 "dataset": "ds1",
                 "scope": "table",
             }
