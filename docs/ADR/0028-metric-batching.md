@@ -35,10 +35,19 @@ Metrics can optionally implement a method (or be decorated) to indicate they can
 Proposed Mixin/Protocol:
 ```python
 class BatchableMetric(Protocol):
-    def expression(self, col_name: str, **params) -> pl.Expr:
+    def expression(self, col: str | None = None, **params) -> pl.Expr:
         """Returns the polars expression to compute the metric."""
         ...
 ```
+
+> **Note.** The parameter is `col`, not `col_name`. The evaluator calls
+> `metric_callable.expression(col=col_name, **params)`, so a metric declaring
+> `col_name` raises `TypeError` at execution time. This is easy to get wrong
+> because `BatchableMetric` is `runtime_checkable`, and `isinstance()` against
+> a `Protocol` verifies only that a method of that *name* exists - it never
+> checks the signature, so an incompatible metric still reports `True`.
+> See `src/quivra/batching.py` and all implementations in
+> `src/quivra/metrics/basic_stats.py`.
 
 ### 2. Evaluator Refactoring
 The `_evaluate_iterative_column_metrics` function in `src/quivra/evaluator.py` will be updated to:

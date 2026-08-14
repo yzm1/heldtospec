@@ -1,4 +1,14 @@
-__version__ = "0.3.0"
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as _pkg_version
+
+try:
+    #: Single source of truth: read the version from installed package metadata
+    #: rather than repeating the literal here. Three copies of this string used
+    #: to exist (here, pyproject.toml, and cli/parser.py); the CLI's drifted to
+    #: 0.2.0 while the package shipped 0.3.0 and nothing detected it.
+    __version__ = _pkg_version("quivra")
+except PackageNotFoundError:  # running from a source tree without an install
+    __version__ = "0.0.0.dev0"
 
 from .api import ValidationResult, validate, validate_config
 from .capabilities import ScopeCapability

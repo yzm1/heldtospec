@@ -10,7 +10,7 @@ from quivra.dry_run import DryRunConfig, DryRunExecutor, DryRunLevel, ExecutionP
 def basic_config():
     ds = DataSourceDefinition(name="ds1", files=[], join=[])
     task = AnalysisTask(
-        name="task1", dataset="ds1", metrics=["row_count"], view="table"
+        name="task1", dataset="ds1", default_metrics=["row_count"], view="table"
     )
     return RootConfig(data_sources=[ds], analysis_tasks=[task])
 

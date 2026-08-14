@@ -69,8 +69,8 @@ class ZScoreDetector(AnomalyDetector):
         self, value: float, baseline: Baseline, config: AnomalyConfig
     ) -> AnomalyResult:
         stats = baseline.stats
-        if stats.mean is None or stats.stddev is None or stats.stddev == 0:
-            # Cannot compute z-score
+        if stats.mean is None or stats.stddev is None:
+            # Genuinely no baseline to compare against.
             return AnomalyResult(
                 identity=baseline.identity,
                 is_anomaly=False,
@@ -79,6 +79,29 @@ class ZScoreDetector(AnomalyDetector):
                 current_value=value,
                 algorithm="zscore",
                 message="Insufficient baseline data for Z-Score",
+            )
+
+        if stats.stddev == 0:
+            # A constant baseline is not missing data - it is the strongest
+            # possible signal. Any deviation from a metric that has never moved
+            # is definitively anomalous, which is how IQR and MAD already treat
+            # it. Previously this returned "not an anomaly" with the misleading
+            # message "Insufficient baseline data", so the DEFAULT algorithm
+            # silently missed the clearest kind of anomaly there is.
+            is_anomaly = value != stats.mean
+            return AnomalyResult(
+                identity=baseline.identity,
+                is_anomaly=is_anomaly,
+                severity="high" if is_anomaly else "info",
+                score=float("inf") if is_anomaly else 0.0,
+                current_value=value,
+                expected_range=(stats.mean, stats.mean),
+                algorithm="zscore",
+                message=(
+                    "Value deviates from constant baseline"
+                    if is_anomaly
+                    else "Normal"
+                ),
             )
 
         z_score = (value - stats.mean) / stats.stddev

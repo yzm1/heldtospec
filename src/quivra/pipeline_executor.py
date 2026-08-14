@@ -199,16 +199,42 @@ class PipelineExecutor:
                 # _run_single_task sets status=FAILURE if threshold violation.
                 # So violations count as failures.
 
-                res_exec.record_result(
+                # Threshold violations are a *validation* outcome, not an
+                # execution failure: the task ran fine, the data failed its
+                # gate. Counting them as execution failures makes strict mode
+                # abort the run on the tool's own normal output - so a config
+                # with a violated threshold reported METRIC_ERROR instead of
+                # THRESHOLD_VIOLATION. The final exit code is still derived
+                # from the violations themselves further down.
+                has_metric_errors = any(
+                    str(r.get("value", "")).startswith("ERROR:")
+                    for r in task_result.records
+                )
+                executed_ok = (
                     task_result.is_success
-                    or task_result.status == ExecutionStatus.PARTIAL,
+                    or task_result.status == ExecutionStatus.PARTIAL
+                    or (bool(task_result.violations) and not has_metric_errors)
+                )
+                res_exec.record_result(
+                    executed_ok,
                     task_result.error,
                     task_config.name,
                 )
             except Exception as e:
-                # Catch Abort or Unexpected Error
-                if isinstance(e, RuntimeError) and "Aborting" in str(e):
-                    # This is likely our own abort from record_result
+                # Catch Abort or Unexpected Error.
+                # In STRICT mode ResilientExecutor._handle_failure re-raises the
+                # *original* error rather than a RuntimeError("Aborting: ..."),
+                # so matching on the message alone missed it and fell through to
+                # the generic handler below - which appended a SECOND TaskResult
+                # for a task already recorded, duplicating its error row in the
+                # results. Treat "already recorded" as the reliable signal.
+                already_recorded = any(
+                    t.task_name == task_config.name for t in tasks_results
+                )
+                is_abort = (
+                    isinstance(e, RuntimeError) and "Aborting" in str(e)
+                ) or already_recorded
+                if is_abort:
                     abort_result = RunResult(
                         status=ExecutionStatus.FAILURE,
                         tasks=tasks_results,

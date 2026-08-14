@@ -1,8 +1,8 @@
+import hashlib
 import json
-import os
 from pathlib import Path
-from typing import Dict, List, Optional
 
+from ..log import logger
 from .models import Baseline, MetricIdentity
 
 
@@ -17,9 +17,18 @@ class BaselineStore:
         self.storage_path.mkdir(parents=True, exist_ok=True)
 
     def _get_file_path(self, dataset: str) -> Path:
-        # Sanitize dataset name to be safe for filename
+        """Map a dataset name to a filename, injectively.
+
+        Stripping unsafe characters is not reversible: 'sales.v1' and 'salesv1'
+        both collapsed to 'salesv1.json', so two datasets shared one file (and
+        an empty or all-punctuation name produced the hidden file '.json').
+        A short digest of the original name disambiguates while keeping the
+        readable prefix, and still blocks path traversal.
+        """
         safe_name = "".join(c for c in dataset if c.isalnum() or c in ("-", "_"))
-        return self.storage_path / f"{safe_name}.json"
+        digest = hashlib.sha256(dataset.encode("utf-8")).hexdigest()[:8]
+        stem = f"{safe_name}-{digest}" if safe_name else digest
+        return self.storage_path / f"{stem}.json"
 
     def save(self, baseline: Baseline):
         """Save a baseline to disk."""
@@ -32,14 +41,38 @@ class BaselineStore:
                 with open(file_path) as f:
                     data = json.load(f)
             except json.JSONDecodeError:
-                # If file is corrupted, start fresh (or maybe backup?)
-                pass
+                # Never silently discard unreadable data: the previous version
+                # started from {} here and then overwrote the file, so a single
+                # truncated write destroyed every baseline for the dataset with
+                # no warning. Preserve the damaged file for recovery instead.
+                backup = file_path.with_suffix(".json.corrupt")
+                try:
+                    file_path.replace(backup)
+                    logger.error(
+                        "Baseline file %s was unreadable; preserved as %s. "
+                        "Previously stored baselines for this dataset are not "
+                        "in the new file.",
+                        file_path,
+                        backup,
+                    )
+                except OSError as exc:
+                    logger.error(
+                        "Baseline file %s is unreadable and could not be backed "
+                        "up (%s); refusing to overwrite it.",
+                        file_path,
+                        exc,
+                    )
+                    raise
 
         key = baseline.identity.to_key()
         data[key] = baseline.model_dump(mode="json")
 
-        with open(file_path, "w") as f:
+        # Write via a temp file and atomic replace so an interrupted write can
+        # never leave a half-written (and therefore unreadable) baseline file.
+        tmp_path = file_path.with_suffix(".json.tmp")
+        with open(tmp_path, "w") as f:
             json.dump(data, f, indent=2)
+        tmp_path.replace(file_path)
 
     def load(self, identity: MetricIdentity) -> Baseline | None:
         """Load a baseline for a specific metric."""
@@ -71,8 +104,19 @@ class BaselineStore:
                 try:
                     with open(file_path) as f:
                         data = json.load(f)
-                        for _key, value in data.items():
-                            baselines.append(Baseline.model_validate(value))
                 except json.JSONDecodeError:
+                    # Say so rather than returning a silently short list.
+                    logger.error(
+                        "Skipping unreadable baseline file %s (invalid JSON).",
+                        file_path,
+                    )
                     continue
+                for _key, value in data.items():
+                    baseline = Baseline.model_validate(value)
+                    # Filter on identity, not just on which file it came from:
+                    # relying on the filename alone leaked other datasets'
+                    # baselines whenever two names shared a file.
+                    if dataset is not None and baseline.identity.dataset != dataset:
+                        continue
+                    baselines.append(baseline)
         return baselines

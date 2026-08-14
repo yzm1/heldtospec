@@ -1,7 +1,8 @@
-from datetime import datetime
+import math
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Literal, Optional, Tuple
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_serializer
 
 
 class AnomalyConfig(BaseModel):
@@ -46,7 +47,9 @@ class BaselineStats(BaseModel):
     q1: float | None = None
     q3: float | None = None
     mad: float | None = None  # Median Absolute Deviation
-    last_updated: datetime = Field(default_factory=datetime.now)
+    last_updated: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc)
+    )
 
 
 class Baseline(BaseModel):
@@ -57,6 +60,15 @@ class Baseline(BaseModel):
     # We store recent history to allow recomputing stats (e.g. rolling window)
     # In a real production system, this might be stored separately or summarized.
     recent_values: list[float] = Field(default_factory=list)
+
+
+#: Finite stand-in for an infinite anomaly score during serialisation.
+#: Detectors return float("inf") for "deviation from a constant baseline", but
+#: JSON has no Infinity literal and pydantic writes it as `null` - which is
+#: indistinguishable from "not computed", and loses the ordering exactly when
+#: the signal is strongest. Serialising to a very large finite number keeps
+#: sorting by score meaningful for downstream consumers.
+INFINITE_SCORE_SENTINEL = 1e308
 
 
 class AnomalyResult(BaseModel):
@@ -70,4 +82,13 @@ class AnomalyResult(BaseModel):
     expected_range: tuple[float, float] | None = None  # (min, max)
     algorithm: str
     message: str
-    timestamp: datetime = Field(default_factory=datetime.now)
+    timestamp: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc)
+    )
+
+    @field_serializer("score")
+    def _serialize_score(self, value: float) -> float:
+        """Keep an infinite score representable (and sortable) in JSON."""
+        if math.isinf(value):
+            return INFINITE_SCORE_SENTINEL if value > 0 else -INFINITE_SCORE_SENTINEL
+        return value

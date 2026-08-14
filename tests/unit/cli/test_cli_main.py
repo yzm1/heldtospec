@@ -78,6 +78,8 @@ def test_load_configs_merge(tmp_path):
 def test_load_configs_invalid_yaml(tmp_path):
     p = tmp_path / "invalid.yaml"
     p.write_text("key: value: broken")
+    # A YAML *parse* failure is not a schema ValidationError, so it keeps the
+    # generic loader message rather than the field-level one.
     with pytest.raises(ConfigError, match="Error loading/validating"):
         load_configs_from_paths([p])
 
@@ -85,7 +87,7 @@ def test_load_configs_invalid_yaml(tmp_path):
 def test_load_configs_invalid_model(tmp_path):
     p = tmp_path / "invalid_model.yaml"
     p.write_text("datasets: 'should be list'")  # Invalid type for datasets
-    with pytest.raises(ConfigError, match="Error loading/validating"):
+    with pytest.raises(ConfigError, match="Invalid configuration in"):
         load_configs_from_paths([p])
 
 

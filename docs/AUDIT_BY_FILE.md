@@ -25,6 +25,52 @@ Previous passes: [OSS_READINESS_REVIEW.md](OSS_READINESS_REVIEW.md),
 - **Cross-module questions** go to the integration scratchpad rather than being
   guessed at inline.
 
+## Remediation status
+
+All 14 findings recorded below have been fixed, plus six latent defects that
+only became visible once configuration stopped being silently discarded. See
+the commits referencing this document.
+
+| # | Finding | Status |
+|---|---|---|
+| 1 | `__version__` a second source of truth | fixed — read from installed metadata |
+| 2 | Baseline filename collisions leak across datasets | fixed — digest-suffixed filenames + filter on identity |
+| 3 | Corrupt baseline file destroys all baselines on save | fixed — preserved as `.corrupt`, atomic writes |
+| 4 | Unused imports in `baseline.py` | fixed |
+| 5 | zscore misses anomalies on a constant baseline | fixed — all three detectors now agree |
+| 6 | Infinite score serialises to JSON `null` | fixed — finite sentinel preserves ordering |
+| 7 | Naive datetimes in anomaly models | fixed — UTC-aware, matching the rest of the codebase |
+| 8 | Joins lose earlier results when the left alias differs | fixed — result reachable under both aliases |
+| 9 | Misspelled config keys silently ignored | fixed — `extra="forbid"` + did-you-mean |
+| 10 | `.env` contents (secrets) echoed to stderr | fixed — line-by-line parse, never echoes content |
+| 11 | Both documented log-level env vars inert | fixed — `QUIVRA_LOG_LEVEL`, then `LOG_LEVEL` |
+| 12 | `validate_config()` doesn't validate the config | fixed — returns without executing metrics |
+| 13 | Missing data file yields a passing run | fixed — honours `degradation`, fails closed |
+| 14 | Batching contract unenforced, ADR signature wrong | fixed — ADR corrected with a note on the Protocol trap |
+
+### Surfaced by the `extra="forbid"` change
+
+Turning off silent key-dropping exposed defects that had been invisible:
+
+- **`RootConfig.merge()` discarded five whole sections.** It rebuilt the config
+  from four fields, so `runtime:`, `degradation:`, `metadata:`, `document:` and
+  `version:` were dropped on *every* load — merge runs even for a single file.
+  A config setting `runtime.health.port: 9999` silently ran on 8080.
+- **`contracts/mapper.py` passed `metrics=` to `AnalysisTask`**, which is not a
+  field. Every contract-derived task was built with no metrics, so
+  `quivra contract verify` reported success while checking nothing. The earlier
+  fix in this series removed its crash but left it inert.
+- **`examples/ex_slack_output.yaml` never worked.** It used `tasks:`, `source:`
+  and `metrics:` — none valid — plus two nonexistent metrics and a column not in
+  the data. It validated "successfully" and produced nothing.
+- **A duplicate `DATASOURCE_ERROR` row** in strict mode: the abort handler
+  matched on an error *message* that strict mode never produces, so it fell
+  through and appended a second `TaskResult` for an already-recorded task.
+- **Threshold violations counted as execution failures**, which made strict mode
+  abort on the tool's own normal output.
+- **`RootConfig` had no `version` field** despite the migration layer writing
+  and reading it, and two shipped examples declaring it.
+
 ## Coverage
 
 | | Count |

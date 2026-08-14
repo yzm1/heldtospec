@@ -206,6 +206,15 @@ def build_dataset(
             )
             # Update the dictionary: the result of the join now lives under the left alias
             frames[l_alias] = current_lf
+            # Every join result is also reachable under the right alias, so a
+            # subsequent join keyed on *either* side continues to build on the
+            # accumulated frame. Without this, joins that don't share a left
+            # alias silently discarded the earlier result - `a<->b` then
+            # `c<->b` returned only `c⋈b`, dropping a's columns with no
+            # warning, and metrics then ran against a different shape than the
+            # config described.
+            if r_alias != l_alias:
+                frames[r_alias] = current_lf
             current_frame_alias = (
                 l_alias  # Track the alias holding the main evolving frame
             )
