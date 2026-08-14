@@ -671,14 +671,47 @@ class BuilderError(QuivraError):
 # =============================================================================
 
 
+#: key=value credential names masked by :func:`_mask_credentials`.
+#: `AccountKey` and `SharedAccessKey` matter because quivra ships an Azure
+#: extra, and Azure storage connection strings carry the secret in exactly
+#: that form. `token`/`api_key`/`apikey` are the common forms for everything
+#: else. Matched case-insensitively.
+_CREDENTIAL_KEYS = (
+    "password",
+    "pwd",
+    "secret",
+    "token",
+    "api_key",
+    "apikey",
+    "access_key",
+    "accesskey",
+    "accountkey",
+    "sharedaccesskey",
+    "auth",
+)
+
+
 def _mask_credentials(connection_string: str) -> str:
-    """Mask passwords/keys in connection strings for safe logging."""
+    """Mask passwords/keys in connection strings for safe logging.
+
+    Errs towards over-masking: for a function whose whole job is keeping
+    secrets out of logs, masking too much is a cosmetic problem while masking
+    too little is a disclosure.
+    """
     import re
 
-    # Mask password in URL-style connections
-    masked = re.sub(r"(://[^:]+:)[^@]+(@)", r"\1****\2", connection_string)
-    # Mask password in key=value style
-    masked = re.sub(r"(password=)[^;\s]+", r"\1****", masked, flags=re.IGNORECASE)
-    masked = re.sub(r"(pwd=)[^;\s]+", r"\1****", masked, flags=re.IGNORECASE)
-    masked = re.sub(r"(secret=)[^;\s]+", r"\1****", masked, flags=re.IGNORECASE)
+    # URL-style credentials. The password is matched greedily up to the LAST
+    # '@', because passwords may legitimately contain '@' - a non-greedy
+    # [^@]+ stopped at the first one and left the remainder in the clear
+    # ("mysql://admin:p@ssw0rd@host/db" -> "admin:****@ssw0rd@host/db").
+    masked = re.sub(r"(://[^:/@]+:).*(@)", r"\1****\2", connection_string)
+
+    # key=value style, for every known credential key.
+    for key in _CREDENTIAL_KEYS:
+        masked = re.sub(
+            rf"({re.escape(key)}\s*=\s*)[^;\s&]+",
+            r"\1****",
+            masked,
+            flags=re.IGNORECASE,
+        )
     return masked

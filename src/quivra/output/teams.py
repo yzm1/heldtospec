@@ -16,8 +16,12 @@ logger = logging.getLogger(__name__)
 
 def _mask_webhook_url(url: str) -> str:
     """Mask Teams webhook URL for safe logging."""
-    if "webhook.office.com" in url:
-        return "https://*.webhook.office.com/webhookb2/***"
+    # Both forms are live: the classic outlook.office.com/webhook/... and the
+    # newer <tenant>.webhook.office.com/webhookb2/.... Only the latter was
+    # covered, so a classic Teams webhook - which IS the credential - was
+    # logged in full.
+    if "webhook.office.com" in url or "outlook.office.com" in url:
+        return "https://***.office.com/webhook/***"
     return _mask_credentials(url)
 
 

@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 12 (+2 partial, unverified) |
-| Findings open | 23 (22 fixed, 1 recorded) |
+| Audited so far | 13 (+2 partial, unverified) |
+| Findings open | 26 (25 fixed, 1 recorded) |
 
 Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
 
@@ -835,3 +835,74 @@ defects elsewhere. Left as-is because changing it needs a decision about what
 "path")` / `hasattr(f, "connection_uri")` branch covers both `FileSource` and
 `DatabaseSource`; `check_source_paths=False` correctly skips filesystem access,
 which is what makes the unit tests above fast and hermetic.
+
+### ⚠️ `errors.py` — 684 LOC — exception hierarchy + credential masking
+
+39 exception classes and one security-relevant helper. The hierarchy itself is
+sound; both findings are in `_mask_credentials`, which is the function standing
+between a database password and the log file.
+
+**Finding 24 — HIGH (security): several common credential forms were not masked
+at all.**
+
+`_mask_credentials` handled only `password=`, `pwd=`, `secret=` and URL-style
+`user:pass@`. Reproduced leaks:
+
+```
+LEAK  token=abc123def456
+LEAK  api_key=sk-live-abcdef123456
+LEAK  apikey=zzz
+LEAK  AccountKey=base64stuff==;
+```
+
+`AccountKey=` matters specifically: that is the form **Azure storage connection
+strings** use, and quivra ships an `azure` extra (`pyproject.toml:122`), so this
+is a credential the tool actively invites users to configure.
+
+Reached through `DatabaseConnectionError` (`errors.py:258`), which puts the
+masked connection string into the error's `details` — i.e. straight into
+whatever logs or error reports the user collects.
+
+**Finding 25 — HIGH (security): a password containing `@` was only partly
+masked.**
+
+The URL pattern used `[^@]+`, which stops at the *first* `@`. Since `@` is legal
+in a password, the remainder was left in the clear:
+
+```
+input : mysql://admin:p@ssw0rd@host/db
+output: mysql://admin:****@ssw0rd@host/db     <- "ssw0rd" disclosed
+```
+
+My first pass at testing this missed it — I checked whether the *whole*
+password string survived, and it didn't, so the case initially read as passing.
+It only showed up on re-reading the output. The check now asserts on the
+fragment.
+
+Fixed by matching greedily to the last `@`, which errs towards over-masking:
+for a function whose job is keeping secrets out of logs, masking too much is
+cosmetic while masking too little is disclosure. Key coverage extended to
+`token`, `api_key`, `apikey`, `access_key`, `accountkey`, `sharedaccesskey` and
+`auth`, matched case-insensitively and tolerant of spaces around `=`.
+
+**Finding 26 — HIGH (security): classic Teams webhook URLs were logged in full.**
+
+`output/teams.py:_mask_webhook_url` guarded only `webhook.office.com`, but the
+classic — and still valid — Teams webhook domain is `outlook.office.com`. Those
+URLs fell through to `_mask_credentials`, which has no notion of a secret in a
+URL *path*:
+
+```
+https://outlook.office.com/webhook/abc/IncomingWebhook/SECRETTOKEN123
+  -> unchanged; secret visible
+```
+
+A Teams webhook URL *is* the credential — anyone holding it can post to the
+channel. Now both domains are covered.
+
+**Verified clean:** `output/slack.py` handles its own domain correctly
+(`hooks.slack.com` short-circuits before reaching `_mask_credentials`), so the
+Slack path never leaked; masking preserves host, user and database name, so it
+stays useful for debugging; a connection string with no credentials passes
+through unchanged; every name in `quivra.__all__`'s error section resolves to a
+class defined here.
