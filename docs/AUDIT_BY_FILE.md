@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 10 (+2 partial, unverified) |
-| Findings open | 16 (all fixed) |
+| Audited so far | 11 (+2 partial, unverified) |
+| Findings open | 20 (all fixed) |
 
 Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
 
@@ -704,3 +704,64 @@ unique; no duplicate member definitions; the enum is exported through
 `cli/introspection.py`, `validation/capabilities.py` and the scope strategies —
 not dead code. The commented-out `METRIC_OPERATES_ON_*` block (`:31-33`) is
 inert documentation, referenced nowhere.
+
+### ⚠️ `dag.py` (full pass) — 230 LOC — dataset assembly
+
+Finding 8 (joins losing results when the left alias differs) was recorded and
+fixed in the partial pass. Completing the file surfaced four more, all
+reproduced. Every one is the same shape as the rest of this codebase: a
+configuration mistake that produced a silently wrong dataset instead of an error.
+
+**Finding 17 — MEDIUM: two files sharing an alias silently drop a whole source.**
+
+`frames[alias] = lf` overwrote without checking. Two sources aliased `dup`:
+
+```
+columns: ['id', 'b_val']        # a.csv's a_val is simply gone
+```
+
+Worse, sources load through `ResilientExecutor.map` with an executor when there
+is more than one file, so *which* source survives is nondeterministic. Now a
+`ConfigError` naming the duplicate alias.
+
+**Finding 18 — MEDIUM: a join naming an undefined alias was skipped silently,
+even under a strict policy.**
+
+A typo'd right alias hit `logger.warning(...); continue`, so the configured join
+never happened and the run still succeeded:
+
+```
+join a.id <-> typo.id (STRICT) -> silently skipped, columns: ['id', 'a_val']
+```
+
+The code's own comment shows the reasoning ("if a file failed and we are
+partial-mode, we just skip the join") — but it conflated two different
+situations. A right alias that *failed to load* is a degradation decision and
+still honours the policy; a right alias that *is not defined anywhere* is a
+config typo and is now always an error, listing the known aliases.
+
+**Finding 19 — MEDIUM: `how: cross` was accepted by the schema but could never
+execute.**
+
+`JoinRule.how` is `Literal[..., "cross", ...]`, so the config validates, but the
+keys were passed through to Polars:
+
+```
+DataJoinError: ... Error: cross join should not pass join keys
+```
+
+`JoinRule` *requires* `left`/`right`, so a user has no way to express a cross
+join without keys — every `how: cross` config failed at runtime. Cross joins now
+execute (keys ignored, with a warning explaining they are meaningless for a
+cartesian product).
+
+**Finding 20 — LOW: unused import.** `as_completed` was imported and never used;
+invisible because `F401` is disabled repo-wide (IC-05).
+
+**Verified clean:** `_split_join_key` correctly rejects malformed keys (missing
+dot, empty alias, empty column) with `ConfigError`; the empty-`files` case
+returns an empty LazyFrame rather than raising; the missing-primary-source path
+honours `continue_on_error` in both directions; join columns are checked against
+both schemas before the join, with the offending column and available columns
+named; `left`/`outer`/`semi`/`anti` joins behave as expected (verified a `left`
+join keeps unmatched rows as nulls).

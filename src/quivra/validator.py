@@ -428,6 +428,6 @@ def validate_metric_capabilities(
             provided_names = sorted(c.name for c in provided_capabilities)
             raise ConfigError(
                 f"Metric '{metric_name}' needs capabilities {required_names} "
-                f"(missing: {missing_names}) which are not provided "
+                f"(Missing: {missing_names}) which are not provided "
                 f"by scope '{task.scope}' (provides {provided_names})."
             )

@@ -3,9 +3,14 @@ from unittest.mock import patch
 import polars as pl
 import pytest
 
-from quivra.config import DataSourceDefinition, FileSource, JoinRule
+from quivra.config import (
+    DataSourceDefinition,
+    DegradationPolicy,
+    FileSource,
+    JoinRule,
+)
 from quivra.dag import build_dataset
-from quivra.errors import DataJoinError
+from quivra.errors import ConfigError, DataJoinError
 
 
 @pytest.fixture
@@ -22,24 +27,52 @@ def test_build_dataset_no_files():
     # Actually pl.LazyFrame() creates a valid object.
 
 
-def test_build_dataset_missing_alias(mock_load_source, caplog):
-    # Setup: 2 files, but join refers to a non-existent alias
+def test_build_dataset_undefined_join_alias_raises(mock_load_source):
+    """A join naming an alias that is not defined anywhere is a config typo.
+
+    This used to be skipped with only a warning - even under a strict policy -
+    so the join the user configured never ran and the build still succeeded,
+    returning a silently incomplete dataset. It is now an error that names the
+    known aliases.
+    """
     f1 = FileSource(alias="a1", path="p1")
     f2 = FileSource(alias="a2", path="p2")
-    join = JoinRule(left="a1.id", right="a3.id", how="inner")  # a3 does not exist
+    join = JoinRule(left="a1.id", right="a3.id", how="inner")  # a3 is not defined
     ds = DataSourceDefinition(name="test_ds", files=[f1, f2], join=[join])
 
-    # Mock load_source to return simple frames
     mock_load_source.side_effect = [
         pl.DataFrame({"id": [1]}).lazy(),
         pl.DataFrame({"id": [1]}).lazy(),
     ]
 
+    with pytest.raises(ConfigError, match="not defined in this dataset"):
+        build_dataset(ds)
+
+
+def test_build_dataset_join_alias_that_failed_to_load_is_skipped(
+    mock_load_source, caplog
+):
+    """Distinct from the typo case: the alias IS defined, but its source failed.
+
+    That is a degradation decision, so a permissive policy may still skip the
+    join and continue. Only an *undefined* alias is unconditionally an error.
+    """
     import logging
 
+    f1 = FileSource(alias="a1", path="p1")
+    f2 = FileSource(alias="a2", path="p2")
+    join = JoinRule(left="a1.id", right="a2.id", how="inner")
+    ds = DataSourceDefinition(name="test_ds", files=[f1, f2], join=[join])
+
+    # a2 fails to load; a1 succeeds.
+    mock_load_source.side_effect = [
+        pl.DataFrame({"id": [1]}).lazy(),
+        OSError("boom"),
+    ]
+
     with caplog.at_level(logging.WARNING):
-        build_dataset(ds)
-    assert "Join skipped. Right dependency 'a3' missing" in caplog.text
+        build_dataset(ds, degradation_policy=DegradationPolicy(continue_on_error=True))
+    assert "failed to load" in caplog.text
 
 
 def test_build_dataset_missing_column(mock_load_source):

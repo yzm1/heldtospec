@@ -1,7 +1,7 @@
 # --- src/quivra/dag.py ---
 
 
-from concurrent.futures import Executor, as_completed
+from concurrent.futures import Executor
 
 import polars as pl
 from polars.exceptions import PolarsError
@@ -84,6 +84,13 @@ def build_dataset(
         )
 
         for alias, lf in results:
+            if alias in frames:
+                raise ConfigError(
+                    f"Dataset '{ds.name}': duplicate file alias '{alias}'. "
+                    "Aliases must be unique - the later source would silently "
+                    "replace the earlier one (and which one survives is "
+                    "nondeterministic when sources load in parallel)."
+                )
             frames[alias] = lf
 
     except Exception as e:
@@ -150,13 +157,25 @@ def build_dataset(
         r_alias, r_col = _split_join_key(jr.right, "Right")
         join_label = f"Join {l_alias}.{l_col} <-> {r_alias}.{r_col}"
 
-        # Verify right side availability
+        # Verify right side availability.
         if r_alias not in frames:
-            msg = f"Dataset '{ds.name}': Join skipped. Right dependency '{r_alias}' missing."
+            known = sorted(frames)
+            if r_alias not in {f.alias for f in ds.files}:
+                # The alias is not defined anywhere - a config typo, not a load
+                # failure. Always an error: silently skipping the join means the
+                # user's configured join never ran and the run still "passed".
+                raise ConfigError(
+                    f"Dataset '{ds.name}', {join_label}: right alias "
+                    f"'{r_alias}' is not defined in this dataset's files. "
+                    f"Known aliases: {known}."
+                )
+            msg = (
+                f"Dataset '{ds.name}': Join skipped - right dependency "
+                f"'{r_alias}' failed to load."
+            )
+            if not policy.continue_on_error:
+                raise DataJoinError(msg)
             logger.warning(msg)
-            # If policy strict? ResilientExecutor already handled strict loading.
-            # If we are here, strict is passed or irrelevant (files loaded ok or policy is partial).
-            # But if a file failed and we are partial-mode, we just skip the join.
             continue
 
         # Verify left side (must be in the accumulated state)
@@ -196,14 +215,30 @@ def build_dataset(
             logger.debug(
                 f"Performing join: {l_alias}.{l_col} WITH {r_alias}.{r_col} (how: {jr.how}, suffix: '{join_suffix}')"
             )
-            # Perform the actual join
-            current_lf = left_df_to_join.join(
-                right_df_to_join,
-                left_on=l_col,
-                right_on=r_col,
-                how=jr.how,
-                suffix=join_suffix,
-            )
+            # Perform the actual join.
+            # A cross join is the cartesian product and takes no keys - Polars
+            # raises "cross join should not pass join keys" if any are given.
+            # `how: cross` is permitted by the config schema, so it must work:
+            # the keys are required by JoinRule but meaningless here, so they
+            # are ignored (with a warning) rather than passed through.
+            if jr.how == "cross":
+                logger.warning(
+                    "Dataset '%s', %s: 'cross' join ignores the configured join "
+                    "keys (%s.%s / %s.%s) - a cross join is the cartesian "
+                    "product of both frames.",
+                    ds.name, join_label, l_alias, l_col, r_alias, r_col,
+                )
+                current_lf = left_df_to_join.join(
+                    right_df_to_join, how="cross", suffix=join_suffix
+                )
+            else:
+                current_lf = left_df_to_join.join(
+                    right_df_to_join,
+                    left_on=l_col,
+                    right_on=r_col,
+                    how=jr.how,
+                    suffix=join_suffix,
+                )
             # Update the dictionary: the result of the join now lives under the left alias
             frames[l_alias] = current_lf
             # Every join result is also reachable under the right alias, so a

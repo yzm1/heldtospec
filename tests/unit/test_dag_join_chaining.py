@@ -81,3 +81,54 @@ def test_left_join_keeps_unmatched_rows(tmp_path):
     )
     assert df.height == 2
     assert df.filter(pl.col("r").is_null()).height == 1
+
+
+# --- Config mistakes must not pass silently -------------------------------
+
+
+def test_duplicate_alias_is_rejected(tmp_path):
+    """Two files sharing an alias silently overwrote each other in `frames`.
+
+    One whole source was dropped, and under parallel loading which one survived
+    was nondeterministic.
+    """
+    from quivra.errors import ConfigError
+
+    (tmp_path / "a.csv").write_text("id,a_val\n1,A\n", encoding="utf-8")
+    (tmp_path / "b.csv").write_text("id,b_val\n1,B\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="duplicate file alias"):
+        build_dataset(
+            DataSourceDefinition(
+                name="t",
+                files=[
+                    FileSource(alias="dup", path=str(tmp_path / "a.csv")),
+                    FileSource(alias="dup", path=str(tmp_path / "b.csv")),
+                ],
+            )
+        )
+
+
+def test_join_referencing_undefined_alias_is_rejected(three_sources):
+    """A typo'd right alias used to be skipped with a warning, even under a
+    strict policy - so a configured join silently never ran and the run passed.
+    """
+    from quivra.errors import ConfigError
+
+    with pytest.raises(ConfigError, match="not defined in this dataset"):
+        _build(
+            three_sources[:2],
+            [JoinRule(left="a.id", right="typo.id", how="inner")],
+        )
+
+
+def test_cross_join_executes(three_sources):
+    """`how: cross` is allowed by the config schema, so it must work.
+
+    Polars rejects join keys on a cross join, and JoinRule requires left/right,
+    so passing them through made every cross join fail at runtime.
+    """
+    df = _build(
+        three_sources[:2], [JoinRule(left="a.id", right="b.id", how="cross")]
+    )
+    assert df.height == 4  # 2 x 2 cartesian product
+    assert "a_val" in df.columns and "b_val" in df.columns

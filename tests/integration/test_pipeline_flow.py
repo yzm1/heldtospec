@@ -253,12 +253,16 @@ analysis_tasks:
     cfg_path = config_file_factory("test_cap_mismatch.yaml", cfg_content)
     cfg: RootConfig = load_configs_from_paths([cfg_path])
 
-    # Expect ConfigError during validation phase of run_pipeline
-    # Corrected regex to match the actual error message format
+    # Expect ConfigError during validation phase of run_pipeline.
+    # Capabilities are rendered as SORTED LISTS, not sets: the previous regex
+    # matched set syntax (\{'a', 'b'\}), whose element order varies between
+    # processes, so the same misconfiguration produced a different message on
+    # every run.
     expected_regex = (
-        r"Task 'task_cap_mismatch': Metric 'integration_slice_sum' needs \{'PROVIDES_AGGREGATE_SLICE'\} "
-        r"not fully by strategy 'column_global' \(provides \{'.*?', '.*?'\}\)\. "
-        r"Missing: \{'PROVIDES_AGGREGATE_SLICE'\}\."
+        r"Task 'task_cap_mismatch': Metric 'integration_slice_sum' needs "
+        r"\['PROVIDES_AGGREGATE_SLICE'\], not fully provided by scope "
+        r"'column_global' \(provides \[.*?\]\)\. "
+        r"Missing: \['PROVIDES_AGGREGATE_SLICE'\]\."
     )
     with pytest.raises(ConfigError, match=expected_regex):
         run_pipeline(cfg, validate_only=True)  # Test validation first
