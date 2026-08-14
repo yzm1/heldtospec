@@ -1,14 +1,22 @@
-from importlib.metadata import PackageNotFoundError
-from importlib.metadata import version as _pkg_version
+import importlib.metadata as _importlib_metadata
 
-try:
-    #: Single source of truth: read the version from installed package metadata
-    #: rather than repeating the literal here. Three copies of this string used
-    #: to exist (here, pyproject.toml, and cli/parser.py); the CLI's drifted to
-    #: 0.2.0 while the package shipped 0.3.0 and nothing detected it.
-    __version__ = _pkg_version("quivra")
-except PackageNotFoundError:  # running from a source tree without an install
-    __version__ = "0.0.0.dev0"
+
+def _resolve_version() -> str:
+    """Read the version from installed package metadata.
+
+    Single source of truth: three copies of this literal used to exist (here,
+    pyproject.toml, and cli/parser.py) and the CLI's drifted to 0.2.0 while the
+    package shipped 0.3.0, undetected. Wrapped in a function so the imported
+    helpers do not leak into quivra's public namespace - `boundver` flagged
+    exactly that when they were module-level imports.
+    """
+    try:
+        return _importlib_metadata.version("quivra")
+    except _importlib_metadata.PackageNotFoundError:
+        return "0.0.0.dev0"  # running from a source tree without an install
+
+
+__version__ = _resolve_version()
 
 from .api import ValidationResult, validate, validate_config
 from .capabilities import ScopeCapability
