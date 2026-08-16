@@ -76,8 +76,19 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 27 (+1 partial, unverified) |
+| Audited so far | 25 (+1 partial, unverified) |
 | Findings open | 48 (47 fixed, 1 recorded) |
+
+**`src/quivra/` package root is complete** — all 22 files there have been
+audited, plus the 3 under `anomaly/`. That is the 25.
+
+This count was 27 until it was recounted against the headings below. Two of
+the `###` sections are cross-cutting rather than per-file (`extra="forbid"`
+and the config-schema section found while verifying `dag.py`), and counting
+them as files inflated the total. `config/models.py` and `config/loader.py`
+were *changed* under that cross-cutting section but have not had a full
+file audit, so they are not counted here and remain in the queue. A coverage
+table that overstates itself defeats the purpose of auditing by filepath.
 
 Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
 
