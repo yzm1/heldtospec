@@ -1,6 +1,6 @@
 import logging
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List
 
 import polars as pl
@@ -302,11 +302,39 @@ def validate_config(config: RootConfig) -> ValidationResult:
 
     return ValidationResult(
         validation_id=str(uuid.uuid4()),
-        timestamp=datetime.utcnow(),
+        timestamp=datetime.now(timezone.utc),
         summary=summary,
         metrics=[],
         errors=issues,
     )
+
+
+def _value_matches_type(value: Any, expected: type) -> bool:
+    """Check a config value against a metric parameter's declared type.
+
+    Two deliberate deviations from a bare `isinstance`, both forced by how
+    YAML spells numbers:
+
+    - YAML has no float literal distinct from int, so `ratio: 1` parses as an
+      `int`. `isinstance(1, float)` is False, so a bare check rejected every
+      round number written for a float parameter - the user has to know to
+      write `1.0`. Python's numeric tower accepts an int wherever a float is
+      wanted, and so do we.
+    - `bool` is a subclass of `int`, so `isinstance(True, int)` is True and a
+      YAML `true` sailed through as a number. For a numeric parameter that is
+      a mistake, not a 1.
+
+    Registration guarantees `expected` is one of str/int/float/bool/list/dict
+    (see `registry._validate_parameters`), so there are no other cases.
+    """
+    if expected is bool:
+        return isinstance(value, bool)
+    if isinstance(value, bool):
+        # Only a bool parameter may receive a bool.
+        return False
+    if expected is float:
+        return isinstance(value, (int, float))
+    return isinstance(value, expected)
 
 
 def validate_metric_parameters(metric_name: str, parameters: dict[str, Any]) -> None:
@@ -373,7 +401,7 @@ def validate_metric_parameters(metric_name: str, parameters: dict[str, Any]) -> 
         param_def = schema[param_name]
         expected_type = param_def["type"]
 
-        if not isinstance(param_value, expected_type):
+        if not _value_matches_type(param_value, expected_type):
             raise ConfigError(
                 f"Metric '{metric_name}' parameter '{param_name}' expected type "
                 f"{expected_type.__name__}, got {type(param_value).__name__} "
@@ -405,10 +433,18 @@ def validate_metric_capabilities(
     all_metrics = get_all_metrics_from_task(task)
 
     for metric_name, _ in all_metrics:
-        metadata = get_metric_metadata(metric_name)
+        # `get_metric_metadata` raises for an unknown metric rather than
+        # returning None, so the `if not metadata: continue` guard that used
+        # to sit here was dead code and an unknown metric escaped as a
+        # ConfigError from this function - pre-empting the dedicated
+        # existence check in `validate_analysis_task`, which reports the same
+        # problem with a "did you mean ...?" suggestion.
+        try:
+            metadata = get_metric_metadata(metric_name)
+        except ConfigError:
+            continue
 
         if not metadata:
-            # Metric existence validation is handled elsewhere
             continue
 
         required_capabilities = metadata.capabilities

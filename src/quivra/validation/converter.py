@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List
 
 import polars as pl
@@ -45,7 +45,7 @@ def convert_to_report(
     if results_df.is_empty():
         return ValidationResult(
             validation_id=str(uuid.uuid4()),
-            timestamp=datetime.utcnow(),
+            timestamp=datetime.now(timezone.utc),
             summary=ValidationSummary(
                 status="passed" if exit_code == ExitCode.SUCCESS else "failed",
                 total_metrics=0,
@@ -91,8 +91,10 @@ def convert_to_report(
             status = "skipped"
             skipped_count += 1
         # Check for error — either explicit error_msg, "ERROR:" value prefix, or error sentinel metric names
-        elif error_msg or str(value).startswith("ERROR:") or (
-            isinstance(metric_name, str) and metric_name.endswith("_ERROR")
+        elif (
+            error_msg
+            or str(value).startswith("ERROR:")
+            or (isinstance(metric_name, str) and metric_name.endswith("_ERROR"))
         ):
             status = "error"
             error_count += 1
@@ -118,7 +120,11 @@ def convert_to_report(
                     except (ValueError, TypeError):
                         return str(a) == str(b)
 
-                if v.metric == metric_name and v.column == column and _val_eq(v.value, value):
+                if (
+                    v.metric == metric_name
+                    and v.column == column
+                    and _val_eq(v.value, value)
+                ):
                     # Good enough match?
                     matched_violation = v
                     break
@@ -164,7 +170,7 @@ def convert_to_report(
 
     return ValidationResult(
         validation_id=str(uuid.uuid4()),
-        timestamp=datetime.utcnow(),
+        timestamp=datetime.now(timezone.utc),
         summary=summary,
         metrics=metrics,
         errors=[],  # Pipeline errors separate?

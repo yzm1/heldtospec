@@ -222,14 +222,48 @@ def main() -> None:
             parser.error("-c/--config required for pipeline execution.")
         final_config = RootConfig()
 
-    # Handle --validate-config: only validate schema, don't load data or run
+    # Handle --validate-config: check everything that can be checked without
+    # touching the data. Loading files stays out of scope here - that is what
+    # --validate-only and --plan are for.
+    #
+    # This used to print a green tick and exit 0 having checked nothing beyond
+    # the Pydantic parse that already happened during load, so a config naming
+    # a metric that does not exist passed. Metric names, metric parameters,
+    # unknown dataset references and reference aliases all cost nothing to
+    # verify, so they are verified.
     if getattr(args, "validate_config_only", False):
+        from ..validation.models import ValidationIssue
+        from ..validator import validate_analysis_task
+
         console = Console()
+
+        # Needed before metric names can be resolved.
+        discover_and_load_all_metrics(current_config=final_config)
+
+        issues: list[ValidationIssue] = []
+        all_ds_names = [ds.name for ds in final_config.data_sources]
+        for task in final_config.analysis_tasks:
+            # An empty schema map means "no dataset schemas available", which
+            # skips the column-existence checks that would require reading
+            # files, while leaving every data-free check in force.
+            validate_analysis_task(task, {}, all_ds_names, issues)
+
+        if issues:
+            console.print("[red]✗ Config validation failed[/red]")
+            for issue in issues:
+                console.print(f"  [red]•[/red] {issue.message}")
+                if issue.suggestion:
+                    console.print(f"    [dim]{issue.suggestion}[/dim]")
+            sys.exit(ExitCode.CONFIG_ERROR)
+
         console.print(
             "[green]✓ Config syntax and schema validated successfully[/green]"
         )
         console.print(f"  Data sources: {len(final_config.data_sources)}")
         console.print(f"  Analysis tasks: {len(final_config.analysis_tasks)}")
+        console.print(
+            "  [dim]Data files were not read; use --validate-only to check them.[/dim]"
+        )
         sys.exit(0)
 
     # Handle --show-resolved: display fully resolved config and exit

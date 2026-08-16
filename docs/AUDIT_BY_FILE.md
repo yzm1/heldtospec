@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 26 (+1 partial, unverified) |
-| Findings open | 43 (42 fixed, 1 recorded) |
+| Audited so far | 27 (+1 partial, unverified) |
+| Findings open | 48 (47 fixed, 1 recorded) |
 
 Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
 
@@ -1691,3 +1691,133 @@ registry was restored.
 reports success after registering zero metrics. The `sys.modules` shortcut is a
 reasonable optimization, but "I skipped every module and registered nothing" is
 not a success. That belongs with the `metric_loader.py` audit.
+
+### ⚠️ `validator.py` — 433 LOC — semantic config validation
+
+The module that checks datasets load, metrics exist, parameters typecheck and
+columns are present. Five findings, one of which is that almost none of this
+module runs in production.
+
+**Finding 44 — HIGH: `--validate-config` validated nothing.**
+
+```
+$ quivra -c bad.yaml --validate-config
+✓ Config syntax and schema validated successfully
+  Data sources: 1
+  Analysis tasks: 1
+exit code: 0
+```
+
+`bad.yaml` names a data file that does not exist, a metric
+(`no_such_metric_at_all`) that does not exist, and a column that does not
+exist. The handler printed a green tick and exited 0 having checked nothing
+beyond the Pydantic parse that already happened during load.
+
+The comment above it — `only validate schema, don't load data or run` —
+describes a real and reasonable contract, but it is not a reason to skip the
+checks that need no data at all. Metric names, metric parameters, unknown
+dataset references and reference aliases are all free to verify.
+
+Meanwhile `validator.validate_config`, which performs exactly these checks,
+is dead code. Production imports precisely one name from this module
+(`dry_run.py` takes `validate_data_source`); nothing calls `validate_config`,
+`validate_analysis_task` or `validate_metric_capabilities` outside the tests.
+On the same file, the dead implementation reports:
+
+```
+status: failed | issues: 2
+ - Dataset 'd' validation failed: File not found: /nonexistent/...
+ - Task 't' references unknown metric 'no_such_metric_at_all'.
+```
+
+Fixed by wiring `validate_analysis_task` into the `--validate-config` handler
+with an empty schema map, which keeps the no-data contract (the empty map is
+what skips column checks) while enabling every data-free check. It now exits
+`CONFIG_ERROR` and names the problem. The no-data boundary is stated in the
+output rather than left implicit — `Data files were not read; use
+--validate-only to check them.` — so a passing exit code is not misread as a
+promise the data is loadable. A test asserts a valid config still passes,
+since the risk of this change is rejecting good configs.
+
+This is the same family as Findings 9, 13, 17, 18, 21, 22, 31 and 43: quivra
+reporting success without having checked anything.
+
+**Finding 45 — MEDIUM: a round number written for a float parameter was
+rejected.**
+
+`isinstance(param_value, expected_type)` is the wrong test for values that
+came from YAML, which has no float literal distinct from int:
+
+```
+ratio=0.9   (float) -> ACCEPTED
+ratio=1     (int  ) -> REJECTED: parameter 'ratio' expected type float, got int
+```
+
+Python's numeric tower accepts an int wherever a float is wanted; a config
+language should too. As it stood the user had to know to write `1.0`.
+
+**Honest scope:** no built-in metric currently declares a `float` parameter
+(checked all 82), so this is latent for stock quivra. It bites custom metrics
+registered through `register()` — public API, re-exported from `stable.py`, and
+the documented way to extend quivra. The repo's own `test_stable_api.py`
+registers a metric with `{"type": float}`, so the pattern is in use.
+
+**Finding 46 — LOW: a YAML `true` was accepted as a number.**
+
+`bool` subclasses `int`, so `isinstance(True, int)` is True:
+
+```
+n=True (bool) -> ACCEPTED as int
+```
+
+Both fixed in one helper, `_value_matches_type`, which accepts int for float
+and refuses bool for anything but a bool parameter. `str`/`list`/`dict` keep
+plain `isinstance` semantics. Registration already guarantees the declared
+type is one of six (`registry._validate_parameters`), so there are no other
+cases to consider.
+
+**Finding 47 — LOW: `validate_metric_capabilities` had a dead guard, and an
+unknown metric escaped through it.**
+
+```python
+metadata = get_metric_metadata(metric_name)
+if not metadata:
+    # Metric existence validation is handled elsewhere
+    continue
+```
+
+`get_metric_metadata` raises `ConfigError` for an unknown metric rather than
+returning `None`, so the guard never ran and the comment's intent never held.
+An unknown metric surfaced as a bare `ConfigError` from the capability check,
+pre-empting the dedicated existence check in `validate_analysis_task` that
+reports the same problem with a `did you mean ...?` suggestion. Now caught and
+skipped, so the better message wins.
+
+**Finding 48 — LOW: validation timestamps were naive, and JUnit XML said so.**
+
+`datetime.utcnow()` is deprecated *and scheduled for removal*, so this is a
+future hard breakage, not only a warning. It also returns a naive datetime
+holding a UTC value, which `.isoformat()` renders without an offset:
+
+```
+JUnit XML timestamp attribute: 2026-08-14T12:41:32.398271
+carries a UTC marker: False
+```
+
+Any CI tool parsing that file reads a UTC instant as local time. Fixed at all
+three construction sites for this type — `validator.py`, the
+`ValidationResult` default factory in `validation/models.py`, and both sites
+in `validation/converter.py` — because a partial fix would leave two
+constructors producing different types for the same field. Verified no code
+compares or does arithmetic on this timestamp, so making it aware cannot raise
+the naive/aware `TypeError`.
+
+`health/status.py` has six more `utcnow()` calls, deliberately not touched
+here: line 110 subtracts it from a stored `start_time`, so converting one side
+in isolation would raise. Recorded as IC-40 for that file's audit.
+
+**Verified clean:** the `is_regex` heuristic, the reference-alias check with
+its `get_close_matches` suggestions, and the column checks all behave as
+documented — the column check correctly reports a bogus column when the
+dataset loads, and correctly stays silent when it does not (a schema it never
+obtained cannot be checked against).

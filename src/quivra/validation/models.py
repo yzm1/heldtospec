@@ -1,6 +1,6 @@
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from .codes import ValidationErrorCode
@@ -68,7 +68,7 @@ class ValidationResult:
     """Top-level container for all validation results."""
 
     validation_id: str = field(default_factory=lambda: str(uuid.uuid4()))
-    timestamp: datetime = field(default_factory=datetime.utcnow)
+    timestamp: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
     # High-level summary
     summary: ValidationSummary | None = None
