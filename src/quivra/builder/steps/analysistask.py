@@ -118,7 +118,7 @@ def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
         checkbox_prompt = questionary.checkbox(
             "Select columns to group by (optional):", choices=available_cols
         )
-        group_by = checkbox_prompt.ask() or []
+        group_by = checkbox_prompt.ask()
         if group_by is None:
             return None
         view_args["group_by_cols"] = group_by
@@ -126,7 +126,7 @@ def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
         checkbox_prompt = questionary.checkbox(
             "Select predictor columns:", choices=available_cols
         )
-        predictors = checkbox_prompt.ask() or []
+        predictors = checkbox_prompt.ask()
         if predictors is None:
             return None
         view_args["predictor_cols"] = predictors
@@ -135,7 +135,7 @@ def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
         checkbox_prompt = questionary.checkbox(
             "Select target columns:", choices=target_choices
         )
-        targets = checkbox_prompt.ask() or []
+        targets = checkbox_prompt.ask()
         if targets is None:
             return None
         view_args["target_cols"] = targets
@@ -154,7 +154,7 @@ def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
             "Select default metrics (applied if no column rule matches):",
             choices=all_registered_metrics,
         )
-        selected_default_metrics = checkbox_prompt.ask() or []
+        selected_default_metrics = checkbox_prompt.ask()
         if selected_default_metrics is None:
             return None
 

@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 27 (+1 partial, unverified) |
-| Findings open | 49 (48 fixed, 1 recorded) |
+| Audited so far | 29 (+1 partial, unverified) |
+| Findings open | 50 (49 fixed, 1 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -1884,3 +1884,58 @@ rather than the two names.
 - `len(ds.join)` on the dataset listing is safe; `join` defaults to `[]`, not
   `None`.
 - `yaml.safe_load` is used for reading, not `yaml.load`.
+
+### ✅ `builder/steps/__init__.py` — 0 LOC — empty package marker
+
+### ⚠️ `builder/steps/analysistask.py` — 246 LOC — the estimator wizard
+
+**Finding 50 — MEDIUM: pressing Ctrl-C during the wizard did not cancel it.**
+
+`questionary`'s `.ask()` returns `None` when the user interrupts. Four call
+sites read:
+
+```python
+selected_default_metrics = checkbox_prompt.ask() or []
+if selected_default_metrics is None:
+    return None
+```
+
+`None or []` is `[]`, so the guard on the very next line can never fire. The
+cancel was silently reinterpreted as "the user selected nothing" and the
+wizard carried on. At the default-metrics prompt that means Ctrl-C produces an
+estimator with **no metrics at all** instead of aborting — a config that runs
+and checks nothing. The other three sites (group-by, predictor and target
+columns) turn a cancel into empty column lists.
+
+Fixed by dropping `or []` so the existing guard works. The distinction the fix
+rests on is that `[]` and `None` mean different things — an empty selection is
+legitimate, a cancel is not — so a test asserts an empty selection still
+builds a task, which is what "fixing" this by aborting on any falsy value
+would have broken. Four of the six tests fail against the old code.
+
+**Verified clean:**
+
+- `AnalysisTask(dataset=..., view=..., strategy_options=...)` still
+  constructs. Worth checking specifically because this audit set every config
+  model to `extra="forbid"`; all three are declared validation aliases
+  (`dataset`→`data_source_name`, `view`→`scope`,
+  `strategy_options`→`scope_options`), so nothing broke.
+- All four scope names the wizard offers (`columns`, `grouped`, `aggregate`,
+  `predictor_target_correlation`) resolve through the scope registry's alias
+  table.
+- `prompt_thresholds` correctly handles the mixed `list[str | dict]` the
+  wizard hands it for parameterised metrics.
+- `safe_print` is vestigial rather than broken: `questionary.print()` returns
+  `None` and prints immediately, so `safe_print` always receives `None` and
+  returns at its first guard. The `print_result = questionary.print(...)` /
+  `safe_print(print_result)` pairing throughout the builder is a no-op wrapper
+  left over from an older questionary API. Harmless, so not changed — but it
+  means line 243 skipping `safe_print` is not a defect either.
+
+**Recorded for `builder/steps/metrics.py` (audited next but one):**
+`prompt_metric_parameters` compares `param_info.get("type")` against the
+*strings* `"int"`, `"float"`, `"bool"`, but the registry stores Python type
+objects. `<class 'bool'> == "bool"` is False, so every branch falls through
+and every value is stored as a string — a `case_sensitive: "true"` that
+`validate_metric_parameters` then rejects as `expected type bool, got str`.
+Confirmed against `regex_match`; will be fixed with that file.
