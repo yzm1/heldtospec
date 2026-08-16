@@ -1,4 +1,5 @@
 import contextlib
+import json
 from typing import Any
 
 import questionary  # type: ignore
@@ -7,6 +8,38 @@ from ...config import ThresholdRule
 from ...errors import ConfigError
 from ...registry import get_metric_metadata
 from ..utils.prompts import safe_print
+
+_TRUE_WORDS = frozenset({"true", "yes", "y", "1", "t", "on"})
+_FALSE_WORDS = frozenset({"false", "no", "n", "0", "f", "off"})
+
+
+def _coerce(text: str, target: type) -> Any:
+    """Turn a typed answer into the type the metric declared.
+
+    Raises ValueError so the caller can re-prompt, which is why unrecognised
+    boolean words are rejected rather than quietly treated as False - the
+    previous `val_str.lower() in ("true", "yes", "1", "t")` silently turned a
+    typo into `False`.
+    """
+    if target is bool:
+        lowered = text.strip().lower()
+        if lowered in _TRUE_WORDS:
+            return True
+        if lowered in _FALSE_WORDS:
+            return False
+        raise ValueError(f"expected true/false, got {text!r}")
+    if target is int:
+        return int(text)
+    if target is float:
+        return float(text)
+    if target is list:
+        return [item.strip() for item in text.split(",") if item.strip()]
+    if target is dict:
+        parsed = json.loads(text)
+        if not isinstance(parsed, dict):
+            raise ValueError(f"expected a JSON object, got {type(parsed).__name__}")
+        return parsed
+    return text
 
 
 def prompt_metric_parameters(metric_name: str) -> dict[str, Any] | None:
@@ -27,11 +60,23 @@ def prompt_metric_parameters(metric_name: str) -> dict[str, Any] | None:
     safe_print(print_result)
 
     for param_name, param_info in metadata.parameters.items():
-        p_type = param_info.get("type", "str")
+        # Registration stores `type` as a Python *type object* - see
+        # `registry._validate_parameters`, which restricts it to
+        # str/int/float/bool/list/dict. This used to compare it against the
+        # strings "int"/"float"/"bool"; `<class 'bool'> == "bool"` is False,
+        # so every branch fell through and every answer was stored as a
+        # string. The wizard then wrote configs its own validator rejects:
+        # `case_sensitive: 'true'` -> "expected type bool, got str".
+        p_type = param_info.get("type", str)
+        type_name = getattr(p_type, "__name__", str(p_type))
         default_val = param_info.get("default")
-        is_required = param_info.get("required", True)
+        # `False` matches registry._validate_parameters. Defaulting to True
+        # here made a parameter registered without an explicit `required`
+        # look mandatory, so its default could not be accepted by pressing
+        # enter - and registration guarantees such a parameter *has* one.
+        is_required = param_info.get("required", False)
 
-        prompt_text = f"  {param_name} ({p_type})"
+        prompt_text = f"  {param_name} ({type_name})"
         if not is_required:
             prompt_text += f" [default: {default_val}]"
 
@@ -50,19 +95,11 @@ def prompt_metric_parameters(metric_name: str) -> dict[str, Any] | None:
                 print("  Value is required.")
                 continue
 
-            # Type conversion
             try:
-                if p_type == "int":
-                    params[param_name] = int(val_str)
-                elif p_type == "float":
-                    params[param_name] = float(val_str)
-                elif p_type == "bool":
-                    params[param_name] = val_str.lower() in ("true", "yes", "1", "t")
-                else:
-                    params[param_name] = val_str
+                params[param_name] = _coerce(val_str, p_type)
                 break
-            except ValueError:
-                print(f"  Invalid value for type {p_type}.")
+            except ValueError as exc:
+                print(f"  Invalid value for type {type_name}: {exc}")
 
     return params
 

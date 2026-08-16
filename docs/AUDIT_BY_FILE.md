@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 30 (+1 partial, unverified) |
-| Findings open | 51 (50 fixed, 1 recorded) |
+| Audited so far | 31 (+1 partial, unverified) |
+| Findings open | 54 (53 fixed, 1 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -1992,3 +1992,70 @@ make it vacuously pass.
 retry (bad path, duplicate alias, duplicate dataset name) rather than looping.
 A user would need to make hundreds of consecutive mistakes to exhaust the
 stack, so it is noted rather than restructured.
+
+### ⚠️ `builder/steps/metrics.py` — 120 LOC — parameter and threshold prompts
+
+**Finding 52 — HIGH: the builder generated configs that quivra's own
+validator rejects.**
+
+`prompt_metric_parameters` read the declared type and branched on it as a
+string:
+
+```python
+p_type = param_info.get("type", "str")
+if p_type == "int":   ...
+elif p_type == "float": ...
+elif p_type == "bool":  ...
+else: params[param_name] = val_str
+```
+
+Registration stores `type` as a Python **type object** —
+`registry._validate_parameters` restricts it to str/int/float/bool/list/dict
+and rejects anything else. `<class 'bool'> == "bool"` is False, so every
+branch fell through to `else` and **every answer was stored as a string**:
+
+```
+wizard produced: {'pattern': '^x$', 'case_sensitive': 'true'}
+REJECTED: Metric 'regex_match' parameter 'case_sensitive'
+          expected type bool, got str (value: true)
+```
+
+The wizard's whole job is producing a valid config, and for any metric with a
+non-string parameter it produced one quivra refuses to run. 34 of the 95
+declared parameters across the registered metrics are non-string (14 bool, 13
+float, 11 int, 9 list), so this was not a corner case.
+
+The regression test asserts the round-trip property rather than the branch:
+whatever the wizard produces must satisfy `validate_metric_parameters`.
+
+**Finding 53 — MEDIUM: a mistyped boolean silently became `False`.**
+
+`val_str.lower() in ("true", "yes", "1", "t")` has no notion of invalid input,
+so `tru` — or any typo — evaluated to `False` and was accepted without
+comment, while `int`/`float` re-prompted on bad input. Now both spellings are
+recognised explicitly (`true/yes/y/1/t/on` and `false/no/n/0/f/off`) and
+anything else raises `ValueError`, which the existing loop turns into a
+re-prompt.
+
+**Finding 54 — LOW: an optional parameter's default could not be accepted.**
+
+The prompt used `param_info.get("required", True)` while
+`registry._validate_parameters` uses `.get("required", False)`. For a
+parameter registered without an explicit `required`, the registry treats it as
+optional — and *insists* it carry a `default` — but the wizard treated it as
+mandatory, so it neither displayed `[default: ...]` nor let the user press
+enter to take it. Aligned to `False`.
+
+Also fixed: the prompt rendered `case_sensitive (<class 'bool'>)`; it now
+shows `(bool)`. `list` parameters are parsed as comma-separated values and
+`dict` as JSON — both previously fell through to the string branch, making
+those parameters unusable through the wizard.
+
+16 of the 20 tests fail against the old code. One test pins the general shape
+of the defect: every type registration permits must be coercible, so allowing
+a new type without teaching the wizard about it fails here.
+
+**Verified clean:** `prompt_thresholds` correctly handles the mixed
+`list[str | dict]` it receives for parameterised metrics, and its
+`contextlib.suppress(ValueError)` around threshold parsing is deliberate —
+a non-numeric threshold is skipped rather than aborting the wizard.
