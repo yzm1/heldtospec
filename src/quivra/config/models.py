@@ -139,11 +139,26 @@ class DatabaseSource(BaseModel):
 
 
 class JoinRule(BaseModel):
+    """A join between two file aliases within a data source.
+
+    `outer` is accepted and still works, but Polars renamed it to `full` in
+    0.20.29 and warns on every use. Both spellings are allowed here so
+    existing configs keep loading; `outer` is normalised to `full` before
+    reaching Polars.
+    """
+
     left: str
     right: str
-    how: Literal["inner", "left", "right", "outer", "cross", "semi", "anti"] = "inner"
+    how: Literal["inner", "left", "right", "outer", "full", "cross", "semi", "anti"] = (
+        "inner"
+    )
 
     model_config = ConfigDict(extra="forbid")
+
+    @property
+    def polars_how(self) -> str:
+        """The join type as Polars spells it today."""
+        return "full" if self.how == "outer" else self.how
 
 
 class DataSourceDefinition(BaseModel):
@@ -652,6 +667,7 @@ class RootConfig(BaseModel):
         before parsing, so all three are legitimate input.
         """
         return None if v is None else str(v)
+
     metadata: ConfigMetadata = Field(
         default_factory=ConfigMetadata,
         description="Optional metadata about this configuration (name, version, description, etc.).",

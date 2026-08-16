@@ -257,7 +257,9 @@ def prompt_dataset(existing_dataset_names: list[str]) -> DataSourceDefinition | 
 
             how_prompt = questionary.select(
                 "Join type:",
-                choices=["inner", "left", "right", "outer", "cross", "semi", "anti"],
+                # `full` rather than `outer`: Polars renamed it in 0.20.29 and
+                # warns on the old name. Configs may still say `outer`.
+                choices=["inner", "left", "right", "full", "cross", "semi", "anti"],
                 default="inner",
             )
             how_choice = how_prompt.ask()

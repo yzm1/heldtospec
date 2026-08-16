@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 29 (+1 partial, unverified) |
-| Findings open | 50 (49 fixed, 1 recorded) |
+| Audited so far | 30 (+1 partial, unverified) |
+| Findings open | 51 (50 fixed, 1 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -1939,3 +1939,56 @@ objects. `<class 'bool'> == "bool"` is False, so every branch falls through
 and every value is stored as a string — a `case_sensitive: "true"` that
 `validate_metric_parameters` then rejects as `expected type bool, got str`.
 Confirmed against `regex_match`; will be fixed with that file.
+
+### ⚠️ `builder/steps/datasource.py` — 293 LOC — the dataset/file wizard
+
+**Finding 51 — MEDIUM: `how: outer` was a hard failure under
+warnings-as-errors, and a future one for everyone.**
+
+Polars renamed `outer` to `full` in 0.20.29 and warns on every use of the old
+name. `JoinRule.how` accepted only `outer` (not `full`), and `dag.py` passed
+it straight to Polars. Under `-W error::DeprecationWarning`, which CI commonly
+enables:
+
+```
+DataJoinError: Dataset 'd', Join a.k <-> b.k: Unexpected error during join.
+Error: use of `how='outer'` should be replaced with `how='full'`.
+```
+
+So this was already breaking for warnings-as-errors users, not merely waiting
+for Polars to drop the spelling. The builder offered `outer` in its join-type
+menu, so the wizard actively steered users into it.
+
+Fixed coherently across the three places one defect touched — a partial fix
+would have left the builder offering a value the schema rejects:
+
+- `config/models.py` accepts both spellings and exposes `polars_how`, which
+  normalises `outer` → `full`. Existing configs keep loading.
+- `dag.py` passes `jr.polars_how` instead of `jr.how`.
+- the builder offers `full` rather than `outer`.
+
+11 of the 14 dag tests fail against the old code. A separate test pins the
+general invariant rather than this one name: every join type the wizard offers
+must be one the schema accepts. It parses the choices out of the source, and a
+companion test asserts the parse actually found them, so an empty match cannot
+make it vacuously pass.
+
+**Verified clean:**
+
+- `FileSource(row_query=...)` — the field is `row_filter`, but `row_query` is
+  a declared validation alias, so the builder's call is correct. Checked
+  because `extra="forbid"` would now make a stale keyword a hard error rather
+  than a silent drop.
+- `cols="None"` as a sentinel for "existence check only" is accepted by
+  `FileSource`, as is `"All"` and a list.
+- `how: cross` works: `dag.py` already special-cases it, ignoring the
+  configured keys with a warning, because Polars raises *"cross join should
+  not pass join keys"* if any are passed and `JoinRule` requires them.
+- All other `FileSource` keywords the builder passes (`data_path`,
+  `json_columns_to_normalize`, `rename`, `cols`, `alias`, `path`) are real
+  fields.
+
+**Not fixed, minor:** `prompt_file_spec` and `prompt_dataset` recurse on
+retry (bad path, duplicate alias, duplicate dataset name) rather than looping.
+A user would need to make hundreds of consecutive mistakes to exhaust the
+stack, so it is noted rather than restructured.

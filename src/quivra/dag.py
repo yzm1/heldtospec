@@ -226,7 +226,12 @@ def build_dataset(
                     "Dataset '%s', %s: 'cross' join ignores the configured join "
                     "keys (%s.%s / %s.%s) - a cross join is the cartesian "
                     "product of both frames.",
-                    ds.name, join_label, l_alias, l_col, r_alias, r_col,
+                    ds.name,
+                    join_label,
+                    l_alias,
+                    l_col,
+                    r_alias,
+                    r_col,
                 )
                 current_lf = left_df_to_join.join(
                     right_df_to_join, how="cross", suffix=join_suffix
@@ -236,7 +241,9 @@ def build_dataset(
                     right_df_to_join,
                     left_on=l_col,
                     right_on=r_col,
-                    how=jr.how,
+                    # `outer` is the config spelling; Polars renamed it to
+                    # `full` in 0.20.29 and warns on every use of the old name.
+                    how=jr.polars_how,
                     suffix=join_suffix,
                 )
             # Update the dictionary: the result of the join now lives under the left alias
