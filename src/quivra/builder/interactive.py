@@ -119,7 +119,8 @@ def run_interactive_builder(output_config_path: Path | None = None):
                 if config.analysis_tasks:
                     for i, est in enumerate(config.analysis_tasks):
                         print_result = questionary.print(
-                            f" {i + 1}. {est.name} (dataset: {est.dataset}, strategy: {est.view})",
+                            f" {i + 1}. {est.name} "
+                            f"(dataset: {est.data_source_name}, scope: {est.scope})",
                             style="fg:cyan",
                         )
                         safe_print(print_result)

@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 25 (+1 partial, unverified) |
-| Findings open | 48 (47 fixed, 1 recorded) |
+| Audited so far | 27 (+1 partial, unverified) |
+| Findings open | 49 (48 fixed, 1 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -1832,3 +1832,55 @@ its `get_close_matches` suggestions, and the column checks all behave as
 documented — the column check correctly reports a bogus column when the
 dataset loads, and correctly stays silent when it does not (a schema it never
 obtained cannot be checked against).
+
+## `src/quivra/builder/`
+
+### ✅ `builder/__init__.py` — 0 LOC — empty package marker
+
+Nothing to audit. Noted so the file is not silently skipped.
+
+### ⚠️ `builder/interactive.py` — 210 LOC — the `--build-config` wizard
+
+**Finding 49 — MEDIUM: listing estimators crashed the builder.**
+
+"Manage Estimators" → "List" rendered each task with `est.dataset` and
+`est.view`. `AnalysisTask` has neither:
+
+```
+AttributeError: 'AnalysisTask' object has no attribute 'dataset'
+```
+
+`dataset` and `view` are *input aliases* the model accepts when parsing YAML,
+not attribute names. The real fields are `data_source_name` and `scope`.
+
+Nothing in the menu loop catches `AttributeError`, so it escaped
+`run_interactive_builder` and ended the session — taking any unsaved work with
+it. The path needs at least one estimator to exist, so it fires precisely when
+the user has already done some work and wants to review it.
+
+**Reachability confirmed, not assumed:** `BUILDER_AVAILABLE` is hardcoded
+`True` and `questionary>=2.1.0` is a hard dependency in `pyproject.toml`, so
+this ships and runs. (The `if not BUILDER_AVAILABLE` branch printing "not yet
+implemented" is dead.)
+
+Fixed to use the real field names. The regression test drives the actual menu
+loop with a scripted `questionary` rather than calling the f-string directly,
+so it also fails if the loop stops reaching that line; it reproduces the
+verbatim `AttributeError` against the old code. A fourth test asserts the
+model fields the builder depends on still exist, guarding the class of defect
+rather than the two names.
+
+**Verified clean:**
+
+- The saved config round-trips. What the builder writes
+  (`model_dump(mode="json", exclude_none=True)` → `yaml.dump`) reloads through
+  the real `load_configs_from_paths` and yields the same source and task
+  counts. Worth checking because the save path validates one representation
+  (`model_dump()`) and writes a different one (`mode="json"`); both validate.
+- The builder writes field names (`data_sources`, `analysis_tasks`) rather
+  than the aliases used in the examples (`sources`, `validate`). The loader
+  accepts both, so this is cosmetic — but it means generated configs do not
+  look like the documented ones.
+- `len(ds.join)` on the dataset listing is safe; `join` defaults to `[]`, not
+  `None`.
+- `yaml.safe_load` is used for reading, not `yaml.load`.
