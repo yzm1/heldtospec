@@ -1,7 +1,5 @@
-import contextlib
 from pathlib import Path
 
-import polars as pl
 import questionary  # type: ignore
 
 from ...config import RootConfig
@@ -23,42 +21,44 @@ def inspect_file_schema(
         safe_print(print_result)
         return []
 
-    n_rows_inspect = 10
-    df: pl.DataFrame | None = None
+    # Ask the ingest layer, rather than keeping a second list of formats here.
+    #
+    # This used to be a hand-written elif chain covering csv/parquet/jsonl/arrow
+    # with a blind `pl.scan_csv` fallback for everything else. The fallback does
+    # not fail on non-tabular input - it happily parses anything - so a `.json`
+    # file, which ingest supports through `JsonPlugin`, produced column names
+    # like `['[{"id": 1', ' "name": "alice"}']`. Those were then offered to the
+    # user as columns to load and written into the generated config.
+    #
+    # The formats ingest supports are decided by the plugin registry and the
+    # loader registry, and both are extensible at runtime (entry points), so no
+    # hardcoded list here can stay correct. Delegating removes the drift rather
+    # than adding one more branch to it.
     try:
-        suffix = path.suffix.lower()
-        if file_type_hint == "csv" or (not file_type_hint and suffix == ".csv"):
-            df = pl.scan_csv(path, n_rows=n_rows_inspect).collect()
-        elif (
-            file_type_hint == "parquet"
-            or (not file_type_hint and suffix == ".parquet")
-            or suffix == ".pq"
-        ):
-            df = pl.scan_parquet(path, n_rows=n_rows_inspect).collect()
-        elif (
-            file_type_hint == "jsonl"
-            or (not file_type_hint and suffix == ".jsonl")
-            or suffix == ".ndjson"
-        ):
-            df = pl.scan_ndjson(path, n_rows=n_rows_inspect).collect()
-        elif (
-            file_type_hint == "arrow"
-            or (not file_type_hint and suffix == ".arrow")
-            or suffix == ".ipc"
-        ):
-            df = pl.scan_ipc(path, n_rows=n_rows_inspect).collect()
-        else:
-            # Try CSV fallback
-            with contextlib.suppress(Exception):
-                df = pl.scan_csv(path, n_rows=n_rows_inspect).collect()
+        from ...config import FileSource
+        from ...ingest.registry import registry as source_registry
 
-        if df is not None:
-            return df.columns
+        source = FileSource(alias="_schema_inspect", path=file_path_str)
+        plugin = source_registry.get_plugin(source)
+        if plugin is None:
+            logger.debug("No ingest plugin handles '%s'", file_path_str)
+            print_result = questionary.print(
+                f"Unsupported file type for schema inspection: '{path.name}'",
+                style="fg:yellow",
+            )
+            safe_print(print_result)
+            return []
+
+        # collect_schema() reads only what the format needs to know its
+        # columns; for scan-based loaders that is metadata, not the data.
+        return list(plugin.load(source).collect_schema().names())
     except Exception as e:
-        questionary.print(f"Warning: Could not infer schema: {e}", style="fg:yellow")
+        logger.debug("Schema inspection failed for %s", file_path_str, exc_info=True)
+        print_result = questionary.print(
+            f"Warning: Could not infer schema: {e}", style="fg:yellow"
+        )
+        safe_print(print_result)
         return []
-
-    return []
 
 
 def _get_available_columns_for_estimator(

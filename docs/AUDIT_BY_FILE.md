@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 31 (+1 partial, unverified) |
-| Findings open | 54 (53 fixed, 1 recorded) |
+| Audited so far | 33 (+1 partial, unverified) |
+| Findings open | 55 (54 fixed, 1 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -2059,3 +2059,59 @@ a new type without teaching the wizard about it fails here.
 `list[str | dict]` it receives for parameterised metrics, and its
 `contextlib.suppress(ValueError)` around threshold parsing is deliberate —
 a non-numeric threshold is skipped rather than aborting the wizard.
+
+### ✅ `builder/utils/__init__.py` — 0 LOC — empty package marker
+
+### ⚠️ `builder/utils/inspection.py` — 100 LOC — file schema inspection
+
+**Finding 55 — MEDIUM: the wizard invented column names for any format it
+didn't hardcode.**
+
+`inspect_file_schema` kept its own list of formats — csv, parquet, jsonl,
+arrow — and fell back to `pl.scan_csv` for everything else. That fallback does
+not fail on non-tabular input; it parses whatever it is handed. A `.json`
+file, which quivra ingests perfectly well through `JsonPlugin`, was inspected
+as CSV:
+
+```
+columns reported: ['[{"id": 1', ' "name": "alice"}', ' {"id": 2', ' "name": "bob"}]']
+nested .json    : ['{"results": {"users": [{"id": 1}]}}']
+a .txt file     : ['this is just prose', ' not a table at all']
+```
+
+Those strings were then presented in a checkbox as "columns to load", and
+whatever the user picked was written into the generated config as `cols:`.
+`.tsv`, `.xlsx`, `.xml`, `.toml`, `.avro`, `.db` and the rest were all in the
+same position.
+
+**The list was never going to stay right.** The formats quivra supports are
+decided by the ingest plugin registry (`JsonPlugin`, `YamlPlugin`,
+`XmlPlugin`, `SqliteFilePlugin`, …) together with the loader registry, and
+both accept new entries at runtime through entry points. A second hardcoded
+list in the builder can only drift. Inspection now asks the ingest layer:
+resolve the plugin, load, read `collect_schema()`. For scan-based formats that
+reads metadata, not data.
+
+Unsupported files now return `[]` with `Unsupported file type for schema
+inspection: 'notes.txt'` — and `[]` already has a handled path in the wizard,
+which asks "Could not determine columns. Continue anyway?".
+
+A test asserts the invariant directly rather than a format list: for every
+supported fixture, what the wizard displays equals what `build_dataset`
+actually yields. 5 of the 11 tests fail against the old code.
+
+**One deliberate trade-off:** `JsonPlugin` loads eagerly, so inspecting a
+large `.json` now reads it where the old code read ten lines. The old
+behaviour was fast and wrong; and `JsonPlugin` already switches to streaming
+above `QUIVRA_JSON_STREAMING_THRESHOLD` (100MB). CSV and Parquet are unchanged
+in cost — `collect_schema()` on a scan touches metadata only.
+
+**Verified clean:** `_get_available_columns_for_estimator` correctly applies
+`cols` selection and `rename` mappings when gathering heuristic columns, and
+its per-file `except` keeps one unreadable file from sinking the whole
+estimator prompt.
+
+**Noted, not a defect:** `inspect_file_schema`'s `file_type_hint` parameter is
+dead — no caller passes it. It also had an ordering quirk (the `.pq`, `.ndjson`
+and `.ipc` clauses were not guarded by `not file_type_hint`, so an explicit
+hint could be overridden by the suffix). Both disappear with the rewrite.
