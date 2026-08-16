@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 25 (+1 partial, unverified) |
-| Findings open | 40 (39 fixed, 1 recorded) |
+| Audited so far | 26 (+1 partial, unverified) |
+| Findings open | 43 (42 fixed, 1 recorded) |
 
 Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
 
@@ -1537,3 +1537,157 @@ file is still a cache **hit** with a matching schema.
 returns `None`; a corrupt entry degrades to a miss instead of raising;
 `QUIVRA_SCHEMA_CACHE=0` disables both read and write; no `.tmp` files are left
 behind.
+
+### ⚠️ `stable.py` — 264 LOC — the forward-compatible public API
+
+The module whose entire purpose is a stable interface for library integrators
+and plugin authors.
+
+**Finding 41 — HIGH: the stable API exported types Quivra never uses, so
+`except` and `isinstance` written against it silently did nothing.**
+
+The five exported types were declared as *subclasses* of the internal ones:
+
+```python
+class ValidationResult(_ValidationResult): pass
+class QuivraError(_QuivraError): pass
+```
+
+That inverts the relationship a facade needs. Quivra raises and returns the
+**internal** types, so a subclass declared here matches none of them:
+
+```
+returned type: quivra.api.ValidationResult
+isinstance(r, stable.ValidationResult): False
+missing config -> ESCAPED stable.QuivraError as quivra.errors.ConfigError
+```
+
+Both are the module's own documented usage. `validate()`'s docstring says
+`Raises: QuivraError`, and the module docstring opens with
+`from quivra.stable import validate, ValidationResult`. A user who writes the
+documented `except QuivraError:` gets a handler that never fires and an
+exception that escapes to top level and crashes their program — the exact
+outcome the module exists to prevent. Every error class in `quivra.errors`
+escaped, not a subset.
+
+**Why it survived:** the one test that asserts
+`isinstance(result, ValidationResult)` was marked
+`@pytest.mark.skip(reason="Integration test too slow for unit test suite")`.
+Executed, its assertion returns `False` — and it runs in about a second. The
+error test was a tautology: it raised `stable.QuivraError` and caught
+`stable.QuivraError`, never touching anything Quivra actually raises.
+
+Fixed by making the exports plain aliases. A re-export facade's guarantee is
+that these *names* stay importable with unchanged semantics, which an alias
+delivers exactly; a subclass only shadows them with a type that never appears
+at runtime. The skip is removed, the tautological error test replaced with one
+that enumerates every `QuivraError` subclass in `quivra.errors` (37 of them,
+so a new error class that forgets to derive from the base fails here too), and
+the four new tests were confirmed to fail against the old design before being
+kept.
+
+Per-class docstrings were the casualty of aliasing, so the stability contract
+moved to the module docstring, where a facade's contract belongs — `help()`
+now describes the object you are actually handed rather than a wrapper you
+never receive. `test_class_docstrings` asserted `"Stability:" in
+ValidationResult.__doc__`, which held **only because of the defect**; it now
+checks the module docstring and that every export is documented.
+
+**Verified clean:** `quivra.__init__` and `quivra.stable` now hand out the
+identical object for all five types. `stable.py` was the only facade in the
+package using this pattern — nothing else subclasses an underscore-aliased
+internal type.
+
+**Finding 42 — LOW: `stable.py`'s doctests raised SyntaxError.**
+
+`pytest --doctest-modules src/quivra/stable.py` → `4 failed`. The `register`
+example split a decorator from its function with a second `>>>`:
+
+```
+    @register(description="Count null values")
+SyntaxError: invalid syntax
+```
+
+The `MetricResult` example was a bare `>>> return MetricResult(...)` —
+`return` outside a function. The other three call `validate("config.yaml")`,
+which needs a file that doesn't exist. Doctests are not enabled in
+`pyproject.toml`, so this was latent, but `--doctest-modules` is a natural
+thing to turn on for a public repo and it fails on the flagship API module.
+
+Fixed: the decorator example uses `...` continuation and now runs for real
+(asserting `.value == 1`); examples requiring a config file are marked
+`# doctest: +SKIP` rather than left to fail. Now `2 passed, 2 skipped`.
+
+**Verified clean:** `ExitCode` subclassing was safe — it is a plain class of
+int constants, not an `enum.Enum` (which would have raised `TypeError` at
+import). Its docstring claimed "Enum values", now corrected. `import polars as
+pl` is used only by the `register` doctest, which needs it in module globals —
+retained deliberately.
+
+**Finding 43 — HIGH: the test suite permanently emptied the global metric
+registry mid-run, so an unknown number of later tests passed vacuously.**
+
+Surfaced by Finding 41's regression test, which passed alone and failed in the
+suite. The error was not "wrong result" but:
+
+```
+quivra.errors.ConfigError: Metric 'row_count' not found.
+Available metrics: None registered.
+```
+
+Three autouse fixtures cleared `registry._REGISTRY` on the way out without
+restoring it — `test_evaluator_parameter_injection.py`, `test_registry.py` and
+`test_metric_loader.py`. On its own that would be recoverable, but
+`discover_and_load_all_metrics()` skips any module already in `sys.modules`:
+
+```python
+if module_info.name in sys.modules:
+    # Metrics registered by @register decorators persist in
+    # _REGISTRY across calls, so re-registration is not needed.
+```
+
+That invariant is exactly what clearing the registry breaks. Once emptied, the
+registry can never be repopulated — the loader walks the package, finds every
+module already imported, skips them all, and reports success having registered
+nothing. `test_metric_loader.py` was the sharpest case: it carefully restored
+`sys.modules` but not the registry, which is the worst of both.
+
+**The damage is quiet, not loud.** The affected tests mostly did not fail —
+they passed while their metrics silently errored. `test_progress_callback.py`
+logged `Metric 'row_count' not found. Available metrics: None registered.` and
+still reported PASSED, because the evaluator degrades a failed metric into an
+error record rather than raising.
+
+**Measured, before and after** (`tests/unit`, `-p no:randomly`, back to back on
+an otherwise idle machine, the three fixtures stashed for the "before" run):
+
+| | registry at session end | `None registered.` in the log | result | wall-clock |
+|---|---|---|---|---|
+| before | 3 | 8 | 1275 passed, **2 failed** | 95.1s |
+| after | 85 | **0** | **1277 passed**, 0 failed | 93.3s |
+
+The first drop was at `test_evaluator_parameter_injection.py`, alphabetically
+early, so the registry was empty for most of the run — but that overstates the
+damage, since most tests never look a metric up. The bounded, measured impact
+is 2 outright failures plus 8 logged metric-lookup failures in tests that
+passed anyway.
+
+**Correcting an earlier figure in this audit's own drafting:** a single
+`tests/unit` run timed at 398s suggested the fix had quadrupled runtime because
+skipped metrics were now really executing. That was machine contention from
+concurrent background jobs, not the fix. Measured properly the runtime is
+unchanged (95.1s → 93.3s), which also says the skipped metric work was never
+significant. The claim was removed rather than softened.
+
+Fixed by making all three fixtures save and restore, matching the correct
+`registry_cleanup` fixture already in `conftest.py`. Three other fixtures that
+clear registries (`test_capability_matching.py`,
+`test_config_metric_parameters.py`, `test_backward_compat.py`) were checked and
+already restore correctly, as do the `_LOADER_REGISTRY` and `_SCOPE_REGISTRY`
+fixtures. No test depended on the polluted state — nothing broke when the
+registry was restored.
+
+**Not fixed here, recorded as IC-38:** `discover_and_load_all_metrics()` still
+reports success after registering zero metrics. The `sys.modules` shortcut is a
+reasonable optimization, but "I skipped every module and registered nothing" is
+not a success. That belongs with the `metric_loader.py` audit.

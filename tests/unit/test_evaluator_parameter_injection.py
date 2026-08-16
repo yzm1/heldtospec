@@ -8,9 +8,20 @@ from quivra.evaluator import _evaluate_iterative_column_metrics, _metrics_for_co
 
 @pytest.fixture(autouse=True)
 def clear_registry_fixture():
+    """Isolate the registry, then put back exactly what was there.
+
+    This used to clear on the way in *and* on the way out without restoring.
+    Because `discover_and_load_all_metrics()` skips modules already present in
+    `sys.modules` - assuming their `@register` side effects still stand - an
+    emptied registry can never be repopulated. Every test that ran after this
+    file therefore saw zero metrics, and those that needed a real one either
+    failed or, worse, passed vacuously.
+    """
+    saved = registry._REGISTRY.copy()
     registry._REGISTRY.clear()
     yield
     registry._REGISTRY.clear()
+    registry._REGISTRY.update(saved)
 
 
 def test_metrics_for_col_parses_default_metrics():

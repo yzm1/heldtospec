@@ -16,9 +16,28 @@ API Versioning:
 
 Example:
     >>> from quivra.stable import validate, ValidationResult
-    >>> result = validate("config.yaml")
-    >>> if not result.passed:
+    >>> result = validate("config.yaml")  # doctest: +SKIP
+    >>> if not result.passed:  # doctest: +SKIP
     ...     print(f"Validation failed with {len(result.violations)} violations")
+
+Stability:
+    Every name below is re-exported from Quivra's internals, so the objects you
+    receive from `validate()` and the exceptions Quivra raises are exactly the
+    types exported here - `isinstance()` and `except` behave as documented.
+
+    - ``validate``, ``validate_config``, ``register`` - signature and behavior
+      stable within API version 1.x.
+    - ``ValidationResult`` - public attributes (``passed``, ``results``,
+      ``violations``, ``exit_code``, ``config``) and methods (``to_dict()``,
+      ``to_json()``) stable within 1.x; internal implementation may change.
+    - ``RootConfig`` - public attributes stable within 1.x; new optional
+      attributes may be added.
+    - ``QuivraError`` - exception hierarchy stable within 1.x. Every error
+      Quivra raises derives from it, so ``except QuivraError:`` catches all.
+    - ``ExitCode`` - existing codes will not change within 1.x; new codes may
+      be added. A plain class of integer constants, not an ``enum.Enum``.
+    - ``MetricResult`` - attributes (``value``, ``error``, ``details``) stable
+      within 1.x.
 
 Note:
     For the most up-to-date features, use the main `quivra` API.
@@ -87,8 +106,8 @@ def validate(
         ConfigError: If the configuration is invalid
 
     Example:
-        >>> result = validate("config.yaml")
-        >>> if not result.passed:
+        >>> result = validate("config.yaml")  # doctest: +SKIP
+        >>> if not result.passed:  # doctest: +SKIP
         ...     for v in result.violations:
         ...         print(f"{v['metric']}: {v['value']} violated {v['threshold']}")
 
@@ -113,7 +132,7 @@ def validate_config(config: str | Path | _RootConfig) -> bool:
         ConfigError: If configuration is invalid
 
     Example:
-        >>> if validate_config("config.yaml"):
+        >>> if validate_config("config.yaml"):  # doctest: +SKIP
         ...     print("Config is valid")
 
     Stability:
@@ -123,104 +142,63 @@ def validate_config(config: str | Path | _RootConfig) -> bool:
 
 
 # ============================================================================
-# Result Types
+# Re-exported Types
 # ============================================================================
+#
+# These are aliases, deliberately - NOT subclasses.
+#
+# They were once declared as `class ValidationResult(_ValidationResult): pass`,
+# which inverted the relationship the stable API needs. Quivra raises and
+# returns the *internal* types, so a subclass declared here matches none of
+# them: `isinstance(validate(...), ValidationResult)` was always False, and
+# `except QuivraError:` written against this module caught nothing Quivra
+# actually raises - the exception escaped and crashed the caller instead.
+#
+# An alias is what a re-export facade should be. The stability guarantee is
+# about these *names* remaining importable with unchanged semantics, which an
+# alias delivers exactly; a subclass only shadows them with a type that never
+# appears at runtime. Per-class documentation lives on the internal types, so
+# `help()` describes the object you are actually handed.
 
+#: Result of running Quivra validation.
+#:
+#: Attributes: ``passed``, ``results`` (Polars DataFrame), ``violations``,
+#: ``exit_code``, ``config``. Methods: ``to_dict()``, ``to_json()``.
+#:
+#: Stability: public attributes and methods stable within API version 1.x;
+#: internal implementation may change.
+ValidationResult = _ValidationResult
 
-class ValidationResult(_ValidationResult):
-    """Result of running Quivra validation.
+#: Quivra configuration root model.
+#:
+#: Stability: public attributes stable within API version 1.x. New optional
+#: attributes may be added.
+RootConfig = _RootConfig
 
-    This class wraps the internal ValidationResult to provide a stable interface.
+#: Base exception for all Quivra errors.
+#:
+#: Every error Quivra raises derives from this, so ``except QuivraError:``
+#: catches all of them.
+#:
+#: Stability: exception hierarchy stable within API version 1.x.
+QuivraError = _QuivraError
 
-    Attributes:
-        passed: True if all thresholds passed (no violations)
-        results: Polars DataFrame with all metric results
-        violations: List of threshold violation dictionaries
-        exit_code: Exit code (0 = success, non-zero = issues)
-        config: The resolved RootConfig that was validated
+#: Exit codes for the CLI and for validation.
+#:
+#: A plain class of integer constants, not an ``enum.Enum`` - compare with
+#: ``==`` and pass directly to ``sys.exit()``.
+#:
+#: Stability: existing codes will not change within API version 1.x. New codes
+#: may be added.
+ExitCode = _ExitCode
 
-    Methods:
-        to_dict(): Convert results to a dictionary
-        to_json(): Convert results to JSON string
-
-    Example:
-        >>> result = validate("config.yaml")
-        >>> print(f"Passed: {result.passed}")
-        >>> print(f"Violations: {len(result.violations)}")
-
-    Stability:
-        Public attributes and methods guaranteed stable within API version 1.x
-        Internal implementation may change
-    """
-
-    pass  # Inherits all methods from _ValidationResult
-
-
-# ============================================================================
-# Configuration
-# ============================================================================
-
-
-class RootConfig(_RootConfig):
-    """Quivra configuration root model.
-
-    This class wraps the internal RootConfig to provide a stable interface.
-
-    Stability:
-        Public attributes guaranteed stable within API version 1.x
-        New optional attributes may be added
-    """
-
-    pass  # Inherits all configuration from _RootConfig
-
-
-# ============================================================================
-# Error Types
-# ============================================================================
-
-
-class QuivraError(_QuivraError):
-    """Base exception for all Quivra errors.
-
-    Stability:
-        Exception hierarchy guaranteed stable within API version 1.x
-    """
-
-    pass
-
-
-class ExitCode(_ExitCode):
-    """Exit codes for CLI and validation.
-
-    Stability:
-        Enum values guaranteed stable within API version 1.x
-        New codes may be added but existing codes will not change
-    """
-
-    pass
-
-
-# ============================================================================
-# Custom Metrics
-# ============================================================================
-
-
-class MetricResult(_MetricResult):
-    """Result of a single metric computation.
-
-    Attributes:
-        value: The computed metric value (can be any type)
-        error: Error message if metric failed
-        details: Optional dictionary with additional information
-
-    Example:
-        >>> return MetricResult(value=0.95, details={"threshold": 0.9})
-
-    Stability:
-        Attributes guaranteed stable within API version 1.x
-    """
-
-    pass
+#: Result of a single metric computation.
+#:
+#: Attributes: ``value`` (the computed value, any type), ``error`` (message if
+#: the metric failed), ``details`` (optional dict of extra information).
+#:
+#: Stability: attributes stable within API version 1.x.
+MetricResult = _MetricResult
 
 
 def register(
@@ -243,9 +221,11 @@ def register(
 
     Example:
         >>> @register(description="Count null values")
-        >>> def custom_null_count(df: pl.LazyFrame) -> MetricResult:
+        ... def custom_null_count(df: pl.LazyFrame) -> MetricResult:
         ...     null_count = df.null_count().sum().collect().item()
         ...     return MetricResult(value=null_count)
+        >>> custom_null_count(pl.LazyFrame({"a": [1, None, 3]})).value
+        1
 
     Stability:
         Decorator signature guaranteed stable within API version 1.x

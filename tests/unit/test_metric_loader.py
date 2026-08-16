@@ -18,10 +18,19 @@ from quivra.metric_loader import (
 
 @pytest.fixture(autouse=True)
 def clear_registry_fixture():
+    """Isolate the registry and sys.modules, then restore both.
+
+    `sys.modules` was already being restored; the registry was not. That
+    combination is the worst of both: the loader sees the modules back in
+    `sys.modules` and skips re-importing them, so the metrics their
+    `@register` decorators would have re-registered never come back.
+    """
     original_modules = sys.modules.copy()
+    saved_registry = registry._REGISTRY.copy()
     registry._REGISTRY.clear()
     yield
     registry._REGISTRY.clear()
+    registry._REGISTRY.update(saved_registry)
     sys.modules.clear()
     sys.modules.update(original_modules)
 

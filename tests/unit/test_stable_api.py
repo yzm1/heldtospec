@@ -1,5 +1,7 @@
 """Tests for quivra.stable module - Forward-compatible API."""
 
+import enum
+
 import polars as pl
 import pytest
 
@@ -298,13 +300,27 @@ class TestDocumentation:
         assert validate_config.__doc__ is not None
         assert "Stability:" in validate_config.__doc__
 
-    def test_class_docstrings(self):
-        """Test all classes have docstrings."""
-        assert ValidationResult.__doc__ is not None
-        assert "Stability:" in ValidationResult.__doc__
+    def test_exported_types_are_documented(self):
+        """Every exported type carries a docstring, and its stability is stated.
 
-        assert MetricResult.__doc__ is not None
-        assert "Stability:" in MetricResult.__doc__
+        This previously asserted "Stability:" appeared in
+        ``ValidationResult.__doc__``, which held only because the module
+        declared wrapper *subclasses* - the defect that made ``isinstance``
+        and ``except`` fail against the stable API. The exports are aliases
+        now, so ``__doc__`` is the real type's, and the per-name stability
+        contract lives in the module docstring where a facade belongs.
+        """
+        import quivra.stable
+
+        for name in quivra.stable.__all__:
+            obj = getattr(quivra.stable, name)
+            if isinstance(obj, type) or callable(obj):
+                assert obj.__doc__, f"{name} has no docstring"
+
+        module_doc = quivra.stable.__doc__
+        assert "Stability:" in module_doc
+        for name in ("ValidationResult", "MetricResult", "QuivraError", "ExitCode"):
+            assert name in module_doc, f"{name} stability not documented"
 
     def test_stability_guarantees_documented(self):
         """Test that stability guarantees are clearly documented."""
@@ -322,7 +338,6 @@ class TestDocumentation:
 class TestUsageExamples:
     """Test usage examples from documentation."""
 
-    @pytest.mark.skip(reason="Integration test too slow for unit test suite")
     def test_basic_usage_example(self, tmp_path):
         """Test the basic usage example from module docstring."""
         # Create a minimal config file
@@ -370,3 +385,95 @@ validate:
 
         assert isinstance(result, MetricResult)
         assert result.value == 3
+
+
+class TestStableTypesAreTheRealTypes:
+    """The stable API must export the types Quivra actually uses.
+
+    These were declared as subclasses of the internal types
+    (``class ValidationResult(_ValidationResult): pass``), which inverts the
+    relationship a facade needs. Quivra raises and returns the *internal*
+    types, so a subclass declared in `stable` matches none of them - every
+    user who followed the module's own documented usage got error handling
+    that silently never fired and `isinstance` checks that were always False.
+
+    The one test that would have caught it was marked "too slow" and skipped;
+    it runs in about a second.
+    """
+
+    def test_exports_are_the_internal_types_not_subclasses(self):
+        import quivra.api
+        import quivra.config
+        import quivra.errors
+        import quivra.metric_result
+        import quivra.stable as stable
+
+        assert stable.ValidationResult is quivra.api.ValidationResult
+        assert stable.RootConfig is quivra.config.RootConfig
+        assert stable.QuivraError is quivra.errors.QuivraError
+        assert stable.ExitCode is quivra.errors.ExitCode
+        assert stable.MetricResult is quivra.metric_result.MetricResult
+
+    def test_except_quivra_error_catches_every_error_quivra_defines(self):
+        """`except QuivraError:` written against the stable API must work.
+
+        Enumerates quivra.errors rather than naming a few, so a new error
+        class that fails to derive from QuivraError is caught here too.
+        """
+        import inspect
+
+        import quivra.errors as errors
+
+        internal_base = errors.QuivraError
+        error_types = [
+            obj
+            for _, obj in inspect.getmembers(errors, inspect.isclass)
+            if issubclass(obj, internal_base) and obj is not internal_base
+        ]
+        assert len(error_types) > 20, (
+            f"expected many error types, got {len(error_types)}"
+        )
+
+        escaped = []
+        for exc_type in error_types:
+            try:
+                raise exc_type("boom")
+            except QuivraError:
+                pass
+            except Exception:
+                escaped.append(exc_type.__name__)
+        assert not escaped, f"escaped stable.QuivraError: {escaped}"
+
+    def test_config_error_from_validate_is_catchable(self, tmp_path):
+        """End-to-end: the documented `Raises: ConfigError` must be catchable."""
+        with pytest.raises(QuivraError):
+            validate(str(tmp_path / "does_not_exist.yaml"))
+
+    def test_validate_returns_an_instance_of_the_exported_type(self, tmp_path):
+        config_path = tmp_path / "c.yaml"
+        (tmp_path / "test.csv").write_text("col1,col2\n1,2\n3,4\n")
+        config_path.write_text(
+            """
+sources:
+  - name: test_data
+    files:
+      - alias: main
+        path: test.csv
+
+validate:
+  - name: basic_check
+    dataset: test_data
+    scope: table
+    checks:
+      - row_count
+"""
+        )
+        result = validate(str(config_path), validate_config_only=True)
+        assert isinstance(result, ValidationResult)
+
+    def test_exit_code_values_are_the_documented_ones(self):
+        """ExitCode is a plain class of ints, not an Enum - compare with ==."""
+        assert ExitCode.SUCCESS == 0
+        assert ExitCode.CONFIG_ERROR == 1
+        assert ExitCode.THRESHOLD_VIOLATION == 3
+        assert not isinstance(ExitCode.SUCCESS, enum.Enum)

@@ -10,9 +10,17 @@ from quivra.errors import ConfigError, MetricError
 
 @pytest.fixture(autouse=True)
 def clear_registry_fixture():
+    """Isolate the registry, then put back exactly what was there.
+
+    Clearing on the way out without restoring leaves the registry empty for
+    the rest of the session: `discover_and_load_all_metrics()` skips modules
+    already in `sys.modules`, so nothing can repopulate it.
+    """
+    saved = registry._REGISTRY.copy()
     registry._REGISTRY.clear()
     yield
     registry._REGISTRY.clear()
+    registry._REGISTRY.update(saved)
 
 
 # --- Tests ---
