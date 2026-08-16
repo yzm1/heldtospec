@@ -76,7 +76,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 33 (+1 partial, unverified) |
+| Audited so far | 34 (+1 partial, unverified) |
 | Findings open | 55 (54 fixed, 1 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
@@ -2115,3 +2115,32 @@ estimator prompt.
 dead — no caller passes it. It also had an ordering quirk (the `.pq`, `.ndjson`
 and `.ipc` clauses were not guarded by `not file_type_hint`, so an explicit
 hint could be overridden by the suffix). Both disappear with the rewrite.
+
+### ✅ `builder/utils/prompts.py` — 21 LOC — `safe_print` helper
+
+Not a defect, but worth writing down since it appears ~30 times across the
+builder: `safe_print` never does anything.
+
+Every call site is `print_result = questionary.print(...)` followed by
+`safe_print(print_result)`. In questionary 2.x, `print()` is annotated
+`-> None`, writes immediately via prompt_toolkit, and returns `None`:
+
+```
+questionary.print return annotation: None
+questionary.print(...) returned: None
+safe_print(that) -> None - returns at its first guard
+```
+
+So `safe_print` receives `None` on every call and returns at
+`if print_result is None: return`. Its docstring describes calling `.ask()` on
+a print result, which was presumably a real questionary API once; there is no
+print result to `.ask()` any more.
+
+Left alone deliberately — it is harmless, removing it would touch ~30 call
+sites across files already changed in this pass, and its defensive `try` would
+still be correct if questionary reverted. Recorded so the next reader does not
+assume output is being flushed by it. It does mean the handful of places that
+call `questionary.print(...)` *without* `safe_print` (e.g.
+`analysistask.py:243`) are not defects.
+
+**`src/quivra/builder/` is now complete — all 9 files audited.**
