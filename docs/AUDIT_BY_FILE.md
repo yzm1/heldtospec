@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 56 (+1 partial, unverified) |
-| Findings open | 97 (94 fixed, 3 recorded) |
+| Audited so far | 57 (+1 partial, unverified) |
+| Findings open | 99 (96 fixed, 3 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -3303,3 +3303,67 @@ zero hits.
 containing brackets makes the console/markdown output writer raise
 `MarkupError` from `rich/table.py`, reproduced end to end. Fifth instance of
 the untrusted-data-into-markup pattern; belongs to the `output/` audit.
+
+### ⚠️ `cli/main.py` — 644 LOC — CLI entry point and dispatcher
+
+Much of this file was already corrected while auditing the commands it
+dispatches: `--validate-config` (Finding 44), and the
+`handle_X(args); sys.exit(0)` sites for contract init, diff, doctor, generate,
+infer and lineage (Findings 69, 77, 80, 85, 89, 94). What follows is what
+belongs to `main.py` itself.
+
+**Finding 98 — MEDIUM: three documented exit codes were unreachable.**
+
+The top-level handler ended:
+
+```python
+except QuivraError as e:
+    ...
+    sys.exit(ExitCode.CONFIG_ERROR)
+```
+
+`QuivraError` is the base of the whole hierarchy, so a cancelled run, an
+expired timeout, a plugin failure and an unreadable file were all reported as
+"your config is broken". Checked directly:
+
+```
+TIMEOUT_ERROR: 0 site(s)
+CANCELLED:     0 site(s)
+PLUGIN_ERROR:  0 site(s)
+```
+
+Three codes published in the exit-code table that **no run could produce**.
+`ExitCode.CANCELLED` matters most: Ctrl-C is the one interrupt a user causes
+deliberately, and it reported a config error.
+
+`_exit_code_for` now maps the specific subclasses — `OperationCancelledError`
+→ CANCELLED, `TimeoutExpiredError` → TIMEOUT_ERROR, `PluginError` →
+PLUGIN_ERROR, `DataIngestError` → DATA_ERROR — and anything unmapped keeps
+CONFIG_ERROR, so the change only ever narrows a wrong answer into a right one.
+A test asserts that unchanged fallback, and another that subclasses resolve to
+the nearest mapping (`S3Error` → DATA_ERROR).
+
+**Honest limits of the reproduction.** I could not trigger the branch end to
+end: a missing data file already exits 2 from inside the pipeline, and a
+`--timeout 1` run over 400k rows finished inside the timeout. The claim rests
+on the code path plus the zero-usage grep, which is decisive for "these codes
+are unreachable" — and the tests exercise `_exit_code_for` directly rather
+than pretending to an end-to-end reproduction I do not have.
+
+**Finding 99 — LOW: the output metadata hardcoded the version.**
+
+`"quivra_version": "0.3.0"` — the only hardcoded version string in `src/`. It
+matched `__version__` at the time, so this was latent rather than live: it
+would have started reporting the wrong version at the next release. Now reads
+`__version__`.
+
+9 of the tests fail against the old code.
+
+**Verified clean:** the configured-output loop degrades sensibly — an entry
+with no `type`, or an unknown type, is logged and skipped rather than sinking
+a run whose metrics already computed. A missing data file exits 2 (DATA_ERROR)
+from the pipeline, so that path was already right.
+
+**Noted, not fixed:** `profile` and `watch` still discard their handlers'
+results in the dispatch. Both are fixed together with their own files, as the
+other five were.

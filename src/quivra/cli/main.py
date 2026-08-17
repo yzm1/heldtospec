@@ -17,10 +17,18 @@ from pathlib import Path
 
 from rich.console import Console
 
+from .. import __version__
 from ..cancellation import CancellationToken
 from ..config import RootConfig
 from ..dry_run import DryRunConfig, DryRunExecutor, DryRunLevel
-from ..errors import ExitCode, QuivraError
+from ..errors import (
+    DataIngestError,
+    ExitCode,
+    OperationCancelledError,
+    PluginError,
+    QuivraError,
+    TimeoutExpiredError,
+)
 from ..health import HealthServer
 from ..log import logger
 from ..metric_loader import discover_and_load_all_metrics
@@ -58,6 +66,35 @@ from .signals import SignalHandler
 # Builder feature flag: Set to True since v0.2.0 (Phase 5 complete).
 # This flag allows disabling the builder for maintenance or in minimal installations.
 BUILDER_AVAILABLE = True
+
+
+#: QuivraError subclasses that have a dedicated exit code, most specific
+#: first - `isinstance` matching walks this in order.
+_ERROR_EXIT_CODES: tuple[tuple[type[QuivraError], int], ...] = (
+    (OperationCancelledError, ExitCode.CANCELLED),
+    (TimeoutExpiredError, ExitCode.TIMEOUT_ERROR),
+    (PluginError, ExitCode.PLUGIN_ERROR),
+    (DataIngestError, ExitCode.DATA_ERROR),
+)
+
+
+def _exit_code_for(error: QuivraError) -> int:
+    """Pick the exit code that describes what actually went wrong.
+
+    This handler used to `sys.exit(ExitCode.CONFIG_ERROR)` for every
+    QuivraError, so a cancelled run, an expired timeout, a plugin failure and
+    an unreadable file were all reported as "your config is broken".
+    ExitCode.TIMEOUT_ERROR, ExitCode.CANCELLED and ExitCode.PLUGIN_ERROR were
+    documented in the exit-code table and used nowhere in src/ - a grep for
+    each returned zero hits - so no run could ever produce them.
+
+    Anything without a specific mapping keeps the previous CONFIG_ERROR, so
+    this only ever narrows a wrong answer into a right one.
+    """
+    for error_type, code in _ERROR_EXIT_CODES:
+        if isinstance(error, error_type):
+            return code
+    return ExitCode.CONFIG_ERROR
 
 
 def main() -> None:
@@ -575,7 +612,10 @@ def main() -> None:
                         metadata = {
                             "timestamp": datetime.datetime.now().isoformat(),
                             "duration_seconds": time.time() - start_time,
-                            "quivra_version": "0.3.0",
+                            # __version__, not a literal: this was the only
+                            # hardcoded version string in src/ and would drift
+                            # at the next release.
+                            "quivra_version": __version__,
                             "metrics_count": results_df.height
                             if not results_df.is_empty()
                             else 0,
@@ -631,7 +671,7 @@ def main() -> None:
                     suggestion="Check your configuration file",
                 )
                 print_error(error)
-                sys.exit(ExitCode.CONFIG_ERROR)
+                sys.exit(_exit_code_for(e))
             except Exception as e:
                 logger.critical(f"Unexpected critical error: {e}", exc_info=True)
                 error = format_config_error(

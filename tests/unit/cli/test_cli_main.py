@@ -467,3 +467,96 @@ def test_main_validate_fail(
     with pytest.raises(SystemExit) as exc:
         main()
     assert exc.value.code == 1
+
+
+# --- Added by the cli/main.py audit ---------------------------------------
+#
+# The top-level `except QuivraError` called sys.exit(ExitCode.CONFIG_ERROR)
+# for every quivra error, so a cancelled run, an expired timeout, a plugin
+# failure and an unreadable file were all reported as "your config is broken".
+# ExitCode.TIMEOUT_ERROR, ExitCode.CANCELLED and ExitCode.PLUGIN_ERROR were
+# documented in the exit-code table and used nowhere in src/ - a grep for each
+# returned zero hits - so no run could produce them.
+
+
+class TestExitCodeMapping:
+    @pytest.mark.parametrize(
+        "error_factory,expected_name",
+        [
+            (
+                lambda: __import__(
+                    "quivra.errors", fromlist=["x"]
+                ).OperationCancelledError(),
+                "CANCELLED",
+            ),
+            (
+                lambda: __import__("quivra.errors", fromlist=["x"]).TimeoutExpiredError(
+                    "t"
+                ),
+                "TIMEOUT_ERROR",
+            ),
+            (
+                lambda: __import__("quivra.errors", fromlist=["x"]).PluginError("p"),
+                "PLUGIN_ERROR",
+            ),
+            (
+                lambda: __import__("quivra.errors", fromlist=["x"]).DataIngestError(
+                    "d"
+                ),
+                "DATA_ERROR",
+            ),
+        ],
+    )
+    def test_specific_errors_get_their_own_code(self, error_factory, expected_name):
+        from quivra.cli.main import _exit_code_for
+        from quivra.errors import ExitCode
+
+        assert _exit_code_for(error_factory()) == getattr(ExitCode, expected_name)
+
+    def test_a_config_error_is_still_a_config_error(self):
+        from quivra.cli.main import _exit_code_for
+        from quivra.errors import ConfigError, ExitCode
+
+        assert _exit_code_for(ConfigError("bad")) == ExitCode.CONFIG_ERROR
+
+    def test_an_unmapped_error_keeps_the_previous_behaviour(self):
+        """This change should only narrow wrong answers, never widen them."""
+        from quivra.cli.main import _exit_code_for
+        from quivra.errors import ExitCode, MetricError
+
+        assert _exit_code_for(MetricError("boom")) == ExitCode.CONFIG_ERROR
+
+    def test_subclasses_resolve_to_the_nearest_mapping(self):
+        from quivra.cli.main import _exit_code_for
+        from quivra.errors import ExitCode, S3Error
+
+        # S3Error derives from RemoteSourceError -> DataIngestError
+        assert _exit_code_for(S3Error("net")) == ExitCode.DATA_ERROR
+
+    def test_the_documented_codes_are_now_reachable(self):
+        """All three were dead constants before."""
+        from quivra.cli.main import _ERROR_EXIT_CODES
+        from quivra.errors import ExitCode
+
+        reachable = {code for _, code in _ERROR_EXIT_CODES}
+        for name in ("CANCELLED", "TIMEOUT_ERROR", "PLUGIN_ERROR"):
+            assert getattr(ExitCode, name) in reachable, f"{name} still unreachable"
+
+
+def test_version_metadata_is_not_hardcoded():
+    """`quivra_version` was the literal "0.3.0" - the only such string in src/.
+
+    It happened to match `__version__` at the time, so this was latent rather
+    than live: it would have started reporting the wrong version at the next
+    release.
+    """
+    import inspect
+
+    import quivra
+    from quivra.cli import main as main_mod
+
+    source = inspect.getsource(main_mod)
+    assert f'"quivra_version": "{quivra.__version__}"' not in source, (
+        "the version is hardcoded next to quivra_version"
+    )
+    assert '"quivra_version": __version__' in source
