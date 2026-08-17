@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 89 (+1 partial, unverified) |
-| Findings open | 159 (154 fixed, 5 recorded) |
+| Audited so far | 91 (+1 partial, unverified) |
+| Findings open | 160 (155 fixed, 5 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -5073,4 +5073,55 @@ does guarantee, one pinning the limitation so it is recorded rather than
 rediscovered.
 
 **The `execution/` package is complete: 3 files, 2 findings.**
+
+## `generate/` package
+
+### ⚠️ `generate/generators.py` — 45 LOC — synthetic data generation
+
+**Finding 160 — MEDIUM — every same-typed column generated identical data.**
+Each column generator was handed `spec.seed` unchanged, so two integer columns
+over the same range came out byte-for-byte equal:
+
+```
+┌─────┬─────┬─────┐
+│ a   ┆ b   ┆ id  │
+╞═════╪═════╪═════╡
+│ 90  ┆ 90  ┆ 86  │
+│ 774 ┆ 774 ┆ 695 │
+│ 655 ┆ 655 ┆ 976 │
+│ 439 ┆ 439 ┆ 201 │
+└─────┴─────┴─────┘
+  columns a and b identical: True
+```
+
+For synthetic *test* data that is close to useless: a generated dataset is
+usually there to exercise correlation, joins, cross-column uniqueness or drift,
+and every same-typed pair arrived perfectly correlated — so any check of those
+properties against generated data was measuring an artefact of the generator.
+
+Each column now derives its own seed from the table's. Two details mattered:
+the derivation keys on the column **name**, not its position, so reordering
+columns does not silently change the data; and it uses `zlib.crc32` rather than
+`hash()`, because `hash()` on a string is randomised per process — which would
+have traded a correlation bug for the reproducibility bug just fixed in `diff/`.
+There is a subprocess test under three `PYTHONHASHSEED` values pinning that.
+
+```
+  columns independent: True
+  a: [901, 517, 658, 934, 992] b: [736, 650, 135, 998, 571]
+  same seed reproduces: True
+  different seed differs: True
+  reordering columns keeps each column's data: True
+```
+
+**verified_clean:**
+- `unique=True` is genuinely enforced, and refuses the impossible rather than
+  silently repeating values: `ValueError: Cannot generate 20 unique integers in
+  range [1, 5]`.
+- The generate → validate round-trip works: `quivra generate -c c.yaml --rows
+  20 --seed 42 --format csv` followed by `quivra -c c.yaml` against the
+  generated file exits 0.
+- `GenerationPlan.seed` is never read — `planner.plan()` sets both it and
+  `TableSpec.seed` to the same value, and only the latter is used. Harmless
+  redundancy rather than a defect, noted so it is not mistaken for a live knob.
 
