@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 46 (+1 partial, unverified) |
-| Findings open | 79 (77 fixed, 2 recorded) |
+| Audited so far | 47 (+1 partial, unverified) |
+| Findings open | 82 (80 fixed, 2 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -2758,3 +2758,64 @@ keeping sign and magnitude visible to a reader.
 
 **Verified clean:** `asdict()` round-trips the dataclasses without loss;
 `--format json` and the console path render from the same `DiffResult`.
+
+### ⚠️ `cli/doctor.py` — 162 LOC — `quivra doctor`
+
+**Finding 80 — HIGH: `quivra doctor` printed problems and then exited 0.**
+
+`run_doctor` returned `None` and `main.py` called `sys.exit(0)`, so:
+
+```
+❌ Configuration invalid: Invalid configuration in ...
+  exit: 0
+```
+
+Missing config file: also exit 0. `check_dependencies` even computed
+`issues_found` — for a *core* dependency being absent — and dropped it on the
+floor. A diagnostic command that cannot fail is no use in a setup script or a
+CI preflight, which is the only reason to have one.
+
+Each check now returns whether it found a problem, `run_doctor` returns an
+exit code, and `main.py` propagates it: invalid config → 1, missing file → 1,
+valid config → 0, no config given → 0. That last case matters, since the risk
+of this change is failing a healthy environment.
+
+**Finding 81 — MEDIUM: `doctor` printed credentials in clear.**
+
+Its env-var masking used a private list — `SECRET`, `KEY`, `PASSWORD`,
+`TOKEN` — which misses two entries of the shared `_CREDENTIAL_KEYS`
+vocabulary that `errors.py` and the log redaction already use:
+
+```
+QUIVRA_API_TOKEN  ********
+QUIVRA_AUTH       bearer-abc123     <- LEAKED
+QUIVRA_DB_PWD     hunter2           <- LEAKED
+```
+
+`doctor` output is precisely what people paste into bug reports and support
+threads, so this is the worst place for a masking gap. Now shares
+`_CREDENTIAL_KEYS`, so the two lists cannot drift; a test asserts every entry
+of that vocabulary is masked, and another that `QUIVRA_LOG_LEVEL` is still
+shown — masking everything would make the diagnostic useless. Eighth instance
+of the duplicated-list pattern.
+
+**Finding 82 — LOW: the config summary never printed.**
+
+```python
+if hasattr(config, "datasets"): ...
+if hasattr(config, "checks"): ...
+```
+
+`RootConfig` has `data_sources` and `analysis_tasks`; neither `datasets` nor
+`checks` exists, so both branches were dead and `doctor` never showed the
+summary it promised. Third instance of attribute names that were never right
+on an untested path (Findings 49, 75). Now prints real counts.
+
+6 of the 14 tests fail against the old code.
+
+**A note on the teeth check.** It first showed *nothing* failing, because the
+test module imported the new private helper at module scope and the whole file
+errored during collection against the old build. That hides which behaviours
+actually regressed, so the private import moved inside the two tests that need
+it. Worth remembering generally: a module-level import of a newly added symbol
+turns a teeth check into a collection error.

@@ -182,8 +182,8 @@ def main() -> None:
                 # If from doctor parser (doctor -c ...)
                 config_path = str(args.config)
 
-        run_doctor(config_path=config_path, quiet=args.quiet)
-        sys.exit(0)
+        # Was `run_doctor(...); sys.exit(0)`, discarding the diagnosis.
+        sys.exit(run_doctor(config_path=config_path, quiet=args.quiet))
 
     # Handle migrate subcommand or legacy flag
     if hasattr(args, "func"):

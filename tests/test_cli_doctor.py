@@ -69,3 +69,111 @@ def test_check_config_invalid_quiet(mock_console, tmp_path):
 
     # Error should be printed
     mock_console.print.assert_called()
+
+
+# --- Added by the cli/doctor.py audit -------------------------------------
+#
+# `quivra doctor` exited 0 unconditionally: run_doctor returned None and
+# main.py called sys.exit(0), so it printed "Configuration invalid" and then
+# told the caller everything was fine. check_dependencies computed
+# `issues_found` and dropped it on the floor.
+#
+# Its env-var masking used its own list - SECRET/KEY/PASSWORD/TOKEN - which
+# missed `pwd` and `auth`, so QUIVRA_DB_PWD and QUIVRA_AUTH were printed in
+# clear in the output people paste into bug reports.
+#
+# And the config summary read config.datasets / config.checks, neither of
+# which exists on RootConfig, so it never printed.
+
+import io
+
+from quivra.errors import ExitCode
+
+# `check_environment` and `run_doctor` are imported at the top of this file.
+# The private `_looks_like_a_secret` is imported inside the two tests that
+# need it, so the rest of the module still collects against an older build -
+# a module-level import of a new private helper turns every teeth check into
+# a collection error and hides which behaviours actually regressed.
+
+
+class TestExitCode:
+    def test_invalid_config_is_reported(self, tmp_path):
+        bad = tmp_path / "bad.yaml"
+        bad.write_text("sources:\n  - name: d\n    bogus_field: 1\n", encoding="utf-8")
+        assert run_doctor(config_path=str(bad), quiet=True) != ExitCode.SUCCESS
+
+    def test_missing_config_is_reported(self, tmp_path):
+        assert run_doctor(config_path=str(tmp_path / "nope.yaml"), quiet=True) != 0
+
+    def test_valid_config_succeeds(self, tmp_path):
+        good = tmp_path / "good.yaml"
+        good.write_text("sources: []\nvalidate: []\n", encoding="utf-8")
+        assert run_doctor(config_path=str(good), quiet=True) == ExitCode.SUCCESS
+
+    def test_no_config_succeeds(self):
+        """The risk of this change is failing a healthy environment."""
+        assert run_doctor(config_path=None, quiet=True) == ExitCode.SUCCESS
+
+
+class TestSecretMasking:
+    @staticmethod
+    def _render_env(monkeypatch, **env):
+        for key in list(__import__("os").environ):
+            if key.startswith("QUIVRA_"):
+                monkeypatch.delenv(key, raising=False)
+        for key, value in env.items():
+            monkeypatch.setenv(key, value)
+        buf = io.StringIO()
+        check_environment(Console(file=buf, width=200, no_color=True), quiet=False)
+        return buf.getvalue()
+
+    def test_pwd_and_auth_are_masked(self, monkeypatch):
+        out = self._render_env(
+            monkeypatch,
+            QUIVRA_DB_PWD="hunter2",
+            QUIVRA_AUTH="bearer-abc123",
+            QUIVRA_API_TOKEN="t0ps3cret",
+        )
+        for secret in ("hunter2", "bearer-abc123", "t0ps3cret"):
+            assert secret not in out, f"{secret!r} was printed in clear"
+
+    def test_non_secret_values_are_still_shown(self, monkeypatch):
+        """Masking everything would make the diagnostic useless."""
+        out = self._render_env(monkeypatch, QUIVRA_LOG_LEVEL="INFO")
+        assert "INFO" in out
+
+    def test_masking_matches_the_shared_credential_vocabulary(self):
+        from quivra.cli.doctor import _looks_like_a_secret
+        from quivra.errors import _CREDENTIAL_KEYS
+
+        for key in _CREDENTIAL_KEYS:
+            assert _looks_like_a_secret(f"QUIVRA_{key.upper()}"), key
+
+    def test_a_plain_name_is_not_treated_as_a_secret(self):
+        from quivra.cli.doctor import _looks_like_a_secret  # noqa: PLC0415
+
+        assert not _looks_like_a_secret("QUIVRA_LOG_LEVEL")
+        assert not _looks_like_a_secret("QUIVRA_CACHE_DIR")
+
+
+class TestConfigSummary:
+    def test_summary_prints_real_counts(self, tmp_path):
+        cfg = tmp_path / "c.yaml"
+        cfg.write_text(
+            "sources:\n"
+            "  - name: d\n"
+            "    files: [{alias: main, path: d.csv}]\n"
+            "validate:\n"
+            "  - name: t\n"
+            "    dataset: d\n"
+            "    scope: table\n"
+            "    checks: [row_count]\n",
+            encoding="utf-8",
+        )
+        buf = io.StringIO()
+        from quivra.cli.doctor import check_config
+
+        check_config(Console(file=buf, width=200, no_color=True), str(cfg), quiet=False)
+        out = buf.getvalue()
+        assert "Data sources: 1" in out
+        assert "Analysis tasks: 1" in out

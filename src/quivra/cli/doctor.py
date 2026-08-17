@@ -12,7 +12,7 @@ from rich.table import Table
 from rich.text import Text
 
 from .. import __version__
-from ..errors import ConfigError
+from ..errors import _CREDENTIAL_KEYS, ConfigError, ExitCode
 from .config_loader import load_configs_from_paths
 
 
@@ -23,7 +23,19 @@ def get_installed_version(package: str) -> str | None:
         return None
 
 
-def check_dependencies(console: Console, quiet: bool = False):
+def _looks_like_a_secret(var_name: str) -> bool:
+    """True when an environment variable's name suggests it holds a credential.
+
+    Shares `errors._CREDENTIAL_KEYS` with the log redaction so the two cannot
+    drift; `doctor` previously kept its own shorter list.
+    """
+    lowered = var_name.lower()
+    return any(key in lowered for key in _CREDENTIAL_KEYS)
+
+
+def check_dependencies(console: Console, quiet: bool = False) -> bool:
+    """Render the dependency table. Returns True if a *core* package is
+    missing, so the caller can exit non-zero."""
     table = Table(title="Dependencies", box=None)
     table.add_column("Package", style="cyan")
     table.add_column("Type", style="magenta")
@@ -69,8 +81,12 @@ def check_dependencies(console: Console, quiet: bool = False):
         console.print(table)
         console.print()
 
+    # `issues_found` used to be computed and then dropped on the floor, so a
+    # missing core dependency was displayed and then reported as success.
+    return issues_found
 
-def check_environment(console: Console, quiet: bool = False):
+
+def check_environment(console: Console, quiet: bool = False) -> None:
     quivra_vars = [k for k in os.environ if k.startswith("QUIVRA_")]
 
     if not quivra_vars:
@@ -87,16 +103,23 @@ def check_environment(console: Console, quiet: bool = False):
 
     for var in sorted(quivra_vars):
         val = os.environ[var]
-        if "SECRET" in var or "KEY" in var or "PASSWORD" in var or "TOKEN" in var:
+        # `doctor` output is what people paste into bug reports, so this has
+        # to match the same vocabulary the log redaction uses. Its own list -
+        # SECRET/KEY/PASSWORD/TOKEN - missed `pwd` and `auth`, so QUIVRA_DB_PWD
+        # and QUIVRA_AUTH were printed in clear.
+        if _looks_like_a_secret(var):
             val = "********"
-        table.add_row(var, val)
+        table.add_row(Text(var), Text(val))
 
     if not quiet:
         console.print(table)
         console.print()
 
 
-def check_config(console: Console, config_path: str | None, quiet: bool = False):
+def check_config(
+    console: Console, config_path: str | None, quiet: bool = False
+) -> bool:
+    """Validate the config if one was given. Returns True if it is broken."""
     if not config_path:
         if not quiet:
             console.print(
@@ -106,14 +129,14 @@ def check_config(console: Console, config_path: str | None, quiet: bool = False)
                     border_style="dim",
                 )
             )
-        return
+        return False
 
     if not quiet:
         console.print(f"Validating configuration: [bold]{config_path}[/bold]")
 
     if not os.path.exists(config_path):
         console.print(f"[bold red]Error:[/bold red] File not found: {config_path}")
-        return
+        return True
 
     try:
         # We try to load the config which implicitly validates it
@@ -123,19 +146,29 @@ def check_config(console: Console, config_path: str | None, quiet: bool = False)
             console.print("[bold green]✅ Configuration is valid![/bold green]")
 
             # Print summary
-            if hasattr(config, "datasets"):
-                console.print(f"  • Datasets: {len(config.datasets)}")
-            if hasattr(config, "checks"):
-                console.print(f"  • Checks: {len(config.checks)}")
+            # These read `config.datasets` and `config.checks`, neither of
+            # which exists on RootConfig, so the summary never printed.
+            console.print(f"  • Data sources: {len(config.data_sources)}")
+            console.print(f"  • Analysis tasks: {len(config.analysis_tasks)}")
+        return False
 
     except ConfigError as e:
         console.print(f"[bold red]❌ Configuration invalid:[/bold red] {e}")
+        return True
     except Exception as e:
         console.print(f"[bold red]❌ Unexpected error loading config:[/bold red] {e}")
+        return True
 
 
-def run_doctor(config_path: str | None = None, quiet: bool = False):
-    """Diagnose setup issues and environment configuration."""
+def run_doctor(config_path: str | None = None, quiet: bool = False) -> int:
+    """Diagnose setup issues and environment configuration.
+
+    Returns an exit code. `quivra doctor` used to exit 0 unconditionally -
+    `run_doctor` returned None and `main.py` called `sys.exit(0)` - so it
+    reported a missing core dependency or an invalid config and then told the
+    caller everything was fine. A diagnostic command that cannot fail is no
+    use in a setup script or CI.
+    """
     console = Console()
 
     if not quiet:
@@ -145,9 +178,11 @@ def run_doctor(config_path: str | None = None, quiet: bool = False):
         )
         console.print()
 
-    check_dependencies(console, quiet=quiet)
+    deps_broken = check_dependencies(console, quiet=quiet)
     check_environment(console, quiet=quiet)
-    check_config(console, config_path, quiet=quiet)
+    config_broken = check_config(console, config_path, quiet=quiet)
+
+    return ExitCode.CONFIG_ERROR if (deps_broken or config_broken) else ExitCode.SUCCESS
 
 
 def register_doctor_commands(subparsers: argparse._SubParsersAction) -> None:
