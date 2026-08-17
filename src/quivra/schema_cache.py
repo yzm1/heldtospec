@@ -114,7 +114,10 @@ class SchemaCache:
         # We use the absolute path string as the key source.
         # The validity is checked via mtime/size in the content.
         path_str = str(path.absolute())
-        return hashlib.md5(path_str.encode("utf-8")).hexdigest()
+        # usedforsecurity=False: this is a cache key, not a security digest.
+        # A bare hashlib.md5() raises ValueError on a FIPS-enabled
+        # interpreter, which would break schema caching outright there.
+        return hashlib.md5(path_str.encode("utf-8"), usedforsecurity=False).hexdigest()
 
     def _serialize_schema(self, schema: pl.Schema) -> dict[str, str]:
         """Convert Polars Schema to a JSON-serializable dictionary."""

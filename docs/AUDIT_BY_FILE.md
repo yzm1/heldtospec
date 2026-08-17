@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 64 (+1 partial, unverified) |
-| Findings open | 111 (108 fixed, 3 recorded) |
+| Audited so far | 65 (+1 partial, unverified) |
+| Findings open | 112 (109 fixed, 3 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -3691,3 +3691,47 @@ verification caught it still failing.
 
 Also tidied: the optional-Rich guard imported `Progress as RichProgress` and
 never used the name.
+
+### ⚠️ `cli/runner.py` — 386 LOC — pipeline orchestration for the CLI
+
+Several of this file's defects were already fixed in earlier passes and carry
+comments saying so: `validate_only` was inert, and `degradation.continue_on_error`
+in YAML had no effect. What remains:
+
+**Finding 112 — LOW: two non-security hashes break on FIPS hosts.**
+
+`hashlib.md5()` is used twice as a *fingerprint* — a config-change hash for
+`--store-results` here, and the schema cache key in `schema_cache.py`. On a
+FIPS-enabled interpreter a bare `hashlib.md5()` raises
+`ValueError: [digital envelope routines] unsupported`, so both features would
+fail outright on a compliant host, for hashes that were never
+security-relevant. Both now pass `usedforsecurity=False`, which is the
+documented way to say so.
+
+Fixed in both files together: it is one defect with one remedy, and leaving
+`schema_cache.py` would mean schema caching still broke there. A test scans
+both modules for unmarked `md5`/`sha1`, so a third one fails immediately.
+
+**Verified clean — and one thing I decided *not* to call a defect.** The exit
+code precedence at lines 229–246 decides between `THRESHOLD_VIOLATION` and
+`PARTIAL_SUCCESS` by sniffing whether any record's value starts with
+`"ERROR:"`. A string-prefix test driving an exit code looks fragile, so I
+checked whether it is arbitrary: it is not. `evaluator.py:115` writes exactly
+`f"ERROR: {result.error}"`, and `validation/thresholds.py` documents the
+convention. It is the codebase's actual contract, consistently applied. A
+metric legitimately returning a string beginning `"ERROR:"` would be
+misclassified, but that is contrived, and rewriting the precedence logic on
+that basis would be speculative. Left alone deliberately, and recorded so the
+reasoning is visible rather than implied by silence.
+
+The block is, however, thick with unresolved reasoning-aloud comments
+("Or maybe PARTIAL_SUCCESS > THRESHOLD_VIOLATION?"). Not changed — the
+behaviour is right and rewriting comments risks changing meaning I have not
+verified.
+
+**A second self-inflicted false positive, caught before recording.** The first
+version of the FIPS test matched `hashlib.md5()` inside the explanatory comment
+I had just written beside the call, and failed. Comments are now stripped
+before scanning. That is twice this session a naive regex over source text has
+produced a false alarm (see `cli/parser.py`); both were caught by running the
+check rather than trusting it.

@@ -261,7 +261,13 @@ def run_pipeline(
                 # Generate a rough hash of the active configuration to detect changes
                 # In a real scenario, this should be deterministic canonical JSON/YAML
                 config_repr = str([t.model_dump_json() for t in cfg.analysis_tasks])
-                config_hash = hashlib.md5(config_repr.encode("utf-8")).hexdigest()
+                # usedforsecurity=False: this is a change-detection
+                # fingerprint, not a security digest, and a bare hashlib.md5()
+                # raises ValueError on a FIPS-enabled interpreter - which would
+                # take down --store-results on a compliant host.
+                config_hash = hashlib.md5(
+                    config_repr.encode("utf-8"), usedforsecurity=False
+                ).hexdigest()
 
                 # Determine status string
                 status_str = "success"
