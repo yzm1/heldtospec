@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 253 |
-| Audited so far | 80 (+1 partial, unverified) |
-| Findings open | 148 (143 fixed, 5 recorded) |
+| Audited so far | 82 (+1 partial, unverified) |
+| Findings open | 153 (148 fixed, 5 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -4791,4 +4791,82 @@ run dataset-wide. Rewritten to assert the column scopes the check and that
 turns one wrong parameter name into a different and more confusing error, and
 for a metric whose parameters are all optional it would silently compute a
 wrong answer instead of failing. IC-62.
+
+### ⚠️ `contracts/models.py` — 83 LOC — the contract schema
+
+**Finding 149 — HIGH — a contract silently dropped every constraint its author
+mistyped.** Only `ColumnConstraint` set `extra="forbid"`; every other model
+accepted unknown keys:
+
+```
+  typos accepted -> nullable=True   (author wrote nullible: false)
+                    unique=False    (author wrote uniqe: true)
+                    max_null_percentage=None (author wrote max_null_percantage)
+                    owner=None      (author wrote ownr)
+```
+
+On a config that is bad; on a *contract* it is worse, because the weakened
+promise is then published to consumers as though it were what was written. All
+contract models now forbid extras and name the offending key.
+
+**Finding 150 — MEDIUM — `max_null_percentage` was unbounded.** It is a
+fraction, so writing `50` for "50%" — the obvious mistake — became a limit of
+5000 against a metric that reports 0–100:
+
+```
+  max_null_percentage=50 -> enforced as max=5000.0 (never violated)
+```
+
+Now constrained to 0–1, as are `min_validity` and `min_rows` (which accepted
+negatives).
+
+**Finding 151 — HIGH — `contract.checks` was accepted, documented and never
+executed.** The model has it, `docs_generator` publishes it under
+"## Data Quality Checks", and the mapper ignored the field entirely:
+
+```
+  contract declares 1 check(s); mapper produces 0
+```
+
+An `expr` has a natural pass condition — every row satisfies it — so it now
+becomes an `expr_check` expecting 100%:
+
+```
+  all positive  -> exit=0
+  one negative  -> exit=3
+    Threshold violation: expr_check on amount: 50.0 eq 100.0
+```
+
+A bare `metric:` with no expected value cannot fail, and `ContractCheck` has no
+field to express one, so that case warns rather than pretending.
+
+**Finding 152 — MEDIUM — table-level checks were evaluated once per column.**
+Wiring up `contract.checks` exposed it: a check with no column fell back to
+`column_global`, which iterates every column, so a table-level expression died
+on the slices that lacked the columns it named:
+
+```
+ERROR Error in expr_check: unable to find column "amount"; valid columns: ["label"]
+   two columns, all amounts positive -> exit=6
+```
+
+The fallback is now `table`. `row_count` from the completeness SLA benefits
+too — it had been evaluated once per column.
+
+### ⚠️ `contracts/parser.py` — 31 LOC — contract loading
+
+**Finding 153 — LOW — unusable contract files surfaced as Python internals.**
+`ContractFile(**data)` with an empty file, a comments-only file, or a
+list-rooted one:
+
+```
+  empty.yaml     TypeError: ContractFile() argument after ** must be a mapping, not NoneType
+  list.yaml      TypeError: ContractFile() argument after ** must be a mapping, not list
+```
+
+Not one of which mentions the contract, the file, or what was wrong. Same shape
+as Finding 128 in the config loader, and the same fix. Validation errors now
+name the file too.
+
+**The `contracts/` package is complete: 6 files, 13 findings.**
 

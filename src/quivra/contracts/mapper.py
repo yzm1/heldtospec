@@ -244,6 +244,48 @@ def contract_to_checks(
                 contract.sla.quality.min_validity,
             )
 
+    # 3. Explicit checks.
+    #
+    # `contract.checks` was accepted by the model and published by
+    # docs_generator under "## Data Quality Checks" - and produced nothing:
+    #
+    #   contract declares 1 check(s); mapper produces 0
+    #
+    # An `expr` has a natural pass condition (every row satisfies it), so it
+    # becomes an `expr_check`, which returns the percentage of rows where the
+    # expression is true.
+    for check in contract.checks:
+        if check.expr:
+            checks.append(
+                CheckDefinition(
+                    dataset=dataset_name,
+                    scope="table",
+                    metric=ParameterizedMetric(
+                        name="expr_check", params={"expression": check.expr}
+                    ),
+                    expect=Condition(eq=100.0),
+                )
+            )
+        elif check.metric:
+            # A bare metric name carries no pass condition, so it cannot fail.
+            # `ContractCheck` has no field to express one, so this is not
+            # something the mapper can fix - but it must not look enforced.
+            logger.warning(
+                "Contract '%s' check '%s' names metric '%s' with no expected "
+                "value, so it cannot fail. Use `expr` for a condition, or a "
+                "column constraint.",
+                contract.name,
+                check.name,
+                check.metric,
+            )
+        else:
+            logger.warning(
+                "Contract '%s' check '%s' has neither `expr` nor `metric` and "
+                "does nothing.",
+                contract.name,
+                check.name,
+            )
+
     return checks
 
 
@@ -322,7 +364,14 @@ def checks_to_v1_config(checks: list[CheckDefinition], data_path: Path) -> RootC
         #
         # `columns: {name: [metric]}` under `each_column` applies it to exactly
         # the column the contract named.
-        view = "column_global"
+        # A check with no column is table-level. It used to fall back to
+        # `column_global`, which iterates every column, so a table-level
+        # expression was evaluated once per column and died on the slices that
+        # did not contain the columns it names:
+        #
+        #   Error in expr_check: unable to find column "amount";
+        #     valid columns: ["label"]        -> exit 6
+        view = "table"
         if check.scope == "each_row":
             view = "each_row"
         elif check.column:
