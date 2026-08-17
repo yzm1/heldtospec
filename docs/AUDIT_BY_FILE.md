@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 55 (+1 partial, unverified) |
-| Findings open | 95 (92 fixed, 3 recorded) |
+| Audited so far | 56 (+1 partial, unverified) |
+| Findings open | 97 (94 fixed, 3 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -3243,3 +3243,63 @@ The same applied to `deps --check`; its `if args.check:` guard was also dead,
 prints `[WARNING] Dataset 'never_used' is defined but has no checks or columns
 associated.` and exits 1, so the issues it finds are actually gateable; `show`
 still renders mermaid and dot and exits 0.
+
+### ⚠️ `cli/log.py` — 91 LOC — CLI logging configuration
+
+**Finding 96 — HIGH (security): `--redact-secrets` did not redact quivra's own
+logs.**
+
+`configure_logging` attaches `RedactingFilter` to the handler that
+`basicConfig` installs on the **root** logger. But the quivra logger has its
+own handler and `propagate=False`, so its records never reach the root handler
+— and therefore never met the filter. Verified in a subprocess against real
+stderr:
+
+```
+ERROR    [quivra] connecting with password=hunter2 token=abc123
+```
+
+The flag exists to keep credentials out of terminal output and CI logs, and it
+silently did nothing for exactly the messages most likely to contain them:
+quivra's own connection and config logging. Findings 32–34 fixed how
+`RedactingFilter` behaves; this is the discovery that it was never applied.
+
+Filters attach per handler, so the fix adds it to the quivra logger's handlers
+too, skipping any that already carry one. Tests assert redaction with the flag
+on (including through a child logger like `quivra.evaluator`, which is how
+modules actually log), *and* that the message is untouched with the flag off —
+the risk of the fix being redacting when nobody asked.
+
+**A false negative in my own probe, worth recording.** In-process
+`contextlib.redirect_stderr` reported `SECRET LEAKED: False` for the *leaking*
+build, because the handler holds a reference to the original stream. The
+capture was wrong, not the code — the leak was visible in the terminal above
+the assertion. The tests run as subprocesses against real stderr for that
+reason. This is the fifth time in this audit that a lenient in-process check
+nearly passed a real defect.
+
+**Finding 97 — LOW: the root handler parsed every log message as markup.**
+
+`RichHandler(markup=True)`. Rich raises `MarkupError` on unbalanced brackets,
+and logging swallows handler exceptions — so the message is lost and a
+traceback is printed in its place. Demonstrated directly against a
+`RichHandler`.
+
+**Severity corrected downward after checking reachability.** I first assumed
+this affected quivra's messages and pointed at a real run that produced two
+`MarkupError` tracebacks. Checking properly, those came from
+`output/plugins.py` building a Rich table, not from logging — the before/after
+traces are identical and there are no `Logging error` markers. quivra's own
+records never reach the root handler at all. This only affects third-party
+libraries logging through root (polars, httpx, urllib3, fsspec), which can
+certainly emit bracketed paths, but the exposure is far narrower than the
+first reading. Fixed anyway because it is free: nothing in quivra's logging
+embeds markup — a grep for `[/bold]`-style tags in `logger.*` calls returns
+zero hits.
+
+5 of the 7 tests fail against the old code.
+
+**Recorded for `output/plugins.py`, not fixed here (IC-52):** a column name
+containing brackets makes the console/markdown output writer raise
+`MarkupError` from `rich/table.py`, reproduced end to end. Fifth instance of
+the untrusted-data-into-markup pattern; belongs to the `output/` audit.

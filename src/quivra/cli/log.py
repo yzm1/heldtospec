@@ -51,7 +51,16 @@ def configure_logging(
         show_path = verbosity >= 3
         rich_handler = RichHandler(
             rich_tracebacks=True,
-            markup=True,
+            # markup=False deliberately. Log messages carry column names,
+            # file paths and error text, none of which is markup. With
+            # markup=True a column called `a[/b]c` made Rich raise
+            # MarkupError inside the handler; logging swallows handler
+            # exceptions, so the message was lost and a traceback was dumped
+            # to stderr in its place. A real run over such a CSV produced two
+            # of them. Nothing in quivra's own logging embeds markup - grep
+            # for `[/bold]`-style tags in logger calls returns nothing - so
+            # this only ever cost us.
+            markup=False,
             show_path=show_path,
             tracebacks_show_locals=verbosity >= 3,
         )
@@ -72,6 +81,23 @@ def configure_logging(
     # Ensure quivra logger follows this level
     logger = logging.getLogger(LOGGER_NAME)
     logger.setLevel(level)
+
+    # ...and that redaction actually covers quivra's own messages.
+    #
+    # The filter above is attached to the handler `basicConfig` installs on the
+    # ROOT logger. The quivra logger has its own handler and `propagate=False`,
+    # so its records never reach the root handler - and therefore never met the
+    # filter. `--redact-secrets` silently did nothing for the logs most likely
+    # to contain credentials; verified in a subprocess against real stderr:
+    #
+    #   ERROR [quivra] connecting with password=hunter2 token=abc123
+    #
+    # Filters are attached per handler, and adding the same filter twice would
+    # redact twice (harmless but wasteful), so each handler is checked first.
+    if redact_secrets:
+        for existing in logger.handlers:
+            if not any(isinstance(f, RedactingFilter) for f in existing.filters):
+                existing.addFilter(RedactingFilter())
 
     # Third-party library verbosity based on -v count
     if verbosity >= 2:
