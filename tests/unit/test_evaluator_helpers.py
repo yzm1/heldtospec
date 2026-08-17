@@ -246,9 +246,7 @@ def test_check_thresholds_eq_with_float():
 def test_check_thresholds_eq_combined_with_min_max():
     # Test that eq can be used alongside min/max in the same rule
     metrics = [{"metric": "value", "column": "all", "value": 50}]
-    rules = {
-        "value": ThresholdRule(min=0, max=100, eq=50)
-    }
+    rules = {"value": ThresholdRule(min=0, max=100, eq=50)}
     violations = check_thresholds(metrics, rules, {})
     # Should pass eq, min, and max checks
     assert len(violations) == 0
@@ -331,34 +329,62 @@ def testexecute_metric_with_parameters():
     assert duration_ms >= 0
 
 
-def testexecute_metric_typeerror_retry(caplog):
-    # Metric that doesn't accept parameters
+def testexecute_metric_rejects_a_parameter_the_metric_cannot_accept(caplog):
+    """This test used to assert the opposite.
+
+    It configured `{"param": "value"}` for a metric that takes none and
+    asserted the result was 100 - the value produced by silently retrying with
+    no parameters at all. That fallback is what let a mistyped parameter name
+    return a confident wrong number: for a metric whose parameters are all
+    optional, the retry succeeded and computed with the defaults, so the user
+    asked for `factor: 10.0`, got the answer for `factor: 1.0`, and nothing in
+    the result said so.
+    """
+
     def old_metric(lf):
         return 100
 
     lf = pl.LazyFrame({"a": [1, 2, 3]})
-    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
+    with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
         result, duration_ms = execute_metric(
             "old_metric", old_metric, lf, {"param": "value"}, "test_task"
         )
 
-    # Should succeed with retry
-    assert result.value == 100
+    assert result.value is None
+    assert "'param'" in result.error
     assert duration_ms >= 0
-    assert any(
-        "Metric doesn't accept parameters" in record.message
-        for record in caplog.records
-    )
+
+
+def testexecute_metric_runs_a_no_parameter_metric_bare(caplog):
+    """The other half: no parameters configured, so nothing to reject."""
+
+    def old_metric(lf):
+        return 100
+
+    lf = pl.LazyFrame({"a": [1, 2, 3]})
+    result, duration_ms = execute_metric("old_metric", old_metric, lf, {}, "test_task")
+
+    assert result.value == 100
+    assert result.error is None
+    assert duration_ms >= 0
 
 
 def testexecute_metric_typeerror_retry_fails(caplog):
+    """A TypeError raised *inside* the metric must still surface as one.
+
+    This passed a bogus `{"param": "value"}` that the metric could not accept,
+    so with the pre-flight parameter check it never reached the metric body at
+    all - the fixture masked the very thing the test is named for. It now calls
+    the metric cleanly, so the internal TypeError is what is being tested.
+    """
+
     def broken_metric(lf):
         raise TypeError("Something fundamentally wrong")
 
     lf = pl.LazyFrame({"a": [1, 2, 3]})
     with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
         result, duration_ms = execute_metric(
-            "broken_metric", broken_metric, lf, {"param": "value"}, "test_task"
+            "broken_metric", broken_metric, lf, {}, "test_task"
         )
 
     assert result.error is not None

@@ -42,20 +42,52 @@ def test_unmodified_file_is_a_cache_hit(cache, tmp_path):
     assert dict(hit) == dict(schema)
 
 
-def test_same_size_rewrite_with_preserved_mtime_is_not_served(cache, tmp_path):
-    """The staleness case: identical byte length, mtime restored."""
+def test_same_size_rewrite_is_not_served(cache, tmp_path):
+    """The staleness case: identical byte length, different content.
+
+    This test used to restore the mtime with `os.utime(p, (atime, mtime))` -
+    float seconds - and assert the stale schema was not served. That is flaky,
+    not wrong-headed: converting `st_mtime_ns` to float seconds and back
+    usually lands on a different nanosecond value, but sometimes round-trips
+    exactly, and when it does the cache legitimately reports a hit. It failed
+    once in a full-suite run for precisely that reason.
+
+    So it now tests what the ns-resolution check actually guarantees - a
+    same-size rewrite is detected - and the limitation the module docstring
+    already admits is asserted separately below.
+    """
     p = tmp_path / "d.csv"
     schema = _write(p, "a,b\n1,2\n")  # Int64 columns
     cache.save(p, schema)
-    st = p.stat()
 
     p.write_text("a,b\nx,y\n", encoding="utf-8")  # same length, String columns
-    os.utime(p, (st.st_atime, st.st_mtime))
 
     cached = cache.get(p)
     actual = pl.read_csv(p).schema
     assert cached is None or dict(cached) == dict(actual), (
         f"stale schema served: cached={dict(cached)} actual={dict(actual)}"
+    )
+
+
+def test_an_exact_mtime_restore_is_a_known_limitation(cache, tmp_path):
+    """Restoring the mtime to the exact nanosecond defeats the check.
+
+    The module docstring says so - "It cannot defeat a deliberate `touch -r`,
+    and no cheap check can" - and this pins that behaviour so the limitation is
+    recorded rather than rediscovered. If a future change starts detecting it
+    (content hashing, an inode generation counter), this test should be updated
+    deliberately, not silently.
+    """
+    p = tmp_path / "d.csv"
+    cache.save(p, _write(p, "a,b\n1,2\n"))
+    st = p.stat()
+
+    p.write_text("a,b\nx,y\n", encoding="utf-8")
+    os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+
+    assert cache.get(p) is not None, (
+        "an exact-nanosecond mtime restore is now detected - good, but the "
+        "module docstring and this test say otherwise; update both"
     )
 
 

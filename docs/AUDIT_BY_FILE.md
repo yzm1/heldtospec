@@ -75,9 +75,9 @@ Turning off silent key-dropping exposed defects that had been invisible:
 
 | | Count |
 |---|---|
-| Files in scope | 253 |
-| Audited so far | 86 (+1 partial, unverified) |
-| Findings open | 157 (152 fixed, 5 recorded) |
+| Files in scope | 252 |
+| Audited so far | 89 (+1 partial, unverified) |
+| Findings open | 159 (154 fixed, 5 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -4964,4 +4964,113 @@ dropped at install time. Package-root imports (`from quivra.diff import
 DiffResult`) do fail, but nothing anywhere performs one.
 
 **The `diff/` package is complete: 4 files, 4 findings.**
+
+## `execution/` package
+
+### ✅ `execution/__init__.py` — 3 LOC — verified clean
+
+Exports `execute_metric`, which `evaluator.py` imports from the module directly.
+
+### ⚠️ `execution/orchestrator.py` — 242 LOC — removed
+
+**Finding 158 — LOW — a working duplicate of `run_pipeline` that nothing
+called, and that had already drifted.** `PipelineOrchestrator` returns the same
+`tuple[DataFrame, ExitCode, list[ThresholdViolation]]` as `cli/runner.py`'s
+`run_pipeline`, and produces the same answer — I ran both against the same
+config and got 1 row, exit 0 from each. But it has no production caller (only
+its own test), appears in no `__all__` and in no documentation, and the drift is
+already measurable:
+
+```
+  run_pipeline only  : ['baseline_runs', 'batch_metrics', 'compare_to_baseline',
+                        'db_path', 'explain_optimized', 'profile_timing',
+                        'store_results']
+  orchestrator only  : []
+```
+
+Seven features `run_pipeline` gained that the orchestrator never did, and
+nothing unique in return — a strictly inferior copy that will keep diverging.
+It also carries the same abandoned-check shape found in `cli/main.py`:
+
+```python
+        if self.validate_only:
+            # For now, just logging validation results if we don't do full execution
+            pass
+```
+
+Removed, along with its test, which mocked `PipelineExecutor`, `get_scope` and
+`validate_metric_capabilities` — so it proved nothing about production either.
+
+### ⚠️ `execution/runner.py` — 170 LOC — single-metric execution
+
+**Finding 159 — HIGH — a mistyped parameter produced a confident wrong number.**
+IC-62, and the worst shape in this audit: not "reports success without checking"
+but "reports a wrong value as if it were right".
+
+An unexpected keyword argument was handled *after* the call — the TypeError was
+caught and the metric retried with **no parameters at all**. For a metric whose
+parameters are all optional, that retry *succeeded*:
+
+```
+  correct parameter name   -> value=30.0 error=None
+  MISTYPED parameter name  -> value=3.0  error=None
+```
+
+The user asked for `factor: 10.0`, got the answer for `factor: 1.0`, and
+nothing in the result said so — the threshold was then evaluated against a
+number nobody chose. **Fourteen shipped metrics take only optional
+parameters** (`value_range`, `outlier_count`, `row_count_range`,
+`string_length_range`, `monotonic_check`, …), so this was reachable rather than
+theoretical.
+
+The second failure mode is the one that surfaced in `contracts/mapper.py`: one
+wrong name discarded the correct ones with it, so the error named the wrong
+problem:
+
+```
+  regex_match() got an unexpected keyword argument 'column'
+  -> retry -> regex_match() missing 1 required positional argument: 'pattern'
+```
+
+Now a pre-flight check against the signature — which this function already had
+in hand, and already used this way for `streaming` — rejects unknown parameters
+before calling, naming them:
+
+```
+  Metric 'demo_scaled_count' does not accept 'factr' (did you mean 'factor'?).
+  It accepts: factor.
+  Metric 'regex_match' does not accept 'column'. It accepts: pattern, case_sensitive.
+```
+
+A metric declaring `**kwargs` has opted into unknown names and is unaffected.
+
+**Two existing tests asserted the defect, and one had a fixture masking its own
+subject.** `testexecute_metric_typeerror_retry` configured a parameter for a
+metric that takes none and asserted the silently-recomputed value came back —
+that is the defect, written down as the expectation. Likewise
+`test_parameter_fallback_when_metric_rejects_kwargs`, whose name says it. Both
+now assert rejection. `testexecute_metric_typeerror_retry_fails` passed a bogus
+parameter to a metric that raises `TypeError` internally, so with the pre-flight
+check it never reached the metric body — the fixture masked the very thing the
+test is named for; it now calls cleanly.
+
+**A flaky gate test, fixed.** `test_same_size_rewrite_with_preserved_mtime_is_not_served`
+failed once during this file's verification and passed on every isolated re-run.
+It restored the mtime with float seconds and asserted the stale schema was not
+served — but converting `st_mtime_ns` to float seconds and back *usually* lands
+on a different nanosecond, and *sometimes* round-trips exactly, in which case the
+cache legitimately hits:
+
+```
+  float-seconds utime -> stale hit in 0/20 runs (non-deterministic)
+  exact-ns utime      -> stale hit in 20/20 runs (the documented limitation)
+```
+
+The test was mine, from an earlier session, and it asserted a guarantee the
+module docstring explicitly disclaims ("It cannot defeat a deliberate `touch -r`,
+and no cheap check can"). Split in two: one testing what the ns-resolution check
+does guarantee, one pinning the limitation so it is recorded rather than
+rediscovered.
+
+**The `execution/` package is complete: 3 files, 2 findings.**
 

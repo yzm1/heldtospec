@@ -1,3 +1,4 @@
+import difflib
 import inspect
 import logging
 import time
@@ -68,6 +69,55 @@ def execute_metric(
                 list(references.keys()),
             )
 
+    # Reject a parameter the metric cannot accept, before calling it.
+    #
+    # This used to be handled after the fact: a TypeError mentioning
+    # "unexpected keyword argument" triggered a retry with *no parameters at
+    # all*. Two things went wrong with that.
+    #
+    # One wrong name discarded the correct ones with it, so the reported error
+    # named the wrong problem:
+    #
+    #   regex_match() got an unexpected keyword argument 'column'
+    #   -> retry -> regex_match() missing 1 required positional argument: 'pattern'
+    #
+    # And when every parameter of a metric is optional the retry *succeeded*,
+    # returning a confident wrong number:
+    #
+    #   correct parameter name   -> value=30.0 error=None
+    #   MISTYPED parameter name  -> value=3.0  error=None
+    #
+    # The user asked for factor=10.0, got an answer computed with the default
+    # factor=1.0, and nothing in the result said so - the threshold was then
+    # evaluated against a number nobody chose. Fourteen shipped metrics take
+    # only optional parameters, so this was reachable, not theoretical.
+    accepts_var_kwargs = any(
+        p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+    )
+    if not accepts_var_kwargs:
+        unknown = [key for key in call_kwargs if key not in sig.parameters]
+        if unknown:
+            accepted = [
+                name
+                for name, p in sig.parameters.items()
+                if p.kind
+                not in (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD)
+                and name not in ("df", "df_slice", "self")
+            ]
+            details = []
+            for key in unknown:
+                close = difflib.get_close_matches(key, accepted, n=1, cutoff=0.6)
+                details.append(
+                    f"'{key}' (did you mean '{close[0]}'?)" if close else f"'{key}'"
+                )
+            message = (
+                f"Metric '{metric_name}' does not accept "
+                f"{', '.join(details)}. It accepts: "
+                f"{', '.join(accepted) if accepted else 'no parameters'}."
+            )
+            logger.error("%s: %s", log_context, message)
+            return MetricResult(value=None, error=message), 0.0
+
     # Log parameters if any (only when debug is enabled)
     if logger.isEnabledFor(logging.DEBUG):
         if parameters:
@@ -98,30 +148,9 @@ def execute_metric(
         duration_ms = (time.perf_counter() - start_time) * 1000
         return MetricResult.from_legacy(result), duration_ms
     except TypeError as e:
-        # Check if error is due to unexpected kwargs (backward compatibility)
-        if "unexpected keyword argument" in str(e) and parameters:
-            logger.warning(
-                f"{log_context}: Metric doesn't accept parameters. "
-                f"Retrying without parameters for backward compatibility."
-            )
-            # Retry without parameters
-            try:
-                if is_predictor_target_metric and isinstance(data_input, tuple):
-                    result = metric_fn(data_input[0], data_input[1])
-                else:
-                    result = metric_fn(data_input)
-                duration_ms = (time.perf_counter() - start_time) * 1000
-                return MetricResult.from_legacy(result), duration_ms
-            except Exception as retry_e:
-                logger.error(
-                    f"{log_context}: Failed even without parameters: {retry_e}",
-                    exc_info=True,
-                )
-                duration_ms = (time.perf_counter() - start_time) * 1000
-                return MetricResult(
-                    value=None, error=f"{type(retry_e).__name__}: {retry_e}"
-                ), duration_ms
-        # Re-raise if not a parameter issue
+        # No retry-without-parameters here any more: see the pre-flight check
+        # above. Silently recomputing with defaults turned a misconfiguration
+        # into a wrong answer.
         logger.error(
             f"{log_context}: TypeError during metric execution: {e}",
             exc_info=True,
@@ -129,31 +158,6 @@ def execute_metric(
         duration_ms = (time.perf_counter() - start_time) * 1000
         return MetricResult(value=None, error=f"TypeError: {e}"), duration_ms
     except MetricError as me:  # Raised by the registry's wrapper
-        err_msg = (
-            me.args[0] if me.args else "Metric execution failed (unknown MetricError)."
-        )
-        # Backward-compatibility: if kwargs caused a failure, retry without them.
-        if parameters and "unexpected keyword argument" in str(err_msg):
-            logger.warning(
-                f"{log_context}: Metric failed with unexpected kwargs. Retrying without parameters."
-            )
-            try:
-                if is_predictor_target_metric and isinstance(data_input, tuple):
-                    result = metric_fn(data_input[0], data_input[1])
-                else:
-                    result = metric_fn(data_input)
-                duration_ms = (time.perf_counter() - start_time) * 1000
-                return MetricResult.from_legacy(result), duration_ms
-            except Exception as retry_e:
-                logger.error(
-                    f"{log_context}: Failed retry: {retry_e}",
-                    exc_info=True,
-                )
-                duration_ms = (time.perf_counter() - start_time) * 1000
-                return MetricResult(
-                    value=None, error=f"{type(retry_e).__name__}: {retry_e}"
-                ), duration_ms
-
         logger.error(
             f"{log_context}: MetricError: {me}",
             exc_info=True,

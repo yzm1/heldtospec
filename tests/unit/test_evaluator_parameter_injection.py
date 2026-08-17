@@ -62,7 +62,14 @@ def test_evaluate_iterative_column_metrics_passes_parameters():
     assert results[0]["value"] == 42
 
 
-def test_parameter_fallback_when_metric_rejects_kwargs():
+def test_a_parameter_the_metric_cannot_accept_is_reported_not_dropped():
+    """This test used to be called `test_parameter_fallback_when_metric_rejects_kwargs`
+    and asserted the value came back as 123 anyway - that a configured
+    parameter could be silently discarded and the metric run without it. That
+    fallback is what allowed a mistyped parameter name to yield a number
+    computed from defaults rather than from what was configured.
+    """
+
     @registry.register
     def no_kwargs_metric(_df: pl.LazyFrame) -> int:
         return 123
@@ -79,6 +86,22 @@ def test_parameter_fallback_when_metric_rejects_kwargs():
 
     assert len(results) == 1
     assert results[0]["metric"] == "no_kwargs_metric"
+    assert "unused" in str(results[0]["value"])
+
+
+def test_a_metric_with_no_parameters_configured_still_runs():
+    @registry.register
+    def bare_metric(_df: pl.LazyFrame) -> int:
+        return 123
+
+    task = AnalysisTask(
+        name="t",
+        data_source_name="ds",
+        scope="column_global",
+        default_metrics=["bare_metric"],
+    )
+
+    results = _evaluate_iterative_column_metrics(pl.LazyFrame({"col1": [1]}), task, {})
     assert results[0]["value"] == 123
 
 
