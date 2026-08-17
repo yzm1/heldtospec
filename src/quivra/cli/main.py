@@ -116,12 +116,20 @@ def main() -> None:
         if args.contract_command == "lint":
             sys.exit(lint_contract(args.path))
         elif args.contract_command == "verify":
+            # `verify` runs a real pipeline, so the metric registry has to be
+            # populated first. This branch sits above the discovery call that
+            # serves the main run paths, so without this every check failed
+            # with "Metric 'column_null_percentage' not found. Available
+            # metrics: None registered." - which is to say `contract verify`
+            # had never once actually verified anything.
+            discover_and_load_all_metrics()
             sys.exit(verify_contract(args.contract_path, args.data_path))
         elif args.contract_command == "init":
             from .contract_init import handle_contract_init
 
-            handle_contract_init(args)
-            sys.exit(0)
+            # Was `handle_contract_init(args); sys.exit(0)` - the result was
+            # discarded, so a failure to write the contract exited 0.
+            sys.exit(handle_contract_init(args))
         elif args.contract_command == "docs":
             sys.exit(generate_contract_docs(args.contract_path, args.output))
 

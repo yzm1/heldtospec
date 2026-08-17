@@ -241,11 +241,20 @@ def checks_to_v1_config(checks: list[CheckDefinition], data_path: Path) -> RootC
             if isinstance(check.expect, Condition):
                 # If there is only one metric, use its name.
                 if len(metrics_v1) == 1:
-                    m_name = (
-                        metrics_v1[0]
-                        if isinstance(metrics_v1[0], str)
-                        else metrics_v1[0].name
-                    )
+                    # `convert_metric` above returns either a plain string or
+                    # a dict `{"name": ..., "parameters": ...}` - never an
+                    # object with a `.name` attribute. The `.name` fallback
+                    # therefore raised AttributeError for every parameterized
+                    # metric, and `quivra contract init` generates nothing but
+                    # parameterized metrics, so `contract verify` crashed on
+                    # every contract quivra itself produced.
+                    first = metrics_v1[0]
+                    if isinstance(first, str):
+                        m_name = first
+                    elif isinstance(first, dict):
+                        m_name = first["name"]
+                    else:  # pragma: no cover - defensive, for custom metrics
+                        m_name = getattr(first, "name", str(first))
                     thresholds[m_name] = ThresholdRule(
                         min=check.expect.min, max=check.expect.max, eq=check.expect.eq
                     )

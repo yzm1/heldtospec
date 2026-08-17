@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 41 (+1 partial, unverified) |
-| Findings open | 65 (64 fixed, 1 recorded) |
+| Audited so far | 42 (+1 partial, unverified) |
+| Findings open | 70 (68 fixed, 2 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -2368,7 +2368,19 @@ which both entry points handle with a clear message.
 
 ### ⚠️ `cli/contract.py` — 232 LOC — `quivra contract lint/verify/init/docs`
 
-**Finding 64 — MEDIUM: every contract failure was reported as a config error.**
+**Finding 64 — LOW (severity corrected): dead code collapsed contract exit
+codes.**
+
+> **Correction.** This was first written up as a live defect, claiming CI
+> could not distinguish a broken contract from failing data. That was wrong.
+> `handle_contract_command` is **never called in production** — grep finds no
+> caller outside the tests added with the fix. `main.py:115-134` dispatches
+> the contract subcommands directly with `sys.exit(lint_contract(...))`,
+> `sys.exit(verify_contract(...))` and so on, so the real CLI has always
+> passed exit codes through. Confirmed by running it: `contract verify`
+> returns 4 (METRIC_ERROR) where the collapsing handler would have said 1.
+> The fix is still right — dead code that is wrong if ever revived — but the
+> user-facing impact was nil, and the original write-up overstated it.
 
 All four branches of `handle_contract_command` ended:
 
@@ -2419,3 +2431,89 @@ is right for a CLI boundary. The `sys` import inside `generate_contract_docs`
 shadows the module-level one harmlessly. The deliberate local import of
 `run_pipeline` avoids a genuine cycle (`main.py` imports `contract.py`) and is
 commented as such.
+
+### ⚠️ `cli/contract_init.py` — 73 LOC — `quivra contract init`
+
+Auditing this file meant running the contract workflow end to end for the
+first time, which turned out to be worth doing: **`quivra contract init`
+followed by `quivra contract verify` — the documented workflow, on a contract
+quivra generated from the very data being checked — failed at three separate
+layers.**
+
+**Finding 66 — HIGH: `contract verify` crashed on every generated contract.**
+
+```
+File "/workspaces/quivra/src/quivra/contracts/mapper.py", line 247, in checks_to_v1_config
+    else metrics_v1[0].name
+AttributeError: 'dict' object has no attribute 'name'
+```
+
+`convert_metric` returns either a plain string or a dict
+`{"name": ..., "parameters": ...}` — never an object with `.name`. So the
+fallback was unreachable-by-design and wrong: any check whose metric carries
+parameters hit it. `contract init` emits nothing *but* parameterised metrics
+(all 8 checks on a two-column CSV), so this fired on every contract quivra
+produces. Fixed in `contracts/mapper.py`, which has had this exact shape of
+defect before — the comment directly above records an earlier `.metrics`
+branch that "raised AttributeError on every call".
+
+**Finding 67 — HIGH: `contract verify` ran with an empty metric registry.**
+
+```
+ERROR Task 'contract_check_0' configuration error: Metric 'column_null_percentage'
+      not found. Available metrics: None registered.
+```
+
+The contract branch in `main.py` sits at line 115; `discover_and_load_all_metrics()`
+is not called until line 241. So `verify` built a pipeline and ran it before
+any metric existed, and every check failed as a "configuration error" — which
+is to say `contract verify` had never once verified anything. Fixed by loading
+the registry in that branch.
+
+**Finding 68 — MEDIUM: `contract init` hardcoded its own file-format list.**
+
+`.csv`/`.parquet`/`.json`, with everything else falling through to
+`pl.read_parquet`. A `.jsonl` file, which quivra ingests fine:
+
+```
+Error loading data: parquet: File out of specification: The file must end with PAR1
+```
+
+Fourth instance of this pattern (after Findings 51, 55, 60). Fixed the same
+way as `builder/utils/inspection.py`: resolve the ingest plugin instead of
+keeping a second list. A genuinely unsupported file now says
+`Unsupported file type for contract init: 'notes.txt'` and exits DATA_ERROR.
+
+**Finding 69 — LOW: `contract init` could not report a failure.**
+
+It returned `None` and called `sys.exit(1)` from inside on a load error, while
+`main.py` discarded the result and called `sys.exit(0)` unconditionally. A
+failed write surfaced as a raw `FileNotFoundError` traceback. It now returns
+an exit code, `main.py` propagates it, and a write failure prints
+`Could not write contract: ...`. Its two registrar functions
+(`register_contract_init_command`, a `pass` stub, and
+`register_contract_commands_extension`) are dead — nothing references either.
+
+**Finding 70 — HIGH, RECORDED NOT FIXED: the contract generator emits
+parameter names the metrics reject.**
+
+With the two fixes above in place, `verify` gets as far as executing metrics
+and then:
+
+```
+ERROR Metric 'allowed_values' FAILED: AllowedValues.__call__() got an
+      unexpected keyword argument 'column'
+```
+
+`contracts/generator.py` emits `{'column', 'allowed_values'}` for
+`allowed_values` and `{'column', 'min_val', 'max_val'}` for `value_range`,
+while both metrics declare **no parameters at all** in the registry and their
+`__call__` signatures accept neither name. So the generated contract is
+unrunnable regardless of the plumbing.
+
+Left for `contracts/generator.py`'s own audit rather than fixed here: getting
+it right needs a decision about which side is authoritative (the generator's
+names or the metrics' signatures), and the metrics declaring empty
+`parameters` while requiring arguments is itself suspect — `metrics/` has not
+been audited yet. The workflow test asserts `verify` no longer crashes and no
+longer runs with an empty registry, deliberately **not** that it passes.
