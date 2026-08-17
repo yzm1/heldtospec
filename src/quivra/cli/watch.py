@@ -301,6 +301,24 @@ def run_detection(args):
                 # Anomaly detection disabled for this task
                 continue
 
+        # `min_samples` existed on both config models, was plumbed here from
+        # the task config - and was then read by nothing at all. A user asking
+        # for `min_samples: 500` got a verdict from a baseline of two runs,
+        # which is exactly the false alarm the setting is meant to suppress.
+        # This is the only place that has both the setting and the sample
+        # count, so the gate belongs here.
+        sample_count = baseline.stats.sample_count
+        if sample_count < effective_config.min_samples:
+            logger.debug(
+                "Skipping %s/%s/%s: baseline has %d samples, below min_samples=%d",
+                dataset,
+                task_name,
+                metric,
+                sample_count,
+                effective_config.min_samples,
+            )
+            continue
+
         detector = get_detector(effective_config.algorithm)
         result = detector.detect(float(value), baseline, effective_config)
         if result.is_anomaly:

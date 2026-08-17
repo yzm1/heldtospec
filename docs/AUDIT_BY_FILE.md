@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 68 (+1 partial, unverified) |
-| Findings open | 123 (120 fixed, 3 recorded) |
+| Audited so far | 69 (+1 partial, unverified) |
+| Findings open | 125 (122 fixed, 3 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -4031,4 +4031,60 @@ as a string)
 **Judgment call:** I did not delete the aspirational plan/ADR imports or the
 unused-but-now-tested fixtures. Deleting is the user's call, and the fixtures
 became useful the moment a test pointed at them.
+
+### ⚠️ `config/anomaly.py` — 12 LOC — anomaly-detection config model
+
+Twelve lines, two defects, both of the kind this codebase keeps producing:
+something is accepted without being checked.
+
+**Finding 124 — MEDIUM — the only config model in the repo that accepted
+typos.** Every sibling model sets `extra="forbid"`; `AnomalyDetectionConfig` and
+its runtime twin `AnomalyConfig` set nothing. So this loads clean:
+
+```yaml
+    anomaly_detection:
+      enabled: true
+      sensitivty: high          # missing 'i'
+      algorthm: iqr             # missing 'i'
+```
+
+```
+config LOADED despite two typos
+  effective sensitivity: medium   (user wrote 'high')
+  effective algorithm:   zscore   (user wrote 'iqr')
+  fields the user actually set: {'enabled'}
+```
+
+The user asked for aggressive IQR detection and got the default z-score at
+medium. Detection then runs, finds less, and reports success. Both models now
+forbid extras.
+
+**Finding 125 — MEDIUM — `min_samples` was write-only.** It is declared on both
+config models and plumbed from the task config into `AnomalyConfig` at
+`cli/watch.py:298` — and then read by nothing:
+
+```
+$ grep -rn "min_samples" src/quivra/
+src/quivra/anomaly/models.py:14:    min_samples: int = 10
+src/quivra/cli/watch.py:89:        if len(values) < args.min_samples:      <- the CLI learn flag
+src/quivra/cli/watch.py:298:                    min_samples=ad.min_samples,   <- set here
+src/quivra/config/anomaly.py:12:    min_samples: int = 10
+```
+
+No detector consults it. `watch.py:89` is a different setting entirely — the
+`--min-samples` flag on `watch learn`. So a user writing `min_samples: 500` got
+a verdict from a two-run baseline, which is precisely the false alarm the
+setting exists to suppress.
+
+`run_detection` is the only place holding both the setting and
+`baseline.stats.sample_count`, so the gate went there. Verified through
+`run_detection` end to end: the same deviant value against the same 2-sample
+baseline is reported at `min_samples: 1` and skipped at `min_samples: 10`.
+
+Also constrained `min_samples` to `ge=1` (it accepted `-5`) and dropped an
+unused `Optional` import.
+
+**Note for later:** `import quivra.cli.main as m` binds the *function* `main`
+re-exported by `quivra/cli/__init__.py`, not the module — `importlib.import_module`
+is needed to patch anything in it. Recorded as IC-55.
 

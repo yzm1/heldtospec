@@ -2,16 +2,23 @@ import math
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Literal, Optional, Tuple
 
-from pydantic import BaseModel, Field, field_serializer
+from pydantic import BaseModel, ConfigDict, Field, field_serializer
 
 
 class AnomalyConfig(BaseModel):
-    """Configuration for anomaly detection."""
+    """Configuration for anomaly detection.
+
+    The runtime twin of `quivra.config.anomaly.AnomalyDetectionConfig`; the two
+    carry the same fields and `watch.run_detection` maps one to the other.
+    """
+
+    model_config = ConfigDict(extra="forbid")
 
     enabled: bool = True
     sensitivity: Literal["low", "medium", "high"] = "medium"
     algorithm: Literal["zscore", "iqr", "mad"] = "zscore"
-    min_samples: int = 10
+    #: Minimum baseline observations required before a value is judged.
+    min_samples: int = Field(default=10, ge=1)
 
 
 class MetricIdentity(BaseModel):
@@ -47,9 +54,7 @@ class BaselineStats(BaseModel):
     q1: float | None = None
     q3: float | None = None
     mad: float | None = None  # Median Absolute Deviation
-    last_updated: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
+    last_updated: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class Baseline(BaseModel):
@@ -82,9 +87,7 @@ class AnomalyResult(BaseModel):
     expected_range: tuple[float, float] | None = None  # (min, max)
     algorithm: str
     message: str
-    timestamp: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     @field_serializer("score")
     def _serialize_score(self, value: float) -> float:
