@@ -179,3 +179,85 @@ class TestSignalHandlerIntegration:
 
         # Should have done 0, 1, 2 then been cancelled
         assert results == [0, 1, 2, "cancelled"]
+
+
+# --- Added by the cli/signals.py audit ------------------------------------
+#
+# uninstall() guarded restoration with `if self._original_sigint is not None`,
+# which conflates "nothing was saved" with "the saved handler was None".
+# signal.signal() returns None when the previous handler was not installed
+# from Python, and in that case restoration was skipped while `_installed` was
+# still cleared - so our handler stayed live past the context manager, and the
+# next install() would save *our* handler as the original.
+
+
+class TestHandlerIsAlwaysRestored:
+    def test_a_saved_none_does_not_leak_our_handler(self):
+        """signal.signal() returns None for a handler set outside Python."""
+        import signal as signal_mod
+
+        from quivra.cancellation import CancellationToken
+        from quivra.cli.signals import SignalHandler
+
+        original = signal_mod.getsignal(signal_mod.SIGINT)
+        try:
+            handler = SignalHandler(CancellationToken())
+            handler.install()
+            handler._original_sigint = None
+            handler._original_sigterm = None
+            handler.uninstall()
+
+            after = signal_mod.getsignal(signal_mod.SIGINT)
+            assert not hasattr(after, "__self__"), (
+                "our bound handler is still installed after uninstall()"
+            )
+            assert after == signal_mod.SIG_DFL
+        finally:
+            signal_mod.signal(signal_mod.SIGINT, original)
+
+    def test_an_ordinary_handler_is_restored_exactly(self):
+        import signal as signal_mod
+
+        from quivra.cancellation import CancellationToken
+        from quivra.cli.signals import SignalHandler
+
+        original = signal_mod.getsignal(signal_mod.SIGINT)
+        try:
+            signal_mod.signal(signal_mod.SIGINT, signal_mod.SIG_IGN)
+            before = signal_mod.getsignal(signal_mod.SIGINT)
+            with SignalHandler(CancellationToken()):
+                pass
+            assert signal_mod.getsignal(signal_mod.SIGINT) == before
+        finally:
+            signal_mod.signal(signal_mod.SIGINT, original)
+
+    def test_nested_install_does_not_capture_our_own_handler(self):
+        """The consequence of the leak: the next install saves our handler."""
+        import signal as signal_mod
+
+        from quivra.cancellation import CancellationToken
+        from quivra.cli.signals import SignalHandler
+
+        original = signal_mod.getsignal(signal_mod.SIGINT)
+        try:
+            signal_mod.signal(signal_mod.SIGINT, signal_mod.SIG_DFL)
+            with SignalHandler(CancellationToken()):
+                pass
+            with SignalHandler(CancellationToken()):
+                pass
+            assert signal_mod.getsignal(signal_mod.SIGINT) == signal_mod.SIG_DFL
+        finally:
+            signal_mod.signal(signal_mod.SIGINT, original)
+
+
+def test_the_documented_token_method_exists():
+    """The class docstring told users to call `token.check()`, which is not
+    a method on CancellationToken - the example would AttributeError."""
+    import inspect
+
+    from quivra.cancellation import CancellationToken
+    from quivra.cli.signals import SignalHandler
+
+    assert not hasattr(CancellationToken, "check")
+    assert hasattr(CancellationToken, "raise_if_cancelled")
+    assert "token.check()" not in inspect.getsource(SignalHandler)

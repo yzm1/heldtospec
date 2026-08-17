@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 65 (+1 partial, unverified) |
-| Findings open | 112 (109 fixed, 3 recorded) |
+| Audited so far | 66 (+1 partial, unverified) |
+| Findings open | 114 (111 fixed, 3 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -3735,3 +3735,67 @@ I had just written beside the call, and failed. Comments are now stripped
 before scanning. That is twice this session a naive regex over source text has
 produced a false alarm (see `cli/parser.py`); both were caught by running the
 check rather than trusting it.
+
+### ⚠️ `cli/signals.py` — 141 LOC — Ctrl+C / SIGTERM handling
+
+**Finding 113 — LOW: the signal handler could outlive its context manager.**
+
+`uninstall()` guarded restoration with:
+
+```python
+if self._original_sigint is not None:
+```
+
+which conflates "nothing was saved" with "the saved handler *was* None".
+`signal.signal()` returns `None` when the previous handler was not installed
+from Python — a C extension, for instance. In that case restoration was
+skipped while `_installed` was still cleared, so our handler stayed live past
+the `with` block:
+
+```
+after uninstall: <bound method SignalHandler._handler ...>
+OUR handler still installed: True
+_installed flag reset to: False
+```
+
+The compounding consequence is the next `install()`: it would save *our own*
+handler as "the original" and restore that later, entrenching it.
+
+Fixed with a `_NOT_SAVED` sentinel that distinguishes the two states. A saved
+`None` is restored as `SIG_DFL`, since `signal.signal()` will not accept
+`None` and that is the closest thing reinstateable.
+
+**Reachability stated plainly:** this needs the previous handler to have come
+from outside Python, so it is narrow. It was reproduced by setting the saved
+value directly rather than by finding a real C-extension handler, and the
+audit says so rather than implying an end-to-end repro.
+
+**Finding 114 — LOW: the documented usage called a method that does not
+exist.**
+
+The class docstring's example ends `token.check()  # Will raise
+OperationCancelledError if cancelled`. `CancellationToken` has no `check` —
+the methods are `is_cancelled`, `cancel`, `on_cancel`, `reset` and
+`raise_if_cancelled`. Anyone following the example gets an `AttributeError`.
+Third instance of documentation naming something that never existed (Findings
+91, 104, 114). A test asserts both that `check` is absent and that the
+docstring no longer mentions it.
+
+**Verified clean, end to end:** the whole Ctrl+C path works — SIGINT cancels
+the token, and `raise_if_cancelled()` then raises the unified
+`OperationCancelledError` that Finding 57 consolidated:
+
+```
+Received interrupt, cancelling... (press Ctrl+C again to force quit)
+CANCELLED via signal
+raise_if_cancelled -> OperationCancelledError
+```
+
+Double-signal force-exit, the custom message and handler installation all
+behave as documented.
+
+**Not the cause of IC-44.** A leaked SIGINT handler was a plausible candidate
+for the recurring `NotADirectoryError` in `test_watch_config`, since it is
+exactly the kind of state that outlives a test — but it cannot make a temp
+directory stop being a directory. Ruled out rather than assumed; the
+`shutil.rmtree` lead still points at `cli/watch.py`.

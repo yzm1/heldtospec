@@ -23,6 +23,22 @@ from typing import Any, Callable, Optional
 from ..cancellation import CancellationToken
 from ..log import logger
 
+#: Distinguishes "no handler saved yet" from "the saved handler was None".
+_NOT_SAVED = object()
+
+
+def _restore(signum: int, saved: Any) -> Any:
+    """Put back a saved signal handler, and report nothing saved.
+
+    `signal.signal()` will not accept None, so a saved None - meaning the
+    previous handler came from outside Python - is restored as SIG_DFL, which
+    is the closest thing we can reinstate.
+    """
+    if saved is _NOT_SAVED:
+        return _NOT_SAVED
+    signal.signal(signum, signal.SIG_DFL if saved is None else saved)
+    return _NOT_SAVED
+
 
 class SignalHandler:
     """Context manager that handles Unix signals for graceful shutdown.
@@ -41,7 +57,9 @@ class SignalHandler:
         with SignalHandler(token) as handler:
             while not token.is_cancelled:
                 do_work()
-                token.check()  # Will raise OperationCancelledError if cancelled
+                # raise_if_cancelled(), not check(): the latter has never
+                # existed on CancellationToken.
+                token.raise_if_cancelled()
     """
 
     def __init__(
@@ -62,8 +80,8 @@ class SignalHandler:
         self.force_exit_on_second_signal = force_exit_on_second_signal
         self.message_on_first_signal = message_on_first_signal
         self.signals_received = 0
-        self._original_sigint: Any = None
-        self._original_sigterm: Any = None
+        self._original_sigint: Any = _NOT_SAVED
+        self._original_sigterm: Any = _NOT_SAVED
         self._installed = False
 
     def _handler(self, signum: int, frame: FrameType | None) -> None:
@@ -110,14 +128,16 @@ class SignalHandler:
         if not self._installed:
             return
 
-        # Restore original handlers
-        if self._original_sigint is not None:
-            signal.signal(signal.SIGINT, self._original_sigint)
-            self._original_sigint = None
-
-        if self._original_sigterm is not None and hasattr(signal, "SIGTERM"):
-            signal.signal(signal.SIGTERM, self._original_sigterm)
-            self._original_sigterm = None
+        # The guard here used to be `if self._original_sigint is not None`,
+        # which conflates "nothing was saved" with "the saved handler was
+        # None". `signal.signal()` returns None when the previous handler was
+        # not installed from Python - a C extension, say - and in that case
+        # restoration was skipped while `_installed` was still set to False.
+        # Our handler stayed live past the context manager, and the next
+        # install() would then save *our* handler as the original.
+        self._original_sigint = _restore(signal.SIGINT, self._original_sigint)
+        if hasattr(signal, "SIGTERM"):
+            self._original_sigterm = _restore(signal.SIGTERM, self._original_sigterm)
 
         self._installed = False
         logger.debug("Signal handlers uninstalled")
