@@ -14,6 +14,7 @@ from rich.table import Table
 from rich.text import Text
 
 from quivra.diff.models import DiffResult
+from quivra.metric_result import json_safe
 
 
 def render_diff(
@@ -30,12 +31,30 @@ def render_diff(
         console = Console()
 
     if output_format == "json":
-        console.print(json.dumps(asdict(result), indent=2))
+        # A column holding `inf` (or a stat that comes out non-finite) made
+        # json.dumps emit a bare `Infinity`/`NaN` token, which Python's own
+        # loads accepts but which is invalid per RFC 8259 - jq, Go, JavaScript
+        # and Postgres all reject it. Third instance of this defect in the
+        # audit (see Findings 27 and 29), so it reuses the same helper.
+        # allow_nan=False turns any future escape into a loud error rather
+        # than silently invalid output.
+        console.print(json.dumps(json_safe(asdict(result)), indent=2, allow_nan=False))
         return
 
-    console.print(
-        Panel(f"Diff Report: [bold]{result.dataset_name}[/bold]", style="blue")
-    )
+    # Everything below that comes from the data - dataset names, column names,
+    # dtype names, metric names - is wrapped in `Text`, which Rich renders
+    # literally. Interpolating them into markup strings meant a column called
+    # `[red]evil[/red]` was reported as `evil`, `[bogus tag]` was reported as
+    # an empty cell, and `a[/b]c` killed the command outright:
+    #
+    #   MarkupError: closing tag '[/b]' at position 1 doesn't match any open tag
+    #
+    # Column names come out of the user's files, so brackets are ordinary.
+    # Literal markup in *our* own labels ("[green]+ Added[/green]") is safe and
+    # stays as it is.
+    title = Text("Diff Report: ")
+    title.append(result.dataset_name, style="bold")
+    console.print(Panel(title, style="blue"))
 
     # Schema Diff
     schema = result.schema_diff
@@ -48,16 +67,16 @@ def render_diff(
         table.add_column("Details", style="dim")
 
         for col in schema.added_columns:
-            table.add_row("[green]+ Added[/green]", col, "")
+            table.add_row("[green]+ Added[/green]", Text(col), "")
 
         for col in schema.removed_columns:
-            table.add_row("[red]- Removed[/red]", col, "")
+            table.add_row("[red]- Removed[/red]", Text(col), "")
 
         for change in schema.type_changes:
             table.add_row(
                 "[yellow]~ Type Change[/yellow]",
-                change.column,
-                f"{change.old_type} -> {change.new_type}",
+                Text(change.column),
+                Text(f"{change.old_type} -> {change.new_type}"),
             )
 
         console.print(table)
@@ -84,8 +103,8 @@ def render_diff(
                 for stat in diff.stats:
                     color = "red" if stat.pct_change < 0 else "green"
                     table.add_row(
-                        col,
-                        stat.metric,
+                        Text(col),
+                        Text(str(stat.metric)),
                         f"{stat.old_value:.4f}",
                         f"{stat.new_value:.4f}",
                         f"[{color}]{stat.pct_change:+.2f}%[/{color}]",

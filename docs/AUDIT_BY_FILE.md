@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 45 (+1 partial, unverified) |
-| Findings open | 77 (75 fixed, 2 recorded) |
+| Audited so far | 46 (+1 partial, unverified) |
+| Findings open | 79 (77 fixed, 2 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -2707,3 +2707,54 @@ than relying on the handler's own `sys.exit(1)`.
 **Verified clean:** `--schema-only` correctly skips statistics and still
 detects schema changes; `--format json` renders through the same
 `DiffResult`, so both formats see identical data.
+
+### ⚠️ `cli/diff_renderer.py` — 95 LOC — Rich/JSON rendering for `quivra diff`
+
+**Finding 78 — MEDIUM: column names from the data were interpreted as Rich
+markup — misreporting some and crashing on others.**
+
+Column names, dtype names and the dataset name were interpolated straight into
+Rich markup strings. Column names come out of the user's files, so brackets in
+them are ordinary:
+
+```
+[red]evil[/red]         -> MISREPORTED  shown as 'evil'
+[bogus tag]             -> MISREPORTED  shown as ''
+[/close_without_open]   -> MarkupError: closing tag doesn't match any open tag
+a[/b]c                  -> MarkupError: closing tag '[/b]' at position 1 ...
+col[0]                  -> OK
+```
+
+Two distinct failures: a report naming a column that does not exist (or
+blanking it entirely), and `quivra diff` dying on a dataset it should handle.
+
+Fixed by wrapping every data-derived cell in `rich.text.Text`, which renders
+literally. Our own labels (`[green]+ Added[/green]`) stay as markup, since
+those are ours. Same family as Finding 38, where untrusted values reached a
+Jupyter HTML repr — but here the consequence is a wrong report rather than
+injection into someone else's page.
+
+**Finding 79 — MEDIUM: `--format json` emitted invalid JSON.**
+
+```
+emitted: Infinity
+strict RFC 8259 parse: FAILS -> non-standard token Infinity
+```
+
+**Reachability checked, not assumed.** The percentage arithmetic in
+`diff/stats.py` guards its divisions (`if v1 == 0: p_change = 0.0 or 100.0`),
+so `pct_change` cannot go non-finite there. The reachable path is the data
+itself: a column holding `inf` makes the computed mean non-finite, which then
+lands in the output. Reproduced end to end from a CSV, and a test covers that
+path rather than only hand-built models.
+
+Third instance of this defect (Findings 27 and 29), so it reuses the same
+`json_safe()` helper rather than growing a third implementation, and passes
+`allow_nan=False` so any future escape is a loud error instead of silently
+invalid output. Non-finite values survive as the strings `"Infinity"`/`"NaN"`,
+keeping sign and magnitude visible to a reader.
+
+20 of the 25 tests fail against the old code.
+
+**Verified clean:** `asdict()` round-trips the dataclasses without loss;
+`--format json` and the console path render from the same `DiffResult`.
