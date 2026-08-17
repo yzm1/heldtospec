@@ -11,7 +11,36 @@ from ..log import logger
 
 
 class DbtExporter:
-    """Export Quivra config to dbt schema.yml format."""
+    """Export Quivra config to dbt schema.yml format.
+
+    The mapping table below used to name six metrics - `column_not_null`,
+    `not_null`, `column_unique`, `unique`, `column_accepted_values`,
+    `accepted_values` - and **none of them is a quivra metric**. All 82
+    registered metrics were therefore unmappable, so every export produced
+    `models: []` and exited 0. The names below are the real ones.
+
+    Two of the mappings are deliberately approximate, because quivra measures
+    where dbt asserts: `column_null_percentage` and
+    `column_uniqueness_percentage` are percentages carrying a threshold, while
+    dbt's `not_null` and `unique` are absolute. Exporting them as the dbt
+    tests is the useful reading (a threshold of 0% nulls / 100% unique is the
+    common case), but it does not carry a non-default threshold across.
+    """
+
+    #: Quivra metric name -> dbt test name. Keys are verified against the
+    #: registry by the test suite, so a renamed metric fails there rather than
+    #: silently dropping out of exports.
+    SIMPLE_MAPPINGS: dict[str, str] = {
+        "column_null_percentage": "not_null",
+        "column_uniqueness_percentage": "unique",
+        "unique_key_check": "unique",
+        "primary_key_valid": "unique",
+    }
+
+    #: Metrics that become dbt's `accepted_values` test.
+    ACCEPTED_VALUES_METRICS: frozenset[str] = frozenset(
+        {"allowed_values", "enum_check"}
+    )
 
     def __init__(self, config: RootConfig, dbt_version: int = 2):
         """Initialize the exporter.
@@ -136,30 +165,20 @@ class DbtExporter:
         Returns:
             dbt test definition (string or dict), or None if unmappable
         """
-        # Direct 1:1 mappings
-        simple_mappings = {
-            "column_not_null": "not_null",
-            "not_null": "not_null",
-            "column_unique": "unique",
-            "unique": "unique",
-        }
+        if metric_name in self.SIMPLE_MAPPINGS:
+            return self.SIMPLE_MAPPINGS[metric_name]
 
-        if metric_name in simple_mappings:
-            return simple_mappings[metric_name]
+        if metric_name in self.ACCEPTED_VALUES_METRICS:
+            # Quivra spells the list `allowed_values`; `values` is dbt's name
+            # and is accepted here too for custom metrics.
+            values = params.get("allowed_values", params.get("values"))
+            if values is not None:
+                return {"accepted_values": {"values": values}}
 
-        # Parameterized mappings
-        if metric_name == "column_accepted_values" and "values" in params:
-            return {"accepted_values": {"values": params["values"]}}
-
-        if metric_name == "accepted_values" and "values" in params:
-            return {"accepted_values": {"values": params["values"]}}
-
-        # Could add more mappings:
-        # - regex_match → custom dbt macro
-        # - range checks → dbt-utils.expression_is_true
-        # - etc.
-
-        # Unmappable
+        # Unmappable. dbt has no equivalent for most of quivra's metrics -
+        # distributional checks, freshness, cross-table joins - which is
+        # expected. What is not expected is mapping *nothing*, so
+        # `export_dbt_command` now treats that as a failure.
         return None
 
     def _record_unmapped(
@@ -211,17 +230,22 @@ def export_dbt_command(
         logger.error(f"Failed to load config: {e}")
         return 1
 
-    # Apply source filter if provided
+    # Apply source filter if provided.
+    #
+    # This read `cfg.tasks` and `t.source`; the fields are `analysis_tasks`
+    # and `data_source_name`, so `--source` raised AttributeError every time.
     if source_filter:
-        original_count = len(cfg.tasks)
-        cfg.tasks = [t for t in cfg.tasks if t.source == source_filter]
+        original_count = len(cfg.analysis_tasks)
+        cfg.analysis_tasks = [
+            t for t in cfg.analysis_tasks if t.data_source_name == source_filter
+        ]
         logger.info(
             f"Filtered to source '{source_filter}': "
-            f"{len(cfg.tasks)}/{original_count} tasks"
+            f"{len(cfg.analysis_tasks)}/{original_count} tasks"
         )
 
-        if not cfg.tasks:
-            logger.warning(f"No tasks found for source '{source_filter}'")
+        if not cfg.analysis_tasks:
+            logger.error(f"No tasks found for source '{source_filter}'")
             return 1
 
     # Create exporter
@@ -229,6 +253,24 @@ def export_dbt_command(
 
     # Export to dbt format
     schema = exporter.export()
+
+    # Writing an empty schema is not a successful export. Every metric in the
+    # config being unmappable used to produce `models: []` and exit 0, which
+    # is how this command shipped without ever exporting a single test.
+    if not schema.get("models"):
+        if exporter.unmapped_metrics:
+            names = sorted({m["metric"] for m in exporter.unmapped_metrics})
+            logger.error(
+                "No metric in this config maps to a dbt test, so nothing was "
+                "exported. Unmapped: %s",
+                ", ".join(names),
+            )
+        else:
+            logger.error(
+                "No column metrics found to export. dbt export reads "
+                "`column_metrics`; table-level `checks` have no dbt equivalent."
+            )
+        return 1
 
     # Write output
     try:

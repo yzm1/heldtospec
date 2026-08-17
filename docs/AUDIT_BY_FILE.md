@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 43 (+1 partial, unverified) |
-| Findings open | 72 (70 fixed, 2 recorded) |
+| Audited so far | 44 (+1 partial, unverified) |
+| Findings open | 75 (73 fixed, 2 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -2573,3 +2573,91 @@ defect. Recorded because the reasoning looked sound and was wrong.
 
 Also removed: two `.replace()` calls that substituted a string with itself,
 annotated "No change, keep placeholder".
+
+### ⚠️ `cli/dbt.py` — 306 LOC — `quivra export-dbt`
+
+**Finding 73 — HIGH: `export-dbt` had never exported a single test.**
+
+The mapping table named six metrics — `column_not_null`, `not_null`,
+`column_unique`, `unique`, `column_accepted_values`, `accepted_values` — and
+**none of them is a quivra metric**:
+
+```
+column_not_null          registered: False
+not_null                 registered: False
+column_unique            registered: False
+unique                   registered: False
+column_accepted_values   registered: False
+accepted_values          registered: False
+
+total registered metrics: 82
+```
+
+So every one of the 82 real metrics was unmappable. End to end, on a config
+with three genuine column metrics:
+
+```
+INFO  Exported dbt schema to .../schema.yml
+INFO  Generated 0 models with dbt tests
+exit: 0
+--- schema.yml ---
+version: 2
+models: []
+```
+
+A documented subcommand that silently writes an empty file and reports
+success.
+
+**Why the tests didn't catch it: they encoded the same fiction.**
+`tests/unit/test_dbt_export.py` built its fixtures from `column_not_null`,
+`column_unique` and `column_accepted_values`, so it exercised the mapping
+machinery against names quivra has never had. The machinery worked; the map
+pointed nowhere. Those fixtures now use real metric names, and a new test
+asserts every key of `SIMPLE_MAPPINGS` and `ACCEPTED_VALUES_METRICS` exists in
+the registry — so renaming a metric fails here instead of quietly dropping it
+from exports.
+
+**Two mappings are deliberately approximate**, and the class docstring says so:
+`column_null_percentage` → `not_null` and `column_uniqueness_percentage` →
+`unique` map a *measurement with a threshold* onto an *absolute assertion*.
+That is the useful reading (0% nulls / 100% unique is the common case) but it
+does not carry a non-default threshold into dbt.
+
+**Finding 74 — MEDIUM: an empty export reported success.**
+
+Closely related but separately fixable: `models: []` was written and `0`
+returned regardless. Now an export that produced no models fails, naming what
+it could not map:
+
+```
+ERROR No metric in this config maps to a dbt test, so nothing was exported.
+      Unmapped: column_entropy, email_format
+exit: 1
+```
+
+Tenth instance of this family. A test asserts a mappable config still exits 0
+and writes the tests, since the risk is failing exports that were fine.
+
+**Finding 75 — MEDIUM: `--source` raised AttributeError every time.**
+
+```python
+cfg.tasks = [t for t in cfg.tasks if t.source == source_filter]
+```
+
+The fields are `analysis_tasks` and `data_source_name`; neither `cfg.tasks`
+nor `t.source` exists. Same shape as Finding 49 in the builder — attribute
+names that were never right, on a path no test covered.
+
+11 of the 16 tests fail against the old code.
+
+**Two testing notes.** The "nothing mappable" test initially passed for the
+wrong reason: `export_dbt_command` does a *local* `from .config_loader import
+load_configs_from_paths`, so patching `quivra.cli.dbt.load_configs_from_paths`
+had no effect and the real loader returned an empty config — which fails for
+lack of tasks rather than lack of mappings. Patched at the defining module and
+the test now asserts the stub actually delivers tasks.
+
+**Not fixed, recorded:** `_export_task` reads only `task.column_metrics`, so
+table-level `checks`/`default_metrics` are silently absent from exports. That
+is arguably correct — dbt column tests have no table-level equivalent — but it
+is undocumented; the new empty-export error now says so explicitly.
