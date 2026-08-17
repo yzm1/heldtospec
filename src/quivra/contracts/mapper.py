@@ -48,7 +48,6 @@ from quivra.config import (
     ThresholdRule,
 )
 
-# from quivra.config.v2.models import ... # REMOVED
 # from quivra.config.models import MetricSpec as MetricSpecV1
 # from quivra.config.models import ParameterizedMetric as ParameterizedMetricV1
 

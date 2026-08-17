@@ -75,9 +75,9 @@ Turning off silent key-dropping exposed defects that had been invisible:
 
 | | Count |
 |---|---|
-| Files in scope | 255 |
-| Audited so far | 74 (+1 partial, unverified) |
-| Findings open | 139 (135 fixed, 4 recorded) |
+| Files in scope | 253 |
+| Audited so far | 76 (+1 partial, unverified) |
+| Findings open | 140 (136 fixed, 4 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -4507,4 +4507,52 @@ raises `ConfigError` on junk; ordering is a dataclass `order=True` so version
 comparisons are correct including patch; the `max_steps = 100` guard bounds the
 migration loop. Removed dead code in `migrate()` where a conditional `data.copy()`
 was overwritten by an unconditional `deepcopy` two lines later.
+
+### ⚠️ `config/v2/` — 14 LOC across 2 files — removed
+
+**Finding 140 — LOW — an abandoned package that a previous audit already
+flagged, still shipping.** `config/v2/__init__.py` was empty and
+`config/v2/models.py` was fourteen lines of aliased re-imports wrapped around a
+developer thinking out loud:
+
+```python
+from ..models import (
+    AnalysisTask as CheckDefinition,  # Rough mapping?
+)
+...
+# If exact classes were needed by contracts, I might need to reproduce them or refactor mapper.py.
+# Contracts seem to define 'CheckDefinition', 'Condition'.
+# Let's inspect contracts/mapper.py usage to see what fields it expects.
+```
+
+git history shows why: it was a real 156-line "DSL v2" schema
+(`99c514e feat(config): implement DSL v2 Pydantic models`) that was folded into
+`config/models.py` and gutted to re-imports. The only two references left in the
+codebase are comments saying so — `# from quivra.config.v2.models import ... # REMOVED`
+in `contracts/mapper.py`, and "We might want to reuse CheckDefinition from
+config.v2 but let's keep it simple for now" in `contracts/models.py`.
+
+`docs/AUDIT_2026-08-12_post-fix.md:121` had already listed `config/v2/` under
+"Zero external references". It was found, written down, and left in place —
+which is the argument for this audit resolving findings rather than only
+listing them.
+
+Removed the package, the two dangling comments, and corrected
+`docs/TASK_TRACKER.md`, which marked task 16.1.2 "Define v2 Pydantic models" as
+**completed** with `src/quivra/config/v2/` as its deliverable — a completed task
+pointing at a stub.
+
+**A detail worth keeping:** deleting the two files was not enough.
+`import quivra.config.v2` still succeeded, because Python 3 treats a directory
+with no `__init__.py` as a namespace package, so the empty leftover directory
+remained importable. `rmdir` was needed as well. Verified after:
+`ModuleNotFoundError: No module named 'quivra.config.v2'`.
+
+**The `config/` package is complete: 8 files, 15 findings.**
+
+**Carried forward:** the same prior-audit line names two more dead items I have
+not reached yet — `migrate/base.py` and `observability/setup.py`
+(`setup_logging` "never called"). `setup_logging` *is* exported from
+`observability/__init__.py`, so that claim needs re-checking rather than
+trusting. Recorded as IC-59.
 

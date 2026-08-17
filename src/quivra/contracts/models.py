@@ -63,8 +63,6 @@ class ContractCheck(BaseModel):
     name: str
     expr: str | None = None
     metric: str | None = None
-    # We might want to reuse CheckDefinition from config.v2 but let's keep it simple for now
-    # or import it if we want full power.
     # For now, the plan shows simple checks.
 
 
