@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 40 (+1 partial, unverified) |
-| Findings open | 63 (62 fixed, 1 recorded) |
+| Audited so far | 41 (+1 partial, unverified) |
+| Findings open | 65 (64 fixed, 1 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -2365,3 +2365,57 @@ parser's exactly (`csv json junit markdown parquet yaml`); a test now pins
 that. `get_shell()`'s substring matching is loose but harmless — `zsh` does
 not contain `bash`, and an unrecognised `SHELL` correctly returns `None`,
 which both entry points handle with a clear message.
+
+### ⚠️ `cli/contract.py` — 232 LOC — `quivra contract lint/verify/init/docs`
+
+**Finding 64 — MEDIUM: every contract failure was reported as a config error.**
+
+All four branches of `handle_contract_command` ended:
+
+```python
+return ExitCode.SUCCESS if result == 0 else ExitCode.CONFIG_ERROR
+```
+
+which discards the code the callee just computed. `verify_contract` returns
+the pipeline's own exit code, and there is even a test asserting it returns
+`THRESHOLD_VIOLATION` — but the handler above it flattened everything:
+
+```
+pipeline=SUCCESS              verify_contract->0  handler->0   OK
+pipeline=THRESHOLD_VIOLATION  verify_contract->3  handler->1   <-- COLLAPSED
+pipeline=DATA_ERROR           verify_contract->2  handler->1   <-- COLLAPSED
+pipeline=METRIC_ERROR         verify_contract->4  handler->1   <-- COLLAPSED
+```
+
+A CI job could not tell "your contract file is broken" from "your data failed
+its quality checks" — the exact distinction the exit-code table exists for.
+The existing test covered `verify_contract` but not the handler that consumed
+it, which is why it passed throughout.
+
+**Finding 65 — MEDIUM: a contract that checked nothing reported success.**
+
+```python
+if not checks:
+    console.print("[yellow]No checks generated from contract.[/yellow]")
+    return ExitCode.SUCCESS
+```
+
+Reproduced: `checks generated: 0 -> exit code 0`. The user is told their data
+matches a contract that was never applied to it. Either the contract is empty
+or the mapper could not turn any of it into a check; neither is success.
+
+**Judgment stated:** one could argue a contract with nothing to assert is
+vacuously satisfied. Rejected — "verified" has to mean something was verified,
+which is the premise of the whole tool, and this is the ninth instance of the
+same family in this audit (Findings 9, 13, 17, 18, 21, 22, 31, 43, 44). It now
+returns `CONFIG_ERROR` with a message naming the likely cause, and a test
+asserts the pipeline is never invoked in that case.
+
+9 of the 12 tests fail against the old code.
+
+**Verified clean:** `verify_contract` and `generate_contract_docs` map
+`ConfigError` to `CONFIG_ERROR` and anything else to `UNEXPECTED_ERROR`, which
+is right for a CLI boundary. The `sys` import inside `generate_contract_docs`
+shadows the module-level one harmlessly. The deliberate local import of
+`run_pipeline` avoids a genuine cycle (`main.py` imports `contract.py`) and is
+commented as such.

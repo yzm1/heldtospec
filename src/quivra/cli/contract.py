@@ -75,8 +75,22 @@ def verify_contract(contract_path: Path, data_path: Path) -> int:
     checks = contract_to_checks(contract_file.contract, dataset_name=dataset_name)
 
     if not checks:
-        console.print("[yellow]No checks generated from contract.[/yellow]")
-        return ExitCode.SUCCESS
+        # Not success. "Verified" has to mean something was verified, and a
+        # contract that produces no checks verifies nothing - either it is
+        # empty or the mapper could not turn any of it into a check. Reporting
+        # SUCCESS here told the user their data matched a contract that had
+        # not been applied to it.
+        console.print(
+            Panel(
+                f"[red]✗ Contract '{contract_file.contract.name}' produced no "
+                f"checks, so nothing was verified.[/red]\n"
+                f"Add column constraints or an SLA to the contract, or check "
+                f"that its schema section is populated.",
+                title="Contract Verification Error",
+                border_style="red",
+            )
+        )
+        return ExitCode.CONFIG_ERROR
 
     # Convert to v1 config
     config = checks_to_v1_config(checks, data_path)
@@ -215,18 +229,23 @@ def register_contract_commands(subparsers):
     )
 
 
-def handle_contract_command(args) -> ExitCode:
+def handle_contract_command(args) -> int:
+    """Dispatch a `quivra contract ...` subcommand and return its exit code.
+
+    Every branch used to end `return ExitCode.SUCCESS if result == 0 else
+    ExitCode.CONFIG_ERROR`, which threw away the code the callee had just
+    worked out. `verify_contract` returns the pipeline's own exit code -
+    THRESHOLD_VIOLATION when the data breached a threshold, DATA_ERROR when it
+    could not be read, METRIC_ERROR when a metric blew up - and all of them
+    were reported as CONFIG_ERROR. A CI job could not tell "your contract file
+    is broken" from "your data failed its quality checks".
+    """
     if args.contract_command == "lint":
-        result = lint_contract(args.path)
-        return ExitCode.SUCCESS if result == 0 else ExitCode.CONFIG_ERROR
+        return lint_contract(args.path)
     elif args.contract_command == "verify":
-        result = verify_contract(args.contract_path, args.data_path)
-        return ExitCode.SUCCESS if result == 0 else ExitCode.CONFIG_ERROR
+        return verify_contract(args.contract_path, args.data_path)
     elif args.contract_command == "init":
-        result = handle_contract_init(args)
-        # handle_contract_init likely returns int or ExitCode, assuming int based on other handlers
-        return ExitCode.SUCCESS if result == 0 else ExitCode.CONFIG_ERROR
+        return handle_contract_init(args)
     elif args.contract_command == "docs":
-        result = generate_contract_docs(args.contract_path, args.output)
-        return ExitCode.SUCCESS if result == 0 else ExitCode.CONFIG_ERROR
+        return generate_contract_docs(args.contract_path, args.output)
     return ExitCode.CONFIG_ERROR
