@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 36 (+1 partial, unverified) |
-| Findings open | 58 (57 fixed, 1 recorded) |
+| Audited so far | 39 (+1 partial, unverified) |
+| Findings open | 59 (58 fixed, 1 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -2249,3 +2249,42 @@ tests in this file fail against the old code, and the captured log from that
 run shows the whole chain: `Operation failed after 3 attempts: Operation was
 cancelled`, followed by tasks t0–t4 each logging `failed: Operation was
 cancelled` while all five ran anyway.
+
+## `src/quivra/cli/`
+
+### ✅ `cli/__init__.py` — 28 LOC — CLI package facade
+
+Re-exports by plain import with an explicit `__all__`; every name resolves to
+the module that defines it (no wrapper subclasses — contrast `stable.py`,
+Finding 41). Importing `quivra.cli` pulls in `main` and therefore most of the
+package, which is heavy but not a defect for a CLI entry point.
+
+### ✅ `cli/__main__.py` — 6 LOC — `python -m quivra.cli`
+
+Guarded by `if __name__ == "__main__"`. Nothing to audit.
+
+### ⚠️ `cli/config_loader.py` — 27 LOC — config loading entry point
+
+**Finding 59 — LOW: two ordinary mistakes leaked an internal `AttributeError`.**
+
+The function is exported from `quivra.cli.__all__` and annotated `list[Path]`.
+Both of these produced the same message, raised deep inside
+`config/loader.py`, naming neither the argument nor a file:
+
+```
+load_configs_from_paths([str(cfg)])  -> AttributeError: 'str' object has no attribute 'resolve'
+load_configs_from_paths(str(cfg))    -> AttributeError: 'str' object has no attribute 'resolve'
+```
+
+The first is passing string paths — the obvious thing to do, and free to
+support since `Path(p)` is idempotent. The second is passing a bare path
+instead of a list, which is worse than it looks: `str` is iterable, so the
+argument was silently walked **character by character**, and the first
+character produced that same error. Nothing in the message distinguishes the
+two mistakes or mentions a path.
+
+Now `str` elements are coerced, and a bare `str`/`Path` argument is rejected
+with `load_configs_from_paths() takes a list of paths, not a single path. Use
+['/tmp/…/c.yaml'] instead of …`. Any iterable works, including generators.
+The empty-list `ConfigError` and genuine missing-file errors are unchanged, as
+tests assert. 4 of the 8 tests fail against the old code.
