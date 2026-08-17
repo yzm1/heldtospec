@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 52 (+1 partial, unverified) |
-| Findings open | 89 (86 fixed, 3 recorded) |
+| Audited so far | 53 (+1 partial, unverified) |
+| Findings open | 91 (88 fixed, 3 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -3055,3 +3055,60 @@ So the honest state is a partial improvement: the config went from
 **unloadable** to **loadable and running, exiting 4 (METRIC_ERROR)** — which
 at least reports the problem instead of hiding it. The tests assert
 loadability, not that the run passes.
+
+### ⚠️ `cli/init.py` — 551 LOC — `quivra init`, the onboarding command
+
+**Finding 90 — HIGH: `quivra init` produced configs quivra refuses to load —
+by every path.**
+
+The fifth generated artifact in this audit that did not work, and the worst
+placed: `init` is the first command a new user runs.
+
+All three `--non-interactive` templates *and* both interactive wizards emitted
+a config language that does not exist:
+
+```
+sources: Input should be a valid list
+tasks: unknown option 'tasks' (valid here: analysis_tasks, data_sources, ...)
+```
+
+Every structural element was wrong — `sources` as a mapping rather than a list
+of named sources with `files`; a top-level `tasks` key instead of `validate`;
+`source`/`metric`/`threshold` instead of `dataset`/`checks`/`thresholds`; and
+a `{">=" : 1}` operator form where the schema has `ThresholdRule` with
+`min`/`max`/`eq`. The metric names were invented too: `null_ratio`,
+`distinct_ratio`, `column_count`, `min`, `mean` — none is in the registry,
+which has `column_null_percentage`, `column_uniqueness_percentage`,
+`column_min`, `column_mean`.
+
+Rewritten against `examples/ex_ci_gates.yaml` rather than invented again. All
+three templates now load *and run* against real data (exit 0). The two wizards
+convert through a single shared `_build_config`, so they cannot drift apart —
+which is exactly how they came to contain the same mistake twice.
+
+The wizard also offered threshold operators `>`, `<` and `!=`, which have no
+`ThresholdRule` equivalent and would have been silently dropped. It now offers
+only the three that map (`>=`→min, `<=`→max, `==`→eq), and a test asserts an
+inexpressible operator produces no threshold rather than an invalid one.
+
+**Finding 91 — MEDIUM: `init` told every user to run a command that does not
+exist.**
+
+Both the file header and the printed next steps said:
+
+```
+# Run with: quivra validate <this-file>
+  2. Run `quivra validate <file>` to execute validation
+  3. Run `quivra validate <file> --dry-run` to preview
+```
+
+`quivra validate` is not a subcommand — it exits 2. Neither is `--dry-run`.
+Corrected to `quivra -c <file>` and `quivra -c <file> --plan`, both verified
+to exit 0. Same class as Finding 60, where the shell completions advertised
+`run` and `validate`; a test now fails if `quivra validate ` reappears in this
+module.
+
+17 of the 22 tests fail against the old code.
+
+**Verified clean:** the overwrite guard works — an existing output file
+prompts before being replaced, and declining aborts without writing.

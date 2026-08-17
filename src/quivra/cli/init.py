@@ -101,17 +101,17 @@ def handle_init_command(args: Namespace) -> int:
             f"  1. Edit [cyan]{output_path}[/cyan] to customize validation rules"
         )
         console.print(
-            f"  2. Run [cyan]quivra validate {output_path}[/cyan] to execute validation"
+            f"  2. Run [cyan]quivra -c {output_path}[/cyan] to execute validation"
         )
         console.print(
-            f"  3. Run [cyan]quivra validate {output_path} --dry-run[/cyan] to preview"
+            f"  3. Run [cyan]quivra -c {output_path} --plan[/cyan] to preview"
         )
     else:
         print(f"\n✓ Config written to {output_path}")
         print("\nNext steps:")
         print(f"  1. Edit {output_path} to customize validation rules")
-        print(f"  2. Run `quivra validate {output_path}` to execute validation")
-        print(f"  3. Run `quivra validate {output_path} --dry-run` to preview")
+        print(f"  2. Run `quivra -c {output_path}` to execute validation")
+        print(f"  3. Run `quivra -c {output_path} --plan` to preview")
 
     return 0
 
@@ -177,7 +177,8 @@ def _rich_wizard() -> dict | None:
 
         # Suggest common metrics
         console.print(
-            "[dim]Common metrics: row_count, null_ratio, distinct_count, min, max, mean[/dim]"
+            "[dim]Common metrics: row_count, column_null_percentage, "
+            "column_uniqueness_percentage, column_min, column_max, column_mean[/dim]"
         )
         console.print(
             "[dim]Run 'quivra list-metrics' to see all available metrics.[/dim]\n"
@@ -228,7 +229,10 @@ def _rich_wizard() -> dict | None:
             if Confirm.ask("Add a threshold?", default=False):
                 operator = Prompt.ask(
                     "Operator",
-                    choices=[">=", "<=", ">", "<", "==", "!="],
+                    # Only these map onto ThresholdRule (min/max/eq); a
+                    # strict > or a != cannot be expressed and would be
+                    # silently dropped.
+                    choices=[">=", "<=", "=="],
                     default=">=",
                 )
                 threshold = Prompt.ask("Value", default="0")
@@ -268,15 +272,7 @@ def _rich_wizard() -> dict | None:
                 "path": output_path,
             }
 
-        # Build config
-        config = {
-            "version": "1",
-            "sources": sources,
-            "tasks": tasks,
-        }
-
-        if output_config:
-            config["output"] = output_config
+        config = _build_config(sources, tasks, output_config)
 
         # Preview
         console.print()
@@ -391,12 +387,7 @@ def _basic_wizard() -> dict | None:
             if another in ("n", "no"):
                 break
 
-        # Build config
-        config = {
-            "version": "1",
-            "sources": sources,
-            "tasks": tasks,
-        }
+        config = _build_config(sources, tasks)
 
         # Preview
         print()
@@ -416,125 +407,171 @@ def _basic_wizard() -> dict | None:
         return None
 
 
+def _build_config(
+    sources: dict[str, dict],
+    tasks: list[dict],
+    output_config: dict | None = None,
+) -> dict:
+    """Turn the wizard's answers into a config quivra actually accepts.
+
+    Both wizards collected `{name: {path: ...}}` sources and
+    `{name, source, metric, column?, threshold?}` tasks, then emitted them
+    verbatim under `sources:`/`tasks:`. That is not the config language:
+    `sources` is a list of named data sources with `files`, the tasks key is
+    `validate`, and a task names its input with `dataset`, its metrics with
+    `checks`, and its limits in a `thresholds` mapping. Every config the
+    wizards produced was rejected with
+
+        sources: Input should be a valid list
+        tasks: unknown option 'tasks'
+
+    Converting in one place keeps the two wizards from drifting apart, which
+    is how they came to share the same mistake.
+    """
+    config: dict = {
+        "sources": [
+            {
+                "name": name,
+                "files": [{"alias": name, "path": spec.get("path", "")}],
+            }
+            for name, spec in sources.items()
+        ],
+        "validate": [],
+    }
+
+    for task in tasks:
+        metric = task["metric"]
+        column = task.get("column")
+        entry: dict = {
+            "name": task["name"],
+            "dataset": task["source"],
+            "scope": "each_column" if column else "table",
+        }
+        if column:
+            entry["column_metrics"] = [{"cols": [column], "metrics": [metric]}]
+        else:
+            entry["checks"] = [metric]
+
+        rule = _threshold_rule(task.get("threshold"))
+        if rule:
+            entry["thresholds"] = {metric: rule}
+
+        config["validate"].append(entry)
+
+    if output_config:
+        config["outputs"] = [
+            {
+                "type": output_config.get("format", "json"),
+                "path": output_config.get("path", "results.json"),
+            }
+        ]
+    return config
+
+
+def _threshold_rule(threshold: dict | None) -> dict | None:
+    """Map a wizard operator onto a ThresholdRule field.
+
+    Only `>=`, `<=` and `==` have equivalents (min/max/eq); the wizards no
+    longer offer the others, since a strict `>` or a `!=` cannot be expressed
+    and would have been silently dropped.
+    """
+    if not threshold:
+        return None
+    mapping = {">=": "min", "<=": "max", "==": "eq"}
+    for operator, value in threshold.items():
+        field = mapping.get(operator)
+        if field:
+            return {field: value}
+    return None
+
+
 def _generate_template(template_type: str) -> dict:
-    """Generate a template configuration without interaction."""
+    """Generate a template configuration without interaction.
+
+    These templates used to describe a config language quivra does not have:
+    `sources` as a mapping rather than a list, a top-level `tasks` key instead
+    of `validate`, `source`/`metric`/`threshold` instead of
+    `dataset`/`checks`/`thresholds`, and metric names - `null_ratio`,
+    `distinct_ratio`, `column_count`, `mean` - that are not in the registry.
+    Every template therefore produced a config quivra refused to load:
+
+        sources: Input should be a valid list
+        tasks: unknown option 'tasks' (valid here: analysis_tasks, ...)
+
+    `init` is the first command a new user runs, so it is the worst place for
+    that. The templates below follow `examples/ex_ci_gates.yaml` and are
+    checked by the test suite: each one must load, and its metric names must
+    exist in the registry.
+    """
+    minimal: dict = {
+        "sources": [
+            {
+                "name": "main",
+                "files": [{"alias": "main", "path": "data/sample.csv"}],
+            }
+        ],
+        "validate": [
+            {
+                "name": "check_row_count",
+                "dataset": "main",
+                "scope": "table",
+                "checks": ["row_count"],
+            }
+        ],
+    }
     if template_type == "minimal":
+        return minimal
+
+    if template_type == "basic":
         return {
-            "version": "1",
-            "sources": {
-                "main": {"path": "data/sample.csv"},
-            },
-            "tasks": [
+            "sources": minimal["sources"],
+            "validate": [
                 {
-                    "name": "check_row_count",
-                    "source": "main",
-                    "metric": "row_count",
-                },
+                    "name": "quality_gate",
+                    "dataset": "main",
+                    "scope": "each_column",
+                    "checks": [
+                        "row_count",
+                        "column_null_percentage",
+                        "column_uniqueness_percentage",
+                    ],
+                    "thresholds": {
+                        # No column may contain nulls.
+                        "column_null_percentage": {"max": 0.0},
+                    },
+                }
             ],
         }
 
-    elif template_type == "basic":
-        return {
-            "version": "1",
-            "sources": {
-                "main": {
-                    "path": "data/sample.csv",
+    # comprehensive
+    return {
+        "sources": minimal["sources"],
+        "validate": [
+            {
+                "name": "table_shape",
+                "dataset": "main",
+                "scope": "table",
+                "checks": ["row_count", "duplicate_row_count"],
+                "thresholds": {
+                    "row_count": {"min": 1},
+                    "duplicate_row_count": {"max": 0},
                 },
             },
-            "tasks": [
-                {
-                    "name": "check_row_count",
-                    "source": "main",
-                    "metric": "row_count",
-                    "threshold": {">=": 1},
-                },
-                {
-                    "name": "check_completeness",
-                    "source": "main",
-                    "column": "id",
-                    "metric": "null_ratio",
-                    "threshold": {"<=": 0.0},
-                },
-                {
-                    "name": "check_uniqueness",
-                    "source": "main",
-                    "column": "id",
-                    "metric": "distinct_ratio",
-                    "threshold": {"==": 1.0},
-                },
-            ],
-        }
-
-    else:  # comprehensive
-        return {
-            "version": "1",
-            "sources": {
-                "main": {
-                    "path": "data/sample.csv",
-                    "format": "csv",
+            {
+                "name": "column_quality",
+                "dataset": "main",
+                "scope": "each_column",
+                "checks": [
+                    "column_null_percentage",
+                    "column_uniqueness_percentage",
+                ],
+                "thresholds": {
+                    "column_null_percentage": {"max": 5.0},
                 },
             },
-            "tasks": [
-                # Row count check
-                {
-                    "name": "check_row_count",
-                    "source": "main",
-                    "metric": "row_count",
-                    "threshold": {">=": 1},
-                    "description": "Ensure data is not empty",
-                },
-                # Schema checks
-                {
-                    "name": "check_columns_exist",
-                    "source": "main",
-                    "metric": "column_count",
-                    "threshold": {">=": 1},
-                },
-                # Completeness checks
-                {
-                    "name": "check_id_not_null",
-                    "source": "main",
-                    "column": "id",
-                    "metric": "null_ratio",
-                    "threshold": {"<=": 0.0},
-                    "description": "ID column should have no nulls",
-                },
-                # Uniqueness checks
-                {
-                    "name": "check_id_unique",
-                    "source": "main",
-                    "column": "id",
-                    "metric": "distinct_ratio",
-                    "threshold": {"==": 1.0},
-                    "description": "ID column should be unique",
-                },
-                # Value range checks
-                {
-                    "name": "check_value_positive",
-                    "source": "main",
-                    "column": "value",
-                    "metric": "min",
-                    "threshold": {">=": 0},
-                    "description": "Values should be non-negative",
-                },
-                # Statistics
-                {
-                    "name": "calculate_mean",
-                    "source": "main",
-                    "column": "value",
-                    "metric": "mean",
-                    "description": "Calculate average value (no threshold)",
-                },
-            ],
-            "output": {
-                "format": "json",
-                "path": "results.json",
-            },
-            "settings": {
-                "fail_fast": False,
-                "parallel": True,
-            },
-        }
+        ],
+        "outputs": [{"type": "json", "path": "results.json"}],
+    }
 
 
 def _format_config(config: dict) -> str:
@@ -544,7 +581,7 @@ def _format_config(config: dict) -> str:
 # Generated by: quivra init
 # Documentation: https://github.com/quivra/quivra
 #
-# Run with: quivra validate <this-file>
+# Run with: quivra -c <this-file>
 
 """
     yaml_str = yaml.dump(config, sort_keys=False, default_flow_style=False)
