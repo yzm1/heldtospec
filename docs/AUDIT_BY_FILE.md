@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 107 (+1 partial, unverified) |
-| Findings open | 176 (170 fixed, 6 recorded) |
+| Audited so far | 109 (+1 partial, unverified) |
+| Findings open | 178 (172 fixed, 6 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -5512,4 +5512,56 @@ message "does not accept parameters". Rather than update it, I kept the plainer
 wording for a metric that genuinely takes nothing — it reads better than
 "unknown parameters … valid: none", so the test was pointing at a real
 improvement.
+
+### ⚠️ `infer/patterns.py` + `infer/ranges.py` — 113 LOC — pattern and range detection
+
+**Finding 177 — HIGH — everything the profiler learned about strings was
+thrown away.** `detect_common_pattern` recognises UUIDs, emails, ISO dates and
+timestamps; `analyze_string_length` measures lengths; `engine.py` stores both on
+the profile. No generator read either:
+
+```
+$ grep -rn "pattern_regex" src/quivra/
+  infer/engine.py:94:  pattern_regex=pattern,
+  infer/types.py:20:   pattern_regex: str | None = None
+```
+
+So `quivra infer` recognised a column of email addresses and generated a config
+that did not check it — while `regex_match` and
+`string_length_range(min_length, max_length)` existed the whole time. The same
+was true of the contract path: `ColumnConstraint.regex` exists and
+`contracts/mapper.py` turns it into a `regex_match` check, and
+`contracts/generator.py` never set it.
+
+Both now flow through, and the checks have teeth:
+
+```
+  infer -> run exit=0
+  ERROR Threshold violation: string_length_range on code: 1.0 eq 0.0
+  ERROR Threshold violation: regex_match on email: 75.0 eq 100.0
+  with a corrupted value -> exit=3
+
+  contract constraint: regex='^[\w\.-]+@[\w\.-]+\.\w+$'
+  -> 1 regex_match check(s), expect=eq=100.0
+```
+
+**The two thresholds are opposite, and that is not obvious.** `regex_match`
+returns the *percentage matching* (`eq: 100`); `string_length_range` returns the
+*count outside* the range (`eq: 0`). They sit next to each other in the
+generator and read alike. This is the same trap as IC-65's `range_check` /
+`value_range` pair — I checked each return direction by running the metric
+rather than by reading its name, having already been caught once.
+
+**Finding 178 — LOW — a computed value discarded two lines later.**
+`analyze_string_length` called `series.str.len_bytes()`, then immediately
+overwrote it with `len_chars()`, under a pair of comments arguing with each
+other about which was wanted. 7.6 ms of pure waste on a 400k-row column.
+
+**verified_clean:** `detect_common_pattern` uses a fixed list of anchored
+regexes rather than deriving one from the data, so no metacharacter in a value
+can produce an invalid pattern; the 99.9% threshold means a free-text column
+falls through to `None` rather than being pinned to the broad alphanumeric
+pattern; and `analyze_numeric_range` guards `std()` on a single-row series.
+
+**The `infer/` package is complete: 11 files, 8 findings.**
 

@@ -71,6 +71,12 @@ def generate_contract(
                 min=col.min_value - buffer, max=col.max_value + buffer
             )
 
+        # `ColumnConstraint.regex` exists and `contracts/mapper.py` turns it
+        # into a `regex_match` check, but nothing ever set it - so a detected
+        # pattern was dropped on the way into the contract too.
+        elif col.pattern_regex:
+            constraints = ColumnConstraint(regex=col.pattern_regex)
+
         # Nullability
         # If null_percentage == 0, we can mark as not nullable if stricter
         is_nullable = col.nullable

@@ -205,6 +205,58 @@ def generate_config(
                     thresholds={"range_check": {"eq": 100}},
                 )
 
+    # 5a. String lengths.
+    #
+    # `min_length`/`max_length` were inferred, stored on the profile and read
+    # by no generator - while `string_length_range(min_length, max_length)`
+    # exists and is exactly the rule they describe. It returns the COUNT of
+    # strings outside the range, so the threshold is `eq: 0` (unlike
+    # `regex_match` just below, which returns a percentage - the two read
+    # alike and behave oppositely).
+    for col in schema.columns:
+        if col.inferred_type == "string" and col.min_length is not None:
+            lower = col.min_length
+            upper = col.max_length
+            if range_buffer and upper is not None:
+                upper = int(upper * (1 + range_buffer)) or upper
+                lower = max(0, int(lower * (1 - range_buffer)))
+            add_task(
+                f"{col.name}_length",
+                "each_column",
+                [
+                    {
+                        "string_length_range": {
+                            "min_length": lower,
+                            "max_length": upper,
+                        }
+                    }
+                ],
+                columns=[col.name],
+                thresholds={"string_length_range": {"eq": 0}},
+            )
+
+    # 5b. Detected patterns.
+    #
+    # `detect_common_pattern` identifies emails, UUIDs, ISO dates and the like,
+    # `engine.py` stores the regex on the profile - and nothing read it:
+    #
+    #   $ grep -rn "pattern_regex" src/quivra/
+    #     infer/engine.py:94:  pattern_regex=pattern,
+    #     infer/types.py:20:   pattern_regex: str | None = None
+    #
+    # So `quivra infer` recognised that a column holds email addresses and then
+    # generated a config that did not check it. `regex_match` returns the
+    # percentage of values matching, hence `eq: 100`.
+    for col in schema.columns:
+        if col.pattern_regex:
+            add_task(
+                f"{col.name}_pattern",
+                "each_column",
+                [{"regex_match": {"pattern": col.pattern_regex}}],
+                columns=[col.name],
+                thresholds={"regex_match": {"eq": 100}},
+            )
+
     # 6. Categorical / Allowed Values
     for col in schema.columns:
         if col.allowed_values and len(col.allowed_values) > 0:

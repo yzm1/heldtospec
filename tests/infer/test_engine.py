@@ -225,3 +225,96 @@ class TestTheValidatorFallsBackToTheSignature:
         # A metric that takes nothing keeps the plainer wording.
         with pytest.raises(ConfigError, match="does not accept parameters"):
             validate_metric_parameters("column_null_percentage", {"max": 1.0})
+
+
+# --- Added by the infer/patterns.py + ranges.py audit ------------------------
+#
+# `detect_common_pattern` recognises emails, UUIDs and ISO dates, and
+# `analyze_string_length` measures lengths. `engine.py` stores both on the
+# profile - and no generator read either:
+#
+#     $ grep -rn "pattern_regex" src/quivra/
+#       infer/engine.py:94:  pattern_regex=pattern,
+#       infer/types.py:20:   pattern_regex: str | None = None
+#
+# So `quivra infer` recognised a column of email addresses and then generated a
+# config that did not check it, while `regex_match` and `string_length_range`
+# existed all along.
+
+
+class TestDetectedPatternsReachTheConfig:
+    def test_an_email_column_gets_a_regex_check(self, tmp_path):
+        config = _generated_config(tmp_path, rows="email\na@x.com\nb@y.org\nc@z.net\n")
+        names = [t["name"] for t in config["validate"]]
+        assert "email_pattern" in names
+
+    def test_the_pattern_matches_the_data_it_came_from(self, tmp_path):
+        import quivra
+
+        path = _write(
+            tmp_path,
+            _generated_config(tmp_path, rows="email\na@x.com\nb@y.org\nc@z.net\n"),
+        )
+        assert quivra.validate(path).exit_code == 0
+
+    def test_the_check_fails_on_a_non_matching_value(self, tmp_path):
+        """A check that cannot fail is not a check."""
+        import quivra
+
+        config = _generated_config(tmp_path, rows="email\na@x.com\nb@y.org\nc@z.net\n")
+        path = _write(tmp_path, config)
+        (tmp_path / "data.csv").write_text(
+            "email\nNOT-AN-EMAIL\nb@y.org\nc@z.net\n", encoding="utf-8"
+        )
+        assert quivra.validate(path).exit_code != 0
+
+    def test_the_regex_threshold_is_a_percentage(self):
+        """regex_match returns % matching; string_length_range returns a COUNT
+        outside. The two read alike and behave oppositely."""
+        import inspect
+
+        from quivra.metric_loader import discover_and_load_all_metrics
+        from quivra.registry import get_all_metrics
+
+        discover_and_load_all_metrics()
+        registry = get_all_metrics()
+        assert (
+            "percentage"
+            in (inspect.unwrap(registry["regex_match"]).__doc__ or "").lower()
+        )
+        assert (
+            "count"
+            in (inspect.unwrap(registry["string_length_range"]).__doc__ or "").lower()
+        )
+
+
+class TestStringLengthsReachTheConfig:
+    def test_a_string_column_gets_a_length_check(self, tmp_path):
+        config = _generated_config(
+            tmp_path, rows="code\nAB12\nCD34\nEF56\n", strictness="strict"
+        )
+        names = [t["name"] for t in config["validate"]]
+        assert "code_length" in names
+
+    def test_it_passes_against_its_own_data(self, tmp_path):
+        import quivra
+
+        path = _write(
+            tmp_path,
+            _generated_config(
+                tmp_path, rows="code\nAB12\nCD34\nEF56\n", strictness="strict"
+            ),
+        )
+        assert quivra.validate(path).exit_code == 0
+
+    def test_it_fails_on_an_over_long_value(self, tmp_path):
+        import quivra
+
+        config = _generated_config(
+            tmp_path, rows="code\nAB12\nCD34\nEF56\n", strictness="strict"
+        )
+        path = _write(tmp_path, config)
+        (tmp_path / "data.csv").write_text(
+            "code\nAB12\nCD34\nWAY-TOO-LONG\n", encoding="utf-8"
+        )
+        assert quivra.validate(path).exit_code != 0
