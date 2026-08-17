@@ -15,16 +15,22 @@ from quivra.anomaly.models import (
     BaselineStats,
     MetricIdentity,
 )
+from quivra.errors import ExitCode
 
 logger = logging.getLogger(__name__)
 
 
-def learn_baselines(args):
-    """Learn baselines from historical run data."""
+def learn_baselines(args) -> int:
+    """Learn baselines from historical run data. Returns an exit code.
+
+    This returned None while `main.py` called `sys.exit(0)`, so "no history to
+    learn from" reported success having learned nothing - and a caller
+    scripting `watch learn` before `watch run` had no way to tell.
+    """
     history_dir = Path(args.history_dir)
     if not history_dir.exists():
         logger.error(f"History directory not found: {history_dir}")
-        sys.exit(1)
+        return ExitCode.CONFIG_ERROR
 
     logger.info(f"Learning baselines from {history_dir}...")
 
@@ -32,8 +38,8 @@ def learn_baselines(args):
     all_results: list[dict[str, Any]] = []
     files = list(history_dir.glob("*.json"))
     if not files:
-        logger.warning(f"No JSON files found in {history_dir}")
-        return
+        logger.error(f"No JSON files found in {history_dir}")
+        return ExitCode.CONFIG_ERROR
 
     for json_file in files:
         try:
@@ -77,9 +83,11 @@ def learn_baselines(args):
     # Compute baselines
     store = BaselineStore()
     count = 0
+    skipped_for_samples = 0
 
     for key, values in metric_values.items():
         if len(values) < args.min_samples:
+            skipped_for_samples += 1
             logger.debug(
                 f"Skipping {key}: insufficient samples ({len(values)} < {args.min_samples})"
             )
@@ -133,15 +141,39 @@ def learn_baselines(args):
 
     logger.info(f"Successfully learned {count} baselines.")
 
+    # Learning nothing is not success: a later `watch run` would then have no
+    # baseline to compare against and would silently detect nothing. But the
+    # message has to name the actual reason - my first version blamed
+    # "no usable numeric values" for what was really the --min-samples gate,
+    # which would have sent someone hunting the wrong problem.
+    if count == 0:
+        if skipped_for_samples:
+            logger.error(
+                "No baselines learned: all %d metric(s) had fewer than "
+                "--min-samples (%d) values. Collect more history, or lower "
+                "--min-samples.",
+                skipped_for_samples,
+                args.min_samples,
+            )
+        else:
+            logger.error(
+                "No baselines learned: the history files contained no usable "
+                "numeric metric values (each record needs dataset, task_name, "
+                "metric and a numeric value)."
+            )
+        return ExitCode.CONFIG_ERROR
 
-def show_status(args):
-    """Show status of learned baselines."""
+    return ExitCode.SUCCESS
+
+
+def show_status(args) -> int:
+    """Show status of learned baselines. Returns an exit code."""
     store = BaselineStore()
     baselines = store.list_baselines()
 
     if not baselines:
         print("No baselines found.")
-        return
+        return ExitCode.SUCCESS
 
     print(
         f"{'Metric':<50} | {'Samples':<8} | {'Mean':<10} | {'StdDev':<10} | {'Median':<10}"
@@ -163,12 +195,12 @@ def show_status(args):
             f"{key:<50} | {stats.sample_count:<8} | {mean_str:<10} | {std_str:<10} | {med_str:<10}"
         )
 
+    return ExitCode.SUCCESS
+
 
 def run_detection(args):
     """Run anomaly detection on current results."""
     # Import here to avoid circular dependency
-    import tempfile
-
     from quivra.cli.main import run_pipeline
     from quivra.config.loader import ConfigLoader
 
@@ -299,7 +331,13 @@ def register_watch_commands(subparsers):
     """Register watch subcommands."""
     watch_parser = subparsers.add_parser("watch", help="Anomaly detection commands")
     watch_subparsers = watch_parser.add_subparsers(
-        dest="watch_command", help="Watch commands"
+        dest="watch_command",
+        # required=True, as `migrate` has. Without it, bare `quivra watch`
+        # fell through the dispatch entirely and hit the main pipeline path,
+        # reporting "-c/--config required for pipeline execution" - an error
+        # about a flag the user never asked for.
+        required=True,
+        help="Watch commands",
     )
 
     # Learn

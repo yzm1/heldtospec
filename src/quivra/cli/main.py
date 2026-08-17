@@ -173,12 +173,13 @@ def main() -> None:
     if hasattr(args, "command") and args.command == "watch":
         from .watch import learn_baselines, run_detection, show_status
 
+        # Was `learn_baselines(args); sys.exit(0)` and the same for status -
+        # the last two of the seven dispatch sites that discarded their
+        # handler's result.
         if args.watch_command == "learn":
-            learn_baselines(args)
-            sys.exit(0)
+            sys.exit(learn_baselines(args))
         elif args.watch_command == "status":
-            show_status(args)
-            sys.exit(0)
+            sys.exit(show_status(args))
         elif args.watch_command == "run":
             run_detection(args)
             # run_detection exits internally

@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 66 (+1 partial, unverified) |
-| Findings open | 114 (111 fixed, 3 recorded) |
+| Audited so far | 67 (+1 partial, unverified) |
+| Findings open | 117 (114 fixed, 3 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -3799,3 +3799,92 @@ for the recurring `NotADirectoryError` in `test_watch_config`, since it is
 exactly the kind of state that outlives a test — but it cannot make a temp
 directory stop being a directory. Ruled out rather than assumed; the
 `shutil.rmtree` lead still points at `cli/watch.py`.
+
+### ⚠️ `cli/watch.py` — 268 LOC — continuous monitoring (`learn` / `status` / `run`)
+
+Last file in `cli/`. Three findings, all in the same family the audit keeps
+turning up: **the command reports success without having done anything.**
+
+**Finding 115 — MEDIUM — `watch learn` reported success when it learned nothing.**
+`learn_baselines` returned `None`, and `main.py` dispatched it as
+`learn_baselines(args); sys.exit(0)` — the last two of the seven exit-code
+discard sites from Finding 98 (`show_status` was the other). So every failure
+mode exited 0:
+
+```
+$ quivra watch learn --history-dir ./nope     # directory does not exist
+$ echo $?
+0
+$ quivra watch learn --history-dir ./empty    # no JSON files
+$ echo $?
+0
+```
+
+That matters because `watch learn` is the setup step for `watch run`: a CI job
+doing `quivra watch learn && quivra watch run` would proceed to detection with
+no baselines at all, and detection with no baselines finds nothing — a green
+pipeline that is checking nothing. Both handlers now return an `ExitCode` and
+`main.py` propagates it:
+
+```
+  learn, missing dir  -> exit=1
+  learn, empty dir    -> exit=1
+  learn, 12 samples   -> exit=0   ("Successfully learned 1 baselines.")
+  status              -> exit=0
+```
+
+**Finding 116 — LOW — bare `quivra watch` reported an error about a flag the
+user never mentioned.** The watch subparsers had no `required=True`, so
+`args.watch_command` was `None`, the dispatch fell through every branch, and
+execution continued into the main pipeline path:
+
+```
+$ quivra watch
+Error: -c/--config is required for pipeline execution
+```
+
+Now:
+
+```
+$ quivra watch
+quivra watch: error: the following arguments are required: watch_command
+$ echo $?
+2
+```
+
+**Finding 117 — LOW — my own first fix named the wrong cause.** Worth recording
+because it was caught only by running the thing. Adding the zero-baselines
+error above, I wrote a single message blaming unusable data. Testing a
+*legitimate* history of 8 samples produced:
+
+```
+INFO     [quivra.cli.watch] Successfully learned 0 baselines.
+ERROR    [quivra.cli.watch] No baselines could be learned: the history files
+         contained no usable numeric metric values.
+```
+
+The values were perfectly usable. `--min-samples` defaults to **10**, so all of
+them were legitimately skipped by the sample-count gate — and my message would
+have sent someone hunting a data-format problem that did not exist. The two
+cases are now counted separately and reported separately:
+
+```
+ERROR    No baselines learned: all 1 metric(s) had fewer than --min-samples (10)
+         values. Collect more history, or lower --min-samples.
+ERROR    No baselines learned: the history files contained no usable numeric
+         metric values (each record needs dataset, task_name, metric and a
+         numeric value).
+```
+
+Also removed a redundant function-local `import tempfile` (the module already
+imports it at top level).
+
+**Tests:** `tests/cli/test_watch_exit_codes.py`, 9 tests. My first draft
+asserted `result != ExitCode.SUCCESS`, which passes vacuously against the old
+`return None` — `None != 0` is true. Tightened to exact codes before the teeth
+check; all 9 then failed against stashed source and passed with it. One test
+asserts the *success* path still exits 0, since the risk of a new failure check
+is failing valid input.
+
+**`cli/` package complete: 20 files.**
+
