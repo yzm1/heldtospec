@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 59 (+1 partial, unverified) |
-| Findings open | 103 (100 fixed, 3 recorded) |
+| Audited so far | 60 (+1 partial, unverified) |
+| Findings open | 105 (102 fixed, 3 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -3498,3 +3498,54 @@ failed at collection: it is a deliberate **re-export**, imported from here by
 codebase carry meaning beyond local use — the hazard IC-05 flagged for
 registration side effects. Restored, with an `__all__` making the module's
 surface explicit rather than implied.
+
+### ⚠️ `cli/parser.py` — 317 LOC — argument parsing for every command
+
+**Finding 104 — MEDIUM: `--help` promised retry behaviour quivra does not
+have.**
+
+```
+--retry-attempts  help says default='3'  actual=None
+--retry-delay     help says default='1'  actual=None
+```
+
+This is worse than a stale string. With neither flag given, `main.py` leaves
+`retry_policy = None`, and `ingest/core.py` then calls the loader exactly
+once:
+
+```python
+if retry_policy:
+    lf = execute_with_retry(...)
+else:
+    lf = _do_load()
+```
+
+So `--help` told users remote sources were retried three times by default when
+they were not retried at all — the sort of claim someone relies on when
+pointing quivra at flaky object storage. The `3` and `1.0` are real, but only
+as the *partner* default when one of the two flags is supplied. Both help
+strings now say that: retries are off unless one of the flags is given.
+
+**Finding 105 — LOW: `--format`'s stated default was stale, and it was mine.**
+
+`HELP_FORMAT` still said `default: markdown` after Finding 102 changed the
+parser default to `table`. Caught by a check written in this same file's
+audit, one file after the change that caused it.
+
+Rather than fix three strings, the test asserts the **invariant**: every
+`--help` string that states a `default:` must match the parser's actual
+default, across all subparsers. Prose defaults ("current dir", meaning `None`)
+are skipped, since they describe a meaning rather than a literal.
+
+**Two false positives in my own check, corrected before recording.** The first
+pass flagged `--output: help says 'quivra', actual 'quivra.yaml'` — my regex
+stopped at the `.` — and `--output-dir: help says 'current dir', actual
+'None'`, which is accurate prose. Neither was a defect. Reported as findings
+they would have been noise; the regex was tightened instead.
+
+**Verified clean:** every subcommand is wired to a handler. My first check
+said four had none, which was wrong — `create-plugin`, `export-dbt` and
+`plugins` use `set_defaults(func=...)`, and `migrate`'s handlers live on its
+sub-subparsers. All 13 respond to `--help` with exit 0, `quivra migrate` with
+no subcommand correctly errors as required, and every `choices` default is a
+member of its own choices. A test now pins all three invariants.

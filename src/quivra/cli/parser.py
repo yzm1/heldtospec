@@ -162,13 +162,21 @@ def create_parser() -> argparse.ArgumentParser:
         "--retry-attempts",
         type=int,
         default=None,
-        help="Number of retry attempts for remote sources (default: 3).",
+        help=(
+            "Enable retries for remote sources, with this many attempts. "
+            "Retries are OFF unless this or --retry-delay is given; passing "
+            "only --retry-delay uses 3 attempts."
+        ),
     )
     exec_group.add_argument(
         "--retry-delay",
         type=float,
         default=None,
-        help="Initial delay in seconds between retries (default: 1.0).",
+        help=(
+            "Enable retries for remote sources, with this initial delay in "
+            "seconds. Retries are OFF unless this or --retry-attempts is "
+            "given; passing only --retry-attempts uses 1.0s."
+        ),
     )
     exec_group.add_argument(
         "--health-port",
