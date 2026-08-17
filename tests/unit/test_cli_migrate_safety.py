@@ -30,11 +30,22 @@ validate:
     checks: [row_count]
 """
 
+# A genuinely legacy config - top-level `data`/`metrics`, no version. The
+# backup tests need input that is actually rewritten: a config already at the
+# current version is now left untouched (nothing is destroyed, so nothing needs
+# backing up), which used not to be true.
+LEGACY_CONFIG = """data:
+  source: d.csv
+metrics:
+  rows:
+    type: row_count
+"""
+
 
 @pytest.fixture
 def config_file(tmp_path):
     path = tmp_path / "old.yaml"
-    path.write_text(V02_CONFIG, encoding="utf-8")
+    path.write_text(LEGACY_CONFIG, encoding="utf-8")
     return path
 
 

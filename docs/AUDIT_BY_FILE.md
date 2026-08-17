@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 73 (+1 partial, unverified) |
-| Findings open | 134 (130 fixed, 4 recorded) |
+| Audited so far | 74 (+1 partial, unverified) |
+| Findings open | 139 (135 fixed, 4 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -4412,4 +4412,99 @@ documented in the function's docstring along with the single-pass rule.
   validation gap. It is not: the metrics move to the generated
   `<name>_table_checks` task, and a bogus one there is caught —
   `Task 't_table_checks' references unknown metric 'no_such_metric_at_all'`.
+
+### ⚠️ `config/versioning.py` — 235 LOC — schema versions and the migration engine
+
+Every config load passes through `ConfigMigrator.migrate`. Four answers to
+"what version is current" lived in this one module, and they disagreed.
+
+**Finding 135 — HIGH — a migration that lied about where it lands, which
+silently drops a step.** `MigrationV0_1ToV0_2` declared
+`target_version = SchemaVersion(0, 3)` while `apply()` stamps `"0.2"`, and the
+engine trusts the declaration — after applying, it sets `current_v` to the
+declared target and stops. With one migration registered that only produced a
+self-contradictory log line, visible on every legacy load:
+
+```
+INFO Migrating config from v0.1 to v0.3...
+INFO Applying migration: Normalization to v0.2 (v0.1 -> v0.3)
+```
+
+It is not cosmetic. Registering the 0.2 → 0.3 migration somebody will
+eventually write:
+
+```
+  config stamped 0.2  -> migrations applied: ['0.2->0.3'] | version now: 0.3
+  legacy 0.1 config   -> migrations applied: []           | version now: 0.2
+  did it get the 0.3 transform? False
+```
+
+A config that was *already* 0.2 gets the transform; a legacy config normalised
+*to* 0.2 skips it, because the engine believes it is already at 0.3. The class
+name, the description, `apply()` and the existing tests all say 0.2 — only the
+declaration said otherwise.
+
+**Finding 136 — MEDIUM — `--migrate-config` backed up and rewrote a file that
+needed nothing.** `ConfigMigrator` hardcoded 0.3 as its target while
+`CURRENT_CONFIG_VERSION` at the foot of the same module said 0.2. So an
+up-to-date config never reached "already at version":
+
+```
+$ quivra --migrate-config ok.yaml     # ok.yaml is version "0.2"
+INFO Migrating ok.yaml from v0.2 to v0.3...
+INFO Creating backup at ok.yaml.bak
+INFO Successfully wrote migrated config to ok.yaml
+```
+
+Every run. And for legacy input the message contradicted the file it wrote —
+"from v0.1 to v0.3", then `version: '0.2'` on disk. The migrator now defaults to
+`CURRENT_CONFIG_VERSION`, so there is one source of truth.
+
+**Finding 137 — MEDIUM — a config newer than supported was rewritten anyway.**
+`migrate()` logs "newer than supported ... proceeding without migration" and
+hands the data straight back — and `migrate_config` then wrote it out, round-
+tripping a config it admits it does not understand through `yaml.dump`, losing
+every comment and all formatting, to produce a file identical in meaning. It now
+refuses and exits 1.
+
+**Finding 138 — LOW — every modern config was announced as a migration.**
+`detect_version` called any unversioned config v0.1, so each load of a perfectly
+modern file logged `Migrating config from v0.1 to v0.2` and then migrated
+nothing (the migration no-ops when `validate`/`analysis_tasks` is present).
+Claiming work that did not happen, and burying the message in the cases where a
+migration really did run. A config carrying a current top-level key is now
+recognised as current; legacy detection still keys off `data`/`metrics`/`checks`.
+
+**Finding 139 — MEDIUM — `docs/API_VERSIONING.md`'s example config does not
+load.** Executed verbatim:
+
+```
+sources.0.files: Input should be a valid list
+analysis_tasks.0.dataset: Field required
+analysis_tasks.0.scope: Field required
+analysis_tasks.0.metrics: unknown option 'metrics' - did you mean 'column_metrics'?
+```
+
+Rewritten and verified by extracting the block back out of the markdown and
+loading it. The doc's `target_version = SchemaVersion(0, 2)` claim was right all
+along — the code was the thing that had drifted.
+
+**Four test fixtures were wrong, and one test was vacuous.**
+`test_load_v0_2_config_no_migration` asserted that `"Attempting migration"` and
+`"Successfully migrated"` were absent from the logs; `grep -rn` finds zero
+occurrences of either string in `src/`, so it passed no matter what happened.
+It now asserts against the message the migrator actually emits.
+
+Three fixtures relied on "everything gets migrated": the backup-safety test and
+the `v1_to_v2` test both fed *modern* configs (the latter was testing the
+version stamp, not a migration, and its name says otherwise), and two fixtures
+described themselves as "already at the current target version (v0.3)" while
+stamping `"0.3"` or `"2"`. All now use genuinely legacy input or the real
+current version, so each tests what it claims.
+
+**verified_clean:** `SchemaVersion.from_string` accepts `v1.0`, `1`, `0.2` and
+raises `ConfigError` on junk; ordering is a dataclass `order=True` so version
+comparisons are correct including patch; the `max_steps = 100` guard bounds the
+migration loop. Removed dead code in `migrate()` where a conditional `data.copy()`
+was overwritten by an unconditional `deepcopy` two lines later.
 

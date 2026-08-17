@@ -57,6 +57,23 @@ def migrate_config(
                 shutil.copy2(config_path, output_path)
             return 0
 
+        if current_version > target_version:
+            # The migrator logs "newer than supported ... proceeding without
+            # migration" and hands the data straight back - and this function
+            # then wrote it out anyway, round-tripping a config we admit we do
+            # not understand through `yaml.dump` and losing every comment and
+            # every bit of formatting in it, to produce a file identical in
+            # meaning. Refusing is the only safe answer.
+            logger.error(
+                "Config %s is at version %s, which is newer than this version "
+                "of quivra supports (%s). Refusing to rewrite it - upgrade "
+                "quivra instead.",
+                config_path,
+                current_version,
+                target_version,
+            )
+            return 1
+
         logger.info(
             f"Migrating {config_path} from {current_version} to {target_version}..."
         )

@@ -1,3 +1,4 @@
+import copy
 import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -63,8 +64,23 @@ def register_migration(cls: type[Migration]) -> type[Migration]:
 
 @register_migration
 class MigrationV0_1ToV0_2(Migration):
+    # `target_version` must be the version `apply()` actually produces. It said
+    # 0.3 while `apply()` stamps "0.2", and the engine trusts the declaration:
+    # after this migration it set current_v = 0.3 and stopped, believing the
+    # data had been through every step up to 0.3.
+    #
+    # Today the map holds only this one migration, so nothing is skipped and
+    # the damage is confined to a self-contradictory log line. The moment a
+    # 0.2 -> 0.3 migration is added it silently drops a step - demonstrated by
+    # registering one and watching a legacy config miss it while a config
+    # already stamped 0.2 receives it:
+    #
+    #   config stamped 0.2  -> migrations applied: ['0.2->0.3'] | version: 0.3
+    #   legacy 0.1 config   -> migrations applied: []           | version: 0.2
+    #
+    # The class name, the description, the tests and `apply()` all say 0.2.
     source_version = SchemaVersion(0, 1)
-    target_version = SchemaVersion(0, 3)
+    target_version = SchemaVersion(0, 2)
     description = "Normalization to v0.2"
 
     def apply(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -139,13 +155,22 @@ class MigrationV0_1ToV0_2(Migration):
 
 # --- 4. Migrator Engine ---
 
+#: The schema version this library targets. `ConfigMigrator` migrates up to
+#: this version, and it is what a migrated config is stamped with.
+CURRENT_CONFIG_VERSION = SchemaVersion(0, 2)
+
 
 class ConfigMigrator:
     """Handles detection and migration of config versions."""
 
     def __init__(self, target_version: SchemaVersion | None = None):
         if target_version is None:
-            target_version = SchemaVersion(0, 3)
+            # Was a hardcoded 0.3, which disagreed with CURRENT_CONFIG_VERSION
+            # at the bottom of this module and with every stamped config. The
+            # result was that `--migrate-config` on an up-to-date file reported
+            # "Migrating ok.yaml from v0.2 to v0.3", took a backup and rewrote
+            # it - every single run - instead of "already at version".
+            target_version = CURRENT_CONFIG_VERSION
         self.target_version = target_version
         self._migrations_map: dict[SchemaVersion, Migration] = {}
         self._build_migration_map()
@@ -161,19 +186,35 @@ class ConfigMigrator:
                 )
             self._migrations_map[m.source_version] = m
 
+    #: Top-level keys that only exist in the current schema. A config using any
+    #: of them is current, whatever it does or does not declare.
+    _CURRENT_SCHEMA_KEYS = frozenset(
+        {"sources", "datasets", "data_sources", "validate", "analysis_tasks"}
+    )
+
     def detect_version(self, data: dict[str, Any]) -> SchemaVersion:
-        """Detect version from data or heuristics."""
+        """Detect the version from an explicit field, or infer it."""
         # 1. Explicit
         if "version" in data:
             return SchemaVersion.from_string(str(data["version"]))
 
-        # 2. Heuristics
-        # If no version, assume v1.0 (legacy) which maps to initial schema?
-        # Or if 'datasets' key exists, it might be legacy if we rename it.
-        # For now, let's assume default is same as current 0.2 if unknown,
-        # or establish a distinct 'unversioned' baseline.
+        # 2. Inferred. Every unversioned config used to be called v0.1, so each
+        # load of a perfectly modern file announced
+        #
+        #   INFO Migrating config from v0.1 to v0.2...
+        #   INFO Applying migration: Normalization to v0.2 (v0.1 -> v0.2)
+        #
+        # and then migrated nothing, because the migration no-ops on a config
+        # that already has `analysis_tasks`/`validate`. Claiming work that did
+        # not happen is its own kind of wrong, and it buried the message in the
+        # cases where a migration really did run.
+        #
+        # A legacy config is recognised by its own shape - top-level `data`,
+        # `metrics` or `checks` - so anything carrying a current top-level key
+        # is current.
+        if self._CURRENT_SCHEMA_KEYS.intersection(data):
+            return CURRENT_CONFIG_VERSION
 
-        # Let's say unversioned = 0.1
         return SchemaVersion(0, 1)
 
     def migrate(self, data: dict[str, Any], dry_run: bool = False) -> dict[str, Any]:
@@ -192,12 +233,8 @@ class ConfigMigrator:
 
         logger.info(f"Migrating config from {current_v} to {self.target_version}...")
 
-        migrated_data = (
-            data.copy() if not dry_run else data
-        )  # Ensure we don't mutate original if needed, though we usually return new dict
-        # Actually deep copy is safer
-        import copy
-
+        # Always work on a deep copy: migrations mutate nested structures, and
+        # the caller's dict must survive a dry run intact.
         migrated_data = copy.deepcopy(data)
 
         # Apply chain
@@ -228,8 +265,3 @@ class ConfigMigrator:
             current_v = migration.target_version
 
         return migrated_data
-
-
-# --- Default Instance ---
-# Current library version target
-CURRENT_CONFIG_VERSION = SchemaVersion(0, 2)

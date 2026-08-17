@@ -30,15 +30,22 @@ version: "0.2"
 
 sources:
   - name: my_data
-    files: data.csv
+    files:
+      - alias: main
+        path: data.csv
 
-analysis_tasks:
+validate:
   - name: check_data
-    metrics:
+    dataset: my_data
+    scope: table
+    checks:
       - row_count
 ```
 
-If `version` is omitted, Quivra infers the version using heuristics and auto-migrates legacy formats.
+If `version` is omitted, Quivra infers it: a config carrying a current
+top-level key (`sources`, `datasets`, `data_sources`, `validate`,
+`analysis_tasks`) is treated as current, and anything else is treated as
+legacy v0.1 and auto-migrated.
 
 ### Migration System
 

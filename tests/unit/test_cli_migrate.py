@@ -22,9 +22,9 @@ def legacy_config_file(tmp_path):
 
 @pytest.fixture
 def v02_config_file(tmp_path):
-    """Creates a config file already at the current target version (v0.3)."""
+    """Creates a config file already at the current target version (v0.2)."""
     config_data = {
-        "version": "0.3",
+        "version": "0.2",
         "analysis_tasks": [
             {
                 "name": "default_legacy_task",
@@ -40,7 +40,7 @@ def v02_config_file(tmp_path):
             }
         ],
     }
-    p = tmp_path / "v03.yaml"
+    p = tmp_path / "v02.yaml"
     p.write_text(yaml.dump(config_data), encoding="utf-8")
     return p
 
