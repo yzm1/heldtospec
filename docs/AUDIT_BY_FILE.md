@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 47 (+1 partial, unverified) |
-| Findings open | 82 (80 fixed, 2 recorded) |
+| Audited so far | 48 (+1 partial, unverified) |
+| Findings open | 83 (81 fixed, 2 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -2819,3 +2819,53 @@ errored during collection against the old build. That hides which behaviours
 actually regressed, so the private import moved inside the two tests that need
 it. Worth remembering generally: a module-level import of a newly added symbol
 turns a teeth check into a collection error.
+
+### ⚠️ `cli/errors.py` — 238 LOC — user-facing error formatting
+
+**Finding 83 — HIGH: the error reporter was broken by the errors it reported.**
+
+`print_error` built a Rich markup string from `error.message` — which is
+usually `str(exception)`, and quivra's exception messages quote config keys,
+column names and file paths. Ordinary content therefore killed the reporter
+itself:
+
+```
+print_error(ConfigError("column a[/b]c is missing"))
+-> MarkupError: closing tag '[/b]' at position 8 doesn't match any open tag
+```
+
+The user gets a traceback about markup instead of the error they needed to
+read — the one moment the CLI must not fail. A bracketed *file path* in
+`location` did the same. Milder inputs were merely misrendered:
+`[red]bad[/red] value` printed as `bad value`.
+
+This is highly reachable: the improved config errors from Finding 12 quote the
+offending key (`validate.0.metrics: unknown option 'metrics'`), so a config
+naming a bracketed column produces exactly the message that crashes the
+reporter.
+
+Fixed by assembling a `rich.text.Text` and applying styles through `append`,
+so the styling is unchanged and only the interpolation goes away. Tests assert
+both halves: nothing raises, **and** the payload appears literally — "does not
+crash" alone would pass if the text were silently swallowed.
+
+**Severity separated by reachability.** `print_error` has five call sites in
+`main.py`. `format_threshold_violation` and `print_threshold_violations` have
+**none** in `src/` and are not in `quivra.cli.__all__`, so those two are
+dead-code hygiene rather than a live defect — fixed alongside because it is
+one mistake in one file, and labelled as such rather than counted as user
+impact (the lesson from IC-48).
+
+Ninth instance of the untrusted-data-into-markup pattern in this audit
+(Findings 38, 78, 83).
+
+20 of the 38 tests fail against the old code.
+
+**One of my own test assertions was wrong**, and the test caught it: I asserted
+a panel titled "Configuration Error" for `print_error(ConfigError(...))`, but
+passing an exception straight in titles the panel with the *exception class*
+(`ConfigError`); "Configuration Error" is what `format_config_error` produces.
+Both paths are now asserted separately.
+
+**Verified clean:** `suggest_similar` is pure string work over
+`difflib.get_close_matches` and needed no change; a test pins it.

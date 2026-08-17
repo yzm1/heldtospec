@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
+from rich.text import Text
 
 if TYPE_CHECKING:
     from quivra.evaluator import ThresholdViolation
@@ -44,29 +45,40 @@ def print_error(error: QuivraUserError | str | Exception) -> None:
     elif isinstance(error, Exception):
         error = QuivraUserError(title=type(error).__name__, message=str(error))
 
-    # Now error is guaranteed to be QuivraUserError
-    lines = [error.message]
+    # Built as a Text rather than a markup string. Every part below comes from
+    # somewhere the user controls - `message` is usually `str(exception)`,
+    # which quotes config keys and column names; `location` is a file path -
+    # and interpolating those into markup meant the *error reporter itself*
+    # died on ordinary input:
+    #
+    #   print_error(ConfigError("column a[/b]c is missing"))
+    #   -> MarkupError: closing tag '[/b]' at position 8 ...
+    #
+    # A traceback about markup in place of the error the user needed to read.
+    # Styling stays; only the interpolation changes.
+    body = Text(error.message)
 
     if error.location:
-        lines.append(f"\n[dim]Location: {error.location}[/dim]")
+        body.append("\n\nLocation: ", style="dim")
+        body.append(error.location, style="dim")
 
     if error.suggestion:
-        lines.append(f"\n[cyan]💡 Did you mean: {error.suggestion}?[/cyan]")
+        body.append("\n\n💡 Did you mean: ", style="cyan")
+        body.append(error.suggestion, style="cyan")
+        body.append("?", style="cyan")
 
     if error.available_options and len(error.available_options) <= 10:
-        lines.append(
-            f"\n[dim]Available options: {', '.join(error.available_options)}[/dim]"
-        )
+        body.append("\n\nAvailable options: ", style="dim")
+        body.append(", ".join(error.available_options), style="dim")
     elif error.available_options:
-        lines.append(f"\n[dim]({len(error.available_options)} options available)[/dim]")
-
-    console.print(
-        Panel(
-            "\n".join(lines),
-            title=f"[red]❌ {error.title}[/red]",
-            border_style="red",
+        body.append(
+            f"\n\n({len(error.available_options)} options available)", style="dim"
         )
-    )
+
+    title = Text("❌ ", style="red")
+    title.append(error.title, style="red")
+
+    console.print(Panel(body, title=title, border_style="red"))
 
 
 def suggest_similar(typo: str, options: list[str], n: int = 3) -> str | None:
@@ -169,26 +181,34 @@ def format_data_error(
     )
 
 
-def format_threshold_violation(violation: "ThresholdViolation") -> str:
+def format_threshold_violation(violation: "ThresholdViolation") -> Text:
     """Format a single threshold violation with clear comparison.
 
     Args:
         violation: ThresholdViolation instance with details
 
     Returns:
-        Formatted string showing the violation with visual diff
+        A `rich.text.Text` showing the violation. Deliberately not a markup
+        string: metric and column names come from config and data, so
+        interpolating them raised MarkupError on a column called `a[/b]c`.
     """
-    column_info = f" in column '{violation.column}'" if violation.column else ""
     if violation.threshold_type == "max":
         comparison = f"{violation.value} > {violation.threshold} (max)"
         symbol = "↑"
-        color = "red"
     else:  # min
         comparison = f"{violation.value} < {violation.threshold} (min)"
         symbol = "↓"
-        color = "red"
 
-    return f"[{color}]{symbol}[/{color}] Metric '[cyan]{violation.metric}[/cyan]'{column_info}: {comparison}"
+    line = Text(symbol, style="red")
+    line.append(" Metric '")
+    line.append(str(violation.metric), style="cyan")
+    line.append("'")
+    if violation.column:
+        line.append(" in column '")
+        line.append(str(violation.column))
+        line.append("'")
+    line.append(f": {comparison}")
+    return line
 
 
 def print_threshold_violations(violations: list["ThresholdViolation"]) -> None:
@@ -217,18 +237,13 @@ def print_threshold_violations(violations: list["ThresholdViolation"]) -> None:
         limit_display = f"{v.threshold_type}={v.threshold}"
 
         # Color-code the value based on violation type
-        if v.threshold_type == "max":
-            value_display = f"[red]{v.value}[/red]"
-            type_symbol = "↑ exceeds"
-        else:  # min
-            value_display = f"[red]{v.value}[/red]"
-            type_symbol = "↓ below"
+        type_symbol = "↑ exceeds" if v.threshold_type == "max" else "↓ below"
 
         table.add_row(
-            v.metric,
-            column_display,
-            value_display,
-            limit_display,
+            Text(str(v.metric)),
+            Text(str(column_display)),
+            Text(str(v.value), style="red"),
+            Text(str(limit_display)),
             type_symbol,
         )
 
