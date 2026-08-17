@@ -76,7 +76,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 50 (+1 partial, unverified) |
+| Audited so far | 51 (+1 partial, unverified) |
 | Findings open | 86 (84 fixed, 2 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
@@ -2951,3 +2951,36 @@ fine.
 influence generated values — a column called `email` gets random strings like
 `Zlj9esFk7koJ`. That may be deliberate, but it makes generated data useless
 for testing format metrics such as `email_format`. Recorded as IC-49.
+
+### ✅ `cli/help_text.py` — 36 LOC — `--help` description, epilog and flag help
+
+Pure documentation strings, so the only thing that can be wrong is the
+documentation being wrong. Given that hardcoded lists have drifted from
+reality seven times in this audit — and that the shell-completion scripts
+(Finding 60) advertised two commands that do not exist — the epilog's examples
+were run rather than read.
+
+**All six work.** Every flag the epilog names is a declared option (not an
+argparse abbreviation), and each example exits 0 end to end:
+
+```
+exit=0  quivra -c config.yaml
+exit=0  quivra -c base.yaml -c overrides.yaml
+exit=0  quivra -c config.yaml --validate
+exit=0  quivra --list-metrics
+exit=0  quivra -c config.yaml --format json --out r.json
+exit=0  quivra -c config.yaml --no-cache
+```
+
+The semantic claims hold too, which is the part a flag-existence check would
+miss:
+
+- `--out results.json` really writes the file — 177 bytes of valid JSON, not
+  an empty file alongside a success message (the failure mode found in
+  `export-dbt`, Finding 73).
+- "later files override earlier ones" is true: merging a second config
+  replaced the task's checks with the later definition while the base's
+  `sources` survived — the behaviour `RootConfig.merge()` was repaired to
+  preserve in Finding 11.
+
+No finding.
