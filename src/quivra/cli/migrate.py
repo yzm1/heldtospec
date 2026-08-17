@@ -21,6 +21,7 @@ def migrate_config(
     output_path: Path | None = None,
     dry_run: bool = False,
     backup: bool = False,
+    no_backup: bool = False,
 ) -> int:
     """
     Migrates a configuration file to the latest schema version.
@@ -75,14 +76,23 @@ def migrate_config(
             print("---")
             return 0
 
-        # Backup
-        if backup:
+        # Write output
+        target_path = output_path or config_path
+
+        # Back up before overwriting the user's own file.
+        #
+        # `--backup` existed but defaulted to off, so the default invocation -
+        # `quivra migrate config my.yaml` - replaced the input irretrievably.
+        # The author clearly saw the risk (the flag is there); it was just the
+        # wrong way round. A backup is now written whenever we are about to
+        # overwrite the *input*, which is the only destructive case: passing
+        # `--output` destroys nothing, so nothing is copied. `--no-backup`
+        # opts out.
+        overwriting_input = target_path == config_path
+        if not no_backup and (backup or overwriting_input):
             backup_path = config_path.with_suffix(f"{config_path.suffix}.bak")
             logger.info(f"Creating backup at {backup_path}")
             shutil.copy2(config_path, backup_path)
-
-        # Write output
-        target_path = output_path or config_path
         target_path.write_text(new_content, encoding="utf-8")
         logger.info(f"Successfully wrote migrated config to {target_path}")
 
@@ -232,7 +242,15 @@ def register_migrate_commands(subparsers):
     config_parser.add_argument(
         "--backup",
         action="store_true",
-        help="Create a backup (.bak) of the original file before overwriting",
+        help=(
+            "Create a backup (.bak) of the original file. Already on by "
+            "default when migrating in place; use --no-backup to skip it."
+        ),
+    )
+    config_parser.add_argument(
+        "--no-backup",
+        action="store_true",
+        help="Overwrite the input without keeping a .bak copy.",
     )
     config_parser.set_defaults(
         func=lambda args: migrate_config(
@@ -240,6 +258,7 @@ def register_migrate_commands(subparsers):
             output_path=args.output,
             dry_run=args.dry_run,
             backup=args.backup,
+            no_backup=args.no_backup,
         )
     )
 

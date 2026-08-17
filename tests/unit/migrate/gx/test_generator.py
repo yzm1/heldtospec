@@ -44,17 +44,25 @@ class TestGenerator:
         checks = task["checks"]
         assert len(checks) == 2
 
-        # Check 1: Null check
+        # These asserted the `{metric_name: {params}}` shorthand, which quivra
+        # does not accept - so the test passed while every GX migration
+        # produced a config that failed to load. ParameterizedMetric requires
+        # {name, parameters}. The intent is unchanged: the parameters must
+        # carry through.
         check1 = checks[0]
-        assert "column_null_percentage" in check1
-        assert check1["column_null_percentage"]["max"] == 0.0
-        assert check1["column_null_percentage"]["column"] == "id"
+        assert check1["name"] == "column_null_percentage"
+        assert check1["parameters"]["max"] == 0.0
+        assert check1["parameters"]["column"] == "id"
 
-        # Check 2: Row count
         check2 = checks[1]
-        assert "row_count" in check2
-        assert check2["row_count"]["min"] == 100
-        assert check2["row_count"]["max"] == 200
+        assert check2["name"] == "row_count"
+        assert check2["parameters"]["min"] == 100
+        assert check2["parameters"]["max"] == 200
+
+        # And the whole thing must load.
+        from quivra.config import RootConfig
+
+        RootConfig.model_validate(config)
 
     def test_generate_with_unsupported(self):
         suite = GXSuite(

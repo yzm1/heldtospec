@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 57 (+1 partial, unverified) |
-| Findings open | 99 (96 fixed, 3 recorded) |
+| Audited so far | 58 (+1 partial, unverified) |
+| Findings open | 101 (98 fixed, 3 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -3367,3 +3367,80 @@ from the pipeline, so that path was already right.
 **Noted, not fixed:** `profile` and `watch` still discard their handlers'
 results in the dispatch. Both are fixed together with their own files, as the
 other five were.
+
+### ⚠️ `cli/migrate.py` — 281 LOC — `quivra migrate config` and `migrate gx`
+
+**Finding 100 — MEDIUM: migrating a config destroyed the original.**
+
+`target_path = output_path or config_path`, so the default invocation —
+`quivra migrate config my.yaml` — overwrote the input in place. `--backup`
+existed but defaulted to off:
+
+```
+=== migrate in place (the default) ===
+  backup created: 0 file(s)
+  original preserved: NO - OVERWRITTEN
+```
+
+The author clearly saw the risk, since the flag is there; it was just the
+wrong way round. A backup is now written whenever we are about to overwrite
+the **input**, which is the only destructive case — passing `--output`
+destroys nothing, so nothing is copied — and `--no-backup` opts out. Second
+destructive default found in this audit, after `--install-completion` eating
+`~/.bash_completion` (Finding 61).
+
+**Finding 101 — HIGH: `migrate gx` produced configs quivra cannot load.**
+
+It reported `Supported Expectations: 3`, exit 0, and wrote:
+
+```
+analysis_tasks.0.checks.0.ParameterizedMetric.name: Field required
+analysis_tasks.0.checks.0.ParameterizedMetric.column_null_percentage: unknown option
+```
+
+The same `{metric_name: {...}}` shorthand fixed in `infer/generator.py` and
+the interactive builder (Finding 87) — this is the **third** generator writing
+it. Now emits `{name: ..., parameters: {...}}`, and a metric taking no
+parameters is just its name.
+
+**The next layer is the shared generator defect, and it is now three for
+three.** With the structure corrected, `--validate-config` — the check built
+in Finding 44 — catches what comes next:
+
+```
+Metric 'column_null_percentage' does not accept parameters, but got: ['column', 'max']
+Metric 'column_uniqueness_percentage' does not accept parameters, but got: ['column', 'min']
+```
+
+`contracts/generator.py` (IC-47), `infer/generator.py` (IC-51) and now
+`migrate/gx/generator.py` all emit thresholds and a `column` as *metric
+parameters*. That is one design decision — how a generated check expresses its
+threshold — and it should be made once, across all three, rather than three
+times here. Recorded, not guessed at.
+
+Worth noting that the audit's own earlier work surfaced this: before Finding
+44, `--validate-config` printed a green tick and would have said nothing.
+
+**Verified clean:** `migrate config` output *does* load and run (exit 0) — the
+first generated artifact in this audit that worked — and `--dry-run` prints
+the migration without writing anything.
+
+**A test encoded the broken output.** `test_migrate_gx_cli_basic` asserted the
+shorthand explicitly, comment included:
+
+```python
+# The generator produces shorthand format: {"metric_name": {params}}
+assert not_null["column_null_percentage"]["column"] == "user_id"
+```
+
+So it passed for as long as the generator was wrong. The full suite then found
+a **second** one, `tests/unit/migrate/gx/test_generator.py::
+test_generate_simple_config`, asserting the same shape at the generator level —
+which is why the defect was pinned from both ends and neither test could catch
+it.
+
+Both rewritten to the documented form with their intent intact — the
+parameters must carry through — and each joined by a `RootConfig.model_validate`
+so the output has to be loadable, not merely shaped as expected. Third and
+fourth time in this audit a test has encoded the very defect it sat next to
+(Findings 73, 92, 101).

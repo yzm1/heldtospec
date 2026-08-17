@@ -38,7 +38,7 @@ def generate_config(
         MigrationResult containing the config dict and migration stats.
     """
 
-    checks: list[dict[str, Any]] = []
+    checks: list[Any] = []
     supported = []
     unsupported = []
 
@@ -49,7 +49,18 @@ def generate_config(
             supported.append(exp)
 
             # Construct the check dictionary
-            # Format: { metric_name: { ...params, ...thresholds } }
+            # `{name: ..., parameters: {...}}`, which is the config language.
+            #
+            # This emitted `{metric_name: {...params, ...thresholds}}`, a
+            # shorthand quivra does not accept, so every GX migration produced
+            # a config that failed to load:
+            #
+            #   analysis_tasks.0.checks.0.ParameterizedMetric.name: Field required
+            #   analysis_tasks.0.checks.0.ParameterizedMetric.column_null_percentage:
+            #       unknown option 'column_null_percentage'
+            #
+            # Third generator found emitting this same shorthand, after
+            # infer/generator.py and the interactive builder (Finding 87).
             check_body = {}
             if check_def.params:
                 check_body.update(check_def.params)
@@ -57,13 +68,10 @@ def generate_config(
                 check_body.update(check_def.thresholds)
 
             if check_body:
-                check_item = {check_def.name: check_body}
+                check_item = {"name": check_def.name, "parameters": check_body}
             else:
-                # No params/thresholds, just the name (e.g. basic existence check?)
-                # But our QuivraCheckDef always likely returns something.
-                # If truly empty, yaml usually looks like "- metric_name"
-                # But here we stick to dict format for consistency.
-                check_item = {check_def.name: {}}
+                # A metric taking no parameters is just its name.
+                check_item = check_def.name
 
             checks.append(check_item)
         else:

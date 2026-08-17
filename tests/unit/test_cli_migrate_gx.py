@@ -18,19 +18,20 @@ def sample_gx_suite_file(tmp_path):
             {
                 "expectation_type": "expect_column_values_to_not_be_null",
                 "kwargs": {"column": "user_id"},
-                "meta": {}
+                "meta": {},
             },
             {
                 "expectation_type": "expect_table_row_count_to_be_between",
                 "kwargs": {"min_value": 100, "max_value": 1000},
-                "meta": {}
-            }
+                "meta": {},
+            },
         ],
-        "data_asset_type": "Dataset"
+        "data_asset_type": "Dataset",
     }
     p = tmp_path / "suite.json"
     p.write_text(json.dumps(suite_data), encoding="utf-8")
     return p
+
 
 def test_migrate_gx_cli_basic(sample_gx_suite_file, tmp_path):
     """Test basic GX suite migration via CLI."""
@@ -50,17 +51,39 @@ def test_migrate_gx_cli_basic(sample_gx_suite_file, tmp_path):
     checks = task["checks"]
     assert len(checks) == 2
 
-    # Check for not null
-    # The generator produces shorthand format: {"metric_name": {params}}
-    not_null = next((c for c in checks if "column_null_percentage" in c), None)
-    assert not_null is not None
-    assert not_null["column_null_percentage"]["column"] == "user_id"
+    # The generator used to emit `{"metric_name": {params}}`, and this test
+    # asserted that shape - so it passed while every GX migration produced a
+    # config quivra refuses to load. ParameterizedMetric requires
+    # `{name, parameters}`, which is what the docs and every example use. The
+    # intent below is unchanged: the parameters must carry through.
+    def _find(name):
+        for check in checks:
+            if isinstance(check, dict) and check.get("name") == name:
+                return check
+            if check == name:  # a metric with no parameters is just its name
+                return {"name": name, "parameters": {}}
+        return None
 
-    # Check for row count
-    row_count = next((c for c in checks if "row_count" in c), None)
-    assert row_count is not None
-    assert row_count["row_count"]["min"] == 100
-    assert row_count["row_count"]["max"] == 1000
+    not_null = _find("column_null_percentage")
+    assert not_null is not None, f"column_null_percentage missing from {checks}"
+    assert not_null["parameters"]["column"] == "user_id"
+
+    row_count = _find("row_count")
+    assert row_count is not None, f"row_count missing from {checks}"
+    assert row_count["parameters"]["min"] == 100
+    assert row_count["parameters"]["max"] == 1000
+
+
+def test_migrate_gx_output_is_loadable(sample_gx_suite_file, tmp_path):
+    """The migrated config must be one quivra accepts."""
+    import yaml as _yaml
+
+    from quivra.config import RootConfig
+
+    output_path = tmp_path / "c.yaml"
+    assert migrate_gx(sample_gx_suite_file, output_path) == 0
+    RootConfig.model_validate(_yaml.safe_load(output_path.read_text()))
+
 
 def test_migrate_gx_cli_file_not_found(tmp_path):
     """Test CLI handles missing input file."""
@@ -74,6 +97,7 @@ def test_migrate_gx_cli_file_not_found(tmp_path):
     exit_code = migrate_gx(missing_file, output_path)
     assert exit_code == 1
 
+
 def test_migrate_gx_cli_invalid_json(tmp_path):
     """Test CLI handles invalid JSON."""
     bad_file = tmp_path / "bad.json"
@@ -82,6 +106,7 @@ def test_migrate_gx_cli_invalid_json(tmp_path):
 
     exit_code = migrate_gx(bad_file, output_path)
     assert exit_code == 1
+
 
 def test_cli_dispatch_structure():
     """Test that CLI subparsers are registered correctly."""
@@ -105,6 +130,7 @@ def test_cli_dispatch_structure():
     assert args_gx.output == Path("out.yaml")
     assert hasattr(args_gx, "func")
 
+
 def test_migrate_gx_cli_preview(sample_gx_suite_file, capsys):
     """Test using --preview flag."""
     # We call migrate_gx directly with dry_run=True, simulating the CLI args
@@ -121,6 +147,7 @@ def test_migrate_gx_cli_preview(sample_gx_suite_file, capsys):
     assert "version:" in captured.out
     assert "analysis_tasks:" in captured.out
     assert "checks:" in captured.out
+
 
 def test_migrate_gx_cli_missing_output(sample_gx_suite_file):
     """Test failure when output is missing and not in preview mode."""
