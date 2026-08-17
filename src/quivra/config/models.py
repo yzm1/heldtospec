@@ -387,6 +387,36 @@ class AnalysisTask(BaseModel):
         validation_alias=AliasChoices("anomaly_detection", "anomaly"),
     )
 
+    @model_validator(mode="after")
+    def _warn_validators_are_not_applied(self) -> "AnalysisTask":
+        """Say so out loud: `validators:` is accepted but never evaluated.
+
+        `get_effective_validators()` below is complete and unit-tested, and is
+        called by nothing outside those tests. The evaluator applies
+        `task.thresholds` / `task.column_thresholds` directly and never consults
+        validators, so a declared gate passes in silence. The same check, one
+        written as a threshold and one as a validator::
+
+            hand-written validator -> violations = 0  exit = 0  passed = True
+            hand-written threshold -> violations = 1  exit = 3  passed = False
+
+        Wiring this in properly means deciding how a pluggable validator's
+        outcome maps onto the `ThresholdViolation` channel that every output
+        formatter reads - a change to the evaluator, not to this model. Until
+        then the one thing that must not happen is a user believing the gate is
+        in force.
+        """
+        if self.validators or self.column_validators:
+            logger.warning(
+                "Task '%s' declares `validators:` - these are NOT applied in "
+                "this version. The config is accepted and validated, but the "
+                "evaluator only enforces `thresholds:` / `column_thresholds:`, "
+                "so this check cannot fail the run. Express it as a threshold "
+                "if you need it enforced.",
+                self.name,
+            )
+        return self
+
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     def get_effective_validators(
@@ -694,18 +724,74 @@ class RootConfig(BaseModel):
 
     @model_validator(mode="after")
     def expand_table_shorthands(self) -> "RootConfig":
-        new_tasks = []
+        """Turn a task's `table:` shorthand into its own table-scoped task.
+
+        Two things used to go wrong here.
+
+        **It ran twice.** `merge()` builds a new `RootConfig` from already
+        validated tasks, so this validator saw the expansion it had already
+        produced and appended it again - on every load path, not just merges::
+
+            single file  -> ['t', 't_table_checks', 't_table_checks']
+            two files    -> ['t', 't_table_checks', 't_table_checks']
+            via extends  -> ['t', 't_table_checks', 't_table_checks']
+
+        and every table metric was genuinely computed twice (two result rows,
+        two distinct durations).
+
+        **It dropped the thresholds.** The generated task carried only the
+        metric list, so a gate declared next to `table:` was never applied to
+        the metrics it named. The same check violates when written by hand and
+        passes through the shorthand::
+
+            table: shorthand      -> violations = 0
+            written out by hand   -> violations = 1
+            validators + table:   -> violations = 0
+
+        Thresholds and validators whose metric names appear in `table:` now
+        travel with them. Entries naming other metrics stay behind, since they
+        belong to the parent task's own scope.
+        """
+        existing_names = {task.name for task in self.analysis_tasks}
+        new_tasks: list[AnalysisTask] = []
+
         for task in self.analysis_tasks:
             new_tasks.append(task)
-            if task.table:
-                # Create a new task for table-level checks
-                table_task = AnalysisTask(
-                    name=f"{task.name}_table_checks",
+            if not task.table:
+                continue
+
+            generated_name = f"{task.name}_table_checks"
+            if generated_name in existing_names:
+                # Already expanded on an earlier validation pass, or the user
+                # wrote a task by that name themselves. Either way, theirs wins.
+                continue
+
+            table_metrics = {
+                metric if isinstance(metric, str) else metric.name
+                for metric in task.table
+            }
+            carried_validators = {
+                name: config
+                for name, config in (task.validators or {}).items()
+                if name in table_metrics
+            }
+
+            new_tasks.append(
+                AnalysisTask(
+                    name=generated_name,
                     dataset=task.data_source_name,
                     scope="table",
                     checks=task.table,
+                    thresholds={
+                        name: rule
+                        for name, rule in task.thresholds.items()
+                        if name in table_metrics
+                    },
+                    validators=carried_validators or None,
                 )
-                new_tasks.append(table_task)
+            )
+            existing_names.add(generated_name)
+
         self.analysis_tasks = new_tasks
         return self
 

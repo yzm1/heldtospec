@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 70 (+1 partial, unverified) |
-| Findings open | 129 (126 fixed, 3 recorded) |
+| Audited so far | 71 (+1 partial, unverified) |
+| Findings open | 132 (128 fixed, 4 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -4214,4 +4214,76 @@ to two candidates: the temp root is not a directory when `setUp` calls `mkdir`,
 or `baselines` is not a directory when `tearDown` calls `rmtree`. Rather than
 guess between them, `setUp`/`tearDown` now assert the ground state and dump
 `lstat` for the tree, so the next occurrence reports which. Still open.
+
+### ⚠️ `config/models.py` — 773 LOC — the Pydantic config schema
+
+The three preceding findings all leaned on this file's `extra="forbid"` and its
+alias handling; both hold up. The defects are in the two `model_validator`s and
+in a feature that is declared but never reached.
+
+**Finding 130 — HIGH — the `table:` shorthand ran every metric twice.**
+`RootConfig.merge` constructs a fresh `RootConfig` from already-validated tasks,
+so `expand_table_shorthands` saw its own previous output and appended it again.
+`merge` runs on every load path, not only merges:
+
+```
+  single file  -> ['t', 't_table_checks', 't_table_checks']
+  two files    -> ['t', 't_table_checks', 't_table_checks']
+  via extends  -> ['t', 't_table_checks', 't_table_checks']
+```
+
+Not a cosmetic duplicate in the task list — the metric genuinely executed twice:
+
+```
+│ t_table_checks ┆ row_count ┆ null ┆ 3.0 ┆ table ┆ 0.554 │
+│ t_table_checks ┆ row_count ┆ null ┆ 3.0 ┆ table ┆ 0.678 │
+```
+
+Two rows, two distinct durations. Doubled work, doubled output rows, and every
+downstream consumer counting table metrics was counting them twice.
+
+**Finding 131 — HIGH — the shorthand silently discarded its own thresholds.**
+The generated task carried `checks` and nothing else, so a gate written beside
+`table:` applied to nothing. The same check, two spellings:
+
+```
+  table: shorthand      -> violations = 0
+  written out by hand   -> violations = 1
+  validators + table:   -> violations = 0
+```
+
+A `min: 100` against a row count of 3 passed. Thresholds and validators naming a
+metric that appears in `table:` now travel with it; entries naming other metrics
+stay with the parent task, which is verified separately.
+
+**Finding 132 — HIGH — `validators:` is accepted, documented, unit-tested, and
+never evaluated.** `get_effective_validators()` is complete and has 11 tests —
+and `grep` finds no caller outside those tests. The evaluator applies
+`task_config.thresholds` and `task_config.column_thresholds` directly
+(`evaluator.py:714`) and never consults validators. Written by hand, with no
+shorthand involved:
+
+```
+  hand-written validator -> violations = 0  exit = 0  passed = True
+  hand-written threshold -> violations = 1  exit = 3  passed = False
+```
+
+A declared gate that cannot fail the run. This is the same shape as the four
+tests found earlier that encoded the same fiction as the code: the helper is
+tested in isolation, so the tests pass while nothing calls it.
+
+**Judgment call — I did not wire it in here.** A pluggable validator's outcome
+has to be mapped onto the `ThresholdViolation` channel that every output
+formatter reads (`metric`, `column`, `value: float`, `threshold_type`,
+`threshold: float`), and validators are user-registerable, so that mapping is
+lossy in the general case. That is an evaluator design decision, not a change to
+this model, and making it mid-audit would ripple through junit/email/json
+output. What must not stand is the silence, so declaring `validators:` now warns
+plainly that the check cannot fail the run. Recorded as IC-58 for `evaluator.py`.
+
+**verified_clean:** cycle-safe alias handling (`dataset`/`view`/`checks`/
+`sources`/`validate`), `JoinRule.polars_how` normalising the deprecated `outer`,
+`_version_to_str` accepting `1`, `0.2` and `"0.2"`, and `merge`'s use of
+`model_fields_set` so a later config's defaults do not clobber an earlier
+explicit value.
 
