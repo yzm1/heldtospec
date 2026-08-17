@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 253 |
-| Audited so far | 76 (+1 partial, unverified) |
-| Findings open | 140 (136 fixed, 4 recorded) |
+| Audited so far | 78 (+1 partial, unverified) |
+| Findings open | 142 (137 fixed, 5 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -4555,4 +4555,69 @@ not reached yet — `migrate/base.py` and `observability/setup.py`
 (`setup_logging` "never called"). `setup_logging` *is* exported from
 `observability/__init__.py`, so that claim needs re-checking rather than
 trusting. Recorded as IC-59.
+
+## `contracts/` package
+
+### ✅ `contracts/__init__.py` — 7 LOC — verified clean
+
+Every `__all__` entry resolves, and all three exported symbols have production
+callers (`cli/contract_init.py`, `cli/contract.py`). The unexported names in
+`models.py`/`mapper.py`/`docs_generator.py` are reached directly by
+`cli/contract.py`, which is a deliberate line rather than drift.
+
+### ⚠️ `contracts/docs_generator.py` — 151 LOC — contract → markdown
+
+**Finding 141 — MEDIUM — the generated schema table corrupts itself on ordinary
+input.** Column names and descriptions come from the contract, so pipes and
+newlines in them are normal. Both broke the table, against a 7-cell header:
+
+```
+'| `amount|evil` | float | ✓ |  | a | pipe |'      <- 9 cells
+'| `notes` | string | ✓ |  | line one'             <- 6 cells
+'line two |'
+```
+
+A pipe adds a phantom column and a newline splits the row in half, so every
+value after the break is silently misattributed to the wrong column — in a
+document whose whole purpose is to be published to a data catalog. Cells are now
+escaped; verified with an escape-aware cell count that every row matches the
+header.
+
+**Finding 142 — HIGH — a contract documents SLA guarantees that nothing
+enforces.** This surfaced from the docs generator but the gap is in
+`mapper.py`. `docs_generator` writes a "Service Level Agreement (SLA)" section
+listing freshness, completeness and quality commitments. `contract_to_checks`
+handles `sla.completeness.min_rows` and nothing else — `max_null_percentage` and
+`min_validity` appear nowhere in `mapper.py`.
+
+```
+  --- what the generated documentation promises:
+      - **Minimum Rows:** 3
+      - **Max Null %:** 1.0%
+      - **Minimum Validity:** 99.0%
+  --- what is actually enforced (1 check(s)):
+      metric=row_count expect=min=3.0 max=None eq=None
+```
+
+End to end, with a contract capping nulls at 1% and a data file that is 100%
+null in the constrained column:
+
+```
+$ quivra contract verify c.yaml data.csv
+╭─── Contract Verification Success ───╮
+│ ✓ Data matches contract 'sales'     │
+╰─────────────────────────────────────╯
+  exit=0
+```
+
+A *data contract* — a published promise between a producer and its consumers —
+verified green while violating its own stated SLA. This is the sharpest form of
+the family that dominates this audit, because here the unenforced promise is
+also written into a document and handed to somebody else.
+
+**Deferred deliberately:** the fix belongs in `contract_to_checks`, two files
+along in this same package. `max_null_percentage` has a clean mapping onto
+`column_null_percentage`; `min_validity` has no defined meaning in quivra's
+metric vocabulary and needs a decision rather than an implementation. Recorded
+as IC-60 and settled when auditing `mapper.py`.
 

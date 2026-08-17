@@ -12,6 +12,30 @@ from typing import TextIO
 from .models import ContractDefinition
 
 
+def _cell(value: object) -> str:
+    """Make a value safe to place in a markdown table cell.
+
+    Column names and descriptions come from the contract, so pipes and
+    newlines in them are ordinary - and both break the table. A description
+    reading "a | pipe" added a phantom column, and one containing a newline
+    split the row in half::
+
+        '| `amount|evil` | float | ✓ |  | a | pipe |'      <- 9 cells
+        '| `notes` | string | ✓ |  | line one'             <- 6 cells
+        'line two |'
+
+    against a 7-cell header, so the rendered table silently misattributed
+    every value after the break.
+    """
+    text = "" if value is None else str(value)
+    return (
+        text.replace("|", "\\|")
+        .replace("\r\n", " ")
+        .replace("\n", " ")
+        .replace("\r", " ")
+    )
+
+
 def generate_markdown(contract: ContractDefinition, output_stream: TextIO) -> None:
     """
     Generate markdown documentation from a contract definition.
@@ -58,10 +82,10 @@ def generate_markdown(contract: ContractDefinition, output_stream: TextIO) -> No
     for col in contract.data_schema.columns:
         nullable = "✓" if col.nullable else "✗"
         unique = "✓" if col.unique else ""
-        description = col.description or ""
 
         write(
-            f"| `{col.name}` | {col.type} | {nullable} | {unique} | {description} |\n"
+            f"| `{_cell(col.name)}` | {_cell(col.type)} | {nullable} | {unique} "
+            f"| {_cell(col.description)} |\n"
         )
 
     write("\n")
