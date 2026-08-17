@@ -155,8 +155,8 @@ def main() -> None:
         sys.exit(0)
 
     if hasattr(args, "command") and args.command == "diff":
-        handle_diff_command(args)
-        sys.exit(0)
+        # Was `handle_diff_command(args); sys.exit(0)`, discarding the result.
+        sys.exit(handle_diff_command(args))
 
     if hasattr(args, "command") and args.command == "profile":
         handle_profile_command(args)

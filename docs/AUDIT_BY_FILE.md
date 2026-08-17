@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 44 (+1 partial, unverified) |
-| Findings open | 75 (73 fixed, 2 recorded) |
+| Audited so far | 45 (+1 partial, unverified) |
+| Findings open | 77 (75 fixed, 2 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -2661,3 +2661,49 @@ the test now asserts the stub actually delivers tasks.
 table-level `checks`/`default_metrics` are silently absent from exports. That
 is arguably correct — dbt column tests have no table-level equivalent — but it
 is undocumented; the new empty-export error now says so explicitly.
+
+### ⚠️ `cli/diff.py` — 86 LOC — `quivra diff`
+
+**Finding 76 — HIGH: `diff` produced a confidently wrong report for any
+format it didn't hardcode.**
+
+`_load_dataset` handled `.csv`, `.parquet` and `.json`, then fell back to
+"try parquet, then try CSV". CSV does not fail on non-tabular input, so a
+`.jsonl` file — which quivra ingests fine — was read with its first JSON line
+as the **column name**:
+
+```
+a.jsonl: really rows=2 cols=['id']
+         diff read  rows=1 cols=['{"id":1}']
+b.jsonl: really rows=4 cols=['id']
+         diff read  rows=3 cols=['{"id":1}']
+```
+
+Both sides produced the *same* bogus column, so the tool reported
+`No schema changes detected` over row counts that were each off by one. That
+is worse than an error: it looks like an answer. This is the seventh instance
+of the hardcoded-list pattern, and the second where the CSV fallback launders
+garbage into a plausible result (see Finding 55).
+
+Fixed by resolving the ingest plugin, as elsewhere. `.jsonl` now reports
+`Row Count: 2 -> 4` and an unsupported file says so and exits 1.
+
+**Finding 77 — MEDIUM: `quivra diff` always exited 0.**
+
+`handle_diff_command` returned `None` and `main.py` called `sys.exit(0)`
+regardless, so a diff that found an added column, changed types and a
+different row count exited 0. There was nothing for CI to gate on.
+
+**Judgment stated:** making a difference exit non-zero unconditionally is what
+`diff(1)` does, but it would silently change the meaning of every existing
+`quivra diff` in a pipeline. Followed `git diff --exit-code` instead: opt-in
+flag, default unchanged. Tests assert both — that the default still exits 0
+on differing datasets, and that the flag returns 1. `main.py` now propagates
+the handler's result, which also means a load failure exits non-zero rather
+than relying on the handler's own `sys.exit(1)`.
+
+10 of the 20 tests in `tests/diff/` fail against the old code.
+
+**Verified clean:** `--schema-only` correctly skips statistics and still
+detects schema changes; `--format json` renders through the same
+`DiffResult`, so both formats see identical data.

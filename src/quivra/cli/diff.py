@@ -24,9 +24,17 @@ def register_diff_commands(subparsers):
         default="console",
         help="Output format",
     )
+    parser.add_argument(
+        "--exit-code",
+        action="store_true",
+        help=(
+            "Exit 1 when differences are found, like `git diff --exit-code`. "
+            "Off by default so existing scripts keep their exit codes."
+        ),
+    )
 
 
-def handle_diff_command(args):
+def handle_diff_command(args) -> int:
     console = Console()
 
     old_path = args.old
@@ -59,28 +67,54 @@ def handle_diff_command(args):
 
         render_diff(result, console, output_format=args.format)
 
+        # Opt-in, following `git diff --exit-code`: `quivra diff` reported 0
+        # whether or not anything differed, so CI had nothing to gate on.
+        # Making it unconditional would silently change the meaning of every
+        # existing `quivra diff` in a pipeline, so it is a flag.
+        if getattr(args, "exit_code", False) and _has_differences(result):
+            return 1
+        return 0
+
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}")
-        sys.exit(1)
+        return 1
 
 
 def _load_dataset(path_str: str) -> pl.DataFrame:
-    # Simple loader wrapper
-    path = Path(path_str)
-    suffix = path.suffix.lower()
+    """Read a dataset using the same machinery a real run would use.
 
-    if suffix == ".csv":
-        return pl.read_csv(path)
-    elif suffix == ".parquet":
-        return pl.read_parquet(path)
-    elif suffix == ".json":
-        return pl.read_json(path)
-    else:
-        # Try parquet as default or fail
-        try:
-            return pl.read_parquet(path)
-        except Exception:
-            try:
-                return pl.read_csv(path)
-            except Exception as e:
-                raise ValueError(f"Could not determine format for {path}") from e
+    This dispatched on the suffix by hand - `.csv`, `.parquet`, `.json` - and
+    fell back to "try parquet, then try CSV" for anything else. CSV does not
+    fail on non-tabular input, so a `.jsonl` file, which quivra ingests fine,
+    was read with its first JSON line as the *column name*::
+
+        a.jsonl: really rows=2 cols=['id']
+                 diff read  rows=1 cols=['{"id":1}']
+
+    Both sides produced the same bogus column, so the report cheerfully said
+    "No schema changes detected" over wrong row counts - worse than an error,
+    because it looks like an answer. Delegating to the ingest registry removes
+    the hand-maintained list entirely.
+    """
+    path = Path(path_str)
+    if not path.is_file():
+        raise ValueError(f"Not a file: {path}")
+
+    from ..config import FileSource
+    from ..ingest.registry import registry as source_registry
+
+    source = FileSource(alias="_diff", path=str(path))
+    plugin = source_registry.get_plugin(source)
+    if plugin is None:
+        raise ValueError(f"Unsupported file type for diff: '{path.name}'")
+    return plugin.load(source).collect()
+
+
+def _has_differences(result: DiffResult) -> bool:
+    """True when the two datasets differ in schema, row count or statistics."""
+    if result.schema_diff.has_changes:
+        return True
+    stats = result.stats_diff
+    if stats is None:
+        return False
+    return bool(stats.row_count_diff or stats.column_diffs)
