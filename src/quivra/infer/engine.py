@@ -3,6 +3,7 @@ from typing import List, Optional
 
 import polars as pl
 
+from ..log import logger
 from .completeness import analyze_completeness
 from .dtype_mapper import map_polars_dtype
 from .enums import analyze_categorical
@@ -14,7 +15,30 @@ from .uniqueness import analyze_uniqueness
 
 
 class SchemaInferer:
+    #: Strategies this engine actually implements. `InferenceStrategy` also
+    #: declares STATISTICAL, whose docstring promises rules derived from mean
+    #: and stddev ("range_check based on 3-sigma bounds"). Nothing implements
+    #: it: the branch below handles RELAXED and STRICT, and STATISTICAL fell
+    #: through both, behaving identically to STRICT with nothing said -
+    #:
+    #:     STRICT       -> nullable=False
+    #:     RELAXED      -> nullable=True
+    #:     STATISTICAL  -> nullable=False
+    #:
+    #: `SchemaInferer(strategy=...)` is public API, so a caller could ask for
+    #: it and quietly get something else.
+    _IMPLEMENTED_STRATEGIES = frozenset(
+        {InferenceStrategy.STRICT, InferenceStrategy.RELAXED}
+    )
+
     def __init__(self, strategy: InferenceStrategy = InferenceStrategy.STRICT):
+        if strategy not in self._IMPLEMENTED_STRATEGIES:
+            logger.warning(
+                "Inference strategy %s is not implemented - falling back to "
+                "STRICT. Rules will be derived from observed values only.",
+                strategy.name,
+            )
+            strategy = InferenceStrategy.STRICT
         self.strategy = strategy
 
     def infer(self, df: pl.DataFrame) -> InferredSchema:

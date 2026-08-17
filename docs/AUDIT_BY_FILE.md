@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 100 (+1 partial, unverified) |
-| Findings open | 170 (164 fixed, 6 recorded) |
+| Audited so far | 106 (+1 partial, unverified) |
+| Findings open | 174 (168 fixed, 6 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -5368,4 +5368,80 @@ whose four entries all resolve to real methods. Removed an unused
 `_stop_event`.
 
 **The `health/` package is complete: 3 files, 2 findings.**
+
+## `infer/` package
+
+### ⚠️ `infer/enums.py` — 46 LOC — categorical detection
+
+**Finding 171 — HIGH — IC-61 settled: a primary key looked like an enum.**
+`analyze_categorical` waived its unique-percentage test entirely below 100
+rows, so whether a column was categorical depended on the sample size rather
+than the data:
+
+```
+  unique id, 6 rows          -> [1, 2, 3, 4, 5, 6]
+  unique id, 200 rows        -> None
+```
+
+`contracts/generator.py` consumed that and wrote it into a contract as a closed
+value set — the "unique *and* enumerated" contradiction recorded as Finding 144,
+whose root cause this is. The small-sample allowance is legitimate (six rows of
+`a,a,a,b,b,b` are 33% unique, well above the 10% bound) but it has to exclude
+the column where nothing repeats at all. Now bounded at 80%:
+
+```
+  unique id, 6 rows      -> None
+  A,A,B,A,C (existing)   -> ['A', 'B', 'C']
+  a,b,c,d,e,e            -> None
+  real enum, 6 rows      -> ['a', 'b']
+  100 distinct strings   -> None
+```
+
+**I picked the threshold wrong first.** At 0.5 the existing
+`test_analyze_enums` fixture — `A,A,B,A,C`, 60% unique — started returning
+`None`. That test is correct: three values across five rows with one repeated
+three times is plainly categorical. So the fixture was not mislabelled and the
+test was not vacuous; my bound was too aggressive, and widening it to 0.8 is
+the fix. Recorded because the temptation was to adjust the test instead.
+
+**Finding 172 — MEDIUM — `None` was an allowed value.**
+
+```
+  half-null floats, 6 rows -> [None, 1.0, 3.0, 5.0]
+```
+
+Nullability is described by the `nullable` and `null_percentage` fields on the
+same profile, so an `allowed_values` list containing null both duplicates and
+contradicts them — a generated `allowed_values` check would assert that null is
+permitted next to a not-null constraint derived from the same column.
+
+### ⚠️ `infer/engine.py` — 81 LOC — the inference engine
+
+**Finding 173 — MEDIUM — `InferenceStrategy.STATISTICAL` is declared, described
+in detail, and implemented nowhere.** Its docstring promises rules derived from
+mean and stddev — *"range_check based on 3-sigma bounds"* — and the engine
+handles only RELAXED and STRICT, so it fell through both:
+
+```
+  STRICT       -> nullable=False
+  RELAXED      -> nullable=True
+  STATISTICAL  -> nullable=False
+```
+
+`SchemaInferer(strategy=...)` is public API and is called from
+`cli/contract_init.py` and `cli/infer.py`, so a caller could ask for
+STATISTICAL and quietly get STRICT. It now warns and falls back explicitly.
+
+### ⚠️ `infer/completeness.py` — 40 LOC
+
+**Finding 174 — LOW — `infer_completeness_rule` had no callers.** Zero call
+sites in `src/`, and its body returned early with an unreachable block of
+commentary below the `return`, reasoning about a decision `engine.py` already
+makes inline. Removed rather than left as a second, divergent answer to the
+same question.
+
+**verified_clean:** every `infer/__init__.py` export has a production caller;
+`analyze_uniqueness` and `analyze_completeness` guard division by zero on an
+empty series; `map_polars_dtype` covers every Polars scalar type with a
+`str(dtype).lower()` fallback.
 

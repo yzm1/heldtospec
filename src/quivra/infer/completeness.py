@@ -22,19 +22,8 @@ def analyze_completeness(series: pl.Series) -> tuple[float, bool]:
     return null_percentage, nullable
 
 
-def infer_completeness_rule(
-    null_percentage: float, strategy: InferenceStrategy
-) -> bool:
-    """Decides if a column should be strictly non-nullable in the contract."""
-    if strategy == InferenceStrategy.STRICT:
-        return null_percentage == 0
-    elif strategy == InferenceStrategy.RELAXED:
-        return False  # Always allow nulls in relaxed mode? Or maybe only if percentage is significant?
-        # Let's say relaxed means we don't enforce not-null unless we are very sure.
-        # Actually, "nullable" in ColumnProfile usually means "can it be null?".
-        # If we see nulls, it MUST be nullable.
-        # If we don't see nulls...
-        # STRICT: nullable=False
-        # RELAXED: nullable=True (padding for unseen)
-
-    return null_percentage == 0
+# `infer_completeness_rule` used to live here: zero call sites anywhere in
+# src/, and its body returned early with an unreachable block of commentary
+# below the return, reasoning about a decision `engine.py` already makes
+# inline. Removed rather than left as a second, divergent answer to the same
+# question.
