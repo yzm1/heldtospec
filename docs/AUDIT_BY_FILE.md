@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 51 (+1 partial, unverified) |
-| Findings open | 86 (84 fixed, 2 recorded) |
+| Audited so far | 52 (+1 partial, unverified) |
+| Findings open | 89 (86 fixed, 3 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -2984,3 +2984,74 @@ miss:
   preserve in Finding 11.
 
 No finding.
+
+### ⚠️ `cli/infer.py` — 88 LOC — `quivra infer`
+
+**Finding 87 — HIGH: `quivra infer` produced a config quivra refuses to load.**
+
+The fourth generated artifact in this audit that did not work (after the
+contract workflow, the plugin template and `export-dbt`). Inferring a config
+from a CSV and then running it:
+
+```
+CRITICAL Config Error: Invalid configuration in inferred.yaml:
+  validate.0.checks.0.ParameterizedMetric.name: Field required
+  validate.0.checks.0.ParameterizedMetric.schema_match: unknown option 'schema_match'
+  validate.1.columns: Input should be a valid dictionary
+```
+
+Two distinct mistakes in `infer/generator.py`:
+
+- Checks were emitted as `{metric_name: {params}}`. That reads nicely but is
+  not the config language — `ParameterizedMetric` needs
+  `{name: ..., parameters: {...}}`, which is what every example config and the
+  docs use. Normalised centrally in `add_task` rather than at each of the six
+  call sites, so a new check cannot reintroduce the shorthand by copying its
+  neighbours.
+- Per-column tasks set `columns: [a, b]`, but `AnalysisTask.columns` is
+  `dict[str, list[...]]`. "These checks against these columns" is spelled
+  `column_metrics: [{cols: [...], metrics: [...]}]`.
+
+**The same shorthand was in the builder**, at `builder/steps/analysistask.py`
+lines 165 and 204 — which I audited as Finding 50 and missed, because my test
+there used metrics without parameters and so never emitted the dict form.
+Fixed in both places.
+
+**Finding 88 — MEDIUM: `infer` kept its own file-format list.**
+
+`.csv/.parquet/.json/.jsonl` then "try parquet, then try CSV". Eighth instance;
+fixed by resolving the ingest plugin. `.jsonl` now works, and an unsupported
+file is reported instead of silently mis-parsed.
+
+**Finding 89 — LOW: a failed write reported success.**
+
+`handle_infer_command` returned `None` while `main.py` called `sys.exit(0)`,
+so an unwritable output path gave a raw `FileNotFoundError` traceback rather
+than a message. Now returns an exit code that `main.py` propagates.
+
+8 of the 11 tests fail against the old code.
+
+**Deliberately NOT fixed — recorded as IC-51.** The inferred config now loads
+and runs, but most of its metrics still error, because the generator passes
+*thresholds* as metric parameters. Checking every emitted check against its
+metric's real signature:
+
+```
+schema_match                       OK
+column_null_percentage             BAD unexpected=['max']
+column_uniqueness_percentage       BAD unexpected=['column', 'min']
+range_check                        BAD unexpected=['column', 'max', 'min']
+allowed_values                     BAD unexpected=['column']
+```
+
+`min`/`max` are thresholds and belong in the task's `thresholds:` block;
+`column` is supplied by the scope. Fixing that means designing the generator's
+threshold output, which is `infer/generator.py`'s own audit and touches
+semantics not yet reviewed. `schema_match` *was* fixed here because it was a
+plain wrong parameter name (`columns` for `expected_schema`) rather than a
+design question.
+
+So the honest state is a partial improvement: the config went from
+**unloadable** to **loadable and running, exiting 4 (METRIC_ERROR)** — which
+at least reports the problem instead of hiding it. The tests assert
+loadability, not that the run passes.

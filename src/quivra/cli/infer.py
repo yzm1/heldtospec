@@ -6,6 +6,7 @@ import polars as pl
 import yaml
 from rich.console import Console
 
+from quivra.errors import ExitCode
 from quivra.infer import InferenceStrategy, SchemaInferer, generate_config
 
 
@@ -25,33 +26,39 @@ def register_infer_commands(subparsers):
     )
 
 
-def handle_infer_command(args):
+def _load_dataframe(path: Path):
+    """Read a data file using the same machinery a real run would use."""
+    from quivra.config import FileSource
+    from quivra.ingest.registry import registry as source_registry
+
+    if not path.is_file():
+        raise ValueError(f"Not a file: {path}")
+    source = FileSource(alias="_infer", path=str(path))
+    plugin = source_registry.get_plugin(source)
+    if plugin is None:
+        raise ValueError(f"Unsupported file type for infer: '{path.name}'")
+    return plugin.load(source).collect()
+
+
+def handle_infer_command(args) -> int:
+    """Infer a config from data. Returns an exit code.
+
+    Returned None before, while `main.py` called `sys.exit(0)`, so a failed
+    write reported success.
+    """
     console = Console()
     path = Path(args.path)
 
-    # Load dataset (similar to profile command)
+    # Read through the ingest layer rather than a second hardcoded format
+    # list. The old chain handled csv/parquet/json/jsonl and fell back to
+    # "try parquet, then try CSV"; CSV does not fail on non-tabular input, so
+    # unsupported files were silently mis-parsed instead of reported. Eighth
+    # instance of this pattern in the audit.
     try:
-        suffix = path.suffix.lower()
-        if suffix == ".csv":
-            df = pl.read_csv(path)
-        elif suffix == ".parquet":
-            df = pl.read_parquet(path)
-        elif suffix == ".json":
-            df = pl.read_json(path)
-        elif suffix == ".jsonl" or suffix == ".ndjson":
-            df = pl.read_ndjson(path)
-        else:
-            # Try parquet default
-            try:
-                df = pl.read_parquet(path)
-            except Exception:
-                try:
-                    df = pl.read_csv(path)
-                except Exception as e:
-                    raise ValueError(f"Could not determine format for {path}") from e
+        df = _load_dataframe(path)
     except Exception as e:
         console.print(f"[bold red]Error loading data:[/bold red] {e}")
-        sys.exit(1)
+        return ExitCode.DATA_ERROR
 
     with console.status("[bold green]Inferring schema..."):
         # Map strictness to inference strategy
@@ -82,7 +89,13 @@ def handle_infer_command(args):
 
     if args.output:
         out_path = Path(args.output)
-        out_path.write_text(full_output)
+        try:
+            out_path.write_text(full_output, encoding="utf-8")
+        except OSError as e:
+            console.print(f"[bold red]Could not write config:[/bold red] {e}")
+            return ExitCode.UNEXPECTED_ERROR
         console.print(f"[green]Config written to {out_path}[/green]")
     else:
         print(full_output)
+
+    return ExitCode.SUCCESS

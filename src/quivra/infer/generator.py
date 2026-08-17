@@ -7,6 +7,33 @@ from .strategy import InferenceStrategy
 from .types import ColumnProfile, InferredSchema
 
 
+def _normalise_check(check: Any) -> Any:
+    """Render a check in the form the config schema actually accepts.
+
+    The builders here write `{"range_check": {"min": 0}}`, which reads well but
+    is not the config language: `ParameterizedMetric` requires
+    `{"name": ..., "parameters": {...}}`, which is what every example config
+    and the docs use. Emitting the shorthand produced configs quivra refused
+    to load:
+
+        validate.0.checks.0.ParameterizedMetric.name: Field required
+        validate.0.checks.0.ParameterizedMetric.schema_match: unknown option
+
+    Normalising here rather than at each call site means a new check cannot
+    reintroduce the shorthand by being written the same way as its neighbours.
+    """
+    if isinstance(check, str):
+        return check
+    if isinstance(check, dict):
+        if "name" in check:
+            return check  # already the documented form
+        if len(check) == 1:
+            [(metric_name, params)] = check.items()
+            if isinstance(params, dict):
+                return {"name": metric_name, "parameters": params}
+    return check
+
+
 def generate_config(
     schema: InferredSchema, source_name: str = "main", strictness: str = "moderate"
 ) -> dict[str, Any]:
@@ -38,14 +65,21 @@ def generate_config(
         check_list: list[dict[str, Any]],
         columns: list[str] | None = None,
     ):
-        task = {
+        normalised = [_normalise_check(c) for c in check_list]
+        task: dict[str, Any] = {
             "name": name,
             "dataset": source_name,
             "scope": scope,
-            "checks": check_list,
         }
         if columns:
-            task["columns"] = columns
+            # "run these checks against these columns" is spelled
+            # `column_metrics: [{cols: [...], metrics: [...]}]`. This used to
+            # set `columns: [...]` alongside `checks`, but AnalysisTask.columns
+            # is a dict[str, list[...]] mapping, so a list of names failed:
+            #     validate.1.columns: Input should be a valid dictionary
+            task["column_metrics"] = [{"cols": columns, "metrics": normalised}]
+        else:
+            task["checks"] = normalised
         checks.append(task)
 
     # 2. Schema Match (Table Level)
@@ -53,7 +87,12 @@ def generate_config(
     # check: schema_match
     column_types = {c.name: c.inferred_type for c in schema.columns}
     add_task(
-        "inferred_schema_check", "table", [{"schema_match": {"columns": column_types}}]
+        "inferred_schema_check",
+        "table",
+        # `expected_schema`, not `columns`: SchemaMatch.__call__ takes
+        # expected_schema, so the generated config loaded and then died with
+        # "SchemaMatch.__call__() got an unexpected keyword argument 'columns'".
+        [{"schema_match": {"expected_schema": column_types}}],
     )
 
     # 3. Completeness (Column Level)

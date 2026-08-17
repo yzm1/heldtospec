@@ -162,7 +162,7 @@ def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
         for m_name in selected_default_metrics:
             params = prompt_metric_parameters(m_name)
             if params:
-                default_metrics.append({m_name: params})
+                default_metrics.append({"name": m_name, "parameters": params})
             else:
                 default_metrics.append(m_name)
 
@@ -201,7 +201,7 @@ def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
                     for m_name in selected_rule_metrics:
                         params = prompt_metric_parameters(m_name)
                         if params:
-                            rule_metrics.append({m_name: params})
+                            rule_metrics.append({"name": m_name, "parameters": params})
                         else:
                             rule_metrics.append(m_name)
 

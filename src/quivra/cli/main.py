@@ -163,8 +163,8 @@ def main() -> None:
         sys.exit(0)
 
     if hasattr(args, "command") and args.command == "infer":
-        handle_infer_command(args)
-        sys.exit(0)
+        # Was `handle_infer_command(args); sys.exit(0)`, discarding the result.
+        sys.exit(handle_infer_command(args))
 
     if hasattr(args, "command") and args.command == "init":
         exit_code = handle_init_command(args)
