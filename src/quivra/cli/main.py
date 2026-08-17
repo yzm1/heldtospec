@@ -196,8 +196,8 @@ def main() -> None:
         sys.exit(handle_diff_command(args))
 
     if hasattr(args, "command") and args.command == "profile":
-        handle_profile_command(args)
-        sys.exit(0)
+        # Was `handle_profile_command(args); sys.exit(0)`, discarding the result.
+        sys.exit(handle_profile_command(args))
 
     if hasattr(args, "command") and args.command == "infer":
         # Was `handle_infer_command(args); sys.exit(0)`, discarding the result.

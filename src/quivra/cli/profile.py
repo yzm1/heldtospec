@@ -6,6 +6,7 @@ import polars as pl
 from rich.console import Console
 
 from quivra.cli.profile_renderer import render_profile
+from quivra.errors import ExitCode
 from quivra.profile.core import profile_table
 
 
@@ -23,34 +24,48 @@ def register_profile_commands(subparsers):
     )
 
 
-def handle_profile_command(args):
+def _load_dataframe(path: Path) -> pl.DataFrame:
+    """Read a dataset through the ingest layer, as a real run would.
+
+    The old chain handled csv/parquet/json and fell back to "try parquet,
+    then try CSV". CSV does not fail on non-tabular input, so the fallback
+    laundered anything into a plausible-looking frame:
+
+        d.jsonl (4 rows)  -> profile reported Rows: 3   (line 1 eaten as header)
+        notes.txt (prose) -> profile reported Rows: 0, Columns: 1, exit 0
+
+    A profile of a file quivra cannot read is worse than an error, because it
+    looks like an answer. Same fix as diff, infer and contract init.
+    """
+    from quivra.config import FileSource
+    from quivra.ingest.registry import registry as source_registry
+
+    if not path.is_file():
+        raise ValueError(f"Not a file: {path}")
+    source = FileSource(alias="_profile", path=str(path))
+    plugin = source_registry.get_plugin(source)
+    if plugin is None:
+        raise ValueError(f"Unsupported file type for profile: '{path.name}'")
+    return plugin.load(source).collect()
+
+
+def handle_profile_command(args) -> int:
+    """Profile a dataset. Returns an exit code.
+
+    Returned None before, while `main.py` called `sys.exit(0)`.
+    """
     console = Console()
     path = Path(args.path)
 
     try:
-        # Load dataset (simple detection)
-        suffix = path.suffix.lower()
-        if suffix == ".csv":
-            df = pl.read_csv(path)
-        elif suffix == ".parquet":
-            df = pl.read_parquet(path)
-        elif suffix == ".json":
-            df = pl.read_json(path)
-        else:
-            # Try parquet default
-            try:
-                df = pl.read_parquet(path)
-            except Exception:
-                try:
-                    df = pl.read_csv(path)
-                except Exception as e:
-                    raise ValueError(f"Could not determine format for {path}") from e
+        df = _load_dataframe(path)
 
         with console.status("[bold green]Profiling data..."):
             profile = profile_table(df, name=path.name, minimal=args.minimal)
 
         render_profile(profile, console, output_format=args.format)
+        return ExitCode.SUCCESS
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}")
-        sys.exit(1)
+        return ExitCode.DATA_ERROR

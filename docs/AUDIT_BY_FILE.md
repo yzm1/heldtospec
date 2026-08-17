@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 61 (+1 partial, unverified) |
-| Findings open | 106 (103 fixed, 3 recorded) |
+| Audited so far | 63 (+1 partial, unverified) |
+| Findings open | 109 (106 fixed, 3 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -3586,3 +3586,59 @@ already in `sys.modules` and reports success having registered nothing. The
 test now registers its own metric, so it no longer depends on global load
 order. Third time this defect has surfaced (Finding 43, IC-38, here); it
 remains open because it belongs to `metric_loader.py`.
+
+### ⚠️ `cli/profile.py` — 56 LOC — `quivra profile`
+
+**Finding 107 — MEDIUM: `profile` produced confident numbers for files it
+could not read.**
+
+Ninth instance of the hardcoded-format list, and the third time the
+"try parquet, then try CSV" fallback has laundered garbage into a plausible
+answer (Findings 55, 76):
+
+```
+d.jsonl (4 rows)  -> profile reported Rows: 3      (line 1 eaten as header)
+notes.txt (prose) -> profile reported Rows: 0, Columns: 1, exit 0
+```
+
+A profile of a file quivra cannot read is worse than an error, because it
+looks like an answer. Now resolves the ingest plugin; `.jsonl` reports 4 rows
+and an unsupported file says so and exits DATA_ERROR.
+
+The handler also returned `None` while `main.py` called `sys.exit(0)`. Sixth
+of the seven such sites; only `watch` remains.
+
+### ⚠️ `cli/profile_renderer.py` — 118 LOC — profile rendering
+
+**Finding 108 — MEDIUM: `quivra profile` crashed on a bracketed column name.**
+
+```
+MarkupError: closing tag '[/bold]' at position 30 doesn't match any open tag
+```
+
+The dataset name is a filename and the column names come from the data, so
+brackets are ordinary. The panel title, the per-column heading and the
+warnings block all now render through `rich.text.Text`. Sixth instance of this
+pattern (Findings 38, 78, 83, 93, 106, 108).
+
+**Finding 109 — MEDIUM: `profile --format json` emitted invalid JSON.**
+
+```
+strict parse FAILS -> non-standard token Infinity
+```
+
+A column holding `inf` makes the computed stats non-finite. Fourth instance
+(Findings 27, 29, 79), reusing the shared `json_safe()` helper with
+`allow_nan=False` so any future escape is loud rather than silently invalid.
+
+12 of the 15 new tests fail against the old code.
+
+**I broke my own rule and caught it.** The first teeth check reported a
+collection error rather than failures, because the test module imported the
+new `_load_dataframe` at module scope — exactly the trap recorded in Finding
+80 and carried in my own working notes since. Moved inside the two tests that
+need it; the real answer is 12 of 15.
+
+**Verified clean:** an ordinary profile still shows its dataset name and
+columns, and ordinary JSON output is unchanged — the risk of both fixes being
+that escaping mangles normal output.

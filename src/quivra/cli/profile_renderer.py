@@ -14,6 +14,7 @@ from rich.table import Table
 from rich.text import Text
 from rich.tree import Tree
 
+from quivra.metric_result import json_safe
 from quivra.profile.models import ColumnProfile, TableProfile
 
 
@@ -31,11 +32,26 @@ def render_profile(
         console = Console()
 
     if output_format == "json":
-        console.print(json.dumps(asdict(profile), indent=2, default=str))
+        # A column holding `inf` makes the computed stats non-finite, and
+        # json.dumps then emits a bare `Infinity` token - accepted by Python's
+        # own loads but invalid per RFC 8259, so jq, Go and JavaScript reject
+        # it. Fourth instance in this audit (Findings 27, 29, 79), reusing the
+        # shared helper; allow_nan=False makes any future escape loud.
+        console.print(
+            json.dumps(
+                json_safe(asdict(profile)), indent=2, default=str, allow_nan=False
+            )
+        )
         return
 
     # Console Rendering
-    console.print(Panel(f"Table Profile: [bold]{profile.name}[/bold]", style="blue"))
+    # Text, not markup: the dataset name is a filename and column names come
+    # from the data, so brackets are ordinary. Interpolated as markup they
+    # killed `quivra profile` outright:
+    #   MarkupError: closing tag '[/bold]' at position 30 ...
+    title = Text("Table Profile: ")
+    title.append(str(profile.name), style="bold")
+    console.print(Panel(title, style="blue"))
 
     grid = Table.grid(expand=True)
     grid.add_column()
@@ -47,9 +63,14 @@ def render_profile(
     console.print()
 
     if profile.warnings:
+        warning_text = Text()
+        for index, warning in enumerate(profile.warnings):
+            if index:
+                warning_text.append("\n")
+            warning_text.append(f"⚠️  {warning}")
         console.print(
             Panel(
-                "\n".join([f"⚠️  {w}" for w in profile.warnings]),
+                warning_text,
                 title="[bold yellow]Table Warnings[/bold yellow]",
                 style="yellow",
             )
@@ -63,8 +84,10 @@ def render_profile(
 
 def _render_column(col: ColumnProfile, console: Console):
     """Render a single column profile to the console."""
-    title = f"Column: [bold]{col.name}[/bold] ({col.dtype})"
-    console.print(f"──────── {title} ────────")
+    heading = Text("──────── Column: ")
+    heading.append(str(col.name), style="bold")
+    heading.append(f" ({col.dtype}) ────────")
+    console.print(heading)
 
     # Basic stats
     grid = Table.grid(expand=True)
