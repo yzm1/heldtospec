@@ -10,6 +10,12 @@ from quivra.config.models import (
 from quivra.generate.models import DataType, DistributionType
 from quivra.generate.planner import GenerationPlanner
 
+# NOTE: these two fixtures used `"min"` and `"max"` as metric names. Neither is
+# a metric quivra has - the validator rejects such a config outright with
+# "Task 'check_age' references unknown metric 'min'" - so they built configs
+# that could never occur, and passed only because the planner matched the same
+# fictional names. Updated to the real ones (`column_min`, `column_max`).
+
 
 def test_planner_infer_numeric_constraints():
     config = RootConfig(
@@ -24,9 +30,12 @@ def test_planner_infer_numeric_constraints():
                 name="check_age",
                 dataset="ds1",
                 scope="each_column",
-                columns={"age": ["min", "max"]},
+                columns={"age": ["column_min", "column_max"]},
                 column_thresholds={
-                    "age": {"min": ThresholdRule(min=18), "max": ThresholdRule(max=120)}
+                    "age": {
+                        "column_min": ThresholdRule(min=18),
+                        "column_max": ThresholdRule(max=120),
+                    }
                 },
             )
         ],
@@ -122,13 +131,13 @@ def test_planner_multiple_tasks_merge():
                 name="check_min",
                 dataset="ds1",
                 scope="each_column",
-                column_thresholds={"score": {"min": ThresholdRule(min=0)}},
+                column_thresholds={"score": {"column_min": ThresholdRule(min=0)}},
             ),
             AnalysisTask(
                 name="check_max",
                 dataset="ds1",
                 scope="each_column",
-                column_thresholds={"score": {"max": ThresholdRule(max=100)}},
+                column_thresholds={"score": {"column_max": ThresholdRule(max=100)}},
             ),
         ],
     )
@@ -140,3 +149,170 @@ def test_planner_multiple_tasks_merge():
     assert col.name == "score"
     assert col.min_value == 0
     assert col.max_value == 100
+
+
+# --- Added by the generate/planner.py audit ---------------------------------
+#
+# The planner matched on metric names that do not exist. `mean`, `std`, `sum`,
+# `min`, `max` and `unique` are not metrics quivra has - the real names are all
+# prefixed (`column_mean`, `column_stddev`, `column_uniqueness_percentage`) -
+# so eight of the ten comparisons were dead. A column declared with
+# column_mean/column_min/column_max plus numeric thresholds planned as:
+#
+#     amount   type=string   min=None max=None regex=None
+#
+# and `quivra generate` then produced random strings for it, which failed the
+# very config the data was generated from.
+
+
+def _plan_from(yaml_text: str, tmp_path):
+    from quivra.cli.config_loader import load_configs_from_paths
+    from quivra.generate.planner import GenerationPlanner
+
+    cfg_path = tmp_path / "c.yaml"
+    cfg_path.write_text(yaml_text, encoding="utf-8")
+    config = load_configs_from_paths([cfg_path])
+    plan = GenerationPlanner(config).plan({"sales": 5}, seed=1)
+    return {c.name: c for t in plan.tables for c in t.columns}
+
+
+NUMERIC_CONFIG = """sources:
+  - name: sales
+    files: [{alias: main, path: data.csv, cols: [amount, code, id]}]
+validate:
+  - name: t
+    dataset: sales
+    scope: each_column
+    columns:
+      amount: [column_mean, column_min, column_max]
+      code:
+        - name: regex_match
+          parameters: {pattern: "^[A-Z]{3}$"}
+      id: [column_uniqueness_percentage]
+    column_thresholds:
+      amount:
+        column_min: {min: 0}
+        column_max: {max: 100}
+"""
+
+
+class TestTheRealMetricNamesAreMatched:
+    def test_statistical_metrics_imply_a_numeric_column(self, tmp_path):
+        cols = _plan_from(NUMERIC_CONFIG, tmp_path)
+        assert cols["amount"].data_type.value == "float"
+
+    def test_thresholds_set_the_bounds(self, tmp_path):
+        cols = _plan_from(NUMERIC_CONFIG, tmp_path)
+        assert cols["amount"].min_value == 0
+        assert cols["amount"].max_value == 100
+
+    def test_a_uniqueness_metric_marks_the_column_unique(self, tmp_path):
+        cols = _plan_from(NUMERIC_CONFIG, tmp_path)
+        assert cols["id"].unique is True
+
+    def test_regex_still_works(self, tmp_path):
+        """One of the two rules that was already correct."""
+        cols = _plan_from(NUMERIC_CONFIG, tmp_path)
+        assert cols["code"].regex_pattern == "^[A-Z]{3}$"
+        assert cols["code"].data_type.value == "string"
+
+    def test_value_range_parameters_set_the_bounds(self, tmp_path):
+        """This is the shape contracts/mapper.py emits."""
+        cols = _plan_from(
+            """sources:
+  - name: sales
+    files: [{alias: main, path: data.csv, cols: [amount]}]
+validate:
+  - name: t
+    dataset: sales
+    scope: each_column
+    columns:
+      amount:
+        - name: value_range
+          parameters: {min_value: 0, max_value: 100}
+""",
+            tmp_path,
+        )
+        assert cols["amount"].data_type.value == "float"
+        assert cols["amount"].min_value == 0
+        assert cols["amount"].max_value == 100
+
+
+class TestTheMetricNameListsCannotDriftSilently:
+    """The whole defect was a hardcoded list that stopped matching reality."""
+
+    def test_every_numeric_metric_name_exists(self):
+        from quivra.generate.planner import NUMERIC_METRICS
+        from quivra.metric_loader import discover_and_load_all_metrics
+        from quivra.registry import get_all_metrics
+
+        discover_and_load_all_metrics()
+        missing = sorted(NUMERIC_METRICS - set(get_all_metrics()))
+        assert not missing, (
+            f"NUMERIC_METRICS names no longer in the registry: {missing}"
+        )
+
+    def test_every_uniqueness_metric_name_exists(self):
+        from quivra.generate.planner import UNIQUENESS_METRICS
+        from quivra.metric_loader import discover_and_load_all_metrics
+        from quivra.registry import get_all_metrics
+
+        discover_and_load_all_metrics()
+        missing = sorted(UNIQUENESS_METRICS - set(get_all_metrics()))
+        assert not missing, (
+            f"UNIQUENESS_METRICS names no longer in the registry: {missing}"
+        )
+
+    def test_the_metric_names_matched_inline_exist_too(self):
+        """`regex_match`, `allowed_values`, `value_range` and the two threshold
+        keys are matched as literals in the planner body."""
+        from quivra.metric_loader import discover_and_load_all_metrics
+        from quivra.registry import get_all_metrics
+
+        discover_and_load_all_metrics()
+        known = set(get_all_metrics())
+        for name in (
+            "regex_match",
+            "allowed_values",
+            "value_range",
+            "column_min",
+            "column_max",
+        ):
+            assert name in known, f"planner matches on '{name}', which does not exist"
+
+
+def test_generated_data_satisfies_the_config_it_came_from(tmp_path):
+    """The round trip: plan -> generate -> validate."""
+    import polars as pl
+
+    from quivra.cli.config_loader import load_configs_from_paths
+    from quivra.generate.generators import DataGenerator
+    from quivra.generate.planner import GenerationPlanner
+
+    cfg_path = tmp_path / "c.yaml"
+    cfg_path.write_text(
+        """sources:
+  - name: sales
+    files: [{alias: main, path: sales.csv, cols: [amount]}]
+validate:
+  - name: t
+    dataset: sales
+    scope: each_column
+    columns:
+      amount:
+        - name: value_range
+          parameters: {min_value: 0, max_value: 100}
+    column_thresholds:
+      amount: {value_range: {eq: 0}}
+""",
+        encoding="utf-8",
+    )
+    config = load_configs_from_paths([cfg_path])
+    plan = GenerationPlanner(config).plan({"sales": 30}, seed=42)
+    df = DataGenerator(plan).generate()["sales"]
+
+    assert df["amount"].dtype == pl.Float64, (
+        f"amount generated as {df['amount'].dtype}, so it cannot satisfy a numeric range"
+    )
+    assert df["amount"].min() >= 0
+    assert df["amount"].max() <= 100

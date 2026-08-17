@@ -14,6 +14,43 @@ from quivra.generate.models import (
     TableSpec,
 )
 
+#: Metrics whose presence on a column means the column holds numbers.
+#:
+#: These names used to be `mean`, `std`, `sum`, `min`, `max` and `unique` -
+#: none of which is a metric quivra has. The real names are all prefixed, so
+#: every one of those comparisons was dead, and a column carrying
+#: `column_mean`/`column_min`/`column_max` plus numeric thresholds planned as:
+#:
+#:     amount   type=string   min=None max=None regex=None
+#:
+#: `tests/generate/test_planner.py` asserts every name below exists in the
+#: registry, so this list cannot drift away from reality again in silence.
+NUMERIC_METRICS = frozenset(
+    {
+        "column_mean",
+        "column_stddev",
+        "column_sum",
+        "column_min",
+        "column_max",
+        "column_median",
+        "column_percentile",
+        "column_skewness",
+        "column_kurtosis",
+        "outlier_count",
+        "percentile_bounds",
+        "numeric_precision",
+    }
+)
+
+#: Metrics whose presence on a column means its values must be distinct.
+UNIQUENESS_METRICS = frozenset(
+    {
+        "column_uniqueness_percentage",
+        "unique_key_check",
+        "primary_key_valid",
+    }
+)
+
 
 class GenerationPlanner:
     def __init__(self, config: RootConfig):
@@ -106,15 +143,6 @@ class GenerationPlanner:
                 name = metric.get("name")
                 params = metric.get("parameters", {})
 
-            if name == "min":
-                # We don't have the value here usually, unless it's a threshold?
-                # Wait, 'min' metric calculates min. It doesn't enforce it unless there's a threshold.
-                # But for generation, we want to generate valid data.
-                # If there is a threshold "min >= 0", then we should generate >= 0.
-                # But here we are looking at metrics.
-                # The thresholds are in task.thresholds or task.column_thresholds.
-                pass
-
             if name == "regex_match":
                 if "pattern" in params:
                     spec.regex_pattern = params["pattern"]
@@ -125,23 +153,31 @@ class GenerationPlanner:
                     spec.allowed_values = params["values"]
                     spec.distribution = DistributionType.CATEGORICAL
 
-            if name == "unique":
+            # `value_range` carries its own bounds, which is exactly what a
+            # generator wants - and it is what contracts/mapper.py emits for a
+            # column constraint.
+            if name == "value_range":
+                if params.get("min_value") is not None:
+                    spec.min_value = params["min_value"]
+                if params.get("max_value") is not None:
+                    spec.max_value = params["max_value"]
+                if spec.data_type == DataType.STRING:
+                    spec.data_type = DataType.FLOAT
+
+            if name in UNIQUENESS_METRICS:
                 spec.unique = True
 
-            # Infer type from metrics
-            if name in ["mean", "std", "sum", "min", "max"]:
-                if (
-                    spec.data_type == DataType.STRING
-                ):  # Only upgrade if not already set to something specific
-                    spec.data_type = DataType.FLOAT  # Assume float for stats
+            # Only upgrade if not already set to something specific.
+            if name in NUMERIC_METRICS and spec.data_type == DataType.STRING:
+                spec.data_type = DataType.FLOAT
 
     def _apply_threshold(self, spec: ColumnSpec, metric_name: str, rule: ThresholdRule):
-        if metric_name == "min":
+        if metric_name == "column_min":
             if rule.min is not None:  # min(col) >= rule.min
                 spec.min_value = rule.min
                 if spec.data_type == DataType.STRING:
                     spec.data_type = DataType.FLOAT
-        if metric_name == "max":
+        if metric_name == "column_max":
             if rule.max is not None:  # max(col) <= rule.max
                 spec.max_value = rule.max
                 if spec.data_type == DataType.STRING:

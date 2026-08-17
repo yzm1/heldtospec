@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 92 (+1 partial, unverified) |
-| Findings open | 163 (157 fixed, 6 recorded) |
+| Audited so far | 93 (+1 partial, unverified) |
+| Findings open | 164 (158 fixed, 6 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -5179,4 +5179,61 @@ produces output byte-identical to `UNIFORM`, and `CATEGORICAL` ignores
 A numeric column with `allowed_values` therefore generates data violating its
 own spec. Recorded here where the vocabulary is declared; the fix belongs in
 the strategies, two files along in this package. IC-63.
+
+### ⚠️ `generate/planner.py` — 148 LOC — config → generation plan
+
+**Finding 164 — HIGH — the planner matched on metric names that do not exist.**
+Eight of its ten comparisons were dead. `mean`, `std`, `sum`, `min`, `max` and
+`unique` are not metrics quivra has — the real names are all prefixed:
+
+```
+  planner._apply_metrics type inference   missing from registry: ['mean','std','sum','min','max']
+  planner._apply_metrics unique           missing from registry: ['unique']
+  planner._apply_threshold                missing from registry: ['min','max']
+  planner._apply_metrics regex            missing from registry: none
+  planner._apply_metrics allowed_values   missing from registry: none
+```
+
+So numeric type inference never fired, `unique` was never set, and thresholds
+never produced bounds. A column declared with `column_mean`/`column_min`/
+`column_max` and numeric thresholds planned as:
+
+```
+  amount   type=string   min=None max=None regex=None
+```
+
+and `quivra generate` produced random strings for it — data that fails the very
+config it was generated from. After:
+
+```
+  amount   type=float    min=0.0 max=100.0 unique=False regex=None
+  code     type=string   min=None max=None unique=False regex=^[A-Z]{3}$
+  id       type=string   min=None max=None unique=True  regex=None
+```
+
+The round trip now holds end to end: `generate` then validate against the same
+config exits 0, with `value_range` reporting 0 violations and `regex_match` 100%.
+Also taught the planner to read `value_range`'s own `min_value`/`max_value`
+parameters, which is the shape `contracts/mapper.py` emits.
+
+**The names now live in `NUMERIC_METRICS` / `UNIQUENESS_METRICS` with a test
+asserting every one exists in the registry.** That is the durable half of the
+fix: this defect is the "hardcoded list that drifted" family — twelve instances
+so far — and a list that cannot silently stop matching reality is worth more
+than the corrected names.
+
+**Four existing fixtures described configs that cannot exist.**
+`test_planner_infer_numeric_constraints`, `test_planner_multiple_tasks_merge`,
+`test_generate_basic` and `test_cli_generate_command` all used
+`columns: {col: ["min", "max"]}` and `column_thresholds: {col: {min: ..., max: ...}}`.
+Confirmed with the real validator that such a config is rejected outright:
+
+```
+  validator says: Task 'check_age' references unknown metric 'min'.
+  validator says: Task 'check_age' references unknown metric 'max'.
+```
+
+So these were **mislabelled fixtures**, not vacuous tests: they passed only
+because the planner matched the same fiction, and between them they made a
+broken planner look correct from four directions. All four now use real names.
 

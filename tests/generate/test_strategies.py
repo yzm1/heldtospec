@@ -16,7 +16,7 @@ def test_numeric_strategy_uniform():
         data_type=DataType.FLOAT,
         min_value=10,
         max_value=20,
-        distribution=DistributionType.UNIFORM
+        distribution=DistributionType.UNIFORM,
     )
     strategy = NumericGenerator(spec)
     # Wrap in Series as strategies return lists/arrays
@@ -27,12 +27,10 @@ def test_numeric_strategy_uniform():
     assert series.min() >= 10
     assert series.max() <= 20
 
+
 def test_numeric_strategy_integer():
     spec = ColumnSpec(
-        name="int_col",
-        data_type=DataType.INTEGER,
-        min_value=0,
-        max_value=10
+        name="int_col", data_type=DataType.INTEGER, min_value=0, max_value=10
     )
     strategy = NumericGenerator(spec)
     series = pl.Series(strategy.generate(50))
@@ -43,13 +41,14 @@ def test_numeric_strategy_integer():
     # Check that all values are integers (no decimals)
     assert all(x == int(x) for x in series.to_list())
 
+
 def test_string_strategy_categorical():
     allowed = ["A", "B", "C"]
     spec = ColumnSpec(
         name="cat",
         data_type=DataType.STRING,
         allowed_values=allowed,
-        distribution=DistributionType.CATEGORICAL
+        distribution=DistributionType.CATEGORICAL,
     )
     strategy = StringGenerator(spec)
     series = pl.Series(strategy.generate(100))
@@ -57,26 +56,27 @@ def test_string_strategy_categorical():
     assert series.dtype == pl.String
     assert set(series.unique().to_list()).issubset(set(allowed))
 
+
 def test_string_strategy_regex():
     spec = ColumnSpec(
-        name="reg",
-        data_type=DataType.STRING,
-        regex_pattern=r"user_\d{3}"
+        name="reg", data_type=DataType.STRING, regex_pattern=r"user_\d{3}"
     )
     strategy = StringGenerator(spec)
     series = pl.Series(strategy.generate(20))
 
     import re
+
     pattern = re.compile(r"user_\d{3}")
     for val in series:
         assert pattern.match(val)
+
 
 def test_temporal_strategy_date():
     spec = ColumnSpec(
         name="dt",
         data_type=DataType.DATE,
         min_value="2023-01-01",
-        max_value="2023-01-31"
+        max_value="2023-01-31",
     )
     strategy = TemporalGenerator(spec)
     series = pl.Series(strategy.generate(50))
@@ -87,11 +87,9 @@ def test_temporal_strategy_date():
     assert series.min() >= min_date
     assert series.max() <= max_date
 
+
 def test_boolean_strategy():
-    spec = ColumnSpec(
-        name="bool_col",
-        data_type=DataType.BOOLEAN
-    )
+    spec = ColumnSpec(name="bool_col", data_type=DataType.BOOLEAN)
     strategy = BooleanGenerator(spec)
     series = pl.Series(strategy.generate(100))
 

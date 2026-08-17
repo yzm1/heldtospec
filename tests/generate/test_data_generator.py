@@ -13,6 +13,10 @@ from quivra.generate.models import DataType
 from quivra.generate.planner import GenerationPlanner
 
 
+# NOTE: this used the metric names "min", "max" and "unique". None of them
+# exists - the validator rejects such a config with "references unknown metric
+# 'min'" - so the fixture described a config that could never occur, and passed
+# only because the planner matched the same fictional names.
 def test_generate_basic():
     config = RootConfig(
         data_sources=[
@@ -26,11 +30,14 @@ def test_generate_basic():
                 name="check1",
                 dataset="ds1",
                 scope="each_column",
-                columns={"col1": ["min", "max"], "col2": ["unique"]},
+                columns={
+                    "col1": ["column_min", "column_max"],
+                    "col2": ["column_uniqueness_percentage"],
+                },
                 column_thresholds={
                     "col1": {
-                        "min": ThresholdRule(min=10),
-                        "max": ThresholdRule(max=100),
+                        "column_min": ThresholdRule(min=10),
+                        "column_max": ThresholdRule(max=100),
                     }
                 },
             )

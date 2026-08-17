@@ -27,12 +27,12 @@ analysis_tasks:
     dataset: ds1
     scope: each_column
     columns:
-      col1: ["min", "max"]
-      col2: ["unique"]
+      col1: ["column_min", "column_max"]
+      col2: ["column_uniqueness_percentage"]
     column_thresholds:
       col1:
-        min: {min: 10}
-        max: {max: 100}
+        column_min: {min: 10}
+        column_max: {max: 100}
 """
     config_path.write_text(config_content)
 
