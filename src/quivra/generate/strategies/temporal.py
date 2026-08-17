@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, List, Optional
 
 from quivra.generate.models import ColumnSpec, DataType
+from quivra.generate.strategies import warn_unsupported
 
 
 class TemporalGenerator:
@@ -11,6 +12,10 @@ class TemporalGenerator:
         self.rng = random.Random(seed)
 
     def generate(self, count: int) -> list[Any]:
+        # This generator implements no distributions at all, so anything other
+        # than uniform was silently ignored.
+        warn_unsupported(self.spec, set(), "temporal")
+
         min_val = self.spec.min_value
         max_val = self.spec.max_value
 

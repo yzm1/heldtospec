@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 93 (+1 partial, unverified) |
-| Findings open | 164 (158 fixed, 6 recorded) |
+| Audited so far | 97 (+1 partial, unverified) |
+| Findings open | 168 (162 fixed, 6 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -5236,4 +5236,69 @@ Confirmed with the real validator that such a config is rejected outright:
 So these were **mislabelled fixtures**, not vacuous tests: they passed only
 because the planner matched the same fiction, and between them they made a
 broken planner look correct from four directions. All four now use real names.
+
+### ⚠️ `generate/strategies/` — 192 LOC across 4 files — per-type generation
+
+**Finding 165 — HIGH — `--seed` did not apply to regex columns.** `exrex` draws
+from the *global* `random` module, not from the seeded generator, so a regex
+column ignored the seed entirely while every other column type reproduced:
+
+```
+  regex column, same seed twice: ['VWD','QIL','RBX','LEQ'] ['HZZ','ENC','HYC','FKK']
+  reproducible: False
+  date column reproducible: True
+  plain string reproducible: True
+  numeric reproducible: True
+```
+
+The source comment knew — *"exrex uses global random… We might need to seed
+global random if we want determinism. But that affects everything. For now,
+let's just generate."* — and that caution was right, so the fix seeds the global
+module and restores the previous state, which is verified not to leak.
+`--seed` promising reproducibility while one column type opts out is worse than
+not offering the flag.
+
+**Finding 166 — HIGH — a numeric column ignored its own `allowed_values`.**
+It fell through to the uniform fallback, while the *string* strategy had
+honoured the same field all along:
+
+```
+  numeric CATEGORICAL: [100, 38, 22, 57, 40, 27, 13, 60] -> respects allowed_values: False
+  string  CATEGORICAL: ['green','green','green','red']   -> respects allowed_values: True
+```
+
+Reachable from an ordinary config, not just by hand: `contracts/generator.py`
+emits `allowed_values`, and `generate/planner.py` sets
+`distribution=CATEGORICAL` whenever a config declares them. So the one case
+that generated data violating its own spec was the one a contract produces.
+Now honoured, reproducibly, and `unique` draws without replacement and refuses
+the impossible.
+
+**Finding 167 — MEDIUM — three strategies silently substituted uniform.**
+`EXPONENTIAL` produced output byte-identical to `UNIFORM`, and `temporal.py`
+and `boolean.py` implement no distributions at all, so any setting on those was
+dropped without a word. A shared `warn_unsupported` now says so — and stays
+silent for the default uniform case, so ordinary columns generate no noise:
+
+```
+WARNING Column 'v' requests distribution 'exponential', which the numeric
+        generator does not implement - generating uniform values instead.
+WARNING Column 'v' declares allowed_values, which the boolean generator does
+        not implement - the generated values will not come from that set.
+```
+
+**Finding 168 — LOW — `unique` on a float column was a bare `pass`.** The
+comment read "For floats, collisions are rare, but we can check" — and then did
+not. Rare is not guaranteed, and the column asked for a guarantee; it now
+deduplicates.
+
+**Recorded, not fixed — temporal columns are not reproducible across runs.**
+`TemporalGenerator` anchors its default range to `datetime.now()`, so the same
+seed on a different day produces different dates. Within a run it reproduces,
+which is why the check above shows it passing. Anchoring to a fixed epoch would
+make `--seed` fully deterministic but would generate stale dates by default,
+which is worse for the common case. Specifying `min_value`/`max_value` gives
+full reproducibility. IC-64.
+
+**The `generate/` package is complete: 9 files, 9 findings.**
 

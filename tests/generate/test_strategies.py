@@ -97,3 +97,161 @@ def test_boolean_strategy():
     assert series.len() == 100
     # Should likely have both True and False with enough samples
     assert series.n_unique() <= 2
+
+
+# --- Added by the generate/strategies/ audit --------------------------------
+#
+# `--seed` promises the same data from the same inputs, and one column type
+# quietly opted out: exrex draws from the *global* random module, not from the
+# seeded generator, so a regex column ignored the seed entirely:
+#
+#     regex column, same seed twice:
+#       ['VWD', 'QIL', 'RBX', 'LEQ'] ['HZZ', 'ENC', 'HYC', 'FKK']
+#     reproducible: False
+#
+# And a numeric column carrying allowed_values fell through to the uniform
+# fallback, generating values outside the set it declared - while the string
+# strategy honoured the same field all along.
+
+
+def _values(seed=42, rows=5, **kw):
+    from quivra.generate.generators import DataGenerator
+    from quivra.generate.models import ColumnSpec, GenerationPlan, TableSpec
+
+    spec = TableSpec(
+        name="t", row_count=rows, seed=seed, columns=[ColumnSpec(name="v", **kw)]
+    )
+    return DataGenerator(GenerationPlan(tables=[spec])).generate()["t"]["v"].to_list()
+
+
+class TestRegexColumnsHonourTheSeed:
+    def test_the_same_seed_reproduces(self):
+        from quivra.generate.models import DataType
+
+        kw = dict(data_type=DataType.STRING, regex_pattern="^[A-Z]{3}$")
+        assert _values(**kw) == _values(**kw)
+
+    def test_a_different_seed_differs(self):
+        from quivra.generate.models import DataType
+
+        kw = dict(data_type=DataType.STRING, regex_pattern="^[A-Z]{3}$")
+        assert _values(seed=1, **kw) != _values(seed=2, **kw)
+
+    def test_the_values_still_match_the_pattern(self):
+        import re
+
+        from quivra.generate.models import DataType
+
+        for value in _values(data_type=DataType.STRING, regex_pattern="^[A-Z]{3}$"):
+            assert re.fullmatch("[A-Z]{3}", value), value
+
+    def test_the_global_random_state_is_left_alone(self):
+        """Seeding the global module must not leak into the rest of the process."""
+        import random
+
+        from quivra.generate.models import DataType
+
+        random.seed(123)
+        before = random.random()
+        _values(data_type=DataType.STRING, regex_pattern="^[A-Z]{3}$")
+        random.seed(123)
+        assert random.random() == before
+
+
+class TestNumericColumnsHonourAllowedValues:
+    def test_values_come_from_the_declared_set(self):
+        from quivra.generate.models import DataType, DistributionType
+
+        values = _values(
+            rows=8,
+            data_type=DataType.INTEGER,
+            min_value=1,
+            max_value=100,
+            distribution=DistributionType.CATEGORICAL,
+            allowed_values=[7, 8, 9],
+        )
+        assert set(values) <= {7, 8, 9}, values
+
+    def test_it_is_reproducible(self):
+        from quivra.generate.models import DataType, DistributionType
+
+        kw = dict(
+            rows=8,
+            data_type=DataType.INTEGER,
+            min_value=1,
+            max_value=100,
+            distribution=DistributionType.CATEGORICAL,
+            allowed_values=[7, 8, 9],
+        )
+        assert _values(**kw) == _values(**kw)
+
+    def test_unique_draws_without_replacement(self):
+        from quivra.generate.models import DataType, DistributionType
+
+        values = _values(
+            rows=3,
+            data_type=DataType.INTEGER,
+            distribution=DistributionType.CATEGORICAL,
+            allowed_values=[7, 8, 9],
+            unique=True,
+        )
+        assert sorted(values) == [7, 8, 9]
+
+    def test_asking_for_more_unique_values_than_exist_is_refused(self):
+        import pytest as _pytest
+
+        from quivra.generate.models import DataType, DistributionType
+
+        with _pytest.raises(ValueError, match="unique values"):
+            _values(
+                rows=5,
+                data_type=DataType.INTEGER,
+                distribution=DistributionType.CATEGORICAL,
+                allowed_values=[7, 8],
+                unique=True,
+            )
+
+    def test_a_unique_float_column_really_is_unique(self):
+        """This was a bare `pass` with a comment that collisions are rare."""
+        from quivra.generate.models import DataType
+
+        values = _values(
+            rows=50, data_type=DataType.FLOAT, min_value=0, max_value=1, unique=True
+        )
+        assert len(set(values)) == len(values)
+
+
+class TestUnimplementedOptionsAreNotSilent:
+    def test_an_unimplemented_numeric_distribution_warns(self, caplog):
+        from quivra.generate.models import DataType, DistributionType
+
+        with caplog.at_level("WARNING"):
+            _values(
+                data_type=DataType.INTEGER,
+                min_value=1,
+                max_value=10,
+                distribution=DistributionType.EXPONENTIAL,
+            )
+        assert "does not implement" in caplog.text
+
+    def test_a_distribution_on_a_temporal_column_warns(self, caplog):
+        from quivra.generate.models import DataType, DistributionType
+
+        with caplog.at_level("WARNING"):
+            _values(data_type=DataType.DATE, distribution=DistributionType.SEQUENCE)
+        assert "temporal generator does not implement" in caplog.text
+
+    def test_allowed_values_on_a_boolean_column_warns(self, caplog):
+        from quivra.generate.models import DataType
+
+        with caplog.at_level("WARNING"):
+            _values(data_type=DataType.BOOLEAN, allowed_values=[True])
+        assert "allowed_values" in caplog.text
+
+    def test_the_default_uniform_distribution_is_silent(self, caplog):
+        """The warning must not fire for every ordinary column."""
+        from quivra.generate.models import DataType
+
+        with caplog.at_level("WARNING"):
+            _values(data_type=DataType.DATE)
+        assert "does not implement" not in caplog.text
