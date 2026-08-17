@@ -405,6 +405,17 @@ def test_main_unexpected_error(
     assert exc.value.code == ExitCode.CONFIG_ERROR
 
 
+def _config_with_one_task() -> RootConfig:
+    """The smallest config that is not "nothing to check"."""
+    from quivra.config.models import AnalysisTask
+
+    return RootConfig(
+        analysis_tasks=[
+            AnalysisTask(name="t", data_source_name="s", scope="each_column")
+        ]
+    )
+
+
 @patch("quivra.cli.main.cleanup_registry")
 @patch("quivra.cli.main.discover_and_load_all_metrics")
 @patch("quivra.cli.main.configure_logging")
@@ -422,7 +433,10 @@ def test_main_validate_success(
     mock_create_parser.return_value.parse_args.return_value = create_mock_args(
         config=["c.yaml"], validate_only=True
     )
-    mock_load.return_value = RootConfig()
+    # Not a bare RootConfig(): a config with no analysis tasks is now
+    # rejected up front (it would check nothing and report success), so an
+    # empty one would make these tests pass without reaching DryRunExecutor.
+    mock_load.return_value = _config_with_one_task()
 
     mock_plan = MagicMock()
     mock_plan.valid = True
@@ -454,7 +468,10 @@ def test_main_validate_fail(
     mock_create_parser.return_value.parse_args.return_value = create_mock_args(
         config=["c.yaml"], validate_only=True
     )
-    mock_load.return_value = RootConfig()
+    # Not a bare RootConfig(): a config with no analysis tasks is now
+    # rejected up front (it would check nothing and report success), so an
+    # empty one would make these tests pass without reaching DryRunExecutor.
+    mock_load.return_value = _config_with_one_task()
 
     mock_plan = MagicMock()
     mock_plan.valid = False

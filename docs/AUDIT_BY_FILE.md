@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 69 (+1 partial, unverified) |
-| Findings open | 125 (122 fixed, 3 recorded) |
+| Audited so far | 70 (+1 partial, unverified) |
+| Findings open | 129 (126 fixed, 3 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -4087,4 +4087,131 @@ unused `Optional` import.
 **Note for later:** `import quivra.cli.main as m` binds the *function* `main`
 re-exported by `quivra/cli/__init__.py`, not the module — `importlib.import_module`
 is needed to patch anything in it. Recorded as IC-55.
+
+### ⚠️ `config/loader.py` — 224 LOC — YAML loading, inheritance, env substitution
+
+Cycle detection is correct (direct cycles, self-cycles and missing parents all
+raise; a legitimate diamond of `includes` is still allowed — verified all four).
+The three findings are elsewhere.
+
+**Finding 126 — HIGH (security) — an environment variable's value became YAML
+structure.** Substitution ran on the raw file text *before* parsing. Given:
+
+```yaml
+    files:
+      - alias: main
+        path: ${DATA_PATH}
+```
+
+and `DATA_PATH` set to
+`/data/real.csv\n      - alias: extra\n        path: /data/secret.csv`:
+
+```
+  source 'main_source' now has 2 file(s):
+     alias='main' path=/tmp/.../real.csv
+     alias='extra' path=/tmp/.../secret.csv
+```
+
+The config declares one file; quivra loads two, the second chosen by whoever
+sets the variable. Clumsier payloads were caught only by `extra="forbid"` —
+an accident, not a defence.
+
+Parsing first and substituting into the parsed leaves confines a value to its
+own slot. That alone broke flow style, which I caught before committing:
+
+```
+    files: [{alias: main, path: ${DATA_PATH}}]
+    yaml.parser.ParserError: while parsing a flow mapping
+      expected ',' or '}', but got '{'
+```
+
+`${VAR}` is not valid YAML in flow context — the old text substitution was
+hiding that. So placeholders are swapped for bare-word tokens *before* the
+parse and restored on the leaves afterwards. Verified: injection blocked in
+block style, flow style parses, `${VAR:-default}` still defaults,
+`"${DIR}/real.csv"` still interpolates, and `sample_size: ${SAMPLE:-25}` still
+arrives as `int`.
+
+**Finding 127 — HIGH — a config that checks nothing reported success.**
+
+```
+$ quivra -c empty.yaml           -> exit 0
+$ quivra -c comments-only.yaml   -> exit 0
+$ quivra -c version-only.yaml    -> exit 0
+$ quivra -c empty.yaml --validate-config
+  ✓ Config syntax and schema validated successfully
+    Data sources: 0
+    Analysis tasks: 0                            -> exit 0
+```
+
+A green tick for a file with nothing in it. The most direct evidence that this
+was known and unfinished is in `cli/main.py` itself:
+
+```python
+    if args.validate_only or args.plan:
+        if not final_config.data_sources and not final_config.analysis_tasks:
+            pass
+```
+
+The test was written and then nothing was done with it. A truncated file, a bad
+merge, or a `validate:` block lost to a typo'd key all land here and CI goes
+green having run nothing. The guard is on the *merged* config, so
+`-c sources.yaml -c tasks.yaml` composition is unaffected, and `--show-resolved`
+/ `--list-metrics` are exempt because both exist to inspect a config, including
+a broken one.
+
+**Finding 128 — LOW — Python internals shown as the config error.** A YAML file
+whose top level is a list reached `data.pop`:
+
+```
+╭─── ❌ Configuration Error ───╮
+│ Error loading/validating list.yaml (TypeError): pop expected at most 1
+│ argument, got 2
+```
+
+The user's actual mistake — a top-level list, usually one indentation level too
+few — appears nowhere in that sentence. Now:
+
+```
+│ Invalid configuration in list.yaml: the top level of a config file must be a
+│ mapping of options (sources, validate, ...), but this file's top level is a
+│ list.
+```
+
+**Finding 129 — LOW — one suggestion field, two meanings.** `print_error`
+hardcoded `"💡 Did you mean: <suggestion>?"`, but nine of the ten suggestions in
+the codebase are instructions:
+
+```
+  💡 Did you mean: Check YAML syntax and file encoding?
+```
+
+The phrasing now lives with `format_metric_error`, the one caller that really is
+correcting a typo, and `print_error` renders the field verbatim:
+
+```
+  💡 Check YAML syntax and file encoding
+  💡 Did you mean 'column_stddev'?
+```
+
+**Two tests had to change, and one was hiding.** `test_main_validate_success`
+and `test_main_validate_fail` both mocked the loader to return a bare
+`RootConfig()`. The *fail* case still passed after my change — but for the wrong
+reason, since the new guard also exits 1, so it would no longer have reached
+`DryRunExecutor` at all. Both now use a config with one task.
+
+**IC-44 reproduced at last — and it is not what I assumed.** It surfaced in a
+full run with `-p no:randomly`:
+
+```
+FAILED tests/cli/test_watch_config.py::TestWatchConfig::test_run_detection_config_override
+  NotADirectoryError: [Errno 20] Not a directory: '/tmp/tmp19zxiwwq/baselines'
+```
+
+The immediate re-run passed (2112 passed), so it is not ordering-deterministic
+either. The path in the error is exactly `<tmpdir>/baselines`, which narrows it
+to two candidates: the temp root is not a directory when `setUp` calls `mkdir`,
+or `baselines` is not a directory when `tearDown` calls `rmtree`. Rather than
+guess between them, `setUp`/`tearDown` now assert the ground state and dump
+`lstat` for the tree, so the next occurrence reports which. Still open.
 

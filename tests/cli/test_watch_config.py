@@ -1,5 +1,6 @@
 import json
 import shutil
+import stat
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,6 +11,33 @@ from quivra.anomaly.models import Baseline, BaselineStats, MetricIdentity
 from quivra.cli.watch import run_detection
 
 
+def _describe_tree(root: str) -> str:
+    """Describe what actually exists at `root`, for the intermittent
+    NotADirectoryError this module hits under a full-suite run."""
+    import os
+
+    lines = [f"root={root!r}"]
+    try:
+        st = os.lstat(root)
+        kind = (
+            "dir"
+            if stat.S_ISDIR(st.st_mode)
+            else "file"
+            if stat.S_ISREG(st.st_mode)
+            else "link"
+            if stat.S_ISLNK(st.st_mode)
+            else oct(st.st_mode)
+        )
+        lines.append(f"  root is a {kind} (mode={oct(st.st_mode)}, size={st.st_size})")
+        if kind == "dir":
+            for name in sorted(os.listdir(root)):
+                est = os.lstat(os.path.join(root, name))
+                lines.append(f"    {name}: mode={oct(est.st_mode)} size={est.st_size}")
+    except OSError as exc:
+        lines.append(f"  lstat failed: {exc}")
+    return "\n".join(lines)
+
+
 class TestWatchConfig(unittest.TestCase):
     def setUp(self):
         self.test_dir = tempfile.mkdtemp()
@@ -17,6 +45,14 @@ class TestWatchConfig(unittest.TestCase):
         self.history_dir.mkdir()
         self.baselines_dir = Path(self.test_dir) / "baselines"
         self.baselines_dir.mkdir()  # Create the baselines directory
+        # See _describe_tree: this class fails intermittently (roughly 1 run in
+        # 9, full-suite only, never in isolation) with
+        #   NotADirectoryError: [Errno 20] Not a directory: '<tmpdir>/baselines'
+        # which means something under the temp root stopped being a directory.
+        # Confirm the ground state so the next occurrence says which of the two
+        # possible causes it is rather than only that it happened.
+        assert Path(self.test_dir).is_dir(), _describe_tree(self.test_dir)
+        assert self.baselines_dir.is_dir(), _describe_tree(self.test_dir)
 
         # Patch BaselineStore to use temp dir
         self.patcher = patch("quivra.cli.watch.BaselineStore")
@@ -29,7 +65,12 @@ class TestWatchConfig(unittest.TestCase):
 
     def tearDown(self):
         self.patcher.stop()
-        shutil.rmtree(self.test_dir)
+        try:
+            shutil.rmtree(self.test_dir)
+        except NotADirectoryError as exc:
+            raise AssertionError(
+                f"temp tree stopped being a tree: {exc}\n{_describe_tree(self.test_dir)}"
+            ) from exc
 
     @patch("quivra.cli.main.run_pipeline")
     @patch("quivra.config.loader.ConfigLoader")
@@ -71,12 +112,30 @@ class TestWatchConfig(unittest.TestCase):
         # Mock pipeline run
         def side_effect_run_pipeline(cfg, **kwargs):
             import polars as pl
+
             with open(args.output_file, "w") as f:
                 json.dump(
-                    [{"dataset": "ds1", "task_name": "t1", "metric": "m1", "value": 12.5}], f
+                    [
+                        {
+                            "dataset": "ds1",
+                            "task_name": "t1",
+                            "metric": "m1",
+                            "value": 12.5,
+                        }
+                    ],
+                    f,
                 )
             return (
-                pl.DataFrame([{"dataset": "ds1", "task_name": "t1", "metric": "m1", "value": 12.5}]),
+                pl.DataFrame(
+                    [
+                        {
+                            "dataset": "ds1",
+                            "task_name": "t1",
+                            "metric": "m1",
+                            "value": 12.5,
+                        }
+                    ]
+                ),
                 0,
                 [],
             )

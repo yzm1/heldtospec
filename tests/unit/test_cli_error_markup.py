@@ -151,4 +151,5 @@ class TestThresholdFormatting:
 def test_metric_error_suggestion_is_unaffected():
     """suggest_similar is pure string work; guard it stayed that way."""
     err = format_metric_error("row_cont", "unknown", ["row_count", "column_max"])
-    assert err.suggestion == "row_count"
+    assert "row_count" in err.suggestion
+    assert "[" not in err.suggestion  # no markup crept in

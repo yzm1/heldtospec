@@ -1,5 +1,6 @@
 # src/quivra/config/loader.py
 
+import re
 from pathlib import Path
 from typing import Any, get_args
 
@@ -73,13 +74,50 @@ class ConfigLoader:
                 logger.warning(f"Config file {abs_path} is empty.")
                 return RootConfig()
 
-            # Substitute environment variables
-            yaml_content = substitute_env_vars(yaml_content)
+            # Parse first, substitute second.
+            #
+            # Substituting into the raw text meant an environment variable's
+            # value became YAML *structure*, not a value. With
+            #
+            #   files:
+            #     - alias: main
+            #       path: ${DATA_PATH}
+            #
+            # and DATA_PATH set to
+            #   "/data/real.csv\n      - alias: extra\n        path: /data/secret.csv"
+            # the config silently loaded two files:
+            #
+            #   source 'main_source' now has 2 file(s):
+            #      alias='main'  path=/tmp/.../real.csv
+            #      alias='extra' path=/tmp/.../secret.csv
+            #
+            # Only `extra="forbid"` was catching the clumsier payloads, and
+            # that is an accident, not a defence. Walking the parsed structure
+            # confines each value to the slot it was written in.
+            yaml_content, placeholders = _tokenize_placeholders(yaml_content)
 
             data = yaml.safe_load(yaml_content)
 
             if data is None:
                 return RootConfig()
+
+            data = _substitute_in_structure(data, placeholders)
+
+            # A YAML root that is not a mapping used to reach `data.pop` and
+            # surface as Python internals:
+            #
+            #   Error loading/validating list.yaml (TypeError):
+            #     pop expected at most 1 argument, got 2
+            #
+            # The user's actual mistake - a top-level list, usually one
+            # indentation level too few - was nowhere in that sentence.
+            if not isinstance(data, dict):
+                raise ConfigError(
+                    f"Invalid configuration in {path}: the top level of a "
+                    f"config file must be a mapping of options "
+                    f"(sources, validate, ...), but this file's top level is "
+                    f"a {type(data).__name__}."
+                )
 
             # Extract inheritance fields (and remove them from data so Pydantic doesn't complain)
             extends = data.pop("extends", None)
@@ -133,6 +171,74 @@ class ConfigLoader:
             raise ConfigError(
                 f"Error loading/validating {path} ({type(e).__name__}): {e}"
             ) from e
+
+
+#: Matches the placeholder syntax `substitute_env_vars` understands:
+#: `${VAR}` and `${VAR:-default}`.
+_PLACEHOLDER_RE = re.compile(r"\$\{[A-Za-z0-9_]+(?::-.*?)?\}")
+
+
+def _tokenize_placeholders(content: str) -> tuple[str, dict[str, str]]:
+    """Swap every `${...}` for a bare-word token before the YAML is parsed.
+
+    Substitution has to happen *after* parsing, or a variable's value becomes
+    YAML structure (see `_load_recursive`). But `${VAR}` is not always valid
+    YAML on its own: in flow style it is a syntax error, because `{` opens a
+    nested mapping::
+
+        files: [{alias: main, path: ${DATA_PATH}}]
+        yaml.parser.ParserError: while parsing a flow mapping
+          expected ',' or '}', but got '{'
+
+    Text substitution used to hide that by running first. So the placeholders
+    are replaced with plain identifiers, which parse anywhere, and restored on
+    the parsed leaves. Existing configs keep working in both YAML styles, and
+    a value still cannot escape its slot.
+    """
+    prefix = "__QUIVRA_SUBST_"
+    # Vanishingly unlikely, but a config that already contains the prefix would
+    # otherwise have its own text rewritten.
+    while prefix in content:
+        prefix = "_" + prefix
+
+    placeholders: dict[str, str] = {}
+
+    def _replace(match: re.Match[str]) -> str:
+        token = f"{prefix}{len(placeholders)}__"
+        placeholders[token] = match.group(0)
+        return token
+
+    return _PLACEHOLDER_RE.sub(_replace, content), placeholders
+
+
+def _substitute_in_structure(data: Any, placeholders: dict[str, str]) -> Any:
+    """Restore and resolve placeholders inside an already-parsed config.
+
+    Applied to string leaves and mapping keys only, so a variable's value can
+    never introduce keys, list entries, anchors or nesting - it fills the one
+    slot the config author wrote it in. Non-strings are returned untouched.
+    """
+    if not placeholders:
+        return data
+
+    def _resolve(text: str) -> str:
+        for token, original in placeholders.items():
+            if token in text:
+                text = text.replace(token, original)
+        return substitute_env_vars(text) if _PLACEHOLDER_RE.search(text) else text
+
+    if isinstance(data, str):
+        return _resolve(data)
+    if isinstance(data, list):
+        return [_substitute_in_structure(item, placeholders) for item in data]
+    if isinstance(data, dict):
+        return {
+            (_resolve(k) if isinstance(k, str) else k): _substitute_in_structure(
+                v, placeholders
+            )
+            for k, v in data.items()
+        }
+    return data
 
 
 def _format_validation_error(path: Path, exc: ValidationError) -> str:

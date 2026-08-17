@@ -63,9 +63,16 @@ def print_error(error: QuivraUserError | str | Exception) -> None:
         body.append(error.location, style="dim")
 
     if error.suggestion:
-        body.append("\n\n💡 Did you mean: ", style="cyan")
+        # Rendered verbatim. This used to hardcode "Did you mean: <s>?", which
+        # only ever fitted one of the two things callers put here. Nine of the
+        # ten suggestions in the codebase are instructions, so users got:
+        #
+        #   💡 Did you mean: Check YAML syntax and file encoding?
+        #
+        # The typo-correction phrasing now lives with the caller that knows it
+        # is a typo correction (`format_metric_error`).
+        body.append("\n\n💡 ", style="cyan")
         body.append(error.suggestion, style="cyan")
-        body.append("?", style="cyan")
 
     if error.available_options and len(error.available_options) <= 10:
         body.append("\n\nAvailable options: ", style="dim")
@@ -148,7 +155,9 @@ def format_metric_error(
     """
     suggestion = None
     if available_metrics:
-        suggestion = suggest_similar(metric_name, available_metrics)
+        match = suggest_similar(metric_name, available_metrics)
+        if match:
+            suggestion = f"Did you mean '{match}'?"
 
     return QuivraUserError(
         title="Metric Error",

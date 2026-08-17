@@ -1,7 +1,5 @@
 """Tests for rich error formatting module."""
 
-
-
 from quivra.cli.errors import (
     QuivraUserError,
     format_config_error,
@@ -75,7 +73,11 @@ def test_format_metric_error_with_suggestions():
 
     assert error.title == "Metric Error"
     assert "row_cont" in error.message
-    assert error.suggestion == "row_count"  # Auto-suggested
+    # The suggestion carries its own phrasing now: print_error renders it
+    # verbatim, because most callers put an instruction here rather than a
+    # typo correction, and the old hardcoded "Did you mean: <s>?" wrapper
+    # produced "Did you mean: Check YAML syntax and file encoding?".
+    assert error.suggestion == "Did you mean 'row_count'?"
     assert error.available_options == available
 
 

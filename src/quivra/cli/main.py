@@ -268,6 +268,43 @@ def main() -> None:
             parser.error("-c/--config required for pipeline execution.")
         final_config = RootConfig()
 
+    # A config that defines no analysis tasks checks nothing, and every path
+    # below reported success for it:
+    #
+    #   $ quivra -c empty.yaml                       -> exit 0
+    #   $ quivra -c empty.yaml --validate-config
+    #     ✓ Config syntax and schema validated successfully
+    #       Analysis tasks: 0                        -> exit 0
+    #
+    # A truncated file, a bad merge, or a `validate:` block lost to a typo'd
+    # key all land here, and CI goes green having run nothing. The check is on
+    # the *merged* config, so composing `-c sources.yaml -c tasks.yaml` is
+    # unaffected. --show-resolved and --list-metrics are deliberately exempt:
+    # both are for inspecting a config, including a broken one.
+    #
+    # There used to be an `if not ... and not ...: pass` here - the test was
+    # written and then nothing was done with it.
+    if args.config and not (
+        getattr(args, "show_resolved", False) or args.list_metrics
+    ):
+        if not final_config.analysis_tasks:
+            detail = (
+                "it defines data sources but no `validate:` tasks"
+                if final_config.data_sources
+                else "it defines no data sources and no `validate:` tasks"
+            )
+            print_error(
+                format_config_error(
+                    message=(
+                        f"Nothing to check: {detail}. Running would report "
+                        f"success without validating anything."
+                    ),
+                    config_path=str(args.config[0]),
+                    suggestion="Add a `validate:` section, or check for a truncated or mis-merged config.",
+                )
+            )
+            sys.exit(ExitCode.CONFIG_ERROR)
+
     # Handle --validate-config: check everything that can be checked without
     # touching the data. Loading files stays out of scope here - that is what
     # --validate-only and --plan are for.
