@@ -436,3 +436,148 @@ class TestProtocolCompliance:
         registry.register(MinimalProvider())
 
         assert registry.get("any") == "value"
+
+
+# --- Added by the config/providers.py audit --------------------------------
+#
+# `ProviderRegistry.register` checked `isinstance(provider, ConfigProvider)`,
+# which looks like it validates the protocol but - because `runtime_checkable`
+# only verifies that the attribute *names* exist - accepted every one of these:
+#
+#     isinstance(Correct, ConfigProvider)         = True
+#     isinstance(WrongSignatures, ConfigProvider) = True  # get(self), supports(self)
+#     isinstance(Unrelated, ConfigProvider)       = True
+#
+# So a provider with a plausible slip registered cleanly and failed later, in
+# the middle of config loading, as somebody else's problem:
+#
+#     ConfigError: Error loading/validating /tmp/.../c.yaml (TypeError):
+#       MyVaultProvider.supports() takes 1 positional argument but 2 were given
+#
+# A plugin bug reported as a configuration error naming the user's YAML file.
+
+
+class TestUsableProvidersAreAccepted:
+    """The risk of a stricter check is rejecting providers that were fine."""
+
+    def test_the_protocol_shape_from_the_module_docstring(self):
+        from quivra.config.providers import ProviderRegistry
+
+        class VaultProvider:
+            @property
+            def name(self) -> str:
+                return "vault"
+
+            def get(self, key: str) -> str | None:
+                return None
+
+            def supports(self, key: str) -> bool:
+                return key.startswith("VAULT_")
+
+        ProviderRegistry().register(VaultProvider(), priority=10)
+
+    def test_name_as_a_plain_attribute(self):
+        from quivra.config.providers import ProviderRegistry
+
+        class Plain:
+            name = "plain"
+
+            def get(self, key):
+                return "v"
+
+            def supports(self, key):
+                return True
+
+        registry = ProviderRegistry()
+        registry.register(Plain(), priority=10)
+        assert registry.get("ANY") == "v"
+
+    def test_var_args(self):
+        from quivra.config.providers import ProviderRegistry
+
+        class Flexible:
+            name = "flex"
+
+            def get(self, *args, **kwargs):
+                return None
+
+            def supports(self, *args, **kwargs):
+                return True
+
+        ProviderRegistry().register(Flexible(), priority=10)
+
+
+class TestBrokenProvidersAreRejectedAtRegistration:
+    @staticmethod
+    def _register(provider):
+        from quivra.config.providers import ProviderRegistry
+
+        ProviderRegistry().register(provider, priority=10)
+
+    def test_wrong_arity(self):
+        class WrongArity:
+            name = "wrong"
+
+            def get(self):
+                return None
+
+            def supports(self):
+                return True
+
+        with pytest.raises(TypeError, match="must accept a single key argument"):
+            self._register(WrongArity())
+
+    def test_not_callable(self):
+        class NotCallable:
+            name = "nc"
+            get = "not a function"
+            supports = "nope"
+
+        with pytest.raises(TypeError, match="must be callable"):
+            self._register(NotCallable())
+
+    def test_empty_name(self):
+        class EmptyName:
+            name = ""
+
+            def get(self, key):
+                return None
+
+            def supports(self, key):
+                return True
+
+        with pytest.raises(TypeError, match="non-empty string"):
+            self._register(EmptyName())
+
+    def test_missing_attributes(self):
+        class Missing:
+            def get(self, key):
+                return None
+
+        with pytest.raises(TypeError, match="missing: name, supports"):
+            self._register(Missing())
+
+    def test_not_a_provider_at_all(self):
+        with pytest.raises(TypeError):
+            self._register(42)
+
+    def test_the_failure_is_not_deferred_to_config_loading(self, tmp_path, monkeypatch):
+        """The point of the check: the bug must not surface as a ConfigError
+        naming the user's YAML file."""
+        from quivra.config.providers import register_provider, reset_registry
+
+        class Slip:
+            name = "vault"
+
+            def get(self, key):
+                return None
+
+            def supports(self):  # the plausible slip
+                return True
+
+        reset_registry()
+        try:
+            with pytest.raises(TypeError):
+                register_provider(Slip(), priority=10)
+        finally:
+            reset_registry()

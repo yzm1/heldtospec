@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 71 (+1 partial, unverified) |
-| Findings open | 132 (128 fixed, 4 recorded) |
+| Audited so far | 72 (+1 partial, unverified) |
+| Findings open | 133 (129 fixed, 4 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -4286,4 +4286,65 @@ plainly that the check cannot fail the run. Recorded as IC-58 for `evaluator.py`
 `_version_to_str` accepting `1`, `0.2` and `"0.2"`, and `merge`'s use of
 `model_fields_set` so a later config's defaults do not clobber an earlier
 explicit value.
+
+### ⚠️ `config/providers.py` — 304 LOC — pluggable secrets/config providers
+
+The public surface here is a genuine extension point rather than dead code: only
+`get_default_registry()` has an internal caller (`config/utils.py`), and the rest
+is re-exported for users to plug Vault/AWS providers into. The module docstring's
+example was executed and works. One defect.
+
+**Finding 133 — MEDIUM — the check that exists to catch a broken provider early
+caught nothing.** `register()` did:
+
+```python
+if not isinstance(provider, ConfigProvider):
+    raise TypeError("Provider must implement ConfigProvider protocol, ...")
+```
+
+`ConfigProvider` is a `@runtime_checkable` Protocol, and that only verifies the
+attribute *names* exist — not that they are callable, not their signatures:
+
+```
+  isinstance(Correct, ConfigProvider)         = True
+  isinstance(WrongSignatures, ConfigProvider) = True   # get(self), supports(self)
+  isinstance(Unrelated, ConfigProvider)       = True
+```
+
+So the most plausible slip a plugin author can make registered cleanly and blew
+up later, mid-config-load, attributed to the wrong thing entirely:
+
+```
+  ConfigError: Error loading/validating /tmp/.../c.yaml (TypeError):
+    MyVaultProvider.supports() takes 1 positional argument but 2 were given
+```
+
+A plugin bug reported as a *configuration* error, naming the user's YAML file —
+which is fine, and is where they will look. `register()` now checks that `get`
+and `supports` are callable and bind a single key argument, and that `name` is a
+non-empty string. Valid providers are unaffected, including `name` as a plain
+attribute and `*args` signatures:
+
+```
+  Correct        accepted        WrongArity     rejected: must accept a single key argument
+  PlainNameAttr  accepted        NotCallable    rejected: must be callable, got str
+  Flexible       accepted        EmptyName      rejected: name must be a non-empty string
+                                 Missing        rejected: missing: name, supports
+```
+
+**I overwrote an existing 30-test file and caught it by counting.** `cat >` on
+`tests/unit/test_config_providers.py` replaced it wholesale; the suite came back
+**2099** where it should have been 2129, and `git status` showed the file as
+modified rather than new. 2120 − 30 + 9 = 2099 exactly. Restored from git and
+appended instead. This is the second time in this audit — the check that catches
+it is comparing the suite total against what it should be, not reading the
+summary line for the word "passed".
+
+**verified_clean:** priority ordering is a stable sort so equal priorities keep
+insertion order (`EnvVarProvider` at 0 is registered first and therefore wins
+ties, which the docstring documents — "use priority > 0 to override env vars");
+`clear()` removes the env fallback and a subsequent `${VAR}` then fails loudly
+with `ConfigError: Missing configuration: SOME_VAR` rather than silently
+resolving to empty; and no provider logs a resolved *value*, only the key name
+and the provider that answered.
 
