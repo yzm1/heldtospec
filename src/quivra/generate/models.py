@@ -1,7 +1,7 @@
 from enum import Enum
 from typing import Any, Dict, List, Optional, Union
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class DataType(str, Enum):
@@ -24,10 +24,14 @@ class DistributionType(str, Enum):
 
 
 class ColumnSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     name: str
     data_type: DataType
     nullable: bool = False
-    null_probability: float = 0.0
+    #: Bounded because it is a probability. Unbounded, `null_probability: 5`
+    #: - the natural way to write "5%" - was accepted silently.
+    null_probability: float = Field(default=0.0, ge=0.0, le=1.0)
     unique: bool = False
 
     # Constraints
@@ -45,12 +49,19 @@ class ColumnSpec(BaseModel):
 
 
 class TableSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     name: str
-    row_count: int
+    row_count: int = Field(ge=0)
     columns: list[ColumnSpec]
     seed: int | None = None
 
 
 class GenerationPlan(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     tables: list[TableSpec]
+    #: Set by `planner.plan()` alongside each `TableSpec.seed`, and read by
+    #: nothing - the table-level seed is what generation uses. Kept because it
+    #: records the plan's provenance, but it is not a live knob.
     seed: int | None = None

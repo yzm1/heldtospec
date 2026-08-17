@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 91 (+1 partial, unverified) |
-| Findings open | 160 (155 fixed, 5 recorded) |
+| Audited so far | 92 (+1 partial, unverified) |
+| Findings open | 163 (157 fixed, 6 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -5124,4 +5124,59 @@ There is a subprocess test under three `PYTHONHASHSEED` values pinning that.
 - `GenerationPlan.seed` is never read — `planner.plan()` sets both it and
   `TableSpec.seed` to the same value, and only the latter is used. Harmless
   redundancy rather than a defect, noted so it is not mistaken for a live knob.
+
+### ⚠️ `generate/models.py` — 56 LOC — generation spec models
+
+**Finding 161 — HIGH — `nullable` and `null_probability` did nothing.** Both are
+declared on `ColumnSpec`, and `grep -rn "null_probability" src/quivra/generate/strategies/`
+returns nothing at all — no strategy has ever read either:
+
+```
+  integer  nullable=True null_probability=0.5 -> nulls: 0/20
+  string   nullable=True null_probability=0.5 -> nulls: 0/20
+  boolean  nullable=True null_probability=0.5 -> nulls: 0/20
+  date     nullable=True null_probability=0.5 -> nulls: 0/20
+```
+
+Exercising null handling is one of the main reasons to generate test data at
+all, so a column asking for half its values to be missing and getting none
+meant those tests were passing against data that could not fail them.
+
+Implemented centrally in `generators.py` rather than four times over — it is
+identical for every type, and four copies would be four chances to diverge.
+A `unique` column is deliberately left alone and warns, since nulls would
+defeat the uniqueness it asked for and the two settings together have no
+sensible reading.
+
+```
+  integer  null_probability=0.5 -> nulls 90/200
+  string   null_probability=0.5 -> nulls 90/200
+  boolean  null_probability=0.5 -> nulls 90/200
+  date     null_probability=0.5 -> nulls 90/200
+  nullable=False  -> 0 nulls        probability 0.0 -> 0 nulls
+  reproducible    -> True
+```
+
+**Finding 162 — LOW — unbounded spec fields.** `null_probability: 5` — the
+natural way to write "5%" — was accepted, as were `-1` and a negative
+`row_count`, and a mistyped field name was silently dropped like every other
+`extra`-permissive model this audit has found. Bounded to 0–1, `row_count` to
+`ge=0`, and all three models now forbid unknown keys.
+
+**Finding 163 — MEDIUM — two declared distributions are implemented nowhere.**
+`DistributionType` declares six; `numeric.py` handles four, and `string.py`,
+`temporal.py` and `boolean.py` handle none. `EXPONENTIAL` on a numeric column
+produces output byte-identical to `UNIFORM`, and `CATEGORICAL` ignores
+`allowed_values` outright — while the string strategy honours it:
+
+```
+  numeric UNIFORM    : [100, 38, 22, 57, 40, 27, 13, 60]
+  numeric EXPONENTIAL: [100, 38, 22, 57, 40, 27, 13, 60] -> same as uniform: True
+  numeric CATEGORICAL: [100, 38, 22, 57, 40, 27, 13, 60] -> respects allowed_values: False
+  string  CATEGORICAL: ['green', 'green', 'green', 'red'] -> respects allowed_values: True
+```
+
+A numeric column with `allowed_values` therefore generates data violating its
+own spec. Recorded here where the vocabulary is declared; the fix belongs in
+the strategies, two files along in this package. IC-63.
 

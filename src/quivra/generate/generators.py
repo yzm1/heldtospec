@@ -1,13 +1,20 @@
+import random
 import zlib
 from typing import Any, Dict, List
 
 import polars as pl
 
-from quivra.generate.models import DataType, GenerationPlan, TableSpec
+from quivra.generate.models import (
+    ColumnSpec,
+    DataType,
+    GenerationPlan,
+    TableSpec,
+)
 from quivra.generate.strategies.boolean import BooleanGenerator
 from quivra.generate.strategies.numeric import NumericGenerator
 from quivra.generate.strategies.string import StringGenerator
 from quivra.generate.strategies.temporal import TemporalGenerator
+from quivra.log import logger
 
 
 class DataGenerator:
@@ -72,6 +79,49 @@ class DataGenerator:
                 gen = StringGenerator(col_spec, seed=seed)
 
             col_data = gen.generate(spec.row_count)
-            data[col_spec.name] = col_data
+            data[col_spec.name] = self._apply_nulls(
+                col_data, col_spec, self._column_seed(spec.seed, col_spec.name)
+            )
 
         return pl.DataFrame(data)
+
+    @staticmethod
+    def _apply_nulls(
+        values: list[Any], col_spec: ColumnSpec, seed: int | None
+    ) -> list[Any]:
+        """Punch nulls into a generated column.
+
+        `nullable` and `null_probability` are declared on `ColumnSpec` and were
+        read by no strategy at all - `grep -rn "null_probability" strategies/`
+        found nothing - so a column asking for half its values to be missing
+        got none:
+
+            integer   nullable=True null_probability=0.5 -> nulls: 0/20
+            string    nullable=True null_probability=0.5 -> nulls: 0/20
+            boolean   nullable=True null_probability=0.5 -> nulls: 0/20
+            date      nullable=True null_probability=0.5 -> nulls: 0/20
+
+        Exercising null handling is one of the main reasons to generate test
+        data, so the setting quietly doing nothing meant those tests were
+        passing against data that could not fail them.
+
+        Applied here rather than in each strategy: it is identical for every
+        type, and four copies would be four chances to diverge. A `unique`
+        column is left alone - nulls would defeat the uniqueness it was asked
+        for, and the two settings together have no sensible reading.
+        """
+        if not col_spec.nullable or col_spec.null_probability <= 0:
+            return values
+        if col_spec.unique:
+            logger.warning(
+                "Column '%s' is both unique and nullable; generating no nulls, "
+                "since they would defeat the uniqueness requested.",
+                col_spec.name,
+            )
+            return values
+
+        rng = random.Random(seed)
+        return [
+            None if rng.random() < col_spec.null_probability else value
+            for value in values
+        ]
