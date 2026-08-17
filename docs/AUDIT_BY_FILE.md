@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 253 |
-| Audited so far | 82 (+1 partial, unverified) |
-| Findings open | 153 (148 fixed, 5 recorded) |
+| Audited so far | 86 (+1 partial, unverified) |
+| Findings open | 157 (152 fixed, 5 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -4869,4 +4869,99 @@ as Finding 128 in the config loader, and the same fix. Validation errors now
 name the file too.
 
 **The `contracts/` package is complete: 6 files, 13 findings.**
+
+## `diff/` package
+
+### ⚠️ `diff/models.py` — 52 LOC — diff dataclasses
+
+**Finding 154 — LOW — the public JSON schema advertised two fields that nothing
+ever fills.** `ColumnStatsDiff.new_values` and `.missing_values` have zero
+references in `src/` or `tests/` outside their declaration — never populated,
+never read, never rendered. But `render_diff` json-serialises the dataclass
+wholesale, so every `quivra diff --format json` emitted them:
+
+```
+  keys emitted per column: ['column', 'missing_values', 'new_values', 'stats']
+  new_values     = []
+  missing_values = []
+```
+
+Two always-empty arrays in a public output schema that a consumer could
+reasonably have built on. Categorical drift is a feature worth having;
+advertising the fields before they do anything is worse than not having them.
+Removed; the JSON now emits `['column', 'stats']`.
+
+### ⚠️ `diff/stats.py` — 68 LOC — statistical comparison
+
+**Finding 155 — MEDIUM — the same two files diffed twice gave different
+output.** `common_cols` was a `set`, and set iteration order for strings varies
+*between processes* because of hash randomisation. Five runs, identical input:
+
+```
+  col_0,col_3,col_2,col_4,col_1,col_7,col_6,col_5
+  col_0,col_6,col_7,col_5,col_4,col_3,col_2,col_1
+  col_1,col_0,col_3,col_2,col_6,col_5,col_4,col_7
+  col_3,col_4,col_0,col_1,col_2,col_5,col_6,col_7
+  col_3,col_5,col_0,col_1,col_4,col_7,col_2,col_6
+```
+
+For a diff tool that is worse than untidy: `--format json` emitted its keys in a
+new order each run, so committing a diff to a repository, or comparing two of
+them, showed changes that were not there. Now iterates the old frame's column
+order — five runs, one output.
+
+**Finding 156 — MEDIUM — every change from a zero baseline was reported as
++100%.**
+
+```
+  0 -> 1         pct_change=100.0
+  0 -> 1000000   pct_change=100.0
+  1 -> 2         pct_change=100.0
+```
+
+Three entirely different changes, indistinguishable in the output: "mean
++100.00%" could mean the mean doubled or that it went from nothing to a million.
+Percentage change from zero is undefined, so it now reports infinity, signed by
+direction. The JSON path already renders non-finite values as the quoted
+`"Infinity"` token rather than emitting invalid JSON (Findings 27/29), which is
+verified here rather than assumed.
+
+### ⚠️ `diff/schema.py` — 27 LOC — schema comparison
+
+**Finding 157 — MEDIUM — same non-determinism in `type_changes`.**
+`added_columns` and `removed_columns` were already sorted; `type_changes`
+iterated a set and varied per process:
+
+```
+  c0,c2,c5,c4,c3,c6,c7,c1
+  c0,c4,c6,c3,c2,c1,c7,c5
+  c3,c1,c4,c2,c7,c0,c5,c6
+```
+
+Fixed the same way. The determinism tests run under four different
+`PYTHONHASHSEED` values in subprocesses — a single in-process run cannot observe
+the randomisation, which is why this survived a test suite that already covered
+`compare_stats` and `compare_schemas`.
+
+### ✅ `diff/renderer.py` — 21 LOC — deprecation shim — verified clean
+
+Re-exports `quivra.cli.diff_renderer.render_diff` and raises a
+`DeprecationWarning` on import. Verified the warning actually reaches a user
+rather than being swallowed:
+
+```
+  <string>:1: DeprecationWarning: quivra.diff.renderer is deprecated and will
+  be removed in v1.0. Use quivra.cli.diff_renderer instead.
+```
+
+Nothing in `src/` or `tests/` still imports it.
+
+**verified_clean, package-wide:** `diff/` has no `__init__.py` and is therefore
+a namespace package (as are `anomaly/` and `profile/`). I checked the packaging
+consequence rather than assuming, by building a wheel and listing it —
+`quivra/diff` 4 files, `quivra/anomaly` 3, `quivra/profile` 9 — so nothing is
+dropped at install time. Package-root imports (`from quivra.diff import
+DiffResult`) do fail, but nothing anywhere performs one.
+
+**The `diff/` package is complete: 4 files, 4 findings.**
 

@@ -1,3 +1,4 @@
+import math
 from typing import Any, Dict
 
 import polars as pl
@@ -30,7 +31,20 @@ def compare_stats(df1: pl.DataFrame, df2: pl.DataFrame) -> StatsDiff:
 
     col_diffs = {}
 
-    common_cols = set(df1.columns).intersection(set(df2.columns))
+    # Iterate in the old frame's column order, not set order. Iterating a set
+    # of strings is arbitrary *and varies between processes* (hash
+    # randomisation), so the same two files diffed twice listed their columns
+    # differently every time:
+    #
+    #   col_0,col_3,col_2,col_4,col_1,col_7,col_6,col_5
+    #   col_0,col_6,col_7,col_5,col_4,col_3,col_2,col_1
+    #   col_1,col_0,col_3,col_2,col_6,col_5,col_4,col_7
+    #
+    # For a diff tool that is worse than untidy: `--format json` emitted its
+    # keys in a new order each run, so committing a diff or comparing two of
+    # them showed changes that were not there.
+    new_cols = set(df2.columns)
+    common_cols = [col for col in df1.columns if col in new_cols]
 
     for col in common_cols:
         s1 = _calculate_col_stats(df1, col)
@@ -45,9 +59,20 @@ def compare_stats(df1: pl.DataFrame, df2: pl.DataFrame) -> StatsDiff:
                 if v1 is None or v2 is None:
                     continue
 
-                # Calculate pct change
+                # Percentage change from a zero baseline is undefined, and
+                # reporting a flat 100.0 for it made three different changes
+                # indistinguishable:
+                #
+                #   0 -> 1         pct_change=100.0
+                #   0 -> 1000000   pct_change=100.0
+                #   1 -> 2         pct_change=100.0
+                #
+                # so "mean +100.00%" could mean the mean doubled or that it
+                # went from nothing to a million. Infinity is the honest answer;
+                # the JSON path already renders non-finite values as the
+                # quoted "Infinity" token rather than emitting invalid JSON.
                 if v1 == 0:
-                    p_change = 0.0 if v2 == 0 else 100.0  # Edge case
+                    p_change = 0.0 if v2 == 0 else math.copysign(math.inf, v2)
                 else:
                     p_change = (v2 - v1) / v1 * 100
 

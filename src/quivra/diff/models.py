@@ -32,8 +32,17 @@ class NumericStatDiff:
 class ColumnStatsDiff:
     column: str
     stats: list[NumericStatDiff] = field(default_factory=list)
-    new_values: list[Any] = field(default_factory=list)
-    missing_values: list[Any] = field(default_factory=list)
+    # `new_values` and `missing_values` used to live here. Nothing in src/ or
+    # tests/ ever populated, read or rendered them - but `render_diff` json-
+    # serialises this dataclass wholesale, so every `quivra diff --format json`
+    # emitted
+    #
+    #   "new_values": [], "missing_values": []
+    #
+    # for every column: two always-empty arrays in a public output schema,
+    # which a consumer could reasonably have built on. Categorical drift is a
+    # feature worth having, but advertising the fields before they do anything
+    # is worse than not having them.
 
 
 @dataclass
