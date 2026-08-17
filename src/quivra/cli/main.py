@@ -147,8 +147,8 @@ def main() -> None:
             # run_detection exits internally
 
     if hasattr(args, "command") and args.command == "lineage":
-        handle_lineage_command(args)
-        sys.exit(0)
+        # Was `handle_lineage_command(args); sys.exit(0)`, discarding the result.
+        sys.exit(handle_lineage_command(args))
 
     if hasattr(args, "command") and args.command == "generate":
         # Was `handle_generate_command(args); sys.exit(0)`, discarding the result.

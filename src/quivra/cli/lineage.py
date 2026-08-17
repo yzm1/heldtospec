@@ -2,7 +2,7 @@ import argparse
 from pathlib import Path
 
 from quivra.config.loader import ConfigLoader
-from quivra.errors import ConfigError
+from quivra.errors import ConfigError, ExitCode
 from quivra.lineage.analyzer import ImpactAnalyzer
 from quivra.lineage.builder import LineageBuilder
 from quivra.lineage.models import NodeType
@@ -60,25 +60,34 @@ def register_lineage_commands(subparsers):
     )
 
 
-def handle_lineage_command(args):
+def handle_lineage_command(args) -> int:
+    """Dispatch a `quivra lineage ...` subcommand and return its exit code.
+
+    Every handler returned None while `main.py` called `sys.exit(0)`, so all
+    four reported success no matter what: a config that failed to load, a
+    malformed `--column`, and - most pointedly - `lineage validate` printing a
+    list of problems. A validate subcommand that cannot fail is no use in the
+    CI gate that is its reason to exist.
+    """
     if args.lineage_command == "show":
-        _handle_show(args)
+        return _handle_show(args)
     elif args.lineage_command == "impact":
-        _handle_impact(args)
+        return _handle_impact(args)
     elif args.lineage_command == "deps":
-        _handle_deps(args)
+        return _handle_deps(args)
     elif args.lineage_command == "validate":
-        _handle_validate(args)
+        return _handle_validate(args)
+    return ExitCode.CONFIG_ERROR
 
 
-def _handle_show(args):
+def _handle_show(args) -> int:
     config_paths = [Path(p) for p in args.config]
     loader = ConfigLoader()
     try:
         config = loader.load_configs(config_paths)
     except ConfigError as e:
         print(f"Error loading config: {e}")
-        return
+        return ExitCode.CONFIG_ERROR
 
     builder = LineageBuilder(config)
     graph = builder.build()
@@ -90,15 +99,17 @@ def _handle_show(args):
         renderer = DotRenderer(graph)
         print(renderer.render(rankdir=args.orientation))
 
+    return ExitCode.SUCCESS
 
-def _handle_impact(args):
+
+def _handle_impact(args) -> int:
     config_paths = [Path(p) for p in args.config]
     loader = ConfigLoader()
     try:
         config = loader.load_configs(config_paths)
     except ConfigError as e:
         print(f"Error loading config: {e}")
-        return
+        return ExitCode.CONFIG_ERROR
 
     builder = LineageBuilder(config)
     graph = builder.build()
@@ -107,23 +118,35 @@ def _handle_impact(args):
     affected_nodes = []
     target = ""
 
+    # "No impact found" is a legitimate answer for a node that exists and
+    # nothing depends on. It was also the answer for a node that is not in the
+    # graph at all - a typo in --dataset read as "nothing depends on this",
+    # with exit 0. The two are now distinguished.
+    node_id = ""
     if args.column:
         if "." not in args.column:
             print("Error: Column must be specified as 'dataset.column'")
-            return
+            return ExitCode.CONFIG_ERROR
         dataset, column = args.column.split(".", 1)
         target = f"Column '{args.column}'"
+        node_id = f"column:{dataset}.{column}"
         affected_nodes = analyzer.get_impact_column(dataset, column)
     elif args.dataset:
         target = f"Dataset '{args.dataset}'"
+        node_id = f"dataset:{args.dataset}"
         affected_nodes = analyzer.get_impact_dataset(args.dataset)
     elif args.file:
         target = f"File '{args.file}'"
+        node_id = f"file:{args.file}"
         affected_nodes = analyzer.get_impact_file(args.file)
+
+    if graph.get_node(node_id) is None:
+        print(f"Error: {target} is not in this config's lineage graph.")
+        return ExitCode.CONFIG_ERROR
 
     if not affected_nodes:
         print(f"No impact found for {target}.")
-        return
+        return ExitCode.SUCCESS
 
     print(f"Impact Analysis for {target}:")
     print(f"Found {len(affected_nodes)} affected nodes:")
@@ -140,40 +163,48 @@ def _handle_impact(args):
         for node in nodes:
             print(f"  - {node.label} ({node.id})")
 
+    return ExitCode.SUCCESS
 
-def _handle_deps(args):
+
+def _handle_deps(args) -> int:
     config_paths = [Path(p) for p in args.config]
     loader = ConfigLoader()
     try:
         config = loader.load_configs(config_paths)
     except ConfigError as e:
         print(f"Error loading config: {e}")
-        return
+        return ExitCode.CONFIG_ERROR
 
     builder = LineageBuilder(config)
     graph = builder.build()
     analyzer = ImpactAnalyzer(graph)
 
-    if args.check:
-        check_id = f"check:{args.check}"
-        deps = analyzer.get_dependencies(check_id)
-        if not deps:
-            print(f"No dependencies found for check '{args.check}'.")
-            return
+    # `--check` is required=True, so the old `if args.check:` guard was dead.
+    check_id = f"check:{args.check}"
+    if graph.get_node(check_id) is None:
+        print(f"Error: no check named '{args.check}' in this config.")
+        return ExitCode.CONFIG_ERROR
 
-        print(f"Dependencies for Check '{args.check}':")
-        for node in deps:
-            print(f"  - [{node.type.value.upper()}] {node.label}")
+    deps = analyzer.get_dependencies(check_id)
+    if not deps:
+        print(f"No dependencies found for check '{args.check}'.")
+        return ExitCode.SUCCESS
+
+    print(f"Dependencies for Check '{args.check}':")
+    for node in deps:
+        print(f"  - [{node.type.value.upper()}] {node.label}")
+
+    return ExitCode.SUCCESS
 
 
-def _handle_validate(args):
+def _handle_validate(args) -> int:
     config_paths = [Path(p) for p in args.config]
     loader = ConfigLoader()
     try:
         config = loader.load_configs(config_paths)
     except ConfigError as e:
         print(f"Error loading config: {e}")
-        return
+        return ExitCode.CONFIG_ERROR
 
     builder = LineageBuilder(config)
     graph = builder.build()
@@ -182,8 +213,10 @@ def _handle_validate(args):
     issues = analyzer.validate()
     if not issues:
         print("Lineage validation passed. No issues found.")
-        return
+        return ExitCode.SUCCESS
 
     print(f"Found {len(issues)} issues:")
     for issue in issues:
         print(f"[{issue.severity.upper()}] {issue.message}")
+
+    return ExitCode.CONFIG_ERROR

@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 54 (+1 partial, unverified) |
-| Findings open | 93 (90 fixed, 3 recorded) |
+| Audited so far | 55 (+1 partial, unverified) |
+| Findings open | 95 (92 fixed, 3 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -3200,3 +3200,46 @@ still run (`ex_basic` exit 0; `ex_ci_gates` exit 3, which is that example's
 documented threshold violation), and the capability, runner and orchestrator
 suites pass — 118 passed. Turning on a check that had never fired was the real
 risk here, and it surfaced no genuine capability mismatch in the repo.
+
+### ⚠️ `cli/lineage.py` — 189 LOC — `quivra lineage show/impact/deps/validate`
+
+**Finding 94 — MEDIUM: every lineage subcommand reported success, whatever
+happened.**
+
+All four handlers returned `None` while `main.py` called `sys.exit(0)`:
+
+```
+exit=0  validate (good cfg)   Lineage validation passed. No issues found.
+exit=0  validate (bad cfg)    Error loading config: Invalid configuration ...
+exit=0  show (bad cfg)        Error loading config: Invalid configuration ...
+exit=0  impact malformed --column   Error: Column must be specified as 'dataset.column'
+```
+
+The pointed one is `lineage validate`: it printed `Found 1 issues:` followed by
+the issues and then exited 0. A `validate` subcommand that cannot fail is no
+use in the CI gate that is its reason to exist — the same shape as `doctor`
+(Finding 80). Fifth of the `handle_X(args); sys.exit(0)` sites; `profile` and
+`watch` remain.
+
+**Finding 95 — MEDIUM: a typo read as "nothing depends on this".**
+
+```
+exit=0  impact unknown dataset   No impact found for Dataset 'nosuchds'.
+```
+
+`get_impact_dataset` returns `[]` both for a dataset that exists with no
+dependants and for one that is not in the graph at all, and the caller printed
+the same reassuring message for both. `graph.get_node()` distinguishes them,
+so an absent node is now an error naming it, while a genuine empty result
+still succeeds — a test covers that second half, since the risk of the check
+is failing legitimate "no impact" answers.
+
+The same applied to `deps --check`; its `if args.check:` guard was also dead,
+`--check` being `required=True`.
+
+6 of the 13 tests fail against the old code.
+
+**Verified clean:** `lineage validate` on a config with an unused dataset now
+prints `[WARNING] Dataset 'never_used' is defined but has no checks or columns
+associated.` and exits 1, so the issues it finds are actually gateable; `show`
+still renders mermaid and dot and exits 0.
