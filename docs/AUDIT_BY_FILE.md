@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 39 (+1 partial, unverified) |
-| Findings open | 59 (58 fixed, 1 recorded) |
+| Audited so far | 40 (+1 partial, unverified) |
+| Findings open | 63 (62 fixed, 1 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -2288,3 +2288,80 @@ with `load_configs_from_paths() takes a list of paths, not a single path. Use
 ['/tmp/…/c.yaml'] instead of …`. Any iterable works, including generators.
 The empty-list `ConfigError` and genuine missing-file errors are unchanged, as
 tests assert. 4 of the 8 tests fail against the old code.
+
+### ⚠️ `cli/completion.py` — 302 LOC — shell completion for bash/zsh/fish
+
+**Finding 60 — MEDIUM: completion offered two commands that don't exist and
+hid two that do.**
+
+Each of the three scripts hardcoded its own copy of the subcommand list, and
+all three had drifted from the parser identically:
+
+```
+real subcommands: contract create-plugin diff doctor export-dbt generate
+                  infer init lineage migrate plugins profile watch
+
+bash / zsh / fish:
+   offered but NOT real: ['run', 'validate']
+   real but NOT offered: ['doctor', 'export-dbt']
+```
+
+`quivra run --help` and `quivra validate --help` both exit 2. So tab
+completion steered users towards two commands that fail and concealed two that
+work.
+
+Fixed by generating the list from `create_parser()` — the same move as
+`builder/utils/inspection.py` (Finding 55): a second hardcoded copy of
+something the code already knows can only drift. Subcommand help text comes
+from argparse's own `_choices_actions`, is truncated to one line, and has
+quotes stripped, since it is interpolated into shell string literals where a
+stray quote would break the whole script. A test runs `bash -n` and `zsh -n`
+over the generated output to catch exactly that.
+
+**Finding 61 — MEDIUM: `--install-completion` destroyed the user's
+`~/.bash_completion`.**
+
+When neither `/etc/bash_completion.d` nor `~/.bash_completion.d` exists, the
+install path falls back to `~/.bash_completion` — a file the user owns and may
+already have filled — and the installer called `write_text()` straight over
+it:
+
+```
+before: '# my own completions\ncomplete -F _mytool mytool\n'
+user's own content survived: False
+```
+
+Now a file that is quivra's alone (`quivra`, `_quivra`, `quivra.fish` under a
+completions directory) is still written whole, while a shared file gets the
+script inside `# >>> quivra completion >>>` markers. Re-installing replaces
+that block instead of appending another copy — asserted after three
+consecutive installs.
+
+**Finding 62 — LOW: `get_install_path` created directories.**
+
+The zsh and fish branches called `comp_dir.mkdir(parents=True, exist_ok=True)`.
+A `get_*` function that mutates the filesystem surprises anything calling it
+just to display the path — including `--show-completion`-style uses. The mkdir
+now happens in `_write_completion`, where a write is actually intended.
+
+**Finding 63 — LOW: `register_completion_commands` was dead and would have
+raised.**
+
+Never called. `parser.py` declares `--install-completion`,
+`--show-completion` and `--completion-shell` inline, so calling this function
+on the real parser raised:
+
+```
+ArgumentError: argument --install-completion: conflicting option string: --install-completion
+```
+
+Dead code whose only plausible caller it would break. Removed, with a comment
+where it was.
+
+12 of the 22 tests fail against the old code.
+
+**Verified clean:** the `--format` choices in the completion scripts match the
+parser's exactly (`csv json junit markdown parquet yaml`); a test now pins
+that. `get_shell()`'s substring matching is loose but harmless — `zsh` does
+not contain `bash`, and an unrecognised `SHELL` correctly returns `None`,
+which both entry points handle with a clear message.

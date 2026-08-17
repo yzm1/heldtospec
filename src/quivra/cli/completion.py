@@ -19,7 +19,7 @@ _quivra_completion() {
 
     # Complete subcommands
     if [[ ${COMP_CWORD} -eq 1 ]]; then
-        COMPREPLY=($(compgen -W "run validate infer profile diff generate lineage migrate contract init watch plugins create-plugin --help --version --install-completion --show-completion" -- "$cur"))
+        COMPREPLY=($(compgen -W "{commands} --help --version --install-completion --show-completion" -- "$cur"))
         return 0
     fi
 
@@ -53,19 +53,7 @@ ZSH_COMPLETION = """#compdef quivra
 _quivra() {
     local -a commands
     commands=(
-        'run:Run validation pipeline'
-        'validate:Validate data against config'
-        'infer:Infer validation config from data'
-        'profile:Profile dataset statistics'
-        'diff:Compare two datasets'
-        'generate:Generate synthetic test data'
-        'lineage:Analyze data lineage'
-        'migrate:Migrate configs from other tools'
-        'contract:Manage data contracts'
-        'init:Initialize new config interactively'
-        'watch:Watch files and rerun validation'
-        'plugins:List available plugins'
-        'create-plugin:Create a new plugin template'
+{zsh_commands}
     )
 
     local -a options
@@ -91,7 +79,7 @@ _quivra() {
             ;;
         args)
             case $words[1] in
-                run|validate|infer|profile|diff|generate|lineage|migrate|contract|init|watch)
+                {zsh_case})
                     _arguments $options
                     ;;
             esac
@@ -106,19 +94,7 @@ _quivra "$@"
 FISH_COMPLETION = """# fish completion for quivra
 
 # Main commands
-complete -c quivra -n "__fish_use_subcommand" -a "run" -d "Run validation pipeline"
-complete -c quivra -n "__fish_use_subcommand" -a "validate" -d "Validate data against config"
-complete -c quivra -n "__fish_use_subcommand" -a "infer" -d "Infer validation config"
-complete -c quivra -n "__fish_use_subcommand" -a "profile" -d "Profile dataset statistics"
-complete -c quivra -n "__fish_use_subcommand" -a "diff" -d "Compare two datasets"
-complete -c quivra -n "__fish_use_subcommand" -a "generate" -d "Generate synthetic test data"
-complete -c quivra -n "__fish_use_subcommand" -a "lineage" -d "Analyze data lineage"
-complete -c quivra -n "__fish_use_subcommand" -a "migrate" -d "Migrate configs"
-complete -c quivra -n "__fish_use_subcommand" -a "contract" -d "Manage data contracts"
-complete -c quivra -n "__fish_use_subcommand" -a "init" -d "Initialize new config"
-complete -c quivra -n "__fish_use_subcommand" -a "watch" -d "Watch and rerun"
-complete -c quivra -n "__fish_use_subcommand" -a "plugins" -d "List plugins"
-complete -c quivra -n "__fish_use_subcommand" -a "create-plugin" -d "Create plugin template"
+{fish_commands}
 
 # Global options
 complete -c quivra -s c -l config -d "Config file path" -r -F
@@ -130,6 +106,70 @@ complete -c quivra -l sample -d "Sample data" -a "head tail random"
 complete -c quivra -l help -d "Show help message"
 complete -c quivra -l version -d "Show version"
 """
+
+
+def _subcommands() -> list[tuple[str, str]]:
+    """The CLI's real subcommands, as (name, help), taken from the parser.
+
+    The three completion scripts used to hardcode this list, and it had
+    drifted: all three offered `run` and `validate`, which are not
+    subcommands and exit 2, while omitting `doctor` and `export-dbt`, which
+    are. Reading the parser means the list cannot drift again.
+    """
+    from .parser import create_parser  # local import: parser imports this package
+
+    commands: dict[str, str] = {}
+    for action in create_parser()._actions:
+        choices = getattr(action, "choices", None)
+        if not choices or not hasattr(choices, "items"):
+            continue
+
+        # argparse keeps each subcommand's `help=` on the subparsers action
+        # rather than on the subparser, so prefer that and fall back to the
+        # subparser's own description.
+        help_by_name = {
+            entry.metavar or entry.dest: (entry.help or "")
+            for entry in getattr(action, "_choices_actions", [])
+        }
+        for name, subparser in choices.items():
+            text = (
+                help_by_name.get(name, "")
+                or (getattr(subparser, "description", None) or "")
+            ).strip()
+            # One line, no quotes: these are interpolated into shell string
+            # literals, and a stray quote would break the whole script.
+            text = text.splitlines()[0] if text else f"{name} command"
+            commands[name] = text.replace("'", "").replace('"', "")[:70]
+    return sorted(commands.items())
+
+
+def _fill(template: str, shell: str) -> str:
+    """Substitute the command placeholders in a completion template.
+
+    `str.replace` rather than `str.format`: the scripts are full of literal
+    braces (`${COMP_WORDS[COMP_CWORD]}`, `{-c,--config}`) that would have to
+    be escaped otherwise.
+    """
+    commands = _subcommands()
+    names = [name for name, _ in commands]
+
+    if shell == "bash":
+        return template.replace("{commands}", " ".join(names))
+    if shell == "zsh":
+        listing = "\n".join(
+            f"        '{name}:{help_text}'" for name, help_text in commands
+        )
+        return template.replace("{zsh_commands}", listing).replace(
+            "{zsh_case}", "|".join(names)
+        )
+    if shell == "fish":
+        listing = "\n".join(
+            f'complete -c quivra -n "__fish_use_subcommand" -a "{name}" '
+            f'-d "{help_text}"'
+            for name, help_text in commands
+        )
+        return template.replace("{fish_commands}", listing)
+    return template
 
 
 def get_shell() -> str | None:
@@ -146,14 +186,14 @@ def get_shell() -> str | None:
 
 def get_completion_script(shell: str) -> str:
     """Get the completion script for the specified shell."""
-    if shell == "bash":
-        return BASH_COMPLETION
-    elif shell == "zsh":
-        return ZSH_COMPLETION
-    elif shell == "fish":
-        return FISH_COMPLETION
-    else:
+    templates = {
+        "bash": BASH_COMPLETION,
+        "zsh": ZSH_COMPLETION,
+        "fish": FISH_COMPLETION,
+    }
+    if shell not in templates:
         raise ValueError(f"Unsupported shell: {shell}")
+    return _fill(templates[shell], shell)
 
 
 def get_install_path(shell: str) -> Path:
@@ -170,20 +210,55 @@ def get_install_path(shell: str) -> Path:
             return home / ".bash_completion"
 
     elif shell == "zsh":
-        # Use XDG_DATA_HOME or fallback
+        # Use XDG_DATA_HOME or fallback. No mkdir here - a `get_*` function
+        # that creates directories surprises anyone calling it just to show
+        # the path. `install_completion` creates the parent when it writes.
         xdg_data = os.environ.get("XDG_DATA_HOME", str(home / ".local/share"))
-        comp_dir = Path(xdg_data) / "zsh" / "site-functions"
-        comp_dir.mkdir(parents=True, exist_ok=True)
-        return comp_dir / "_quivra"
+        return Path(xdg_data) / "zsh" / "site-functions" / "_quivra"
 
     elif shell == "fish":
         # Fish uses XDG_CONFIG_HOME
         xdg_config = os.environ.get("XDG_CONFIG_HOME", str(home / ".config"))
-        comp_dir = Path(xdg_config) / "fish" / "completions"
-        comp_dir.mkdir(parents=True, exist_ok=True)
-        return comp_dir / "quivra.fish"
+        return Path(xdg_config) / "fish" / "completions" / "quivra.fish"
 
     raise ValueError(f"Unsupported shell: {shell}")
+
+
+#: Markers delimiting quivra's block inside a file it does not own.
+_BLOCK_START = "# >>> quivra completion >>>"
+_BLOCK_END = "# <<< quivra completion <<<"
+
+
+def _write_completion(install_path: Path, script: str) -> None:
+    """Write the script, without destroying a file quivra does not own.
+
+    `~/.bash_completion` is the user's own file and may already hold their
+    completions; this used to `write_text()` straight over it, silently
+    discarding whatever was there. Files that are quivra's alone (a
+    `quivra`/`_quivra`/`quivra.fish` under a completions directory) are still
+    written whole.
+
+    In the shared case the script goes inside markers, and a re-install
+    replaces that block rather than appending a second copy.
+    """
+    install_path.parent.mkdir(parents=True, exist_ok=True)
+
+    owned_by_quivra = install_path.name in {"quivra", "_quivra", "quivra.fish"}
+    if owned_by_quivra:
+        install_path.write_text(script)
+        return
+
+    block = f"{_BLOCK_START}\n{script}\n{_BLOCK_END}\n"
+    existing = install_path.read_text(encoding="utf-8") if install_path.exists() else ""
+
+    if _BLOCK_START in existing and _BLOCK_END in existing:
+        before, _, rest = existing.partition(_BLOCK_START)
+        _, _, after = rest.partition(_BLOCK_END)
+        install_path.write_text(before + block + after.lstrip("\n"), encoding="utf-8")
+        return
+
+    separator = "" if not existing or existing.endswith("\n") else "\n"
+    install_path.write_text(existing + separator + block, encoding="utf-8")
 
 
 def show_completion(shell: str | None = None) -> int:
@@ -224,12 +299,7 @@ def install_completion(shell: str | None = None) -> int:
     try:
         script = get_completion_script(shell)
         install_path = get_install_path(shell)
-
-        # Create parent directory if needed
-        install_path.parent.mkdir(parents=True, exist_ok=True)
-
-        # Write completion script
-        install_path.write_text(script)
+        _write_completion(install_path, script)
 
         print(f"✓ Completion script installed to: {install_path}")
         print()
@@ -266,23 +336,11 @@ def install_completion(shell: str | None = None) -> int:
         return 1
 
 
-def register_completion_commands(parser: argparse.ArgumentParser) -> None:
-    """Add completion-related arguments to the parser."""
-    parser.add_argument(
-        "--install-completion",
-        action="store_true",
-        help="Install shell completion for the current shell",
-    )
-    parser.add_argument(
-        "--show-completion",
-        action="store_true",
-        help="Show shell completion script",
-    )
-    parser.add_argument(
-        "--completion-shell",
-        choices=["bash", "zsh", "fish"],
-        help="Specify shell for completion (auto-detected if not provided)",
-    )
+# `register_completion_commands` used to live here. It was never called -
+# `parser.py` declares --install-completion, --show-completion and
+# --completion-shell inline - and calling it on the real parser raised
+# `ArgumentError: argument --install-completion: conflicting option string`.
+# Dead code that could only break its one plausible caller.
 
 
 def handle_completion_commands(args: argparse.Namespace) -> int | None:
