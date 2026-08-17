@@ -57,8 +57,12 @@ def create_parser() -> argparse.ArgumentParser:
     )
     exec_group.add_argument(
         "--format",
-        choices=["markdown", "json", "csv", "parquet", "yaml", "junit"],
-        default="markdown",
+        # `table` was in OutputFormat but never offered here, and `markdown`
+        # rendered a Rich table rather than markdown. The default keeps the
+        # rich console view users already saw - only its name changes - while
+        # `--format markdown` now actually produces markdown.
+        choices=["table", "markdown", "json", "csv", "parquet", "yaml", "junit"],
+        default="table",
         help=HELP_FORMAT,
     )
     exec_group.add_argument(

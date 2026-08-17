@@ -32,7 +32,7 @@ _quivra_completion() {
 
     # Complete output formats
     if [[ "$prev" == "--format" ]]; then
-        COMPREPLY=($(compgen -W "yaml json markdown csv parquet junit" -- "$cur"))
+        COMPREPLY=($(compgen -W "{formats}" -- "$cur"))
         return 0
     fi
 
@@ -60,7 +60,7 @@ _quivra() {
     options=(
         '(-c --config)'{-c,--config}'[Config file path]:config:_files -g "*.yaml *.yml"'
         '--out[Output file path]:output:_files'
-        '--format[Output format]:format:(yaml json markdown csv parquet junit)'
+        '--format[Output format]:format:({formats})'
         '--no-cache[Disable file caching]'
         '--streaming[Enable streaming mode]'
         '--sample[Sample data]:strategy:(head tail random)'
@@ -99,7 +99,7 @@ FISH_COMPLETION = """# fish completion for quivra
 # Global options
 complete -c quivra -s c -l config -d "Config file path" -r -F
 complete -c quivra -l out -d "Output file path" -r -F
-complete -c quivra -l format -d "Output format" -a "yaml json markdown csv parquet junit"
+complete -c quivra -l format -d "Output format" -a "{formats}"
 complete -c quivra -l no-cache -d "Disable file caching"
 complete -c quivra -l streaming -d "Enable streaming mode"
 complete -c quivra -l sample -d "Sample data" -a "head tail random"
@@ -143,6 +143,21 @@ def _subcommands() -> list[tuple[str, str]]:
     return sorted(commands.items())
 
 
+def _format_choices() -> list[str]:
+    """The --format values the parser accepts.
+
+    Hardcoded in all three scripts before; adding `table` to the parser made
+    them disagree, which the drift test written for Finding 60 caught. Reading
+    the parser closes that gap the same way the command list was closed.
+    """
+    from .parser import create_parser
+
+    for action in create_parser()._actions:
+        if "--format" in (action.option_strings or []) and action.choices:
+            return list(action.choices)
+    return []
+
+
 def _fill(template: str, shell: str) -> str:
     """Substitute the command placeholders in a completion template.
 
@@ -152,6 +167,9 @@ def _fill(template: str, shell: str) -> str:
     """
     commands = _subcommands()
     names = [name for name, _ in commands]
+    formats = " ".join(_format_choices())
+
+    template = template.replace("{formats}", formats)
 
     if shell == "bash":
         return template.replace("{commands}", " ".join(names))

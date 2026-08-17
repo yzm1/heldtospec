@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 58 (+1 partial, unverified) |
-| Findings open | 101 (98 fixed, 3 recorded) |
+| Audited so far | 59 (+1 partial, unverified) |
+| Findings open | 103 (100 fixed, 3 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -3444,3 +3444,57 @@ parameters must carry through — and each joined by a `RootConfig.model_validat
 so the output has to be loadable, not merely shaped as expected. Third and
 fourth time in this audit a test has encoded the very defect it sat next to
 (Findings 73, 92, 101).
+
+### ⚠️ `cli/output.py` — 206 LOC — CLI output formats
+
+**Finding 102 — MEDIUM: `--format markdown` did not produce markdown.**
+
+`markdown` mapped to the `stdout` plugin, which renders a Rich table, and
+`table` mapped to the same plugin — so the two produced byte-identical output
+and neither was markdown:
+
+```
+--format table    : ┏━━━━━━━━━━━┳━━━━━━━┓
+--format markdown : ┏━━━━━━━━━━━┳━━━━━━━┓   (identical, 132 bytes each)
+```
+
+There is no markdown output plugin. `markdown` was also the **default**, so
+piping a default run into a README or a PR comment produced box-drawing
+characters. And `table`, though present in `OutputFormat`, was never a
+`--format` choice at all — unreachable from the CLI.
+
+**Judgment stated.** Making `markdown` emit markdown while it remained the
+default would change what every user sees on a plain `quivra -c config.yaml`.
+So `table` is now an offered choice *and* the default: the default console
+experience is unchanged, only its name is honest, while `--format markdown`
+finally produces markdown. `tabulate` was already imported in this file and
+already a dependency — it was simply never used for the format named after it.
+
+The markdown path preserves both behaviours the stdout plugin provided —
+`task_name`-first column ordering and the `No results.` message for an empty
+frame — so choosing a format changes the rendering and nothing else. Existing
+tests for both caught it when the first version bypassed them.
+
+**My own drift guard caught my own drift.** Adding `table` to the parser broke
+`test_format_choices_match_the_parser`, written for Finding 60 to assert the
+shell completions match the real `--format` list. Rather than update the
+hardcoded list in three scripts, the completions now generate it from the
+parser, closing that gap the same way the command list was closed.
+
+**Finding 103 — LOW: a third dead duplicate of a live function.**
+
+`format_metric_list` and its two helpers (93 lines) had no callers in `src/`
+or `tests/`, and duplicated `print_available_metrics` in
+`cli/introspection.py`, which is what `--list-metrics` uses. Removed rather
+than repaired — keeping two implementations of one thing is how they drift.
+After `cli/formatting.py` (Finding 84) and `validator.py`'s capability check
+(Finding 92), that is three.
+
+**A mistake worth recording.** Removing the dead code left several imports
+apparently unused, and I dropped them — including
+`from ..output.processing import results_to_dataframe`. Five test modules then
+failed at collection: it is a deliberate **re-export**, imported from here by
+`cli/runner.py`. F401 is disabled repo-wide precisely because imports in this
+codebase carry meaning beyond local use — the hazard IC-05 flagged for
+registration side effects. Restored, with an `__all__` making the module's
+surface explicit rather than implied.

@@ -6,17 +6,19 @@ from pathlib import Path
 from typing import Any, Iterator
 
 import polars as pl
-import pyarrow as pa
-import pyarrow.parquet as pq
 from rich.console import Console
-from rich.table import Table
 from tabulate import tabulate
 
 from ..errors import ConfigError
-from ..log import logger
-from ..metric_result import MetricResult
+
+# Re-exported, not unused: cli/runner.py and the output tests import
+# `results_to_dataframe` from this module. F401 is disabled repo-wide, so an
+# import here can be a deliberate part of the module's surface - the same trap
+# IC-05 flagged for registration side effects. Removing it broke five test
+# modules at collection time.
 from ..output.processing import results_to_dataframe
-from ..registry import MetricMetadata, get_all_metadata
+
+__all__ = ["OutputFormat", "output_results", "results_to_dataframe"]
 
 console = Console()
 
@@ -48,10 +50,18 @@ def output_results(
     """
     from ..output.registry import output_registry
 
+    # `markdown` used to map to the `stdout` plugin, which renders a Rich
+    # table - so `--format markdown` produced box-drawing characters, and
+    # `--format table` produced byte-identical output. There is no markdown
+    # output plugin. Piping the default into a README or a PR comment gave
+    # `┏━━━┳━━━┓`, not a table anyone could read as markdown.
+    if format == OutputFormat.MARKDOWN:
+        _write_markdown(results, output_path)
+        return
+
     # Map CLI format to plugin name
     plugin_map = {
         OutputFormat.TABLE: "stdout",
-        OutputFormat.MARKDOWN: "stdout",
         OutputFormat.JSON: "json",
         OutputFormat.CSV: "csv",
         OutputFormat.PARQUET: "parquet",
@@ -86,97 +96,46 @@ def output_results(
         raise ConfigError(f"Failed to write output: {e}") from e
 
 
-def format_metric_list(use_rich: bool = True) -> None:
-    """Display available metrics in a formatted table.
+def _write_markdown(results: pl.DataFrame, output_path: str | Path | None) -> None:
+    """Render results as a GitHub-flavoured markdown table.
 
-    Args:
-        use_rich: If True, use Rich library for styling; otherwise use tabulate
-
-    Displays:
-        Table with columns: Name, Category, Description, Returns, Capabilities
+    `tabulate` was already imported here and is already a dependency; it was
+    simply never used for the format named after it.
     """
-    metadata_dict = get_all_metadata()
+    # Same column order and empty-result message as StdoutOutput, so choosing
+    # a format changes the rendering and nothing else. The tests for both
+    # behaviours already existed and caught this when the markdown path first
+    # bypassed them.
+    desired_order = ["task_name", "metric", "column", "value", "passed"]
+    ordered = [c for c in desired_order if c in results.columns]
+    ordered += [c for c in results.columns if c not in ordered]
+    results = results.select(ordered)
 
-    if not metadata_dict:
-        console.print("[yellow]No metrics registered.[/yellow]")
+    if results.is_empty():
+        message = "No results."
+        if output_path:
+            Path(output_path).write_text(message + "\n", encoding="utf-8")
+        else:
+            print(message)
         return
 
-    # Sort metrics by category, then name
-    sorted_metrics: list[tuple[str, MetricMetadata]] = sorted(
-        metadata_dict.items(), key=lambda x: (x[1].category, x[0])
+    rendered = tabulate(
+        results.rows(),
+        headers=list(results.columns),
+        tablefmt="github",
     )
-
-    if use_rich:
-        _format_metric_list_rich(sorted_metrics)
+    if output_path:
+        Path(output_path).write_text(rendered + "\n", encoding="utf-8")
     else:
-        _format_metric_list_tabulate(sorted_metrics)
+        print(rendered)
 
 
-def _format_metric_list_rich(sorted_metrics: list[tuple[str, MetricMetadata]]) -> None:
-    """Format metric list using Rich library for styled output."""
-    table = Table(
-        title="Available Metrics", show_header=True, header_style="bold magenta"
-    )
-    table.add_column("Name", style="cyan", no_wrap=True)
-    table.add_column("Category", style="green")
-    table.add_column("Description", style="white")
-    table.add_column("Returns", style="yellow")
-    table.add_column("Capabilities", style="blue")
-
-    for name, metadata in sorted_metrics:
-        # Format capabilities
-        caps_str = "None"
-        if metadata.capabilities:
-            # Convert set to sorted list of capability names
-            cap_names = sorted(
-                [
-                    str(cap.name) if hasattr(cap, "name") else str(cap)
-                    for cap in metadata.capabilities
-                ]
-            )
-            caps_str = ", ".join(cap_names)
-
-        # Truncate description if too long
-        desc = metadata.description or "No description"
-        if len(desc) > 60:
-            desc = desc[:57] + "..."
-
-        table.add_row(name, metadata.category, desc, metadata.returns, caps_str)
-
-    console.print(table)
-
-
-def _format_metric_list_tabulate(
-    sorted_metrics: list[tuple[str, MetricMetadata]],
-) -> None:
-    """Format metric list using tabulate for simple table output."""
-    data = []
-    for name, metadata in sorted_metrics:
-        # Format capabilities
-        caps_str = "None"
-        if metadata.capabilities:
-            cap_names = sorted(
-                [
-                    str(cap.name) if hasattr(cap, "name") else str(cap)
-                    for cap in metadata.capabilities
-                ]
-            )
-            caps_str = ", ".join(cap_names)
-
-        desc = metadata.description or "No description"
-        if len(desc) > 60:
-            desc = desc[:57] + "..."
-
-        data.append((name, metadata.category, desc, metadata.returns, caps_str))
-
-    print(
-        "\n"
-        + tabulate(
-            data,
-            headers=["Name", "Category", "Description", "Returns", "Capabilities"],
-            tablefmt="grid",
-        )
-    )
+# `format_metric_list` and its two helpers lived here. Nothing called them -
+# not src/, not tests/ - and they duplicated `print_available_metrics` in
+# cli/introspection.py, which is what `--list-metrics` actually uses. Third
+# dead duplicate of a live function found in this audit, after cli/formatting.py
+# and validator.py's capability check. Removed rather than repaired: keeping
+# two implementations of one thing is how they drift.
 
 
 def stream_results_to_parquet(
