@@ -174,7 +174,7 @@ class RevenueValidation:
 
 ## Parameterized Metrics
 
-Parameterized metrics accept configuration via `param_schema`, enabling flexible, reusable validation logic.
+Parameterized metrics accept configuration via `parameters`, enabling flexible, reusable validation logic.
 
 ### Basic Parameterized Metric
 
@@ -184,7 +184,7 @@ import polars as pl
 
 @register(
     description="Check if values exceed a threshold",
-    param_schema={
+    parameters={
         "threshold": {
             "type": float,
             "required": True,
@@ -215,19 +215,29 @@ def threshold_check(df: pl.LazyFrame, threshold: float) -> float:
 ```
 
 **YAML usage:**
+
+A metric that takes parameters is written as a `name`/`parameters` pair. The
+bare-mapping shorthand (`- threshold_check:` with the arguments nested under it)
+is *not* accepted - `AnalysisTask` forbids unknown keys, so it fails with
+`checks.0.ParameterizedMetric.name: Field required`.
+
 ```yaml
 validate:
   - name: validate_scores
+    dataset: my_data
     scope: each_column
     columns:
-      - confidence_score
-    checks:
-      - threshold_check:
-          threshold: 0.8
+      confidence_score:
+        - name: threshold_check
+          parameters:
+            threshold: 0.8
     thresholds:
       threshold_check:
         min: 95.0  # 95% must be above 0.8
 ```
+
+Note that `columns` is a mapping of column name to that column's metric list,
+not a list of column names.
 
 ---
 
@@ -236,7 +246,7 @@ validate:
 ```python
 @register(
     description="Check if values are within a specific range",
-    param_schema={
+    parameters={
         "min_value": {
             "type": float,
             "required": True,
@@ -299,10 +309,10 @@ metrics:
 
 ### Parameter Schema Format
 
-The `param_schema` dictionary defines parameter specifications:
+The `parameters` dictionary defines parameter specifications:
 
 ```python
-param_schema = {
+parameters = {
     "param_name": {
         "type": <type>,         # Required: str, int, float, bool, list, dict
         "required": bool,       # Optional: default False
@@ -315,7 +325,7 @@ param_schema = {
 **Example with all options:**
 ```python
 @register(
-    param_schema={
+    parameters={
         "columns": {
             "type": list,
             "required": True,
@@ -396,18 +406,27 @@ def distribution_stats(df: pl.LazyFrame) -> dict[str, float | None]:
 ```
 
 **Threshold checking with dict metrics:**
+
+A metric that returns a dict is collapsed by `MetricResult.from_legacy`: the
+**first numeric value** becomes the primary `value` that thresholds are applied
+to, and the whole dict is kept in `details`. There is no per-key threshold
+syntax - `thresholds: {distribution_stats: {skewness: {...}}}` is rejected with
+`Extra inputs are not permitted`, because a `ThresholdRule` has only `min`,
+`max` and `eq`.
+
+So order the returned dict with the value you want to gate on first:
+
 ```yaml
 validate:
   - name: distribution_check
+    dataset: my_data
+    scope: each_column
     checks:
       - distribution_stats
     thresholds:
-      distribution_stats:
-        skewness:
-          min: -1.0
-          max: 1.0
-        kurtosis:
-          max: 3.0
+      distribution_stats:   # applies to `mean`, the first key returned above
+        min: -1.0
+        max: 1.0
 ```
 
 ---
@@ -418,7 +437,7 @@ Some metrics require specific scope capabilities (e.g., ordered data, grouped da
 
 ```python
 from quivra.registry import register
-from quivra.capabilities import ViewCapability
+from quivra.capabilities import ScopeCapability
 import polars as pl
 
 @register
@@ -426,9 +445,9 @@ class SequentialDriftDetector:
     """Detect drift in sequential data (requires ordering)."""
     
     name = "sequential_drift"
-    requires_capabilities: set[ViewCapability] = {
-        ViewCapability.ACCEPTS_DATASOURCE_ORDERING,
-        ViewCapability.ITERATES_OVER_COLUMNS
+    requires_capabilities: set[ScopeCapability] = {
+        ScopeCapability.ACCEPTS_DATASOURCE_ORDERING,
+        ScopeCapability.ITERATES_OVER_COLUMNS
     }
     
     def __call__(self, df: pl.LazyFrame) -> dict[str, float | None]:
@@ -566,20 +585,44 @@ Test your metrics end-to-end with Quivra:
 ```python
 # tests/integration/test_custom_metrics_integration.py
 
-import pytest
-from quivra.config import load_config_from_yaml
-from quivra.evaluator import Evaluator
-from quivra.ingest import load_data_sources
+import polars as pl
+import quivra
+from quivra.registry import register
+
+
+@register(
+    description="Percentage of values above a threshold",
+    parameters={
+        "threshold": {
+            "type": float,
+            "required": True,
+            "description": "Minimum value threshold",
+        }
+    },
+)
+def threshold_check(df: pl.LazyFrame, threshold: float) -> float:
+    """Calculate percentage of values above threshold."""
+    schema = df.collect_schema()
+    col_name = schema.names()[0]
+    if not schema[col_name].is_numeric():
+        return 0.0
+    stats = df.select(
+        [
+            pl.col(col_name).is_not_null().sum().alias("total"),
+            (pl.col(col_name) > threshold).sum().alias("above"),
+        ]
+    ).collect()
+    total = stats.item(0, "total")
+    if total == 0:
+        return 100.0
+    return (stats.item(0, "above") / total) * 100.0
 
 
 def test_threshold_check_integration(tmp_path):
     """Test threshold_check metric in full pipeline."""
-    
-    # Create test data file
     data_file = tmp_path / "test_data.csv"
     data_file.write_text("score\n0.5\n0.7\n0.9\n1.0\n1.2\n")
-    
-    # Create config file
+
     config_file = tmp_path / "config.yaml"
     config_file.write_text(f"""
 sources:
@@ -587,31 +630,30 @@ sources:
     files:
       - alias: main
         path: {data_file}
-    
+
 validate:
   - name: score_validation
+    dataset: test_data
     scope: each_column
     columns:
-      - score
-    checks:
-      - threshold_check:
-          threshold: 0.8
+      score:
+        - name: threshold_check
+          parameters:
+            threshold: 0.8
     thresholds:
       threshold_check:
         min: 50.0
 """)
-    
-    # Load and run
-    config = load_config_from_yaml(str(config_file))
-    data_sources = load_data_sources(config)
-    evaluator = Evaluator(config, data_sources)
-    
-    results = evaluator.run_all_tasks()
-    
-    # Check results
-    assert len(results) > 0
-    assert "threshold_check" in results[0]["metrics"]
-    assert results[0]["metrics"]["threshold_check"] == 60.0
+
+    result = quivra.validate(config_file)
+
+    # `results` is a Polars DataFrame with one row per (task, metric, column).
+    assert result.passed
+    assert result.exit_code == 0
+    row = result.results.filter(pl.col("metric") == "threshold_check").row(0, named=True)
+    assert row["column"] == "score"
+    assert row["value"] == 60.0     # 3 of 5 values are above 0.8
+    assert result.violations == []
 ```
 
 ---
@@ -696,7 +738,7 @@ QUIVRA_METRIC_PATH=./metrics quivra -c config.yaml
 ```python
 @register(
     description="Check percentage of response times meeting SLA",
-    param_schema={
+    parameters={
         "sla_ms": {
             "type": float,
             "required": True,
@@ -744,7 +786,7 @@ from datetime import datetime, timedelta
 
 @register(
     description="Check if data is fresh (within max_age)",
-    param_schema={
+    parameters={
         "max_age_hours": {
             "type": int,
             "required": True,
@@ -804,7 +846,7 @@ def data_freshness_check(
 ```python
 @register(
     description="Detect anomalies using IQR method",
-    param_schema={
+    parameters={
         "iqr_multiplier": {
             "type": float,
             "required": False,
@@ -1023,7 +1065,7 @@ Write clear docstrings:
 ```python
 @register(
     description="Calculate Z-score for detecting outliers",
-    param_schema={
+    parameters={
         "threshold": {
             "type": float,
             "required": False,
@@ -1078,7 +1120,6 @@ def register(
     capabilities: set | None = None,
     returns: str = "MetricResult",
     parameters: dict[str, dict[str, Any]] | None = None,
-    param_schema: dict[str, dict[str, Any]] | None = None  # Deprecated alias
 ) -> Callable
 ```
 
@@ -1086,10 +1127,9 @@ def register(
 - `cls_or_fn`: Class or function to register (auto-filled when used as decorator)
 - `description`: Human-readable metric description
 - `category`: Metric category (use `MetricCategory` enum or string, default: "other")
-- `capabilities`: Set of `ViewCapability` requirements for the metric
+- `capabilities`: Set of `ScopeCapability` requirements for the metric
 - `returns`: Type description of return value (default: "MetricResult")
-- `parameters`: Parameter schema for parameterized metrics (replaces `param_schema`)
-- `param_schema`: Deprecated alias for `parameters` (backward compatibility)
+- `parameters`: Parameter schema for parameterized metrics
 
 **Returns:** Registered callable
 
@@ -1197,13 +1237,12 @@ MetricResult(
 Import from `quivra.capabilities`:
 
 ```python
-from quivra.capabilities import ViewCapability
+from quivra.capabilities import ScopeCapability
 
-requires_capabilities: set[ViewCapability] = {
-    ViewCapability.ACCEPTS_DATASOURCE_GROUPING,
-    ViewCapability.ACCEPTS_DATASOURCE_ORDERING,
-    ViewCapability.ITERATES_OVER_COLUMNS,
-    ViewCapability.PRODUCES_GROUPED_SLICES,
+requires_capabilities: set[ScopeCapability] = {
+    ScopeCapability.ACCEPTS_DATASOURCE_GROUPING,
+    ScopeCapability.ACCEPTS_DATASOURCE_ORDERING,
+    ScopeCapability.ITERATES_OVER_COLUMNS,
 }
 ```
 

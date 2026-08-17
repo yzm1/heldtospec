@@ -27,9 +27,9 @@ Result formatting and output plugins.
 See [Custom Outputs Guide](../CUSTOM_OUTPUTS.md) for creating custom output plugins.
 
 ```python
-from quivra.output.registry import register_output_plugin
+from quivra.output.registry import register_output
 
-@register_output_plugin("slack")
+@register_output("slack")
 class SlackOutputPlugin:
     \"\"\"Send validation results to Slack webhook.\"\"\"
     

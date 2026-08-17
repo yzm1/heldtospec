@@ -125,7 +125,7 @@ outputs:
 
 **Expected Structure**: A module where metrics are defined using the `@register` decorator:
 ```python
-from quivra.metrics import register
+from quivra.registry import register
 
 @register
 def my_custom_metric(df: pl.LazyFrame, param: str) -> float:

@@ -77,18 +77,27 @@ Multi-source data integration:
 ```python
 import pytest
 from pathlib import Path
-from quivra.config import load_config
+from quivra.cli.config_loader import load_configs_from_paths
+from quivra.metric_loader import discover_and_load_all_metrics
+from quivra.validator import validate_config
 
 FIXTURES = Path(__file__).parent / "fixtures" / "configs"
 
 def test_valid_minimal():
-    config = load_config(FIXTURES / "valid_minimal.yaml")
+    config = load_configs_from_paths([FIXTURES / "valid_minimal.yaml"])
     assert len(config.data_sources) == 1
     assert len(config.analysis_tasks) == 1
 
 def test_invalid_bad_metric():
-    with pytest.raises(ValueError, match="metric not found"):
-        load_config(FIXTURES / "invalid" / "bad_metric.yaml")
+    # Loading only parses and merges. An unknown metric is a *validation*
+    # error, not a load error - `load_configs_from_paths` accepts this file
+    # without complaint. Only the schema-level breakages
+    # (malformed_yaml, missing_required, bad_view_strategy) raise ConfigError
+    # at load time.
+    discover_and_load_all_metrics()
+    config = load_configs_from_paths([FIXTURES / "invalid" / "bad_metric.yaml"])
+    result = validate_config(config)
+    assert [i for i in result.errors if i.severity == "error"]
 ```
 
 ## Maintenance Notes
@@ -98,3 +107,12 @@ def test_invalid_bad_metric():
 - Update fixtures when config schema changes
 - Keep paths relative to `tests/data/` or use `tests/fixtures/data/`
 - Document expected error types in invalid config comments
+
+## These fixtures are exercised
+
+`tests/unit/test_config_fixtures.py` loads and validates every file here: each
+`valid_*.yaml` must validate clean, and each `invalid/*.yaml` must be rejected
+either at load or at validation. Before that test existed nothing referenced
+this directory, and four of the five "valid" fixtures had quietly stopped being
+valid - they referenced a metric named `column_std` (it is `column_stddev`) and
+columns that the sample data no longer has.

@@ -36,10 +36,10 @@ This section documents the core Quivra API for programmatic usage.
 
 ```python
 from quivra.cli import run_pipeline
-from quivra.config.loader import load_config
+from quivra.cli.config_loader import load_configs_from_paths
 
-# Load configuration
-config = load_config("config.yaml")
+# Load configuration (a list: later files override earlier ones)
+config = load_configs_from_paths(["config.yaml"])
 
 # Run validation
 results_df, exit_code, violations = run_pipeline(

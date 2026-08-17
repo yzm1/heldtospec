@@ -708,3 +708,43 @@ def test_successful_metric_is_unaffected():
     from quivra.registry import _catch_and_log_metric
 
     assert _catch_and_log_metric(lambda *_a, **_k: 42, "m")(None) == 42
+
+
+class TestParameterTypeErrorNamesTheMistake:
+    """`parameters={"x": {"type": "float"}}` is the natural mistake - the type's
+    name as a string instead of the type. The rejection message rendered the bad
+    value bare, so it argued with itself::
+
+        param 'threshold' has invalid type float. Must be one of: str, int,
+        float, bool, list, dict
+
+    The reader is told `float` is invalid and that `float` is one of the valid
+    options. Only quoting distinguishes them.
+    """
+
+    def test_the_bad_value_is_quoted(self):
+        import pytest
+
+        from quivra.errors import ConfigError
+        from quivra.registry import register
+
+        with pytest.raises(ConfigError) as exc:
+
+            @register(parameters={"threshold": {"type": "float", "required": True}})
+            def bad_type_metric(df, threshold):
+                return 1.0
+
+        message = str(exc.value)
+        assert "'float'" in message, f"bad value not quoted: {message}"
+        assert "not its name as a string" in message
+
+    def test_the_correct_spelling_is_still_accepted(self):
+        from quivra.registry import get_metric_metadata, register
+
+        @register(parameters={"threshold": {"type": float, "required": True}})
+        def good_type_metric(df, threshold: float) -> float:
+            return 1.0
+
+        assert get_metric_metadata("good_type_metric").parameters == {
+            "threshold": {"type": float, "required": True}
+        }

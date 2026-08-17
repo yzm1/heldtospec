@@ -8,7 +8,7 @@ Available Examples:
 
 Usage:
     from examples.custom_scopes import geo
-    from quivra.config import register_scope
+    from quivra.scopes import register_scope
 
     # Imports automatically register the scope
 """

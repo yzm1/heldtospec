@@ -39,7 +39,7 @@ estimators:
           - row_count
           - column_null_percentage
           - column_mean
-          - column_std
+          - column_stddev
           - column_min
           - column_max
 

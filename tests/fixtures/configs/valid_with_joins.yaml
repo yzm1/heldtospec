@@ -27,7 +27,7 @@ datasets:
 
       - alias: json_source
         path: tests/data/sample_basic.json
-        cols: [id, email]
+        cols: [id, name]
 
     join:
       - left: csv_source.id

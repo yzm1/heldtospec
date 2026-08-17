@@ -126,9 +126,16 @@ def _validate_parameters(schema: dict[str, dict[str, Any]], metric_name: str) ->
         # Validate type is a valid Python type
         param_type = param_def["type"]
         if param_type not in valid_types:
+            # !r matters here. The natural mistake is writing "float" instead of
+            # float, and plain interpolation rendered that as
+            #   has invalid type float. Must be one of: str, int, float, ...
+            # - the rejected value printed identically to an accepted one, so
+            # the message argued with itself. The quotes are the whole tell.
             raise ConfigError(
-                f"Metric '{metric_name}': param '{param_name}' has invalid type {param_type}. "
-                f"Must be one of: {', '.join(t.__name__ for t in valid_types)}"
+                f"Metric '{metric_name}': param '{param_name}' has invalid type "
+                f"{param_type!r}. Must be one of the Python types: "
+                f"{', '.join(t.__name__ for t in valid_types)} "
+                f"(the type itself, not its name as a string)"
             )
 
         # Check 'required' field if present

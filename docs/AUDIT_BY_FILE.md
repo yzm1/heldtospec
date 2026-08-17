@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 67 (+1 partial, unverified) |
-| Findings open | 117 (114 fixed, 3 recorded) |
+| Audited so far | 68 (+1 partial, unverified) |
+| Findings open | 123 (120 fixed, 3 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -3887,4 +3887,148 @@ asserts the *success* path still exits 0, since the risk of a new failure check
 is failing valid input.
 
 **`cli/` package complete: 20 files.**
+
+## `config/` package
+
+### ⚠️ `config/__init__.py` — 59 LOC — package exports
+
+The `__all__` list is hand-maintained, so I checked it the way the audit has
+had to check every other hardcoded list in this repo. It is clean: every entry
+resolves, no duplicates. `versioning` and `anomaly` are deliberately not
+re-exported (`ConfigMigrator`, `SchemaVersion`, `AnomalyDetectionConfig` are
+reached through their submodules), which is a defensible line.
+
+What the check *did* surface came from asking the next question — whether the
+imports the documentation tells users to write resolve at all.
+
+**Finding 118 — HIGH — 31 documented imports of quivra do not exist; 11 of them
+are in user-facing docs.** Extracted every `from quivra… import …` / `import
+quivra…` line from `docs/`, `examples/`, `README.md` and `tests/`, and executed
+each one. 365 distinct statements, 31 failures. Splitting them by who reads them:
+
+*Aspirational* — `docs/plans/PLAN_*.md`, `docs/ADR/*`, `docs/archive/*` describe
+proposed or abandoned designs (`quivra.llm`, `quivra_airflow`, `quivra.dbt`,
+`quivra.inference`). Recorded, deliberately not rewritten: they are design
+history, and rewriting them would falsify the record.
+
+*User-facing* — these are copy-paste instructions that fail on the first line:
+
+| Where | Broken | Real |
+|---|---|---|
+| `CUSTOM_METRICS.md` ×2 | `ViewCapability` | `ScopeCapability` |
+| `CUSTOM_METRICS.md` | `from quivra.config import load_config_from_yaml` | `quivra.validate` |
+| `CUSTOM_METRICS.md` | `from quivra.evaluator import Evaluator` | no such class |
+| `CUSTOM_METRICS.md` | `from quivra.ingest import load_data_sources` | no such function |
+| `ORCHESTRATORS.md` | `SourceNotFoundError` | `DataSourceNotFoundError` |
+| `ORCHESTRATORS.md` | `from quivra.timeout import TimeoutError` | `TimeoutExpiredError` |
+| `plugins.md` | `from quivra.metrics import register` | `from quivra.registry import register` |
+| `api/output.md` | `register_output_plugin` | `register_output` |
+| `api/core.md` | `from quivra.config.loader import load_config` | `load_configs_from_paths` |
+| `examples/custom_scopes/__init__.py` | `from quivra.config import register_scope` | `from quivra.scopes import …` |
+| `tests/fixtures/configs/README.md` | `from quivra.config import load_config` | `load_configs_from_paths` |
+
+All fixed and re-verified by executing every import in the user-facing set:
+**38 statements, 0 broken.** `PRODUCES_GROUPED_SLICES`, named in the doc, is not
+a member of `ScopeCapability` either — removed.
+
+**Finding 119 — HIGH — the custom-metrics guide teaches a decorator argument
+that raises TypeError.** Eight examples in `CUSTOM_METRICS.md` — including the
+first one a reader meets — pass `param_schema=` to `@register`:
+
+```
+TypeError: register() got an unexpected keyword argument 'param_schema'
+```
+
+The real keyword is `parameters=`. Worse, the doc's own API reference *claims*
+the alias is supported:
+
+```
+    param_schema: dict[str, dict[str, Any]] | None = None  # Deprecated alias
+- `param_schema`: Deprecated alias for `parameters` (backward compatibility)
+```
+
+git history shows `param_schema` was renamed to `parameters` and the
+compatibility property was deleted with it, so no code can depend on the alias —
+it has never worked in any released state I can reach. Fixed the eight examples
+and deleted the false backward-compatibility claim rather than implementing an
+alias for something that always raised.
+
+**Finding 120 — HIGH — the guide's YAML does not parse, and its integration
+test is fiction.** The `**YAML usage:**` block for parameterized metrics:
+
+```
+validate.0.columns: Input should be a valid dictionary
+validate.0.checks.0.ParameterizedMetric.name: Field required
+validate.0.checks.0.ParameterizedMetric.threshold_check: unknown option 'threshold_check'
+```
+
+`columns` is a *mapping* of column name to metric list, not a list of names, and
+a parameterized metric is a `name`/`parameters` pair — the nested-shorthand form
+the doc teaches is rejected by `extra="forbid"`. The Integration Testing section
+compounded it: three broken imports, an `Evaluator` class that does not exist,
+and assertions against a `results[0]["metrics"]` shape that no version produces.
+
+Rewrote it against the public API and **verified by extracting the snippet back
+out of the markdown and running it under pytest — it passes**, and the value it
+asserts (60.0) is the one the original doc claimed, so the intent was right and
+only the API was invented.
+
+**Finding 121 — MEDIUM — "Threshold checking with dict metrics" documents a
+feature that does not exist.** Per-key thresholds:
+
+```
+thresholds.distribution_stats.skewness -> Extra inputs are not permitted
+thresholds.distribution_stats.kurtosis -> Extra inputs are not permitted
+```
+
+A `ThresholdRule` has only `min`, `max`, `eq`. What actually happens is in
+`MetricResult.from_legacy`: a dict return collapses to its **first numeric
+value**, and the whole dict is kept in `details`. Confirmed by running a
+dict-returning metric end to end — `value 0.5`, `details {0.5, 2.0}`. Replaced
+the invented syntax with the real behaviour and the consequence (order the dict
+so the value you want to gate on comes first).
+
+**Finding 122 — MEDIUM — three of five "valid" config fixtures were not valid,
+and nothing referenced the directory.** `tests/fixtures/configs/` ships 11 YAML
+files and a README calling them the canonical valid/invalid examples. No test
+opens any of them, so they drifted:
+
+```
+  valid_column_metrics.yaml    Task references unknown metric 'column_std'
+  valid_with_thresholds.yaml   Task references unknown metric 'column_std'
+  valid_full_featured.yaml     unable to find column "value1"; valid columns:
+                               ["id","group","score_primary","score_secondary","text"]
+  valid_with_joins.yaml        unable to find column "email"; valid columns:
+                               ["id","name","category"]
+```
+
+`column_std` is `column_stddev`; `row_query` runs *after* `rename` so it had to
+use the new name; and `sample_basic.json` lost its `email` column at some point.
+The six `invalid/` fixtures were all correctly rejected — that half still held.
+
+Repaired all four and wired the directory into
+`tests/unit/test_config_fixtures.py` (12 tests): every `valid_*.yaml` must
+validate clean, every `invalid/*.yaml` must be rejected at load *or* at
+validation. Reverting the fixtures fails exactly the four drifted ones.
+
+**Finding 123 — LOW — a rejection message that argues with itself.**
+`registry._validate_parameters` interpolated the offending type bare:
+
+```
+Metric 'demo': param 'threshold' has invalid type float.
+Must be one of: str, int, float, bool, list, dict
+```
+
+The reader is told `float` is invalid, and that `float` is valid. The mistake
+being made is writing `"float"` instead of `float`, and only quoting shows it:
+
+```
+Metric 'demo': param 'threshold' has invalid type 'float'. Must be one of the
+Python types: str, int, float, bool, list, dict (the type itself, not its name
+as a string)
+```
+
+**Judgment call:** I did not delete the aspirational plan/ADR imports or the
+unused-but-now-tested fixtures. Deleting is the user's call, and the fixtures
+became useful the moment a test pointed at them.
 

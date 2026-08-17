@@ -14,11 +14,11 @@ datasets:
         rename:
           value1: score_primary
           value2: score_secondary
-        row_query: "value1 > 0"
+        row_query: "score_primary > 0"
 
       - alias: json_source
         path: tests/data/sample_basic.json
-        cols: [id, name, email]
+        cols: [id, name, category]
 
     join:
       - left: csv_source.id
@@ -45,7 +45,7 @@ estimators:
       - cols: ["^score_.*$"] # Regex: score_primary, score_secondary
         metrics:
           - column_mean
-          - column_std
+          - column_stddev
 
       - cols: [id] # Literal match
         metrics:

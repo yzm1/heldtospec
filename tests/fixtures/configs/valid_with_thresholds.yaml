@@ -17,7 +17,7 @@ estimators:
       - column_null_percentage
       - column_uniqueness_percentage
       - column_mean
-      - column_std
+      - column_stddev
 
     # Global thresholds applied to all metrics
     thresholds:
@@ -42,7 +42,7 @@ estimators:
         column_mean:
           min: 0.0
           max: 100.0
-        column_std:
+        column_stddev:
           max: 30.0 # Limit variance
 
       value2:

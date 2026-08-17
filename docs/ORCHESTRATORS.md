@@ -452,7 +452,7 @@ def validate_with_overrides(
 
 ```python
 from quivra import validate
-from quivra.errors import ConfigError, QuivraError, SourceNotFoundError
+from quivra.errors import ConfigError, DataSourceNotFoundError, QuivraError
 
 def safe_validate(config_path: str) -> dict:
     """Validate with comprehensive error handling."""
@@ -481,7 +481,7 @@ def safe_validate(config_path: str) -> dict:
 
 ```python
 from quivra import validate
-from quivra.timeout import TimeoutContext, TimeoutError
+from quivra.timeout import TimeoutContext, TimeoutExpiredError
 import signal
 
 def validate_with_timeout(config_path: str, timeout_seconds: int = 300):
