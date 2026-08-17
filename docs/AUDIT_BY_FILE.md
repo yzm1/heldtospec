@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 60 (+1 partial, unverified) |
-| Findings open | 105 (102 fixed, 3 recorded) |
+| Audited so far | 61 (+1 partial, unverified) |
+| Findings open | 106 (103 fixed, 3 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -3549,3 +3549,40 @@ said four had none, which was wrong — `create-plugin`, `export-dbt` and
 sub-subparsers. All 13 respond to `--help` with exit 0, `quivra migrate` with
 no subcommand correctly errors as required, and every `choices` default is a
 member of its own choices. A test now pins all three invariants.
+
+### ⚠️ `cli/plugins.py` — 302 LOC — `quivra plugins list` / `entrypoints`
+
+**Finding 106 — MEDIUM: `quivra plugins` crashed on a plugin's own
+description.**
+
+```
+MarkupError: closing tag '[/b]' at position 21 doesn't match any open tag
+```
+
+Metric descriptions come from `register(description=...)` — public API, and
+the whole point of this command is listing *third-party* plugins — so a plugin
+author writing "checks a[0] < b" broke `quivra plugins` for everyone who had
+it installed. Loader extensions and output-target names come from entry points
+and were interpolated the same way. All now render through `rich.text.Text`.
+
+Fifth instance of this pattern (Findings 38, 78, 83, 93, 106), and the third
+command it has broken outright.
+
+**Verified clean:** all four `plugins list` filters work and list real content
+(`--metrics`, `--loaders`, `--outputs`, `--verbose`), `plugins entrypoints`
+reports none installed rather than failing, and `handle_plugins_command`
+already returned a real exit code — one of the few handlers that did.
+
+**Not a defect in this file, recorded as IC-53:** the Category column shows
+`other` for 79 of the 82 registered metrics. `MetricMetadata.category` exists
+and three metrics set it; the rest never do, so the column is noise. That is a
+metadata gap in `metrics/`, not a rendering problem here.
+
+**A test of mine tripped over IC-38.** `test_metrics_are_listed` first called
+`discover_and_load_all_metrics()` and asserted `row_count` appeared. It failed
+with `No plugins found`, because an earlier fixture in the same file had
+cleared the registry and discovery cannot repopulate one — it skips modules
+already in `sys.modules` and reports success having registered nothing. The
+test now registers its own metric, so it no longer depends on global load
+order. Third time this defect has surfaced (Finding 43, IC-38, here); it
+remains open because it belongs to `metric_loader.py`.

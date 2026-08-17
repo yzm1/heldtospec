@@ -13,6 +13,7 @@ from typing import Any
 
 from rich.console import Console
 from rich.table import Table
+from rich.text import Text
 
 from ..errors import ExitCode
 from ..ingest.loaders import list_supported_extensions
@@ -67,17 +68,21 @@ def list_plugins(
             for name, meta in sorted(all_metadata.items()):
                 if verbose:
                     params = _format_params(meta.parameters) if meta.parameters else "-"
+                    # Text, not markup: descriptions come from
+                    # `register(description=...)`, which is public API, so a
+                    # plugin author writing "checks a[0] < b" crashed
+                    # `quivra plugins` for everyone with a MarkupError.
                     table.add_row(
-                        name,
-                        str(meta.category),
-                        meta.description or "-",
-                        params,
+                        Text(name),
+                        Text(str(meta.category)),
+                        Text(meta.description or "-"),
+                        Text(str(params)),
                     )
                 else:
                     table.add_row(
-                        name,
-                        str(meta.category),
-                        meta.description or "-",
+                        Text(name),
+                        Text(str(meta.category)),
+                        Text(meta.description or "-"),
                     )
 
             console.print(table)
@@ -105,7 +110,8 @@ def list_plugins(
                     if ep.name == ext or ep.name == ext.lstrip("."):
                         source = f"plugin: {ep.group}"
                         break
-                table.add_row(ext, source)
+                # Extensions and sources come from third-party entry points.
+                table.add_row(Text(str(ext)), Text(str(source)))
 
             console.print(table)
             console.print(f"\n[dim]Total: {len(extensions)} loaders[/dim]\n")
@@ -135,7 +141,7 @@ def list_plugins(
                         if ep.name == output_type:
                             source = f"plugin: {ep.group}"
                             break
-                table.add_row(output_type, source)
+                table.add_row(Text(str(output_type)), Text(str(source)))
 
             console.print(table)
             console.print(
@@ -292,6 +298,7 @@ def register_plugins_commands(subparsers: argparse._SubParsersAction) -> None:
         return 0
 
     parser.set_defaults(func=default_handler)
+
 
 def handle_plugins_command(args: argparse.Namespace) -> ExitCode:
     if hasattr(args, "func"):
