@@ -16,6 +16,8 @@ Example usage:
 
 from typing import TYPE_CHECKING, Optional
 
+from rich.markup import escape
+
 from ..progress import ProgressCallback, ProgressInfo
 
 if TYPE_CHECKING:
@@ -48,9 +50,9 @@ class RichProgressAdapter:
             description: Description to show in the progress bar.
             total: Optional known total for the progress bar.
         """
-        # Import Rich here to keep it optional
+        # Import Rich here to keep it optional for library users.
         try:
-            from rich.progress import Progress as RichProgress
+            import rich.progress  # noqa: F401  - availability check only
         except ImportError as e:
             raise ImportError(
                 "Rich is required for progress display. "
@@ -72,7 +74,18 @@ class RichProgressAdapter:
         display_total = (
             self._total if self._total is not None else (total if total > 0 else None)
         )
-        self._task_id = self.progress.add_task(self.description, total=display_total)
+        # Escaped, not raw. Rich renders a task description as markup, and the
+        # obvious description for this adapter is a filename or dataset name -
+        # so `Profiling a[/b]c.csv` raised MarkupError and
+        # `Loading [red]data[/red]` was silently mangled. Nothing wires this
+        # adapter up yet (see the audit note), so this is pre-emptive rather
+        # than a live fix - but it is the seventh time this pattern has
+        # appeared, and it costs one call. `Text` does not work here: the
+        # default progress column formats the description into a markup
+        # string, so a Text object is simply stringified.
+        self._task_id = self.progress.add_task(
+            escape(self.description), total=display_total
+        )
         self._created = True
 
     def callback(self, current: int, total: int) -> None:

@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 63 (+1 partial, unverified) |
-| Findings open | 109 (106 fixed, 3 recorded) |
+| Audited so far | 64 (+1 partial, unverified) |
+| Findings open | 111 (108 fixed, 3 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -3642,3 +3642,52 @@ need it; the real answer is 12 of 15.
 **Verified clean:** an ordinary profile still shows its dataset name and
 columns, and ordinary JSON output is unchanged — the risk of both fixes being
 that escaping mangles normal output.
+
+### ⚠️ `cli/progress_adapter.py` — 154 LOC — Rich progress bridge
+
+**Finding 110 — LOW: a working feature that nothing connects.**
+
+`evaluator.py` calls `on_progress(current, total)` at two points, and this
+module exists to render those calls — but no CLI flag, and no call site,
+connects them. There is no `--progress`, and `grep` finds no reference to
+`RichProgressAdapter` outside this file. So quivra shows no progress on a long
+run despite both halves of the machinery existing.
+
+**Not deleted, unlike the other dead code in this audit.** `cli/formatting.py`
+(Finding 84) and `format_metric_list` (Finding 103) were *broken* duplicates of
+live functions; this is coherent, correct code for a feature that simply is
+not wired. Deleting it would destroy usable work. So it is recorded, and its
+behaviour verified so that wiring it is a small job:
+
+- a known total renders and reaches 100%
+- an unknown total (`-1`, which is what `evaluator.py` actually passes when
+  the slice count is not known ahead) does not crash
+- the Rich task is created once across repeated callbacks
+- `SimpleProgressPrinter` honours `print_every` and reports an unknown total
+  as a plain count
+
+A test asserts the *absence* of wiring, with a message telling whoever adds a
+`--progress` flag to update it rather than delete it.
+
+**Finding 111 — LOW: the description would have broken on a filename.**
+
+Rich renders a task description as markup, and the obvious description here is
+a filename or dataset name:
+
+```
+Profiling a[/b]c.csv     -> MarkupError
+Loading [red]data[/red]  -> silently mangled
+```
+
+Seventh appearance of this pattern, and the only pre-emptive one — nothing
+calls this yet, so it is a latent trap for whoever wires it up, fixed because
+it costs one call.
+
+**A detail worth recording:** `rich.text.Text` does *not* work here, unlike
+every other instance. The default progress column formats the description into
+a markup string, so a `Text` is simply stringified and the markup is parsed
+anyway. `rich.markup.escape` is what works. I applied `Text` first and the
+verification caught it still failing.
+
+Also tidied: the optional-Rich guard imported `Progress as RichProgress` and
+never used the name.
