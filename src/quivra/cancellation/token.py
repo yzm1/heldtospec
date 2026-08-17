@@ -9,13 +9,22 @@ import contextlib
 import threading
 from typing import Callable, List
 
+# Re-exported, not redefined. This module used to declare its own
+# `OperationCancelledError(Exception)` alongside the one in `errors.py`, so
+# there were two unrelated classes with the same name. `raise_if_cancelled()`
+# raised this module's, while `quivra.OperationCancelledError` - the one in
+# `__all__`, the one users are told to catch - was the other. The documented
+# `except OperationCancelledError` therefore did not catch a cancellation, and
+# neither did `except QuivraError`, since this one was not in that hierarchy
+# at all. It also slipped past `retry._NEVER_RETRY` and
+# `registry._CONTROL_FLOW_ERRORS`, both of which name the `errors.py` class,
+# so a cancelled operation was retried with backoff.
+#
+# An alias, not a subclass: a subclass would leave `except` clauses written
+# against either name silently missing the other, which is the same trap.
+from ..errors import OperationCancelledError
 
-class OperationCancelledError(Exception):
-    """Raised when an operation is cancelled via CancellationToken."""
-
-    def __init__(self, message: str = "Operation was cancelled"):
-        super().__init__(message)
-        self.message = message
+__all__ = ["CancellationToken", "OperationCancelledError"]
 
 
 class CancellationToken:
@@ -34,8 +43,8 @@ class CancellationToken:
         # In worker code:
         def long_running_task(cancel_token: CancellationToken | None = None):
             for i in range(1000):
-                if cancel_token and cancel_token.is_cancelled:
-                    raise OperationCancelledError("Task was cancelled")
+                if cancel_token is not None:
+                    cancel_token.raise_if_cancelled()
                 do_work(i)
 
         # In controlling code (e.g., signal handler):
@@ -91,11 +100,16 @@ class CancellationToken:
                      cancel() is invoked.
         """
         with self._lock:
-            if self._cancelled:
-                # Already cancelled - invoke immediately
-                callback()
-            else:
+            already_cancelled = self._cancelled
+            if not already_cancelled:
                 self._callbacks.append(callback)
+
+        # Outside the lock, for the same reason cancel() does it: `_lock` is a
+        # plain Lock, not an RLock, so a callback that touches the token at all
+        # - even reading `is_cancelled` - deadlocked the calling thread.
+        if already_cancelled:
+            with contextlib.suppress(Exception):
+                callback()
 
     def reset(self) -> None:
         """Reset the token to the non-cancelled state.
@@ -121,17 +135,27 @@ class CancellationToken:
         if self.is_cancelled:
             raise OperationCancelledError(message)
 
-    def __bool__(self) -> bool:
-        """Allow using the token in boolean context.
-
-        Returns:
-            True if NOT cancelled (i.e., safe to continue).
-
-        Example:
-            while token:  # Continues while not cancelled
-                do_work()
-        """
-        return not self.is_cancelled
+    # Deliberately no __bool__.
+    #
+    # It used to return `not self.is_cancelled`, so `while token:` read as
+    # "while not cancelled". That inverted every cancellation check in the
+    # codebase, because the ordinary Python idiom for an optional argument is
+    # `if token:` meaning "was one supplied?". All five call sites were:
+    #
+    #     if cancellation_token:
+    #         cancellation_token.raise_if_cancelled()
+    #
+    # which entered the block only while the token was *not* cancelled - so
+    # `raise_if_cancelled()` was reachable exactly when it had nothing to do,
+    # and skipped the moment cancellation happened. A pipeline handed an
+    # already-cancelled token ran every task to completion.
+    #
+    # The class's own docstring had the same bug
+    # (`if cancel_token and cancel_token.is_cancelled`), which short-circuits
+    # on a cancelled token. When a type's truthiness fools its own
+    # documentation, the truthiness is the defect. Without __bool__ a token is
+    # always truthy, `if token:` means what it appears to mean, and callers
+    # ask `token.is_cancelled` when they mean that.
 
     def __repr__(self) -> str:
         status = "cancelled" if self.is_cancelled else "active"

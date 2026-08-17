@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 34 (+1 partial, unverified) |
-| Findings open | 55 (54 fixed, 1 recorded) |
+| Audited so far | 36 (+1 partial, unverified) |
+| Findings open | 58 (57 fixed, 1 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -1457,6 +1457,14 @@ non-empty lists.
 
 **Finding 39 — MEDIUM: cancellation and timeout were retried with backoff.**
 
+> **This fix was incomplete, discovered later in the same audit — see Finding
+> 57.** The guard named `errors.OperationCancelledError`, but
+> `CancellationToken.raise_if_cancelled()` raised a *different* class of the
+> same name declared in `cancellation/token.py`. Real cancellations were still
+> retried three times. The tests below passed because they raised the
+> `errors.py` class directly — testing the guard rather than the path. Fixed
+> for real by Finding 57, which deletes the duplicate class.
+
 `RetryPolicy.retryable_exceptions` defaults to `(Exception,)`, and both
 `OperationCancelledError` and `TimeoutExpiredError` subclass `Exception`, so
 `should_retry` returned `True` for them:
@@ -2144,3 +2152,100 @@ call `questionary.print(...)` *without* `safe_print` (e.g.
 `analysistask.py:243`) are not defects.
 
 **`src/quivra/builder/` is now complete — all 9 files audited.**
+
+## `src/quivra/cancellation/`
+
+### ⚠️ `cancellation/token.py` + `cancellation/__init__.py` — 164 LOC
+
+**Finding 56 — CRITICAL: cancellation never cancelled anything.**
+
+`CancellationToken.__bool__` returned `not self.is_cancelled`, so a cancelled
+token was **falsy**. Every cancellation check in quivra is written with the
+ordinary Python idiom for an optional argument:
+
+```python
+if cancellation_token:
+    cancellation_token.raise_if_cancelled()
+```
+
+That block was therefore entered only while the token was *not* cancelled.
+`raise_if_cancelled()` was reachable exactly when it had nothing to do, and
+skipped the instant cancellation happened. All five call sites are identical —
+`pipeline_executor.py:78`, `pipeline_executor.py:148`, `evaluator.py:577`,
+`evaluator.py:595`, `ingest/core.py:122` — which is every cancellation check
+in the codebase.
+
+End to end, with a token cancelled *before the run began*:
+
+```
+token.is_cancelled: True
+pipeline status : ExecutionStatus.PARTIAL
+tasks executed  : 5
+-> a pipeline given an already-cancelled token ran 5 tasks to completion
+```
+
+Ctrl-C did not stop a run.
+
+The class's own docstring had the same bug —
+`if cancel_token and cancel_token.is_cancelled` short-circuits on a cancelled
+token and never fires — as did the package docstring. When a type's truthiness
+fools its own documentation twice over, the truthiness is the defect. `__bool__`
+is gone; a token is always truthy, `if token:` means "one was supplied", and
+callers ask `is_cancelled` when they mean that.
+
+**Finding 57 — HIGH: there were two `OperationCancelledError` classes.**
+
+`cancellation/token.py` declared its own alongside the one in `errors.py`:
+
+```
+token is errors : False
+raised: quivra.cancellation.token.OperationCancelledError
+caught by `except errors.OperationCancelledError`: False
+```
+
+`quivra.OperationCancelledError` — the one in `__all__`, the one users are
+told to catch — was the `errors.py` class, while `raise_if_cancelled()` raised
+the other. So the documented `except OperationCancelledError` missed real
+cancellations. Worse, the duplicate did not derive from `QuivraError` at all,
+so `except QuivraError:` missed it too — the very guarantee Finding 41 fixed
+in `stable.py`.
+
+**This also punched a hole in Finding 39, from this same audit.** That fix
+added `retry._NEVER_RETRY = (OperationCancelledError, TimeoutExpiredError)`
+naming the `errors.py` class, and its tests raised that class directly — so
+they passed while the real path stayed broken:
+
+```
+=== does my Finding 39 retry guard cover a REAL token cancellation? ===
+  raised OperationCancelledError after 3 attempt(s)
+  -> cancellation retried: True
+```
+
+A cancelled operation was still retried three times with backoff. `registry
+._CONTROL_FLOW_ERRORS` names the same class and had the same hole. Fixed by
+deleting the duplicate and re-exporting the `errors.py` class — an **alias,
+not a subclass**, since a subclass would leave `except` clauses written
+against either name missing the other, which is the trap from Finding 41.
+`errors.OperationCancelledError` gained a default message so the previously
+valid bare `OperationCancelledError()` still works.
+
+**Finding 58 — MEDIUM: `on_cancel` deadlocked on an already-cancelled token.**
+
+It invoked the callback while holding `self._lock`, a plain `Lock` rather than
+an `RLock`, so a callback that so much as read `is_cancelled` hung the calling
+thread forever:
+
+```
+callback completed: False | thread still alive (deadlocked): True
+```
+
+`cancel()` already invoked callbacks outside the lock "to prevent deadlocks";
+`on_cancel` did not. Now it does, and swallows callback exceptions to match.
+
+**On the test suite:** `test_cancel_sets_flag` asserted
+`bool(token) is False` after cancelling — encoding the defect as a
+requirement. Updated with the reasoning rather than deleted. 10 of the 32
+tests in this file fail against the old code, and the captured log from that
+run shows the whole chain: `Operation failed after 3 attempts: Operation was
+cancelled`, followed by tasks t0–t4 each logging `failed: Operation was
+cancelled` while all five ran anyway.

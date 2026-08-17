@@ -590,9 +590,16 @@ class TimeoutExpiredError(ExecutionError):
 
 
 class OperationCancelledError(ExecutionError):
-    """Raised when an operation is cancelled by user or signal."""
+    """Raised when an operation is cancelled by user or signal.
 
-    pass
+    The message defaults because cancellation has an obvious one and callers
+    routinely raise it bare. `quivra.cancellation.token` used to define a
+    separate class of the same name that allowed `OperationCancelledError()`;
+    that duplicate is gone, and this keeps the call form working.
+    """
+
+    def __init__(self, message: str = "Operation was cancelled", **kwargs) -> None:
+        super().__init__(message, **kwargs)
 
 
 class RetryExhaustedError(ExecutionError):
