@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 42 (+1 partial, unverified) |
-| Findings open | 70 (68 fixed, 2 recorded) |
+| Audited so far | 43 (+1 partial, unverified) |
+| Findings open | 72 (70 fixed, 2 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -2517,3 +2517,59 @@ names or the metrics' signatures), and the metrics declaring empty
 `parameters` while requiring arguments is itself suspect — `metrics/` has not
 been audited yet. The workflow test asserts `verify` no longer crashes and no
 longer runs with an empty registry, deliberately **not** that it passes.
+
+### ⚠️ `cli/create_plugin.py` — 155 LOC — `quivra create-plugin`
+
+**Finding 71 — HIGH: the generated plugin project was broken out of the box.**
+
+The rename step rewrote `quivra_example_plugin` only in `pyproject.toml` and
+`README.md`. Everything else kept the template's name, so the generated
+project's own test suite could not even be collected:
+
+```
+tests/test_metrics.py:7: import quivra_example_plugin.metrics
+ModuleNotFoundError: No module named 'quivra_example_plugin'
+```
+
+`loaders.py` and `outputs.py` also still documented entry points pointing at
+`quivra_example_plugin`, which is what a plugin author would copy.
+
+Naming the two files to rewrite is the same trap as hardcoding formats or
+subcommands elsewhere in this CLI — it drifts the moment the template grows.
+Now every generated text file is walked and rewritten (binary and unreadable
+files skipped). After the fix the generated project's tests run: **10 passed**,
+and a test asserts no generated file mentions the template package at all.
+
+**Finding 72 — MEDIUM: the plugin name was unvalidated, and both bad shapes
+reported success.**
+
+```
+create-plugin "../escaped" -o .   exit=0, created ../escaped OUTSIDE -o
+create-plugin "my plugin.v2"      exit=0, created src/my plugin.v2/
+create-plugin "2fast"             exit=0, package name starts with a digit
+```
+
+The name becomes both a directory and a Python package, so it has to be safe
+as a path component and importable as a module; it was checked as neither.
+Writing outside `--output-dir` is the surprising one — a local dev CLI where
+the user supplies their own name is not a privilege boundary, so this is a
+correctness and least-surprise fix rather than a security one, and it is
+described that way.
+
+Rejected now with a specific message per case, including the Python-keyword
+collision (`create-plugin class`). A test asserts ordinary names
+(`quivra-my-plugin`, `quivra_my_plugin`, `myplugin`, `plugin2`) still work,
+since the risk of validation is refusing names that were fine.
+
+9 of the 13 tests fail against the old code.
+
+**Verified clean — and a hypothesis that was wrong.** I expected the plugin
+template to be missing from the built wheel, since
+`[tool.setuptools.packages.find]` matches *packages* and
+`src/quivra/cli/templates/` has no `__init__.py`. Built the wheel to check
+rather than reasoning from the config, and all 8 template files are present:
+`MANIFEST.in` carries `recursive-include src/quivra/cli/templates *`. No
+defect. Recorded because the reasoning looked sound and was wrong.
+
+Also removed: two `.replace()` calls that substituted a string with itself,
+annotated "No change, keep placeholder".

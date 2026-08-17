@@ -1,6 +1,7 @@
 """Command to create a new Quivra plugin project."""
 
 import argparse
+import keyword
 import logging
 import os
 import shutil
@@ -18,6 +19,34 @@ def handle_create_plugin_command(args: argparse.Namespace) -> int:
     return create_plugin(args.name, args.output_dir)
 
 
+def _reject_plugin_name(plugin_name: str, package_name: str) -> str | None:
+    """Return a reason the name is unusable, or None if it is fine.
+
+    The name becomes both a directory and a Python package, so it has to be
+    safe as a path component and importable as a module.
+    """
+    if not plugin_name or not plugin_name.strip():
+        return "Plugin name must not be empty."
+
+    if plugin_name != Path(plugin_name).name or plugin_name in (".", ".."):
+        return (
+            f"Plugin name '{plugin_name}' must be a plain name, not a path. "
+            f"Use --output-dir to choose where it is created."
+        )
+
+    if not package_name.isidentifier():
+        return (
+            f"Plugin name '{plugin_name}' does not give a valid Python package "
+            f"name ('{package_name}'). Use letters, digits, hyphens and "
+            f"underscores, and do not start with a digit."
+        )
+
+    if keyword.iskeyword(package_name):
+        return f"Plugin name '{plugin_name}' collides with the Python keyword '{package_name}'."
+
+    return None
+
+
 def create_plugin(plugin_name: str, output_dir: str | None = None) -> int:
     """
     Create a new Quivra plugin project from template.
@@ -31,11 +60,19 @@ def create_plugin(plugin_name: str, output_dir: str | None = None) -> int:
     """
     console = Console()
 
-    # Normalize plugin name
-    # Ensure it starts with quivra- or similar standard if desired,
-    # but let's be flexible.
     # Package name: replace - with _
     package_name = plugin_name.replace("-", "_")
+
+    # Both of these used to succeed and report success while producing
+    # something unusable:
+    #
+    #   create-plugin "../escaped" -o .   wrote outside the -o directory
+    #   create-plugin "my plugin.v2"      made src/my plugin.v2/, which can
+    #                                     never be imported
+    problem = _reject_plugin_name(plugin_name, package_name)
+    if problem:
+        console.print(f"[bold red]Error:[/bold red] {problem}")
+        return 1
 
     # Determine output path
     base_path = Path(output_dir or os.getcwd())
@@ -82,29 +119,35 @@ def create_plugin(plugin_name: str, output_dir: str | None = None) -> int:
                 "[yellow]Warning:[/yellow] Could not find source package directory in template."
             )
 
-        # Update pyproject.toml
-        pyproject_path = project_path / "pyproject.toml"
-        if pyproject_path.exists():
-            content = pyproject_path.read_text()
-            # Replace placeholders
-            content = content.replace("quivra-example-plugin", plugin_name)
-            content = content.replace("quivra_example_plugin", package_name)
-            content = content.replace(
-                'name = "Your Name"', 'name = "Your Name"'
-            )  # No change, keep placeholder
-            content = content.replace(
-                'email = "your.email@example.com"', 'email = "your.email@example.com"'
-            )  # Keep placeholder
-            pyproject_path.write_text(content)
+        # Rewrite the template's own name out of *every* generated file.
+        #
+        # Only pyproject.toml and README.md used to be rewritten, so the
+        # generated project's own test suite still imported the template
+        # package and failed to collect:
+        #
+        #   tests/test_metrics.py:7: import quivra_example_plugin.metrics
+        #   ModuleNotFoundError: No module named 'quivra_example_plugin'
+        #
+        # Listing the files to rewrite is the same trap as listing formats or
+        # commands elsewhere in this CLI: the list drifts as the template
+        # grows. Walking the tree cannot.
+        renamed_files = 0
+        for path in sorted(project_path.rglob("*")):
+            if not path.is_file():
+                continue
+            try:
+                content = path.read_text(encoding="utf-8")
+            except (UnicodeDecodeError, OSError):
+                continue  # binary or unreadable: leave it alone
 
-        # Update README.md
-        readme_path = project_path / "README.md"
-        if readme_path.exists():
-            content = readme_path.read_text()
-            content = content.replace("# Quivra Example Plugin", f"# {plugin_name}")
-            content = content.replace("quivra-example-plugin", plugin_name)
-            content = content.replace("quivra_example_plugin", package_name)
-            readme_path.write_text(content)
+            updated = content.replace("# Quivra Example Plugin", f"# {plugin_name}")
+            updated = updated.replace("quivra-example-plugin", plugin_name)
+            updated = updated.replace("quivra_example_plugin", package_name)
+            if updated != content:
+                path.write_text(updated, encoding="utf-8")
+                renamed_files += 1
+
+        logger.debug("Rewrote template name in %d file(s)", renamed_files)
 
         # Clean up cache files if copied
         for cache_dir in project_path.rglob("__pycache__"):
