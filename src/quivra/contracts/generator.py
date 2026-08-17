@@ -24,13 +24,27 @@ def generate_contract(
     Generates a Data Contract from an inferred schema.
     """
 
-    # 1. Determine thresholds
-    if strictness == "strict":
-        null_tolerance = 0.0
-    elif strictness == "relaxed":
-        null_tolerance = 0.05
-    else:
-        null_tolerance = 0.01
+    # 1. Determine thresholds.
+    #
+    # The null tolerance used to be a constant - 0.0 / 0.01 / 0.05 by
+    # strictness - regardless of the data being profiled. So `contract init` on
+    # a column that is half null produced a contract asserting the opposite of
+    # what it had just measured:
+    #
+    #   observed null fraction per column: {'id': 0.0, 'amount': 0.5}
+    #   sla:
+    #     completeness:
+    #       max_null_percentage: 0.01
+    #
+    # A generated contract that its own source data violates. It went unnoticed
+    # because nothing enforced the field (see contracts/mapper.py), so the
+    # false claim was published in the docs and never tested against reality.
+    #
+    # Strictness now means how much headroom to allow *beyond what was
+    # observed*, which is the only reading under which "strict" is meaningful.
+    observed_null = max((col.null_percentage for col in schema.columns), default=0.0)
+    headroom = {"strict": 0.0, "relaxed": 0.05}.get(strictness, 0.01)
+    null_tolerance = min(1.0, observed_null + headroom)
 
     columns = []
 
@@ -64,13 +78,29 @@ def generate_contract(
         if strictness == "strict" and col.null_percentage == 0:
             is_nullable = False
 
+        is_unique = col.unique_percentage > 0.99  # >99% -> Unique
+
+        # A near-unique column is not an enum. Copying `allowed_values` for one
+        # produced a contract that contradicted itself:
+        #
+        #   - name: id
+        #     unique: true
+        #     allowed_values: [1, 2, 3, 4, 5, 6]
+        #
+        # "every value must be distinct" plus "every value must come from these
+        # six" caps the table at six rows for the life of the contract. The
+        # profiler offers `allowed_values` for any column with <= 50 distinct
+        # values when the sample has under 100 rows (see infer/enums.py), which
+        # is exactly the case where a primary key looks categorical.
+        allowed_values = None if is_unique else col.allowed_values
+
         columns.append(
             ColumnDefinition(
                 name=col.name,
                 type=col.inferred_type,
                 nullable=is_nullable,
-                unique=(col.unique_percentage > 0.99),  # >99% -> Unique
-                allowed_values=col.allowed_values,
+                unique=is_unique,
+                allowed_values=allowed_values,
                 constraints=constraints,
             )
         )

@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 253 |
-| Audited so far | 78 (+1 partial, unverified) |
-| Findings open | 142 (137 fixed, 5 recorded) |
+| Audited so far | 79 (+1 partial, unverified) |
+| Findings open | 144 (139 fixed, 5 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -4620,4 +4620,81 @@ along in this same package. `max_null_percentage` has a clean mapping onto
 `column_null_percentage`; `min_validity` has no defined meaning in quivra's
 metric vocabulary and needs a decision rather than an implementation. Recorded
 as IC-60 and settled when auditing `mapper.py`.
+
+### ⚠️ `contracts/generator.py` — 98 LOC — inferred schema → data contract
+
+**Finding 143 — HIGH — the generated contract asserts the opposite of what it
+measured.** `null_tolerance` was a constant — 0.0 / 0.01 / 0.05 by strictness —
+independent of the data being profiled. Through the real CLI:
+
+```
+$ quivra contract init data.csv --name sales -o gen.yaml
+Contract written to gen.yaml
+
+  sla:
+    completeness:
+      min_rows: 4
+      max_null_percentage: 0.01
+
+  observed null fraction per column: {'id': 0.0, 'amount': 0.5}
+```
+
+A contract asserting at most 1% nulls, generated from a column that is 50%
+null. Strictness now means headroom *beyond what was observed*, which is the
+only reading under which "strict" means anything:
+
+```
+  50% null  observed_max_null=0.5   strict=0.5   moderate=0.51  relaxed=0.55
+  no nulls  observed_max_null=0.0   strict=0.0   moderate=0.01  relaxed=0.05
+```
+
+Clean data keeps the familiar 0.0 / 0.01 / 0.05, so nothing changes for the
+common case.
+
+**This interacts with IC-60 and had to be fixed first.** Nothing currently
+enforces `max_null_percentage`, which is why a contract contradicting its own
+source data went unnoticed. Fixing the enforcement without fixing this would
+have made `contract init` → `contract verify` fail on its own output.
+
+**Finding 144 — MEDIUM — a column marked both unique and enumerated.**
+`allowed_values` was copied for every column, near-unique ones included:
+
+```
+  column 'id': unique=True AND allowed_values=[1, 2, 3, 4, 5, 6]
+     -> the table can never exceed 6 rows
+```
+
+"Every value must be distinct" and "every value must come from these six" is a
+contract that caps the table's row count for its own lifetime. A near-unique
+column is not an enum, so `allowed_values` is no longer emitted for one; a
+genuine two-value enum (`grp`) still keeps its values, which is tested
+separately.
+
+**Root cause is upstream and stays open.** `infer/enums.py` treats any column
+with ≤ 50 distinct values as an enum when the sample has fewer than 100 rows
+(`n_unique <= MAX_ENUM_CARDINALITY and (unique_percentage <= 0.1 or count < 100)`),
+which is exactly the case where a primary key looks categorical. It also
+returned `allowed_values=[None, 1.0, 3.0, 5.0]` for a half-null float column —
+an enum containing null. Recorded as IC-61 for `infer/enums.py`.
+
+**IC-47 / IC-51 resolved for this package: `contracts/` does not emit thresholds
+as metric parameters.** The mapper separates them correctly:
+
+```
+  contract_check_0: checks=[ParameterizedMetric(name='column_null_percentage',
+                             parameters={'column': 'id'})]
+                    thresholds={'column_null_percentage': ThresholdRule(eq=0.0)}
+```
+
+`value_range` does carry `min_val`/`max_val` as parameters, but that is the
+metric's own input — it computes a percentage-in-range which the threshold then
+gates at `eq=100.0`. That is the correct shape, not the defect. The IC therefore
+narrows to `infer/generator.py` and `migrate/gx/generator.py`.
+
+**verified_clean:** `null_percentage` and `unique_percentage` are fractions
+(0–1) throughout `infer`, so `unique_percentage > 0.99` and
+`null_percentage == 0` are the right comparisons — worth confirming because
+`column_null_percentage`, the *metric*, is 0–100, so the mapper has to scale
+when it enforces. `min_rows = int(row_sample_size * 0.8)` is 80% of the real row
+count, since `SchemaInferer.infer` profiles the whole frame it is given.
 
