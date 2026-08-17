@@ -20,6 +20,7 @@ from quivra.config.models import (
     # AnalysisTask(name, dataset, scope, checks=...)
 )
 from quivra.contracts.models import ContractDefinition
+from quivra.log import logger
 
 
 class Condition(BaseModel):
@@ -38,6 +39,12 @@ class CheckDefinition(BaseModel):
     scope: str
     metric: str | ParameterizedMetric
     expect: Condition | None = None
+    #: The column this check belongs to, if any. It used to be passed to the
+    #: metric as a `column` parameter, which no metric accepts - so the runner's
+    #: "unexpected keyword argument" fallback re-ran the metric with *no*
+    #: parameters at all, and the check was applied to every column in the
+    #: dataset rather than the one the contract named.
+    column: str | None = None
 
 
 # ... old imports ...
@@ -90,9 +97,8 @@ def contract_to_checks(
                 CheckDefinition(
                     dataset=dataset_name,
                     scope="table",
-                    metric=ParameterizedMetric(
-                        name="column_null_percentage", params={"column": col.name}
-                    ),
+                    metric=ParameterizedMetric(name="column_null_percentage"),
+                    column=col.name,
                     expect=Condition(eq=0.0),
                 )
             )
@@ -104,9 +110,8 @@ def contract_to_checks(
                 CheckDefinition(
                     dataset=dataset_name,
                     scope="table",
-                    metric=ParameterizedMetric(
-                        name="column_uniqueness_percentage", params={"column": col.name}
-                    ),
+                    metric=ParameterizedMetric(name="column_uniqueness_percentage"),
+                    column=col.name,
                     expect=Condition(eq=100.0),
                 )
             )
@@ -119,12 +124,13 @@ def contract_to_checks(
                     scope="table",
                     metric=ParameterizedMetric(
                         name="allowed_values",
-                        params={
-                            "column": col.name,
-                            "allowed_values": col.allowed_values,
-                        },
+                        # The parameter is `values`, and the metric returns the
+                        # COUNT of values not in the list - not a percentage.
+                        # The old `eq=100.0` could never hold.
+                        params={"values": col.allowed_values},
                     ),
-                    expect=Condition(eq=100.0),  # allowed_values returns % valid
+                    column=col.name,
+                    expect=Condition(eq=0.0),
                 )
             )
 
@@ -137,11 +143,13 @@ def contract_to_checks(
             )
             for c in constraints:
                 if c.min is not None or c.max is not None:
-                    params = {"column": col.name}
+                    # `min_value`/`max_value`, not `min_val`/`max_val`, and the
+                    # metric returns the COUNT of out-of-range values.
+                    params: dict[str, Any] = {}
                     if c.min is not None:
-                        params["min_val"] = c.min
+                        params["min_value"] = c.min
                     if c.max is not None:
-                        params["max_val"] = c.max
+                        params["max_value"] = c.max
 
                     checks.append(
                         CheckDefinition(
@@ -150,7 +158,8 @@ def contract_to_checks(
                             metric=ParameterizedMetric(
                                 name="value_range", params=params
                             ),
-                            expect=Condition(eq=100.0),  # value_range returns % valid
+                            column=col.name,
+                            expect=Condition(eq=0.0),
                         )
                     )
 
@@ -160,9 +169,10 @@ def contract_to_checks(
                             dataset=dataset_name,
                             scope="table",
                             metric=ParameterizedMetric(
-                                name="regex_match",
-                                params={"column": col.name, "pattern": c.regex},
+                                name="regex_match", params={"pattern": c.regex}
                             ),
+                            column=col.name,
+                            # regex_match really does return a percentage.
                             expect=Condition(eq=100.0),
                         )
                     )
@@ -196,6 +206,43 @@ def contract_to_checks(
                         expect=Condition(min=float(contract.sla.completeness.min_rows)),
                     )
                 )
+
+            # `max_null_percentage` was documented by docs_generator as an SLA
+            # commitment and enforced by nothing, so `quivra contract verify`
+            # printed "✓ Data matches contract" and exited 0 for a contract
+            # capping nulls at 1% against a column that was 100% null.
+            #
+            # The contract field is a fraction (0-1); the `column_null_percentage`
+            # metric reports 0-100, hence the scaling. It applies per column,
+            # which is the only reading that maps onto the metric quivra has.
+            max_null = contract.sla.completeness.max_null_percentage
+            if max_null is not None:
+                limit = float(max_null) * 100.0
+                for col in contract.data_schema.columns:
+                    checks.append(
+                        CheckDefinition(
+                            dataset=dataset_name,
+                            scope="table",
+                            metric=ParameterizedMetric(name="column_null_percentage"),
+                            column=col.name,
+                            expect=Condition(max=limit),
+                        )
+                    )
+
+        if contract.sla.quality and contract.sla.quality.min_validity is not None:
+            # There is no "validity" metric in quivra's vocabulary, and no
+            # definition of what validity would mean across arbitrary columns,
+            # so this cannot be turned into a check. Saying so is the minimum;
+            # what must not happen is a contract publishing the number as a
+            # guarantee while nothing tests it.
+            logger.warning(
+                "Contract '%s' declares sla.quality.min_validity=%s, which is "
+                "NOT enforced - quivra has no validity metric to check it "
+                "against. Express the guarantee as column constraints or an "
+                "explicit check instead.",
+                contract.name,
+                contract.sla.quality.min_validity,
+            )
 
     return checks
 
@@ -263,12 +310,23 @@ def checks_to_v1_config(checks: list[CheckDefinition], data_path: Path) -> RootC
                         min=cond.min, max=cond.max, eq=cond.eq
                     )
 
-        # Determine view
-        # Default to column_global which works for table-level metrics that take a column param
-        # or table-level metrics like row_count.
+        # Determine scope.
+        #
+        # A check naming a column has to be *scoped* to it. Emitting the metric
+        # as a task-level `default_metrics` entry ran it against every column in
+        # the dataset, so a contract declaring one key column unique failed on
+        # the columns it had said nothing about:
+        #
+        #   Threshold violation: column_uniqueness_percentage on other:
+        #     33.33333333333333 eq 100.0
+        #
+        # `columns: {name: [metric]}` under `each_column` applies it to exactly
+        # the column the contract named.
         view = "column_global"
         if check.scope == "each_row":
             view = "each_row"
+        elif check.column:
+            view = "each_column"
 
         # `metrics=` is not a field on AnalysisTask (the field is
         # `default_metrics`, aliased `checks`). Pydantic silently discarded it,
@@ -277,9 +335,13 @@ def checks_to_v1_config(checks: list[CheckDefinition], data_path: Path) -> RootC
         task = AnalysisTask(
             name=f"contract_check_{i}",
             dataset=check.dataset,
-            default_metrics=metrics_v1,
             scope=view,
             thresholds=thresholds,
+            **(
+                {"columns": {check.column: metrics_v1}}
+                if check.column
+                else {"default_metrics": metrics_v1}
+            ),
         )
         tasks.append(task)
 

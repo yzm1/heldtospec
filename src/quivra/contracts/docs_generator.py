@@ -153,9 +153,16 @@ def generate_markdown(contract: ContractDefinition, output_stream: TextIO) -> No
             write("\n")
 
         if contract.sla.quality:
+            # Flagged, not hidden. Everything else in this section is turned
+            # into a check by contracts/mapper.py; `min_validity` is not, and
+            # presenting the two the same way is how a contract came to publish
+            # a guarantee nothing tested.
             write("### Quality\n\n")
             write(
-                f"- **Minimum Validity:** {contract.sla.quality.min_validity * 100:.1f}%\n\n"
+                f"- **Minimum Validity:** "
+                f"{contract.sla.quality.min_validity * 100:.1f}% "
+                f"*(not enforced - quivra has no validity metric; express this "
+                f"as column constraints if it must be checked)*\n\n"
             )
 
     # Checks

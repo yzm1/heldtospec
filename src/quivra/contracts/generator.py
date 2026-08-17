@@ -8,7 +8,6 @@ from .models import (
     CompletenessSLA,
     ContractDefinition,
     Owner,
-    QualitySLA,
     SchemaDefinition,
     SLADefinition,
 )
@@ -115,7 +114,13 @@ def generate_contract(
             else 0,  # Expect at least 80% of current volume?
             max_null_percentage=null_tolerance,
         ),
-        quality=QualitySLA(min_validity=0.999 if strictness == "strict" else 0.99),
+        # No `quality=` block. `min_validity` has no counterpart in quivra's
+        # metric vocabulary - there is no validity metric and no definition of
+        # what validity would mean across arbitrary columns - so emitting it
+        # put an unverifiable promise into every generated contract, published
+        # in the docs beside the guarantees that are real. A hand-written
+        # contract may still set it; `contract_to_checks` warns that it is not
+        # enforced.
     )
 
     return ContractDefinition(

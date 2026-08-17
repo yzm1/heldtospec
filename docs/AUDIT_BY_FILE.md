@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 253 |
-| Audited so far | 79 (+1 partial, unverified) |
-| Findings open | 144 (139 fixed, 5 recorded) |
+| Audited so far | 80 (+1 partial, unverified) |
+| Findings open | 148 (143 fixed, 5 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -4697,4 +4697,98 @@ narrows to `infer/generator.py` and `migrate/gx/generator.py`.
 `column_null_percentage`, the *metric*, is 0–100, so the mapper has to scale
 when it enforces. `min_rows = int(row_sample_size * 0.8)` is 80% of the real row
 count, since `SchemaInferer.infer` profiles the whole frame it is given.
+
+### ⚠️ `contracts/mapper.py` — 286 LOC — contract → executable checks
+
+The most broken file found so far. Contract constraint checking failed in four
+independent ways at once, and each failure disguised the others.
+
+**Finding 145 — CRITICAL — every per-column constraint was applied to every
+column.** A check named its column by passing `column` as a *metric parameter*.
+No metric accepts one:
+
+```
+  column_null_percentage         mapper passes ['column']
+                                 metric accepts []
+  allowed_values                 mapper passes ['allowed_values', 'column']
+                                 metric accepts ['values']
+  value_range                    mapper passes ['column', 'max_val', 'min_val']
+                                 metric accepts ['max_value', 'min_value']
+```
+
+So `execution/runner.py`'s "unexpected keyword argument" fallback re-ran the
+metric with **no parameters at all** — losing `pattern`, `values` and
+`min_value` along with the offending `column` — and the constraint was then
+evaluated against the whole dataset. A contract declaring one key column unique
+failed on a column it had said nothing about:
+
+```
+ERROR Threshold violation: column_uniqueness_percentage on other:
+        33.33333333333333 eq 100.0
+```
+
+The column now scopes the task (`columns: {name: [metric]}` under
+`each_column`) instead of being handed to the metric.
+
+**Finding 146 — CRITICAL — the expectations were inverted for two of the three
+constraint types.** `value_range` and `allowed_values` return the **count of
+offending values**, not a percentage — their docstrings say so plainly — while
+the mapper asserted `eq=100.0` with comments claiming "returns % valid". That
+expectation can never hold. Corrected to `eq=0.0`; `regex_match` really does
+return a percentage and keeps `eq=100.0`.
+
+**Combined effect: data that fully satisfied its contract failed verification.**
+
+```
+$ cat good.csv
+status,amount
+active,50
+closed,75
+$ quivra contract verify c.yaml good.csv
+MetricError: Metric 'allowed_values' failed:
+  AllowedValues.__call__() got an unexpected keyword argument 'column'
+  exit=4
+```
+
+After the fix, every constraint type passes clean data and fails dirty data:
+
+```
+  per-column scoping, valid data  -> exit=0   (was 3)
+  allowed_values + value_range    -> satisfying exit=0, violating exit=3
+  regex_match                     -> matching exit=0, not matching exit=3
+```
+
+**Finding 147 — HIGH — IC-60 settled: `max_null_percentage` is now enforced.**
+It was published by `docs_generator` as an SLA commitment and checked by
+nothing. It maps onto one `column_null_percentage` check per column; the
+contract field is a fraction and the metric reports 0–100, so it scales by 100:
+
+```
+ERROR Threshold violation: column_null_percentage on amount: 100.0 max 1.0
+   100% nulls vs a 1% cap -> exit=3     (was exit=0, "✓ Data matches contract")
+```
+
+The `contract init` → `contract verify` round-trip on the same data still exits
+0, which is the check that Finding 143 had to land before this one — the
+generator used to emit a tolerance contradicting its own source data, so
+enforcing the field first would have broken quivra's own generated output.
+
+**Finding 148 — MEDIUM — `min_validity` is unenforceable, so it is no longer
+generated.** quivra has no validity metric and no definition of validity across
+arbitrary columns, so this cannot become a check. Three changes rather than one,
+because a published promise deserves all three: `generator.py` stops emitting a
+`quality` block; `mapper.py` warns when a hand-written contract sets one; and
+`docs_generator.py` marks it *(not enforced)* rather than printing it beside the
+guarantees that are real.
+
+**One existing test asserted the defect.** `test_contract_to_checks_schema`
+checked `c1.metric.params["column"] == "id"` — not vacuous and not a mislabelled
+fixture, but a test that locked in the exact behaviour that made every check
+run dataset-wide. Rewritten to assert the column scopes the check and that
+`column` is absent from the metric's parameters.
+
+**Recorded for `execution/runner.py`:** the "retry without parameters" fallback
+turns one wrong parameter name into a different and more confusing error, and
+for a metric whose parameters are all optional it would silently compute a
+wrong answer instead of failing. IC-62.
 
