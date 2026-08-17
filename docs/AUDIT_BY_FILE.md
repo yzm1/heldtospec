@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 106 (+1 partial, unverified) |
-| Findings open | 174 (168 fixed, 6 recorded) |
+| Audited so far | 107 (+1 partial, unverified) |
+| Findings open | 176 (170 fixed, 6 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -5444,4 +5444,72 @@ same question.
 `analyze_uniqueness` and `analyze_completeness` guard division by zero on an
 empty series; `map_polars_dtype` covers every Polars scalar type with a
 `str(dtype).lower()` fallback.
+
+### ⚠️ `infer/generator.py` — 210 LOC — inferred schema → quivra config
+
+**Finding 175 — HIGH — IC-47/51 settled: `quivra infer` emitted every threshold
+as a metric parameter.** The config it generated was rejected by quivra's own
+validator, with eight errors:
+
+```
+$ quivra infer data.csv -o gen.yaml
+Config written to gen.yaml
+
+  validate_config errors: 8
+    Metric 'schema_match' does not accept parameters, but got: ['expected_schema']
+    Metric 'column_null_percentage' does not accept parameters, but got: ['max']
+    Metric 'column_uniqueness_percentage' does not accept parameters, but got: ['column', 'min']
+```
+
+`max`, `min` and `eq` are thresholds; `column` is not a parameter of any of
+these metrics — the column is chosen by scoping the task to it, as established
+in `contracts/mapper.py`. Thresholds now go in `thresholds:` and the tasks are
+column-scoped. `infer` → run now exits 0 at all three strictness levels, against
+the data the config was inferred from.
+
+**Two defects were tangled here, and separating them mattered.** The generator
+really was wrong about `column_null_percentage` and `column_uniqueness_percentage`
+— but `schema_match(expected_schema)` and `allowed_values(values)` were correct
+all along. Those two take arguments their `@register` call does not declare, and
+`validate_metric_parameters` treated an absent declaration as "accepts nothing":
+
+```
+  validate_config on a CORRECT config -> 1 error(s)
+    Metric 'allowed_values' does not accept parameters, but got: ['values']
+  but the pipeline itself runs it fine -> exit 0
+```
+
+**Finding 176 — HIGH — `quivra --validate-config` rejected configs that run.**
+The fix is the same signature-based approach `execution/runner.py` now uses:
+when no parameters are declared, consult the callable. A hand-maintained
+declaration can drift from the function; a signature cannot.
+
+**I got two things wrong on the way, both caught by running rather than
+reading.**
+
+*The threshold direction.* I wrote `eq: 0` for `range_check` by analogy with
+`value_range`, and the generated config failed against its own source data:
+
+```
+  Threshold violation: range_check on id: 100.0 eq 0.0
+```
+
+quivra ships two range metrics with opposite return semantics and different
+parameter names — `range_check(min, max)` returns the **percentage within**
+range, `value_range(min_value, max_value)` returns the **count outside** it. I
+fell into that the way the codebase invites; recorded as IC-65 because a user
+writing a config by hand has nothing to warn them.
+
+*The data-argument name.* My first signature helper excluded `df`, `df_slice`
+and `self` by name, so a metric written `def simple_metric(_df)` appeared to
+accept a parameter called `_df`. It now drops the first positional parameter by
+position, which no naming convention can defeat. The pre-existing
+`test_validate_metric_parameters_no_schema_with_params` caught it — that test
+was right and my helper was wrong.
+
+**One existing test needed no change and got none.** That same test asserts the
+message "does not accept parameters". Rather than update it, I kept the plainer
+wording for a metric that genuinely takes nothing — it reads better than
+"unknown parameters … valid: none", so the test was pointing at a real
+improvement.
 

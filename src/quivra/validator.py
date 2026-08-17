@@ -337,6 +337,58 @@ def _value_matches_type(value: Any, expected: type) -> bool:
     return isinstance(value, expected)
 
 
+def _signature_parameter_names(metric_name: str) -> set[str] | None:
+    """The parameter names a metric's callable actually accepts.
+
+    Returns None if the metric cannot be introspected, and an empty set for a
+    metric that genuinely takes none. The data argument (`df` / `df_slice`) is
+    passed positionally and is never a config parameter.
+    """
+    import inspect
+
+    from .registry import get_all_metrics
+
+    metric_fn = get_all_metrics().get(metric_name)
+    if metric_fn is None:
+        return None
+    target = inspect.unwrap(metric_fn)
+    if not callable(target):
+        return None
+    try:
+        signature = inspect.signature(target)
+    except (TypeError, ValueError):  # pragma: no cover - builtins etc.
+        return None
+    if any(
+        p.kind == inspect.Parameter.VAR_KEYWORD for p in signature.parameters.values()
+    ):
+        return None  # **kwargs: the metric opted into anything
+
+    # Drop the data argument by *position*, not by name. It is always the first
+    # positional parameter, but the name varies - `df`, `df_slice`, and `_df`
+    # all appear in this codebase - and a name-based exclusion missed `_df`,
+    # so a metric written `def simple_metric(_df)` looked like it accepted a
+    # parameter called `_df`.
+    positional = [
+        name
+        for name, p in signature.parameters.items()
+        if p.kind
+        in (
+            inspect.Parameter.POSITIONAL_ONLY,
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        )
+        and name != "self"
+    ]
+    data_argument = {positional[0]} if positional else set()
+    return {
+        name
+        for name, p in signature.parameters.items()
+        if name not in data_argument
+        and name != "self"
+        and p.kind
+        not in (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD)
+    }
+
+
 def validate_metric_parameters(metric_name: str, parameters: dict[str, Any]) -> None:
     """Validate provided parameters against metric's parameters schema.
 
@@ -364,12 +416,39 @@ def validate_metric_parameters(metric_name: str, parameters: dict[str, Any]) -> 
         # Metric doesn't exist - this is checked elsewhere
         raise ConfigError(f"Unknown metric: '{metric_name}'") from err
 
-    # If metric has no parameters schema, it shouldn't receive parameters
-    if metadata.parameters is None:
-        if parameters:
+    # No declared schema does not mean "takes nothing".
+    #
+    # `@register(parameters=...)` is optional, and several metrics take
+    # arguments without declaring them - `schema_match(expected_schema)` and
+    # `allowed_values(values)` among them. Treating an absent declaration as
+    # "accepts no parameters" made the validator reject configs that run
+    # perfectly:
+    #
+    #   validate_config on a CORRECT config -> 1 error(s)
+    #     Metric 'allowed_values' does not accept parameters, but got: ['values']
+    #   but the pipeline itself runs it fine -> exit 0
+    #
+    # So `quivra --validate-config` told users their working config was broken.
+    # Falling back to the callable's own signature is the same approach
+    # `execution/runner.py` uses to reject genuinely unknown parameters, and it
+    # cannot drift away from the metric the way a hand-maintained list does.
+    if not metadata.parameters:
+        accepted = _signature_parameter_names(metric_name)
+        if accepted is None:
+            return  # cannot introspect; leave it to the runner
+        unknown = sorted(set(parameters) - accepted)
+        if unknown:
+            if not accepted:
+                # Keep the plainer wording for a metric that genuinely takes
+                # nothing - "received unknown parameters ... valid: none" reads
+                # worse than saying so directly.
+                raise ConfigError(
+                    f"Metric '{metric_name}' does not accept parameters, "
+                    f"but got: {sorted(parameters.keys())}"
+                )
             raise ConfigError(
-                f"Metric '{metric_name}' does not accept parameters, "
-                f"but got: {list(parameters.keys())}"
+                f"Metric '{metric_name}' received unknown parameters: {unknown}. "
+                f"Valid parameters: {sorted(accepted)}"
             )
         return
 

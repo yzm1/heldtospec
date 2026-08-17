@@ -64,6 +64,7 @@ def generate_config(
         scope: str,
         check_list: list[dict[str, Any]],
         columns: list[str] | None = None,
+        thresholds: dict[str, dict[str, Any]] | None = None,
     ):
         normalised = [_normalise_check(c) for c in check_list]
         task: dict[str, Any] = {
@@ -71,6 +72,8 @@ def generate_config(
             "dataset": source_name,
             "scope": scope,
         }
+        if thresholds:
+            task["thresholds"] = thresholds
         if columns:
             # "run these checks against these columns" is spelled
             # `column_metrics: [{cols: [...], metrics: [...]}]`. This used to
@@ -120,11 +123,20 @@ def generate_config(
         # We can add a single task for all not-null columns
         # Note: tolerance is fraction (0.01), metric is percentage (0-100)
         max_val = (0.0 if strictness == "strict" else null_tolerance) * 100.0
+        # `max` is a *threshold*, not a parameter. Emitting it as a parameter
+        # produced a config quivra's own validator rejected:
+        #
+        #   Metric 'column_null_percentage' does not accept parameters,
+        #     but got: ['max']
+        #
+        # and which would now fail at run time too, since execute_metric
+        # rejects parameters a metric cannot accept.
         add_task(
             "check_completeness",
             "each_column",
-            [{"column_null_percentage": {"max": max_val}}],
+            ["column_null_percentage"],
             columns=not_null_cols,
+            thresholds={"column_null_percentage": {"max": max_val}},
         )
 
     # 4. Uniqueness (Table Level - for PK candidates)
@@ -140,17 +152,15 @@ def generate_config(
             # If it's an ID column, usually we want 1.0.
             # Let's stick to observed.
 
+            # Neither `column` nor `min` is a parameter of this metric: the
+            # column is chosen by scoping the task to it, and `min` is a
+            # threshold.
             add_task(
                 f"{col.name}_uniqueness",
-                "table",
-                [
-                    {
-                        "column_uniqueness_percentage": {
-                            "column": col.name,
-                            "min": threshold * 100.0,
-                        }
-                    }
-                ],
+                "each_column",
+                ["column_uniqueness_percentage"],
+                columns=[col.name],
+                thresholds={"column_uniqueness_percentage": {"min": threshold * 100.0}},
             )
 
     # 5. Ranges (Numeric)
@@ -172,26 +182,39 @@ def generate_config(
                     lower = int(lower)
                     upper = int(upper)
 
+                # `min`/`max` really are `range_check`'s own parameters, but
+                # `column` is not, so the task is scoped to the column instead.
+                #
+                # The threshold is `eq: 100`, not `eq: 0`. quivra ships two
+                # range metrics with opposite return semantics and different
+                # parameter names:
+                #
+                #   range_check(min, max)          -> % of values WITHIN range
+                #   value_range(min_value, max_value) -> COUNT of values OUTSIDE
+                #
+                # I wrote `eq: 0` here first, by analogy with `value_range`,
+                # and the generated config then failed against the very data it
+                # was inferred from:
+                #
+                #   Threshold violation: range_check on id: 100.0 eq 0.0
                 add_task(
                     f"{col.name}_range",
-                    "table",  # Using table scope to target specific column with params easily
-                    [{"range_check": {"column": col.name, "min": lower, "max": upper}}],
+                    "each_column",
+                    [{"range_check": {"min": lower, "max": upper}}],
+                    columns=[col.name],
+                    thresholds={"range_check": {"eq": 100}},
                 )
 
     # 6. Categorical / Allowed Values
     for col in schema.columns:
         if col.allowed_values and len(col.allowed_values) > 0:
+            # `values` is the real parameter; `column` is not one.
             add_task(
                 f"{col.name}_allowed_values",
-                "table",
-                [
-                    {
-                        "allowed_values": {
-                            "column": col.name,
-                            "values": col.allowed_values,
-                        }
-                    }
-                ],
+                "each_column",
+                [{"allowed_values": {"values": col.allowed_values}}],
+                columns=[col.name],
+                thresholds={"allowed_values": {"eq": 0}},
             )
 
     config = {
