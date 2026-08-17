@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 109 (+1 partial, unverified) |
-| Findings open | 178 (172 fixed, 6 recorded) |
+| Audited so far | 111 (+1 partial, unverified) |
+| Findings open | 179 (173 fixed, 6 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -5564,4 +5564,48 @@ falls through to `None` rather than being pinned to the broad alphanumeric
 pattern; and `analyze_numeric_range` guards `std()` on a single-row series.
 
 **The `infer/` package is complete: 11 files, 8 findings.**
+
+## `ingest/` package
+
+### ⚠️ `ingest/loaders.py` + `ingest/plugins.py` — 412 LOC — format routing
+
+**Finding 179 — MEDIUM — quivra told users it could not read formats it reads
+fine.** There are two loading mechanisms — the loader registry in
+`loaders.py` and the plugins in `plugins.py` — and `list_supported_extensions()`
+reported only the registry. So:
+
+```
+$ quivra plugins list --loaders
+  ... 22 rows, none of them .json, .yaml or .yml ...
+Total: 22 loaders
+```
+
+while all three load perfectly well:
+
+```
+  .json     -> loaded 3 row(s)
+  .yaml     -> loaded 2 row(s)
+  f.yml     -> loaded 1 row(s)
+```
+
+A user checking whether quivra reads JSON was told it does not — and JSON is
+among the formats most likely to be asked about. The thirteenth instance of the
+"hardcoded list that drifted from what the code knows" family.
+
+The plugins were declaring their extensions as literals inside `can_handle`,
+where nothing could read them. They now carry an `extensions` ClassVar that
+`can_handle` derives from, and `list_supported_extensions()` unions the two
+mechanisms: 22 → 25 extensions.
+
+**The tests check the relationship, not the answer.** Rather than pinning
+today's list, they assert that every plugin extension and every registry
+extension is reported, that nothing reported is rejected as an unknown type,
+and that a real file of each of ten formats actually loads. A new loader or
+plugin cannot fall out of the reporting again without failing.
+
+**verified_clean:** every format probed loads its own data — `.csv`, `.tsv`,
+`.parquet`, `.arrow`, `.json`, `.jsonl`, `.yaml`, `.yml`, `.toml`, `.xml` — and
+an unknown extension is refused by name rather than silently producing an empty
+frame: `ConfigError: Unsupported file type '.bogus' for: /tmp/.../f.bogus
+(alias: 't')`, which names the file, the extension and the alias.
 

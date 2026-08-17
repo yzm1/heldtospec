@@ -1,5 +1,5 @@
 import pathlib
-from typing import cast
+from typing import ClassVar, cast
 
 import polars as pl
 
@@ -100,10 +100,17 @@ class JsonPlugin:
     Streaming requires: pip install quivra[streaming]
     """
 
+    #: Declared rather than buried in `can_handle`, so
+    #: `list_supported_extensions()` can report it. It could not before:
+    #: `quivra plugins list --loaders` listed 22 extensions and omitted
+    #: `.json`, `.yaml` and `.yml`, all three of which load fine - so a user
+    #: checking whether quivra reads JSON was told it does not.
+    extensions: ClassVar[tuple[str, ...]] = (".json",)
+
     def can_handle(self, source: DataSourceDefinition) -> bool:
         if not isinstance(source, FileSource):
             return False
-        return _get_extension(source.path) == ".json"
+        return _get_extension(source.path) in self.extensions
 
     def load(self, source: DataSourceDefinition) -> pl.LazyFrame:
         source = cast(FileSource, source)
@@ -178,10 +185,12 @@ class JsonPlugin:
 class YamlPlugin:
     """Plugin for loading YAML files."""
 
+    extensions: ClassVar[tuple[str, ...]] = (".yaml", ".yml")
+
     def can_handle(self, source: DataSourceDefinition) -> bool:
         if not isinstance(source, FileSource):
             return False
-        return _get_extension(source.path) in [".yaml", ".yml"]
+        return _get_extension(source.path) in self.extensions
 
     def load(self, source: DataSourceDefinition) -> pl.LazyFrame:
         from .yaml import read_yaml  # Lazy import
@@ -199,10 +208,12 @@ class YamlPlugin:
 class XmlPlugin:
     """Plugin for loading XML files."""
 
+    extensions: ClassVar[tuple[str, ...]] = (".xml",)
+
     def can_handle(self, source: DataSourceDefinition) -> bool:
         if not isinstance(source, FileSource):
             return False
-        return _get_extension(source.path) == ".xml"
+        return _get_extension(source.path) in self.extensions
 
     def load(self, source: DataSourceDefinition) -> pl.LazyFrame:
         from .xml import read_xml  # Lazy import
@@ -216,10 +227,12 @@ class XmlPlugin:
 class SqliteFilePlugin:
     """Plugin for loading SQLite database files."""
 
+    extensions: ClassVar[tuple[str, ...]] = (".db", ".sqlite", ".sqlite3")
+
     def can_handle(self, source: DataSourceDefinition) -> bool:
         if not isinstance(source, FileSource):
             return False
-        return _get_extension(source.path) in [".db", ".sqlite", ".sqlite3"]
+        return _get_extension(source.path) in self.extensions
 
     def load(self, source: DataSourceDefinition) -> pl.LazyFrame:
         from .sqlite import read_sqlite  # Lazy import
@@ -268,10 +281,12 @@ class DuckDBFilePlugin:
 class TomlPlugin:
     """Plugin for loading TOML files."""
 
+    extensions: ClassVar[tuple[str, ...]] = (".toml",)
+
     def can_handle(self, source: DataSourceDefinition) -> bool:
         if not isinstance(source, FileSource):
             return False
-        return _get_extension(source.path) == ".toml"
+        return _get_extension(source.path) in self.extensions
 
     def load(self, source: DataSourceDefinition) -> pl.LazyFrame:
         from .toml import read_toml  # Lazy import

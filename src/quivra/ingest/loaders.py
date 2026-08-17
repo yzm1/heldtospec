@@ -66,8 +66,30 @@ def get_loader(extension: str) -> LoaderFn | None:
 
 
 def list_supported_extensions() -> list[str]:
-    """List all registered file extensions."""
-    return list(_LOADER_REGISTRY.keys())
+    """Every file extension quivra can load, from either mechanism.
+
+    There are two: this loader registry, and the plugins in
+    `ingest/plugins.py`. Only the registry was reported, so
+    `quivra plugins list --loaders` showed 22 extensions and omitted `.json`,
+    `.yaml` and `.yml` - all three of which load perfectly well:
+
+        .json     -> loaded 3 row(s)
+        .yaml     -> loaded 2 row(s)
+        f.yml     -> loaded 1 row(s)
+
+    A user checking whether quivra reads JSON was told it does not. The plugins
+    now declare their extensions rather than burying them in `can_handle`, so
+    this can union the two instead of guessing.
+    """
+    extensions = set(_LOADER_REGISTRY.keys())
+
+    from .registry import registry
+
+    registry.discover_plugins()
+    for plugin in registry._plugins:
+        extensions.update(getattr(plugin, "extensions", ()) or ())
+
+    return sorted(extensions)
 
 
 # --- Built-in Loaders ---
