@@ -91,3 +91,93 @@ def test_substitute_env_vars_with_special_chars(monkeypatch):
     monkeypatch.setenv("SPECIAL_VAR", "path/with-dashes_and.dots")
     content = "location: ${SPECIAL_VAR}"
     assert substitute_env_vars(content) == "location: path/with-dashes_and.dots"
+
+
+# --- Added by the config/utils.py audit ------------------------------------
+#
+# `${VAR:-default}` borrows the shell's `:-`, which means "unset **or empty**".
+# quivra treated it as "unset" only, so a variable set to the empty string beat
+# its own default:
+#
+#   DATA_PATH unset          -> path = '/data/real.csv'
+#   DATA_PATH set to empty   -> path = ''            <- bash gives the default
+#   DATA_PATH set            -> path = '/data/real.csv'
+#
+# CI systems routinely export a declared-but-unpopulated variable as the empty
+# string (a missing GitHub Actions secret interpolates to ""), so the default
+# was skipped exactly when it was needed, and the run died with
+# "Path is not a file: ." naming a path the user never wrote.
+
+
+class TestDefaultAppliesToEmptyValues:
+    def test_empty_value_uses_the_default(self, monkeypatch):
+        from quivra.config.utils import substitute_env_vars
+
+        monkeypatch.setenv("MAYBE_EMPTY", "")
+        assert substitute_env_vars("${MAYBE_EMPTY:-fallback}") == "fallback"
+
+    def test_unset_still_uses_the_default(self, monkeypatch):
+        from quivra.config.utils import substitute_env_vars
+
+        monkeypatch.delenv("MAYBE_EMPTY", raising=False)
+        assert substitute_env_vars("${MAYBE_EMPTY:-fallback}") == "fallback"
+
+    def test_a_real_value_still_wins(self, monkeypatch):
+        from quivra.config.utils import substitute_env_vars
+
+        monkeypatch.setenv("MAYBE_EMPTY", "real")
+        assert substitute_env_vars("${MAYBE_EMPTY:-fallback}") == "real"
+
+    def test_it_matches_the_shell(self, monkeypatch):
+        """The operator is borrowed, so the semantics should be too."""
+        import subprocess
+
+        from quivra.config.utils import substitute_env_vars
+
+        for value, script in (
+            (None, 'unset X; echo "${X:-fallback}"'),
+            ("", 'X=""; echo "${X:-fallback}"'),
+            ("real", 'X=real; echo "${X:-fallback}"'),
+        ):
+            if value is None:
+                monkeypatch.delenv("X", raising=False)
+            else:
+                monkeypatch.setenv("X", value)
+            shell = subprocess.run(
+                ["bash", "-c", script], capture_output=True, text=True
+            ).stdout.strip()
+            assert substitute_env_vars("${X:-fallback}") == shell, (
+                f"X={value!r}: quivra and bash disagree"
+            )
+
+    def test_the_plain_form_is_unchanged(self, monkeypatch):
+        """With no default there is nothing to fall back to: empty stays empty."""
+        from quivra.config.utils import substitute_env_vars
+
+        monkeypatch.setenv("MAYBE_EMPTY", "")
+        assert substitute_env_vars("value: '${MAYBE_EMPTY}'") == "value: ''"
+
+    def test_a_config_default_survives_an_empty_ci_variable(
+        self, tmp_path, monkeypatch
+    ):
+        """The reachable path: the run used to die on a path nobody wrote."""
+        from quivra.cli.config_loader import load_configs_from_paths
+
+        data = tmp_path / "real.csv"
+        data.write_text("v\n1\n2\n3\n", encoding="utf-8")
+        cfg = tmp_path / "c.yaml"
+        cfg.write_text(
+            f"""sources:
+  - name: s
+    files: [{{alias: main, path: ${{DATA_PATH:-{data}}}}}]
+validate:
+  - name: t
+    dataset: s
+    scope: each_column
+    checks: [row_count]
+""",
+            encoding="utf-8",
+        )
+        monkeypatch.setenv("DATA_PATH", "")
+        config = load_configs_from_paths([cfg])
+        assert config.data_sources[0].files[0].path == str(data)

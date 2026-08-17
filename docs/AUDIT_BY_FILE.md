@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 72 (+1 partial, unverified) |
-| Findings open | 133 (129 fixed, 4 recorded) |
+| Audited so far | 73 (+1 partial, unverified) |
+| Findings open | 134 (130 fixed, 4 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -4347,4 +4347,69 @@ ties, which the docstring documents — "use priority > 0 to override env vars")
 with `ConfigError: Missing configuration: SOME_VAR` rather than silently
 resolving to empty; and no provider logs a resolved *value*, only the key name
 and the provider that answered.
+
+### ⚠️ `config/utils.py` — 143 LOC — env substitution and metric-spec parsing
+
+**Finding 134 — MEDIUM — `${VAR:-default}` ignored its default for an empty
+variable.** The `:-` operator is borrowed from the shell, where it means "unset
+**or empty**". quivra treated it as "unset" only:
+
+```
+  DATA_PATH unset          -> path = '/tmp/.../real.csv'
+  DATA_PATH set to empty   -> path = ''
+  DATA_PATH set            -> path = '/tmp/.../real.csv'
+
+  POSIX shell, for comparison:
+    X unset          -> 'fallback'
+    X set to empty   -> 'fallback'
+    X set            -> 'real'
+```
+
+This is not an exotic case. CI systems routinely export a declared-but-
+unpopulated variable as the empty string — a missing GitHub Actions secret
+interpolates to `""`, not to nothing — so the default was skipped in exactly the
+situation it was written for, and the run died on a path the user never wrote:
+
+```
+ERROR [quivra] Task 'Load source 'main'' failed: Path is not a file: . (alias: 'main')
+  empty DATA_PATH -> exit 2 | rows 0
+```
+
+Loud rather than silent, at least — but pointing at nothing the user typed. All
+three cases now agree with bash, and the plain `${VAR}` form is untouched: with
+no default to fall back to, an empty value stays empty (the existing test
+`test_substitute_env_vars_empty_string_value` covers that and still passes).
+
+Also removed an `import os` that survived only as a mention in a comment.
+
+**IC-57 resolved — `${VAR}` naming a config *key* is safe to keep.** After the
+loader change, substitution reaches mapping keys as well as values, so I checked
+what that permits:
+
+```
+  key from env accepted -> degradation.continue_on_error = True
+  bogus key from env    -> ConfigError: degradation.not_a_real_field:
+                             unknown option 'not_a_real_field'
+                             (valid here: continue_on_error, ...)
+```
+
+An environment variable can therefore choose *which* declared option is set, but
+`extra="forbid"` bounds it to real field names and rejects anything else by
+name. That is no worse than choosing a value, which it could always do, and it
+is not a regression — text substitution allowed the same thing. Keeping it, now
+documented in the function's docstring along with the single-pass rule.
+
+**verified_clean:**
+- Substitution is single-pass, so a resolved value containing `${...}` is left
+  literal rather than expanded (`${A}` where `A="${B}"` gives `${B}`). That is
+  the property that stops a variable introducing another lookup, and it now
+  says so in the docstring.
+- The missing-variable error names the key only: with `SECRET=hunter2` set
+  alongside, `Missing configuration: MISSING_ONE` leaks nothing.
+- `${VAR:-a}b}` -> `ab}` — the non-greedy default stops at the first brace,
+  matching bash.
+- `get_all_metrics_from_task` ignores `task.table`, which looked like a
+  validation gap. It is not: the metrics move to the generated
+  `<name>_table_checks` task, and a bogus one there is caught —
+  `Task 't_table_checks' references unknown metric 'no_such_metric_at_all'`.
 

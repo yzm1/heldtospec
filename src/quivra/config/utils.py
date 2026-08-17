@@ -1,4 +1,3 @@
-import os
 import re
 from re import Match
 from typing import TYPE_CHECKING, Any
@@ -24,8 +23,14 @@ def substitute_env_vars(
     - Custom user-defined providers
 
     Supports syntax:
-      ${VAR_NAME}
-      ${VAR_NAME:-default_value}
+      ${VAR_NAME}                  - required; raises if unresolved
+      ${VAR_NAME:-default_value}   - falls back to the default when the
+                                     variable is unset **or empty**, matching
+                                     the shell operator this borrows
+
+    Substitution is single-pass: a resolved value containing `${...}` is left
+    alone rather than expanded again, so a variable cannot introduce another
+    lookup.
 
     Args:
         content: String containing ${VAR_NAME} placeholders
@@ -61,7 +66,23 @@ def substitute_env_vars(
         # Use provider registry instead of direct os.environ access
         value = registry.get(var_name)
 
-        if value is not None:
+        # `:-` is borrowed from the shell, where it means "unset **or empty**".
+        # This used to mean "unset" only, so a variable set to the empty string
+        # beat its own default:
+        #
+        #   DATA_PATH unset          -> path = '/data/real.csv'
+        #   DATA_PATH set to empty   -> path = ''
+        #   DATA_PATH set            -> path = '/data/real.csv'
+        #
+        # against bash, which gives 'fallback' for both unset and empty. CI
+        # systems routinely export a declared-but-unpopulated variable as the
+        # empty string, so the default was skipped exactly when it was needed,
+        # and the run died with "Path is not a file: ." - naming a path the
+        # user never wrote.
+        #
+        # The plain `${VAR}` form is unchanged: with no default to fall back
+        # to, an empty value is still an empty value.
+        if value is not None and (value != "" or default_value is None):
             return value
 
         if default_value is not None:
