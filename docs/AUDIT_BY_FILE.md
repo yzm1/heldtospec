@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 48 (+1 partial, unverified) |
-| Findings open | 83 (81 fixed, 2 recorded) |
+| Audited so far | 50 (+1 partial, unverified) |
+| Findings open | 86 (84 fixed, 2 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -2869,3 +2869,85 @@ Both paths are now asserted separately.
 
 **Verified clean:** `suggest_similar` is pure string work over
 `difflib.get_close_matches` and needed no change; a test pins it.
+
+### ⚠️ `cli/formatting.py` — 36 LOC — REMOVED (dead, and broken if revived)
+
+**Finding 84 — LOW: a dead module duplicating a live function, which would
+have crashed if anyone had used it.**
+
+Nothing imported `quivra.cli.formatting` — not `src/`, not `tests/`. It
+defined a second `print_execution_plan` alongside the live one in
+`cli/introspection.py`, which is what `main.py` actually imports.
+
+The two had diverged, and only the live one is right. `ExecutionPlan` has
+fields `sources, tasks, metric_count, steps, valid, issues`; the dead copy
+iterated `plan.stages`:
+
+```
+=== the live implementation (introspection.py) ===
+  renders OK
+=== the dead duplicate (formatting.py) ===
+  AttributeError: 'ExecutionPlan' object has no attribute 'stages'
+```
+
+Fourth instance of attribute names that were never right on an untested path
+(Findings 49, 75, 82). Here the trap is specific: a contributor reaching for
+the obvious-sounding `cli.formatting` helper gets a function that raises on
+the first call.
+
+Deleted rather than repaired — repairing it would leave two implementations of
+the same thing, which is how it diverged in the first place. Nothing to
+migrate: no imports, no exports, no tests.
+
+**Checked before deleting:** `grep` over `src/` and `tests/` for
+`cli.formatting`, `from .formatting`, and the module name — no references; and
+`quivra.cli.__all__` does not mention it.
+
+### ⚠️ `cli/generate.py` — 93 LOC — `quivra generate`
+
+**Finding 85 — MEDIUM: `generate` reported success after generating nothing.**
+
+Three ways to get exit 0 with no data:
+
+```
+invalid config       -> exit=0   (error printed, then success reported)
+--rows nosuchds:50   -> exit=0   no output, no message at all
+valid-ish config     -> exit=0   empty output directory created
+```
+
+The last is the subtlest. `GenerationPlanner.plan()` skips any file source
+whose columns it cannot determine — no `cols:` list and no columns mentioned
+in checks — so a config that looks fine yields zero tables. The old code then
+created the output directory and exited 0 having written nothing. **Confirmed
+against the old code before writing this up**, so the new error surfaces a
+pre-existing silent failure rather than a regression I introduced.
+
+Eleventh instance of the success-without-checking family.
+
+**Finding 86 — MEDIUM: `--rows` produced raw tracebacks.**
+
+```
+--rows abc    -> ValueError: invalid literal for int() with base 10: 'abc'
+--rows d:1:2  -> ValueError: too many values to unpack (expected 2)
+```
+
+Parsed with bare `int()` and `split(":")`. Now `_parse_row_counts` reports
+each case usably, including the silently-dropped one:
+
+```
+--rows abc          -> --rows must be a number or 'dataset:count' pairs, got 'abc'
+--rows d:1:2        -> --rows count for 'd' must be a number, got '1:2'
+--rows nosuchds:50  -> --rows names unknown data source 'nosuchds'. The config defines: d
+```
+
+`main.py` now propagates the handler's exit code. Tests assert the success
+path is untouched — a real generation still exits 0 and writes exactly the
+requested row count — since the risk of these checks is failing runs that were
+fine.
+
+11 of the 13 tests fail against the old code.
+
+**Noted for the `generate/` audit, not fixed here:** column *names* do not
+influence generated values — a column called `email` gets random strings like
+`Zlj9esFk7koJ`. That may be deliberate, but it makes generated data useless
+for testing format metrics such as `email_format`. Recorded as IC-49.

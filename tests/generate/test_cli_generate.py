@@ -37,9 +37,18 @@ analysis_tasks:
     config_path.write_text(config_content)
 
     # Mock sys.argv
-    test_args = ["quivra", "generate", "-c", str(config_path), "--output", str(output_dir), "--rows", "ds1:20"]
+    test_args = [
+        "quivra",
+        "generate",
+        "-c",
+        str(config_path),
+        "--output",
+        str(output_dir),
+        "--rows",
+        "ds1:20",
+    ]
 
-    with patch.object(sys, 'argv', test_args):
+    with patch.object(sys, "argv", test_args):
         with pytest.raises(SystemExit) as cm:
             main()
 
@@ -57,3 +66,133 @@ analysis_tasks:
     assert "col2" in df.columns
     assert df["col1"].min() >= 10
     assert df["col1"].max() <= 100
+
+
+# --- Added by the cli/generate.py audit -----------------------------------
+#
+# handle_generate_command returned None on a config error while main.py called
+# sys.exit(0), so a config that failed to load reported success. --rows was
+# parsed with bare int() and split(":"), so `--rows abc` and `--rows d:1:2`
+# produced raw ValueError tracebacks. A --rows entry naming a data source that
+# is not in the config was silently dropped - no data, no message, exit 0.
+# And when the planner found no columns to generate, an empty output directory
+# was created and success reported.
+
+import argparse
+
+from quivra.errors import ExitCode
+
+
+def _args(config, tmp_path, rows="10", **kwargs):
+    return argparse.Namespace(
+        config=[str(config)],
+        output=str(kwargs.pop("output", tmp_path / "out")),
+        rows=rows,
+        seed=kwargs.pop("seed", 1),
+        format=kwargs.pop("format", "csv"),
+        preview=kwargs.pop("preview", False),
+    )
+
+
+@pytest.fixture
+def generatable(tmp_path):
+    """A config the planner can actually generate from (columns are known)."""
+    cfg = tmp_path / "gen.yaml"
+    cfg.write_text(
+        "sources:\n"
+        "  - name: d\n"
+        "    files:\n"
+        "      - alias: main\n"
+        "        path: d.csv\n"
+        "        cols: [id, amount]\n"
+        "validate: []\n",
+        encoding="utf-8",
+    )
+    return cfg
+
+
+class TestRowSpecParsing:
+    @pytest.mark.parametrize(
+        "spec,expected_fragment",
+        [
+            ("abc", "must be a number"),
+            ("d:1:2", "must be a number"),
+            ("d:xyz", "must be a number"),
+            ("nosuchds:50", "unknown data source"),
+            (":5", "not 'dataset:count'"),
+        ],
+    )
+    def test_bad_row_specs_are_reported(
+        self, generatable, tmp_path, capsys, spec, expected_fragment
+    ):
+        from quivra.cli.generate import handle_generate_command
+
+        result = handle_generate_command(_args(generatable, tmp_path, rows=spec))
+        assert result != ExitCode.SUCCESS, f"{spec!r} was accepted"
+        assert expected_fragment in capsys.readouterr().out
+
+    def test_a_bare_count_applies_to_every_source(self, generatable, tmp_path):
+        from quivra.cli.generate import _parse_row_counts
+
+        assert _parse_row_counts("10", {"a", "b"}) == {"a": 10, "b": 10}
+
+    def test_pairs_are_parsed(self, generatable, tmp_path):
+        from quivra.cli.generate import _parse_row_counts
+
+        assert _parse_row_counts("a:3, b:4", {"a", "b"}) == {"a": 3, "b": 4}
+
+    def test_a_negative_count_is_rejected(self):
+        from quivra.cli.generate import _parse_row_counts
+
+        with pytest.raises(ValueError, match="negative"):
+            _parse_row_counts("a:-1", {"a"})
+
+
+class TestExitCodes:
+    def test_an_invalid_config_is_reported(self, tmp_path, capsys):
+        from quivra.cli.generate import handle_generate_command
+
+        bad = tmp_path / "bad.yaml"
+        bad.write_text("sources:\n  - name: d\n    bogus_field: 1\n", encoding="utf-8")
+        assert handle_generate_command(_args(bad, tmp_path)) != ExitCode.SUCCESS
+        assert "Error loading config" in capsys.readouterr().out
+
+    def test_generating_nothing_is_not_success(self, tmp_path, capsys):
+        """A config with no determinable columns made an empty dir and exited 0."""
+        from quivra.cli.generate import handle_generate_command
+
+        cfg = tmp_path / "nocols.yaml"
+        cfg.write_text(
+            "sources:\n"
+            "  - name: d\n"
+            "    files:\n"
+            "      - alias: main\n"
+            "        path: d.csv\n"
+            "validate: []\n",
+            encoding="utf-8",
+        )
+        assert handle_generate_command(_args(cfg, tmp_path)) != ExitCode.SUCCESS
+        assert "nothing was generated" in capsys.readouterr().out
+
+    def test_a_real_generation_still_succeeds(self, generatable, tmp_path):
+        """The risk of these checks is failing runs that were fine."""
+        from quivra.cli.generate import handle_generate_command
+
+        out = tmp_path / "out"
+        assert (
+            handle_generate_command(_args(generatable, tmp_path, output=out))
+            == ExitCode.SUCCESS
+        )
+        written = list(out.glob("*.csv"))
+        assert written, "no file was written"
+        assert len(written[0].read_text(encoding="utf-8").splitlines()) == 11  # +header
+
+    def test_preview_succeeds_without_writing(self, generatable, tmp_path, capsys):
+        from quivra.cli.generate import handle_generate_command
+
+        out = tmp_path / "unused"
+        result = handle_generate_command(
+            _args(generatable, tmp_path, output=out, preview=True)
+        )
+        assert result == ExitCode.SUCCESS
+        assert not out.exists()

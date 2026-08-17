@@ -4,7 +4,7 @@ from pathlib import Path
 import polars as pl
 
 from quivra.config.loader import ConfigLoader
-from quivra.errors import ConfigError
+from quivra.errors import ConfigError, ExitCode
 from quivra.generate.generators import DataGenerator
 from quivra.generate.planner import GenerationPlanner
 
@@ -32,28 +32,29 @@ def register_generate_commands(subparsers):
     )
 
 
-def handle_generate_command(args):
+def handle_generate_command(args) -> int:
+    """Generate synthetic data. Returns an exit code.
+
+    This returned None on a config error while `main.py` called `sys.exit(0)`,
+    so a config that failed to load reported success. `--rows` was parsed with
+    bare `int()` and `split(":")`, so `--rows abc` and `--rows d:1:2` produced
+    raw ValueError tracebacks. And a `--rows` entry naming a dataset that is
+    not in the config was silently dropped: no data, no message, exit 0.
+    """
     config_paths = [Path(p) for p in args.config]
     loader = ConfigLoader()
     try:
         config = loader.load_configs(config_paths)
     except ConfigError as e:
         print(f"Error loading config: {e}")
-        return
+        return ExitCode.CONFIG_ERROR
 
-    # Parse rows argument
-    row_counts = {}
-    if ":" in args.rows:
-        parts = args.rows.split(",")
-        for part in parts:
-            if ":" in part:
-                ds, count = part.split(":")
-                row_counts[ds] = int(count)
-    else:
-        # Apply to all datasets if simple int
-        count = int(args.rows)
-        for ds in config.data_sources:
-            row_counts[ds.name] = count
+    known = {ds.name for ds in config.data_sources}
+    try:
+        row_counts = _parse_row_counts(args.rows, known)
+    except ValueError as e:
+        print(f"Error: {e}")
+        return ExitCode.CONFIG_ERROR
 
     planner = GenerationPlanner(config)
     plan = planner.plan(row_counts, seed=args.seed)
@@ -61,11 +62,18 @@ def handle_generate_command(args):
     generator = DataGenerator(plan)
     dfs = generator.generate()
 
+    if not dfs:
+        print(
+            "Error: nothing was generated. Check that the config defines data "
+            "sources and that --rows names them."
+        )
+        return ExitCode.CONFIG_ERROR
+
     if args.preview:
         for name, df in dfs.items():
             print(f"\n--- {name} ({df.height} rows) ---")
             print(df.head())
-        return
+        return ExitCode.SUCCESS
 
     # Output
     output_path = Path(args.output) if args.output else Path("generated_data")
@@ -82,6 +90,56 @@ def handle_generate_command(args):
             file_path = output_path / f"{name}.{args.format}"
             _write_df(df, file_path, args.format)
             print(f"Generated {name} to {file_path}")
+
+    return ExitCode.SUCCESS
+
+
+def _parse_row_counts(spec: str, known_datasets: set[str]) -> dict[str, int]:
+    """Turn a --rows value into {dataset: count}.
+
+    Accepts either a bare count applied to every dataset, or a comma-separated
+    `dataset:count` list. Raises ValueError with a usable message rather than
+    letting `int()` or tuple unpacking surface raw.
+    """
+    spec = spec.strip()
+    if ":" not in spec:
+        try:
+            count = int(spec)
+        except ValueError:
+            raise ValueError(
+                f"--rows must be a number or 'dataset:count' pairs, got {spec!r}"
+            ) from None
+        if count < 0:
+            raise ValueError(f"--rows must not be negative, got {count}")
+        return {name: count for name in known_datasets}
+
+    counts: dict[str, int] = {}
+    for part in spec.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        name, sep, raw_count = part.partition(":")
+        if not sep or not name.strip():
+            raise ValueError(f"--rows entry {part!r} is not 'dataset:count'")
+        name = name.strip()
+        try:
+            count = int(raw_count.strip())
+        except ValueError:
+            raise ValueError(
+                f"--rows count for {name!r} must be a number, got {raw_count.strip()!r}"
+            ) from None
+        if count < 0:
+            raise ValueError(f"--rows count for {name!r} must not be negative")
+        if name not in known_datasets:
+            known = ", ".join(sorted(known_datasets)) or "(none defined)"
+            raise ValueError(
+                f"--rows names unknown data source {name!r}. "
+                f"The config defines: {known}"
+            )
+        counts[name] = count
+    if not counts:
+        raise ValueError(f"--rows produced no dataset counts from {spec!r}")
+    return counts
 
 
 def _write_df(df: pl.DataFrame, path: Path, fmt: str):
