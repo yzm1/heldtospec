@@ -104,3 +104,138 @@ def test_health_server_endpoints(health_server, health_status):
     assert resp.headers["Content-Type"] == "application/json"
 
     conn.close()
+
+
+# --- Added by the health/ audit ---------------------------------------------
+#
+# The health subsystem was complete, thread-safe and wired to nothing. No
+# production code called set_state / record_run_start / record_run_complete, so
+# after a successful pipeline run the endpoints still answered:
+#
+#     /ready   -> 503  Starting
+#     /status  -> {"state": "starting", "metrics": {"run_count": 0, ...}}
+#     /metrics -> quivra_run_count 0
+#
+# A Kubernetes readiness probe pointed at quivra would never have passed, and a
+# Prometheus scrape would have reported constant zeros forever.
+#
+# Separately, HealthServer bound its socket inside run() - on the background
+# thread - under `except Exception` that only logged, so `start()` could not
+# tell the caller the port was taken. With the default 8080 that is a routine
+# collision, and the result is a liveness probe pointed at nothing while quivra
+# reports no problem.
+
+
+@pytest.fixture
+def fresh_status():
+    """The status is a process-wide singleton; reset it around each test."""
+    from quivra.health.status import HealthStatus, _HealthStatusState
+
+    status = HealthStatus()
+    saved = status._data
+    status._data = _HealthStatusState()
+    yield status
+    status._data = saved
+
+
+class TestAPipelineRunUpdatesTheStatus:
+    def _run_a_pipeline(self, tmp_path):
+        import polars as pl
+
+        from quivra.cli.config_loader import load_configs_from_paths
+        from quivra.cli.runner import run_pipeline
+
+        pl.DataFrame({"v": [1, 2, 3]}).write_csv(tmp_path / "x.csv")
+        cfg = tmp_path / "c.yaml"
+        cfg.write_text(
+            f"""sources:
+  - name: s
+    files: [{{alias: main, path: {tmp_path}/x.csv}}]
+validate:
+  - name: t
+    dataset: s
+    scope: each_column
+    checks: [row_count]
+""",
+            encoding="utf-8",
+        )
+        return run_pipeline(cfg=load_configs_from_paths([cfg]))
+
+    def test_the_state_leaves_starting(self, tmp_path, fresh_status):
+        from quivra.health.status import ServiceState
+
+        assert fresh_status.state == ServiceState.STARTING
+        self._run_a_pipeline(tmp_path)
+        assert fresh_status.state == ServiceState.IDLE
+
+    def test_the_run_is_counted(self, tmp_path, fresh_status):
+        self._run_a_pipeline(tmp_path)
+        assert fresh_status.metrics.run_count == 1
+
+    def test_the_duration_is_recorded(self, tmp_path, fresh_status):
+        self._run_a_pipeline(tmp_path)
+        assert fresh_status.metrics.last_run_duration_ms > 0
+
+    def test_a_failing_run_is_counted_as_an_error(self, tmp_path, fresh_status):
+        import polars as pl
+
+        from quivra.cli.config_loader import load_configs_from_paths
+        from quivra.cli.runner import run_pipeline
+
+        pl.DataFrame({"v": [1, 2, 3]}).write_csv(tmp_path / "x.csv")
+        cfg = tmp_path / "c.yaml"
+        cfg.write_text(
+            f"""sources:
+  - name: s
+    files: [{{alias: main, path: {tmp_path}/x.csv}}]
+validate:
+  - name: t
+    dataset: s
+    scope: each_column
+    checks: [row_count]
+    thresholds: {{row_count: {{min: 1000}}}}
+""",
+            encoding="utf-8",
+        )
+        run_pipeline(cfg=load_configs_from_paths([cfg]))
+        assert fresh_status.metrics.error_count == 1
+
+
+class TestAFailedBindReachesTheCaller:
+    def test_a_taken_port_raises_from_start(self):
+        import socket
+
+        from quivra.health import HealthServer
+
+        blocker = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        blocker.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        blocker.bind(("127.0.0.1", 0))
+        blocker.listen(1)
+        port = blocker.getsockname()[1]
+        try:
+            with pytest.raises(OSError):
+                HealthServer(host="127.0.0.1", port=port).start()
+        finally:
+            blocker.close()
+
+    def test_a_free_port_still_starts_and_serves(self):
+        import socket
+        import urllib.request
+
+        from quivra.health import HealthServer
+
+        probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+        probe.close()
+
+        server = HealthServer(host="127.0.0.1", port=port)
+        server.start()
+        try:
+            with urllib.request.urlopen(
+                f"http://127.0.0.1:{port}/health", timeout=5
+            ) as response:
+                assert response.status == 200
+                assert response.read().decode() == "OK"
+        finally:
+            server.stop()

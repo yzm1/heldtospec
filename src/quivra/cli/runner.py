@@ -1,3 +1,4 @@
+import time
 from concurrent.futures import Executor
 from pathlib import Path
 
@@ -7,6 +8,7 @@ from ..cancellation import CancellationToken
 from ..config import RootConfig
 from ..errors import ConfigError, ExitCode
 from ..evaluator import ThresholdViolation
+from ..health import HealthStatus
 from ..history import HistoricalMetricResult, HistoricalRun, ResultStore
 from ..log import logger
 from ..pipeline_executor import PipelineExecutor
@@ -68,6 +70,17 @@ def run_pipeline(
     Returns:
         A tuple of (results_dataframe, exit_code, violations).
     """
+
+    # The health endpoints existed and reported fiction: nothing anywhere
+    # called set_state / record_run_start / record_run_complete, so after a
+    # successful run `/ready` still answered 503 "Starting" and `/metrics`
+    # still reported run_count 0. A readiness probe pointed at quivra would
+    # never have passed. This is the one production entry point every run goes
+    # through, so it is where the status belongs.
+    health = HealthStatus()
+    health.record_run_start()
+    run_started_at = time.perf_counter()
+
     logger.info("Initializing pipeline executor...")
 
     # 1. Validation Logic
@@ -380,6 +393,11 @@ def run_pipeline(
 
         except Exception as e:
             logger.error(f"History operation failed: {e}")
+
+    health.record_run_complete(
+        duration_ms=(time.perf_counter() - run_started_at) * 1000,
+        success=exit_code == ExitCode.SUCCESS,
+    )
 
     if stream_output_path:
         # Ensure parent directory exists

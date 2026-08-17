@@ -114,17 +114,35 @@ class HealthServer(threading.Thread):
         self.host = host
         self.port = port
         self.server: ThreadingHTTPServer | None = None
-        self._stop_event = threading.Event()
+
+    def start(self) -> None:
+        """Bind the socket here, then serve in the background thread.
+
+        Binding used to happen inside `run()`, i.e. on the background thread,
+        wrapped in `except Exception` that only logged. `Thread.start()`
+        returns immediately and cannot report what the thread later discovers,
+        so the caller had no way to know the server was not listening:
+
+            ERROR Health server failed to start: [Errno 98] Address already in use
+            start() returned; caller sees is_alive() = True
+            probe failed: TimeoutError
+
+        With the default port 8080 that is a routine collision, and the
+        consequence is a liveness probe pointed at nothing while quivra itself
+        reports no problem. Binding on the caller's thread means the error
+        surfaces where it can be handled.
+        """
+        self.server = ThreadingHTTPServer((self.host, self.port), HealthRequestHandler)
+        logger.info(f"Health server listening on {self.host}:{self.port}")
+        super().start()
 
     def run(self) -> None:
+        if self.server is None:  # pragma: no cover - start() always sets it
+            return
         try:
-            self.server = ThreadingHTTPServer(
-                (self.host, self.port), HealthRequestHandler
-            )
-            logger.info(f"Health server starting on {self.host}:{self.port}")
             self.server.serve_forever()
         except Exception as e:
-            logger.error(f"Health server failed to start: {e}")
+            logger.error(f"Health server stopped serving: {e}")
 
     def stop(self) -> None:
         """Stop the server."""

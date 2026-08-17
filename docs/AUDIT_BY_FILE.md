@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 97 (+1 partial, unverified) |
-| Findings open | 168 (162 fixed, 6 recorded) |
+| Audited so far | 100 (+1 partial, unverified) |
+| Findings open | 170 (164 fixed, 6 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -5301,4 +5301,71 @@ which is worse for the common case. Specifying `min_value`/`max_value` gives
 full reproducibility. IC-64.
 
 **The `generate/` package is complete: 9 files, 9 findings.**
+
+## `health/` package
+
+### ⚠️ `health/server.py` + `health/status.py` — 252 LOC — health endpoints
+
+**Finding 169 — HIGH — the health endpoints reported fiction.** The status
+tracker is complete and correctly thread-safe — a proper double-checked
+singleton with `set_state`, `record_run_start` and `record_run_complete`. Not
+one of them is called anywhere in `src/` outside the module itself. So after a
+successful pipeline run, against a live server:
+
+```
+  pipeline ran, exit: 0
+  /health   -> 200  OK
+  /ready    -> 503  Starting
+  /status   -> 200  {"state": "starting", "metrics": {"run_count": 0,
+                     "error_count": 0, "last_run_duration_ms": 0.0}}
+  /metrics  -> 200  quivra_run_count 0
+```
+
+A Kubernetes readiness probe pointed at quivra would never have passed, and a
+Prometheus scrape would have returned constant zeros forever. `/health` was the
+only endpoint telling the truth, and only because it reports a fact about
+itself.
+
+`cli/runner.py::run_pipeline` is the single production entry point every run
+goes through — established when `execution/orchestrator.py` was removed — so
+that is where the status now updates:
+
+```
+  before any run: /ready -> 503
+  after a run:    /ready -> 200 Ready
+  /status  -> {"state": "idle", "metrics": {"run_count": 1, "error_count": 0, ...
+   quivra_run_count 1
+   quivra_error_count 0
+   quivra_last_run_duration_ms 40.754571004072204
+```
+
+**Finding 170 — MEDIUM — a failed bind was invisible to the caller.**
+`HealthServer` bound its socket inside `run()`, i.e. on the background thread,
+under an `except Exception` that only logged. `Thread.start()` returns
+immediately and cannot report what the thread later discovers:
+
+```
+  ERROR Health server failed to start: [Errno 98] Address already in use
+  start() returned; caller sees is_alive() = True
+  probe failed: TimeoutError
+```
+
+With the default port 8080 a collision is routine, and the result is a liveness
+probe pointed at nothing while quivra reports no problem — the operational
+form of the pattern this audit keeps finding. Binding now happens on the
+caller's thread, so `cli/watch.py`'s existing `try/except` around `start()`
+finally has something to catch:
+
+```
+  caller now sees: OSError: [Errno 98] Address already in use
+  a free port still starts: True
+```
+
+**verified_clean:** `HealthStatus` is a correct double-checked-locking
+singleton guarded by an `RLock`, and `metrics` returns a copy rather than the
+live object. The endpoint table in `HealthRequestHandler` is a `ClassVar` dict
+whose four entries all resolve to real methods. Removed an unused
+`_stop_event`.
+
+**The `health/` package is complete: 3 files, 2 findings.**
 
