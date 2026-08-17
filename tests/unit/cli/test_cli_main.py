@@ -94,33 +94,88 @@ def test_load_configs_invalid_model(tmp_path):
 # --- _validate_metric_capabilities tests ---
 
 
-def test_validate_metric_capabilities_skip_no_reqs():
-    # Metric with no requirements should pass
-    task = AnalysisTask(name="t1", dataset="d1", default_metrics=["m1"], view="columns")
+# These two mocked `quivra.registry.metric` and set `requires_capabilities` on
+# the mock - the attribute the capability check used to read. `register()`
+# never sets that attribute; capabilities live on the registry metadata. So
+# the check saw None for every metric and skipped it, and these tests passed
+# while validating nothing. They now register real metrics and assert the same
+# intent against the real registry.
 
-    with patch("quivra.registry.metric") as mock_metric_getter:
-        mock_metric = MagicMock()
-        # Ensure requires_capabilities is missing
-        del mock_metric.requires_capabilities
-        # Also handle __wrapped__
-        del mock_metric.__wrapped__
 
-        mock_metric_getter.return_value = mock_metric
+@pytest.fixture
+def isolated_registry():
+    from quivra import registry as registry_mod
 
-        # Should not raise
+    saved = registry_mod._REGISTRY.copy()
+    yield registry_mod
+    registry_mod._REGISTRY.clear()
+    registry_mod._REGISTRY.update(saved)
+
+
+def test_validate_metric_capabilities_skip_no_reqs(isolated_registry):
+    """A metric that declares no capabilities is always compatible."""
+    from quivra.metric_result import MetricResult
+
+    @isolated_registry.register()
+    def no_caps_metric(df):
+        return MetricResult(value=1)
+
+    task = AnalysisTask(
+        name="t1", dataset="d1", default_metrics=["no_caps_metric"], view="columns"
+    )
+    _validate_metric_capabilities(task, set())  # must not raise
+
+
+def test_validate_metric_capabilities_compatible(isolated_registry):
+    """Requirements satisfied by the scope must be accepted."""
+    from quivra.capabilities import ScopeCapability
+    from quivra.metric_result import MetricResult
+
+    @isolated_registry.register(capabilities={ScopeCapability.ITERATES_OVER_COLUMNS})
+    def needs_columns(df):
+        return MetricResult(value=1)
+
+    task = AnalysisTask(
+        name="t1", dataset="d1", default_metrics=["needs_columns"], view="columns"
+    )
+    _validate_metric_capabilities(
+        task, {ScopeCapability.ITERATES_OVER_COLUMNS}
+    )  # must not raise
+
+
+def test_validate_metric_capabilities_rejects_missing(isolated_registry):
+    """The case the check exists for - and never once caught."""
+    from quivra.capabilities import ScopeCapability
+    from quivra.errors import ConfigError
+    from quivra.metric_result import MetricResult
+
+    @isolated_registry.register(capabilities={ScopeCapability.ITERATES_OVER_COLUMNS})
+    def needs_columns_strict(df):
+        return MetricResult(value=1)
+
+    task = AnalysisTask(
+        name="t1",
+        dataset="d1",
+        default_metrics=["needs_columns_strict"],
+        view="columns",
+    )
+    with pytest.raises(ConfigError, match="not fully provided by scope"):
         _validate_metric_capabilities(task, set())
 
 
-def test_validate_metric_capabilities_compatible():
-    # Metric requires [C1], View provides [C1, C2] -> Compatible
-    task = AnalysisTask(name="t1", dataset="d1", default_metrics=["m1"], view="columns")
+def test_validate_metric_capabilities_rejects_unknown_metric(isolated_registry):
+    """An unknown metric must fail from here.
 
-    with patch("quivra.registry.metric") as mock_metric_getter:
-        mock_metric = MagicMock()
-        mock_metric.requires_capabilities = set()
-        mock_metric_getter.return_value = mock_metric
+    Unlike validator.py, which swallows this because a dedicated existence
+    check runs beside it, this path has no companion check - so swallowing it
+    silently stopped configs naming a nonexistent metric from failing at all.
+    """
+    from quivra.errors import ConfigError
 
-        # Should not raise
+    task = AnalysisTask(
+        name="t1", dataset="d1", default_metrics=["not_registered"], view="columns"
+    )
+    with pytest.raises(ConfigError, match="not_registered"):
         _validate_metric_capabilities(task, set())
 
 

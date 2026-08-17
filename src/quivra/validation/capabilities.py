@@ -17,11 +17,28 @@ def validate_metric_capabilities(
     """
     for metric_name, _ in get_all_metrics_from_task(task_config):
         try:
-            metric_obj = registry.metric(metric_name)
-            original_metric_callable = getattr(metric_obj, "__wrapped__", metric_obj)
-            required_caps = getattr(
-                original_metric_callable, "requires_capabilities", None
-            )
+            # Capabilities live on the registry metadata, which is where
+            # `@register(capabilities=...)` puts them. This used to read a
+            # `requires_capabilities` attribute off the unwrapped callable -
+            # an attribute `register()` never sets - so `required_caps` was
+            # always None and every metric hit the `continue` below. The check
+            # has therefore never rejected anything in production; only the
+            # copy in validator.py, which no production code calls, read the
+            # metadata and worked.
+            # An unknown metric must still raise from here.
+            #
+            # validator.py deliberately swallows this case (Finding 47),
+            # because `validate_analysis_task` runs a dedicated existence
+            # check right beside it that reports the name with a "did you
+            # mean ...?" suggestion. This path has no such companion: the old
+            # code called `registry.metric(metric_name)`, which raises for an
+            # unknown metric, and re-raised it - so this function was, by
+            # accident, the only thing failing a config that named a metric
+            # that does not exist. Swallowing it here silently weakened
+            # validation, which tests/integration/test_junit_ci_integration.py
+            # caught.
+            metadata = registry.get_metric_metadata(metric_name)
+            required_caps = metadata.capabilities if metadata else None
 
             if required_caps is None:
                 # Debug level

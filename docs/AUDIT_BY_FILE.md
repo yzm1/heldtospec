@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 255 |
-| Audited so far | 53 (+1 partial, unverified) |
-| Findings open | 91 (88 fixed, 3 recorded) |
+| Audited so far | 54 (+1 partial, unverified) |
+| Findings open | 93 (90 fixed, 3 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -3112,3 +3112,91 @@ module.
 
 **Verified clean:** the overwrite guard works — an existing output file
 prompts before being replaced, and declining aborts without writing.
+
+### ⚠️ `cli/introspection.py` — 151 LOC — `--list-metrics` and `--plan` output
+
+**Finding 92 — HIGH: capability validation had never rejected anything.**
+
+This resolves **IC-41**, which asked why three copies of
+`validate_metric_capabilities` exist and whether they disagree. They do, and
+the answer is worse than drift: the two copies production actually uses were
+both no-ops.
+
+Given a metric registered as
+`@register(capabilities={ScopeCapability.ITERATES_OVER_COLUMNS})` and a scope
+providing nothing:
+
+```
+cli/introspection (used by runner)          ACCEPTED (no error)
+validation/capabilities (used by orchestrator)  ACCEPTED (no error)
+validator.py (no production caller)         raised: Metric 'needs_caps' needs capabilities [...]
+```
+
+The two live copies read `requires_capabilities` off the unwrapped callable —
+an attribute `register()` **never sets**:
+
+```
+metadata.capabilities                     : {<ScopeCapability.ITERATES_OVER_COLUMNS: 1>}
+getattr(callable,'requires_capabilities') : <ABSENT>
+```
+
+So `required_caps` was always `None` and the `continue` below it skipped every
+metric. Only the dead copy in `validator.py` read the metadata and worked.
+Twelfth instance of the success-without-checking family, and the reason the
+three implementations could drift unnoticed for so long — two of them did
+nothing, so nothing could disagree with them.
+
+Both live copies now read `registry.get_metric_metadata(...).capabilities`.
+Fixed together rather than one at a time: a partial fix would leave the
+orchestrator path still blind, and the root cause is a single wrong source of
+truth.
+
+**A regression I introduced, and the suite caught — worth recording in
+full, because the first correction was also wrong.**
+
+Reading metadata directly meant `get_metric_metadata` *raises* for an unknown
+metric where the old attribute lookup returned `None`. My first instinct was
+to apply Finding 47's lesson and swallow it: *the capability check should not
+pre-empt the existence check.* That was wrong **here**, and
+`tests/integration/test_junit_ci_integration.py` failed with
+`AssertionError: Expected validation to fail`.
+
+The reason is context. The old code called `registry.metric(metric_name)`,
+which raises for an unknown metric, and re-raised it — so this function was,
+by accident, *the only thing* failing a config that named a metric which does
+not exist on the runner path. `validator.py` can safely swallow that case
+because `validate_analysis_task` runs a dedicated existence check right beside
+it, with a "did you mean …?" suggestion. This path has no such companion.
+
+So the guard is deliberately **not** applied here: an unknown metric still
+raises from both live copies, and a test asserts it. The general lesson — when
+a fix reads from a new source, check whether that source raises where the old
+one returned `None` — holds; the specific remedy has to follow whether
+anything else does the check.
+
+**Two tests encoded the broken mechanism.** `test_validate_metric_capabilities_
+skip_no_reqs` and `..._compatible` mocked `quivra.registry.metric` and set
+`requires_capabilities` on the mock — the attribute nothing sets. They passed
+while validating nothing. Rewritten against the real registry, and joined by
+the case the check exists for: a metric whose requirements are *not* met must
+be rejected.
+
+**Finding 93 — MEDIUM: `--list-metrics` and `--plan` crashed on bracketed
+text.**
+
+```
+--list-metrics : MarkupError: closing tag '[/b]' at position 19 ...
+--plan         : MarkupError: closing tag '[/b]' at position 14 ...
+```
+
+Metric descriptions come from `register(description=...)` — public API, so a
+plugin author writing "checks a[0] < b" broke `--list-metrics` for everyone.
+Plan step descriptions are built from task and dataset names out of the user's
+config. Both now render through `rich.text.Text`. Fourth instance of this
+pattern (Findings 38, 78, 83).
+
+**Verified clean after enabling the dormant check:** the shipped examples
+still run (`ex_basic` exit 0; `ex_ci_gates` exit 3, which is that example's
+documented threshold violation), and the capability, runner and orchestrator
+suites pass — 118 passed. Turning on a check that had never fired was the real
+risk here, and it surfaced no genuine capability mismatch in the repo.

@@ -2,6 +2,7 @@ from typing import Any
 
 from rich.console import Console
 from rich.table import Table
+from rich.text import Text
 
 from .. import registry
 from ..capabilities import ScopeCapability
@@ -17,11 +18,28 @@ def validate_metric_capabilities(
 ) -> None:
     for metric_name, _ in get_all_metrics_from_task(task_config):
         try:
-            metric_obj = registry.metric(metric_name)
-            original_metric_callable = getattr(metric_obj, "__wrapped__", metric_obj)
-            required_caps = getattr(
-                original_metric_callable, "requires_capabilities", None
-            )
+            # Capabilities live on the registry metadata, which is where
+            # `@register(capabilities=...)` puts them. This used to read a
+            # `requires_capabilities` attribute off the unwrapped callable -
+            # an attribute `register()` never sets - so `required_caps` was
+            # always None and every metric hit the `continue` below. The check
+            # has therefore never rejected anything in production; only the
+            # copy in validator.py, which no production code calls, read the
+            # metadata and worked.
+            # An unknown metric must still raise from here.
+            #
+            # validator.py deliberately swallows this case (Finding 47),
+            # because `validate_analysis_task` runs a dedicated existence
+            # check right beside it that reports the name with a "did you
+            # mean ...?" suggestion. This path has no such companion: the old
+            # code called `registry.metric(metric_name)`, which raises for an
+            # unknown metric, and re-raised it - so this function was, by
+            # accident, the only thing failing a config that named a metric
+            # that does not exist. Swallowing it here silently weakened
+            # validation, which tests/integration/test_junit_ci_integration.py
+            # caught.
+            metadata = registry.get_metric_metadata(metric_name)
+            required_caps = metadata.capabilities if metadata else None
 
             if required_caps is None:
                 logger.debug(
@@ -66,7 +84,16 @@ def print_execution_plan(plan: ExecutionPlan):
 
     for step in plan.steps:
         deps = ", ".join(step.depends_on) if step.depends_on else "-"
-        table.add_row(step.id, step.type, step.description, deps)
+        # Step descriptions are built from task and dataset names out of the
+        # user's config, so brackets in them are ordinary. Interpolated as
+        # markup they killed --plan outright:
+        #   MarkupError: closing tag '[/b]' at position 14 ...
+        table.add_row(
+            Text(str(step.id)),
+            Text(str(step.type)),
+            Text(str(step.description)),
+            Text(deps),
+        )
 
     console.print(table)
 
@@ -115,6 +142,7 @@ def print_available_metrics() -> None:
     # truncated in captured/non-interactive output. Use sys.stdout directly so
     # pytest's capsys capture works; Rich handles Windows console encoding natively.
     import sys
+
     console = Console(file=sys.stdout, width=120, highlight=False)
     console.print("\n[bold cyan]Quivra Metrics[/bold cyan]")
     console.print("=" * 70)
@@ -145,7 +173,10 @@ def print_available_metrics() -> None:
         else:
             caps_str = "None"
 
-        table.add_row(name, description, params_str, caps_str)
+        # `description` comes from `register(description=...)`, which is
+        # public API - a plugin author writing "checks a[0] < b" crashed
+        # `quivra --list-metrics` for everyone with a MarkupError.
+        table.add_row(Text(name), Text(str(description)), params_str, caps_str)
 
     console.print(table)
     console.print(f"\n[dim]Total: {len(all_metadata)} metrics[/dim]\n")
