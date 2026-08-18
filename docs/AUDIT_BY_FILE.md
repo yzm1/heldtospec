@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 141 (+1 partial, unverified) |
-| Findings open | 197 (191 fixed, 6 recorded) |
+| Audited so far | 142 (+1 partial, unverified) |
+| Findings open | 198 (191 fixed, 7 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -6250,3 +6250,56 @@ expressions agree with them on every dtype tested — they are genuinely
 dtype-agnostic, so they still batch on strings. `expression` receiving
 `dtype=None` (a column the evaluator has no schema entry for) still batches,
 because refusing there would quietly disable batching everywhere.
+
+### ✅ `metrics/completeness.py` — 66 LOC — verified clean
+
+Two metrics, neither batchable, so the `__call__`/`expression` disagreement
+that dominated `basic_stats.py` cannot arise here. Both docstrings make
+checkable claims and both claims hold:
+
+```
+duplicate_row_count   "if a row appears 3 times, this counts 2 of them"
+  3 rows, one appears 3x -> 2      all unique -> 0      empty -> 0
+  no columns -> 0                  [None, None, 1] -> 1
+
+column_cardinality    "Includes NULL as a distinct value", "Returns 0 for empty"
+  [1, 2, None] -> 3    [1, 2, 3] -> 3    [None, None] -> 1    empty -> 0
+```
+
+**A performance hypothesis that turned out to be wrong, recorded so it is not
+re-raised:** `column_cardinality` does
+`df.select(pl.col(c)).collect().to_series().n_unique()`, materialising the
+column instead of letting Polars aggregate it. Measured against
+`df.select(pl.col(c).n_unique()).collect().item()` over a 5M-row Parquet scan:
+0.14s / 149MB max-RSS versus 0.10s / 150MB. Polars needs the values either
+way, so there is no pushdown to win and no change worth making. (The first
+attempt at this measurement was worthless — the frame was built eagerly and
+then `.lazy()`-wrapped, so both arms read from memory, and `tracemalloc` sees
+Python allocations rather than Arrow buffers. Redone with `scan_parquet` and
+`ru_maxrss`.)
+
+**Finding 198 — LOW (recorded, not fixed) — the Category column in
+`quivra plugins list` says "other" for 79 of 82 metrics.**
+
+```
+[('other', 79), ('basic_stats', 1), ('correlation', 1), ('validity', 1)]
+```
+
+`MetricCategory` defines a nine-value vocabulary and `@register` defaults to
+`OTHER`; three metrics out of eighty-two pass `category=` explicitly. The
+column is rendered at `cli/plugins.py:77` and `:84`, so users see a column that
+carries almost no information — and the three populated rows make it look as
+though the rest were deliberately classified as miscellaneous.
+
+The information is already in the file layout: `completeness.py`,
+`correlation.py`, `temporal.py`, `validity/`. Deriving the default from
+`__module__` when it sits under `quivra.metrics` (leaving plugin metrics as
+`other`, which is correct for them) would fix most of it, and
+`test_register_default_category` would still pass, since its metric is defined
+in the test module. But the mapping is not mechanical — `distribution`,
+`table_checks`, `schema_checks`, `stability_checks` and `stats` have no
+counterpart in the enum, and half-applying it would make the column *more*
+confusing rather than less. That is a taxonomy decision about user-visible
+output rather than a repair, so it is recorded rather than made here. Belongs
+with `registry.py` (audited at Finding 35 and following, which did not look at
+the category default).
