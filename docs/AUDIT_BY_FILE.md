@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 121 (+1 partial, unverified) |
-| Findings open | 185 (179 fixed, 6 recorded) |
+| Audited so far | 132 (+1 partial, unverified) |
+| Findings open | 186 (180 fixed, 6 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -5815,4 +5815,62 @@ tell (`Unknown database file format: <path>. Expected DuckDB or SQLite.`);
 explaining that a missing table would otherwise surface on the first `.collect()`
 far from the loader — the same eager-check discipline as `sqlite.py`,
 `duckdb.py` and `json_streaming.py`.
+
+### ⚠️ `ingest/utils.py` — 288 LOC — path navigation and shared helpers
+
+**Finding 186 — HIGH — a typo'd `data_path` checked the wrong data and passed.**
+`_apply_data_path` returned the original, un-navigated frame whenever the path
+failed to resolve:
+
+```
+  correct data_path  -> (0, {('row_count', 'id'): 3})
+  typo'd data_path   -> (0, {('row_count', 'results'): 1})
+```
+
+Three rows of items became one row of the raw wrapper. Every metric then
+measured something else entirely and the run exited 0. The failure *was* logged
+— with a full Polars traceback — which is no help at all to CI reading an exit
+code. Both failure paths now raise, naming the path and the columns that do
+exist; the correct path is unchanged.
+
+**Three existing tests asserted the defect,** one of them in so many words:
+`test_apply_data_path_invalid` was documented as *"Test invalid path returns
+original frame"*, and `test_apply_data_path_missing_field` and
+`test_apply_data_path_error_handling` both carried the comment
+`# Should return original frame`. Not vacuous, not mislabelled — they described
+the behaviour accurately and it was the wrong behaviour. All three rewritten.
+
+### ✅ `ingest/excel.py`, `iceberg.py`, `json.py`, `json_streaming.py`, `jsonl.py`, `parquet.py`, `toml.py`, `tsv.py`, `xml.py`, `yaml.py` — verified clean
+
+These were probed with hostile input rather than read, because parsers that
+accept untrusted files are where reading is least trustworthy.
+
+**XML is not vulnerable to XXE or entity expansion.** An external-entity
+payload pointing at a local file is refused by lxml's default parser
+(`Entity 'xxe' not defined`) rather than resolving it, so no file disclosure —
+and I checked that this was lxml's refusal rather than an incidental failure
+downstream. A billion-laughs payload nested nine deep is refused too; a shallow
+one expands to a bounded 30 KB.
+
+**YAML uses `safe_load`.** `!!python/object/apply:os.system` is refused
+(`could not determine a constructor`) and no side-effect file appeared.
+
+**`json_prefix` without `ijson` fails loudly**, contrary to my first result:
+
+```
+ConfigError: json_prefix specified for 't' but ijson is not installed.
+  Install with: pip install quivra[streaming]
+```
+
+My first probe reported a silent fallback. It was wrong — the import blocker
+used `find_module`, the legacy protocol removed in Python 3.12, so `ijson` was
+never actually hidden and the "fallback" was just the normal path. Caught by
+asserting the blocker worked before trusting what it produced. That is the
+second time this session a probe gave a plausible answer for the wrong reason;
+the first (TOML row counts) I caught after the fact, this one before recording.
+
+**Streaming and eager agree.** The same 50-row nested JSON loaded both ways
+gives identical frames — same height, same columns, `equals()` true.
+
+**The `ingest/` package is complete: 25 files, 8 findings.**
 

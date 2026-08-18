@@ -248,10 +248,14 @@ def _apply_data_path(lf: pl.LazyFrame, data_path: str) -> pl.LazyFrame:
         nested_schema = lf_nested.collect_schema()
 
         if final_col_name not in nested_schema.names():
-            logger.warning(
-                f"Data path '{data_path}' resulted in missing column '{final_col_name}'. Returning original frame."
+            # Same reasoning as the except branch below: a data_path that does
+            # not resolve must stop the load, not quietly hand back the
+            # un-navigated frame.
+            raise DataIngestError(
+                f"Data path '{data_path}' did not resolve to a column "
+                f"('{final_col_name}' is missing after navigation). "
+                f"Top-level columns available: {', '.join(schema.names())}"
             )
-            return lf  # Return original if path is invalid
 
         lf_result = lf_nested
         final_col_type = nested_schema[final_col_name]
@@ -293,13 +297,20 @@ def _apply_data_path(lf: pl.LazyFrame, data_path: str) -> pl.LazyFrame:
         return lf_result
 
     except Exception as e:
-        logger.error(
-            f"Failed to apply data_path '{data_path}'. Error: {e}", exc_info=True
-        )
-        logger.warning(
-            f"Returning original frame for alias due to error in data_path '{data_path}'."
-        )
-        return lf
+        # Returning the original frame meant a typo'd path silently changed
+        # what was being checked, rather than stopping:
+        #
+        #   correct data_path  -> (0, {('row_count', 'id'): 3})
+        #   typo'd data_path   -> (0, {('row_count', 'results'): 1})
+        #
+        # Three rows of items became one row of the raw wrapper, every metric
+        # measured something else entirely, and the run still exited 0. The
+        # error was logged, which is no help to CI reading an exit code.
+        available = ", ".join(schema.names()) if schema else "none"
+        raise DataIngestError(
+            f"Could not apply data_path '{data_path}': {e}. "
+            f"Top-level columns available: {available}"
+        ) from e
 
 
 def _safe_json_loads(json_string: str | None) -> dict[str, Any] | None:

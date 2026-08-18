@@ -245,15 +245,17 @@ def test_apply_data_path_empty_dataframe(caplog):
     assert any("empty DataFrame" in record.message for record in caplog.records)
 
 
-def test_apply_data_path_missing_field(caplog):
-    """Test applying data_path with missing field."""
+def test_apply_data_path_missing_field():
+    """A field that is not there stops the load.
+
+    ASSERTED THE DEFECT: it checked that the original frame came back, which
+    is what let a typo'd data_path silently change the shape being checked
+    while the run still exited 0.
+    """
     df = pl.DataFrame({"a": [{"x": 1}]})
 
-    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
-        result = _apply_data_path(df, "a.nonexistent")
-
-    # Should return original frame
-    assert "a" in result.columns
+    with pytest.raises(DataIngestError, match="a.nonexistent"):
+        _apply_data_path(df, "a.nonexistent")
 
 
 def test_apply_data_path_list_of_structs():
@@ -279,15 +281,17 @@ def test_apply_data_path_single_struct():
     assert "y" in result.columns
 
 
-def test_apply_data_path_error_handling(caplog):
-    """Test error handling in data_path application."""
+def test_apply_data_path_error_handling():
+    """An unnavigable chain stops the load, and names what was available.
+
+    ASSERTED THE DEFECT, same as above.
+    """
     df = pl.DataFrame({"a": [1, 2, 3]})
 
-    with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
-        result = _apply_data_path(df, "invalid.path.chain")
-
-    # Should return original frame on error
-    assert "a" in result.columns
+    with pytest.raises(DataIngestError) as exc:
+        _apply_data_path(df, "invalid.path.chain")
+    assert "invalid.path.chain" in str(exc.value)
+    assert "a" in str(exc.value)  # names the columns that do exist
 
 
 # --- Tests for load_source with FileSource ---
