@@ -31,7 +31,7 @@ from . import (
     tsv,
     xml,
 )
-from .cache import SCHEMA_CACHE
+from .cache import SCHEMA_CACHE, clear_file_cache, is_caching_disabled
 from .registry import registry
 from .utils import (
     _apply_data_path,
@@ -68,6 +68,20 @@ def load_source(
     Returns:
         A Polars LazyFrame with the loaded and processed data
     """
+    # `--no-cache` used to set QUIVRA_FILE_CACHE_SIZE=0 from cli/main.py, long
+    # after `ingest.cache` had read that variable into `CACHE_SIZE` and the
+    # `@lru_cache` decorators had consumed it. So the flag changed nothing
+    # while logging "File caching disabled (--no-cache)":
+    #
+    #   CACHE_SIZE at import time: 32
+    #   after --no-cache sets the env var: 32 (module constant already bound)
+    #   with --no-cache in effect: 1 row -> file grown -> 1 (STALE)
+    #
+    # Checking the flag here, at the one chokepoint every load passes through,
+    # makes it mean what it says without rewriting fifteen decorators.
+    if is_caching_disabled():
+        clear_file_cache()
+
     # Check for early cancellation
     if cancellation_token is not None:
         cancellation_token.raise_if_cancelled()

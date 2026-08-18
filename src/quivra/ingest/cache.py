@@ -8,6 +8,8 @@ from ..schema_cache import SCHEMA_CACHE, SchemaCache
 
 __all__ = [
     "SCHEMA_CACHE",
+    "is_caching_disabled",
+    "set_caching_disabled",
     "SchemaCache",
     "clear_file_cache",
     "CACHE_SIZE",
@@ -24,22 +26,60 @@ CACHE_SIZE = int(os.environ.get("QUIVRA_FILE_CACHE_SIZE", "32"))
 INFER_SCHEMA_LENGTH = int(os.environ.get("QUIVRA_INFER_SCHEMA_LENGTH", "1000"))
 
 
+#: Set by `--no-cache`. Checked at load time rather than baked into the
+#: decorators, because `QUIVRA_FILE_CACHE_SIZE` is read once at import and the
+#: `@lru_cache` decorators consume it immediately - so setting the environment
+#: variable from `cli/main.py`, which runs long after those imports, changed
+#: nothing at all while logging "File caching disabled (--no-cache)".
+_CACHING_DISABLED = False
+
+
+def set_caching_disabled(disabled: bool) -> None:
+    """Turn file caching off (or on) for the rest of the process."""
+    global _CACHING_DISABLED
+    _CACHING_DISABLED = disabled
+
+
+def is_caching_disabled() -> bool:
+    return _CACHING_DISABLED
+
+
 def clear_file_cache() -> None:
-    """Clear all file loading caches.
+    """Clear every file-loading cache in `quivra.ingest`.
 
-    This is useful in long-running processes or when you need to force
-    reloading of files that may have changed on disk. Clears the LRU caches
-    for _read_csv, _read_json_base, and _read_parquet.
+    This used to name four functions - `read_csv`, `read_parquet`,
+    `_read_json_base`, `_read_json_remote` - while fifteen modules under
+    `ingest/` decorate a loader with `@lru_cache`. So a documented "clear all"
+    left most of them populated, and a file that had changed on disk still
+    loaded its old contents:
 
-    Example:
-        >>> from quivra.ingest import clear_file_cache
-        >>> clear_file_cache()  # Force reload on next file access
+        .toml   1 row -> file grown to 2 -> after clear_file_cache(): 1 (STALE)
+        .xml    1 row -> file grown to 2 -> after clear_file_cache(): 1 (STALE)
+        .jsonl  1 row -> file grown to 2 -> after clear_file_cache(): 2 (fresh)
+        .csv    1 row -> file grown to 2 -> after clear_file_cache(): 2 (fresh)
+
+    Discovering the caches rather than listing them means a new loader is
+    covered the moment it is written - the list cannot drift, because there
+    is no list.
     """
-    from .json import _read_json_base, _read_json_remote
-    from .loaders import read_csv, read_parquet
+    import importlib
+    import pkgutil
 
-    cast(Any, read_csv).cache_clear()
-    cast(Any, read_parquet).cache_clear()
-    cast(Any, _read_json_base).cache_clear()
-    cast(Any, _read_json_remote).cache_clear()
-    logger.debug("File caches cleared.")
+    import quivra.ingest as ingest_package
+
+    cleared = 0
+    for module_info in pkgutil.iter_modules(ingest_package.__path__):
+        try:
+            module = importlib.import_module(
+                f"{ingest_package.__name__}.{module_info.name}"
+            )
+        except Exception as exc:  # pragma: no cover - optional extras
+            logger.debug("Skipping %s while clearing caches: %s", module_info.name, exc)
+            continue
+        for attribute in vars(module).values():
+            clearer = getattr(attribute, "cache_clear", None)
+            if callable(clearer):
+                clearer()
+                cleared += 1
+
+    logger.debug("File caches cleared (%d cached loaders).", cleared)

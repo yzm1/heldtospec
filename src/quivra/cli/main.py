@@ -237,9 +237,16 @@ def main() -> None:
         exit_code = migrate_config(args.migrate_config, dry_run=args.validate_only)
         sys.exit(exit_code)
 
-    # Handle --no-cache flag by setting environment variable
+    # Setting the environment variable alone did nothing: `ingest.cache` reads
+    # it at import time, which has already happened by the time this runs, and
+    # the `@lru_cache` decorators consumed the value there and then. The
+    # variable is still set for any subprocess, but the flag is now also
+    # applied to this process.
     if args.no_cache:
         os.environ["QUIVRA_FILE_CACHE_SIZE"] = "0"
+        from ..ingest.cache import set_caching_disabled
+
+        set_caching_disabled(True)
         logger.info("File caching disabled (--no-cache)")
 
     final_config: RootConfig | None = None
@@ -284,9 +291,7 @@ def main() -> None:
     #
     # There used to be an `if not ... and not ...: pass` here - the test was
     # written and then nothing was done with it.
-    if args.config and not (
-        getattr(args, "show_resolved", False) or args.list_metrics
-    ):
+    if args.config and not (getattr(args, "show_resolved", False) or args.list_metrics):
         if not final_config.analysis_tasks:
             detail = (
                 "it defines data sources but no `validate:` tasks"

@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 111 (+1 partial, unverified) |
-| Findings open | 179 (173 fixed, 6 recorded) |
+| Audited so far | 115 (+1 partial, unverified) |
+| Findings open | 181 (175 fixed, 6 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -5608,4 +5608,58 @@ plugin cannot fall out of the reporting again without failing.
 an unknown extension is refused by name rather than silently producing an empty
 frame: `ConfigError: Unsupported file type '.bogus' for: /tmp/.../f.bogus
 (alias: 't')`, which names the file, the extension and the alias.
+
+### ⚠️ `ingest/cache.py` — 45 LOC — file-cache control
+
+**Finding 180 — MEDIUM — "clear all caches" cleared four of fifteen.**
+`clear_file_cache()` is documented as clearing "all file loading caches" and
+named `read_csv`, `read_parquet`, `_read_json_base`, `_read_json_remote`, while
+fifteen modules under `ingest/` decorate a loader with `@lru_cache`. So a file
+that had changed on disk still loaded its old contents after a "clear all":
+
+```
+  with the fix:  before=[{'title': 'before'}] after_clear=[{'title': 'after'}]  fresh
+  before it:     before=[{'title': 'before'}] after_clear=[{'title': 'before'}] STALE
+```
+
+It now discovers the caches by walking `quivra.ingest` for anything exposing
+`cache_clear`, rather than naming them. The fourteenth instance of the
+hardcoded-list family, and the cleanest available answer to it: there is no
+list to drift, because a new loader is covered the moment it is written.
+
+**Finding 181 — MEDIUM — `--no-cache` did nothing at all.** It set
+`QUIVRA_FILE_CACHE_SIZE=0` from `cli/main.py`, long after `ingest.cache` had
+read that variable into `CACHE_SIZE` and the `@lru_cache` decorators had
+consumed it:
+
+```
+  CACHE_SIZE at import time: 32
+  after --no-cache sets the env var: 32 (module constant already bound)
+  with --no-cache in effect: 1 row -> file grown -> 1 (STALE)
+```
+
+and it logged "File caching disabled (--no-cache)" while doing so. A runtime
+switch checked in `load_source` — the one chokepoint every load passes through
+— makes the flag mean what it says without rewriting fifteen decorators:
+
+```
+  caching on:  [{'title': 'before'}] -> [{'title': 'before'}]
+  --no-cache:  [{'title': 'before'}] -> [{'title': 'after'}]
+```
+
+**A correction to my own evidence.** My first staleness probe compared *row
+counts* for TOML and XML and reported both as STALE. That was wrong:
+`read_toml` returns the document as a single row by design — its docstring says
+so — so adding a second `[[rows]]` entry never changes the count. The
+conclusion happened to be right for TOML and wrong for XML, and I only found
+out by reading the loader after the numbers looked odd. Re-probed by changing a
+*value* and comparing content, which is what the recorded evidence above shows.
+Worth writing down: a reproduction that produces the expected answer for the
+wrong reason is indistinguishable from a real one until you check the mechanism.
+
+**verified_clean:** `base.py`'s `DataSourcePlugin` protocol is
+`runtime_checkable` but nothing relies on `isinstance` for correctness here —
+`registry.get_plugin` calls `can_handle` and catches failures per plugin, so a
+broken plugin cannot take down the others; `arrow.py` and `avro.py` are thin
+wrappers whose errors name the file (`Error reading Avro file '<path>': ...`).
 

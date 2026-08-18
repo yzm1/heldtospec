@@ -226,3 +226,143 @@ class TestCacheSizeEnvironmentVariable:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+# --- Added by the ingest/cache.py audit -------------------------------------
+#
+# `clear_file_cache()` is documented as clearing "all file loading caches" and
+# named four functions, while fifteen modules under ingest/ decorate a loader
+# with @lru_cache. So a file that had changed on disk still loaded its old
+# contents after a "clear all":
+#
+#     RESULT before=[{'title': 'before'}] after_clear=[{'title': 'before'}] verdict=STALE
+#
+# And `--no-cache` did nothing whatsoever. It set QUIVRA_FILE_CACHE_SIZE=0 from
+# cli/main.py, long after ingest.cache had read that variable into CACHE_SIZE
+# and the @lru_cache decorators had consumed it:
+#
+#     CACHE_SIZE at import time: 32
+#     after --no-cache sets the env var: 32 (module constant already bound)
+#
+# while logging "File caching disabled (--no-cache)".
+
+
+def _toml_value(path):
+    from quivra.config.models import FileSource
+    from quivra.ingest import load_source
+
+    return load_source(FileSource(alias="t", path=str(path))).collect().to_dicts()
+
+
+class TestClearFileCacheClearsEverything:
+    def test_a_changed_file_is_re_read_after_clearing(self, tmp_path):
+        """Uses TOML, whose loader was one of the eleven never cleared."""
+        from quivra.ingest import clear_file_cache
+
+        path = tmp_path / "f.toml"
+        path.write_text('title = "before"\n', encoding="utf-8")
+        first = _toml_value(path)
+
+        path.write_text('title = "after"\n', encoding="utf-8")
+        clear_file_cache()
+        assert _toml_value(path) != first
+        assert _toml_value(path) == [{"title": "after"}]
+
+    def test_it_discovers_caches_rather_than_listing_them(self):
+        """The defect was a hardcoded list of four. This checks the property
+        that replaced it: every cached loader under ingest/ is reachable."""
+        import importlib
+        import pkgutil
+
+        import quivra.ingest as ingest_package
+
+        cached = []
+        for module_info in pkgutil.iter_modules(ingest_package.__path__):
+            try:
+                module = importlib.import_module(
+                    f"{ingest_package.__name__}.{module_info.name}"
+                )
+            except Exception:
+                continue
+            for name, attribute in vars(module).items():
+                if callable(getattr(attribute, "cache_clear", None)):
+                    cached.append(f"{module_info.name}.{name}")
+
+        assert len(cached) > 4, (
+            f"only {len(cached)} cached loaders found; the old hardcoded list "
+            "named four, so this test would not have caught the gap"
+        )
+
+    def test_clearing_empties_every_discovered_cache(self, tmp_path):
+        import importlib
+        import pkgutil
+
+        import quivra.ingest as ingest_package
+        from quivra.ingest import clear_file_cache
+
+        # Populate a few different loaders.
+        (tmp_path / "f.toml").write_text('title = "x"\n', encoding="utf-8")
+        (tmp_path / "f.csv").write_text("a\n1\n", encoding="utf-8")
+        (tmp_path / "f.xml").write_text(
+            "<rows><row><a>1</a></row></rows>", encoding="utf-8"
+        )
+        for name in ("f.toml", "f.csv", "f.xml"):
+            _toml_value(tmp_path / name)
+
+        clear_file_cache()
+
+        still_populated = []
+        for module_info in pkgutil.iter_modules(ingest_package.__path__):
+            try:
+                module = importlib.import_module(
+                    f"{ingest_package.__name__}.{module_info.name}"
+                )
+            except Exception:
+                continue
+            for name, attribute in vars(module).items():
+                info = getattr(attribute, "cache_info", None)
+                if callable(info) and info().currsize:
+                    still_populated.append(f"{module_info.name}.{name}")
+        assert not still_populated, still_populated
+
+
+class TestNoCacheActuallyDisablesCaching:
+    def test_a_changed_file_is_re_read_when_caching_is_disabled(self, tmp_path):
+        from quivra.ingest.cache import set_caching_disabled
+
+        path = tmp_path / "f.toml"
+        path.write_text('title = "before"\n', encoding="utf-8")
+        first = _toml_value(path)
+        path.write_text('title = "after"\n', encoding="utf-8")
+
+        set_caching_disabled(True)
+        try:
+            assert _toml_value(path) == [{"title": "after"}], (
+                f"still served {first} with caching disabled"
+            )
+        finally:
+            set_caching_disabled(False)
+
+    def test_caching_is_on_by_default(self, tmp_path):
+        """The risk of the fix is disabling the cache for everyone."""
+        from quivra.ingest.cache import is_caching_disabled
+
+        assert is_caching_disabled() is False
+
+        path = tmp_path / "f.toml"
+        path.write_text('title = "before"\n', encoding="utf-8")
+        first = _toml_value(path)
+        path.write_text('title = "after"\n', encoding="utf-8")
+        assert _toml_value(path) == first, "the cache is no longer caching"
+
+    def test_the_cli_flag_sets_the_runtime_switch(self):
+        """Setting the environment variable alone changed nothing, because
+        ingest.cache had already read it at import time."""
+        import importlib
+        import inspect
+
+        # `import quivra.cli.main as m` binds the *function* `main` that
+        # quivra/cli/__init__.py re-exports, not the module (IC-55).
+        main_module = importlib.import_module("quivra.cli.main")
+        source = inspect.getsource(main_module.main)
+        assert "set_caching_disabled" in source
