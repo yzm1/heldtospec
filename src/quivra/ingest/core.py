@@ -1,3 +1,4 @@
+import difflib
 import pathlib
 from typing import Any, cast
 
@@ -198,20 +199,34 @@ def load_source(
         else:
             valid_cols = [c for c in cols_to_select if c in original_schema]
             if len(valid_cols) < len(cols_to_select):
-                missing = set(cols_to_select) - set(valid_cols)
-                logger.warning(
-                    "Alias '%s': Specified columns not found: %s. Selecting available: %s",
-                    source.alias,
-                    missing,
-                    valid_cols,
+                # `cols` is an explicit request, and quietly honouring part of
+                # it is the failure this tool exists to catch. A column renamed
+                # upstream used to produce a WARNING and a green run:
+                #
+                #   WARNING Alias 'main': Specified columns not found:
+                #     {'revenue'}. Selecting available: ['id', 'amount']
+                #   columns actually checked: ['amount', 'id']
+                #   exit code: 0 | passed: True
+                #
+                # so the very drift quivra is pointed at was the drift that
+                # silenced it. `validate_config` was silent about it too.
+                # `degradation.continue_on_error` remains the way to tolerate
+                # partial failures deliberately.
+                missing = [c for c in cols_to_select if c not in original_schema]
+                available = list(original_schema.names())
+                suggestions = []
+                for name in missing:
+                    close = difflib.get_close_matches(name, available, n=1, cutoff=0.6)
+                    suggestions.append(
+                        f"'{name}' (did you mean '{close[0]}'?)"
+                        if close
+                        else f"'{name}'"
+                    )
+                raise DataIngestError(
+                    f"Alias '{source.alias}': requested column(s) not present in "
+                    f"{getattr(source, 'path', 'the source')}: "
+                    f"{', '.join(suggestions)}. Available: {', '.join(available)}"
                 )
-            if not valid_cols:
-                logger.warning(
-                    "Alias '%s': No valid columns found for selection spec: %s. Returning empty frame.",
-                    source.alias,
-                    cols_to_select,
-                )
-                return pl.LazyFrame()
             lf = lf.select(valid_cols)
 
     # --- Column Renaming ---

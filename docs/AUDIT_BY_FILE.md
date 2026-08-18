@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 115 (+1 partial, unverified) |
-| Findings open | 181 (175 fixed, 6 recorded) |
+| Audited so far | 116 (+1 partial, unverified) |
+| Findings open | 182 (176 fixed, 6 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -5662,4 +5662,59 @@ wrong reason is indistinguishable from a real one until you check the mechanism.
 `registry.get_plugin` calls `can_handle` and catches failures per plugin, so a
 broken plugin cannot take down the others; `arrow.py` and `avro.py` are thin
 wrappers whose errors name the file (`Error reading Avro file '<path>': ...`).
+
+### ⚠️ `ingest/core.py` — 347 LOC — the load chokepoint
+
+**Finding 182 — HIGH — a column that no longer exists silenced the tool meant
+to notice.** `cols` is an explicit request, and the loader honoured whatever
+part of it happened to exist:
+
+```
+WARNING Alias 'main': Specified columns not found: {'revenue'}.
+        Selecting available: ['id', 'amount']
+  columns actually checked: ['amount', 'id']
+  exit code: 0 | passed: True
+```
+
+A column renamed upstream — precisely the schema drift quivra is pointed at —
+produced a warning and a green run, with the checks for that column simply not
+happening. `validate_config` was silent about it too, so neither
+`--validate-config` nor the run itself said anything.
+
+Worse was the all-missing case: when *no* requested column existed the loader
+returned an **empty LazyFrame**, so every metric ran against nothing and still
+reported success.
+
+Both now raise, naming the alias, the file, the missing columns with a
+suggestion, and what is actually there:
+
+```
+Alias 'main': requested column(s) not present in /tmp/.../x.csv:
+  'amont' (did you mean 'amount'?). Available: id, amount
+
+  valid cols        -> (0, ['amount', 'id'])
+  one missing col   -> (2, [])
+```
+
+`degradation.continue_on_error` remains the way to tolerate partial failures
+deliberately.
+
+**Two existing tests asserted the defect.**
+`test_load_source_cols_selection_missing` checked that the missing column was
+dropped, a warning logged, and loading continued;
+`test_load_source_cols_all_missing` checked that an empty frame came back. Both
+were written deliberately and describe the behaviour accurately — they are not
+vacuous and their fixtures are not mislabelled. They encode a policy, and the
+policy is wrong for a data-quality tool: quivra's own precedent is to refuse a
+config that checks nothing (Finding 127), and this is the same situation
+arriving through the data instead of the config. Rewritten to assert the error,
+with a new test that a fully-valid `cols` list still selects exactly what was
+asked for.
+
+**verified_clean:** the load path names the file and alias on every failure
+(`File not found: <path> (alias: 'main')`, with "Did you mean one of these?"
+suggestions from `_suggest_similar_files`); `PolarsError` and unexpected
+exceptions are both wrapped with the path and alias rather than surfacing bare;
+`FileNotFoundError`, `ConfigError` and `DataIngestError` are re-raised
+unchanged rather than being swallowed into a generic wrapper.
 

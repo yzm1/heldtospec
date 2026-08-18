@@ -374,8 +374,23 @@ def test_load_source_cols_none(tmp_path):
     assert result.collect().is_empty()
 
 
-def test_load_source_cols_selection_missing(tmp_path, caplog):
-    """Test column selection with missing columns."""
+def test_load_source_cols_selection_missing(tmp_path):
+    """A requested column that does not exist is an error, not a warning.
+
+    This test ASSERTED THE DEFECT: it checked that `col3` was dropped, a
+    warning logged, and loading continued. `cols` is an explicit request, and
+    quietly honouring part of it is the failure quivra exists to catch - a
+    column renamed upstream produced a WARNING and a green run:
+
+        WARNING Alias 'main': Specified columns not found: {'revenue'}.
+                Selecting available: ['id', 'amount']
+        columns actually checked: ['amount', 'id']
+        exit code: 0 | passed: True
+
+    so the very drift the tool is pointed at was the drift that silenced it,
+    and `validate_config` was silent about it too. Tolerating partial failures
+    deliberately is what `degradation.continue_on_error` is for.
+    """
     csv_file = tmp_path / "data.csv"
     csv_file.write_text("col1,col2\n1,2\n3,4\n")
 
@@ -385,17 +400,32 @@ def test_load_source_cols_selection_missing(tmp_path, caplog):
         cols=["col1", "col3", "col4"],  # col3 and col4 don't exist
     )
 
-    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
-        result = load_source(source)
+    with pytest.raises(DataIngestError) as exc:
+        load_source(source)
 
-    schema = result.collect_schema()
-    assert "col1" in schema
-    assert "col3" not in schema
-    assert any("not found" in record.message for record in caplog.records)
+    message = str(exc.value)
+    assert "col3" in message and "col4" in message
+    assert "col1" not in message.split("Available:")[0]  # not blamed
+    assert "Available: col1, col2" in message
 
 
-def test_load_source_cols_all_missing(tmp_path, caplog):
-    """Test column selection when all columns are missing."""
+def test_load_source_cols_selection_all_present(tmp_path):
+    """The risk of the change above is rejecting requests that were fine."""
+    csv_file = tmp_path / "data.csv"
+    csv_file.write_text("col1,col2\n1,2\n3,4\n")
+
+    source = FileSource(alias="test", path=str(csv_file), cols=["col1"])
+    schema = load_source(source).collect_schema()
+    assert list(schema.names()) == ["col1"]
+
+
+def test_load_source_cols_all_missing(tmp_path):
+    """Also ASSERTED THE DEFECT, and the worse half of it.
+
+    When no requested column existed, the loader returned an empty LazyFrame
+    with a warning - a whole dataset silently empty, and every metric on it
+    computed against nothing.
+    """
     csv_file = tmp_path / "data.csv"
     csv_file.write_text("col1,col2\n1,2\n3,4\n")
 
@@ -405,11 +435,8 @@ def test_load_source_cols_all_missing(tmp_path, caplog):
         cols=["col_x", "col_y"],  # None exist
     )
 
-    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
-        result = load_source(source)
-
-    assert result.collect().is_empty()
-    assert any("No valid columns" in record.message for record in caplog.records)
+    with pytest.raises(DataIngestError, match="not present"):
+        load_source(source)
 
 
 def test_load_source_with_rename(tmp_path):
