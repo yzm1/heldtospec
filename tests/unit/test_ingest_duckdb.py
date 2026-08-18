@@ -182,3 +182,54 @@ def test_read_duckdb_query_with_parameters(sample_duckdb):
     assert df.shape[0] >= 1  # At least one product has sales > 100
     assert "product" in df.columns
     assert "total_sales" in df.columns
+
+
+# --- Added by the ingest/duckdb.py audit ------------------------------------
+#
+# `table` comes from user config and was pasted into SQL unquoted:
+#
+#     SELECT * FROM t"; DROP TABLE users; --
+#
+# `query` and `row_filter` are SQL fragments the user writes deliberately, so
+# they stay as they are; a table *name* is not, and quoting it correctly would
+# need dialect awareness, so anything that is not a plain identifier is
+# refused. The same guard covers ingest/sqlite.py and the `cols` list in
+# ingest/db.py - one rule in ingest/utils.py rather than three copies.
+
+
+class TestTableNamesCannotInjectSql:
+    def test_a_hostile_table_name_is_refused(self):
+        from quivra.errors import DataIngestError
+        from quivra.ingest.duckdb import _get_duckdb_query
+
+        with pytest.raises(DataIngestError, match="plain identifiers"):
+            _get_duckdb_query("/tmp/x.duckdb", table='t"; DROP TABLE users; --')
+
+    def test_a_semicolon_is_refused(self):
+        from quivra.errors import DataIngestError
+        from quivra.ingest.duckdb import _get_duckdb_query
+
+        with pytest.raises(DataIngestError):
+            _get_duckdb_query("/tmp/x.duckdb", table="t; DROP TABLE users")
+
+    def test_a_plain_table_name_still_works(self):
+        """The risk of the guard is refusing names that were fine."""
+        from quivra.ingest.duckdb import _get_duckdb_query
+
+        assert _get_duckdb_query("/tmp/x.duckdb", table="events") == (
+            "SELECT * FROM events"
+        )
+
+    def test_a_schema_qualified_name_still_works(self):
+        from quivra.ingest.duckdb import _get_duckdb_query
+
+        assert _get_duckdb_query("/tmp/x.duckdb", table="main.events") == (
+            "SELECT * FROM main.events"
+        )
+
+    def test_an_explicit_query_is_left_alone(self):
+        """`query` is a SQL fragment by design."""
+        from quivra.ingest.duckdb import _get_duckdb_query
+
+        sql = "SELECT a, b FROM t WHERE x > 1"
+        assert _get_duckdb_query("/tmp/x.duckdb", query=sql) == sql

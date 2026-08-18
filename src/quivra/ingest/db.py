@@ -3,6 +3,7 @@ import re
 import polars as pl
 
 from ..errors import DataIngestError, _mask_credentials
+from .utils import validate_sql_identifiers
 
 # Supported schemes by connectorx (used by Polars)
 SUPPORTED_SCHEMES = {
@@ -49,23 +50,6 @@ def _validate_db_uri(uri: str) -> None:
         )
 
 
-#: A column name safe to paste into SQL without dialect-specific quoting.
-_PLAIN_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-
-
-def _validate_sql_identifiers(cols: list[str]) -> None:
-    """Refuse column names that cannot be interpolated into SQL safely."""
-    unsafe = [c for c in cols if not _PLAIN_IDENTIFIER.match(c)]
-    if unsafe:
-        raise DataIngestError(
-            f"Column name(s) cannot be used in a database query: "
-            f"{', '.join(repr(c) for c in unsafe)}. Names must be plain "
-            f"identifiers (letters, digits and underscores, not starting with "
-            f"a digit). Select columns needing other characters in the `query` "
-            f"itself."
-        )
-
-
 def _read_database(
     uri: str, query: str, row_filter: str | None = None, cols: list[str] | None = None
 ) -> pl.LazyFrame:
@@ -94,7 +78,7 @@ def _read_database(
             # refuse anything that is not a plain identifier. A column that
             # genuinely needs spaces or punctuation can be selected in the
             # `query` itself, which the user writes deliberately.
-            _validate_sql_identifiers(cols)
+            validate_sql_identifiers(cols, kind="column")
             select_clause = ", ".join(cols)
 
         where_clause = ""

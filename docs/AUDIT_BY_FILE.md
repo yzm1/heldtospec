@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 118 (+1 partial, unverified) |
-| Findings open | 184 (178 fixed, 6 recorded) |
+| Audited so far | 121 (+1 partial, unverified) |
+| Findings open | 185 (179 fixed, 6 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -5781,4 +5781,38 @@ needed to change, not the sentence. Restored the original wording.
 attempted, and the unsupported-scheme message names the scheme without echoing
 the rest of the URI; the missing-`connectorx` path gives an install hint rather
 than a bare ImportError.
+
+### ⚠️ `ingest/duckdb.py` + `ingest/sqlite.py` — 300 LOC — SQL-backed file loaders
+
+**Finding 185 — HIGH (security) — `table` was interpolated into SQL unquoted,
+in both loaders.** The same defect as Finding 184's `cols`, on a different
+path, so fixing `db.py` alone would have left two doors open:
+
+```
+  duckdb -> SELECT * FROM t"; DROP TABLE users; --
+  sqlite -> SELECT * FROM t"; DROP TABLE users; --
+```
+
+`query` and `row_filter` are SQL fragments the user writes deliberately and are
+unchanged. A table *name* is not, so the identifier guard now applies to it —
+and rather than a third copy of the rule, `db.py`'s private helper moved to
+`ingest/utils.py` and all three call it. Table names may be schema-qualified;
+column names may not, since they are selected through a subquery alias:
+
+```
+  duckdb hostile  -> refused: Table name(s) cannot be used in a database query
+  sqlite hostile  -> refused: Table name(s) cannot be used in a database query
+  duckdb plain    -> SELECT * FROM events
+  duckdb schema   -> SELECT * FROM main.events
+  explicit query  -> SELECT 1 FROM t
+  row_filter      -> SELECT * FROM (SELECT * FROM events) AS _quivra_sub WHERE amount > 0
+```
+
+**verified_clean:** `_is_duckdb_file` distinguishes DuckDB from SQLite by magic
+bytes rather than trusting the extension, and names the file when it cannot
+tell (`Unknown database file format: <path>. Expected DuckDB or SQLite.`);
+`delta.py` checks the path exists before building the lazy plan, with a comment
+explaining that a missing table would otherwise surface on the first `.collect()`
+far from the loader — the same eager-check discipline as `sqlite.py`,
+`duckdb.py` and `json_streaming.py`.
 

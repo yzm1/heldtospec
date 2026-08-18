@@ -8,6 +8,7 @@ import polars as pl
 from ..errors import DataIngestError
 from .cache import CACHE_SIZE
 from .loaders import register_loader
+from .utils import validate_sql_identifiers
 
 
 def _get_sqlite_query(
@@ -17,6 +18,7 @@ def _get_sqlite_query(
     if query:
         base_query = query
     elif table:
+        validate_sql_identifiers([table], kind="table", allow_qualified=True)
         base_query = f"SELECT * FROM {table}"
     else:
         raise DataIngestError(

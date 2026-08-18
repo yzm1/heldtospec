@@ -13,6 +13,7 @@ from ..errors import DataIngestError
 from ..resources import ManagedFileHandle
 from .cache import CACHE_SIZE
 from .loaders import register_loader
+from .utils import validate_sql_identifiers
 
 
 def _is_duckdb_file(path: str) -> bool:
@@ -75,6 +76,7 @@ def _get_duckdb_query(
         return query
 
     if table:
+        validate_sql_identifiers([table], kind="table", allow_qualified=True)
         return f"SELECT * FROM {table}"
 
     # Neither specified - will read first table (handled in read_duckdb)

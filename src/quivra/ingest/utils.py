@@ -1,5 +1,6 @@
 import json
 import pathlib
+import re
 from difflib import get_close_matches
 from typing import Any, cast
 
@@ -57,6 +58,48 @@ def _suggest_similar_files(
         pass  # Silently fail if we can't search
 
     return similar_files[:3]  # Return up to 3 suggestions
+
+
+#: A name safe to paste into SQL without dialect-specific quoting. Tables may
+#: be schema-qualified with a single dot; columns may not, since they are
+#: selected from a subquery alias.
+_PLAIN_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_QUALIFIED_IDENTIFIER = re.compile(
+    r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$"
+)
+
+
+def validate_sql_identifiers(
+    names: list[str], *, kind: str = "column", allow_qualified: bool = False
+) -> None:
+    """Refuse names that cannot be interpolated into SQL safely.
+
+    `table`, and the `cols` list, come from user config and were pasted into
+    SQL unquoted:
+
+        SELECT * FROM t"; DROP TABLE users; --
+        SELECT id, x"; DROP TABLE users; -- FROM (SELECT * FROM t) AS _quivra_sub
+
+    Quoting correctly needs dialect awareness - `ingest/db.py` supports nine
+    schemes and MySQL disagrees with the rest about quoted identifiers - so the
+    safe answer is to refuse anything that is not a plain identifier. A name
+    needing spaces or punctuation can be used inside `query`, which the user
+    writes deliberately and which is a SQL fragment by design.
+    """
+    pattern = _QUALIFIED_IDENTIFIER if allow_qualified else _PLAIN_IDENTIFIER
+    unsafe = [n for n in names if not pattern.match(n)]
+    if unsafe:
+        shape = (
+            "letters, digits and underscores, optionally schema-qualified "
+            "with a single dot"
+            if allow_qualified
+            else "letters, digits and underscores, not starting with a digit"
+        )
+        raise DataIngestError(
+            f"{kind.capitalize()} name(s) cannot be used in a database query: "
+            f"{', '.join(repr(n) for n in unsafe)}. Names must be plain "
+            f"identifiers ({shape}). Use the `query` option for anything else."
+        )
 
 
 def _validate_column_names(columns: list[str], file_alias: str) -> None:

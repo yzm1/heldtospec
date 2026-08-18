@@ -90,3 +90,44 @@ def test_read_sqlite_connectorx_error_propagation(sqlite_db):
         with pytest.raises(DataIngestError) as excinfo:
             read_sqlite(sqlite_db, table="users")
         assert "Error reading SQLite with connectorx" in str(excinfo.value)
+
+
+# --- Added by the ingest/sqlite.py audit ------------------------------------
+#
+# Same defect as duckdb.py: `table` was interpolated into SQL unquoted, so a
+# name carrying a quote and a semicolon produced a second statement. `query`
+# and `row_filter` are deliberate SQL fragments and are unchanged.
+
+
+class TestTableNamesCannotInjectSql:
+    def test_a_hostile_table_name_is_refused(self):
+        from quivra.errors import DataIngestError
+        from quivra.ingest.sqlite import _get_sqlite_query
+
+        with pytest.raises(DataIngestError, match="plain identifiers"):
+            _get_sqlite_query('t"; DROP TABLE users; --', None, None)
+
+    def test_a_plain_table_name_still_works(self):
+        from quivra.ingest.sqlite import _get_sqlite_query
+
+        assert _get_sqlite_query("events", None, None) == "SELECT * FROM events"
+
+    def test_a_schema_qualified_name_still_works(self):
+        from quivra.ingest.sqlite import _get_sqlite_query
+
+        assert _get_sqlite_query("main.events", None, None) == (
+            "SELECT * FROM main.events"
+        )
+
+    def test_a_row_filter_still_applies(self):
+        """row_filter is a deliberate SQL fragment and is not an identifier."""
+        from quivra.ingest.sqlite import _get_sqlite_query
+
+        assert _get_sqlite_query("events", None, "amount > 0") == (
+            "SELECT * FROM (SELECT * FROM events) AS _quivra_sub WHERE amount > 0"
+        )
+
+    def test_an_explicit_query_is_left_alone(self):
+        from quivra.ingest.sqlite import _get_sqlite_query
+
+        assert _get_sqlite_query(None, "SELECT 1 FROM t", None) == "SELECT 1 FROM t"
