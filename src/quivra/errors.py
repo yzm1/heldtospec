@@ -711,7 +711,12 @@ def _mask_credentials(connection_string: str) -> str:
     # '@', because passwords may legitimately contain '@' - a non-greedy
     # [^@]+ stopped at the first one and left the remainder in the clear
     # ("mysql://admin:p@ssw0rd@host/db" -> "admin:****@ssw0rd@host/db").
-    masked = re.sub(r"(://[^:/@]+:).*(@)", r"\1****\2", connection_string)
+    # `:/{1,3}` rather than `://`: a malformed connection string is still a
+    # connection string, and `postgres:/user:pw@host/db` - a single slash,
+    # typed by hand - sailed through unmasked into an error message. This
+    # function's own docstring says it prefers over-masking, and a value
+    # shaped like credentials is one whether or not the URI parses.
+    masked = re.sub(r"(:/{1,3}[^:/@]+:).*(@)", r"\1****\2", connection_string)
 
     # key=value style, for every known credential key.
     for key in _CREDENTIAL_KEYS:

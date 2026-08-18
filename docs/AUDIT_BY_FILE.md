@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 116 (+1 partial, unverified) |
-| Findings open | 182 (176 fixed, 6 recorded) |
+| Audited so far | 118 (+1 partial, unverified) |
+| Findings open | 184 (178 fixed, 6 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -5717,4 +5717,68 @@ suggestions from `_suggest_similar_files`); `PolarsError` and unexpected
 exceptions are both wrapped with the path and alias rather than surfacing bare;
 `FileNotFoundError`, `ConfigError` and `DataIngestError` are re-raised
 unchanged rather than being swallowed into a generic wrapper.
+
+### ⚠️ `ingest/db.py` — 94 LOC — database sources
+
+Two findings, both where user config meets SQL.
+
+**Finding 183 — HIGH (security) — a connection string was echoed verbatim into
+an error message.** A connection string is exactly where a password lives:
+
+```
+Invalid database URI: 'postgres:/user:sup3rs3cret@host/db'.
+  Must contain '://' separator.
+```
+
+straight into the log, the CLI error panel and any CI transcript. `quivra`
+already has `_mask_credentials`, used by `errors.py` and by the Slack, Teams and
+email output plugins — `ingest` was the one place that never reached for it.
+
+**And the masker would not have caught this case anyway.** Its pattern required
+`://`, while this branch fires precisely because that is missing. Extended to
+`:/{1,3}`, which matches the function's own stated preference for over-masking:
+
+```
+  postgres:/user:****@host/db
+  postgres://user:****@host/db
+  mysql://admin:****@host/db      (an earlier fix: password matched to the LAST '@')
+```
+
+The message no longer echoes the URI at all — it names the intended scheme and
+what was wrong with it, which is the part a user needs.
+
+**Finding 184 — HIGH (security) — column names were pasted into SQL unquoted.**
+Under a comment reading *"simple quoting might be needed, but assuming clear
+names for now"*:
+
+```
+  generated SQL:
+    SELECT id, x"; DROP TABLE users; -- FROM (SELECT * FROM t) AS _quivra_sub
+```
+
+Quoting correctly needs dialect awareness — this module supports nine schemes,
+and MySQL disagrees with the rest about quoted identifiers — so the safe answer
+is to refuse anything that is not a plain identifier. A column genuinely
+needing spaces or punctuation can be selected in the `query`, which the user
+writes deliberately:
+
+```
+  hostile   refused: Column name(s) cannot be used in a database query: 'x"; DROP TABLE users; --'
+  spaces    refused: Column name(s) cannot be used in a database query: 'order date'
+  ordinary  allowed -> SELECT id, amount_usd, _private FROM (SELECT * FROM t) AS _quivra_sub
+```
+
+Reachable from config alone, and config values can come from the environment —
+see Finding 126, where an environment variable could inject YAML structure.
+
+**One existing test was simply RIGHT.** `test_validate_db_uri_invalid_format`
+asserts the message contains "Must contain '://' separator", and my rewrite had
+changed that wording for no reason. The test was not vacuous, its fixture was
+not mislabelled, and it did not assert the defect — only the credential echo
+needed to change, not the sentence. Restored the original wording.
+
+**verified_clean:** `SUPPORTED_SCHEMES` is checked before any connection is
+attempted, and the unsupported-scheme message names the scheme without echoing
+the rest of the URI; the missing-`connectorx` path gives an install hint rather
+than a bare ImportError.
 

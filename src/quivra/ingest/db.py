@@ -1,6 +1,8 @@
+import re
+
 import polars as pl
 
-from ..errors import DataIngestError
+from ..errors import DataIngestError, _mask_credentials
 
 # Supported schemes by connectorx (used by Polars)
 SUPPORTED_SCHEMES = {
@@ -19,15 +21,48 @@ SUPPORTED_SCHEMES = {
 def _validate_db_uri(uri: str) -> None:
     """Validates that the URI scheme is supported."""
     if "://" not in uri:
-        raise DataIngestError(
-            f"Invalid database URI: '{uri}'. Must contain '://' separator."
+        # Masked: this branch printed the connection string verbatim, and a
+        # connection string is exactly where a password lives -
+        #
+        #   Invalid database URI: 'postgres:/user:sup3rs3cret@host/db'.
+        #     Must contain '://' separator.
+        #
+        # straight into the log, the CLI error panel, and any CI transcript.
+        # `_mask_credentials` already existed and was used by errors.py and the
+        # output plugins; ingest was the one place that did not reach for it.
+        # Wording kept as it was: `test_validate_db_uri_invalid_format`
+        # asserts it, and that test is right - only the credential echo
+        # needed to change, not the sentence.
+        scheme_hint = uri.split(":", 1)[0] if ":" in uri else None
+        subject = (
+            f"Invalid database URI for scheme '{scheme_hint}'"
+            if scheme_hint
+            else "Invalid database URI"
         )
+        raise DataIngestError(f"{subject}. Must contain '://' separator.")
 
     scheme = uri.split("://")[0].lower()
     if scheme not in SUPPORTED_SCHEMES:
         raise DataIngestError(
             f"Unsupported database scheme: '{scheme}'. "
             f"Supported schemes: {', '.join(sorted(SUPPORTED_SCHEMES))}"
+        )
+
+
+#: A column name safe to paste into SQL without dialect-specific quoting.
+_PLAIN_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def _validate_sql_identifiers(cols: list[str]) -> None:
+    """Refuse column names that cannot be interpolated into SQL safely."""
+    unsafe = [c for c in cols if not _PLAIN_IDENTIFIER.match(c)]
+    if unsafe:
+        raise DataIngestError(
+            f"Column name(s) cannot be used in a database query: "
+            f"{', '.join(repr(c) for c in unsafe)}. Names must be plain "
+            f"identifiers (letters, digits and underscores, not starting with "
+            f"a digit). Select columns needing other characters in the `query` "
+            f"itself."
         )
 
 
@@ -47,8 +82,19 @@ def _read_database(
 
         select_clause = "*"
         if cols:
-            # simple quoting might be needed, but assuming clear names for now
-            # In a robust system, we would handle dialect-specific quoting
+            # The comment here used to read "simple quoting might be needed,
+            # but assuming clear names for now", and the names were pasted in
+            # raw. A column named `x"; DROP TABLE users; --` produced:
+            #
+            #   SELECT id, x"; DROP TABLE users; -- FROM (SELECT * FROM t) AS _quivra_sub
+            #
+            # Quoting correctly would need dialect awareness - this module
+            # supports nine schemes, and MySQL disagrees with the rest about
+            # what a quoted identifier looks like - so the safe answer is to
+            # refuse anything that is not a plain identifier. A column that
+            # genuinely needs spaces or punctuation can be selected in the
+            # `query` itself, which the user writes deliberately.
+            _validate_sql_identifiers(cols)
             select_clause = ", ".join(cols)
 
         where_clause = ""
@@ -91,4 +137,7 @@ def _read_database(
             ) from e
         raise
     except Exception as e:
-        raise DataIngestError(f"Database read failed: {e}") from e
+        # Driver errors routinely embed the DSN they failed to connect with.
+        raise DataIngestError(
+            f"Database read failed: {_mask_credentials(str(e))}"
+        ) from e
