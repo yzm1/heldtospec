@@ -8,6 +8,8 @@ from quivra.lineage.builder import LineageBuilder
 from quivra.lineage.models import NodeType
 from quivra.lineage.renderers.dot import DotRenderer
 from quivra.lineage.renderers.mermaid import MermaidRenderer
+from quivra.metric_loader import discover_and_load_all_metrics
+from quivra.registry import get_all_metrics
 
 
 def register_lineage_commands(subparsers):
@@ -210,7 +212,11 @@ def _handle_validate(args) -> int:
     graph = builder.build()
     analyzer = ImpactAnalyzer(graph)
 
-    issues = analyzer.validate()
+    # Loaded exactly the way a run loads them - `current_config` is what picks
+    # up a config's own metric packages - so validate sees the same metric
+    # universe the run will, and a custom metric is not reported as unknown.
+    discover_and_load_all_metrics(current_config=config)
+    issues = analyzer.validate(known_metrics=set(get_all_metrics()))
     if not issues:
         print("Lineage validation passed. No issues found.")
         return ExitCode.SUCCESS

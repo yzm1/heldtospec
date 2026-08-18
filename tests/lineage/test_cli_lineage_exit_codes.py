@@ -123,3 +123,95 @@ class TestUnknownNodesAreNotNoImpact:
         monkeypatch.chdir(configs)
         args = _args(configs, "deps", check="t")
         assert handle_lineage_command(args) == ExitCode.SUCCESS
+
+
+class TestValidateCatchesWhatTheRunWouldReject:
+    """Through the real handler, not just the analyzer.
+
+    The metric check only works because the handler loads metrics the same way
+    a run does - `discover_and_load_all_metrics(current_config=config)`, which
+    is what picks up a config's own `metric_packages`. Get that wrong and the
+    command turns into a false-failure generator for anyone with a custom
+    metric, which is worse than the miss it replaces.
+    """
+
+    def _write(self, configs, name, body):
+        (configs / name).write_text(body, encoding="utf-8")
+        return name
+
+    def test_an_undefined_dataset_fails_the_gate(self, configs, monkeypatch, capsys):
+        monkeypatch.chdir(configs)
+        name = self._write(
+            configs,
+            "dangling.yaml",
+            "sources:\n"
+            "  - name: d\n"
+            "    files: [{alias: main, path: d.csv}]\n"
+            "validate:\n"
+            "  - name: t\n"
+            "    dataset: d\n"
+            "    scope: table\n"
+            "    checks: [row_count]\n"
+            "  - name: t2\n"
+            "    dataset: NO_SUCH_DATASET\n"
+            "    scope: table\n"
+            "    checks: [row_count]\n",
+        )
+        assert (
+            handle_lineage_command(_args(configs, "validate", name)) != ExitCode.SUCCESS
+        )
+        out = capsys.readouterr().out
+        assert "NO_SUCH_DATASET" in out
+        assert "t2" in out
+
+    def test_an_unregistered_metric_fails_the_gate(self, configs, monkeypatch, capsys):
+        monkeypatch.chdir(configs)
+        name = self._write(
+            configs,
+            "badmetric.yaml",
+            "sources:\n"
+            "  - name: d\n"
+            "    files: [{alias: main, path: d.csv}]\n"
+            "validate:\n"
+            "  - name: t\n"
+            "    dataset: d\n"
+            "    scope: table\n"
+            "    checks: [no_such_metric_at_all]\n",
+        )
+        assert (
+            handle_lineage_command(_args(configs, "validate", name)) != ExitCode.SUCCESS
+        )
+        assert "no_such_metric_at_all" in capsys.readouterr().out
+
+    def test_a_config_supplied_metric_package_is_not_reported_unknown(
+        self, configs, monkeypatch
+    ):
+        """The false-positive that would make this check unusable."""
+        monkeypatch.chdir(configs)
+        monkeypatch.syspath_prepend(str(configs))
+        (configs / "quivra_custom_metrics_probe").mkdir()
+        (configs / "quivra_custom_metrics_probe" / "__init__.py").write_text(
+            "from quivra.registry import register\n"
+            "\n"
+            "\n"
+            '@register(description="probe")\n'
+            "def probe_custom_metric_for_lineage(df) -> float:\n"
+            "    return 1.0\n",
+            encoding="utf-8",
+        )
+        name = self._write(
+            configs,
+            "custom.yaml",
+            "metric_packages: [quivra_custom_metrics_probe]\n"
+            "sources:\n"
+            "  - name: d\n"
+            "    files: [{alias: main, path: d.csv}]\n"
+            "validate:\n"
+            "  - name: t\n"
+            "    dataset: d\n"
+            "    scope: table\n"
+            "    checks: [probe_custom_metric_for_lineage]\n",
+        )
+        assert (
+            handle_lineage_command(_args(configs, "validate", name)) == ExitCode.SUCCESS
+        )

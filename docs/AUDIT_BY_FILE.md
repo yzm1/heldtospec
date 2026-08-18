@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 134 (+1 partial, unverified) |
-| Findings open | 187 (181 fixed, 6 recorded) |
+| Audited so far | 136 (+1 partial, unverified) |
+| Findings open | 188 (182 fixed, 6 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -5919,3 +5919,71 @@ subprocess over a config whose dataset is named `sales "quoted" [ds]`.
 
 This is the eleventh instance of untrusted data interpolated into markup
 (after the Rich markup, markdown and HTML repr findings).
+
+### ⚠️ `lineage/analyzer.py` — 160 LOC — impact analysis and validation (+ `builder.py`, `cli/lineage.py`)
+
+**Finding 188 — MEDIUM — `lineage validate` checked the one thing that cannot
+go wrong and missed the two that do.** `validate()` ran three checks: cycles,
+unused datasets, unused columns. Cycles are impossible in this graph by
+construction — every edge runs check → {dataset → file, column → dataset,
+metric}, and check nodes never have an incoming edge — so that check can never
+fire. Meanwhile both referential errors sailed through:
+
+```
+$ quivra lineage validate -c dangling.yaml
+Lineage validation passed. No issues found.            exit 0
+$ quivra -c dangling.yaml
+ERROR Task 't2' references unknown data source 'NO_SUCH_DATASET'.
+      Defined data sources: ['sales'].                 exit 2
+
+$ quivra lineage validate -c badmetric.yaml
+Lineage validation passed. No issues found.            exit 0
+$ quivra -c badmetric.yaml
+Metric 'no_such_metric_at_all' not found. Available metrics: [...]  exit 1
+```
+
+The dataset name vanished because `builder.py` adds the check→dataset edge only
+`if self.graph.get_node(ds_id)`, so an unresolved reference leaves the check
+node floating with nothing recording what it asked for. The metric name
+survived but the graph gains a metric node for any string at all, so a typo
+rendered as a perfectly ordinary metric. A pre-flight command that passes
+configs the run refuses is worse than no pre-flight command, because CI trusts
+it.
+
+`builder.py` now records `dataset` in the check node's metadata even when it
+does not resolve — that is exactly the case that needs seeing — and
+`_check_missing_datasets` reports it. `_check_unknown_metrics` takes the set of
+metric names rather than reaching for the registry itself, because a config's
+own `metric_packages` can extend that registry; `_handle_validate` loads
+metrics with `discover_and_load_all_metrics(current_config=config)`, the same
+call the run makes, and passes the result. Passing `known_metrics=None` skips
+the metric check rather than guessing.
+
+**The false positive was the real risk**, so it is pinned: a config declaring
+`metric_packages: [pkg]` whose metric loads must pass. Verified by hand first,
+and the first attempt at that probe was worthless — `python -m` puts the
+current directory on `sys.path`, so the "package not importable" arm had it
+importable too and both arms passed. Re-run from a directory where
+`find_spec('mypkg')` is `False`:
+
+```
+not importable -> [ERROR] Metric 'my_custom_metric' is not registered   exit 1
+on PYTHONPATH  -> Lineage validation passed. No issues found.           exit 0
+```
+
+Nine tests across `tests/lineage/test_analyzer.py` and
+`test_cli_lineage_exit_codes.py`; teeth confirmed, 6 fail without the change.
+
+**verified_clean:** `_get_upstream_nodes`/`_get_downstream_nodes` return `[]`
+for an unknown id, but every CLI caller now checks `graph.get_node(...)` first
+and reports it (fixed earlier in `cli/lineage.py`), so the silent empty answer
+is no longer reachable from the command line. `_check_cycles` is retained
+despite being unreachable today: it is cheap, and `EdgeType` has `GOVERNS` and
+`VALIDATES` members with no builder that emits them, so the edge set is not
+final.
+
+**Noted, not fixed:** `LineageGraph.get_upstream` and `get_downstream` in
+`models.py` have their docstrings the wrong way round — `get_upstream` returns
+the nodes that *depend on* the given node, not the ones it depends on. The
+analyzer uses them correctly, so nothing is broken; the comment is. Left for
+the `models.py` entry.

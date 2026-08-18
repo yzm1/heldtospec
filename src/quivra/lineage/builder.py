@@ -57,7 +57,10 @@ class LineageBuilder:
                 id=check_id,
                 type=NodeType.CHECK,
                 label=task.name,
-                metadata={"scope": task.scope},
+                # `dataset` is recorded even when it does not resolve - that
+                # is exactly the case `_check_missing_datasets` needs to see,
+                # and the edge below is not added for it.
+                metadata={"scope": task.scope, "dataset": task.data_source_name},
             )
             self.graph.add_node(check_node)
 

@@ -152,3 +152,130 @@ def test_impact_file(sample_graph):
     assert "dataset:ds1" in impact_ids
     assert "check:check1" in impact_ids
     assert "check:check2" in impact_ids
+
+
+class TestValidateCatchesReferencesTheRunWillReject:
+    """`lineage validate` answered "No issues found" for configs the run refused.
+
+    Two referential errors got through. The builder drops the check-to-dataset
+    edge when the dataset is not defined, so the check node just floats free
+    and nothing downstream notices; and the graph gains a metric node for any
+    string at all, so a typo rendered as a perfectly ordinary metric::
+
+        $ quivra lineage validate -c dangling.yaml
+        Lineage validation passed. No issues found.          exit 0
+        $ quivra -c dangling.yaml
+        ERROR Task 't2' references unknown data source 'NO_SUCH_DATASET'.
+              Defined data sources: ['sales'].                exit 2
+
+    Meanwhile `validate` did check for cycles, which this graph cannot contain:
+    every edge runs check -> {dataset -> file, column -> dataset, metric}, and
+    check nodes never have incoming edges. It was checking the one thing that
+    cannot go wrong and missing the two that do.
+    """
+
+    def _graph(self, tasks, sources=("ds1",)):
+        config = RootConfig(
+            data_sources=[
+                DataSourceDefinition(
+                    name=name, files=[FileSource(alias="f1", path="data.csv")]
+                )
+                for name in sources
+            ],
+            analysis_tasks=tasks,
+        )
+        return LineageBuilder(config).build()
+
+    def test_a_dataset_that_is_not_defined_is_an_error(self):
+        graph = self._graph(
+            [
+                AnalysisTask(
+                    name="t2",
+                    dataset="NO_SUCH_DATASET",
+                    scope="table",
+                    checks=["row_count"],
+                )
+            ]
+        )
+        issues = ImpactAnalyzer(graph).validate()
+        missing = [i for i in issues if i.type == "missing_dataset"]
+        assert len(missing) == 1
+        assert missing[0].severity == "error"
+        assert missing[0].node_id == "check:t2"
+        assert "NO_SUCH_DATASET" in missing[0].message
+        assert "['ds1']" in missing[0].message
+
+    def test_a_dataset_that_is_defined_is_not_reported(self):
+        graph = self._graph(
+            [
+                AnalysisTask(
+                    name="t1", dataset="ds1", scope="table", checks=["row_count"]
+                )
+            ]
+        )
+        issues = ImpactAnalyzer(graph).validate()
+        assert not [i for i in issues if i.type == "missing_dataset"]
+
+    def test_an_unregistered_metric_is_an_error_when_the_names_are_supplied(self):
+        graph = self._graph(
+            [
+                AnalysisTask(
+                    name="t1",
+                    dataset="ds1",
+                    scope="table",
+                    checks=["row_count", "no_such_metric_at_all"],
+                )
+            ]
+        )
+        issues = ImpactAnalyzer(graph).validate(known_metrics={"row_count"})
+        unknown = [i for i in issues if i.type == "unknown_metric"]
+        assert len(unknown) == 1
+        assert unknown[0].node_id == "metric:no_such_metric_at_all"
+        assert "['t1']" in unknown[0].message, unknown[0].message
+
+    def test_metric_names_are_not_guessed_at_when_they_are_not_supplied(self):
+        """The analyzer has no business inventing a registry - a config's own
+        `metric_packages` can extend it, and the CLI is what knows that."""
+        graph = self._graph(
+            [
+                AnalysisTask(
+                    name="t1",
+                    dataset="ds1",
+                    scope="table",
+                    checks=["no_such_metric_at_all"],
+                )
+            ]
+        )
+        assert not [
+            i for i in ImpactAnalyzer(graph).validate() if i.type == "unknown_metric"
+        ]
+
+    def test_a_real_metric_is_not_reported(self):
+        from quivra.metric_loader import discover_and_load_all_metrics
+        from quivra.registry import get_all_metrics
+
+        discover_and_load_all_metrics()
+        graph = self._graph(
+            [
+                AnalysisTask(
+                    name="t1", dataset="ds1", scope="table", checks=["row_count"]
+                )
+            ]
+        )
+        issues = ImpactAnalyzer(graph).validate(known_metrics=set(get_all_metrics()))
+        assert not [i for i in issues if i.type == "unknown_metric"]
+
+    def test_the_builder_records_the_dataset_a_check_asked_for(self):
+        """Recorded even when it does not resolve - that is the case that
+        needs seeing, and it is the only place the name survives."""
+        graph = self._graph(
+            [
+                AnalysisTask(
+                    name="t2", dataset="gone", scope="table", checks=["row_count"]
+                )
+            ]
+        )
+        assert graph.nodes["check:t2"].metadata["dataset"] == "gone"
+        assert not [
+            e for e in graph.edges if e.source == "check:t2" and "dataset:" in e.target
+        ]
