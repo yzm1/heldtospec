@@ -7,6 +7,26 @@ from quivra.metric_result import MetricResult
 from quivra.registry import register
 
 
+def _non_numeric(dtype) -> bool:
+    """True when a column's dtype is one the numeric metrics decline.
+
+    Their `__call__` has always checked `schema[col].is_numeric()` and returned
+    None with a warning. Their `expression` could not check anything, because
+    it was handed a column name and nothing else - so the batched path, which
+    is the default, answered where the direct path refused::
+
+        column_max on a string column   batched -> 'gamma'   direct -> None
+        column_mean on a date column    batched -> datetime(2024, 1, 1, 12, 0)
+        column_sum on a boolean column  batched -> 2
+
+    The evaluator now passes the dtype alongside the column name. Returning
+    None from `expression` makes the evaluator skip batching for that metric
+    and fall through to `__call__`, which produces the refusal and the warning
+    exactly as it always did.
+    """
+    return dtype is not None and not dtype.is_numeric()
+
+
 @register
 class DataExistsInSlice:
     """Checks if a DataFrame slice contains any data rows. Returns 1 if rows > 0, else 0."""
@@ -161,9 +181,11 @@ class ColumnMean:
             logger.error(f"Error calculating mean for column '{col_name}': {e}")
             return MetricResult(value=None, error=str(e))
 
-    def expression(self, col: str | None = None, **params) -> pl.Expr:
-        if not col:
-            return pl.lit(None)
+    def expression(
+        self, col: str | None = None, dtype=None, **params
+    ) -> pl.Expr | None:
+        if not col or _non_numeric(dtype):
+            return None if col else pl.lit(None)
         return pl.col(col).mean()
 
 
@@ -198,9 +220,11 @@ class ColumnStddev:
             )
             return MetricResult(value=None, error=str(e))
 
-    def expression(self, col: str | None = None, **params) -> pl.Expr:
-        if not col:
-            return pl.lit(None)
+    def expression(
+        self, col: str | None = None, dtype=None, **params
+    ) -> pl.Expr | None:
+        if not col or _non_numeric(dtype):
+            return None if col else pl.lit(None)
         return pl.col(col).std()
 
 
@@ -233,9 +257,11 @@ class ColumnMin:
             logger.error(f"Error calculating minimum for column '{col_name}': {e}")
             return MetricResult(value=None, error=str(e))
 
-    def expression(self, col: str | None = None, **params) -> pl.Expr:
-        if not col:
-            return pl.lit(None)
+    def expression(
+        self, col: str | None = None, dtype=None, **params
+    ) -> pl.Expr | None:
+        if not col or _non_numeric(dtype):
+            return None if col else pl.lit(None)
         return pl.col(col).min()
 
 
@@ -268,9 +294,11 @@ class ColumnMax:
             logger.error(f"Error calculating maximum for column '{col_name}': {e}")
             return MetricResult(value=None, error=str(e))
 
-    def expression(self, col: str | None = None, **params) -> pl.Expr:
-        if not col:
-            return pl.lit(None)
+    def expression(
+        self, col: str | None = None, dtype=None, **params
+    ) -> pl.Expr | None:
+        if not col or _non_numeric(dtype):
+            return None if col else pl.lit(None)
         return pl.col(col).max()
 
 
@@ -303,9 +331,11 @@ class ColumnMedian:
             logger.error(f"Error calculating median for column '{col_name}': {e}")
             return MetricResult(value=None, error=str(e))
 
-    def expression(self, col: str | None = None, **params) -> pl.Expr:
-        if not col:
-            return pl.lit(None)
+    def expression(
+        self, col: str | None = None, dtype=None, **params
+    ) -> pl.Expr | None:
+        if not col or _non_numeric(dtype):
+            return None if col else pl.lit(None)
         return pl.col(col).median()
 
 
@@ -367,9 +397,19 @@ class ColumnPercentile:
             logger.error(f"Error calculating percentile for column '{col_name}': {e}")
             return MetricResult(value=None, error=str(e))
 
-    def expression(self, col: str | None = None, *, p: int = 50, **kwargs) -> pl.Expr:
+    def expression(
+        self, col: str | None = None, *, p: int | None = None, dtype=None, **kwargs
+    ) -> pl.Expr | None:
+        # `p` is declared required and `__call__` requires it, but this
+        # defaulted it to 50 - so a config that named the metric and
+        # forgot the percentile got the median, silently, with no
+        # error and nothing in the result saying which percentile it
+        # was. Returning None declines the batch and lets `__call__`
+        # raise the missing-argument error the user needs to see.
         if not col:
             return pl.lit(None)
+        if p is None or _non_numeric(dtype):
+            return None
         q = p / 100.0
         return pl.col(col).quantile(q, interpolation="linear")
 
@@ -430,7 +470,7 @@ class ColumnLengthStats:
             # Compute length statistics using Polars expressions
             stats = (
                 df.select(
-                    [pl.col(col_name).str.len_bytes().drop_nulls().alias("lengths")]
+                    [pl.col(col_name).str.len_chars().drop_nulls().alias("lengths")]
                 )
                 .select(
                     [
@@ -506,9 +546,11 @@ class ColumnSum:
             logger.error(f"Error calculating sum for column '{col_name}': {e}")
             return MetricResult(value=None, error=str(e))
 
-    def expression(self, col: str | None = None, **params) -> pl.Expr:
-        if not col:
-            return pl.lit(None)
+    def expression(
+        self, col: str | None = None, dtype=None, **params
+    ) -> pl.Expr | None:
+        if not col or _non_numeric(dtype):
+            return None if col else pl.lit(None)
         return pl.col(col).sum()
 
 
@@ -529,7 +571,14 @@ class ColumnMinLength:
             return MetricResult(value=None, error=f"Column {col_name} is not string")
 
         try:
-            min_len = df.select(pl.col(col_name).str.len_bytes().min()).collect().item()
+            # `len_chars`, not `len_bytes`. These numbers get read next to
+            # `string_length_range`, which counts characters, and `quivra infer`
+            # writes that rule from character counts too. Counting bytes here
+            # made quivra contradict itself on any non-ASCII column: for
+            # ["naïve", "café"] it reported lengths of 5 to 6 while
+            # `string_length_range(min_length=4, max_length=5)` simultaneously
+            # certified that no value was outside 4 to 5.
+            min_len = df.select(pl.col(col_name).str.len_chars().min()).collect().item()
 
             return MetricResult(value=float(min_len) if min_len is not None else None)
         except Exception as e:
@@ -554,7 +603,7 @@ class ColumnMaxLength:
             return MetricResult(value=None, error=f"Column {col_name} is not string")
 
         try:
-            max_len = df.select(pl.col(col_name).str.len_bytes().max()).collect().item()
+            max_len = df.select(pl.col(col_name).str.len_chars().max()).collect().item()
 
             return MetricResult(value=float(max_len) if max_len is not None else None)
         except Exception as e:

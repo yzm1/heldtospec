@@ -100,7 +100,6 @@ def _serialize_metric_value(metric_name: str, task_name: str, value: Any) -> Any
     return value  # Return scalars as is
 
 
-
 def _process_metric_result(
     metric_name: str, task_name: str, result: MetricResult
 ) -> dict[str, Any]:
@@ -272,7 +271,8 @@ def _evaluate_iterative_column_metrics(  # Covers column_global, grouped_column_
     This includes 'column_global', 'grouped_column_iterative', and 'slice_column_iterative'.
     """
     results: list[dict[str, Any]] = []
-    current_cols = slice_lf.collect_schema().names()
+    slice_schema = slice_lf.collect_schema()
+    current_cols = slice_schema.names()
     if not current_cols:
         logger.warning(
             f"AnalysisTask '{task_config.name}', meta: {meta_info}: Slice has no columns. Skipping."
@@ -307,7 +307,20 @@ def _evaluate_iterative_column_metrics(  # Covers column_global, grouped_column_
                         # Access the expression method from the wrapper (or underlying callable)
                         metric_callable = metadata.callable
                         if hasattr(metric_callable, "expression"):
-                            expr = metric_callable.expression(col=col_name, **params)
+                            # The dtype goes with the column name. Without
+                            # it an expression cannot do what the direct call
+                            # does: `column_max.__call__` refuses a
+                            # non-numeric column and returns None, while
+                            # `pl.col(c).max()` cheerfully returns 'gamma'.
+                            # Every shipped `expression` takes `**params`, so
+                            # one that does not want it ignores it; one that
+                            # cannot accept it raises and is caught below,
+                            # which just means no batching for that metric.
+                            expr = metric_callable.expression(
+                                col=col_name,
+                                dtype=slice_schema.get(col_name),
+                                **params,
+                            )
                             if expr is not None:
                                 batch_items.append(
                                     (col_name, m_name, params, expr, meta_info)
@@ -637,6 +650,11 @@ def yield_analysis_task_results(
                 task_config,
                 references_dict,
                 streaming=streaming,
+                # Dropped here, so `--no-batch-metrics` did nothing at all
+                # unless `--parallel` was also given: the executor branch above
+                # passes it positionally, this one did not, and the default is
+                # True.
+                batch_metrics=batch_metrics,
             )
 
     if processed_slices_count == 0:

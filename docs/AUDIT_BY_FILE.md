@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 140 (+1 partial, unverified) |
-| Findings open | 193 (187 fixed, 6 recorded) |
+| Audited so far | 141 (+1 partial, unverified) |
+| Findings open | 197 (191 fixed, 6 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -6140,3 +6140,113 @@ mapping each registered name back to `__module__` after a full import), so the
 walk order that discovery imposes cannot change which implementation wins.
 `validity/` and `cross_table/` have real `__init__.py` re-exports; `llm/` and
 `ml/` are empty packages that register nothing.
+
+### ⚠️ `metrics/basic_stats.py` — 562 LOC — the batchable metrics (+ `evaluator.py`)
+
+All ten batchable metrics in quivra live in this file. Each carries a
+`__call__` and an `expression`; the evaluator prefers `expression`, and
+batching is the default, so `expression` is what a user normally gets. The two
+were compared by running both over ten frames — ints, floats, nulls, all-null,
+single row, empty, duplicates, strings, dates, booleans — with the harness
+first proved on a deliberately wrong expression, since a comparison that
+cannot fail proves nothing.
+
+**Finding 194 — HIGH — the default path answered where the direct path
+refused.** `__call__` on the numeric metrics has always checked
+`schema[col].is_numeric()` and returned None with a warning. `expression` was
+handed a column name and nothing else, so it could not check anything:
+
+```
+column_max     strings  __call__=None  expression='c'
+column_max     dates    __call__=None  expression=datetime.date(2024, 1, 2)
+column_mean    dates    __call__=None  expression=datetime.datetime(2024, 1, 1, 12, 0)
+column_mean    bools    __call__=None  expression=0.6666666666666666
+column_sum     bools    __call__=None  expression=2
+column_stddev  bools    __call__=None  expression=0.5773502691896258
+```
+
+Seven metrics, three dtypes. End to end on a two-column CSV:
+
+```
+columns: {name: [column_max, column_min]}      # 'name' is a string column
+  batched (the default) -> column_max = gamma,  column_min = alpha
+  not batched           -> column_max = None,   column_min = None  (+ warning)
+```
+
+`scope: each_column` applies a metric to every column, so aiming a numeric
+metric at a string column is the ordinary case rather than a contrived one,
+and a threshold on `column_max` would then be comparing strings. Note this was
+only reachable when the whole batch succeeded: mixing `column_mean` into the
+same batch made Polars raise, the evaluator caught it and fell back, and every
+answer came out right — which is why a smaller config is the one that shows
+the bug.
+
+The evaluator now passes the column's dtype alongside its name, and an
+`expression` that cannot answer returns None. Returning None declines batching
+for that one metric and falls through to `__call__`, so the refusal and the
+warning are produced exactly as before. Every shipped `expression` already
+took `**params`, so the new keyword is ignored by the ones that do not want
+it, and one that cannot accept it raises into the evaluator's existing
+`except`, which just means no batching for that metric.
+
+**Finding 195 — HIGH — `column_percentile` substituted the median for a
+missing required parameter.** `p` is declared `required: True` in the
+`@register` call and `__call__` takes it positionally, but `expression` had
+`p: int = 50`. So:
+
+```
+columns: {a: [column_percentile]}     # no percentile given
+  before: value 3.0, exit 0           <- the median, unlabelled
+  after:  MetricError: ColumnPercentile.__call__() missing 1 required
+          positional argument: 'p'    exit 4
+```
+
+The user asked for "a percentile", was given the median, and nothing in the
+result said which percentile had been computed. `expression` now returns None
+when `p` is absent, which hands the call to `__call__` and produces the error.
+
+**Finding 196 — MEDIUM — quivra contradicted itself about string length.**
+`column_min_length`, `column_max_length` and `column_length_stats` used
+`str.len_bytes()`; `string_length_range` — the validator — uses
+`str.len_chars()`, and `infer/ranges.py` writes that rule from character
+counts, with a comment already explaining why. On `["naïve", "café"]`:
+
+```
+before:  column_min_length 5.0   column_max_length 6.0   stats min/max 5/6
+         string_length_range(min_length=4, max_length=5) -> 0 outside
+after:   column_min_length 4.0   column_max_length 5.0   stats min/max 4/5
+         string_length_range(min_length=4, max_length=5) -> 0 outside
+```
+
+Before the fix quivra reported a column whose lengths ran 5 to 6 while
+simultaneously certifying that no value fell outside 4 to 5. ASCII data is
+unaffected, which is why it survived. `profile/analyzers/string.py` still
+counts bytes — recorded as IC-67 for when `profile/` comes up.
+
+**Finding 197 — MEDIUM — `--no-batch-metrics` did nothing unless `--parallel`
+was also given.** `yield_analysis_task_results` accepts the flag and forwards
+it to `_process_slice_safe` positionally in the executor branch and *not at
+all* in the sequential branch, where the parameter's own default of `True`
+then applied. The default path is the sequential one:
+
+```
+run_pipeline(batch_metrics=False)
+  -> yield_analysis_task_results(batch_metrics=False)
+  -> _process_slice_safe(batch_metrics=True)
+```
+
+So the documented escape hatch from Findings 194 and 195 was inert exactly
+where it was needed. One argument added at `evaluator.py`.
+
+Forty-seven tests across `tests/metrics/test_basic_stats_batching.py` and
+`tests/unit/test_batch_execution.py`. The agreement test discovers the
+batchable metrics rather than listing them, and one test asserts the list is
+non-empty so the rest cannot pass vacuously. Teeth confirmed: 30 of 49 fail at
+HEAD.
+
+**verified_clean:** `column_null_percentage`, `column_uniqueness_percentage`
+and `row_count` have no dtype guard in `__call__` either, and their
+expressions agree with them on every dtype tested — they are genuinely
+dtype-agnostic, so they still batch on strings. `expression` receiving
+`dtype=None` (a column the evaluator has no schema entry for) still batches,
+because refusing there would quietly disable batching everywhere.

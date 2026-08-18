@@ -445,4 +445,3 @@ def column_kurtosis(df: pl.LazyFrame, excess: bool = True) -> MetricResult:
 
     except Exception as e:
         return MetricResult(value=None, error=str(e))
-

@@ -79,11 +79,7 @@ def pearson_r(
         # Zero variance on either side leaves r undefined rather than 0.
         # pl.Series has no .corr(); correlation is an expression-level op.
         try:
-            r = (
-                pl.DataFrame({"_x": col, "_y": y})
-                .select(pl.corr("_x", "_y"))
-                .item()
-            )
+            r = pl.DataFrame({"_x": col, "_y": y}).select(pl.corr("_x", "_y")).item()
         except Exception:
             r = None
         # A constant column yields NaN, not an exception. NaN is not a usable

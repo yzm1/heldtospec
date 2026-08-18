@@ -123,3 +123,68 @@ class TestBatchExecution:
             # Values: 1, 2, 3, 4, 5 (all unique). Non-null count = 5.
             # 5/5 * 100 = 100.0
             assert uniq_res["value"] == 100.0
+
+
+class TestNoBatchMetricsReachesTheSequentialPath:
+    """`--no-batch-metrics` did nothing unless `--parallel` was also given.
+
+    `yield_analysis_task_results` takes the flag and forwards it to
+    `_process_slice_safe` - positionally in the executor branch, and not at
+    all in the sequential one, where the parameter's own default of True then
+    applied. The default path is the sequential one, so the documented escape
+    hatch from batching was inert exactly where it was needed.
+    """
+
+    def _config(self):
+        from quivra.config.models import (
+            AnalysisTask,
+            DataSourceDefinition,
+            FileSource,
+            RootConfig,
+        )
+
+        return RootConfig(
+            data_sources=[
+                DataSourceDefinition(
+                    name="d", files=[FileSource(alias="main", path="d.csv")]
+                )
+            ],
+            analysis_tasks=[
+                AnalysisTask(
+                    name="t", dataset="d", scope="each_column", checks=["column_max"]
+                )
+            ],
+        )
+
+    def _observed_flag(self, tmp_path, monkeypatch, requested):
+        import polars as pl
+
+        import quivra.evaluator as evaluator
+        from quivra.cli.runner import run_pipeline
+        from quivra.metric_loader import discover_and_load_all_metrics
+
+        discover_and_load_all_metrics()
+        pl.DataFrame({"a": [1, 2, 3]}).write_csv(tmp_path / "d.csv")
+        monkeypatch.chdir(tmp_path)
+
+        seen = []
+        original = evaluator._process_slice_safe
+
+        def spy(*args, **kwargs):
+            import inspect
+
+            bound = inspect.signature(original).bind(*args, **kwargs)
+            bound.apply_defaults()
+            seen.append(bound.arguments["batch_metrics"])
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(evaluator, "_process_slice_safe", spy)
+        run_pipeline(self._config(), batch_metrics=requested)
+        assert seen, "_process_slice_safe was never called"
+        return seen
+
+    def test_disabling_batching_is_honoured(self, tmp_path, monkeypatch):
+        assert self._observed_flag(tmp_path, monkeypatch, False) == [False]
+
+    def test_leaving_it_enabled_is_honoured(self, tmp_path, monkeypatch):
+        assert self._observed_flag(tmp_path, monkeypatch, True) == [True]
