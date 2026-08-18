@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 132 (+1 partial, unverified) |
-| Findings open | 186 (180 fixed, 6 recorded) |
+| Audited so far | 134 (+1 partial, unverified) |
+| Findings open | 187 (181 fixed, 6 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -5874,3 +5874,48 @@ gives identical frames — same height, same columns, `equals()` true.
 
 **The `ingest/` package is complete: 25 files, 8 findings.**
 
+
+## `lineage/` package
+
+### ⚠️ `lineage/renderers/dot.py` + `lineage/renderers/mermaid.py` — 122 LOC — graph output
+
+**Finding 187 — MEDIUM — node *ids* were sanitised; node *labels* were pasted
+in raw, and both formats end a label at exactly the characters a dataset name
+may contain.** Labels are dataset, task, metric and file names taken straight
+from the config, so quotes, brackets and parens in them are ordinary. What the
+renderers emitted:
+
+```
+mermaid:  n0[(ds "quoted")]     <- stray quotes inside a bare label
+          n1[(ds [bracket])]    <- the ']' closes the node early
+          n2[(ds (paren))]      <- the ')' closes the node early
+
+dot:      n0 [label="ds "quoted"", shape="cylinder", ...]
+          a DOT parser reads the label as 'ds ' and then hits a syntax error
+```
+
+The sanitising was already there — `dataset_sales__quoted__ds` shows the id
+being cleaned — so this is the easy half to miss: the graph renders correctly
+for well-behaved names, and the only symptom for anyone else is a diagram tool
+refusing the file with a parse error that points at the renderer, not the name.
+
+Fixed with a `_escape_label` on each renderer: DOT escapes backslash, quote and
+newline; Mermaid wraps the label in quotes (which makes brackets and parens
+inert) and replaces `"` with the `#quot;` entity Mermaid documents for that
+purpose. After:
+
+```
+mermaid:  n0[("ds #quot;quoted#quot;")]   n1[("ds [bracket]")]   n3[("plain_ds")]
+dot:      n0 [label="ds \"quoted\"", ...]   full label survives the parser
+```
+
+`tests/lineage/test_renderer_escaping.py` (23 tests) checks the round trip
+rather than the escape spelling — for DOT it re-parses the emitted line with a
+quoted-string regex and asserts the unescaped value equals the original label;
+for Mermaid it asserts the node count is unchanged, which is what an
+early-closing bracket would break. Teeth confirmed: 9 of the 23 fail against
+the old renderers. One test drives the real `quivra lineage show` in a
+subprocess over a config whose dataset is named `sales "quoted" [ds]`.
+
+This is the eleventh instance of untrusted data interpolated into markup
+(after the Rich markup, markdown and HTML repr findings).

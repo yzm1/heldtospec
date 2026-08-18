@@ -5,6 +5,11 @@ class DotRenderer:
     def __init__(self, graph: LineageGraph):
         self.graph = graph
 
+    @staticmethod
+    def _escape_label(label: str) -> str:
+        """Escape a label for use inside a DOT quoted string."""
+        return str(label).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+
     def render(self, rankdir: str = "LR") -> str:
         lines = ["digraph lineage {"]
         lines.append(f"    rankdir={rankdir};")
@@ -15,7 +20,11 @@ class DotRenderer:
         for node in self.graph.nodes.values():
             safe_id = self._safe_id(node.id)
 
-            attrs = [f'label="{node.label}"']
+            # Escaped: a DOT quoted string ends at the first unescaped quote,
+            # so a dataset named `ds "quoted"` produced
+            #   label="ds "quoted""
+            # which a parser reads as label="ds " followed by a syntax error.
+            attrs = [f'label="{self._escape_label(node.label)}"']
 
             if node.type == NodeType.DATASET:
                 attrs.append('shape="cylinder"')

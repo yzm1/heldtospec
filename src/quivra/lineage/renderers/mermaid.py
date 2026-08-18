@@ -7,6 +7,11 @@ class MermaidRenderer:
     def __init__(self, graph: LineageGraph):
         self.graph = graph
 
+    @staticmethod
+    def _escape_label(label: str) -> str:
+        """Render a label as a quoted Mermaid string."""
+        return '"' + str(label).replace('"', "#quot;") + '"'
+
     def render(self, orientation: str = "LR") -> str:
         lines = [f"graph {orientation}"]
 
@@ -24,18 +29,29 @@ class MermaidRenderer:
                 node = self.graph.nodes[node_id]
                 safe_id = self._safe_id(node.id)
                 # Different shapes for different types
+                # Quoted, because labels are dataset, task, metric and file
+                # names from the user's config, and an unquoted Mermaid label
+                # ends at the first bracket or paren:
+                #
+                #   n1[(ds [bracket])]   -> the ']' closes the node early
+                #   n2[(ds (paren))]     -> the ')' closes the node early
+                #   n0[(ds "quoted")]    -> stray quotes in a bare label
+                #
+                # A quoted label survives all three; `"` itself becomes the
+                # `#quot;` entity, which is Mermaid's documented escape.
+                label = self._escape_label(node.label)
                 if node.type == NodeType.DATASET:
-                    shape = f"[({node.label})]"  # Database cylinder
+                    shape = f"[({label})]"  # Database cylinder
                 elif node.type == NodeType.CHECK:
-                    shape = f"[{node.label}]"  # Rect
+                    shape = f"[{label}]"  # Rect
                 elif node.type == NodeType.COLUMN:
-                    shape = f"([ {node.label} ])"  # Rounded rect
+                    shape = f"([{label}])"  # Rounded rect
                 elif node.type == NodeType.METRIC:
-                    shape = f"{{ {node.label} }}"  # Hexagon-ish (actually rhombus)
+                    shape = f"{{{label}}}"  # Hexagon-ish (actually rhombus)
                 elif node.type == NodeType.FILE:
-                    shape = f"[[ {node.label} ]]"  # Subroutine shape
+                    shape = f"[[{label}]]"  # Subroutine shape
                 else:
-                    shape = f"[{node.label}]"
+                    shape = f"[{label}]"
 
                 lines.append(f"        {safe_id}{shape}")
             lines.append("    end")
