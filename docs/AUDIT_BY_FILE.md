@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 139 (+1 partial, unverified) |
-| Findings open | 192 (186 fixed, 6 recorded) |
+| Audited so far | 140 (+1 partial, unverified) |
+| Findings open | 193 (187 fixed, 6 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -6083,3 +6083,60 @@ directions), and it is worth naming: a direction stated wrongly in a docstring
 is how a caller ends up inverting it later.
 
 **The `lineage/` package is complete: 7 files, 6 findings.**
+
+## `metrics/` package
+
+### ⚠️ `metrics/__init__.py` — 40 LOC — built-in metric registration
+
+**Finding 193 — MEDIUM — the file whose stated job is to register every metric
+registered 66 of 82.** Its own comment read *"Explicitly import submodules to
+ensure @register decorators are executed when the 'metrics' package is
+imported"*, above a hand-maintained list that had drifted:
+
+```
+import quivra.metrics            -> 66 registered
+discover_and_load_all_metrics()  -> 82 registered
+
+missing: ResearchSourceUrlValidity, business_hours_check, column_order_check,
+         data_age_hours, duplicate_timestamps, freshness_check, gap_detection,
+         ks_test, late_arriving_data, partition_balance, pearson_r,
+         population_stability_index, primary_key_valid,
+         research_source_hallucination_proxy, sequence_gaps,
+         timestamp_ordering
+```
+
+Attributed exactly: `correlation` (+1), `stats` (+2), `table_checks` (+4),
+`temporal` (+7) and `network/source_validation` (+2) were never imported. The
+list *did* name `network`, but `network/__init__.py` is empty, so that import
+reached nothing — a decorative entry that looks like coverage.
+
+The CLI never noticed, and that is the reason the list was free to rot:
+`discover_and_load_all_metrics` walks the package with `pkgutil` and ignores
+the list entirely. So no shipped command is wrong. What is wrong is that
+importing the package — the obvious thing for a library caller to do — yields
+a registry silently short by sixteen metrics, and a config naming
+`timestamp_ordering` would then fail with "Metric not found" listing a set
+that looks complete.
+
+The list is now discovered with `pkgutil.walk_packages`, matching what the
+loader does, with per-module import errors logged and skipped so one metric
+module needing an absent optional dependency cannot take the package down with
+it. Both paths now register the same 82, and every submodule the old file bound
+as a package attribute still resolves (plus the five that did not). Measured
+import cost is unchanged — 3.43s vs 3.74s best-of-three for
+`import quivra.metrics`, well inside the noise of importing polars.
+
+Ten tests in `tests/metrics/test_package_import.py` state the *relationship*
+between what is on disk and what gets registered — every module `pkgutil`
+finds must be in `sys.modules`, and the package import must register exactly
+what discovery registers — so a metric module added tomorrow is covered
+without anyone editing a list. Teeth confirmed: 9 of 10 fail at HEAD.
+
+This is the fifteenth hardcoded list in the audit that had drifted from what
+the code knows, and the fourth fixed by replacing the list with discovery.
+
+**verified_clean:** no two modules register the same metric name (checked by
+mapping each registered name back to `__module__` after a full import), so the
+walk order that discovery imposes cannot change which implementation wins.
+`validity/` and `cross_table/` have real `__init__.py` re-exports; `llm/` and
+`ml/` are empty packages that register nothing.
