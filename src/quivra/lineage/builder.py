@@ -1,6 +1,7 @@
 from typing import List, Union
 
-from quivra.config.models import ParameterizedMetric, RootConfig
+from quivra.config.models import DatabaseSource, ParameterizedMetric, RootConfig
+from quivra.errors import _mask_credentials
 from quivra.lineage.models import Edge, EdgeType, LineageGraph, Node, NodeType
 
 
@@ -20,35 +21,75 @@ class LineageBuilder:
                 id=f"dataset:{ds.name}",
                 type=NodeType.DATASET,
                 label=ds.name,
-                metadata={"definition": ds.model_dump(mode="json")},
+                metadata={"definition": self._masked_definition(ds)},
             )
             self.graph.add_node(ds_node)
 
             for file_source in ds.files:
-                # Handle both FileSource and DatabaseSource (though DatabaseSource doesn't have path)
-                # Assuming FileSource for now based on 'path' attribute access
-                if hasattr(file_source, "path"):
-                    file_id = f"file:{file_source.path}"
-                    file_node = Node(
-                        id=file_id,
+                # `hasattr(file_source, "path")` used to be the whole story,
+                # with a comment saying "assuming FileSource for now" - so a
+                # dataset backed by a DatabaseSource got no source node and no
+                # edge at all. `lineage show` drew it hanging in mid-air and
+                # `impact` could never answer what a database feeds.
+                if isinstance(file_source, DatabaseSource):
+                    source_node = self._database_node(file_source)
+                else:
+                    # `path` is documented as "File path or URL (s3://,
+                    # http://)", and a URL carries a password as readily as a
+                    # DSN does. `https://user:hunter2@host/data.csv` went into
+                    # the label, and from there into the rendered diagram.
+                    masked = _mask_credentials(file_source.path)
+                    source_node = Node(
+                        id=f"file:{masked}",
                         type=NodeType.FILE,
-                        label=file_source.path,
+                        label=masked,
                         metadata={"alias": file_source.alias},
                     )
-                    self.graph.add_node(file_node)
+                self.graph.add_node(source_node)
 
-                    self.graph.add_edge(
-                        Edge(
-                            source=ds_node.id,
-                            target=file_node.id,
-                            type=EdgeType.LOADS_FROM,
-                        )
+                self.graph.add_edge(
+                    Edge(
+                        source=ds_node.id,
+                        target=source_node.id,
+                        type=EdgeType.LOADS_FROM,
                     )
+                )
 
-                    # If columns are explicitly listed, add them
-                    if isinstance(file_source.cols, list):
-                        for col in file_source.cols:
-                            self._add_column_node(ds.name, col)
+                # If columns are explicitly listed, add them
+                if isinstance(file_source.cols, list):
+                    for col in file_source.cols:
+                        self._add_column_node(ds.name, col)
+
+    @staticmethod
+    def _masked_definition(ds) -> dict:
+        """The source definition, with passwords taken out of every URI.
+
+        Nothing in quivra reads this back today, but it is part of the graph
+        model and it held `connection_uri` verbatim - so a graph dumped to
+        JSON carried the warehouse password with it.
+        """
+        definition = ds.model_dump(mode="json")
+        for entry in definition.get("files") or []:
+            for key in ("path", "connection_uri"):
+                if isinstance(entry.get(key), str):
+                    entry[key] = _mask_credentials(entry[key])
+        return definition
+
+    @staticmethod
+    def _database_node(source: DatabaseSource) -> Node:
+        """A node for a database source, with the password taken out.
+
+        A connection URI is exactly where a password lives, and lineage output
+        is meant to be pasted into a PR or a wiki. `_mask_credentials` is the
+        same helper `errors.py` and the ingest layer use.
+        """
+        masked = _mask_credentials(source.connection_uri)
+        return Node(
+            id=f"database:{masked}",
+            type=NodeType.DATABASE,
+            label=masked,
+            metadata={"alias": source.alias, "query": source.query},
+        )
 
     def _process_analysis_tasks(self):
         for task in self.config.analysis_tasks:
@@ -92,20 +133,14 @@ class LineageBuilder:
                     metric_name = metric if isinstance(metric, str) else metric.name
                     self._add_metric_dependency(check_id, metric_name)
 
-            # Link to Columns (columns dict shorthand)
-            if task.columns:
-                for col, metrics in task.columns.items():
-                    col_node_id = self._add_column_node(task.data_source_name, col)
-                    self.graph.add_edge(
-                        Edge(
-                            source=check_id,
-                            target=col_node_id,
-                            type=EdgeType.DEPENDS_ON,
-                        )
-                    )
-                    for metric in metrics:
-                        metric_name = metric if isinstance(metric, str) else metric.name
-                        self._add_metric_dependency(check_id, metric_name)
+            # There is deliberately no second pass over `task.columns` here.
+            # `AnalysisTask`'s own validator folds that shorthand into
+            # `column_metrics` (and dedupes while doing it), so walking both
+            # visited every shorthand declaration twice: a task with
+            # `columns: {a: [null_count], b: [null_count]}` produced 12 edges
+            # where 6 are the truth, including four identical
+            # `check:t1 -uses-> metric:null_count`, and the diagram drew every
+            # one of them.
 
     def _add_column_node(self, dataset_name: str, column_name: str) -> str:
         col_id = f"column:{dataset_name}.{column_name}"

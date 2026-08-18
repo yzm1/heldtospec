@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 136 (+1 partial, unverified) |
-| Findings open | 188 (182 fixed, 6 recorded) |
+| Audited so far | 139 (+1 partial, unverified) |
+| Findings open | 192 (186 fixed, 6 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -5987,3 +5987,99 @@ final.
 the nodes that *depend on* the given node, not the ones it depends on. The
 analyzer uses them correctly, so nothing is broken; the comment is. Left for
 the `models.py` entry.
+
+### ⚠️ `lineage/builder.py` — 136 LOC — config → graph (+ `models.py`)
+
+**Finding 189 — HIGH (security) — every source URI carried its password into
+the graph, and out through both renderers.** `FileSource.path` is documented as
+*"File path or URL (s3://, http://)"*, and a URL holds a password as readily as
+a DSN does. The path went into the node id and the node label untouched, so:
+
+```
+n0[["https://user:sup3rs3cret@host/data.csv"]]
+```
+
+`lineage show` is a command whose output exists to be pasted into a PR, a wiki
+or a ticket. The node *id* matters too — `_safe_id` derives the rendered id
+from it, so an unmasked id puts the password in the diagram in mangled form.
+
+The dataset node also held `metadata={"definition": ds.model_dump(mode="json")}`
+— the entire `DataSourceDefinition` dumped raw, `connection_uri` and all.
+Nothing in quivra reads that back today, but it ships with the graph and any
+JSON dump of it. All three sites now go through `_mask_credentials`, the same
+helper `errors.py` and the ingest layer use, so they agree on what a masked URI
+looks like. Ordinary paths are untouched (`data/sales.csv` → `data/sales.csv`).
+
+**Finding 190 — MEDIUM — database-backed datasets had no source in the lineage
+graph at all.** `DataSourceDefinition.files` is
+`list[FileSource | DatabaseSource]`, and the builder's whole test for "is this
+a file" was `hasattr(file_source, "path")` under a comment reading *"Assuming
+FileSource for now"*. A `DatabaseSource` has `connection_uri`, not `path`, so
+it produced no node and no edge:
+
+```
+    subgraph Datasets
+        dataset_warehouse[("warehouse")]
+    end
+    check_t1 -.-> dataset_warehouse        <- nothing feeds it
+```
+
+A lineage tool that silently omits every warehouse table is answering a
+different question than the one asked. There is now a `NodeType.DATABASE` and a
+`_database_node`, labelled with the masked URI and carrying the alias and query
+in metadata. Both renderers already had an `else` branch for unknown node
+types, so neither needed changing.
+
+*Not fixed, noted:* `lineage impact` has `--column/--dataset/--file` and no
+`--database`, so a database still cannot be targeted directly. Dataset-level
+impact covers the practical case; adding the flag is a feature, not this
+defect.
+
+**Finding 191 — LOW — the `columns:` shorthand was walked twice, and every
+edge it produced was drawn twice.** `AnalysisTask`'s own validator folds
+`columns:` into `column_metrics` (deduping as it goes), and
+`_process_analysis_tasks` then walked *both*. A two-column task:
+
+```
+columns: {a: [null_count], b: [null_count]}
+
+  x2  ('check:t1', 'column:sales.a', 'depends_on')
+  x2  ('check:t1', 'column:sales.b', 'depends_on')
+  x4  ('check:t1', 'metric:null_count', 'uses')
+  total edges: 12          <- 6 relationships
+```
+
+and the renderer emitted all twelve. The second walk is removed. `add_edge`
+also ignores a repeat now, because two declarations can legitimately mean one
+edge — two column rules both using `null_count` are one `check -uses-> metric`
+relationship — and nothing here distinguishes edges beyond source, target and
+type. The obvious `any(...)` scan cost 4.5s to build a 10k-edge graph, so the
+keys are indexed; a graph constructed with `edges=[...]` rather than through
+`add_edge` is detected by a count mismatch and indexed on first use. Both the
+cost and the pre-seeded case are pinned by tests.
+
+**verified_clean:** `_add_column_node` and `_add_metric_dependency` are
+idempotent on nodes (`if not self.graph.get_node(...)`) — only the edges were
+not. `ParameterizedMetric` and `typing.List/Union` are imported and unused, but
+`F401` is disabled repo-wide in `pyproject.toml`, so that is policy rather than
+a finding.
+
+### ⚠️ `lineage/models.py` — 92 LOC — graph model
+
+Covered above: `NodeType.DATABASE` added (Finding 190) and `add_edge`
+deduplication (Finding 191).
+
+**Finding 192 — LOW (docs) — `get_upstream` and `get_downstream` have their
+docstrings the wrong way round.** Edges run check → dataset, so the *sources*
+of edges targeting a dataset are the things that depend on it. `get_upstream`
+says *"Get nodes that the given node depends on (direct parents)"* and returns
+the opposite; `get_downstream` says *"nodes that depend on the given node"* and
+returns what the node depends on. `analyzer.py` uses both correctly — its own
+`_get_upstream_nodes` is documented as *"upstream nodes (dependents)"* — so
+nothing is broken; the two files simply disagree in writing about which
+direction "upstream" runs. Docstrings corrected to match the code and each
+other. This is the same shape as IC-65 (two range metrics with opposite return
+directions), and it is worth naming: a direction stated wrongly in a docstring
+is how a caller ends up inverting it later.
+
+**The `lineage/` package is complete: 7 files, 6 findings.**
