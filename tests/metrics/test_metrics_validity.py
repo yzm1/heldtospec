@@ -663,3 +663,166 @@ class TestTheSetMetricsFollowTheEmptyInputRule:
         assert enum_check(frame, allowed=[]).value == 0.0
         assert AllowedValues()(frame, values=[]).value == 2
         assert ForbiddenValues()(frame, values=[]).value == 0
+
+
+class TestTheStringMetricsDoNotAbortTheRun:
+    """Both refused a non-string column with an `error`, and an error fails the
+    run - so one numeric column under `scope: each_column`, which sends every
+    column to every metric, aborted everything. Finding 226 settled the shape
+    for `string_checks.py`: `value=None` with a warning and no error."""
+
+    NUMERIC = pl.LazyFrame({"v": [1, 2, 3]})
+
+    def _metrics(self):
+        from quivra.metrics.validity.strings import (
+            LeadingTrailingWhitespace,
+            StringLengthRange,
+        )
+
+        return [
+            (
+                "string_length_range",
+                lambda f: StringLengthRange()(f, min_length=1, max_length=5),
+            ),
+            ("leading_trailing_whitespace", lambda f: LeadingTrailingWhitespace()(f)),
+        ]
+
+    @pytest.mark.parametrize("index", [0, 1])
+    def test_it_returns_none_without_an_error(self, index):
+        name, call = self._metrics()[index]
+        result = call(self.NUMERIC)
+        assert result.value is None, name
+        assert result.error is None, name
+
+    @pytest.mark.parametrize("index", [0, 1])
+    def test_the_reason_names_the_column_and_dtype(self, index):
+        _, call = self._metrics()[index]
+        details = call(self.NUMERIC).details
+        assert "'v'" in details["reason"]
+        assert "Int64" in details["reason"]
+
+    @pytest.mark.parametrize("index", [0, 1])
+    def test_a_string_column_is_unaffected(self, index):
+        """The case that must not move."""
+        _, call = self._metrics()[index]
+        assert call(pl.LazyFrame({"v": ["abc"]})).value is not None
+
+
+class TestStringLengthRangeNeedsABound:
+    """With neither bound it returned 0 - "nothing is out of range" for a range
+    that was never given - so a config naming the metric and forgetting the
+    bounds passed unconditionally under `max: 0`. The same shape as
+    `value_range` (Finding 246): both parameters optional, both absent, no
+    criterion expressed."""
+
+    FRAME = pl.LazyFrame({"v": ["a", "abc", "abcdefghij"]})
+
+    def _lengths(self, **kwargs):
+        from quivra.metrics.validity.strings import StringLengthRange
+
+        return StringLengthRange()(self.FRAME, **kwargs)
+
+    def test_neither_bound_is_an_error(self):
+        result = self._lengths()
+        assert result.value is None
+        assert "min_length or max_length" in result.error
+
+    @pytest.mark.parametrize(
+        ("kwargs", "expected"),
+        [
+            # ["a", "abc", "abcdefghij"] -> lengths 1, 3, 10
+            ({"min_length": 2}, 1),
+            ({"max_length": 5}, 1),
+            ({"min_length": 2, "max_length": 5}, 2),
+        ],
+    )
+    def test_one_bound_is_enough(self, kwargs, expected):
+        """The cases that must not move. `_lengths` returns a MetricResult,
+        so compare `.value` - the fourth time in this audit I wrote an
+        expectation against the wrong shape."""
+        assert self._lengths(**kwargs).value == expected
+
+    def test_lengths_are_characters_not_bytes(self):
+        """Finding 196 settled this across the length metrics."""
+        from quivra.metrics.validity.strings import StringLengthRange
+
+        # "naïve" is 5 characters and 6 bytes.
+        frame = pl.LazyFrame({"v": ["naïve"]})
+        assert StringLengthRange()(frame, min_length=1, max_length=5).value == 0
+        assert StringLengthRange()(frame, min_length=6).value == 1
+
+    def test_the_parameters_are_registered(self):
+        """Neither was declared, so `quivra plugins list` showed no arguments
+        for a metric that has two."""
+        from quivra.metric_loader import discover_and_load_all_metrics
+        from quivra.registry import get_metric_metadata
+
+        discover_and_load_all_metrics()
+        parameters = get_metric_metadata("string_length_range").parameters
+        assert parameters is not None
+        assert {"min_length", "max_length"} <= set(parameters)
+
+
+class TestLeadingTrailingWhitespaceSemantics:
+    def _count(self, values):
+        from quivra.metrics.validity.strings import LeadingTrailingWhitespace
+
+        return LeadingTrailingWhitespace()(pl.LazyFrame({"v": values})).value
+
+    @pytest.mark.parametrize(
+        ("values", "expected"),
+        [
+            (["a", "b"], 0),
+            ([" a", "b"], 1),
+            (["a ", "b"], 1),
+            ([" a ", "b"], 1),
+            (["a b", "c"], 0),
+            (["   ", "b"], 1),
+            (["\ta", "b\n"], 2),
+            (["", "b"], 0),
+        ],
+    )
+    def test_the_documented_cases(self, values, expected):
+        assert self._count(values) == expected
+
+    def test_trailing_means_end_of_value_not_end_of_line(self):
+        """`"a \\nb"` has a space before its newline and does not count."""
+        assert self._count(["a \nb", "c"]) == 0
+        assert self._count(["b\n", "c"]) == 1
+
+
+class TestBothStringMetricsAreCountsSoZeroIsHonest:
+    """Under the Finding 247 rule a count over an empty set is 0, not None -
+    and both of these were already right, so nothing changed."""
+
+    ALL_NULL = pl.LazyFrame({"v": [None, None]}, schema={"v": pl.String})
+
+    def test_string_length_range_reports_zero(self):
+        from quivra.metrics.validity.strings import StringLengthRange
+
+        assert StringLengthRange()(self.ALL_NULL, min_length=1, max_length=5).value == 0
+
+    def test_leading_trailing_whitespace_reports_zero(self):
+        from quivra.metrics.validity.strings import LeadingTrailingWhitespace
+
+        assert LeadingTrailingWhitespace()(self.ALL_NULL).value == 0
+
+    def test_nulls_are_skipped_rather_than_counted(self):
+        from quivra.metrics.validity.strings import LeadingTrailingWhitespace
+
+        frame = pl.LazyFrame({"v": [" a", None, "b"]}, schema={"v": pl.String})
+        assert LeadingTrailingWhitespace()(frame).value == 1
+
+    def test_no_columns_is_an_error_in_both(self):
+        from quivra.metrics.validity.strings import (
+            LeadingTrailingWhitespace,
+            StringLengthRange,
+        )
+
+        empty = pl.LazyFrame()
+        for result in (
+            StringLengthRange()(empty, min_length=1),
+            LeadingTrailingWhitespace()(empty),
+        ):
+            assert result.value is None
+            assert "nothing to check" in result.error

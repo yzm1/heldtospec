@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 160 (+1 partial, unverified) |
-| Findings open | 251 (243 fixed, 8 recorded) |
+| Audited so far | 161 (+1 partial, unverified) |
+| Findings open | 254 (246 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -7615,3 +7615,61 @@ Nineteen tests. Teeth confirmed: 6 fail at HEAD.
 **verified_clean:** all three skip nulls, and for the same reason in the two
 count metrics — `is_in` returns null for a null and a null predicate drops the
 row from the filter. That is now stated rather than left to be derived.
+
+### ⚠️ `metrics/validity/strings.py` — 107 LOC — length and whitespace checks
+
+**Finding 252 — HIGH — both metrics aborted the run on a non-string column.**
+Each refused with `value=None` **and an `error`**, and an error fails the run:
+
+```
+string_length_range on an Int64 column        -> error: Column v is not a string column
+leading_trailing_whitespace on an Int64 column -> error: Column v is not a string column
+```
+
+`scope: each_column` sends every column to every metric, so one numeric column
+was enough to abort everything. Finding 226 settled this shape for the six
+metrics in `string_checks.py`: `value=None` with a **warning** and no error,
+because meeting the wrong dtype there is ordinary rather than exceptional.
+Both now share the same guard, with the column and dtype in
+`details['reason']`. Verified end to end — a two-column CSV under
+`scope: each_column` warns on the numeric column, answers on the string one,
+and exits 0.
+
+**Finding 253 — MEDIUM — `string_length_range` with no bounds passed
+unconditionally.** Neither `min_length` nor `max_length` returned **0** —
+"nothing is out of range" for a range that was never given — so a config
+naming the metric and forgetting the bounds sailed through `max: 0`. This is
+Finding 246's shape exactly: both parameters optional, both absent, no
+criterion expressed. It is an error now.
+
+Note the distinction held from Finding 251: an *explicit* empty criterion (a
+required `values=[]`) is a statement whose answer is true, and stays. An
+*absent* optional criterion is nothing to check.
+
+**Finding 254 — MEDIUM — `string_length_range` declared none of its
+parameters.** Bare `@register`, so `quivra plugins list` showed no arguments
+for a metric that has two. Fourth file with this (221, 227, 250).
+`leading_trailing_whitespace` genuinely has none, and is left alone.
+
+`string_length_range` is one of the six in the IC-65 table; both docstrings now
+carry the short form and point at the full one on `range_check`, along with the
+null policy — nulls are skipped in both, because `str.contains` returns null
+for a null and a null predicate drops the row.
+
+Sixteen tests. Teeth confirmed: 7 fail at HEAD.
+
+**verified_clean:** both are **counts**, so 0 for an all-null column is honest
+under the Finding 247 rule — they were already right and nothing changed there,
+which is the first file in this package where that rule needed no intervention.
+Lengths are counted in characters, not bytes, consistent with Finding 196.
+`leading_trailing_whitespace`'s `^\s|\s$` anchors at the ends of the **value**,
+not of a line: `"a \nb"` has a space before its newline and correctly does not
+count, while `"b\n"` does; that is now stated rather than left to be
+discovered.
+
+**A process note.** Writing these tests I again asserted against the wrong
+shape — comparing a `MetricResult` to an int rather than its `.value`. That is
+the fourth occurrence, and the second where a `ruff format` pass had already
+reflowed the region my patch was matching against, so the edit silently failed
+before the assertion caught it. Both are now habits: recompute expectations
+against the actual fixture, and re-read the region after any format step.
