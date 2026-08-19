@@ -1,19 +1,28 @@
-from typing import Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
-# Use TYPE_CHECKING to avoid circular imports if necessary,
-# but ValidationResult is in api.py which might import other things.
-# For the protocol, we can use 'ValidationResult' as a forward reference or import it if safe.
-# Since api.py imports cli.main, which imports evaluator, which imports config...
-# It might be safer to use Any or a string forward reference for now to avoid circular deps,
-# or define a separate interface for the result object if needed.
-# However, for type hinting in a Protocol, we can use string forward reference.
+if TYPE_CHECKING:
+    # A forward reference, which is what the comment that used to sit here
+    # wondered about. Its stated reason for not doing it - "api.py imports
+    # cli.main, which imports evaluator, which imports config" - is not true:
+    # `api.py` imports `.config`, `.errors`, `.evaluator`, `.log` and
+    # `.metric_loader`, and nothing from `cli`. Adding a *real* runtime import
+    # of ValidationResult here and importing `quivra.output` raises nothing.
+    # The guard is kept anyway because a type-only import cannot ever create a
+    # cycle, so there is no reason to spend one.
+    from ..api import ValidationResult
 
 
 @runtime_checkable
 class OutputTarget(Protocol):
-    """Protocol for output plugins."""
+    """Protocol for output plugins.
 
-    def write(self, result: Any, config: dict[str, Any]) -> None:
+    ``runtime_checkable`` allows ``isinstance(x, OutputTarget)``, which checks
+    only that a ``write`` attribute exists - not its signature, and not that
+    calling it does anything sensible. Nothing in quivra relies on that today;
+    plugins are looked up by name in ``output_registry``.
+    """
+
+    def write(self, result: "ValidationResult", config: dict[str, Any]) -> None:
         """
         Write validation results to the target.
 

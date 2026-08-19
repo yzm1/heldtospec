@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 175 (+1 partial, unverified) |
-| Findings open | 284 (276 fixed, 8 recorded) |
+| Audited so far | 177 (+1 partial, unverified) |
+| Findings open | 286 (278 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -8541,3 +8541,71 @@ connected to what actually runs.**
   every real `LogRecord` attribute exactly.
 
 The package now has 24 tests where it had none.
+
+## `output/` — result destinations (11 files, 1891 LOC)
+
+### ✅ `output/__init__.py` — 14 LOC · ⚠️ `output/base.py` — 24 LOC
+
+**A correction to my own working assumption, before anything else.**
+`docs/AUDIT_2026-08-12_post-fix.md:121` lists `output/email.py` and
+`output/teams.py` as dead, and after `migrate/base.py` and
+`observability/setup.py` both turned out to be exactly that, the reflex was to
+expect a third. It is not: an `OutputTarget` is selected **by name from
+config**, so a call-site scan is the wrong test here. Line 117 of that same
+audit was more precise than line 121 and said so:
+
+```
+| `output/email.py`, `output/teams.py` | 313 stmts | `@register_output` never
+| runs - `output/__init__.py` doesn't import them. Registry confirmed:
+| ['csv','json','junit','parquet','prometheus','s3','slack','stdout','webhook']
+```
+
+**That has since been fixed.** Both are imported today and both are in the
+registry at runtime:
+
+```
+list_available(): ['email', 'junit', 'json', 'csv', 'parquet', 'stdout',
+                   'webhook', 'prometheus', 's3', 'slack', 'teams']
+```
+
+So the old finding was right when written and is now remediated. The
+import list and the set of modules defining `@register_output` are currently
+**exactly in sync in both directions** — the third hand-written list in this
+audit to come back clean.
+
+**Finding 285 — LOW — nothing stops that list drifting again, and it has
+drifted before.** `output/__init__.py` imports seven modules purely for the
+side effect of running their decorators. The failure mode is silent: two whole
+output targets, 313 statements, unreachable from config, with no symptom but a
+name missing from a list nobody prints. The imports are left as they are —
+explicit and static-analysis-friendly, and converting to `pkgutil` discovery
+the way `metric_loader` does is a bigger call (IC-78) — but the relationship is
+now pinned by tests. Giving a guard test teeth when the defect is already
+fixed: deleting `email,` from the import list reproduces the historical bug and
+**3 tests fail**, including one asserting the original symptom.
+
+**Finding 286 — LOW — `base.py`'s stated reason for not typing its own
+protocol is false.** Seven lines of deliberation sat above `OutputTarget`,
+ending in `result: Any`:
+
+> *"Since api.py imports cli.main, which imports evaluator, which imports
+> config... It might be safer to use Any or a string forward reference for
+> now to avoid circular deps"*
+
+`api.py` does not import `cli.main`. Its imports are `.config`, `.errors`,
+`.evaluator`, `.log` and `.metric_loader`. Patching a **real** runtime import
+of `ValidationResult` into `base.py` and importing `quivra.output` raises
+nothing — no cycle exists. Twelfth wonders-aloud cluster and the **fifth**
+whose stated reason measurement disproved. Now a `TYPE_CHECKING` forward
+reference, which is what the comment itself was reaching for; `mypy` is clean
+on the file. Also documented: `@runtime_checkable` means `isinstance` checks
+only that a `write` attribute exists, not its signature — and nothing in quivra
+uses it that way, since plugins are looked up by name.
+
+Eight tests in a new `tests/unit/test_output_registration_is_complete.py`.
+
+**verified_clean:** `OutputTarget` is a `Protocol`, not an ABC, which is why it
+did not appear in the unimplemented-ABC scan of Finding 267 — its twelve
+implementations inherit from it explicitly and would have, but it declares no
+`@abstractmethod`. Nothing to fix; recorded so the two scans are not confused
+later.
