@@ -246,7 +246,13 @@ lint.select = ["E", "F", "W", "B", "I", "UP", "ARG", "SIM"] # Base + Bugbear, Is
 lint.ignore = [
     "E501", # Line length handled by formatter
     "E402", # Ignore module level import not at top of file
-    "F401", # Ignore unused imports (handled by isort)
+    # NOT "handled by isort", as this line used to claim - `--select I`
+    # reports zero F401s; isort sorts imports, it does not find unused ones.
+    # Ruff already exempts re-export facades on its own (a name imported and
+    # listed in `__all__` is not flagged), so this ignore is not protecting
+    # them either. It stays on only because turning it off surfaces 325
+    # diagnostics in src/ and 159 in tests/ at once - see IC-73.
+    "F401", # Unused imports
     "UP035", # Allow deprecated typing imports for Pydantic/compatibility
     "ARG001", # Allow unused function arguments (may be required by interface)
     "ARG002", # Allow unused method arguments (may be required by interface)

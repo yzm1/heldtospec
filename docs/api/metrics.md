@@ -10,7 +10,7 @@ Built-in and custom metrics for data quality validation.
 
 ## Statistical Metrics
 
-::: metrics.stats
+::: quivra.metrics.stats
     options:
       show_source: false
       filters:
@@ -18,7 +18,7 @@ Built-in and custom metrics for data quality validation.
 
 ## Completeness Metrics
 
-::: metrics.completeness
+::: quivra.metrics.completeness
     options:
       show_source: false
       filters:
@@ -26,7 +26,7 @@ Built-in and custom metrics for data quality validation.
 
 ## Validity Checks
 
-::: metrics.validity_checks
+::: quivra.metrics.validity_checks
     options:
       show_source: false
       filters:
@@ -34,7 +34,7 @@ Built-in and custom metrics for data quality validation.
 
 ## String Checks
 
-::: metrics.string_checks
+::: quivra.metrics.string_checks
     options:
       show_source: false
       filters:
@@ -42,7 +42,7 @@ Built-in and custom metrics for data quality validation.
 
 ## Temporal Metrics
 
-::: metrics.temporal
+::: quivra.metrics.temporal
     options:
       show_source: false
       filters:
@@ -50,7 +50,7 @@ Built-in and custom metrics for data quality validation.
 
 ## Cross-Table Metrics
 
-::: metrics.cross_table
+::: quivra.metrics.cross_table
     options:
       show_source: false
       filters:

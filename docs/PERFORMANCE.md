@@ -350,7 +350,11 @@ Audit of all `.to_list()` and `.to_dicts()` calls in `src/` (28 total):
 - `infer/enums.py` (lines 41, 44): Enum value extraction
 
 **Necessary Uses - Python Logic:**
-- `metrics/validity_checks.py` (lines 56, 146, 235): Regex matching and type detection require Python
+- `metrics/validity/patterns.py` (line 97), `metrics/validity/sets.py` (line 66),
+  `metrics/validity/types.py` (line 75): Regex matching, set membership and type
+  detection require Python. (These moved out of the pre-split
+  `metrics/validity_checks.py`, which is now a 41-line re-export shim; the old
+  line numbers 56/146/235 pointed past the end of it.)
 - `metrics/string_checks.py` (line 153): Python string validation
 - `metrics/cross_table.py` (lines 205, 351, 643, 798, 1083, 1090): Orphan/violation reporting
 - `metrics/consistency_checks.py` (line 53): Diff result extraction

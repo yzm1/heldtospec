@@ -1,7 +1,19 @@
-# metrics/validity_checks.py
-# Re-exporting from the new package structure for backward compatibility
+"""Back-compatibility shim for the pre-split ``validity_checks`` module.
 
-from typing import Any, List, Literal, Optional, Union
+This file was 807 lines of metrics until they were split into the
+``validity/`` package; every name below now lives in a submodule there and
+is re-exported here so the old import path keeps working. No other module
+in ``src/`` imports it, but it is not dead weight: ``docs/api/metrics.md``
+renders the "Validity Checks" section from *this* module, so mkdocstrings
+follows these re-exports to reach the real docstrings. Six test modules
+also still use the old path.
+
+It is *not* what registers these metrics: ``metric_loader`` discovers them
+by walking ``validity/`` with ``pkgutil``, so importing this module twice,
+or not at all, leaves the registry identical.
+
+No deprecation warning is emitted - see IC-73 for that decision.
+"""
 
 from .validity import (
     AllowedValues,

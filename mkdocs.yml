@@ -56,7 +56,7 @@ plugins:
   - mkdocstrings:
       handlers:
         python:
-          paths: [src, src/metrics]  # Include both quivra and metrics packages
+          paths: [src]  # the quivra package; there is no top-level `metrics` package
           options:
             docstring_style: google # Use Google-style docstrings
             show_source: true # Show source code

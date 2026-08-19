@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 164 (+1 partial, unverified) |
-| Findings open | 262 (254 fixed, 8 recorded) |
+| Audited so far | 165 (+1 partial, unverified) |
+| Findings open | 266 (258 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -7860,3 +7860,135 @@ and deliberately left alone.)
   submodules with `pkgutil.walk_packages`. Importing the package *and* the
   `validity_checks` shim and re-running discovery leaves the registry at 83
   metrics, so the two import paths do not double-register.
+
+### ⚠️ `metrics/validity_checks.py` — 41 LOC — the pre-split re-export shim
+
+Fifteen names re-exported from `validity/`, and nothing in `src/` imports it.
+The interesting part is what auditing it turned up *outside* it.
+
+**Finding 263 — LOW — five dead `typing` imports.**
+`from typing import Any, List, Literal, Optional, Union` at line 4, with zero
+occurrences of any of the five anywhere else in the file — leftovers from the
+807-line module this shim replaced. Removed, and the file now carries a
+docstring saying what it is, who still imports it, and that it is *not* what
+registers these metrics.
+
+**Finding 264 — HIGH — `mkdocs build` aborted; the documentation site could
+not be built at all.** Found by following `validity_checks.py`'s entry in
+`docs/api/metrics.md`. Six of the seven mkdocstrings references on that page
+named a top-level `metrics` package that has not existed since the code moved
+under `quivra/`, and `mkdocs.yml` listed a matching `src/metrics` path that is
+not a directory. Verbatim:
+
+```
+ERROR - mkdocstrings: With sys.path = ['/workspaces/quivra/src', '/workspaces/quivra', ...],
+        accessing 'metrics' raises ModuleNotFoundError: No module named 'metrics'
+ERROR - Error reading page 'api/metrics.md':
+ERROR - Could not collect 'metrics.stats'
+Aborted with a BuildError!
+```
+
+The seventh reference — `::: quivra.registry.register`, the first one on the
+page — was correct, which is how a half-migrated file went unnoticed. For a
+repo being prepared to open-source, this is the API reference not existing.
+After the fix the build exits 0 with no errors and the page renders 298 KB
+including `regex_match`, `range_check` and `type_mismatch_check` — which also
+proves the shim is *not* dead weight: mkdocstrings reaches the real docstrings
+by following its re-exports.
+
+**Finding 265 — MEDIUM — the `F401` lint ignore gives a reason that is
+false, and hides 484 diagnostics.** `pyproject.toml` read:
+
+```toml
+"F401", # Ignore unused imports (handled by isort)
+```
+
+isort does not find unused imports; it sorts. Measured on a file with two
+unused imports:
+
+```
+--select I        -> F401 diagnostics: 0
+--select F401     -> F401 diagnostics: 2
+```
+
+And the ignore is not protecting the re-export facades either, which is the
+usual legitimate reason to silence F401 — **ruff already exempts them on its
+own**: `validity/__init__.py` imports 15 names purely to re-export and is
+`All checks passed!` under `--select F401`, while `validity_checks.py`'s 15
+re-exports went unflagged and only its 5 dead imports were reported. With the
+rule on, `src/` has 325 F401 and `tests/` 159. This is the eighth "stated
+reason that measurement disproves" in the audit, and the first one in the
+build configuration rather than in a docstring. The comment now says what is
+actually true and why the rule stays off for now; the sweep is IC-73.
+
+**Finding 266 — LOW — `docs/PERFORMANCE.md` cited lines 56, 146 and 235 of a
+41-line file.** Line numbers from the pre-split module, pointing past the end
+of the file. The three `.to_list()` calls they described now live in
+`validity/patterns.py:97`, `validity/sets.py:66` and `validity/types.py:75`;
+the entry names those instead.
+
+Thirty-five tests, in a new `tests/unit/test_docs_api_references.py` that
+walks every `:::` in `docs/` and imports what it finds — a second and cheaper
+gate than a full `mkdocs build`, which needs the docs toolchain installed. It
+carries a guard so the discovery cannot pass vacuously. Teeth confirmed: 9
+fail at HEAD.
+
+**verified_clean:** `__all__` is in sync with `validity/__all__` in both
+directions and every name is importable; importing both paths and re-running
+discovery leaves the registry at 83 metrics, so the two import paths do not
+double-register. No deprecation warning is emitted and none was added — six
+test modules and the API docs still use this path, so warning now would be
+noise; recorded as IC-73 rather than decided.
+
+---
+
+## Package summary — `metrics/` complete (29 files)
+
+Every file under `src/quivra/metrics/` has now been read, probed and recorded:
+the eight top-level modules, the eight-file `validity/` package, and the rest.
+**Findings 194–266 came out of it — 73 in one package**, by far the densest
+part of the audit, which is unsurprising: this is where the numbers a user
+sets thresholds against are actually computed.
+
+Five shapes accounted for most of them, and each one repeated across files
+that had no reason to share a bug:
+
+1. **Gates that do not gate** (199, 208, 221, 236, 246, 253) — a parameter
+   shaped like a threshold or a switch that no code path reads.
+2. **A number over an empty denominator** (209, 228, 231, 237, 242, 243, 247,
+   251, 259) — nine files, all claiming `0.0` or `100.0` for a column with
+   nothing in it. Finding 247 settled the rule: a *percentage* over an empty
+   denominator is undefined and must be `None` with an error; a *count* over
+   an empty set is honestly `0`. The distinction that stopped it being applied
+   mechanically: an explicit empty criterion (`values=[]`) is a statement
+   whose answer is true (251), unlike an absent optional one (246, 253).
+3. **Undeclared parameters** (221, 227, 250, 254, 258) — five files with
+   `parameters: None` for arguments the function really takes, so
+   `quivra plugins list` showed no way to set them. One was a metric's
+   *reproducibility* knob.
+4. **Siblings disagreeing on direction, unit or denominator** (206, 207, 212,
+   219, 229, 245, 249, 259, 262) — the single most productive probe in the
+   audit. Running two related metrics *on the same data* settled more
+   questions than reading either one did, and in the last case
+   (`type_mismatch_check` vs `regex_match`) the sibling had already shipped
+   the correct answer to the degenerate input.
+5. **The wrong dtype aborting — or worse, answering** (194, 226, 252, 257,
+   260). `scope: each_column` sends every column to every metric, so a text
+   metric meeting a numeric column is routine, not an edge case. An abort is
+   loud; an Int64 column reporting "0 future dates" is not. Settled shape:
+   `value=None`, a `details['reason']`, a warning, and no error.
+
+Two more worth naming. **Comments that wonder aloud** were a reliable smell —
+eight of them (205, 217, 230, 231, 233, 236, 240, 256), and one stated a
+reason that measurement disproved. And **the value must be a number a
+threshold can compare** (199, 220, 262): a `MetricResult` whose value is
+`None` with the real numbers in `details` cannot be thresholded at all, and a
+bare percentage does not say whether `min:` or `max:` is right.
+
+Three hypotheses died on measurement rather than becoming findings — a
+`tracemalloc` memory benchmark that could not see Arrow buffers, a
+floating-point rounding claim, and a 12x-faster Polars cast that disagreed
+with `float()` on three inputs and so would have moved a shipped value. Two
+apparent inefficiencies turned out load-bearing. Those are recorded in the
+per-file sections too; an audit that only lists confirmed defects is not
+showing its work.
