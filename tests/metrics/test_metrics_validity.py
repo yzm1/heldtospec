@@ -132,6 +132,8 @@ def test_monotonic_check_decreasing():
 
     result = monotonic_check(df, direction="decreasing", strict=False)
     assert result.value == 0  # 4->4 is non-increasing
+
+
 from quivra.metrics.validity_checks import date_format_consistency
 
 
@@ -165,3 +167,115 @@ def test_date_format_consistency_wrong_type():
     df = pl.LazyFrame({"num": [1, 2]})
     result = date_format_consistency(df, format="%Y-%m-%d")
     assert result.value is None
+
+
+class TestThePatternMetricsAgreeAboutNothingToCheck:
+    """They answered in OPPOSITE directions. On the same all-null column
+    `regex_match` returned **0.0** - the worst possible score, "no value
+    matched" - while `date_format_consistency` returned **100.0**, the best.
+    `min: 100` failed one and passed the other for the same situation, and
+    neither number is a statement about data that is not there.
+
+    `regex_match` with no columns at all did not return anything: it indexed
+    `names()[0]` and raised IndexError.
+    """
+
+    def _regex(self, frame):
+        from quivra.metrics.validity.patterns import regex_match
+
+        return regex_match(frame, pattern="^a$")
+
+    def _dates(self, frame):
+        from quivra.metrics.validity.patterns import date_format_consistency
+
+        return date_format_consistency(frame, format="%Y-%m-%d")
+
+    FRAMES = {
+        "no columns": pl.LazyFrame(),
+        "all-null column": pl.LazyFrame({"v": [None, None]}, schema={"v": pl.String}),
+        "empty column": pl.LazyFrame({"v": []}, schema={"v": pl.String}),
+    }
+
+    @pytest.mark.parametrize("name", sorted(FRAMES))
+    def test_regex_match_returns_none(self, name):
+        result = self._regex(self.FRAMES[name])
+        assert result.value is None
+        assert result.error
+
+    @pytest.mark.parametrize("name", sorted(FRAMES))
+    def test_date_format_consistency_returns_none(self, name):
+        result = self._dates(self.FRAMES[name])
+        assert result.value is None
+        assert result.error
+
+    @pytest.mark.parametrize("name", sorted(FRAMES))
+    def test_the_two_agree(self, name):
+        """The property: siblings must not disagree about the same input."""
+        assert (
+            self._regex(self.FRAMES[name]).value == self._dates(self.FRAMES[name]).value
+        )
+
+    def test_no_columns_does_not_raise(self):
+        """It raised IndexError from `names()[0]` - a crash, not a result."""
+        assert self._regex(pl.LazyFrame()).value is None
+
+    def test_real_data_is_unaffected(self):
+        """The cases that must not move."""
+        from quivra.metrics.validity.patterns import (
+            date_format_consistency,
+            regex_match,
+        )
+
+        assert (
+            regex_match(
+                pl.LazyFrame({"v": ["a1", "a2", "a3", "b"]}), pattern="^a"
+            ).value
+            == 75.0
+        )
+        assert date_format_consistency(
+            pl.LazyFrame({"v": ["2024-01-01", "2024-02-01", "nope"]}),
+            format="%Y-%m-%d",
+        ).value == pytest.approx(66.667, abs=1e-2)
+
+
+class TestRegexMatchSemanticsAreStated:
+    def _match(self, values, pattern, **kwargs):
+        from quivra.metrics.validity.patterns import regex_match
+
+        return regex_match(pl.LazyFrame({"v": values}), pattern=pattern, **kwargs)
+
+    def test_it_searches_rather_than_fullmatching(self):
+        """`[0-9]{3}` matches inside "abc1234567"; anchoring is the user's job."""
+        assert self._match(["abc1234567"], "[0-9]{3}").value == 100.0
+        assert self._match(["abc1234567"], "^[0-9]{3}$").value == 0.0
+
+    def test_nulls_are_skipped_not_counted_as_failures(self):
+        result = self._match(["a", None, "a", None], "^a$")
+        assert result.value == 100.0
+        assert result.details["checked"] == 2
+
+    def test_a_non_string_column_is_matched_against_its_text_form(self):
+        """Kept, because matching the text of a date or number is a real use -
+        but `details['dtype']` now says what was matched against."""
+        result = self._match([1, 2, 3], "^[0-9]+$")
+        assert result.value == 100.0
+        assert result.details["dtype"] == "Int64"
+
+    def test_case_insensitivity_is_a_parameter(self):
+        assert self._match(["ABC"], "^abc$").value == 0.0
+        assert self._match(["ABC"], "^abc$", case_sensitive=False).value == 100.0
+
+    def test_python_regex_features_polars_rejects_still_work(self):
+        """The reason the Python loop is kept. Polars' Rust regex rejects
+        lookahead and backreferences with a parse error; both work here, so a
+        rewrite to `str.contains` would break patterns that work today."""
+        assert self._match(["foo123", "foobar"], r"^(?=.*[0-9]).+$").value == 50.0
+        assert self._match(["abcabc", "abcdef"], r"(abc)\1").value == 50.0
+
+    def test_polars_really_does_reject_them(self):
+        """Guards the claim above: if Polars ever accepts these, the Python
+        loop is no longer load-bearing and can be revisited."""
+        frame = pl.DataFrame({"v": ["foo123"]})
+        for pattern in (r"^(?=.*[0-9]).+$", r"(abc)\1"):
+            with pytest.raises(Exception):
+                frame.select(pl.col("v").str.contains(pattern)).item()

@@ -26,7 +26,46 @@ from quivra.registry import register
 def regex_match(
     df_slice: pl.LazyFrame, pattern: str, case_sensitive: bool = True
 ) -> MetricResult:
-    """Calculate percentage of non-null values matching regex pattern.
+    """Percentage of non-null values matching a regex. ``min:``.
+
+    **Searches, it does not fullmatch.** An unanchored pattern matches a
+    substring, so `[0-9]{3}` scores 100.0 against `"abc1234567"`. Anchor with
+    `^...$` for a whole-value match.
+
+    **Nulls are skipped**, not counted as failures: the denominator is the
+    non-null values only. That differs from `expr_check`, where a null result
+    counts against you.
+
+    **Non-string columns are matched against `str(value)`** rather than
+    refused, so an Int64 column scores 100.0 against `^[0-9]+$` and a Date
+    column scores 100.0 against `^2024`. Its neighbour
+    `date_format_consistency` refuses a non-String column instead. The
+    coercion is kept because matching the text form of a date or number is a
+    real use, and `details['dtype']` records what was actually matched
+    against.
+
+    **Python's `re`, not Polars' regex.** The column is collected and matched
+    in a Python loop, which is about six times slower than
+    `pl.col(...).str.contains(...)` (0.066s against 0.011s over 300k rows) -
+    but Polars' Rust regex rejects lookahead, backreferences and named
+    backreferences, all of which work here today::
+
+        '^(?=.*[0-9]).+$'   python re: 1 match   polars: regex parse error
+        '(abc)\\1'           python re: 1 match   polars: regex parse error
+
+    so switching would break patterns that work. The cost is the price of the
+    dialect.
+
+    Both metrics here return a **percentage from 0 to 100** where higher is
+    better, so the rule is ``min:``. They disagreed about a slice with nothing
+    in it: `regex_match` returned **0.0** and `date_format_consistency`
+    returned **100.0**, so on the same all-null column one said every value was
+    wrong and the other said every value was right, and `min: 100` failed one
+    and passed the other. Both return `None` with an error now.
+
+    `regex_match` is also one of four metrics whose directions differ across
+    the package - see the table on `range_check` in
+    `metrics/validity/ranges.py`.
 
     Args:
         df_slice: LazyFrame containing single column to check
@@ -38,7 +77,13 @@ def regex_match(
     """
     import re
 
-    col_name = df_slice.collect_schema().names()[0]
+    schema = df_slice.collect_schema()
+    names = schema.names()
+    if not names:
+        # `names()[0]` raised IndexError here - an unhandled crash rather than
+        # a metric result.
+        return MetricResult(value=None, error="No columns in slice - nothing to check.")
+    col_name = names[0]
 
     # Compile pattern
     flags = 0 if case_sensitive else re.IGNORECASE
@@ -54,13 +99,29 @@ def regex_match(
     # Filter out nulls
     non_null_values = [v for v in values if v is not None]
     if not non_null_values:
-        return MetricResult(value=0.0)
+        # Was 0.0 - "no value matched" about a column with no values, the
+        # worst possible score for having nothing to say. Its neighbour
+        # returned 100.0 for the same situation.
+        return MetricResult(
+            value=None,
+            error="No non-null values to match against.",
+            details={"matched": 0, "checked": 0, "dtype": str(schema[col_name])},
+        )
 
     # Count matches
     matches = sum(1 for v in non_null_values if compiled_pattern.search(str(v)))
 
     percentage = (matches / len(non_null_values)) * 100
-    return MetricResult(value=round(percentage, 2))
+    return MetricResult(
+        value=round(percentage, 2),
+        details={
+            "matched": matches,
+            "checked": len(non_null_values),
+            # Non-string columns are matched against `str(value)`; this says
+            # what was actually being matched.
+            "dtype": str(schema[col_name]),
+        },
+    )
 
 
 @register(
@@ -74,7 +135,22 @@ def regex_match(
     },
 )
 def date_format_consistency(df: pl.LazyFrame, format: str) -> MetricResult:
-    """Check if string values match a specific date/time format.
+    """Percentage of non-null strings parseable with the given format. ``min:``.
+
+    **Nulls are skipped**, not counted as failures. A non-String column is
+    refused with `None` and a warning rather than coerced - unlike its
+    neighbour `regex_match`, which matches `str(value)`.
+
+    Both metrics here return a **percentage from 0 to 100** where higher is
+    better, so the rule is ``min:``. They disagreed about a slice with nothing
+    in it: `regex_match` returned **0.0** and `date_format_consistency`
+    returned **100.0**, so on the same all-null column one said every value was
+    wrong and the other said every value was right, and `min: 100` failed one
+    and passed the other. Both return `None` with an error now.
+
+    `regex_match` is also one of four metrics whose directions differ across
+    the package - see the table on `range_check` in
+    `metrics/validity/ranges.py`.
 
     Args:
         df: LazyFrame containing a single string column.
@@ -86,7 +162,7 @@ def date_format_consistency(df: pl.LazyFrame, format: str) -> MetricResult:
     schema = df.collect_schema()
     col_names = schema.names()
     if not col_names:
-        return MetricResult(value=100.0)
+        return MetricResult(value=None, error="No columns in slice - nothing to check.")
 
     col_name = col_names[0]
     col_type = schema[col_name]
@@ -117,9 +193,18 @@ def date_format_consistency(df: pl.LazyFrame, format: str) -> MetricResult:
         valid_count = stats["valid_count"][0]
 
         if total_count == 0:
-            return MetricResult(value=100.0)
+            # Was 100.0 - "every value matches the format" about a column with
+            # no values, which passes a `min: 100` gate on nothing.
+            return MetricResult(
+                value=None,
+                error="No non-null values to check against the format.",
+                details={"valid_count": 0, "total_count": 0},
+            )
 
-        return MetricResult(value=(valid_count / total_count) * 100.0)
+        return MetricResult(
+            value=(valid_count / total_count) * 100.0,
+            details={"valid_count": valid_count, "total_count": total_count},
+        )
 
     except Exception as e:
         logger.error(f"Error calculating date_format_consistency: {e}")

@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 157 (+1 partial, unverified) |
-| Findings open | 242 (234 fixed, 8 recorded) |
+| Audited so far | 158 (+1 partial, unverified) |
+| Findings open | 244 (236 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -7394,3 +7394,72 @@ than untrusted input, and a syntax error is reported rather than raised.
 Scalar mode can return any type the expression yields — including a bool,
 which is thresholdable only since Finding 220 — and the docstring now says the
 rule depends on what you wrote.
+
+### ⚠️ `metrics/validity/patterns.py` — 126 LOC — regex and date-format checks
+
+**Finding 243 — MEDIUM — the two metrics in this file answered "nothing to
+check" in opposite directions, and one of them crashed.** On the same all-null
+column:
+
+```
+regex_match              ->   0.0    the worst possible score
+date_format_consistency  -> 100.0    the best
+```
+
+One said every value was wrong and the other said every value was right about
+data that is not there, so `min: 100` failed one and passed the other for the
+same situation. And `regex_match` on a slice with no columns at all did not
+return a result — it indexed `names()[0]` with no guard:
+
+```
+regex_match, no columns -> IndexError: list index out of range
+```
+
+an unhandled crash rather than a metric result. Both now return `None` with an
+error, and a test asserts the two *agree* rather than pinning each separately.
+This is Finding 237's shape for the third time, and the first where the two
+answers are opposed rather than merely different.
+
+**Finding 244 — LOW — three semantics nobody could have known.** All three are
+defensible and all three were undocumented, so they are stated rather than
+changed:
+
+- `regex_match` **searches**, it does not fullmatch. `[0-9]{3}` scores 100.0
+  against `"abc1234567"`.
+- **Nulls are skipped**, not counted as failures — the denominator is the
+  non-null values. That is the opposite of `expr_check` (Finding 241), which
+  counts a null result against you. Two validity metrics, two null policies.
+- **A non-string column is matched against `str(value)`** rather than refused,
+  so an Int64 column scores 100.0 against `^[0-9]+$` and a Date column scores
+  100.0 against `^2024`. Its neighbour `date_format_consistency` refuses a
+  non-String column with a warning. The coercion is kept — matching the text
+  form of a date is a real use — and `details['dtype']` now records what was
+  actually matched against.
+
+**A performance hypothesis that measurement turned into a design reason.**
+`regex_match` collects the column and loops in Python while its siblings in
+`string_checks.py` use `pl.col(...).str.contains(...)`. Measured over 300k
+rows: 0.066s against 0.011s, six times slower. But Polars' Rust regex rejects
+what Python's `re` accepts:
+
+```
+'^(?=.*[0-9]).+$'   python re: 1 match   polars: regex parse error
+'(abc)\1'           python re: 1 match   polars: regex parse error
+'(?P<x>a)(?P=x)'    python re: 0 matches polars: regex parse error
+```
+
+Lookahead, backreferences and named backreferences all work in `regex_match`
+today, so rewriting it to `str.contains` would break patterns that currently
+run. The Python loop is load-bearing, and the cost is the price of the
+dialect. Both halves are now in the docstring, and a test asserts Polars still
+rejects those patterns — if that ever changes, the loop can be revisited.
+
+Twelve tests. Teeth confirmed: 12 fail at HEAD.
+
+**verified_clean:** an invalid regex raises `ValueError` rather than returning
+an error result, which `tests/unit/test_metrics_properties.py` pins
+deliberately with a Hypothesis strategy over malformed patterns; the registry
+wrapper turns it into a `MetricError` that fails the run, so the outcome is
+right even though the shape differs from its neighbour.
+`date_format_consistency` uses `str.to_datetime(strict=False)` and counts the
+non-nulls, which is the right way to ask "did this parse" without raising.
