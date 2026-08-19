@@ -37,12 +37,17 @@ class _Result:
             []
             if passed
             else [
+                # The keys `api.py` actually builds. This fixture originally
+                # used `metric_name`/`scope`/`actual_value`/`threshold_value`,
+                # copied from what email.py *read* rather than from what the
+                # pipeline *produces* - so these tests passed while pinning a
+                # shape no real run ever emits. See Finding 291.
                 {
-                    "metric_name": "column_null_percentage",
-                    "scope": name,
-                    "actual_value": 12.5,
+                    "metric": "column_null_percentage",
+                    "column": name,
+                    "value": 12.5,
                     "threshold_type": "max",
-                    "threshold_value": 5.0,
+                    "threshold": 5.0,
                 }
             ]
         )
@@ -202,3 +207,112 @@ class TestTheTimestampIsAlreadyZoned:
 def test_module_imports_cleanly_without_smtp_server():
     """smtplib is stdlib - no optional dependency to declare."""
     assert "smtplib" in sys.modules or __import__("smtplib")
+
+
+class TestTheViolationKeysMatchWhatThePipelineProduces:
+    """`api.py` builds violation dicts with these five keys, and nothing else:
+
+        {"metric", "column", "value", "threshold_type", "threshold"}
+
+    EmailOutput read `metric_name`, `scope`, `actual_value` and
+    `threshold_value` - four names that never exist - so every violation in
+    every email rendered as::
+
+        1. unknown
+           Actual: N/A >
+
+    while its sibling `junit.py`, reading the same dicts, rendered
+    `Value 12.5 violated max threshold 5.0`. The sibling comparison is what
+    found it.
+    """
+
+    def _real_violation(self) -> dict:
+        return {
+            "metric": "column_null_percentage",
+            "column": "col_a",
+            "value": 12.5,
+            "threshold_type": "max",
+            "threshold": 5.0,
+        }
+
+    def test_the_fixture_matches_the_keys_api_py_constructs(self):
+        """Guard: pin the fixture to the producer, not to the consumer. This
+        is the check whose absence let the whole class pass against a shape no
+        real run emits."""
+        import ast
+        from pathlib import Path
+
+        import quivra.api
+
+        source = Path(quivra.api.__file__).read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        built: set[str] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Dict) and node.keys:
+                keys = {
+                    k.value
+                    for k in node.keys
+                    if isinstance(k, ast.Constant) and isinstance(k.value, str)
+                }
+                if {"metric", "threshold_type"} <= keys:
+                    built = keys
+                    break
+        assert built, "could not find the violation dict literal in api.py"
+        assert built == set(self._real_violation()), (
+            f"api.py builds {sorted(built)}, this fixture uses "
+            f"{sorted(self._real_violation())}"
+        )
+
+    def test_the_text_body_names_the_metric_and_column(self):
+        from quivra.output.email import EmailOutput
+
+        result = _Result()
+        result.violations = [self._real_violation()]
+        text = EmailOutput()._build_text_body(result, {})
+        assert "column_null_percentage (col_a)" in text
+        assert "unknown" not in text
+        assert "N/A" not in text
+
+    def test_the_text_body_shows_the_actual_and_the_threshold(self):
+        from quivra.output.email import EmailOutput
+
+        result = _Result()
+        result.violations = [self._real_violation()]
+        assert "Actual: 12.5 > 5.0" in EmailOutput()._build_text_body(result, {})
+
+    def test_the_html_body_shows_them_too_and_still_escapes(self):
+        from quivra.output.email import EmailOutput
+
+        result = _Result()
+        violation = self._real_violation()
+        violation["column"] = "<script>x</script>"
+        result.violations = [violation]
+        body = EmailOutput()._build_html_body(result, {})
+        assert "column_null_percentage (&lt;script&gt;x&lt;/script&gt;)" in body
+        assert "Actual: 12.5 &gt; 5.0" in body
+
+    def test_junit_reads_the_same_dict_and_agrees(self):
+        """The sibling, on the identical input."""
+        import tempfile
+        from pathlib import Path
+
+        import polars as pl
+
+        from quivra.output.junit import JunitOutput
+
+        class Result:
+            passed = False
+            results = pl.DataFrame(
+                {
+                    "metric": ["column_null_percentage"],
+                    "column": ["col_a"],
+                    "value": [12.5],
+                }
+            )
+            violations = [self._real_violation()]
+
+        path = Path(tempfile.mkdtemp()) / "j.xml"
+        JunitOutput().write(Result(), {"path": str(path)})
+        assert "Value 12.5 violated max threshold 5.0" in path.read_text(
+            encoding="utf-8"
+        )

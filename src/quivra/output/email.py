@@ -223,11 +223,16 @@ class EmailOutput(OutputTarget):
 
         lines = ["VIOLATIONS:", ""]
         for i, v in enumerate(violations, 1):
-            metric_name = v.get("metric_name", "unknown")
-            scope = v.get("scope", "")
-            actual = v.get("actual_value", "N/A")
+            # The keys `api.py` actually builds (see `validate()`):
+            # metric, column, value, threshold_type, threshold. This read
+            # `metric_name`, `scope`, `actual_value` and `threshold_value` -
+            # four names that never exist - so every violation in every email
+            # rendered as `1. unknown` / `Actual: N/A >`.
+            metric_name = v.get("metric", "unknown")
+            scope = v.get("column") or ""
+            actual = v.get("value", "N/A")
             threshold_type = v.get("threshold_type", "")
-            threshold_value = v.get("threshold_value", "")
+            threshold_value = v.get("threshold")
 
             # Format violation
             if scope:
@@ -335,11 +340,11 @@ class EmailOutput(OutputTarget):
             #
             # in the body of an HTML email. A bare `&` (a column called `a & b`)
             # is invalid HTML on its own. The comparison symbol is `<` or `>`.
-            metric_name = html.escape(str(v.get("metric_name", "unknown")))
-            scope = html.escape(str(v.get("scope", "") or ""))
-            actual = html.escape(str(v.get("actual_value", "N/A")))
+            metric_name = html.escape(str(v.get("metric", "unknown")))
+            scope = html.escape(str(v.get("column") or ""))
+            actual = html.escape(str(v.get("value", "N/A")))
             threshold_type = v.get("threshold_type", "")
-            threshold_value = html.escape(str(v.get("threshold_value", "")))
+            threshold_value = html.escape(str(v.get("threshold", "")))
 
             # Format violation
             title = f"{metric_name} ({scope})" if scope else metric_name
@@ -347,7 +352,7 @@ class EmailOutput(OutputTarget):
             html_parts.append('      <div class="violation-item">')
             html_parts.append(f"        <strong>{title}</strong><br>")
 
-            if threshold_type and v.get("threshold_value") is not None:
+            if threshold_type and v.get("threshold") is not None:
                 comparison = html.escape(self._get_comparison_symbol(threshold_type))
                 html_parts.append(
                     f"        Actual: {actual} {comparison} {threshold_value}"

@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 178 (+1 partial, unverified) |
-| Findings open | 288 (280 fixed, 8 recorded) |
+| Audited so far | 179 (+1 partial, unverified) |
+| Findings open | 291 (283 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -8685,3 +8685,88 @@ confirmed: 9 fail at HEAD.
   are JSON (where `json.dumps` escapes structurally) but both build *markdown*
   text blocks, and JUnit output is XML. Each gets checked on its own turn
   rather than swept blindly from here.
+
+### 🔴 `output/junit.py` — 105 LOC — JUnit XML for CI
+
+**Finding 289 — HIGH — `email.py` reads four violation keys that do not
+exist, and this file is how I found out.** Lands in a file audited one turn
+ago. `api.py` builds every violation dict with exactly five keys:
+
+```python
+{"metric": ..., "column": ..., "value": ..., "threshold_type": ..., "threshold": ...}
+```
+
+`junit.py` reads `v["metric"]`, `v["column"]`, `v["value"]`,
+`v["threshold_type"]`, `v["threshold"]` — all correct. `email.py` read
+`metric_name`, `scope`, `actual_value` and `threshold_value`. Four of five
+names never exist. On the identical real violation dict:
+
+```
+=== what EMAIL renders ===          === what JUNIT renders ===
+  1. unknown                        <failure message="Value 12.5 violated max threshold 5.0"/>
+     Actual: N/A >
+```
+
+Every violation in every email — text part and HTML part — rendered as
+`unknown` / `Actual: N/A >`. The section exists, is formatted, and carries no
+information. Sibling comparison on the same data (probe g) is the only thing
+that would have caught this, and it is the single most productive probe of the
+audit for the eleventh time.
+
+**I have to own the second half of this.** When I audited `email.py` last
+turn I built its test fixture from the keys `email.py` *reads* rather than the
+keys `api.py` *produces*, so seventeen new tests passed while pinning a shape
+no real run emits. The escaping fix was real and is unaffected — those values
+are escaped correctly once they exist — but the tests were checking a
+code path that never sees data. **Fifth time in this audit that a new test
+asserted against the wrong shape**, and the most consequential, because it made
+a broken feature look covered. The fixture is corrected, and a new guard test
+`ast`-parses `api.py` for the violation dict literal and asserts the fixture's
+keys equal it — pinning the test to the *producer*, which is what was missing.
+
+**Finding 290 — MEDIUM — the JUnit file was written in the platform's
+encoding, not UTF-8.** `p.write_text(pretty_xml)` with no `encoding=`. The
+document was serialised as UTF-8 and declares nothing else. A column named
+`café_naïve` under `LC_ALL=C`:
+
+```
+locale: ANSI_X3.4-1968
+UnicodeEncodeError: 'ascii' codec can't encode character '\xe9' in position 146
+```
+
+after the entire document had been built. Invisible in this container, which
+runs UTF-8 — probe (aa) again, and the test carries a guard asserting the
+locale override actually took effect.
+
+**Finding 291 — MEDIUM — the output path reached Rich's markup parser.**
+`console.print(f"[green]✓ JUnit results written to {output_path}[/green]")`.
+A path containing `[/green]`:
+
+```
+MarkupError: closing tag '[/green]' at position 65 doesn't match any open tag
+```
+
+raised **after the file had been written**, so a successful run failed on its
+own success message. Sixth instance of untrusted data reaching a markup parser
+(38, 78, 83, 93, IC-52, this). Now `rich.text.Text`, which is not parsed.
+
+Fixing that exposed the same hazard one character over: the `✓` itself cannot
+be encoded to an ASCII stdout. **My first fix for it was wrong and measurement
+said so** — a `try/except UnicodeEncodeError` around the print caught nothing,
+because Rich *buffers*: the first call returns cleanly and the *next* print
+flushes the buffer and raises, so the traceback pointed at the fallback line.
+The mechanism only became visible by reading the full traceback rather than the
+one-line summary. Decided before printing instead, by asking the stream what it
+can encode. Fifteenth time a probe or fix looked right for the wrong reason.
+
+Eleven tests added (6 appended to `tests/unit/test_output_junit.py`, which had
+**two**; 5 to the email file). Teeth confirmed: 10 fail at HEAD.
+
+**verified_clean — a hypothesis measurement killed.** XML injection was the
+obvious thing to look for after `email.py`, and it is not there:
+`xml.etree.ElementTree` escapes attribute values itself. A column named
+`</testcase><testcase name="pwned"/>` comes out as
+`&lt;/testcase&gt;&lt;testcase name=&quot;pwned&quot;/&gt;` and the document
+parses to exactly **1** testcase. That is the difference between the two files
+stated precisely: `junit.py` uses a document builder, `email.py` built markup
+by f-string. Pinned by a test so the reason survives, not the coincidence.

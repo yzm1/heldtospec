@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from rich.console import Console
+from rich.text import Text
 
 from .base import OutputTarget
 from .registry import register_output
@@ -101,5 +102,35 @@ class JunitOutput(OutputTarget):
 
         p = Path(output_path)
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(pretty_xml)
-        console.print(f"[green]✓ JUnit results written to {output_path}[/green]")
+        # `encoding="utf-8"` explicitly: the XML was serialised as UTF-8 above,
+        # and `write_text` otherwise uses the platform's preferred encoding. A
+        # column named `caf\u00e9_na\u00efve` under `LC_ALL=C` raised
+        #
+        #   UnicodeEncodeError: 'ascii' codec can't encode character '\xe9'
+        #
+        # *after* the whole document had been built. UTF-8 is what the file
+        # claims to be either way.
+        p.write_text(pretty_xml, encoding="utf-8")
+        # `Text`, not an f-string inside markup: the path comes from config and
+        # Rich parses `[...]` in any string it is given. A path containing
+        # `[/green]` raised MarkupError here - after the file had already been
+        # written, so the run failed on a success message. Sixth instance of
+        # untrusted data reaching a markup parser (see IC-52).
+        # Decide the message before printing, not after. The tick is decoration
+        # and stdout may not be able to encode it: under `LC_ALL=C` this raised
+        #
+        #   UnicodeEncodeError: 'ascii' codec can't encode character '\u2713'
+        #
+        # *after* the file was written, failing a run whose output had already
+        # succeeded. A try/except around the print does not help - Rich buffers,
+        # so the first call returns cleanly and the *next* print flushes it and
+        # raises. Asking the stream what it can encode is the only reliable
+        # point to decide.
+        tick = "\u2713 "
+        try:
+            tick.encode(getattr(console.file, "encoding", None) or "utf-8")
+        except (UnicodeEncodeError, LookupError):
+            tick = ""
+        console.print(
+            Text(f"{tick}JUnit results written to {output_path}", style="green")
+        )

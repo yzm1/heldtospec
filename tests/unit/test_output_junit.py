@@ -86,3 +86,141 @@ def test_junit_missing_path():
     result = MockValidationResult(results=pl.DataFrame(), violations=[])
     with pytest.raises(ValueError, match="path"):
         output.write(result, {})
+
+
+class TestTheJunitFileIsWrittenAsUtf8:
+    """`write_text(pretty_xml)` used the platform's preferred encoding. The XML
+    was serialised as UTF-8 and declares nothing else, so on a non-UTF-8 host a
+    non-ASCII column name raised *after* the whole document had been built::
+
+        locale: ANSI_X3.4-1968
+        UnicodeEncodeError: 'ascii' codec can't encode character '\\xe9'
+
+    Invisible in this container, which runs UTF-8 - it takes a subprocess with
+    LC_ALL set to see it, and a guard proving the locale actually changed.
+    """
+
+    SCRIPT = (
+        "import polars as pl, sys, locale\n"
+        "from quivra.output.junit import JunitOutput\n"
+        "print('LOCALE=' + locale.getpreferredencoding(False))\n"
+        "class R:\n"
+        "    passed = False\n"
+        "    results = pl.DataFrame({'metric': ['m'], 'column': ['caf\\u00e9_na\\u00efve'], 'value': [1.0]})\n"
+        "    violations = []\n"
+        "JunitOutput().write(R(), {'path': sys.argv[1]})\n"
+        "print('WROTE_OK')\n"
+    )
+
+    def _run(self, tmp_path, env_overrides):
+        import os
+        import subprocess
+        import sys
+
+        target = tmp_path / "results.xml"
+        completed = subprocess.run(
+            [sys.executable, "-c", self.SCRIPT, str(target)],
+            capture_output=True,
+            text=True,
+            env={**os.environ, **env_overrides},
+            timeout=300,
+        )
+        return completed, target
+
+    ASCII_ENV = {
+        "LC_ALL": "C",
+        "LANG": "C",
+        "PYTHONCOERCECLOCALE": "0",
+        "PYTHONUTF8": "0",
+    }
+
+    def test_the_locale_override_actually_takes_effect(self, tmp_path):
+        """Guard: without this, the test below would pass in a UTF-8 container
+        no matter what the code did."""
+        completed, _ = self._run(tmp_path, self.ASCII_ENV)
+        assert "LOCALE=ANSI_X3.4-1968" in completed.stdout, completed.stdout
+
+    def test_a_non_ascii_column_name_writes_successfully(self, tmp_path):
+        completed, target = self._run(tmp_path, self.ASCII_ENV)
+        assert "WROTE_OK" in completed.stdout, completed.stderr[-600:]
+        assert completed.returncode == 0
+        assert "café_naïve" in target.read_bytes().decode("utf-8")
+
+    def test_it_also_works_under_utf8(self, tmp_path):
+        """The case that must stay quiet."""
+        completed, target = self._run(
+            tmp_path, {"LC_ALL": "C.UTF-8", "LANG": "C.UTF-8"}
+        )
+        assert completed.returncode == 0, completed.stderr[-400:]
+        assert "café_naïve" in target.read_bytes().decode("utf-8")
+
+
+class TestThePathDoesNotReachRichsMarkupParser:
+    """The success message interpolated the output path into a markup string.
+    A path containing `[/green]` raised MarkupError - *after* the file had been
+    written, so the run failed on a success message. Sixth instance of
+    untrusted data reaching a markup parser (IC-52)."""
+
+    def _result(self):
+        import polars as pl
+
+        class Result:
+            passed = True
+            results = pl.DataFrame(
+                {"metric": ["row_count"], "column": [None], "value": [1.0]}
+            )
+            violations = []
+
+        return Result()
+
+    def test_a_bracketed_path_does_not_raise(self, tmp_path):
+        from quivra.output.junit import JunitOutput
+
+        target = tmp_path / "a[/green]b.xml"
+        JunitOutput().write(self._result(), {"path": str(target)})
+        assert target.exists()
+
+    def test_an_ordinary_path_still_works(self, tmp_path):
+        from quivra.output.junit import JunitOutput
+
+        target = tmp_path / "results.xml"
+        JunitOutput().write(self._result(), {"path": str(target)})
+        assert target.exists()
+
+
+class TestXmlEscapingIsHandledByTheBuilder:
+    """A hypothesis measurement killed. junit.py builds its document with
+    `xml.etree.ElementTree`, which escapes attribute values itself - unlike
+    `email.py`, which built HTML by f-string and did not (Finding 287). This
+    pins the reason rather than the coincidence."""
+
+    def test_a_hostile_column_name_cannot_add_a_testcase(self, tmp_path):
+        import xml.etree.ElementTree as ET
+
+        import polars as pl
+
+        from quivra.output.junit import JunitOutput
+
+        hostile = '</testcase><testcase name="pwned"/>'
+
+        class Result:
+            passed = False
+            results = pl.DataFrame(
+                {"metric": ["m"], "column": [hostile], "value": [1.0]}
+            )
+            violations = [
+                {
+                    "metric": "m",
+                    "column": hostile,
+                    "value": 1.0,
+                    "threshold_type": "max",
+                    "threshold": 0.0,
+                }
+            ]
+
+        target = tmp_path / "j.xml"
+        JunitOutput().write(Result(), {"path": str(target)})
+        text = target.read_text(encoding="utf-8")
+        assert hostile not in text
+        assert "&lt;/testcase&gt;" in text
+        assert len(ET.fromstring(text).findall(".//testcase")) == 1
