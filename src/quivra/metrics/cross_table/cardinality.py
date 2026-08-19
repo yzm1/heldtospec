@@ -3,6 +3,15 @@ import polars as pl
 from quivra.metric_result import MetricResult
 from quivra.registry import register
 
+CARDINALITIES = ("one_to_one", "one_to_many", "many_to_one", "many_to_many")
+
+
+def _unknown_cardinality(expected: object) -> str:
+    return (
+        f"Unknown cardinality {expected!r}. "
+        f"Expected one of: {', '.join(CARDINALITIES)}."
+    )
+
 
 def _get_cardinality(
     df: pl.LazyFrame,
@@ -138,6 +147,11 @@ def cardinality_match(
             value=None, error=f"Parent '{parent}' not found in references"
         )
 
+    if expected not in CARDINALITIES:
+        # A typo used to be indistinguishable from a genuine mismatch: both
+        # returned 0.0. `expected: one_to_1` reported the data as wrong.
+        return MetricResult(value=None, error=_unknown_cardinality(expected))
+
     parent_df = references[parent]
 
     try:
@@ -187,9 +201,13 @@ def cardinality_violations(
 
     parent_df = references[parent]
 
+    if expected not in CARDINALITIES:
+        return MetricResult(value=None, error=_unknown_cardinality(expected))
+
     try:
         violations = []
-        violation_type = None
+        child_total = 0
+        parent_total = 0
 
         # Determine constraints based on expected
         child_must_be_unique = expected in ("one_to_one", "one_to_many")
@@ -197,39 +215,56 @@ def cardinality_violations(
 
         # Check child violations if needed
         if child_must_be_unique:
-            child_dupes = (
+            offending_children = (
                 df.select(column)
                 .drop_nulls()
                 .filter(pl.col(column).is_duplicated())
                 .unique()
-                .limit(sample_size)
-                .collect()
             )
-            if not child_dupes.is_empty():
-                violations.extend(child_dupes[column].to_list())
-                violation_type = "child_duplicates"
+            # Counted before it is truncated. `value` used to be
+            # `len(violations)`, so it reported the size of the *sample*: a
+            # table with 50 offending keys read as 10, 5 or 50 purely
+            # according to `sample_size`, and raising a display parameter
+            # could push a `max:` threshold from passing to failing.
+            child_total = offending_children.select(pl.len()).collect().item()
+            child_dupes = offending_children.limit(sample_size).collect()
+            violations.extend(child_dupes[column].to_list())
 
         # Check parent violations if needed (and we haven't found child violations yet or want more)
-        if parent_must_be_unique and (len(violations) < sample_size):
-            parent_dupes = (
+        # Unconditional: the parent side has to be *counted* even when the
+        # child side already filled the sample, or the total is short.
+        if parent_must_be_unique:
+            offending_parents = (
                 parent_df.select(parent_column)
                 .drop_nulls()
                 .filter(pl.col(parent_column).is_duplicated())
                 .unique()
-                .limit(sample_size - len(violations))
-                .collect()
             )
-            if not parent_dupes.is_empty():
-                violations.extend(parent_dupes[parent_column].to_list())
-                if violation_type:
-                    violation_type = "both_duplicates"
-                else:
-                    violation_type = "parent_duplicates"
+            parent_total = offending_parents.select(pl.len()).collect().item()
+            parent_dupes = offending_parents.limit(
+                max(0, sample_size - len(violations))
+            ).collect()
+            violations.extend(parent_dupes[parent_column].to_list())
+
+        # From the counts, not from the sample. Deriving it from the sample
+        # meant a child that filled `sample_size` left the type reading
+        # "child_duplicates" even when the parent was duplicated too.
+        total_violations = child_total + parent_total
+        if child_total and parent_total:
+            violation_type = "both_duplicates"
+        elif child_total:
+            violation_type = "child_duplicates"
+        elif parent_total:
+            violation_type = "parent_duplicates"
+        else:
+            violation_type = None
 
         return MetricResult(
-            value=len(violations),
+            value=total_violations,
             details={
                 "violations": violations,
+                "violations_truncated": total_violations > len(violations),
+                "sample_size": sample_size,
                 "violation_type": violation_type,
                 "expected": expected,
             },
@@ -272,14 +307,29 @@ def cardinality_ratio(
     parent_column: str,
     ignore_nulls: bool = True,
 ) -> MetricResult:
-    """Calculate cardinality ratio (average number of child records per parent record).
+    """Average number of child rows per distinct foreign-key value - the join fan-out.
 
-    This metric helps understand join multiplicity and detect data quality issues:
-    - Ratio ≈ 1.0: One-to-one relationship
-    - Ratio > 1.0: One-to-many relationship (e.g., 5.0 = 5 orders per customer on average)
-    - Ratio < 1.0: Indicates incomplete FK coverage (some FKs missing or parent has unused records)
+    - Ratio == 1.0: every FK value appears once (one-to-one on the child side)
+    - Ratio > 1.0: one-to-many (5.0 = five orders per customer on average)
+    - Ratio == 0.0: the child table has no rows
 
-    Formula: cardinality_ratio = (child_fk_count) / (distinct_parent_pk_count_referenced)
+    Formula: cardinality_ratio = child_row_count / distinct_child_fk_count
+
+    The ratio is therefore **never between 0 and 1**: a non-empty child table
+    cannot have more distinct FK values than rows. This docstring used to
+    claim that "Ratio < 1.0 indicates incomplete FK coverage", which is a case
+    the arithmetic cannot produce, and the claim misled at least one test -
+    `test_incomplete_relationship` is documented as "(ratio < 1.0)" and
+    asserts `value == 1.0`.
+
+    Coverage of the parent is a real and different question, and the counts
+    for it were already being computed and then discarded. It is now reported
+    as ``details['parent_coverage']`` - the fraction of distinct parent keys
+    the child actually references. Two orders pointing at two of five
+    customers give a ratio of 1.0 and a coverage of 0.4.
+
+    Note the ratio never consults the parent table, so an orphan FK does not
+    lower it; use ``referential_integrity`` or ``orphan_count`` for that.
 
     Use cases:
     - Verify expected relationship cardinality
@@ -360,6 +410,13 @@ def cardinality_ratio(
                 "total_parent_count": parent_count,
                 "unique_parent_count": unique_parent_count,
                 "average_children_per_parent": round(ratio, 2),
+                # The "incomplete FK coverage" signal the docstring used to
+                # promise from the ratio. The counts were already here.
+                "parent_coverage": (
+                    round(distinct_fk_count / unique_parent_count, 4)
+                    if unique_parent_count
+                    else None
+                ),
                 "relationship_type": _infer_relationship_type(ratio),
             },
         )
@@ -369,12 +426,18 @@ def cardinality_ratio(
 
 
 def _infer_relationship_type(ratio: float) -> str:
-    """Infer relationship type from cardinality ratio."""
-    if ratio < 0.1:
-        return "sparse (very few children)"
-    elif ratio < 0.9:
-        return "incomplete (missing child records)"
-    elif 0.9 <= ratio <= 1.1:
+    """Infer relationship type from cardinality ratio.
+
+    The ratio is child rows over distinct child FK values, so it is 0 for an
+    empty child table and at least 1 otherwise. Two branches here were
+    unreachable - "sparse (very few children)" below 0.1 and "incomplete
+    (missing child records)" below 0.9 - and described a shortfall the number
+    cannot express. Parent coverage answers that question instead, and is in
+    `details`.
+    """
+    if ratio == 0:
+        return "no child rows"
+    elif ratio <= 1.1:
         return "one-to-one"
     elif ratio <= 10:
         return "one-to-many (low)"

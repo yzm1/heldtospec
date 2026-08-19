@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 145 (+1 partial, unverified) |
-| Findings open | 202 (195 fixed, 7 recorded) |
+| Audited so far | 146 (+1 partial, unverified) |
+| Findings open | 205 (198 fixed, 7 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -6449,3 +6449,88 @@ through it (`test_cardinality.py`, `test_cross_table.py`,
 `test_cross_table_new_metrics.py`), so it is exercised rather than decorative.
 The three submodules define no `__all__` of their own, which is why the check
 compares against the registry instead of against a second list.
+
+### ⚠️ `metrics/cross_table/cardinality.py` — 384 LOC — join cardinality
+
+**Finding 203 — HIGH — `cardinality_violations` reported the size of its own
+sample, not the number of violations.** `value` was `len(violations)`, and
+`violations` is capped at `sample_size` (default 10):
+
+```
+child table with 50 offending keys
+  sample_size=10  -> value 10        sample_size=5   -> value  5
+  sample_size=50  -> value 50        sample_size=100 -> value 50
+```
+
+A reader could not tell 10 violations from 10,000, and `sample_size` is a
+*display* parameter — raising it to see more examples could push a `max: 20`
+threshold from passing to failing on unchanged data. The count is now taken
+before the sample is truncated; `details` keeps the capped list and adds
+`violations_truncated` and `sample_size` so the list does not read as
+exhaustive.
+
+The same guard had a second bug: `if parent_must_be_unique and
+(len(violations) < sample_size)` meant a child table that filled the sample
+stopped the parent side being examined at all. A child with 20 duplicated keys
+and a parent with 20 more reported 5 (with `sample_size=5`) and a
+`violation_type` of `child_duplicates`; it now reports 40 and
+`both_duplicates`. `violation_type` is derived from the counts rather than
+from what happened to land in the sample.
+
+**Finding 204 — MEDIUM — a typo in `expected` was reported as a data
+failure.** `expected` was a free string compared with `==`, so:
+
+```
+expected='one_to_one'  -> value 1.0
+expected='one_to_1'    -> value 0.0     actual='one_to_one'
+expected='1:1'         -> value 0.0
+expected='ONE_TO_ONE'  -> value 0.0
+```
+
+Indistinguishable from a genuine mismatch, so the user goes looking at their
+data. The four values are named in the metric's own parameter description;
+they are now a module constant that both `cardinality_match` and
+`cardinality_violations` validate against, returning
+`Unknown cardinality 'one_to_1'. Expected one of: one_to_one, one_to_many,
+many_to_one, many_to_many.` A test asserts every documented value is accepted,
+so the vocabulary and the parameter docs cannot drift apart.
+
+**Finding 205 — MEDIUM — `cardinality_ratio` documented a case its arithmetic
+cannot produce.** The docstring said *"Ratio < 1.0: Indicates incomplete FK
+coverage"*, and gave the formula as
+`child_fk_count / distinct_parent_pk_count_referenced`. The code computes
+`child_row_count / distinct_child_fk_count`, which for a non-empty child is
+never below 1 — a table cannot have more distinct FK values than rows. Two
+branches of `_infer_relationship_type` were therefore unreachable: *"sparse
+(very few children)"* below 0.1 and *"incomplete (missing child records)"*
+below 0.9.
+
+**The docstring had already misled a test.**
+`tests/unit/test_cross_table_new_metrics.py::test_incomplete_relationship` is
+documented as *"Test relationship with missing child records (ratio < 1.0)"*
+and asserts `result.value == 1.0`, with a note that unreferenced parents do
+not affect the ratio. That is a **mislabelled test** — the second category —
+and it is direct evidence of the docstring's cost.
+
+The parent counts were already being computed and then discarded, so the
+signal the docstring was reaching for was one division away. `details` now
+carries `parent_coverage` — the fraction of distinct parent keys the child
+references — and the misleading test is renamed and asserts it:
+
+```
+2 orders against 5 customers:  value 1.0    parent_coverage 0.4
+empty child table:             value 0.0    relationship_type 'no child rows'
+```
+
+`value` is unchanged in every case, so no existing threshold moves.
+
+Thirty-five tests. Teeth confirmed: 20 fail at HEAD.
+
+**Observed, not changed:** `join_cardinality` returns a hardcoded `value=1.0`
+with the comment *"Always pass, just informational"*. It is a constant, so a
+`min: 1` threshold on it always passes and reads as a working gate.
+`cardinality_match` exists precisely to assert an expected type, so the split
+is deliberate and changing the value to `None` would break a test that is
+pinning that intent rather than a defect — and since Finding 200 a threshold
+on a `None` value now warns, which would be the better shape. Left as a note
+rather than a change.

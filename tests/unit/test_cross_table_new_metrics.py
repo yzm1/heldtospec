@@ -278,8 +278,12 @@ class TestCardinalityRatio:
         # All 5 orders (including nulls) / 3 distinct FKs (101, 102, None) = 1.6667
         assert 1.66 < result.value < 1.67
 
-    def test_incomplete_relationship(self):
-        """Test relationship with missing child records (ratio < 1.0)."""
+    def test_unreferenced_parents_do_not_change_the_ratio(self):
+        """Was named `test_incomplete_relationship` and documented as
+        "(ratio < 1.0)" while asserting 1.0 - the ratio cannot go below 1 for a
+        non-empty child, and the docstring that claimed otherwise misled this
+        test. Coverage of the parent is the real question, and it is in
+        `details['parent_coverage']`."""
         child_df = pl.LazyFrame({"order_id": [1, 2], "customer_id": [101, 102]})
 
         parent_df = pl.LazyFrame(
@@ -298,8 +302,10 @@ class TestCardinalityRatio:
         )
 
         # 2 orders / 2 distinct customers = 1.0
-        # (Note: Unreferenced parents don't affect the ratio)
         assert result.value == 1.0
+        # ...and 2 of the 5 customers are referenced, which is what the old
+        # test name was reaching for.
+        assert result.details["parent_coverage"] == 0.4
 
     def test_no_child_records(self):
         """Test when child table is empty."""
