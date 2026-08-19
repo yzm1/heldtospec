@@ -76,7 +76,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 163 (+1 partial, unverified) |
+| Audited so far | 164 (+1 partial, unverified) |
 | Findings open | 262 (254 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
@@ -7824,3 +7824,39 @@ every one of them covers the String and numeric paths, which are untouched.
   (`patterns.py`, `ranges.py` ×4, `sets.py` ×3, `temporal.py`), so fixing it
   in this one file would make the package *less* consistent, not more. Raised
   as IC-72 against the package instead.
+
+### ✅ `metrics/validity/__init__.py` — 25 LOC — the package's re-export hub
+
+No findings, and no code change.
+
+The failure mode for a hand-written `__all__` beside seven submodules is drift:
+a metric lands in a submodule and never reaches the package namespace, so
+`from quivra.metrics.validity import X` fails for a symbol the package
+plainly owns. This is the fourteenth hardcoded-list-versus-reality check in
+the audit and the first that came back **exactly in sync**, checked by
+`ast`-walking the submodules rather than by reading:
+
+```
+public symbols defined in validity/*.py but NOT re-exported : 0 of 15
+names in __all__ that are not importable                    : none
+duplicates in __all__                                       : none
+in validity.__all__ but NOT in validity_checks.__all__      : none
+star-import brings in                                       : 15 names
+```
+
+All 15 registered metrics sourced from `validity/` map to a submodule, and
+every one of them has a re-export. (`__all__` is unsorted; that is cosmetic
+and deliberately left alone.)
+
+**verified_clean:**
+
+- **A shadowing hypothesis measurement killed.** `validity/types.py` sits in a
+  package whose modules import each other, and a module named `types.py` is a
+  classic stdlib shadow. It is not one here: Python 3's absolute-import
+  default means a plain `import types` anywhere in the process still resolves
+  to `/usr/local/lib/python3.13/types.py`; only `from .types import` reaches
+  the local module. Verified in a subprocess that imports both.
+- Registration does not depend on this file — `metric_loader` discovers
+  submodules with `pkgutil.walk_packages`. Importing the package *and* the
+  `validity_checks` shim and re-running discovery leaves the registry at 83
+  metrics, so the two import paths do not double-register.
