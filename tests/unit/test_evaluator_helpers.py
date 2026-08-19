@@ -685,3 +685,87 @@ def test_run_analysis_task_no_slices(caplog, registry_cleanup):
     assert len(results) == 0
     assert exit_code == ExitCode.SUCCESS
     assert any("yielded no data slices" in record.message for record in caplog.records)
+
+
+class TestAThresholdThatCannotBeEvaluatedSaysSo:
+    """A configured rule that cannot be applied was skipped in silence.
+
+    `check_thresholds` coerces the value to a number and, when that fails,
+    `continue`s. Skipping is right - `scope: each_column` broadcasts a
+    task-level rule across every column, so a numeric threshold meeting a
+    string column is ordinary and must not fail the run. Skipping *silently*
+    is not: the user wrote a gate and nothing said it did not run.
+
+        thresholds: {judge_expert_score_consistency: {max: 0.1}}
+        -> the metric returned value=None (its numbers were in `details`)
+        -> no violation, no warning, exit 0
+    """
+
+    def _run(self, value, caplog):
+        import logging
+
+        from quivra.config import ThresholdRule
+        from quivra.validation.thresholds import check_thresholds
+
+        with caplog.at_level(logging.WARNING):
+            violations = check_thresholds(
+                [{"metric": "m", "column": "c", "value": value}],
+                {"m": ThresholdRule(max=0.1)},
+                {},
+            )
+        return violations, caplog.text
+
+    def test_a_none_value_warns_and_does_not_violate(self, caplog):
+        violations, text = self._run(None, caplog)
+        assert violations == []
+        assert "was not evaluated" in text
+        assert "'m'" in text and "'c'" in text
+        assert "max=0.1" in text
+
+    def test_a_non_numeric_string_warns(self, caplog):
+        violations, text = self._run("not a number", caplog)
+        assert violations == []
+        assert "was not evaluated" in text
+
+    def test_an_error_value_warns(self, caplog):
+        violations, text = self._run("ERROR: metric blew up", caplog)
+        assert violations == []
+        assert "was not evaluated" in text
+
+    def test_a_numeric_value_is_evaluated_and_silent(self, caplog):
+        violations, text = self._run(5.0, caplog)
+        assert len(violations) == 1
+        assert "was not evaluated" not in text
+
+    def test_a_numeric_value_inside_the_bound_is_silent(self, caplog):
+        violations, text = self._run(0.05, caplog)
+        assert violations == []
+        assert "was not evaluated" not in text
+
+    def test_no_rule_means_no_warning(self, caplog):
+        """Most rows have no threshold at all; those must stay quiet."""
+        import logging
+
+        from quivra.validation.thresholds import check_thresholds
+
+        with caplog.at_level(logging.WARNING):
+            violations = check_thresholds(
+                [{"metric": "m", "column": "c", "value": None}], {}, {}
+            )
+        assert violations == []
+        assert "was not evaluated" not in caplog.text
+
+    def test_the_warning_names_every_bound_that_was_set(self, caplog):
+        import logging
+
+        from quivra.config import ThresholdRule
+        from quivra.validation.thresholds import check_thresholds
+
+        with caplog.at_level(logging.WARNING):
+            check_thresholds(
+                [{"metric": "m", "value": None}],
+                {"m": ThresholdRule(min=1.0, max=9.0)},
+                {},
+            )
+        assert "min=1.0" in caplog.text
+        assert "max=9.0" in caplog.text

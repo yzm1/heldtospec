@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 142 (+1 partial, unverified) |
-| Findings open | 198 (191 fixed, 7 recorded) |
+| Audited so far | 143 (+1 partial, unverified) |
+| Findings open | 200 (193 fixed, 7 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -6303,3 +6303,69 @@ confusing rather than less. That is a taxonomy decision about user-visible
 output rather than a repair, so it is recorded rather than made here. Belongs
 with `registry.py` (audited at Finding 35 and following, which did not look at
 the category default).
+
+### ⚠️ `metrics/consistency_checks.py` — 58 LOC — judge/expert agreement (+ `validation/thresholds.py`)
+
+**Finding 199 — HIGH — a metric that could never gate.**
+`judge_expert_score_consistency` computed four numbers, put all four in
+`details`, and returned `MetricResult(value=None)`. Thresholds read `value`:
+
+```
+thresholds: {judge_expert_score_consistency: {max: 0.1}}
+
+  details: {'mean_diff': 0.167, 'stddev_diff': 0.764,
+            'mean_abs_diff': 0.5, 'max_abs_diff': 1.0}
+  result:  no violation, no warning, exit 0
+```
+
+The user wrote a gate at 0.1, the metric's own output showed 0.5 and 1.0, and
+the run passed. The value is now `mean_abs_diff` — *absolute*, because a signed
+mean cancels: a judge a point high on half the rows and a point low on the
+other half scores `mean_diff` 0.25 against `mean_abs_diff` 0.5, and the signed
+number would call that agreement. Lower is better, so the rule is `max:`; the
+docstring says so and a test pins the direction, which is the IC-65 lesson
+applied.
+
+`pl.count()` was also swapped for `pl.len()` — deprecated since Polars 0.20.5,
+warning on every call, and the rest of the codebase already uses `pl.len()`.
+
+**An existing test asserted the defect.** `test_judge_expert_consistency`
+opened with `assert result.value is None` and then asserted
+`details["mean_abs_diff"] == 0.5` two lines later. Accurate about the
+behaviour; the behaviour was wrong. That is the fourth time in this audit —
+not vacuous, not a mislabelled fixture, and not a case of the test being right.
+
+**Finding 200 — HIGH — a threshold that could not be evaluated was skipped in
+silence.** Found while confirming 199, and it is the general case:
+`check_thresholds` coerces the value and `continue`s when that fails, for
+every metric, with nothing logged.
+
+```
+column_thresholds: {name: {column_mean: {max: 0.1}}}   # 'name' is a string column
+  before: exit 0, no threshold column, no warning at all
+  after:  WARNING Threshold on metric 'column_mean' for column 'name' was not
+          evaluated: the metric produced None, which is not a number.
+          The rule (max=0.1) did not run.
+```
+
+**Skipping is the right behaviour and was kept.** `scope: each_column`
+broadcasts a task-level threshold across every column, so a numeric rule
+meeting a string column is ordinary; turning it into a violation would fail
+every non-numeric column of every such config. It is the silence that was
+wrong — the user wrote a gate and nothing said it did not run. The warning
+names the metric, the column and the bounds that were set. This is the same
+family as Finding 131 (the shorthand that discarded its own thresholds) and
+the `extra="forbid"` finding, where the audit already recorded that a silently
+absent quality gate is the worst available failure mode for this tool.
+
+Thirteen tests across `tests/unit/metrics/test_metrics_consistency.py` and
+`tests/unit/test_evaluator_helpers.py`, including the cases that must stay
+quiet — a numeric value inside its bound, and a row with no rule at all, which
+is most rows. Teeth confirmed: 9 fail at HEAD.
+
+**verified_clean:** the missing-column check raises `MetricError` before the
+`try`, so a frame without `judge_score`/`mean_expert_score` reports the
+required and found column names rather than being swallowed into
+`MetricResult(error=...)`. Empty input still returns `value=None` with empty
+details, which is correct — there is nothing to be consistent about — and that
+row now produces the "not evaluated" warning if a threshold is attached to it.
