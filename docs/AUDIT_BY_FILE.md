@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 148 (+1 partial, unverified) |
-| Findings open | 209 (202 fixed, 7 recorded) |
+| Audited so far | 149 (+1 partial, unverified) |
+| Findings open | 212 (205 fixed, 7 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -6670,3 +6670,92 @@ rule for unique constraints; the behaviour is deliberate and now documented in
 the docstring with the escape hatch named.
 
 **The `cross_table/` subpackage is complete: 4 files, 6 findings.**
+
+### ⚠️ `metrics/distribution.py` — 448 LOC — dead duplicate of half of `stats.py`
+
+**Finding 210 — HIGH — every metric in this file was a byte-identical copy of
+one in `stats.py`, and `stats.py` won.** All seven:
+
+```
+column_entropy       distribution.py + stats.py    identical, 72 lines each
+column_kurtosis      distribution.py + stats.py    identical, 49 lines each
+column_skewness      distribution.py + stats.py    identical, 36 lines each
+correlation_bounds   distribution.py + stats.py    identical, 66 lines each
+outlier_count        distribution.py + stats.py    identical, 105 lines each
+percentile_bounds    distribution.py + stats.py    identical, 71 lines each
+zero_variance_check  distribution.py + stats.py    identical, 29 lines each
+```
+
+`pkgutil.walk_packages` visits alphabetically, so `stats` registered last and
+overwrote `distribution` every time. 448 lines that never ran.
+
+**How it stayed invisible:** `@register` logs at DEBUG when a repeat carries
+*identical* metadata and warns only when it differs. Two verbatim copies are
+exactly the case that says nothing. It surfaced only because this audit changed
+one copy, at which point:
+
+```
+WARNING Re-registering metric 'outlier_count' with DIFFERENT metadata
+        (overwriting previous definition).
+```
+
+**And the two entry points used to disagree.** Before Finding 193, the
+hand-written import list in `metrics/__init__.py` named `distribution` and not
+`stats`, while `discover_and_load_all_metrics()` walked the package and reached
+both — so `import quivra.metrics` and the CLI gave you *different objects* for
+the same seven names. Finding 193 accidentally fixed that; this finding
+explains what it fixed.
+
+`distribution.py` is now a re-export shim of `stats.py`, matching
+`validity_checks.py`'s established pattern, so the import path keeps working.
+Registration count is unchanged at 82 and the re-registration warning is gone
+from both paths.
+
+**My own guard test for this was vacuous.** `test_each_registered_name_comes_
+from_one_module` (added under Finding 193) grouped `get_all_metrics().items()`
+by `__module__` — but the registry holds one entry per name, so every group had
+exactly one member and it could never fail. It is rewritten to read the source
+with `ast`: what each module *claims*, not what survived. A companion test
+asserts the scan finds more than fifty metrics, so it cannot pass by finding
+nothing.
+
+**Finding 211 — MEDIUM — `outlier_count` applied the IQR multiplier as a
+Z-score cutoff.** One `threshold` default of 1.5 was shared by both methods,
+while the parameter description said *"1.5 for IQR, 3.0 for Z-score"*:
+
+```
+1000 samples from a standard normal
+  method='zscore', default       -> 140 outliers      (14%)
+  method='zscore', threshold=3.0 ->   1 outlier
+  method='iqr',    default       ->  11 outliers
+```
+
+A user selecting Z-score and not overriding the multiplier got a number that
+looks deliberate and is nonsense. `test_outlier_count_zscore` in the suite
+carries the comment *"Default Z-score 3.0 is too high for this small sample"* —
+its author believed the default already followed the method, which is the same
+way the parameter description reads.
+
+The default is now per-method, and `details['threshold_used']` records which
+multiplier was applied. IQR is untouched. This does change an existing
+Z-score-without-threshold config, from ~14% of a normal distribution to ~0.3%;
+that direction is safe, because any `max:` rule was tuned against the inflated
+count and the change removes phantom outliers rather than real ones. The
+method is also validated before any work, so an unknown one is an error rather
+than a silent fall-through.
+
+**Finding 212 — LOW — three metrics return 1.0/0.0 with two opposite
+conventions.** `zero_variance_check` returns **1.0 for the bad case**;
+`percentile_bounds` and `correlation_bounds` return **1.0 for the good case**.
+The same healthy column scores 0.0 on one scale and 1.0 on the other, so the
+rules are `max: 0` and `min: 1.0` respectively and nothing said so. Each
+docstring now states its direction and carries a table of all seven, in the
+Finding 206 style. No value changed.
+
+Twenty-eight tests. Teeth confirmed: 12 fail at HEAD.
+
+**verified_clean:** `numpy` was imported at the top of `distribution.py` and
+never used — removed with the rest of the file, but measurement first showed
+the removal saves nothing at runtime, since `stats.py` uses numpy thirteen
+times and both load on the same package import. Recorded so the "unused import
+costs startup time" hypothesis is not raised again.

@@ -117,17 +117,127 @@ class TestThePackageImportsAllOfItself:
 
 
 class TestNoTwoModulesClaimTheSameMetricName:
-    """Last import wins, silently, if two do - and the walk order is not
-    something a config author can see."""
+    """Last import wins, silently, and the walk order is not something a config
+    author can see.
 
-    def test_each_registered_name_comes_from_one_module(self):
-        import inspect
+    The first version of this test was **vacuous**: it read
+    `get_all_metrics().items()` and grouped each name's `__module__`, but the
+    registry keeps one entry per name, so every group had exactly one member
+    and nothing could ever fail. It missed seven duplicates -
+    `distribution.py` held byte-identical copies of all seven metrics in the
+    corresponding half of `stats.py`, and `stats` won the alphabetical walk, so
+    every definition in `distribution.py` was dead.
 
+    `@register` did not warn, because it logs at DEBUG when a repeat carries
+    *identical* metadata and only warns when it differs - two verbatim copies
+    are precisely the case that stays quiet.
+
+    So the check now reads the source with `ast` instead of the registry: what
+    each module *claims*, not what survived.
+    """
+
+    def _claims_by_module(self):
+        import ast
+        import pathlib
+
+        import quivra.metrics
+
+        owners: dict[str, list[str]] = {}
+        root = pathlib.Path(quivra.metrics.__file__).parent
+        for path in sorted(root.rglob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if not isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+                    continue
+                decorated = any(
+                    (isinstance(d, ast.Name) and d.id == "register")
+                    or (
+                        isinstance(d, ast.Call)
+                        and isinstance(d.func, ast.Name)
+                        and d.func.id == "register"
+                    )
+                    for d in node.decorator_list
+                )
+                if not decorated:
+                    continue
+                name = node.name
+                if isinstance(node, ast.ClassDef):
+                    for stmt in node.body:
+                        if (
+                            isinstance(stmt, ast.Assign)
+                            and stmt.targets
+                            and getattr(stmt.targets[0], "id", None) == "name"
+                            and isinstance(stmt.value, ast.Constant)
+                        ):
+                            name = stmt.value.value
+                            break
+                owners.setdefault(name, []).append(path.name)
+        return owners
+
+    def test_the_scan_finds_a_realistic_number_of_metrics(self):
+        """Guards the check below against passing because it found nothing."""
+        assert len(self._claims_by_module()) > 50
+
+    def test_no_name_is_claimed_by_two_modules(self):
+        duplicates = {
+            name: modules
+            for name, modules in self._claims_by_module().items()
+            if len(modules) > 1
+        }
+        assert not duplicates, duplicates
+
+    def test_the_registry_agrees_with_the_source(self):
+        """Every name the source claims must be the name that registered."""
         import quivra.metrics  # noqa: F401
         from quivra.registry import get_all_metrics
 
-        by_module: dict[str, list[str]] = {}
-        for name, func in get_all_metrics().items():
-            module = getattr(inspect.unwrap(func), "__module__", "?")
-            by_module.setdefault(name, []).append(module)
-        assert not [n for n, mods in by_module.items() if len(set(mods)) > 1]
+        registered = set(get_all_metrics())
+        claimed = set(self._claims_by_module())
+        assert claimed - registered == set(), claimed - registered
+
+
+class TestTheDistributionShimStillResolves:
+    """`distribution.py` is a re-export of `stats.py` now; the import path has
+    to keep working for anyone who used it."""
+
+    NAMES = [
+        "ZeroVarianceCheck",
+        "column_entropy",
+        "column_kurtosis",
+        "column_skewness",
+        "correlation_bounds",
+        "outlier_count",
+        "percentile_bounds",
+    ]
+
+    @pytest.mark.parametrize("name", NAMES)
+    def test_each_name_is_importable(self, name):
+        import quivra.metrics.distribution as shim
+
+        assert hasattr(shim, name)
+
+    @pytest.mark.parametrize("name", NAMES)
+    def test_it_is_the_same_object_stats_defines(self, name):
+        import quivra.metrics.distribution as shim
+        import quivra.metrics.stats as stats
+
+        assert getattr(shim, name) is getattr(stats, name)
+
+    def test_importing_the_package_registers_nothing_twice(self):
+        """The duplication was invisible because identical metadata logs at
+        DEBUG; a differing copy is what finally warned."""
+        import subprocess
+        import sys
+
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import logging; logging.basicConfig(level=logging.WARNING)\n"
+                "import quivra.metrics",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        assert "Re-registering" not in result.stderr, result.stderr[-600:]

@@ -8,8 +8,16 @@ from quivra.registry import register
 @register
 class ZeroVarianceCheck:
     """Checks if a column has zero variance (i.e., all values are the same).
-    Returns 1.0 if variance is zero (only 1 unique value), 0.0 otherwise.
-    Ignores nulls.
+
+    Returns 1.0 if variance is zero (only 1 unique value), 0.0 otherwise, so
+    **1.0 is the bad outcome** and the rule is ``max: 0``. Its neighbours
+    `percentile_bounds` and `correlation_bounds` use the same 0/1 scale to mean
+    the opposite - see the table on `outlier_count`.
+
+    Ignores nulls. An empty or all-null column has no unique value at all and
+    returns 0.0, which reads as "has variance"; that is the literal reading of
+    "only one value" and is deliberate, but it means this metric alone will not
+    catch an empty column. `row_count` or `data_exists_in_slice` will.
     """
 
     name = "zero_variance_check"
@@ -36,6 +44,12 @@ class ZeroVarianceCheck:
         return MetricResult(value=is_zero_var)
 
 
+# 1.5 for IQR and 3.0 for Z-score are the values the parameter description has
+# always named; a single shared default of 1.5 applied the IQR number as a
+# Z-score cutoff.
+DEFAULT_OUTLIER_THRESHOLDS = {"iqr": 1.5, "zscore": 3.0}
+
+
 @register(
     description="Count outliers using IQR or Z-score method",
     parameters={
@@ -48,25 +62,63 @@ class ZeroVarianceCheck:
         "threshold": {
             "type": float,
             "required": False,
-            "default": 1.5,
-            "description": "Threshold multiplier (e.g., 1.5 for IQR, 3.0 for Z-score)",
+            "default": None,
+            "description": (
+                "Threshold multiplier. Left unset it follows the method: 1.5 "
+                "for IQR, 3.0 for Z-score. A single shared default of 1.5 "
+                "applied 1.5 standard deviations as a Z-score cutoff, which "
+                "flags about 14% of a normal distribution."
+            ),
         },
     },
 )
 def outlier_count(
-    df: pl.LazyFrame, method: str = "iqr", threshold: float = 1.5
+    df: pl.LazyFrame, method: str = "iqr", threshold: float | None = None
 ) -> MetricResult:
-    """Count outliers in a numeric column.
+    """Count outliers in a numeric column. Lower is better, so the rule is ``max:``.
 
     Args:
         df: LazyFrame with one numeric column.
         method: 'iqr' (Interquartile Range) or 'zscore' (Standard Score).
-        threshold: Multiplier for the method.
+        threshold: Multiplier for the method. Unset, it follows the method -
+                   1.5 for IQR, 3.0 for Z-score, the values the parameter
+                   description has always named.
                    For IQR: outliers are < Q1 - threshold*IQR or > Q3 + threshold*IQR.
                    For Z-score: outliers are |z| > threshold.
 
     Returns:
-        Count of outlier rows.
+        Count of outlier rows. ``details['threshold_used']`` records which
+        multiplier was applied.
+
+    One default of 1.5 was shared by both methods, so selecting Z-score and
+    not overriding it applied a cutoff of 1.5 standard deviations::
+
+        1000 samples from a standard normal
+          method='zscore', default       -> 140 outliers
+          method='zscore', threshold=3.0 ->   1 outlier
+
+    14% of a normal distribution reported as outliers, from a number that
+    looks deliberate. `test_outlier_count_zscore` in the suite carried the
+    comment "Default Z-score 3.0 is too high for this small sample" - its
+    author believed the default already was 3.0.
+
+    Directions in this module are not uniform, so state the rule explicitly
+    when thresholding:
+
+    ======================  =========================  ==============  ======
+    metric                  value                      1.0 means       rule
+    ======================  =========================  ==============  ======
+    zero_variance_check     1.0 / 0.0                  BAD (no info)   max:
+    percentile_bounds       1.0 / 0.0                  GOOD (in range) min:
+    correlation_bounds      1.0 / 0.0                  GOOD (in range) min:
+    outlier_count           count of outlier rows      -               max:
+    column_entropy          nats, or 0-1 normalised    -               min:
+    column_skewness         Fisher skewness            -               (two-sided)
+    column_kurtosis         excess kurtosis            -               (two-sided)
+    ======================  =========================  ==============  ======
+
+    `zero_variance_check` and the two `*_bounds` metrics all return 1.0 or 0.0
+    and mean the opposite things by it.
     """
     schema = df.collect_schema()
     col_names = schema.names()
@@ -76,6 +128,11 @@ def outlier_count(
     col_name = col_names[0]
     if not schema[col_name].is_numeric():
         return MetricResult(value=None, error=f"Column {col_name} is not numeric")
+
+    if method not in DEFAULT_OUTLIER_THRESHOLDS:
+        return MetricResult(value=None, error=f"Unknown method: {method}")
+    if threshold is None:
+        threshold = DEFAULT_OUTLIER_THRESHOLDS[method]
 
     try:
         if method == "iqr":
@@ -106,7 +163,14 @@ def outlier_count(
                 .height
             )
             return MetricResult(
-                value=outlier_count, details={"q1": q1, "q3": q3, "iqr": iqr}
+                value=outlier_count,
+                details={
+                    "q1": q1,
+                    "q3": q3,
+                    "iqr": iqr,
+                    "method": method,
+                    "threshold_used": threshold,
+                },
             )
 
         elif method == "zscore":
@@ -134,7 +198,15 @@ def outlier_count(
                 .collect()
                 .item()
             )
-            return MetricResult(value=outlier_count, details={"mean": mean, "std": std})
+            return MetricResult(
+                value=outlier_count,
+                details={
+                    "mean": mean,
+                    "std": std,
+                    "method": method,
+                    "threshold_used": threshold,
+                },
+            )
 
         else:
             return MetricResult(value=None, error=f"Unknown method: {method}")
@@ -173,7 +245,15 @@ def percentile_bounds(
 ) -> MetricResult:
     """Check if a percentile value is within bounds.
 
-    Returns 1.0 if within bounds, 0.0 if outside.
+    Returns 1.0 if within bounds, 0.0 if outside, so **1.0 is the good
+    outcome** and the rule is ``min: 1.0`` - the opposite of
+    `zero_variance_check` in this same module, which uses the same scale for
+    the reverse meaning. See the table on `outlier_count`.
+
+    `min_value` and `max_value` decide the verdict but do not themselves fail
+    the run: the verdict is the value, so a threshold rule is what turns it
+    into a gate. Without one, an out-of-bounds percentile reports 0.0 and the
+    run exits 0.
     """
     schema = df.collect_schema()
     col_names = schema.names()
@@ -247,7 +327,12 @@ def correlation_bounds(
 ) -> MetricResult:
     """Check correlation between two columns.
 
-    Returns 1.0 if within bounds, 0.0 if outside.
+    Returns 1.0 if within bounds, 0.0 if outside, so **1.0 is the good
+    outcome** and the rule is ``min: 1.0``. See the table on `outlier_count`;
+    `zero_variance_check` uses the same scale the other way round.
+
+    `min_correlation` and `max_correlation` decide the verdict but do not
+    themselves fail the run - a threshold rule is what turns it into a gate.
     """
     schema = df.collect_schema()
     col_names = schema.names()
