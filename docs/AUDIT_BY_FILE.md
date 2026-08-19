@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 162 (+1 partial, unverified) |
-| Findings open | 258 (250 fixed, 8 recorded) |
+| Audited so far | 163 (+1 partial, unverified) |
+| Findings open | 262 (254 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -7737,3 +7737,90 @@ Seventeen tests. Teeth confirmed: 14 fail at HEAD.
 null, which drops the row from the filter — correct and now stated. It is a
 **count**, so 0 for an all-null column is honest under the Finding 247 rule,
 and needed no change.
+
+### ⚠️ `metrics/validity/types.py` — 56 LOC — `type_mismatch_check`
+
+One metric: the percentage of a String column's non-null values that Python's
+`float()` will parse. It is the only percentage in this package where **100.0
+is the bad end**, and the file said so nowhere.
+
+**Finding 259 — HIGH — a column with no non-null values scored `0.0`.** All
+three degenerate String inputs returned a number over an empty denominator:
+
+```
+strings ['1','2','a','b']  -> 50.0
+all-null String            -> 0.0      <- 0 numeric of 0 non-null
+zero-row String            -> 0.0
+```
+
+The Finding 247 rule makes this `None`, and here the direction makes it worse
+than the usual case. Because the rule is `max:`, `0.0` reads as "no
+mismatches" and **passes every threshold** — the gate cannot fail on the one
+input where nothing at all is known. This is not a convention invented for
+this metric: the direct sibling `regex_match`, a percentage over the same
+denominator in the same package, already answered those exact inputs
+
+```
+regex_match  all-null   value=None  error='No non-null values to match against.'
+regex_match  0 rows     value=None  error='No non-null values to match against.'
+```
+
+so the two now agree. Eighth file with an empty-denominator percentage (209,
+228, 231, 237, 242, 243, 247, 251).
+
+**Finding 260 — MEDIUM — Boolean, Date and Datetime columns returned a bare
+`None`.** No warning, no `details['reason']`, nothing in the result to
+distinguish "not applicable" from "could not compute" — and `scope:
+each_column` hands this metric every column of the dataset, so the
+inapplicable case is the common case, not the edge. Now a warning plus
+`details['reason']` naming the column and its dtype, and still no error, which
+is the shape settled by Findings 194, 226, 252 and 257.
+
+**Finding 261 — LOW — an empty slice returned `None` with no error.** Every
+other metric in the package answers this with `MetricResult(value=None,
+error="No columns in slice - nothing to check.")` — `patterns.py:165`,
+`ranges.py:65`, `sets.py:62`, `temporal.py:117`. This file was the one that
+returned a silent `None`, indistinguishable from "not applicable". Now
+identical to its siblings.
+
+**Finding 262 — MEDIUM — the threshold direction was undocumented and is
+inverted.** `regex_match`, `email_format`, `uuid_format` and
+`date_format_consistency` all report the share that is *valid* (`min: 95`);
+this one reports the share that is *suspicious* (`max: 5`). Both are bare
+percentages, so a rule copied from the metric listed next to it in
+`docs/METRICS.md` silently inverts and the check passes on exactly the data it
+was written to catch. The docstring now leads with the direction and a worked
+`max:` example, and the `docs/METRICS.md` entry says which way is bad — the
+only entry in that file that states a direction, because it is the only one
+where the neighbouring convention is wrong.
+
+Also newly documented rather than changed: `float()` is deliberately broad and
+a threshold is set against what it accepts, so the accepted set is now written
+down *and pinned by tests* — `inf`, `-inf`, `nan`, `NaN`, `Infinity`, `1e5`,
+`1_000`, `+5`, `-.5` and non-ASCII digits (`٣`, `１２`) count; `0x10` and
+`1,000` do not.
+
+Twenty-nine tests. Teeth confirmed: 11 fail at HEAD. No existing test changed —
+every one of them covers the String and numeric paths, which are untouched.
+
+**verified_clean:**
+
+- The numeric-column `0.0` is **kept**. It is a claim by construction rather
+  than a measurement — a column Polars has typed Int64 cannot hold a
+  numeric-looking string — but it is true, shipped, tested and documented, and
+  changing a shipped value to settle a stylistic question is out of bounds.
+  Whether "not applicable" is better served by `None` is recorded as IC-71.
+- **A performance hypothesis measurement killed.** The row-wise Python loop
+  looked like an obvious `cast(Float64, strict=False)` rewrite; a Polars cast
+  is **12.0x faster** on 500k rows (0.023s vs 0.279s) but **disagrees on
+  three inputs** — `1_000`, `٣` and `１２` are accepted by `float()` and
+  rejected by the cast. The loop is load-bearing; swapping it in would move
+  the value. A test now asserts the cast still rejects them, so the day Polars
+  changes its mind is the day the test says so.
+- **An over-reach talked out of.** `col_names[0]` means a multi-column slice
+  silently answers about the first column, and swapping the column order flips
+  the answer (`0.0` → `100.0` on the same data) — the Finding 235 shape. But
+  every single-column metric in this package does the same thing
+  (`patterns.py`, `ranges.py` ×4, `sets.py` ×3, `temporal.py`), so fixing it
+  in this one file would make the package *less* consistent, not more. Raised
+  as IC-72 against the package instead.

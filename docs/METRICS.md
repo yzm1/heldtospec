@@ -96,7 +96,7 @@ All metrics operate on Polars LazyFrames and handle missing values gracefully.
 | `sequence_gaps` | Completeness | Detects gaps in integer sequence. |
 | `string_length_range` | Basic Stats | Checks string length range. |
 | `timestamp_ordering` | Table | Checks timestamp ordering. |
-| `type_mismatch_check` | Validity | Checks for type anomalies. |
+| `type_mismatch_check` | Validity | Percentage of values stored as the wrong type. **Higher is worse.** |
 | `unique_key_check` | Integrity | Checks uniqueness of keys. |
 | `url_format` | Validity | Validates URL format. |
 | `uuid_format` | Validity | Validates UUID format. |
@@ -157,7 +157,7 @@ Metrics for validating data types, formats, and value constraints.
 - **`phone_format`**: Validates phone numbers.
 - **`range_check`** (Param: `min`, `max`): Checks values are within numeric range.
 - **`regex_match`** (Param: `pattern`): Checks match against regex.
-- **`type_mismatch_check`**: Detects type inconsistencies (e.g. number stored as string).
+- **`type_mismatch_check`**: Percentage of a String column's non-null values that look numeric (e.g. a number stored as a string). **Higher is worse — threshold it with `max:`, not `min:`.** This is the one validity percentage that runs the opposite way to its neighbours above, all of which report the share that is *valid*. "Looks numeric" is whatever Python's `float()` accepts, which includes `inf`, `nan`, `1e5` and `1_000`. A column with no non-null values reports no result rather than `0`.
 - **`url_format`**: Validates URL format.
 - **`uuid_format`**: Validates UUID strings.
 - **`value_range`**: Checks if values are within a specified range.
