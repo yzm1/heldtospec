@@ -1,20 +1,70 @@
 import json
 import logging
-import time
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
+
+# Every attribute the stdlib puts on a LogRecord, plus the two `Formatter`
+# adds during formatting (`asctime`, `message`). Anything on the record that is
+# *not* here came from a caller's `extra={...}` and is emitted as a field.
+#
+# Checked against a real record rather than assumed: on Python 3.13 this set
+# covers `LogRecord.__dict__` exactly, with no attribute leaking through as if
+# it were user data. If a future Python adds one (3.12 added `taskName`), it
+# will start appearing in the JSON - which is what the test below watches for.
+RESERVED_ATTRS = frozenset(
+    {
+        "args",
+        "asctime",
+        "created",
+        "exc_info",
+        "exc_text",
+        "filename",
+        "funcName",
+        "levelname",
+        "levelno",
+        "lineno",
+        "message",
+        "module",
+        "msecs",
+        "msg",
+        "name",
+        "pathname",
+        "process",
+        "processName",
+        "relativeCreated",
+        "stack_info",
+        "taskName",
+        "thread",
+        "threadName",
+    }
+)
 
 
 class QuivraJsonFormatter(logging.Formatter):
     """
     Formatter that outputs JSON strings for logs.
     Ideal for structured logging ingestion (ELK, Splunk, Datadog).
+
+    Timestamps are UTC and carry an offset. They used to be
+    ``datetime.fromtimestamp(record.created)`` - the host's local time with no
+    zone at all - so one instant produced three different strings on three
+    machines and nothing in the line said which was which::
+
+        TZ=UTC              -> 2026-08-19T12:44:34
+        TZ=America/New_York -> 2026-08-19T08:44:34
+        TZ=Asia/Tokyo       -> 2026-08-19T21:44:34
+
+    Every ingestion target named above either wants an offset or assumes UTC,
+    so logs from a fleet spanning zones could not be ordered against each
+    other.
     """
 
     def format(self, record: logging.LogRecord) -> str:
         # 1. Base standard fields
         log_entry: dict[str, Any] = {
-            "timestamp": datetime.fromtimestamp(record.created).isoformat(),
+            "timestamp": datetime.fromtimestamp(
+                record.created, tz=timezone.utc
+            ).isoformat(),
             "level": record.levelname,
             "name": record.name,
             "message": record.getMessage(),
@@ -30,52 +80,18 @@ class QuivraJsonFormatter(logging.Formatter):
                 record.exc_text = self.formatException(record.exc_info)
             log_entry["exception"] = record.exc_text
 
-        # 3. Add context/extra fields
-        # By default, logging.Logger.makeRecord merges extra dict into the record.__dict__
-        # We need to extract them. To avoid dumping implementation details (like 'msg', 'args', 'filename'),
-        # we can define a list of restricted keys or just include what we know is safe/extra.
-        # A common pattern is to just assume anything not standard is extra.
-        # But efficiently detecting "extra" in stdlib logging is tricky because they are flattened.
-
-        # Simple approach: Check for specific quivra context if we add it later
-        # For now, we rely on the specific `extra` fields passed being available
-        # as attributes on the record.
-        # Example: logger.info("msg", extra={"user_id": 123}) -> record.user_id = 123
-
-        # We can implement a filter or just allow everything that is NOT a standard attribute.
-        # Standard attributes: https://docs.python.org/3/library/logging.html#logrecord-attributes
-
-        RESERVED_ATTRS = {
-            "args",
-            "asctime",
-            "created",
-            "exc_info",
-            "exc_text",
-            "filename",
-            "funcName",
-            "levelname",
-            "levelno",
-            "lineno",
-            "module",
-            "msecs",
-            "message",
-            "msg",
-            "name",
-            "pathname",
-            "process",
-            "processName",
-            "relativeCreated",
-            "stack_info",
-            "thread",
-            "threadName",
-            "taskName",
-        }
-
+        # 3. Add context fields passed as `extra={...}`.
+        #
+        # `Logger.makeRecord` flattens `extra` into `record.__dict__` alongside
+        # the stdlib's own attributes, so there is no way to ask which is
+        # which; the only workable rule is "anything not standard". That is
+        # what RESERVED_ATTRS above is for, and it is checked against a real
+        # record by the tests rather than trusted.
         for key, value in record.__dict__.items():
             if key not in RESERVED_ATTRS and key not in log_entry:
-                # Attempt to serialize to ensure JSON safety?
-                # Or just let json.dumps handle/fail it?
-                # We'll trust json.dumps to handle basic types, otherwise we might need a default kwarg.
                 log_entry[key] = value
 
+        # `default=str` rather than letting json.dumps raise: a formatter that
+        # throws takes down the log line it was asked to write, and an object's
+        # repr is more use than a lost record.
         return json.dumps(log_entry, default=str)

@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 171 (+1 partial, unverified) |
-| Findings open | 280 (272 fixed, 8 recorded) |
+| Audited so far | 174 (+1 partial, unverified) |
+| Findings open | 282 (274 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -8387,3 +8387,73 @@ The shapes, in order of how much they cost:
 The package is small, self-contained, and was almost entirely untested in the
 only way that would have mattered. That combination is worth remembering for
 the packages still ahead.
+
+## `observability/` — structured logging
+
+### ✅ `observability/__init__.py` — 5 LOC · ✅ `observability/types.py` — 6 LOC
+
+No findings, no code change. `__init__.py` re-exports all three public names
+the package defines, every one importable, `__all__` sorted and free of
+duplicates — the second re-export hub in the audit to come back exactly in sync
+(the first was `metrics/validity/__init__.py`). `types.py` is a two-member
+`LogFormat(str, Enum)`.
+
+One thing noted and left for `setup.py`: `LogFormat` has **zero references
+outside this package**, while `cli/main.py` offers `--log-format {text,json}`.
+Whether the CLI's choices are derived from the enum or are a second hand-written
+list is a `setup.py`/`cli/` question, not an `__init__.py` one.
+
+### ⚠️ `observability/json_formatter.py` — 81 LOC — `QuivraJsonFormatter`
+
+**Finding 281 — MEDIUM — the timestamp had no timezone, so the same instant
+logged in two places was two different times.** The docstring names ELK, Splunk
+and Datadog; all of them either want a UTC offset or assume one. It emitted
+`datetime.fromtimestamp(record.created)` — the host's local time, bare. One
+fixed epoch instant, formatted in three zones:
+
+```
+TZ=UTC              -> 2026-08-19T12:44:34
+TZ=America/New_York -> 2026-08-19T08:44:34
+TZ=Asia/Tokyo       -> 2026-08-19T21:44:34
+```
+
+Thirteen hours apart, with nothing in the line to say which is which, so logs
+from a fleet spanning zones cannot be ordered against each other. Now UTC with
+an offset — all three produce `2026-08-19T12:44:34+00:00`.
+
+Worth being precise about how this was found: **this container runs UTC**, so
+the emitted value looked correct locally and no probe run in-process would have
+shown anything wrong. It is visible only by formatting the same record in a
+subprocess under a different `TZ`, because the C library reads `TZ` once at
+startup. The regression test does exactly that, and carries a guard asserting
+that changing `TZ` really does move local time here — without it the test would
+pass in this container no matter what the formatter did.
+
+**Finding 282 — LOW — `import time` was unused**, and six comments wondered
+aloud through the middle of the file: *"we can define a list of restricted keys
+or just include what we know is safe/extra"*, *"Attempt to serialize to ensure
+JSON safety? Or just let json.dumps handle/fail it?"*, *"We'll trust json.dumps
+to handle basic types, otherwise we might need a default kwarg"* — that last
+one answered by the code two lines below it (`default=str`). Eleventh
+wonders-aloud cluster in the audit. Replaced with statements of what the code
+does and why.
+
+Thirteen tests in a new `tests/unit/test_observability_json_formatter.py` —
+the formatter had **no test of any kind** before this. Teeth confirmed: 6 fail
+at HEAD. No existing test changed; nothing asserted the timestamp format.
+
+**verified_clean:**
+
+- **A drifted-list hypothesis measurement killed.** `RESERVED_ATTRS` is a
+  hand-written list of stdlib `LogRecord` attributes used to decide what came
+  from a caller's `extra={...}` — exactly the shape that has drifted four times
+  elsewhere in this audit (204, 218, 233, 239). Diffed against a real record on
+  Python 3.13: **`REAL but NOT reserved: []`**. It covers every one, and its two
+  extras (`asctime`, `message`) are the attributes `Formatter` adds during
+  formatting, so including them is correct rather than stale. Promoted to a
+  module-level `frozenset` and pinned by a property test so the day a new Python
+  adds an attribute (3.12 added `taskName`) the suite says so instead of the
+  attribute quietly appearing in customers' logs as user data.
+- `default=str` on `json.dumps` was left as it is and the reasoning written
+  down: a formatter that raises takes the log line with it, and an object's
+  repr beats a lost record.
