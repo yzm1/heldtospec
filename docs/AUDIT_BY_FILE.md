@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 177 (+1 partial, unverified) |
-| Findings open | 286 (278 fixed, 8 recorded) |
+| Audited so far | 178 (+1 partial, unverified) |
+| Findings open | 288 (280 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -8609,3 +8609,79 @@ did not appear in the unimplemented-ABC scan of Finding 267 — its twelve
 implementations inherit from it explicitly and would have, but it declares no
 `@abstractmethod`. Nothing to fix; recorded so the two scans are not confused
 later.
+
+### 🔴 `output/email.py` — 410 LOC — SMTP notification target
+
+**Finding 287 — HIGH — a column name went into an HTML email body raw.**
+`_build_html_violations` builds the HTML alternative part by f-string. A
+violation's `scope` is the column the check ran against, and column names come
+from the headers of the user's data file. A CSV column called
+`<script>alert(1)</script>` produced, verbatim, in the body of an email:
+
+```
+<strong>column_null_percentage (<script>alert(1)</script>)</strong><br>
+<strong>range_check (a & b)</strong><br>
+```
+
+```
+raw '<script>' present in HTML email body: True
+escaped '&lt;script&gt;' present        : False
+```
+
+Sixth untrusted-data-into-markup instance in this audit, after the Jupyter HTML
+repr, both lineage renderers and the Rich table in `output/plugins.py` (IC-52,
+still open). The bare `&` is the quieter half — invalid HTML on its own, and
+mail clients render it inconsistently. The comparison symbols are `<` and `>`
+and went in unescaped too. All now `html.escape`d.
+
+The plain-text alternative part is deliberately **left alone**: it is not
+markup, and escaping it would show readers `&lt;script&gt;` in their mail
+client. Pinned by a test so a later sweep does not "fix" it.
+
+**Finding 288 — MEDIUM — `_mask_credentials` was imported and never called.**
+Line 10 imports it; the module never uses it. Its two network-plugin siblings,
+`slack.py` and `teams.py`, both import **and call** it — the sibling comparison
+(probe g) is what surfaced this. Meanwhile `write()` catches every exception
+and logs its text:
+
+```python
+logger.error(f"Failed to send email notification: {e}")
+```
+
+Checked rather than assumed: `_mask_credentials` handles `key=value` style as
+well as URL style, so it is genuinely applicable here —
+
+```
+in : SMTP AUTH extension not supported by server: user=alerts@example.com password=hunter2
+out: SMTP AUTH extension not supported by server: user=alerts@example.com password=****
+```
+
+Now applied to all three sites that interpolate exception text. Note the honest
+limit of this finding: no reproduced leak from a real SMTP server, only an
+intended protection that was imported and never wired up on the one path that
+logs arbitrary text. F401 being globally disabled (IC-73) is why nothing
+reported the unused import.
+
+Seventeen tests in a new `tests/unit/test_output_email.py` — the plugin had
+**no test of any kind**, only the registration check added two files ago. Teeth
+confirmed: 9 fail at HEAD.
+
+**verified_clean:**
+
+- **No repeat of Finding 281.** The footer timestamp is already
+  `datetime.now(timezone.utc)` and renders `... UTC`. Checked because the JSON
+  log formatter in the previous package had exactly the naive-local-time bug
+  and this container's UTC clock hides it. Pinned as a property test.
+- `smtplib` is stdlib, so there is no optional dependency to declare in
+  `pyproject.toml` (probe m) — unlike the `requests`/`boto3` plugins still to
+  come.
+- A send failure is swallowed and logged rather than failing the run, which the
+  code says is deliberate ("Output failures shouldn't break validation"). Left
+  as it is and pinned by tests: an unreachable mail server should not turn a
+  passing dataset into a failed run. Whether *every* output target agrees on
+  that is a package-level question for the summary.
+- **Noted for the files still ahead, not fixed here:** `slack.py`, `teams.py`
+  and `junit.py` contain no escaping call of any kind. Slack and Teams payloads
+  are JSON (where `json.dumps` escapes structurally) but both build *markdown*
+  text blocks, and JUnit output is XML. Each gets checked on its own turn
+  rather than swept blindly from here.

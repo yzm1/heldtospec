@@ -1,5 +1,6 @@
 """Email notification output plugin for sending validation results via email."""
 
+import html
 import logging
 import smtplib
 from datetime import datetime, timezone
@@ -85,8 +86,15 @@ class EmailOutput(OutputTarget):
             self._send_email(message, smtp_config, config)
 
         except Exception as e:
-            # Output failures shouldn't break validation
-            logger.error(f"Failed to send email notification: {e}")
+            # Output failures shouldn't break validation.
+            #
+            # Masked: this logs arbitrary exception text, and `_mask_credentials`
+            # was imported at the top of this module and never called - while
+            # both of its siblings, `slack.py` and `teams.py`, import *and* call
+            # it. It handles `password=...` as well as URL-style credentials.
+            logger.error(
+                f"Failed to send email notification: {_mask_credentials(str(e))}"
+            )
 
     def _validate_config(self, config: dict[str, Any]) -> dict[str, Any]:
         """Extract and validate SMTP configuration."""
@@ -320,11 +328,18 @@ class EmailOutput(OutputTarget):
         html_parts = ['    <div class="violations">', "      <h2>Violations</h2>"]
 
         for v in violations:
-            metric_name = v.get("metric_name", "unknown")
-            scope = v.get("scope", "")
-            actual = v.get("actual_value", "N/A")
+            # Escaped, because a `scope` is a column name and a column name is
+            # user data. A CSV header of `<script>alert(1)</script>` produced:
+            #
+            #   <strong>column_null_percentage (<script>alert(1)</script>)</strong><br>
+            #
+            # in the body of an HTML email. A bare `&` (a column called `a & b`)
+            # is invalid HTML on its own. The comparison symbol is `<` or `>`.
+            metric_name = html.escape(str(v.get("metric_name", "unknown")))
+            scope = html.escape(str(v.get("scope", "") or ""))
+            actual = html.escape(str(v.get("actual_value", "N/A")))
             threshold_type = v.get("threshold_type", "")
-            threshold_value = v.get("threshold_value", "")
+            threshold_value = html.escape(str(v.get("threshold_value", "")))
 
             # Format violation
             title = f"{metric_name} ({scope})" if scope else metric_name
@@ -332,8 +347,8 @@ class EmailOutput(OutputTarget):
             html_parts.append('      <div class="violation-item">')
             html_parts.append(f"        <strong>{title}</strong><br>")
 
-            if threshold_type and threshold_value is not None:
-                comparison = self._get_comparison_symbol(threshold_type)
+            if threshold_type and v.get("threshold_value") is not None:
+                comparison = html.escape(self._get_comparison_symbol(threshold_type))
                 html_parts.append(
                     f"        Actual: {actual} {comparison} {threshold_value}"
                 )
@@ -405,6 +420,6 @@ class EmailOutput(OutputTarget):
         except smtplib.SMTPAuthenticationError:
             logger.error("SMTP authentication failed - check username/password")
         except smtplib.SMTPException as e:
-            logger.error(f"SMTP error: {e}")
+            logger.error(f"SMTP error: {_mask_credentials(str(e))}")
         except Exception as e:
-            logger.error(f"Failed to send email: {e}")
+            logger.error(f"Failed to send email: {_mask_credentials(str(e))}")

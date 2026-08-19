@@ -1,0 +1,204 @@
+"""A column name is user data, and it went into an HTML email body raw.
+
+`EmailOutput` builds an HTML alternative part by f-string. A violation's
+`scope` is the column the check ran against, and column names come from the
+headers of the user's data file, so a CSV column called
+`<script>alert(1)</script>` produced this in the body of an email::
+
+    <strong>column_null_percentage (<script>alert(1)</script>)</strong><br>
+    <strong>range_check (a & b)</strong><br>
+
+Sixth untrusted-data-into-markup instance in this audit, after the Jupyter HTML
+repr, both lineage renderers, and the Rich table in `output/plugins.py`
+(IC-52). The bare `&` is the quieter half: it is invalid HTML on its own and
+mail clients render it inconsistently.
+
+The plain-text alternative part is deliberately **not** escaped - it is not
+markup, and escaping it would show readers `&lt;script&gt;` in their terminal.
+
+Separately: `_mask_credentials` was imported at the top of this module and
+never called, while both of its network-plugin siblings (`slack.py`,
+`teams.py`) import *and* call it. `write()` logs arbitrary exception text.
+"""
+
+import sys
+from typing import Any
+
+import pytest
+
+
+class _Result:
+    """Mimics `quivra.api.ValidationResult` as the plugin uses it."""
+
+    def __init__(self, passed: bool = False, name: str = "col_a"):
+        self.passed = passed
+        self.results = [{"metric_name": "row_count", "value": 100}]
+        self.violations = (
+            []
+            if passed
+            else [
+                {
+                    "metric_name": "column_null_percentage",
+                    "scope": name,
+                    "actual_value": 12.5,
+                    "threshold_type": "max",
+                    "threshold_value": 5.0,
+                }
+            ]
+        )
+
+
+HOSTILE = [
+    "<script>alert(1)</script>",
+    "a & b",
+    '"quoted"',
+    "<img src=x onerror=alert(1)>",
+]
+
+
+def _html(result: Any, config: dict[str, Any] | None = None) -> str:
+    from quivra.output.email import EmailOutput
+
+    return EmailOutput()._build_html_body(result, config or {})
+
+
+class TestTheHtmlBodyEscapesUserData:
+    @pytest.mark.parametrize("name", HOSTILE)
+    def test_a_hostile_column_name_does_not_survive_as_markup(self, name):
+        body = _html(_Result(name=name))
+        assert name not in body, f"unescaped in the HTML email body: {body}"
+
+    def test_a_script_tag_becomes_entities(self):
+        body = _html(_Result(name="<script>alert(1)</script>"))
+        assert "&lt;script&gt;alert(1)&lt;/script&gt;" in body
+        assert "<script>" not in body
+
+    def test_a_bare_ampersand_is_encoded(self):
+        body = _html(_Result(name="a & b"))
+        assert "a &amp; b" in body
+        assert "(a & b)" not in body
+
+    def test_the_comparison_symbol_is_encoded(self):
+        """`min`/`max` render as `<`/`>`, which are markup characters too."""
+        body = _html(_Result())
+        assert "&gt;" in body
+        assert "Actual: 12.5 > 5.0" not in body
+
+    def test_an_ordinary_name_is_not_mangled(self):
+        """The case that must stay quiet."""
+        body = _html(_Result(name="customer_id"))
+        assert "column_null_percentage (customer_id)" in body
+
+    def test_a_passing_result_has_no_violations_section(self):
+        body = _html(_Result(passed=True))
+        assert "All checks passed" in body
+        assert 'class="violations"' not in body
+
+
+class TestThePlainTextPartIsNotEscaped:
+    """It is not markup. Escaping it would show readers `&lt;script&gt;`."""
+
+    def test_the_name_appears_verbatim(self):
+        from quivra.output.email import EmailOutput
+
+        text = EmailOutput()._build_text_body(_Result(name="a & b"), {})
+        assert "(a & b)" in text
+        assert "&amp;" not in text
+
+
+class TestExceptionTextIsMasked:
+    def test_a_send_failure_masks_credentials_in_the_log(self, caplog, monkeypatch):
+        import logging
+
+        from quivra.output import email as email_module
+
+        def explode(*args, **kwargs):
+            raise RuntimeError(
+                "connect failed for smtp://user:hunter2@mail.example.com"
+            )
+
+        monkeypatch.setattr(email_module.EmailOutput, "_send_email", explode)
+        config = {
+            "smtp_host": "mail.example.com",
+            "from_address": "a@example.com",
+            "to_addresses": ["b@example.com"],
+        }
+        with caplog.at_level(logging.ERROR):
+            email_module.EmailOutput().write(_Result(), config)
+
+        messages = " ".join(record.getMessage() for record in caplog.records)
+        assert messages, "the failure was not logged at all"
+        assert "hunter2" not in messages, messages
+        assert "****" in messages, messages
+
+    def test_the_masker_is_actually_called_by_this_module(self):
+        """It was imported and unused - which the globally-disabled F401 rule
+        (IC-73) meant nothing reported."""
+        from pathlib import Path
+
+        import quivra.output.email as email_module
+
+        source = Path(email_module.__file__).read_text(encoding="utf-8")
+        calls = source.count("_mask_credentials(")
+        assert calls >= 3, f"imported but called only {calls} time(s)"
+
+    def test_the_siblings_still_mask_too(self):
+        """Pinning the convention this follows, so the three cannot drift."""
+        from pathlib import Path
+
+        import quivra.output.slack as slack_module
+        import quivra.output.teams as teams_module
+
+        for module in (slack_module, teams_module):
+            source = Path(module.__file__).read_text(encoding="utf-8")
+            assert "_mask_credentials(" in source, module.__name__
+
+
+class TestAFailedSendDoesNotBreakTheRun:
+    def test_write_swallows_and_logs(self, caplog, monkeypatch):
+        """Deliberate: an unreachable mail server must not fail validation."""
+        import logging
+
+        from quivra.output import email as email_module
+
+        monkeypatch.setattr(
+            email_module.EmailOutput,
+            "_send_email",
+            lambda *a, **k: (_ for _ in ()).throw(OSError("no route to host")),
+        )
+        with caplog.at_level(logging.ERROR):
+            email_module.EmailOutput().write(
+                _Result(),
+                {
+                    "smtp_host": "h",
+                    "from_address": "a@b.c",
+                    "to_addresses": ["d@e.f"],
+                },
+            )
+        assert "no route to host" in " ".join(r.getMessage() for r in caplog.records)
+
+    def test_a_missing_required_option_is_reported_not_raised(self, caplog):
+        import logging
+
+        from quivra.output.email import EmailOutput
+
+        with caplog.at_level(logging.ERROR):
+            EmailOutput().write(_Result(), {})
+        assert "smtp_host" in " ".join(r.getMessage() for r in caplog.records)
+
+
+class TestTheTimestampIsAlreadyZoned:
+    """Unlike the JSON log formatter (Finding 281), this one was already
+    `datetime.now(timezone.utc)`. A property test, not a regression test."""
+
+    def test_the_footer_says_utc(self):
+        from quivra.output.email import EmailOutput
+
+        text = EmailOutput()._build_text_body(_Result(), {})
+        footer = [line for line in text.splitlines() if "Generated by Quivra" in line]
+        assert footer and footer[0].endswith("UTC"), footer
+
+
+def test_module_imports_cleanly_without_smtp_server():
+    """smtplib is stdlib - no optional dependency to declare."""
+    assert "smtplib" in sys.modules or __import__("smtplib")
