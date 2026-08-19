@@ -2,6 +2,7 @@ import argparse
 from pathlib import Path
 
 from .. import __version__
+from ..observability.types import LogFormat
 from ..sampling import SamplingStrategy
 from .contract import register_contract_commands
 from .create_plugin import register_create_plugin_commands
@@ -234,8 +235,8 @@ def create_parser() -> argparse.ArgumentParser:
     )
     logger_group.add_argument(
         "--log-format",
-        choices=["text", "json"],
-        default="text",
+        choices=[f.value for f in LogFormat],
+        default=LogFormat.TEXT.value,
         help="Log output format (text=rich console, json=structured data).",
     )
     logger_group.add_argument(

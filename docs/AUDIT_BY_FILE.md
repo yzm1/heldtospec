@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 174 (+1 partial, unverified) |
-| Findings open | 282 (274 fixed, 8 recorded) |
+| Audited so far | 175 (+1 partial, unverified) |
+| Findings open | 284 (276 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -8457,3 +8457,87 @@ at HEAD. No existing test changed; nothing asserted the timestamp format.
 - `default=str` on `json.dumps` was left as it is and the reasoning written
   down: a formatter that raises takes the log line with it, and an object's
   repr beats a lost record.
+
+### ⚠️ `observability/setup.py` — 44 LOC — `setup_logging` (deleted)
+
+**Finding 283 — MEDIUM — a second, dead way to configure logging that would
+have silently turned off `--redact-secrets`.** An `ast` scan across `src/` and
+`tests/` found **zero call sites**; the only references anywhere were its own
+`def`, the `__init__` re-export, `__all__`, the 2026-08-12 audit note, and
+`docs/plans/PLAN_logging_handlers.md:47` — *"Call `setup_logging` in
+`src/quivra/cli/main.py`"* — a plan step never carried out. `cli/log.py`'s
+`configure_logging` grew the real implementation instead.
+
+Dead code alone would be a tidy-up. What made it a defect is that the two had
+diverged and the dead one had **none of the fixes the live one had earned**.
+It opens by removing every existing handler from the `quivra` logger, which
+throws away the `RedactingFilter` that `--redact-secrets` installs — the very
+thing an earlier pass of this audit had to fix in `cli/log.py`. Measured:
+
+```
+after configure_logging(redact_secrets=True, log_format='json')  redacting filters: 1
+after setup_logging(fmt=JSON)                                    redacting filters: 0
+
+{"level": "ERROR", "message": "connecting with password=hunter2 token=abc123"}
+```
+
+It also hardcoded `"quivra"` where `quivra.log.LOGGER_NAME` already holds it
+(the duplicated-constant shape of Finding 269, third occurrence), formatted
+text records differently from the live path, and ended with a commented-out
+`logger.debug(...)` and a note about why it would be useful.
+
+Deleted, as `MigrationTool` was (Finding 267) and for the same reason: a
+second entry point that has drifted from the real one is worse than no entry
+point. This closes **IC-59**, whose whole point was to re-verify the older
+audit's "dead" claim rather than trust it — the claim held, and the
+divergence it did not mention is what mattered.
+
+**Finding 284 — LOW — deleting it orphaned `LogFormat`, which exposed the
+reason it existed.** `LogFormat` had **zero references outside the package**,
+while `cli/log.py` compared `log_format == "json"` as a bare string and
+`cli/parser.py` listed `choices=["text", "json"]` by hand — the enum written
+to name those two strings once, bypassed by both of its would-be callers.
+Both now derive from `LogFormat`. `--log-format {text,json}` is unchanged in
+`--help`, `json` is still accepted, and an unknown value is still refused by
+argparse with exit 2.
+
+This is a small, deliberate reach into `cli/` from an `observability/` audit,
+and it is the honest answer to "deleting `setup.py` orphans `LogFormat`":
+either the enum gets a consumer or it goes too.
+
+Eleven tests in a new `tests/unit/test_observability_log_format.py`. Teeth
+confirmed: 5 fail at HEAD, including the property test that every name in
+`observability.__all__` has a consumer outside the package — which is how
+`LogFormat`'s orphaning is pinned rather than asserted. No existing test
+changed; nothing referenced `setup_logging`. The parser-choices test **passes
+at HEAD** because the hand-written list happened to match, and is labelled a
+property test rather than claimed as teeth.
+
+**verified_clean:** `configure_logging` is idempotent under repeated calls
+(`basicConfig(force=True)`), and re-running it does not accumulate handlers on
+the `quivra` logger — checked because logging config is global state and
+handler duplication is the classic failure there.
+
+---
+
+## Package summary — `observability/` complete (4 files, one deleted)
+
+`__init__.py`, `types.py`, `json_formatter.py`, `setup.py` (deleted).
+**Findings 281–284.** A small package, and both real findings were the same
+shape from opposite ends: **something that looked configured but was not
+connected to what actually runs.**
+
+- The JSON formatter emitted timestamps nobody could order across hosts
+  (281) — and the defect was invisible in this container because it runs UTC.
+  It took a subprocess with `TZ` set to see it, plus a guard proving `TZ`
+  really moves local time here. That is now a standing probe: **the
+  environment can hide the bug.**
+- `setup_logging` was a whole second logging configuration that nothing
+  called, silently missing the redaction fix the live path had (283), and its
+  deletion revealed an enum that both of its intended consumers had bypassed
+  in favour of bare strings (284).
+- One hypothesis measurement killed: `RESERVED_ATTRS` looked like the
+  drifted-list shape that has caught four other files and turned out to cover
+  every real `LogRecord` attribute exactly.
+
+The package now has 24 tests where it had none.

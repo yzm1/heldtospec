@@ -7,6 +7,7 @@ from rich.logging import RichHandler
 
 from ..log import LOGGER_NAME
 from ..observability.json_formatter import QuivraJsonFormatter
+from ..observability.types import LogFormat
 from ..redaction import RedactingFilter
 
 
@@ -24,7 +25,8 @@ def configure_logging(
         quiet: Surpress non-error logs.
         level_name: Explicit log level name.
         redact_secrets: Whether to apply sensitive data redaction filter.
-        log_format: "text" (rich console) or "json" (structured).
+        log_format: A `LogFormat` value - "text" (rich console) or "json"
+            (structured).
     """
     # Determine quivra log level
     level = logging.INFO
@@ -41,7 +43,10 @@ def configure_logging(
     # Create handler
     handler: logging.Handler
 
-    if log_format == "json":
+    # `LogFormat.JSON.value`, not a bare "json": the enum exists to name
+    # these two strings once, and a free-string comparison here would fail
+    # silently on a typo rather than at the argument parser.
+    if log_format == LogFormat.JSON.value:
         handler = logging.StreamHandler()
         handler.setFormatter(QuivraJsonFormatter())
         # Apply standard level to handler
