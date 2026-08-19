@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 165 (+1 partial, unverified) |
-| Findings open | 266 (258 fixed, 8 recorded) |
+| Audited so far | 168 (+1 partial, unverified) |
+| Findings open | 267 (259 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -7992,3 +7992,69 @@ with `float()` on three inputs and so would have moved a shipped value. Two
 apparent inefficiencies turned out load-bearing. Those are recorded in the
 per-file sections too; an audit that only lists confirmed defects is not
 showing its work.
+
+## `migrate/` — configuration and Great Expectations migration
+
+### ✅ `migrate/__init__.py` — 1 LOC · ⚠️ `migrate/base.py` — 19 LOC (deleted) · ✅ `migrate/gx/__init__.py` — 1 LOC
+
+Both `__init__.py` files are a single comment line each — nothing to check, and
+nothing wrong. Registration and CLI wiring go through `cli/migrate.py`, which
+imports the concrete modules directly.
+
+**Finding 267 — MEDIUM — `MigrationTool` was an abstract base class that
+nothing implemented, and it has been deleted.** `migrate/base.py` declared
+
+```python
+class MigrationTool(ABC):
+    @abstractmethod
+    def convert(self, source: Any) -> dict[str, Any]: ...
+```
+
+An `ast` scan of every class in `src/` and `tests/` — deliberately syntactic,
+so it cannot be fooled by import order — puts it alone in the codebase:
+
+```
+AnomalyDetector      src/quivra/anomaly/detectors.py        impls=3
+ManagedResource      src/quivra/resources.py                impls=6
+Migration            src/quivra/config/versioning.py        impls=2
+MigrationTool        src/quivra/migrate/base.py             impls=0   <--
+Scope                src/quivra/scopes/strategies/base.py   impls=9
+ValidationFormatter  src/quivra/validation/formatters.py    impls=3
+```
+
+The name `MigrationTool` appears exactly once in the whole repo — on its own
+`class` line. It is not imported, not exported (`migrate/__init__.py` is a bare
+comment), not documented, and not an entry-point group: `pyproject.toml`
+declares `quivra.metrics`, `quivra.outputs` and `quivra.ingest`, and no
+migration group. And the one thing that *is* a migration tool, `GXParser`,
+neither inherits from it nor has a `convert` method — migrate/gx is factored as
+two steps (`parse_file` → specs, `generate_config` → config), not the single
+call the ABC described. `docs/plans/PLAN_gx_migration.md:73` says "Create
+`src/quivra/migrate/base.py`" as Phase 1; it was created to the plan and the
+code that followed went a different way.
+
+What makes this a finding rather than tidying: **a previous audit already
+caught it and nothing happened.** `docs/AUDIT_2026-08-12_post-fix.md:121` lists
+`migrate/base.py` under "Zero external references". A note was not enough, so
+this time the file is gone and a property test stands in its place — every ABC
+declaring `@abstractmethod` must have at least one implementation, with two
+guards so a discovery-based check cannot pass vacuously.
+
+For a repo being prepared to open-source, an unimplemented ABC is worse than
+dead weight: it advertises an extension point that does not exist, and the
+first contributor to try implementing it would find the signature does not fit
+the only existing migration. Whether `migrate/` should grow a *real* plugin
+interface (dbt, Soda, deequ) is a live question and a different one — recorded
+as IC-74 rather than answered by leaving a stub in place.
+
+Five tests. Teeth confirmed: 2 fail at HEAD.
+
+**verified_clean:** an over-reach caught in the act. The first version of this
+check used `MigrationTool.__subclasses__()` and reported four ABCs with zero
+subclasses — `PipelineHook` and `DataSourcePlugin` among them. That was the
+harness lying: `__subclasses__()` is empty until the subclass module is
+imported, and `OutputTarget` only showed 11 because something had already
+imported `output/`. Re-run as an `ast` scan, three of the four disappeared.
+This is the fourteenth time a probe gave a plausible answer for the wrong
+reason, and it would have produced three false findings in packages not yet
+audited.
