@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 161 (+1 partial, unverified) |
-| Findings open | 254 (246 fixed, 8 recorded) |
+| Audited so far | 162 (+1 partial, unverified) |
+| Findings open | 258 (250 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -7673,3 +7673,67 @@ the fourth occurrence, and the second where a `ruff format` pass had already
 reflowed the region my patch was matching against, so the edit silently failed
 before the assertion caught it. Both are now habits: recompute expectations
 against the actual fixture, and re-read the region after any format step.
+
+### ⚠️ `metrics/validity/temporal.py` — 52 LOC — `future_date_check`
+
+Fifty-two lines, and every one of its three input paths was broken for
+ordinary data.
+
+**Finding 255 — HIGH — a timezone-aware column could not be compared at all.**
+The default reference is `datetime.now()`, which is **naive**:
+
+```
+tz-aware Datetime column, default reference
+  -> could not evaluate '>' comparison between series 't' of dtype:
+     Datetime('us', 'UTC') and series 'literal' of dtype: Datetime('us')
+```
+
+That surfaced as an `error`, which fails the run — so `future_date_check`
+against any UTC-stamped timestamp column, which is most of them, aborted. The
+reference is now matched to the column's awareness in both directions.
+
+**Finding 256 — MEDIUM — a string `reference_date` failed, and the code
+wondered aloud whether it would.** The signature accepts `str | datetime |
+date | None` and a YAML config produces a string, but it was handed straight to
+Polars:
+
+```
+reference_date='2500-01-01'
+  -> cannot compare 'date/datetime/time' to a string value
+```
+
+The comment above that line read *"If string provided, let Polars handle
+comparison or parse it?"* — it does not. That is the seventh wondering-aloud
+comment in this audit that recorded a hazard and shipped it. ISO 8601 strings
+are parsed now, `Z` included, and an unparseable one says so by name instead of
+surfacing a Polars comparison error.
+
+**Finding 257 — MEDIUM — the wrong dtype either aborted the run or answered
+nonsense.** A String column raised; an **Int64 column returned 0** — a
+plausible "no future dates" for a column that holds no dates at all:
+
+```
+String column -> error (fails the run)
+Int64 column  -> 0
+```
+
+`scope: each_column` sends every column to every metric, so both are routine.
+Non-temporal columns now return `None` with a warning and no error, the shape
+settled by Findings 194, 226 and 252. The `0` is the worse of the two
+behaviours and the reason this is a finding rather than a tidy-up: an abort is
+loud, a wrong number is not.
+
+**Finding 258 — MEDIUM — `reference_date` was not registered.** Bare
+`@register`, so `parameters` was `None` — and this is the metric's
+*reproducibility* knob. Without it the answer depends on when you run it, and
+`quivra plugins list` showed no way to set it. Fifth file with this shape
+(221, 227, 250, 254). The docstring now states the irreproducibility outright
+and names the fix, and `details['reference_date']` records what was actually
+compared against, so a stored result can be explained later.
+
+Seventeen tests. Teeth confirmed: 14 fail at HEAD.
+
+**verified_clean:** nulls are skipped because a comparison against null is
+null, which drops the row from the filter — correct and now stated. It is a
+**count**, so 0 for an all-null column is honest under the Finding 247 rule,
+and needed no change.

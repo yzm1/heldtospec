@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import polars as pl
 import pytest
@@ -826,3 +826,121 @@ class TestBothStringMetricsAreCountsSoZeroIsHonest:
         ):
             assert result.value is None
             assert "nothing to check" in result.error
+
+
+class TestFutureDateCheckHandlesTheColumnsItIsGiven:
+    """Three ways it failed on ordinary input.
+
+    A **timezone-aware** column could not be compared at all, because the
+    default `datetime.now()` is naive::
+
+        could not evaluate '>' comparison between series 't' of dtype:
+        Datetime('us', 'UTC') and series 'literal' of dtype: Datetime('us')
+
+    A **string** `reference_date` - which is what a YAML config produces, and
+    which the signature accepts - was passed straight to Polars::
+
+        cannot compare 'date/datetime/time' to a string value
+
+    with a comment above it reading "If string provided, let Polars handle
+    comparison or parse it?" It does not.
+
+    And a **non-temporal** column either raised (String, failing the run) or
+    returned **0** (Int64) - a plausible "no future dates" for a column holding
+    no dates at all, which `scope: each_column` produces as a matter of course.
+    """
+
+    PAST = datetime(2020, 1, 1)
+    FUTURE = datetime(2999, 1, 1)
+
+    def _check(self, frame, **kwargs):
+        from quivra.metrics.validity.temporal import FutureDateCheck
+
+        return FutureDateCheck()(frame, **kwargs)
+
+    def _naive(self):
+        return pl.LazyFrame({"t": [self.PAST, self.FUTURE]})
+
+    def _aware(self):
+        return pl.LazyFrame(
+            {
+                "t": [
+                    self.PAST.replace(tzinfo=timezone.utc),
+                    self.FUTURE.replace(tzinfo=timezone.utc),
+                ]
+            }
+        )
+
+    def _dates(self):
+        return pl.LazyFrame({"t": [date(2020, 1, 1), date(2999, 1, 1)]})
+
+    def test_a_timezone_aware_column_works_with_the_default_reference(self):
+        result = self._check(self._aware())
+        assert result.value == 1
+        assert result.error is None
+
+    def test_a_naive_column_still_works(self):
+        """The case that must not move."""
+        assert self._check(self._naive()).value == 1
+
+    def test_a_date_column_still_works(self):
+        assert self._check(self._dates()).value == 1
+
+    @pytest.mark.parametrize("frame_name", ["_naive", "_aware", "_dates"])
+    def test_an_iso_string_reference_is_parsed(self, frame_name):
+        frame = getattr(self, frame_name)()
+        result = self._check(frame, reference_date="2500-01-01")
+        assert result.value == 1
+        assert result.error is None
+
+    def test_a_python_datetime_reference_still_works(self):
+        assert (
+            self._check(self._naive(), reference_date=datetime(2500, 1, 1)).value == 1
+        )
+
+    def test_an_unparseable_reference_says_so(self):
+        result = self._check(self._naive(), reference_date="not a date")
+        assert result.value is None
+        assert "Could not parse reference_date" in result.error
+
+    @pytest.mark.parametrize("values", [["a", "b"], [1, 2], [1.5, 2.5], [True, False]])
+    def test_a_non_temporal_column_is_none_without_an_error(self, values):
+        """An error fails the run, and `scope: each_column` meets these
+        routinely. Int64 previously answered 0, which is worse than refusing."""
+        result = self._check(pl.LazyFrame({"t": values}))
+        assert result.value is None
+        assert result.error is None
+        assert "'t'" in result.details["reason"]
+
+    def test_nulls_are_skipped(self):
+        frame = pl.LazyFrame(
+            {"t": [self.PAST, None, self.FUTURE]}, schema={"t": pl.Datetime}
+        )
+        assert self._check(frame, reference_date="2500-01-01").value == 1
+
+    def test_an_all_null_column_honestly_reports_zero(self):
+        """A count over an empty set is 0 under the Finding 247 rule."""
+        frame = pl.LazyFrame({"t": [None, None]}, schema={"t": pl.Datetime})
+        assert self._check(frame, reference_date="2500-01-01").value == 0
+
+    def test_no_columns_is_an_error(self):
+        result = self._check(pl.LazyFrame())
+        assert result.value is None
+        assert "nothing to check" in result.error
+
+    def test_the_reference_is_reported_so_the_run_is_explicable(self):
+        """The default is wall-clock, so the answer changes tomorrow; the
+        reference actually used is now in details."""
+        result = self._check(self._naive(), reference_date="2500-01-01")
+        assert "2500-01-01" in result.details["reference_date"]
+
+    def test_the_parameter_is_registered(self):
+        """It was the reproducibility knob and `quivra plugins list` showed no
+        way to set it."""
+        from quivra.metric_loader import discover_and_load_all_metrics
+        from quivra.registry import get_metric_metadata
+
+        discover_and_load_all_metrics()
+        parameters = get_metric_metadata("future_date_check").parameters
+        assert parameters is not None
+        assert "reference_date" in parameters
