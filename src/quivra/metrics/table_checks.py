@@ -34,6 +34,24 @@ def column_order_check(
         strict: If True, columns must match exactly (no extra, no missing).
                 If False, checks that the columns present in both lists appear in the correct relative order.
 
+    Returns 100.0 if the order is correct and 0.0 otherwise, so the rule is
+    ``min: 100``. A failing check also carries an `error`, which fails the run
+    on its own - see the note in the module's audit entry; `schema_match` in
+    `schema_checks.py` does the same job and does not.
+
+    Directions in this module are not uniform, so state the rule explicitly:
+
+    ====================  ================================  ==========  ======
+    metric                value                             good value  rule
+    ====================  ================================  ==========  ======
+    column_order_check    100.0 correct / 0.0 wrong         100.0       min:
+    freshness_check       100.0 fresh / 0.0 stale           100.0       min:
+    partition_balance     min/max group size x 100 (0-100)  100.0       min:
+    primary_key_valid     count of invalid rows             0           max:
+    ====================  ================================  ==========  ======
+
+    Three read 100 as success; `primary_key_valid` reads 0 as success.
+
     Returns:
         100.0 if order is correct, 0.0 otherwise.
     """
@@ -70,34 +88,43 @@ def column_order_check(
 
 @register
 class PrimaryKeyValid:
-    """Checks if a set of columns forms a valid primary key (unique and non-null).
+    """Rows that violate a primary key: null in any key column, or a duplicate key.
+
+    Returns the **count of offending rows**, so 0 is a valid key and the rule
+    is ``max: 0``.
+
+    Nulls and duplicates are counted over disjoint sets of rows. They were not:
+    `null_count` counted every null-keyed row, and `duplicate_count` was
+    `total - unique` over the *whole* column - and Polars' `unique()` treats
+    nulls as equal to each other, so N null-keyed rows were counted N times as
+    nulls and another N-1 times as duplicates::
+
+        id = [None, None, 1]              3 rows, 2 of them bad  ->  returned 3
+        id = [None, None, None, 5, 5]     5 rows, 4 of them bad  ->  returned 6
+
+    The second returns more invalid rows than the table has rows. The
+    docstring this replaces worked the problem out in the open and recorded
+    the hazard - "Polars unique() handles nulls as values ... which might be
+    tricky" - before doing it anyway.
+
+    Duplicates are now counted among the non-null keys only, which is also
+    what SQL means by a primary key violation.
 
     Parameters:
         key_columns: List of column names forming the primary key.
 
-    Returns:
-        Count of invalid rows (rows with nulls in PK columns OR duplicate PK combinations).
-        Note: For duplicates, all occurrences are counted as invalid?
-        Actually, usually we count duplicates as (total - unique).
-        And nulls as count of rows with any null in key.
+    Directions in this module are not uniform, so state the rule explicitly:
 
-        Let's return total invalid rows.
-        If a row has nulls, it's invalid.
-        If a row is a duplicate, it's invalid (except maybe one instance, but usually PK violation means the set is invalid).
+    ====================  ================================  ==========  ======
+    metric                value                             good value  rule
+    ====================  ================================  ==========  ======
+    column_order_check    100.0 correct / 0.0 wrong         100.0       min:
+    freshness_check       100.0 fresh / 0.0 stale           100.0       min:
+    partition_balance     min/max group size x 100 (0-100)  100.0       min:
+    primary_key_valid     count of invalid rows             0           max:
+    ====================  ================================  ==========  ======
 
-        Let's return:
-        - count of rows with nulls in key columns
-        - count of duplicate key combinations (total rows - unique key combinations)
-
-        Value = sum of these? Or just return 0 if valid, >0 if invalid?
-        Let's return the count of "problematic" rows.
-
-        Problematic rows = Rows with Nulls + (Total Rows - Unique Rows)
-        (Assuming rows with nulls are also counted in total/unique logic, which might be tricky.
-         Polars unique() handles nulls as values.
-         But PK usually forbids nulls.
-         So first check nulls.
-         Then check uniqueness.)
+    Three read 100 as success; `primary_key_valid` reads 0 as success.
     """
 
     name = "primary_key_valid"
@@ -118,12 +145,13 @@ class PrimaryKeyValid:
             )
             null_count = df.filter(null_condition).select(pl.len()).collect().item()
 
-            # 2. Check for Duplicates
-            # We want to check uniqueness of the key combination
-            total_rows = df.select(pl.len()).collect().item()
-            unique_rows = (
-                df.select(key_columns).unique().select(pl.len()).collect().item()
-            )
+            # 2. Check for Duplicates, among the non-null keys only. Counting
+            # over the whole column double-counted every null-keyed row, since
+            # Polars' `unique()` treats nulls as equal: three nulls collapse to
+            # one, contributing two "duplicates" on top of three "nulls".
+            non_null = df.filter(~null_condition).select(key_columns)
+            total_rows = non_null.select(pl.len()).collect().item()
+            unique_rows = non_null.unique().select(pl.len()).collect().item()
             duplicate_count = total_rows - unique_rows
 
             total_invalid = null_count + duplicate_count
@@ -169,6 +197,26 @@ def freshness_check(
         df: LazyFrame to check.
         timestamp_col: Name of the timestamp column.
         max_age_seconds: Threshold in seconds.
+
+    Returns 100.0 when fresh and 0.0 when stale, so the rule is ``min: 100``.
+    A stale result also carries an `error`, which fails the run on its own.
+
+    The age is measured against `datetime.now(timezone.utc)` at call time, so
+    this metric is deliberately not reproducible: the same data gives a
+    different answer tomorrow. Naive timestamps are assumed UTC.
+
+    Directions in this module are not uniform, so state the rule explicitly:
+
+    ====================  ================================  ==========  ======
+    metric                value                             good value  rule
+    ====================  ================================  ==========  ======
+    column_order_check    100.0 correct / 0.0 wrong         100.0       min:
+    freshness_check       100.0 fresh / 0.0 stale           100.0       min:
+    partition_balance     min/max group size x 100 (0-100)  100.0       min:
+    primary_key_valid     count of invalid rows             0           max:
+    ====================  ================================  ==========  ======
+
+    Three read 100 as success; `primary_key_valid` reads 0 as success.
 
     Returns:
         MetricResult with value 100.0 or 0.0.
@@ -232,20 +280,35 @@ def freshness_check(
     },
 )
 def partition_balance(df: pl.LazyFrame, partition_cols: list[str]) -> MetricResult:
-    """Check if partitions are roughly equal sized.
+    """How even the partition sizes are: smallest group over largest, x 100.
 
-    Calculates the size of each partition group.
-    Returns the ratio of min_size / max_size * 100.0.
-    100.0 means perfectly balanced (all groups same size).
-    0.0 means extremely imbalanced (one group has 0 rows? No, min size > 0 usually).
-    Small value means high imbalance.
+    100.0 means every group is the same size and smaller means more skew, so
+    the rule is ``min:``. The floor is not 0 - `group_by().len()` never yields
+    an empty group, so the smallest possible score is `100 / max_size`, and a
+    99:1 split scores 1.01 rather than 0. The docstring this replaces claimed
+    0.0 for "extremely imbalanced" while wondering in the same line whether
+    that was reachable; it is not.
+
+    An empty frame returns `None`, not 100.0. There is no balance to have an
+    opinion about, and "perfectly balanced" is a false statement about a table
+    with no rows.
 
     Args:
         df: LazyFrame to check.
         partition_cols: List of columns to group by.
 
-    Returns:
-        MetricResult with value (0-100).
+    Directions in this module are not uniform, so state the rule explicitly:
+
+    ====================  ================================  ==========  ======
+    metric                value                             good value  rule
+    ====================  ================================  ==========  ======
+    column_order_check    100.0 correct / 0.0 wrong         100.0       min:
+    freshness_check       100.0 fresh / 0.0 stale           100.0       min:
+    partition_balance     min/max group size x 100 (0-100)  100.0       min:
+    primary_key_valid     count of invalid rows             0           max:
+    ====================  ================================  ==========  ======
+
+    Three read 100 as success; `primary_key_valid` reads 0 as success.
     """
     schema = df.collect_schema()
     missing = [col for col in partition_cols if col not in schema.names()]
@@ -257,8 +320,14 @@ def partition_balance(df: pl.LazyFrame, partition_cols: list[str]) -> MetricResu
         counts = df.group_by(partition_cols).len().collect()
 
         if counts.height == 0:
-            # Empty dataframe
-            return MetricResult(value=100.0, details={"min": 0, "max": 0})
+            # An empty frame has no balance to report. Returning 100.0 called
+            # it "perfectly balanced", which passes a `min: 100` gate on a
+            # table with no rows.
+            return MetricResult(
+                value=None,
+                details={"partition_count": 0},
+                error="No rows to partition - balance is undefined.",
+            )
 
         sizes = counts["len"]
         min_size = sizes.min()

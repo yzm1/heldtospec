@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 154 (+1 partial, unverified) |
-| Findings open | 229 (222 fixed, 7 recorded) |
+| Audited so far | 155 (+1 partial, unverified) |
+| Findings open | 232 (224 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -7145,3 +7145,75 @@ confirmed: 36 fail at HEAD.
 the code's own comment explains as unavoidable (Polars has no JSON-validity
 expression); that is now in the docstring so a user knows it is the slow one.
 None of the six touches the network, filesystem or a subprocess.
+
+### ⚠️ `metrics/table_checks.py` — 287 LOC — table-level shape checks
+
+**Finding 230 — HIGH — `primary_key_valid` could report more invalid rows than
+the table has rows.** `null_count` counted every null-keyed row, and
+`duplicate_count` was `total - unique` over the *whole* column — and Polars'
+`unique()` treats nulls as equal to each other, so N null-keyed rows were
+counted N times as nulls and another N-1 times as duplicates:
+
+```
+id = [None, None, 1]              3 rows, 2 of them bad  ->  returned 3
+id = [None, None, None, 5, 5]     5 rows, 4 of them bad  ->  returned 6
+```
+
+Six offending rows in a five-row table. It is the Finding 217 shape — a count
+whose universe does not bound it — and the double-count only bites at two or
+more nulls, which is why `test_primary_key_valid_both` (one null, one
+duplicate) happened to be right and never caught it.
+
+**The docstring recorded the hazard and did it anyway.** It was 28 lines of the
+author working the problem out in the open — *"Value = sum of these? Or just
+return 0 if valid, >0 if invalid? Let's return the count of 'problematic'
+rows. ... (Assuming rows with nulls are also counted in total/unique logic,
+which might be tricky. Polars unique() handles nulls as values.)"* — shipped as
+the metric's documentation. Duplicates are now counted among the non-null keys
+only, which is also what SQL means by a primary key violation, and a property
+test asserts the count never exceeds the row count.
+
+**Finding 231 — MEDIUM — `partition_balance` called an empty table perfectly
+balanced.** `counts.height == 0` returned **100.0**, so `min: 100` passed on a
+table with no rows. It returns `None` with an error now, the same treatment as
+Findings 209 and 228.
+
+Its docstring also claimed *"0.0 means extremely imbalanced (one group has 0
+rows? No, min size > 0 usually)"* — wondering about reachability in the text
+and leaving the claim in. It is not reachable: `group_by().len()` never yields
+an empty group, so the floor is `100 / max_size` and a 99:1 split scores 1.01.
+Corrected, with a range property test.
+
+**An existing test asserted the defect — the ninth occurrence.**
+`test_partition_balance_empty` asserted 100.0 with the comment *"Empty df ->
+100.0"*.
+
+**Finding 232 — LOW (recorded, not fixed) — two metrics self-gate and their
+siblings do not.** `column_order_check` and `freshness_check` return a failing
+value **and** an `error`, and an error fails the run on its own:
+
+```
+column_order_check fail -> value=0.0  error set    (exit 4)
+freshness_check stale   -> value=0.0  error set    (exit 4)
+schema_match fail       -> value=0.0  error None   (a threshold decides)
+```
+
+So a user who wants stale data reported but not fatal has no option, and the
+same kind of pass/fail check behaves differently depending on which file it
+lives in. Not changed: removing the error would make a gate that fires today
+go silent unless a threshold is configured, which is the dangerous direction
+and exactly what this audit keeps finding. It is a decision about failure
+policy rather than a defect, so it is recorded for a maintainer.
+
+The four metrics also disagree about what their value means — three read 100
+as success, `primary_key_valid` reads 0 — and each docstring now carries the
+table, the Finding 206 treatment.
+
+Twenty-six tests. Teeth confirmed: 8 fail at HEAD.
+
+**verified_clean:** `freshness_check` measures against `datetime.now(timezone
+.utc)` at call time, so it is deliberately not reproducible — the same data
+gives a different answer tomorrow. That is inherent to freshness and is now
+stated in the docstring rather than left for a reader to discover. Naive
+timestamps are assumed UTC, and a `Date` column is refused with a message
+saying to cast it rather than being silently treated as midnight.
