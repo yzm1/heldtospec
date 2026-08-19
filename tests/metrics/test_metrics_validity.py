@@ -31,9 +31,12 @@ def test_value_range():
     result = metric(df, min_value=5, max_value=15)
     assert result.value == 2  # 1 and 20 are out of range
 
-    # Test no range
+    # ASSERTED THE DEFECT: "Test no range -> 0" pinned zero violations of a
+    # constraint that was never stated, so a config naming the metric and
+    # forgetting the bounds passed unconditionally under `max: 0`.
     result = metric(df)
-    assert result.value == 0
+    assert result.value is None
+    assert "min_value or max_value" in result.error
 
 
 def test_allowed_values():
@@ -279,3 +282,236 @@ class TestRegexMatchSemanticsAreStated:
         for pattern in (r"^(?=.*[0-9]).+$", r"(abc)\1"):
             with pytest.raises(Exception):
                 frame.select(pl.col("v").str.contains(pattern)).item()
+
+
+SHARED_NUMBERS = [1, 5, 10, 50, 100]  # three of five lie inside [1, 10]
+
+
+class TestTheRangeMetricsDisagreeAndSaySo:
+    """IC-65, the audit's longest-running cross-reference. `range_check` and
+    `value_range` live in the same file, answer the same question, take
+    different parameter names and point in opposite directions::
+
+        five numbers, three inside [1, 10]
+          range_check(min=1, max=10)              ->  60.0   % INSIDE   min:
+          value_range(min_value=1, max_value=10)  ->     2   rows OUT   max:
+
+    Reaching for one by analogy with the other gives a threshold pointing the
+    wrong way, and nothing says so. I got the direction wrong twice while
+    auditing, which is the reader's experience too.
+
+    No value is changed here - flipping one would move every threshold already
+    written against it. These tests pin the directions so a future change
+    cannot do it silently.
+    """
+
+    FRAME = pl.LazyFrame({"v": SHARED_NUMBERS})
+
+    def test_range_check_is_a_percentage_inside(self):
+        from quivra.metrics.validity.ranges import range_check
+
+        assert range_check(self.FRAME, min=1, max=10).value == 60.0
+
+    def test_value_range_is_a_count_outside(self):
+        from quivra.metrics.validity.ranges import ValueRange
+
+        assert ValueRange()(self.FRAME, min_value=1, max_value=10).value == 2
+
+    def test_they_move_in_opposite_directions_as_the_data_degrades(self):
+        """The property: widening the violation makes one fall and the other
+        rise. If a future change flips either, this fails."""
+        from quivra.metrics.validity.ranges import ValueRange, range_check
+
+        worse = pl.LazyFrame({"v": [1, 500, 600, 700, 800]})
+        assert (
+            range_check(worse, min=1, max=10).value
+            < range_check(self.FRAME, min=1, max=10).value
+        )
+        assert (
+            ValueRange()(worse, min_value=1, max_value=10).value
+            > ValueRange()(self.FRAME, min_value=1, max_value=10).value
+        )
+
+    def test_perfect_data_sits_at_the_good_end_of_each_scale(self):
+        from quivra.metrics.validity.ranges import ValueRange, range_check
+
+        clean = pl.LazyFrame({"v": [1, 2, 3]})
+        assert range_check(clean, min=1, max=10).value == 100.0
+        assert ValueRange()(clean, min_value=1, max_value=10).value == 0
+
+    def test_the_parameter_names_really_do_differ(self):
+        """Guards the docstring's claim, which is the whole point of the
+        cross-reference."""
+        import inspect
+
+        from quivra.metrics.validity.ranges import ValueRange, range_check
+
+        assert set(inspect.signature(range_check).parameters) >= {"min", "max"}
+        assert set(inspect.signature(ValueRange().__call__).parameters) >= {
+            "min_value",
+            "max_value",
+        }
+
+    @pytest.mark.parametrize(
+        "obj_name",
+        ["range_check", "ValueRange", "numeric_precision", "monotonic_check"],
+    )
+    def test_every_docstring_carries_the_table(self, obj_name):
+        import inspect
+
+        import quivra.metrics.validity.ranges as ranges
+
+        doc = inspect.getdoc(getattr(ranges, obj_name))
+        assert "range_check" in doc and "value_range" in doc, obj_name
+        assert "``min:``" in doc or "``max: 0``" in doc, obj_name
+
+
+class TestValueRangeNeedsABound:
+    def test_neither_bound_is_an_error(self):
+        """It returned 0 - zero violations of a constraint never stated."""
+        from quivra.metrics.validity.ranges import ValueRange
+
+        result = ValueRange()(pl.LazyFrame({"v": SHARED_NUMBERS}))
+        assert result.value is None
+        assert "min_value or max_value" in result.error
+
+    @pytest.mark.parametrize(
+        ("kwargs", "expected"),
+        # [1, 5, 10, 50, 100]: one below 5; two above 15; three outside [5, 15].
+        [
+            ({"min_value": 5}, 1),
+            ({"max_value": 15}, 2),
+            ({"min_value": 5, "max_value": 15}, 3),
+        ],
+    )
+    def test_one_bound_is_enough(self, kwargs, expected):
+        """The cases that must not move."""
+        from quivra.metrics.validity.ranges import ValueRange
+
+        assert (
+            ValueRange()(pl.LazyFrame({"v": SHARED_NUMBERS}), **kwargs).value
+            == expected
+        )
+
+
+class TestAPercentageOverAnEmptyDenominatorIsUndefined:
+    """The rule this file settles: a **percentage** with nothing in the
+    denominator is undefined and must be `None`, while a **count** over an
+    empty set is honestly 0. `range_check` and `numeric_precision` returned
+    100.0 - "every value is in range" about a column with no values, passing a
+    `min: 100` gate on nothing - while `value_range` and `monotonic_check`
+    returned 0, which is true.
+    """
+
+    ALL_NULL = pl.LazyFrame({"v": [None, None]}, schema={"v": pl.Int64})
+    NO_COLUMNS = pl.LazyFrame()
+
+    def test_range_check_is_undefined_on_an_all_null_column(self):
+        from quivra.metrics.validity.ranges import range_check
+
+        result = range_check(self.ALL_NULL, min=1, max=10)
+        assert result.value is None
+        assert result.error
+
+    def test_numeric_precision_is_undefined_on_an_all_null_column(self):
+        from quivra.metrics.validity.ranges import numeric_precision
+
+        result = numeric_precision(self.ALL_NULL)
+        assert result.value is None
+        assert result.error
+
+    def test_the_count_metrics_honestly_report_zero(self):
+        """Not changed: no rows are outside an empty set, and none violate an
+        order that has no pairs."""
+        from quivra.metrics.validity.ranges import ValueRange, monotonic_check
+
+        assert ValueRange()(self.ALL_NULL, min_value=1, max_value=10).value == 0
+        assert monotonic_check(self.ALL_NULL).value == 0
+
+    @pytest.mark.parametrize(
+        "name", ["range_check", "value_range", "numeric_precision", "monotonic_check"]
+    )
+    def test_no_columns_is_an_error_everywhere(self, name):
+        from quivra.metrics.validity.ranges import (
+            ValueRange,
+            monotonic_check,
+            numeric_precision,
+            range_check,
+        )
+
+        result = {
+            "range_check": lambda: range_check(self.NO_COLUMNS, min=1, max=10),
+            "value_range": lambda: ValueRange()(self.NO_COLUMNS, min_value=1),
+            "numeric_precision": lambda: numeric_precision(self.NO_COLUMNS),
+            "monotonic_check": lambda: monotonic_check(self.NO_COLUMNS),
+        }[name]()
+        assert result.value is None
+        assert result.error
+
+
+class TestMonotonicCheckSemantics:
+    def _violations(self, values, **kwargs):
+        from quivra.metrics.validity.ranges import monotonic_check
+
+        return monotonic_check(pl.LazyFrame({"v": values}), **kwargs).value
+
+    def test_the_first_row_is_always_valid(self):
+        assert self._violations([5]) == 0
+
+    @pytest.mark.parametrize(
+        ("values", "kwargs", "expected"),
+        [
+            ([1, 2, 3], {}, 0),
+            ([3, 2, 1], {}, 2),
+            ([1, 1, 2], {}, 1),
+            ([1, 1, 2], {"strict": False}, 0),
+            ([3, 2, 1], {"direction": "decreasing"}, 0),
+        ],
+    )
+    def test_the_documented_cases(self, values, kwargs, expected):
+        assert self._violations(values, **kwargs) == expected
+
+    def test_a_bad_direction_is_an_error_not_a_default(self):
+        from quivra.metrics.validity.ranges import monotonic_check
+
+        result = monotonic_check(pl.LazyFrame({"v": [1, 2]}), direction="Increasing")
+        assert result.value is None
+        assert "Invalid direction" in result.error
+
+
+class TestNumericPrecisionIsNotFooledByFloats:
+    """A hypothesis measurement killed: `col == col.round(d)` looked like it
+    would misjudge values whose binary representation is inexact. It does not -
+    twelve awkward two-decimal values including 1e10 + 0.25 all score 100.0,
+    and genuine three-decimal values are correctly flagged."""
+
+    def _precision(self, values, decimals=2):
+        from quivra.metrics.validity.ranges import numeric_precision
+
+        return numeric_precision(pl.LazyFrame({"v": values}), decimals=decimals).value
+
+    def test_awkward_two_decimal_values_all_pass(self):
+        values = [
+            1.1,
+            2.2,
+            3.3,
+            8.7,
+            0.07,
+            12.34,
+            99.99,
+            1e10 + 0.25,
+            0.29,
+            1.15,
+            2.30,
+            100.10,
+        ]
+        assert self._precision(values) == 100.0
+
+    def test_three_decimal_values_are_flagged(self):
+        assert self._precision([1.005, 2.675, 0.123]) == 0.0
+
+    def test_a_mixture_is_counted(self):
+        assert self._precision([1.10, 1.005, 2.20, 3.333]) == 50.0
+
+    def test_integers_always_pass(self):
+        assert self._precision([1, 2, 3]) == 100.0

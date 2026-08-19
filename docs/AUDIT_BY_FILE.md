@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 158 (+1 partial, unverified) |
-| Findings open | 244 (236 fixed, 8 recorded) |
+| Audited so far | 159 (+1 partial, unverified) |
+| Findings open | 247 (239 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -7463,3 +7463,80 @@ wrapper turns it into a `MetricError` that fails the run, so the outcome is
 right even though the shape differs from its neighbour.
 `date_format_consistency` uses `str.to_datetime(strict=False)` and counts the
 non-nulls, which is the right way to ask "did this parse" without raising.
+
+### ⚠️ `metrics/validity/ranges.py` — 240 LOC — range, precision and ordering (IC-65 closed)
+
+**Finding 245 — MEDIUM — IC-65, the audit's longest-running cross-reference.**
+Six metrics across this package answer "is this value acceptable" and agree on
+nothing. Measured on one dataset — five numbers of which three lie inside
+[1, 10], and three strings of which two are 1-5 characters and one matches
+`^a+$`:
+
+```
+range_check                    60.0  % of non-null INSIDE        min:
+value_range                       2  rows OUTSIDE                max:
+numeric_precision             100.0  % within the decimal limit  min:
+monotonic_check                   0  rows VIOLATING the order    max:
+string_length_range               1  values OUTSIDE the lengths  max:
+regex_match                   33.33  % MATCHING                  min:
+```
+
+`range_check` and `value_range` are the sharp pair: **same file, same job,
+opposite directions, and different parameter names** — `min`/`max` against
+`min_value`/`max_value`. Reaching for one by analogy with the other gives a
+threshold pointing the wrong way, silently. I got the direction wrong twice
+while auditing, which is the reader's experience too.
+
+**No value was changed.** Flipping a direction would move every threshold
+already written against it, without warning — the exact failure this audit
+keeps finding. The table is now in all four docstrings in this file, and
+`TestTheRangeMetricsDisagreeAndSaySo` pins each direction plus the property
+that degrading the data moves `range_check` **down** and `value_range` **up**,
+so a future change cannot flip one without a test failing. IC-65 is closed;
+whether the two should both exist at all is recorded as IC-70 for a
+maintainer, since deprecating a public metric name is their call.
+
+**Finding 246 — MEDIUM — `value_range` with no bounds passed unconditionally.**
+Neither `min_value` nor `max_value` returned **0** — zero violations of a
+constraint that was never stated — so a config naming the metric and forgetting
+the bounds sailed through `max: 0` no matter what the data held. It is an error
+now. **An existing test asserted the defect** (the tenth): `# Test no range /
+assert result.value == 0`, with no rationale.
+
+**Finding 247 — MEDIUM — a percentage over an empty denominator is not 100%.**
+`range_check` and `numeric_precision` returned **100.0** for an all-null or
+empty column — "every value is in range" about a column with no values — which
+passes a `min: 100` gate on nothing.
+
+This file settles the rule the earlier empty-input findings were circling:
+
+> A **percentage** with nothing in the denominator is undefined and must be
+> `None`. A **count** over an empty set is honestly 0.
+
+So `range_check` and `numeric_precision` now return `None`, while `value_range`
+and `monotonic_check` keep returning 0 — no rows are outside an empty set, and
+none violate an order with no pairs. That distinction is why Findings 209, 228,
+231, 237, 242 and 243 all looked slightly different: they were the same rule
+seen from different sides. A second existing test asserted the defect
+(`test_numeric_precision_empty`, `assert result.value == 100.0`).
+
+`range_check` with no columns also returned `None` with **no error**, unlike
+its three siblings; all four now carry one.
+
+Thirty-one tests. Teeth confirmed: 10 fail at HEAD.
+
+**A hypothesis measurement killed:** `numeric_precision` uses
+`col == col.round(decimals)`, which looked like it would misjudge values whose
+binary representation is inexact. It does not — twelve awkward two-decimal
+values including `1e10 + 0.25`, `0.07`, `1.15` and `100.10` all score 100.0,
+and genuine three-decimal values are correctly flagged. Recorded so the
+"floating point comparison" hypothesis is not raised again.
+
+**verified_clean:** `monotonic_check` validates `direction` against its two
+values rather than defaulting silently, and the first row is correctly treated
+as valid because `diff()` is null there and a null comparison drops the row.
+Its dependence on **physical row order** is real — Polars guarantees none
+unless the frame is sorted — and is now stated in the docstring rather than
+left in a comment wondering whether it matters. `value_range` skips nulls
+because a comparison against null is null; `range_check` skips them explicitly.
+Both are right and both now say so.

@@ -23,12 +23,46 @@ from quivra.registry import register
     },
 )
 def range_check(df_slice: pl.LazyFrame, min: float, max: float) -> MetricResult:
-    """Calculate percentage of non-null values within [min, max] inclusive."""
+    """Percentage of non-null values within [min, max] inclusive. ``min:``.
+
+    Higher is better - 100.0 means every non-null value is inside the range.
+    **Nulls are skipped**, not counted as failures: the denominator is the
+    non-null values.
+
+    Contrast `value_range` immediately below, which answers the same question
+    as a **count of rows outside** the range, where lower is better.
+
+    Six metrics across this package answer "is this value acceptable", and they
+    do not agree on unit or direction. Measured on one dataset - five numbers
+    of which three lie inside [1, 10], and three strings of which two are 1-5
+    characters and one matches ``^a+$``:
+
+    ==========================  =======  ==========================  ======
+    metric                      value    counts                      rule
+    ==========================  =======  ==========================  ======
+    range_check                    60.0  % of non-null INSIDE        min:
+    value_range                       2  rows OUTSIDE                max:
+    numeric_precision             100.0  % within the decimal limit  min:
+    monotonic_check                   0  rows VIOLATING the order    max:
+    string_length_range               1  values OUTSIDE the lengths  max:
+    regex_match                   33.33  % MATCHING                  min:
+    ==========================  =======  ==========================  ======
+
+    `range_check` and `value_range` are the sharp pair: same file, same job,
+    opposite directions, and different parameter names - ``min``/``max``
+    against ``min_value``/``max_value``. Reaching for one by analogy with the
+    other gives a threshold pointing the wrong way, which is silent. None of
+    the six takes a ``column`` argument; the slice *is* the column.
+
+    Nothing here changes any of those values - flipping one would move every
+    threshold already written against it. The contract is written down instead,
+    and pinned by tests.
+    """
 
     schema = df_slice.collect_schema()
     col_names = schema.names()
     if not col_names:
-        return MetricResult(value=None)
+        return MetricResult(value=None, error="No columns in slice - nothing to check.")
 
     col_name = col_names[0]
     if col_name not in schema or not schema[col_name].is_numeric():
@@ -58,17 +92,67 @@ def range_check(df_slice: pl.LazyFrame, min: float, max: float) -> MetricResult:
     in_range_count = stats.item(0, "in_range_count")
 
     if non_null_count == 0:
-        return MetricResult(value=100.0)
+        # A percentage over an empty denominator is undefined, and 100.0 was a
+        # claim - "every value is in range" about a column with no values,
+        # which passes a `min: 100` gate on nothing. A *count* metric may
+        # honestly return 0 for the same input, and `value_range` below does;
+        # a percentage may not.
+        return MetricResult(
+            value=None,
+            error="No non-null values to check against the range.",
+            details={"non_null_count": 0, "in_range_count": 0},
+        )
 
-    return MetricResult(value=(in_range_count / non_null_count) * 100.0)
+    return MetricResult(
+        value=(in_range_count / non_null_count) * 100.0,
+        details={
+            "non_null_count": non_null_count,
+            "in_range_count": in_range_count,
+        },
+    )
 
 
 @register
 class ValueRange:
-    """Checks if values in a column are within a specified range [min_value, max_value].
+    """Count of rows falling OUTSIDE [min_value, max_value]. ``max: 0``.
 
-    Returns the count of values that fall OUTSIDE the specified range.
-    Supports numeric and temporal columns.
+    Lower is better - 0 means nothing is out of range. **Nulls are skipped**:
+    a comparison against null is null, so a missing value is neither inside nor
+    outside. Supports numeric and temporal columns.
+
+    Contrast `range_check` immediately above, which answers the same question
+    as a **percentage of values inside**, where higher is better, and which
+    spells its bounds ``min``/``max`` rather than ``min_value``/``max_value``.
+
+    At least one bound is required. With neither, the metric used to return 0 -
+    "nothing is out of range" for a check with no range - so a config that
+    named the metric and forgot the bounds passed unconditionally.
+
+    Six metrics across this package answer "is this value acceptable", and they
+    do not agree on unit or direction. Measured on one dataset - five numbers
+    of which three lie inside [1, 10], and three strings of which two are 1-5
+    characters and one matches ``^a+$``:
+
+    ==========================  =======  ==========================  ======
+    metric                      value    counts                      rule
+    ==========================  =======  ==========================  ======
+    range_check                    60.0  % of non-null INSIDE        min:
+    value_range                       2  rows OUTSIDE                max:
+    numeric_precision             100.0  % within the decimal limit  min:
+    monotonic_check                   0  rows VIOLATING the order    max:
+    string_length_range               1  values OUTSIDE the lengths  max:
+    regex_match                   33.33  % MATCHING                  min:
+    ==========================  =======  ==========================  ======
+
+    `range_check` and `value_range` are the sharp pair: same file, same job,
+    opposite directions, and different parameter names - ``min``/``max``
+    against ``min_value``/``max_value``. Reaching for one by analogy with the
+    other gives a threshold pointing the wrong way, which is silent. None of
+    the six takes a ``column`` argument; the slice *is* the column.
+
+    Nothing here changes any of those values - flipping one would move every
+    threshold already written against it. The contract is written down instead,
+    and pinned by tests.
     """
 
     name = "value_range"
@@ -103,8 +187,16 @@ class ValueRange:
                 )
 
             if condition is None:
-                # No range specified, so 0 invalid values
-                return MetricResult(value=0)
+                # Was `return MetricResult(value=0)` - zero violations of a
+                # constraint that was never stated. A `max: 0` gate on it
+                # passed no matter what the data held.
+                return MetricResult(
+                    value=None,
+                    error=(
+                        "value_range needs at least one of min_value or "
+                        "max_value; with neither there is no range to check."
+                    ),
+                )
 
             # Count rows where condition is true
             invalid_count = df.filter(condition).select(pl.len()).collect().item()
@@ -127,7 +219,36 @@ class ValueRange:
     },
 )
 def numeric_precision(df: pl.LazyFrame, decimals: int = 2) -> MetricResult:
-    """Check percentage of values respecting decimal precision limit.
+    """Percentage of non-null values with at most `decimals` decimal places. ``min:``.
+
+    Higher is better. **Nulls are skipped.** A non-numeric column returns
+    `None` with a warning rather than aborting the run.
+
+    Six metrics across this package answer "is this value acceptable", and they
+    do not agree on unit or direction. Measured on one dataset - five numbers
+    of which three lie inside [1, 10], and three strings of which two are 1-5
+    characters and one matches ``^a+$``:
+
+    ==========================  =======  ==========================  ======
+    metric                      value    counts                      rule
+    ==========================  =======  ==========================  ======
+    range_check                    60.0  % of non-null INSIDE        min:
+    value_range                       2  rows OUTSIDE                max:
+    numeric_precision             100.0  % within the decimal limit  min:
+    monotonic_check                   0  rows VIOLATING the order    max:
+    string_length_range               1  values OUTSIDE the lengths  max:
+    regex_match                   33.33  % MATCHING                  min:
+    ==========================  =======  ==========================  ======
+
+    `range_check` and `value_range` are the sharp pair: same file, same job,
+    opposite directions, and different parameter names - ``min``/``max``
+    against ``min_value``/``max_value``. Reaching for one by analogy with the
+    other gives a threshold pointing the wrong way, which is silent. None of
+    the six takes a ``column`` argument; the slice *is* the column.
+
+    Nothing here changes any of those values - flipping one would move every
+    threshold already written against it. The contract is written down instead,
+    and pinned by tests.
 
     Args:
         df: LazyFrame containing a single column.
@@ -139,7 +260,7 @@ def numeric_precision(df: pl.LazyFrame, decimals: int = 2) -> MetricResult:
     schema = df.collect_schema()
     col_names = schema.names()
     if not col_names:
-        return MetricResult(value=100.0)
+        return MetricResult(value=None, error="No columns in slice - nothing to check.")
 
     col_name = col_names[0]
     col_type = schema[col_name]
@@ -167,9 +288,18 @@ def numeric_precision(df: pl.LazyFrame, decimals: int = 2) -> MetricResult:
     valid_count = stats.item(0, "valid_count")
 
     if total_count == 0:
-        return MetricResult(value=100.0)
+        # As in `range_check`: a percentage over an empty denominator is
+        # undefined, and 100.0 passed a `min: 100` gate on nothing.
+        return MetricResult(
+            value=None,
+            error="No non-null values to check the precision of.",
+            details={"total_count": 0, "valid_count": 0},
+        )
 
-    return MetricResult(value=(valid_count / total_count) * 100.0)
+    return MetricResult(
+        value=(valid_count / total_count) * 100.0,
+        details={"total_count": total_count, "valid_count": valid_count},
+    )
 
 
 @register(
@@ -192,10 +322,45 @@ def numeric_precision(df: pl.LazyFrame, decimals: int = 2) -> MetricResult:
 def monotonic_check(
     df: pl.LazyFrame, direction: str = "increasing", strict: bool = True
 ) -> MetricResult:
-    """Check if column values are monotonically increasing or decreasing.
+    """Count of rows violating the monotonicity constraint. ``max: 0``.
 
-    Returns the count of rows that violate the monotonicity constraint.
-    The first row is always considered valid (diff is null).
+    Lower is better. The first row is always valid, because its diff is null
+    and a null comparison drops the row from the filter - so a single-row slice
+    scores 0.
+
+    **The physical row order decides the answer.** Polars does not guarantee an
+    order unless the frame is sorted, so this metric reads whatever order the
+    slice happens to arrive in. Sort the source, or use a scope that orders it,
+    if the answer is to mean anything.
+
+    `direction` is validated: anything other than 'increasing' or 'decreasing'
+    is an error rather than a silent default.
+
+    Six metrics across this package answer "is this value acceptable", and they
+    do not agree on unit or direction. Measured on one dataset - five numbers
+    of which three lie inside [1, 10], and three strings of which two are 1-5
+    characters and one matches ``^a+$``:
+
+    ==========================  =======  ==========================  ======
+    metric                      value    counts                      rule
+    ==========================  =======  ==========================  ======
+    range_check                    60.0  % of non-null INSIDE        min:
+    value_range                       2  rows OUTSIDE                max:
+    numeric_precision             100.0  % within the decimal limit  min:
+    monotonic_check                   0  rows VIOLATING the order    max:
+    string_length_range               1  values OUTSIDE the lengths  max:
+    regex_match                   33.33  % MATCHING                  min:
+    ==========================  =======  ==========================  ======
+
+    `range_check` and `value_range` are the sharp pair: same file, same job,
+    opposite directions, and different parameter names - ``min``/``max``
+    against ``min_value``/``max_value``. Reaching for one by analogy with the
+    other gives a threshold pointing the wrong way, which is silent. None of
+    the six takes a ``column`` argument; the slice *is* the column.
+
+    Nothing here changes any of those values - flipping one would move every
+    threshold already written against it. The contract is written down instead,
+    and pinned by tests.
     """
     schema = df.collect_schema()
     col_names = schema.names()
@@ -205,14 +370,8 @@ def monotonic_check(
     col_name = col_names[0]
 
     try:
-        # Calculate diff
-        # We need to ensure order is preserved. Polars LazyFrame doesn't guarantee order unless sorted?
-        # But usually we assume input order is meaningful for monotonic check.
-        # If the user wants to check if *sorted* data is monotonic, that's trivial (it is).
-        # So we assume the physical order matters.
-
-        # Note: Polars `diff` works on the physical order.
-
+        # `diff` works on the physical order, which is what this metric means
+        # to check - see the note in the docstring about ordering.
         diff_expr = pl.col(col_name).diff()
 
         condition = None

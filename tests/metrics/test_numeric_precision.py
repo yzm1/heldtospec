@@ -49,6 +49,12 @@ def test_numeric_precision_non_numeric():
 
 
 def test_numeric_precision_empty():
+    """ASSERTED THE DEFECT: 100.0 for an empty column claimed every value
+    respects the precision limit when there are no values, and passed a
+    `min: 100` gate on nothing. A percentage over an empty denominator is
+    undefined; a *count* metric may honestly return 0 for the same input, and
+    value_range does."""
     df = pl.LazyFrame({"val": []}, schema={"val": pl.Float64})
     result = numeric_precision(df, decimals=2)
-    assert result.value == 100.0
+    assert result.value is None
+    assert result.error
