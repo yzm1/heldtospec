@@ -34,7 +34,26 @@ def sample_gx_suite_file(tmp_path):
 
 
 def test_migrate_gx_cli_basic(sample_gx_suite_file, tmp_path):
-    """Test basic GX suite migration via CLI."""
+    """Basic GX suite migration via the CLI entry point.
+
+    This asserted the defect twice over. It required `column` and the `min`/
+    `max` bounds to appear inside `parameters` - and `column_null_percentage`
+    and `row_count` accept no parameters at all, so the config it was pinning
+    failed on every check the moment it was run:
+
+        Metric 'column_null_percentage' does not accept 'column', 'max'.
+            It accepts: no parameters.
+        Metric 'row_count' does not accept 'min', 'max'.
+            It accepts: no parameters.
+
+    A previous pass had already corrected the *shape* of a check entry here
+    (see the comment it left) without noticing that what was being put inside
+    it was two different things. Thresholds belong in the task's `thresholds` /
+    `column_thresholds` maps; a column is addressed by `scope: each_column`
+    plus `column_metrics`. The intent is unchanged - both expectations must
+    survive with their bounds - so the assertions follow the values to where
+    the config language puts them.
+    """
     output_path = tmp_path / "quivra_config.yaml"
 
     exit_code = migrate_gx(sample_gx_suite_file, output_path)
@@ -42,36 +61,62 @@ def test_migrate_gx_cli_basic(sample_gx_suite_file, tmp_path):
     assert exit_code == 0
     assert output_path.exists()
 
-    # Verify content
     data = yaml.safe_load(output_path.read_text())
     assert data["version"] == "v0.2"
-    assert "analysis_tasks" in data
 
-    task = data["analysis_tasks"][0]
-    checks = task["checks"]
-    assert len(checks) == 2
+    # One column expectation and one table expectation need different scopes,
+    # so they land in two tasks.
+    tasks = {task["name"]: task for task in data["analysis_tasks"]}
+    assert set(tasks) == {"test_suite_columns", "test_suite_table"}
 
-    # The generator used to emit `{"metric_name": {params}}`, and this test
-    # asserted that shape - so it passed while every GX migration produced a
-    # config quivra refuses to load. ParameterizedMetric requires
-    # `{name, parameters}`, which is what the docs and every example use. The
-    # intent below is unchanged: the parameters must carry through.
-    def _find(name):
-        for check in checks:
-            if isinstance(check, dict) and check.get("name") == name:
-                return check
-            if check == name:  # a metric with no parameters is just its name
-                return {"name": name, "parameters": {}}
-        return None
+    columns = tasks["test_suite_columns"]
+    assert columns["scope"] == "each_column"
+    assert columns["column_metrics"] == [
+        {"cols": ["user_id"], "metrics": ["column_null_percentage"]}
+    ]
+    assert columns["column_thresholds"] == {
+        "user_id": {"column_null_percentage": {"max": 0.0}}
+    }
 
-    not_null = _find("column_null_percentage")
-    assert not_null is not None, f"column_null_percentage missing from {checks}"
-    assert not_null["parameters"]["column"] == "user_id"
+    table = tasks["test_suite_table"]
+    assert table["scope"] == "table"
+    assert table["checks"] == ["row_count"]
+    assert table["thresholds"] == {"row_count": {"min": 100, "max": 1000}}
 
-    row_count = _find("row_count")
-    assert row_count is not None, f"row_count missing from {checks}"
-    assert row_count["parameters"]["min"] == 100
-    assert row_count["parameters"]["max"] == 1000
+
+def test_migrate_gx_every_emitted_parameter_is_accepted(sample_gx_suite_file, tmp_path):
+    """The property behind the rewrite above: nothing in `parameters` may be a
+    name its metric would reject."""
+    from quivra.metric_loader import discover_and_load_all_metrics
+    from quivra.registry import get_all_metrics, get_metric_metadata
+
+    discover_and_load_all_metrics()
+    registry = get_all_metrics()
+
+    output_path = tmp_path / "c.yaml"
+    assert migrate_gx(sample_gx_suite_file, output_path) == 0
+    data = yaml.safe_load(output_path.read_text())
+
+    emitted = []
+    for task in data["analysis_tasks"]:
+        for check in task.get("checks", []):
+            emitted.append(check)
+        for rule in task.get("column_metrics", []):
+            emitted.extend(rule["metrics"])
+
+    assert emitted, "the migration emitted no checks at all"
+    problems = []
+    for check in emitted:
+        name = check if isinstance(check, str) else check["name"]
+        params = {} if isinstance(check, str) else check.get("parameters", {})
+        if name not in registry:
+            problems.append(f"{name} is not a registered metric")
+            continue
+        declared = set((get_metric_metadata(name).parameters or {}).keys())
+        undeclared = sorted(set(params) - declared)
+        if undeclared:
+            problems.append(f"{name} would reject {undeclared}")
+    assert not problems, problems
 
 
 def test_migrate_gx_output_is_loadable(sample_gx_suite_file, tmp_path):

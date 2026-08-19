@@ -5,6 +5,20 @@ from quivra.migrate.gx.parser import GXExpectation, GXSuite
 
 
 class TestGenerator:
+    """These two asserted the defect: one task whose `checks` entries carried
+    thresholds inside `parameters`, and a `column` parameter on metrics that
+    take none. That config validated and then failed on every single check::
+
+        Metric 'column_null_percentage' does not accept 'column', 'max'.
+            It accepts: no parameters.
+        Metric 'row_count' does not accept 'min', 'max'.
+            It accepts: no parameters.
+
+    The intent is unchanged - both expectations must survive the migration with
+    their bounds intact - so the assertions now follow them to where the config
+    language actually puts them.
+    """
+
     def test_generate_simple_config(self):
         suite = GXSuite(
             name="test_suite",
@@ -36,28 +50,24 @@ class TestGenerator:
         assert config["data_sources"][0]["name"] == "my_source"
         assert config["data_sources"][0]["files"][0]["path"] == "data.csv"
 
-        assert len(config["analysis_tasks"]) == 1
-        task = config["analysis_tasks"][0]
-        assert task["name"] == "test_suite"
-        assert task["dataset"] == "my_source"
+        # One column expectation and one table expectation cannot share a task:
+        # the first needs `scope: each_column`, the second `scope: table`.
+        tasks = {task["name"]: task for task in config["analysis_tasks"]}
+        assert set(tasks) == {"test_suite_table", "test_suite_columns"}
 
-        checks = task["checks"]
-        assert len(checks) == 2
+        table = tasks["test_suite_table"]
+        assert table["scope"] == "table"
+        assert table["checks"] == ["row_count"]
+        assert table["thresholds"] == {"row_count": {"min": 100, "max": 200}}
 
-        # These asserted the `{metric_name: {params}}` shorthand, which quivra
-        # does not accept - so the test passed while every GX migration
-        # produced a config that failed to load. ParameterizedMetric requires
-        # {name, parameters}. The intent is unchanged: the parameters must
-        # carry through.
-        check1 = checks[0]
-        assert check1["name"] == "column_null_percentage"
-        assert check1["parameters"]["max"] == 0.0
-        assert check1["parameters"]["column"] == "id"
-
-        check2 = checks[1]
-        assert check2["name"] == "row_count"
-        assert check2["parameters"]["min"] == 100
-        assert check2["parameters"]["max"] == 200
+        columns = tasks["test_suite_columns"]
+        assert columns["scope"] == "each_column"
+        assert columns["column_metrics"] == [
+            {"cols": ["id"], "metrics": ["column_null_percentage"]}
+        ]
+        assert columns["column_thresholds"] == {
+            "id": {"column_null_percentage": {"max": 0.0}}
+        }
 
         # And the whole thing must load.
         from quivra.config import RootConfig
@@ -81,8 +91,15 @@ class TestGenerator:
         assert len(result.unsupported_specs) == 1
         assert result.unsupported_specs[0].type == "expect_something_weird"
 
-        checks = result.config["analysis_tasks"][0]["checks"]
-        assert len(checks) == 1
+        # Only the column expectation mapped, so there is one task and it is
+        # the column one - named plainly, with no disambiguating suffix.
+        tasks = result.config["analysis_tasks"]
+        assert len(tasks) == 1
+        assert tasks[0]["name"] == "partial"
+        assert tasks[0]["scope"] == "each_column"
+        assert tasks[0]["column_metrics"] == [
+            {"cols": ["id"], "metrics": ["column_null_percentage"]}
+        ]
 
 
 class TestSuccessRateOverAnEmptySuite:
@@ -232,3 +249,116 @@ class TestTheConfigVersionIsDerivedNotHardcoded:
         migrator = ConfigMigrator()
         assert migrator.detect_version(config) == migrator.target_version
         RootConfig.model_validate(config)
+
+
+class TestAMigratedConfigActuallyRuns:
+    """The check the whole migration path is for, and the one nothing did.
+
+    `RootConfig.model_validate` passing is not enough: the config validated and
+    then failed on every single check, because thresholds had been merged into
+    `parameters` and `column` was passed to metrics that take none::
+
+        $ quivra -c migrated.yaml
+        ERROR Metric 'column_null_percentage' does not accept 'column', 'max'.
+              It accepts: no parameters.
+        ERROR Metric 'enum_check' does not accept 'column', 'min'.
+        ERROR Metric 'column_mean' does not accept 'column', 'min', 'max'.
+        ERROR Metric 'row_count' does not accept 'min', 'max'.
+        EXIT CODE: 4
+    """
+
+    def _migrate_and_run(self, tmp_path, expectations, frame):
+        import json
+        import subprocess
+        import sys
+        from pathlib import Path
+
+        frame.write_csv(tmp_path / "data.csv")
+        suite = tmp_path / "suite.json"
+        suite.write_text(
+            json.dumps({"expectation_suite_name": "s", "expectations": expectations}),
+            encoding="utf-8",
+        )
+        config = tmp_path / "cfg.yaml"
+        migrated = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "quivra.cli.main",
+                "migrate",
+                "gx",
+                str(suite),
+                "-o",
+                str(config),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        assert migrated.returncode == 0, migrated.stderr[-500:]
+        config.write_text(
+            config.read_text().replace(
+                "REPLACE_WITH_DATA_PATH", str(Path(tmp_path) / "data.csv")
+            ),
+            encoding="utf-8",
+        )
+        run = subprocess.run(
+            [sys.executable, "-m", "quivra.cli.main", "-c", str(config)],
+            capture_output=True,
+            text=True,
+            timeout=600,
+        )
+        return run, run.stdout + run.stderr
+
+    def test_no_check_is_rejected_by_its_own_metric(self, tmp_path):
+        import polars as pl
+
+        run, output = self._migrate_and_run(
+            tmp_path,
+            [
+                {
+                    "expectation_type": "expect_column_values_to_not_be_null",
+                    "kwargs": {"column": "a", "mostly": 0.9},
+                },
+                {
+                    "expectation_type": "expect_column_values_to_be_in_set",
+                    "kwargs": {"column": "b", "value_set": ["x", "y"], "mostly": 0.9},
+                },
+                {
+                    "expectation_type": "expect_column_mean_to_be_between",
+                    "kwargs": {"column": "a", "min_value": 1, "max_value": 9},
+                },
+                {
+                    "expectation_type": "expect_table_row_count_to_be_between",
+                    "kwargs": {"min_value": 1, "max_value": 100},
+                },
+            ],
+            pl.DataFrame(
+                {
+                    "a": [1, 2, 3, 4, 5, 6, 7, 8, 9, None],
+                    "b": ["x", "x", "y", "y", "x", "y", "x", "y", "x", "y"],
+                }
+            ),
+        )
+        assert "does not accept" not in output, output[-900:]
+        assert "metric errors" not in output, output[-900:]
+        assert run.returncode == 0, output[-900:]
+
+    def test_a_violated_expectation_is_still_caught(self, tmp_path):
+        """The thresholds must be live, not merely absent. Column `b` is 80%
+        in-set and GX asked for 90%."""
+        import polars as pl
+
+        run, output = self._migrate_and_run(
+            tmp_path,
+            [
+                {
+                    "expectation_type": "expect_column_values_to_be_in_set",
+                    "kwargs": {"column": "b", "value_set": ["x", "y"], "mostly": 0.9},
+                }
+            ],
+            pl.DataFrame({"b": ["x", "x", "y", "z", "x", "y", "x", "y", "z", "x"]}),
+        )
+        assert "does not accept" not in output, output[-900:]
+        assert run.returncode != 0, "an 80% column passed a 90% rule"
+        assert "enum_check" in output

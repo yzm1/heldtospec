@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 169 (+1 partial, unverified) |
-| Findings open | 270 (262 fixed, 8 recorded) |
+| Audited so far | 170 (+1 partial, unverified) |
+| Findings open | 276 (268 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -8131,3 +8131,146 @@ test, not a regression test; that is the honest labelling.
   red table of what it skipped, so the user is told; whether `migrate gx`
   should *fail* when nothing migrated is a CLI design question, not a
   generator defect. IC-76.
+
+### 🔴 `migrate/gx/mappings.py` — 206 LOC — GX expectation → quivra check
+
+The largest single defect in the audit so far. `quivra migrate gx` — a
+documented feature with its own user guide, `docs/MIGRATING_FROM_GX.md` —
+produced configs in which **not one check could run**. Migrating a four-
+expectation suite and pointing it at real data:
+
+```
+$ quivra -c migrated.yaml
+ERROR Metric 'column_null_percentage' does not accept 'column', 'max'. It accepts: no parameters.
+ERROR Metric 'allowed_values' does not accept 'column', 'min'. It accepts: values.
+ERROR Metric 'column_mean' does not accept 'column', 'min', 'max'. It accepts: no parameters.
+ERROR Metric 'row_count' does not accept 'min', 'max'. It accepts: no parameters.
+ERROR Task 'realsuite' failed: Task completed with 4 metric errors
+EXIT CODE: 4
+```
+
+Four of four. `RootConfig.model_validate` passed, which is why the existing
+tests were green — validating is not running, and nothing had ever run one.
+
+**Finding 271 — CRITICAL — thresholds were written into `parameters`.**
+`QuivraCheckDef` keeps `params` and `thresholds` apart correctly; the generator
+merged them (`check_body.update(check_def.thresholds)`) and emitted the result
+as `parameters`. So `max: 0.1` was passed to the metric as an argument, and no
+threshold was ever applied to anything. A hand-written config puts them in the
+task's own `thresholds` / `column_thresholds` maps keyed by metric name
+(`examples/analysis_tasks_showcase.yaml`). This lands in
+`migrate/gx/generator.py`, audited one file ago — the earlier pass fixed the
+*shape* of a check entry (Finding 87's family) and did not notice that what was
+being put inside it was two different things.
+
+**Finding 272 — CRITICAL — `column` was passed as a metric parameter.**
+`ExpectationMapper.map` injected `params["column"] = kwargs["column"]`, and
+`column_null_percentage`, `column_mean`, `column_min/max/sum` and
+`column_uniqueness_percentage` declare **no parameters at all** — column
+targeting is `scope: each_column` plus `column_metrics`. The generator also
+emitted `scope: "table"` for everything, so a per-column expectation could not
+have been expressed even if the parameter had been accepted. `QuivraCheckDef`
+now carries `column` as its own field and the generator builds `column_metrics`
+/ `column_thresholds` from it, splitting into two tasks when a suite has both
+kinds.
+
+**Finding 273 — HIGH — every `mostly` threshold was out by a factor of 100.**
+GX's `mostly` is a fraction; quivra's percentage metrics return 0-100:
+
+```
+column_null_percentage       on 1 null of 10 rows -> 10.0
+column_uniqueness_percentage on 9 unique of 10    -> 90.0
+range_check(min=1, max=9)    on 3 of 4 in range   -> 75.0
+```
+
+`mostly: 0.9` produced `max: 0.09999999999999998` on the null percentage — a
+rule that fails on a single null in ten thousand rows — and `min: 0.9` on
+uniqueness and range compliance, which **passes on any data whatsoever**. The
+same mistake broke in both directions at once: too strict where the rule was
+`max:`, a gate that cannot fire where it was `min:`. Only the default
+`mostly: 1.0` was right, and only by coincidence (`0.0` and `100.0` are both
+"no nulls" once the other end is anchored).
+
+**Finding 274 — HIGH — `expect_column_values_to_be_in_set` mapped to a metric
+whose direction is the opposite.** The code said:
+
+```python
+# Quivra has `allowed_values` metric which returns percentage of valid rows?
+# Let's assume yes.
+return QuivraCheckDef(name="allowed_values", ..., thresholds={"min": mostly})
+```
+
+The assumption is false, and the metric's own docstring says so — *"Count of
+rows whose value is NOT in `values`. ``max: 0``."* Measured:
+
+```
+allowed_values(values=['x','y'])  4 rows, 1 bad -> 1
+                                  all good      -> 0
+enum_check(allowed=['x','y'])     4 rows, 1 bad -> 75.0
+                                  all good      -> 100.0
+```
+
+So `min: 0.9` against a violation count **fails on clean data** (0 < 0.9) and
+**passes on dirty** (1 ≥ 0.9) — inverted in direction as well as unit. The
+tenth "wonders aloud" comment, and the fourth whose stated reason measurement
+disproved. Now `enum_check`, the percentage-shaped sibling, which is what an
+`in_set` with a `mostly` actually means. `allowed_values` remains correct for
+its own use with `max: 0` and is unchanged.
+
+**Finding 275 — MEDIUM — `strict_min`/`strict_max` and empty bounds.**
+`range_check` declares exactly `min` and `max`, both required. The mapper
+emitted `strict_min`/`strict_max` (rejected at run time) and passed `None`
+through for a one-sided GX range (a comparison against null in Polars). Now
+the strictness flags are dropped with a warning naming what is lost, and an
+absent bound becomes ±inf. Separately, `expect_table_row_count_to_equal` with
+no `value` produced `{"min": None, "max": None}` — a check that can never fail;
+it is now skipped with a warning, and the aggregates omit the bound GX did not
+give rather than emitting `None`.
+
+**Finding 276 — LOW — the migration guide's worked example showed a config the
+tool has never produced.** `docs/MIGRATING_FROM_GX.md` printed the
+`{metric_name: {params}}` shorthand that Finding 87 removed from the code, with
+the wrong `dataset` name. Updated to the real output, with a note on where
+thresholds go and how `mostly` scales.
+
+After the fix, the same suite and data:
+
+```
+$ quivra -c migrated.yaml
+ERROR Threshold violation: enum_check on b: 80.0 min 90.0
+EXIT CODE: 3
+```
+
+Every metric runs, and the one failure is the real one — column `b` is 80% in
+set where GX asked for 90%. That is what GX itself would have reported.
+
+Sixteen tests in `test_mappings.py` (rewritten) and two end-to-end ones
+appended to `test_generator.py` that migrate a suite and *run* it. Teeth
+confirmed: 16 of 32 fail at HEAD. **Eight existing tests changed, all of which
+asserted the defect** — `mostly` unscaled, `strict_min` in params, a threshold
+inside `parameters`, `{"max": None}`, and one task where two are needed. Their
+intent is preserved; the assertions now follow the values to where the config
+language actually puts them.
+
+The eighth was caught by the full suite rather than by me:
+`tests/unit/test_cli_migrate_gx.py` sits outside `tests/unit/migrate/`, which
+is the directory I grepped, so I missed it and the gate found it. It asserted
+`not_null["parameters"]["column"] == "user_id"` and
+`row_count["parameters"]["min"] == 100` — the two critical defects, pinned as
+requirements — and carried a comment from an earlier audit pass that had fixed
+the *shape* of a check entry without noticing what was being put inside it. A
+property test now stands beside it: nothing in any emitted `parameters` may be
+a name its metric would reject.
+
+**verified_clean:**
+
+- `docs/MIGRATING_FROM_GX.md`'s conceptual mapping table (line ~86) names
+  `completeness` and `uniqueness`, **neither of which is a registered metric**,
+  alongside real ones. That table describes hand-migration idioms rather than
+  the tool's output, so it is not falsified by this change — but two of its ten
+  rows point at nothing. Left alone deliberately: rewriting a user guide's
+  conceptual table is a doc sweep, not part of auditing this file. Recorded as
+  IC-77.
+- `row_count` and the aggregate thresholds are absolute values, not
+  percentages, so the 0-100 scaling correctly does **not** apply to them. Pinned
+  by a test in the "must stay quiet" class.

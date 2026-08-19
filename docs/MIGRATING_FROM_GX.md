@@ -89,7 +89,7 @@ quivra -c config.yaml
 | `expect_column_values_to_be_null` | `completeness: 0.0` | 100% null |
 | `expect_column_values_to_be_unique` | `uniqueness: 1.0` | No duplicates |
 | `expect_column_values_to_be_between` | `value_range` | Min/max bounds |
-| `expect_column_values_to_be_in_set` | `allowed_values` | Enum check |
+| `expect_column_values_to_be_in_set` | `enum_check` (`allowed_values` for a strict `max: 0`) | Enum check |
 | `expect_column_values_to_not_be_in_set` | `forbidden_values` | Blocklist |
 | `expect_column_values_to_match_regex` | `regex_match` | Pattern validation |
 | `expect_column_value_lengths_to_be_between` | `string_length_range` | Length bounds |
@@ -449,13 +449,27 @@ data_sources:
         path: REPLACE_WITH_DATA_PATH # Update this manually
 analysis_tasks:
   - name: users_check
-    dataset: users_check
-    scope: table
-    checks:
-      - column_null_percentage:
-          column: id
+    dataset: migrated_from_gx
+    scope: each_column
+    checks: []
+    column_metrics:
+      - cols: [id]
+        metrics: [column_null_percentage]
+    column_thresholds:
+      id:
+        column_null_percentage:
           max: 0.0
 ```
+
+A column expectation and a table expectation cannot share one task - the first
+needs `scope: each_column`, the second `scope: table` - so a suite containing
+both produces two tasks, named `<suite>_columns` and `<suite>_table`.
+
+Note where the numbers go. `column_null_percentage` takes no parameters; `max`
+is a **threshold** on its result, and thresholds live in the task's
+`thresholds` / `column_thresholds` maps rather than in `parameters`. GX's
+`mostly` is a fraction and quivra's percentage metrics run 0-100, so
+`mostly: 0.9` becomes `max: 10.0`, not `max: 0.1`.
 
 ### Post-Migration Checklist
 
