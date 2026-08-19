@@ -76,7 +76,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 144 (+1 partial, unverified) |
+| Audited so far | 145 (+1 partial, unverified) |
 | Findings open | 202 (195 fixed, 7 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
@@ -6426,3 +6426,26 @@ the accompanying comment says why, and `test_zero_variance_predictor_is_
 undefined_not_zero` pins it. `min_abs_correlation` returns a value *and* an
 error, which is deliberate: the run fails on the error while the number stays
 visible in the results row.
+
+### ✅ `metrics/cross_table/__init__.py` — 35 LOC — verified clean
+
+A re-export facade, and the fifteenth-hardcoded-list check is the one that
+matters here. It does not drift, in any of the three directions:
+
+```
+__all__ entries:                          13
+in __all__ but not importable:            none
+imported but not in __all__:              none
+metrics registered by cross_table/*:      13
+registered but NOT re-exported:           none
+re-exported but not a registered metric:  none
+```
+
+Unlike `metrics/__init__.py` (Finding 193), this list is not load-bearing for
+registration — the loader walks the package regardless — so a drift here would
+only have broken the facade, and there is none. Six test modules import
+through it (`test_cardinality.py`, `test_cross_table.py`,
+`test_referential_integrity.py`, `test_referential_integrity_new.py`,
+`test_cross_table_new_metrics.py`), so it is exercised rather than decorative.
+The three submodules define no `__all__` of their own, which is why the check
+compares against the registry instead of against a second list.
