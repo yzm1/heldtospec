@@ -5,27 +5,89 @@ import polars as pl
 from quivra.metric_result import MetricResult
 from quivra.registry import register
 
+#: Spellings a config may reasonably use for a Polars dtype, mapped to the
+#: lower-cased form of what `str(dtype)` produces. The table used to hold four
+#: entries - string/int/float/bool - so the most natural Python spellings were
+#: rejected as mismatches::
+#:
+#:     expected s='str'      -> 0.0  ['s: expected str, got String']
+#:     expected i='i64'      -> 0.0  ['i: expected i64, got Int64']
+#:
+#: while 'string', 'int' and 'STRING' were accepted. Polars' own dtype names
+#: (Int64, String, Float32, ...) always work and are not listed here; only the
+#: aliases need naming.
+TYPE_ALIASES = {
+    # Python builtins
+    "str": "string",
+    "int": "int64",
+    "float": "float64",
+    "bool": "boolean",
+    "bytes": "binary",
+    # Polars' pre-1.0 name for the string type, still widely written
+    "utf8": "string",
+    # Rust-style widths, which Polars' own docs use
+    "i8": "int8",
+    "i16": "int16",
+    "i32": "int32",
+    "i64": "int64",
+    "u8": "uint8",
+    "u16": "uint16",
+    "u32": "uint32",
+    "u64": "uint64",
+    "f32": "float32",
+    "f64": "float64",
+    # Common longhand
+    "integer": "int64",
+    "double": "float64",
+    "text": "string",
+    "datetime64": "datetime",
+}
+
 
 def _normalize_type(type_str: str) -> str:
-    """Normalize type string for comparison.
+    """Normalize a type string for comparison.
 
-    Handles case sensitivity and common type aliases.
+    Case-insensitive, and resolves the aliases in `TYPE_ALIASES`. Anything
+    else is compared as written against the lower-cased `str(dtype)`, so every
+    Polars dtype name works without being listed.
     """
-    normalized = type_str.lower()
-
-    # Handle common aliases
-    aliases = {"string": "utf8", "int": "int64", "float": "float64", "bool": "boolean"}
-
-    return aliases.get(normalized, normalized)
+    normalized = type_str.strip().lower()
+    return TYPE_ALIASES.get(normalized, normalized)
 
 
 @register
 class SchemaMatch:
-    """Checks if the DataFrame schema matches the expected schema.
+    """Checks that the expected columns exist with the expected types.
+
+    Returns 1.0 when every expected column is present with a matching type and
+    0.0 otherwise, so **1.0 is the good outcome** and the rule is ``min: 1.0``.
+
+    It checks in **one direction only**: a frame carrying columns the schema
+    does not mention still scores 1.0. "Matches" in the old summary read as
+    both directions, and it is not - use `no_extra_columns` for the other half.
+
+    Type strings are matched case-insensitively through `TYPE_ALIASES`, so
+    `Int64`, `int64`, `int` and `i64` are all the same thing.
 
     Parameters:
         expected_schema: A dictionary mapping column names to expected type strings.
-                         Example: {"col1": "Int64", "col2": "Utf8"}
+                         Example: {"col1": "Int64", "col2": "String"}
+
+    Directions in this module are not uniform, so state the rule explicitly
+    when thresholding:
+
+    ==================  ==============================  ===========  ======
+    metric              value                           good value   rule
+    ==================  ==============================  ===========  ======
+    schema_match        1.0 match / 0.0 mismatch        1.0          min:
+    column_existence    1.0 all present / 0.0 missing   1.0          min:
+    no_extra_columns    count of unexpected columns     0            max:
+    row_count_range     1 out of range / 0 in range     0            max:
+    schema_drift        drift score 0.0-1.0             0.0          max:
+    ==================  ==============================  ===========  ======
+
+    `schema_match` and `column_existence` read 1 as success; `row_count_range`
+    reads 1 as failure. Both are 0/1 scales in this one file.
     """
 
     name = "schema_match"
@@ -116,6 +178,11 @@ class NoExtraColumns:
 class RowCountRange:
     """Checks if the row count is within [min_rows, max_rows].
 
+    Returns **1 when the count is out of range** and 0 when it is fine, so the
+    rule is ``max: 0`` - the opposite way round from `schema_match` and
+    `column_existence` in this same file, which return 1.0 for success. See the
+    table on `schema_match`.
+
     Returns:
         0 if valid, 1 if invalid.
     """
@@ -146,7 +213,26 @@ def schema_drift(df: pl.LazyFrame, reference_schema: dict[str, str]) -> MetricRe
 
     Calculates a drift score based on added, removed, and type-changed columns.
     A score of 0.0 indicates no drift (perfect match), while 1.0 indicates
-    complete drift (all columns changed).
+    complete drift (all columns changed). Lower is better, so the rule is
+    ``max:``.
+
+    The denominator is the size of the **union** of the reference and current
+    column sets. It used to be `max(len(reference), len(current))`, which the
+    numerator can exceed - a column that is both removed and replaced counts
+    twice against a denominator that counts it once::
+
+        reference {a, b, c}, current {x, y, z}
+          old:  (3 added + 3 removed) / max(3, 3) = 2.0
+          new:  (3 added + 3 removed) / |union| 6 = 1.0
+
+        reference {id, name, age}, current {id, name, email}
+          old:  3 / 3 = 1.0   "complete drift", with id and name unchanged
+          new:  3 / 4 = 0.75
+
+    so the score broke the range this docstring promises, and called two
+    identical columns out of three complete drift. `test_schema_drift_complete_
+    change` asserted the old number with the comment "Score = 6 / 3 = 2.0 (can
+    exceed 1.0)" - it recorded the contradiction rather than resolving it.
 
     Parameters:
         df: The DataFrame to check
@@ -204,10 +290,12 @@ def schema_drift(df: pl.LazyFrame, reference_schema: dict[str, str]) -> MetricRe
                 }
             )
 
-    # Calculate drift score
+    # Calculate drift score. The union, not max(): every column counted in the
+    # numerator has to be counted in the denominator, or the score can exceed
+    # the 1.0 this function documents as its maximum.
     total_changes = len(added_columns) + len(removed_columns) + len(type_changes)
-    max_cols = max(len(reference_cols), len(current_cols))
-    drift_score = total_changes / max_cols if max_cols > 0 else 0.0
+    all_cols = len(reference_cols | current_cols)
+    drift_score = total_changes / all_cols if all_cols > 0 else 0.0
 
     # Build detailed response
     details = {

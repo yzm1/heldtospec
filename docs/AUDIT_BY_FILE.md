@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 150 (+1 partial, unverified) |
-| Findings open | 216 (209 fixed, 7 recorded) |
+| Audited so far | 151 (+1 partial, unverified) |
+| Findings open | 219 (212 fixed, 7 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -6846,3 +6846,87 @@ checking logic correctly under the old contract.
 **verified_clean:** `requests` is a hard dependency in `pyproject.toml`, not an
 extra, so the `except ImportError: return 503` branch is unreachable in a
 normal install — left alone rather than "fixed" on a hypothesis.
+
+### ⚠️ `metrics/schema_checks.py` — 222 LOC — schema and shape checks
+
+**Finding 217 — MEDIUM — `schema_drift` returned 2.0 from a score its own
+docstring caps at 1.0.** The denominator was
+`max(len(reference), len(current))`, which the numerator can exceed: a column
+that is both removed and replaced counts twice above and once below.
+
+```
+reference {a, b, c}, current {x, y, z}
+  old:  (3 added + 3 removed) / max(3, 3) = 2.0
+  new:  (3 added + 3 removed) / |union| 6 = 1.0
+
+reference {id, name, age}, current {id, name, email}, one type change
+  old:  3 / 3 = 1.0   "complete drift", with id and name unchanged
+  new:  3 / 4 = 0.75
+```
+
+The docstring says *"0.0 indicates no drift (perfect match), while 1.0
+indicates complete drift"*. Calling a schema that still shares two of three
+columns "complete drift" is the second half of the same error. The denominator
+is now the union of the two column sets, which bounds the numerator by
+construction; a property test asserts the score stays in [0, 1] across six
+shapes.
+
+**Two existing tests asserted the defect — the sixth occurrence, and one of
+them said so out loud.** `test_schema_drift_complete_change` carried the
+comment *"Score = 6 / 3 = 2.0 (can exceed 1.0)"*, recording the contradiction
+with the docstring rather than resolving it.
+`test_schema_drift_multiple_changes` re-derived the implementation's own
+formula (`expected_score = 3 / 3`) instead of asserting a meaning, which is
+how a tautological test pins a wrong answer.
+
+**Finding 218 — MEDIUM — the type-alias table rejected the most natural
+spellings.** It held four entries — string, int, float, bool:
+
+```
+expected s='str'      -> 0.0  ['s: expected str, got String']
+expected s='text'     -> 0.0
+expected i='i64'      -> 0.0  ['i: expected i64, got Int64']
+expected f='f64'      -> 0.0
+```
+
+while `string`, `int` and `STRING` were accepted. `str` is what Python calls
+the type and `i64`/`f64` are what Polars' own documentation uses, so the
+rejected spellings are the likely ones, and the failure reads as a schema
+violation rather than a vocabulary gap. `TYPE_ALIASES` now covers the Python
+builtins, the Rust-style widths, `utf8` (Polars' pre-1.0 name, still widely
+written) and common longhand, and inputs are stripped. Polars' own dtype names
+never needed listing — they compare directly — and a discovery-based test
+asserts that, so a dtype added to Polars tomorrow is covered without editing
+the table. Another test asserts no alias collapses two genuinely different
+dtypes, since a table that mapped `i32` and `i64` together would hide real
+drift.
+
+**Finding 219 — LOW — 0/1 in this file means opposite things.**
+`schema_match` and `column_existence` return **1.0 for success**;
+`row_count_range` returns **1 for failure**; `no_extra_columns` and
+`schema_drift` are counts and scores where 0 is good. On one bad frame:
+
+```
+schema_match({'a':'Int64'})   -> 0.0   min: 1.0
+column_existence(['zzz'])     -> 0.0   min: 1.0
+no_extra_columns(['a'])       -> 1     max: 0
+row_count_range(min_rows=99)  -> 1     max: 0
+schema_drift({'a':'Int64'})   -> 1.0   max:
+```
+
+Each docstring now names its direction and carries the table, the same
+treatment as Findings 206 and 212. No value changed.
+
+**Also documented:** `schema_match` checks in one direction only — a frame
+carrying columns the schema does not mention still scores 1.0 — while its
+summary line read *"Checks if the DataFrame schema matches the expected
+schema"*, which sounds like both. `no_extra_columns` is the other half, and
+the docstrings now say so and point at each other.
+
+Nineteen tests. Teeth confirmed: 15 fail at HEAD.
+
+**verified_clean:** `schema_drift` raises `ValueError` for an empty
+`reference_schema` rather than returning a `MetricResult` with an error; the
+registry wrapper turns that into a `MetricError` that fails the run, so the
+outcome is right even though the shape differs from its neighbours.
+`row_count_range` uses `pl.len()`, not the deprecated `pl.count()`.
