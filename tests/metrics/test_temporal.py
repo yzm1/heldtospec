@@ -350,3 +350,242 @@ def test_data_age_hours_invalid_reference_time():
     result = data_age_hours(df, max_age_hours=24.0, reference_time="invalid-timestamp")
     assert result.value is None
     assert "invalid" in result.error.lower()
+
+
+class TestSubSecondFrequenciesParse:
+    """`parse_duration_string` read `unit = s[-1]` before checking the
+    two-character suffixes, so the ms/us/ns branches below it could never be
+    reached::
+
+        frequency='5ms'   -> error: invalid literal for int() with base 10: '5m'
+        frequency='100us' -> error: invalid literal for int() with base 10: '100u'
+        frequency='250ns' -> error: invalid literal for int() with base 10: '250n'
+
+    Three branches written and unreachable, and the failure named integer
+    parsing rather than the duration string the user wrote.
+    """
+
+    FRAME = pl.LazyFrame(
+        {"t": [datetime(2024, 1, 1, 0, 0), datetime(2024, 1, 1, 5, 0)]}
+    )
+
+    def _gaps(self, frequency):
+        from quivra.metrics.temporal import gap_detection
+
+        return gap_detection(self.FRAME, frequency=frequency)
+
+    @pytest.mark.parametrize("frequency", ["5ms", "100us", "250ns"])
+    def test_the_sub_second_units_work(self, frequency):
+        result = self._gaps(frequency)
+        assert result.error is None
+        assert result.value == 1
+
+    @pytest.mark.parametrize("frequency", ["1h", "1d", "30s", "15m", "1w"])
+    def test_the_units_that_already_worked_still_do(self, frequency):
+        """The cases that must not move."""
+        assert self._gaps(frequency).error is None
+
+    def test_a_bigger_window_finds_no_gap(self):
+        assert self._gaps("1d").value == 0
+
+    @pytest.mark.parametrize("frequency", ["bogus", "xyz", "5x", "hours"])
+    def test_a_bad_string_names_itself(self, frequency):
+        """'bogus' ends in 'us', so it used to reach int('bog') and complain
+        about integer literals."""
+        result = self._gaps(frequency)
+        assert result.value is None
+        assert "Unknown duration format" in result.error
+        assert repr(frequency) in result.error
+
+
+class TestNullsAreNotDuplicateTimestamps:
+    """Polars' `unique()` treats nulls as equal, so a column of missing
+    timestamps reported duplicates that do not exist. Same root cause as
+    Finding 230 in `table_checks.py`."""
+
+    def _duplicates(self, values):
+        from quivra.metrics.temporal import DuplicateTimestamps
+
+        frame = pl.LazyFrame({"t": values}, schema={"t": pl.Datetime})
+        return DuplicateTimestamps()(frame)
+
+    def test_real_duplicates_are_still_counted(self):
+        """The case that must not move."""
+        result = self._duplicates(
+            [datetime(2024, 1, 1), datetime(2024, 1, 1), datetime(2024, 1, 2)]
+        )
+        assert result.value == 1
+
+    @pytest.mark.parametrize(
+        "values",
+        [
+            [None, None, datetime(2024, 1, 1)],
+            [None, None, None],
+            [None, None, None, None],
+        ],
+    )
+    def test_nulls_alone_are_not_duplicates(self, values):
+        assert self._duplicates(values).value == 0
+
+    def test_nulls_do_not_inflate_a_real_duplicate_count(self):
+        values = [None, None, datetime(2024, 1, 1), datetime(2024, 1, 1)]
+        result = self._duplicates(values)
+        assert result.value == 1
+        assert result.details["non_null_count"] == 2
+        assert result.details["distinct_count"] == 1
+
+    def test_the_count_never_exceeds_the_non_null_rows(self):
+        """The property, stated once."""
+        for values in (
+            [None] * 5,
+            [datetime(2024, 1, 1)] * 4,
+            [None, datetime(2024, 1, 1), datetime(2024, 1, 1), None],
+        ):
+            result = self._duplicates(values)
+            assert result.value <= result.details["non_null_count"]
+
+
+class TestTimestampOrderingCanNameItsColumns:
+    """It compared the first two columns in schema order, with no parameters
+    registered, so declaring the same data the other way round flipped the
+    answer and there was no way to say what was meant."""
+
+    SWAPPED = pl.LazyFrame(
+        {"end": [datetime(2024, 1, 2)], "start": [datetime(2024, 1, 1)]}
+    )
+
+    def _ordering(self, frame, **kwargs):
+        from quivra.metrics.temporal import TimestampOrdering
+
+        return TimestampOrdering()(frame, **kwargs)
+
+    def test_schema_order_still_decides_when_nothing_is_named(self):
+        """Unchanged behaviour for existing configs - including its wrongness
+        on a frame whose columns happen to be declared the other way round."""
+        assert self._ordering(self.SWAPPED).value == 1
+
+    def test_naming_the_columns_gives_the_right_answer(self):
+        result = self._ordering(self.SWAPPED, start_column="start", end_column="end")
+        assert result.value == 0
+
+    def test_the_parameters_are_registered(self):
+        from quivra.metric_loader import discover_and_load_all_metrics
+        from quivra.registry import get_metric_metadata
+
+        discover_and_load_all_metrics()
+        parameters = get_metric_metadata("timestamp_ordering").parameters
+        assert parameters is not None
+        assert {"start_column", "end_column"} <= set(parameters)
+
+    def test_naming_only_one_is_refused(self):
+        """Naming one leaves the other to schema order, which is the trap."""
+        result = self._ordering(self.SWAPPED, start_column="start")
+        assert result.value is None
+        assert "both" in result.error
+
+    def test_an_unknown_column_is_named(self):
+        result = self._ordering(self.SWAPPED, start_column="nope", end_column="end")
+        assert result.value is None
+        assert "nope" in result.error
+
+    def test_a_genuine_violation_is_still_counted(self):
+        frame = pl.LazyFrame(
+            {
+                "start": [datetime(2024, 1, 3), datetime(2024, 1, 1)],
+                "end": [datetime(2024, 1, 2), datetime(2024, 1, 2)],
+            }
+        )
+        assert self._ordering(frame, start_column="start", end_column="end").value == 1
+
+
+class TestMaxAgeHoursActuallyGates:
+    """Its own docstring said "(for reference, not enforced here)" and meant
+    it: 96 hours old with max_age_hours=1.0 returned 96.0, is_fresh False, no
+    error, exit 0."""
+
+    FRAME = pl.LazyFrame({"t": [datetime(2020, 1, 1)]})
+    REFERENCE = "2020-01-05T00:00:00"
+
+    def _age(self, max_age_hours=None):
+        from quivra.metrics.temporal import data_age_hours
+
+        return data_age_hours(
+            self.FRAME, max_age_hours=max_age_hours, reference_time=self.REFERENCE
+        )
+
+    def test_exceeding_a_supplied_bound_is_an_error(self):
+        result = self._age(max_age_hours=1.0)
+        assert result.error is not None
+        assert "96.0" in result.error and "1.0" in result.error
+
+    def test_a_bound_that_is_met_stays_quiet(self):
+        result = self._age(max_age_hours=200.0)
+        assert result.error is None
+        assert result.details["is_fresh"] is True
+
+    def test_omitting_it_keeps_the_reporting_only_behaviour(self):
+        """Existing configs must not start failing."""
+        result = self._age()
+        assert result.error is None
+        assert result.value == 96.0
+
+    def test_is_fresh_is_still_measured_against_twenty_four_hours(self):
+        from quivra.metrics.temporal import DEFAULT_MAX_AGE_HOURS
+
+        result = self._age()
+        assert DEFAULT_MAX_AGE_HOURS == 24.0
+        assert result.details["is_fresh"] is False
+        assert result.details["max_age_hours"] == 24.0
+
+    def test_the_value_is_unchanged_either_way(self):
+        assert self._age().value == self._age(max_age_hours=1.0).value == 96.0
+
+    def test_the_registered_default_matches_the_signature(self):
+        import inspect
+
+        from quivra.metric_loader import discover_and_load_all_metrics
+        from quivra.metrics.temporal import data_age_hours
+        from quivra.registry import get_metric_metadata
+
+        discover_and_load_all_metrics()
+        declared = get_metric_metadata("data_age_hours").parameters["max_age_hours"]
+        signature = inspect.signature(inspect.unwrap(data_age_hours))
+        assert declared["default"] == signature.parameters["max_age_hours"].default
+
+
+class TestNothingToCheckIsAnsweredTheSameWay:
+    """Four metrics in this file answered a slice with no columns three
+    different ways: 100.0, 0, and None with an error. The first two are claims
+    about data that is not there - `min: 100` passed on nothing."""
+
+    def _no_columns(self, name):
+        from quivra.metrics.temporal import (
+            DuplicateTimestamps,
+            business_hours_check,
+            gap_detection,
+            late_arriving_data,
+        )
+
+        empty = pl.LazyFrame()
+        return {
+            "business_hours_check": lambda: business_hours_check(empty),
+            "late_arriving_data": lambda: late_arriving_data(
+                empty, cutoff_timestamp="2024-01-01T00:00:00"
+            ),
+            "gap_detection": lambda: gap_detection(empty, frequency="1h"),
+            "duplicate_timestamps": lambda: DuplicateTimestamps()(empty),
+        }[name]()
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "business_hours_check",
+            "late_arriving_data",
+            "gap_detection",
+            "duplicate_timestamps",
+        ],
+    )
+    def test_each_returns_none_with_the_same_message(self, name):
+        result = self._no_columns(name)
+        assert result.value is None
+        assert result.error == "No columns in slice - nothing to check."

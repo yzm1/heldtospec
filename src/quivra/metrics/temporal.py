@@ -50,16 +50,15 @@ def business_hours_check(
     schema = df.collect_schema()
     col_names = schema.names()
     if not col_names:
-        return MetricResult(value=100.0)
+        # Was 100.0 - "all timestamps are within business hours" about a slice
+        # with no timestamps, which passes a `min: 100` gate. The four metrics
+        # in this file answered this three different ways: 100.0 here and in
+        # `late_arriving_data`, 0 in `gap_detection`, None with an error in
+        # `duplicate_timestamps`. None is the one that is not a claim.
+        return MetricResult(value=None, error="No columns in slice - nothing to check.")
 
     col_name = col_names[0]
     col_type = schema[col_name]
-
-    # Check if column is temporal
-    if not (col_type == pl.Datetime or col_type == pl.Date or col_type == pl.Time):
-        # Try to see if it can be treated as temporal, but for now strict check
-        # Actually pl.Date doesn't have hours, so we should probably restrict to Datetime/Time
-        pass
 
     if col_type == pl.Date:
         logger.warning(
@@ -109,9 +108,21 @@ def business_hours_check(
 
 @register
 class DuplicateTimestamps:
-    """Counts duplicate timestamps in a column.
+    """Counts duplicate timestamps in a column. Lower is better (``max: 0``).
 
-    Returns the count of rows that have a duplicate timestamp (excluding the first occurrence).
+    Returns the number of rows carrying a timestamp that another row already
+    had - the first occurrence of each value is not counted.
+
+    **Nulls are excluded.** They were not, and Polars' `unique()` treats nulls
+    as equal to each other, so a column of missing timestamps reported
+    duplicates that do not exist::
+
+        [None, None, t1]    -> 1 "duplicate"
+        [None, None, None]  -> 2 "duplicates"
+
+    A null is not a timestamp, so it cannot duplicate one;
+    `column_null_percentage` is the metric for missing values. This is the same
+    root cause as Finding 230 in `table_checks.py`, in a second file.
     """
 
     name = "duplicate_timestamps"
@@ -120,43 +131,110 @@ class DuplicateTimestamps:
         schema = df.collect_schema()
         col_names = schema.names()
         if not col_names:
-            return MetricResult(value=None, error="No columns in DataFrame")
+            return MetricResult(
+                value=None, error="No columns in slice - nothing to check."
+            )
 
         col_name = col_names[0]
 
         try:
-            total_rows = df.select(pl.len()).collect().item()
-            unique_rows = (
-                df.select(pl.col(col_name)).unique().select(pl.len()).collect().item()
-            )
+            # `drop_nulls` first: Polars' `unique()` counts all nulls as one
+            # value, so N missing timestamps used to contribute N-1 phantom
+            # duplicates.
+            present = df.select(pl.col(col_name)).drop_nulls()
+            total_rows = present.select(pl.len()).collect().item()
+            unique_rows = present.unique().select(pl.len()).collect().item()
 
             duplicate_count = total_rows - unique_rows
-            return MetricResult(value=duplicate_count)
+            return MetricResult(
+                value=duplicate_count,
+                details={"non_null_count": total_rows, "distinct_count": unique_rows},
+            )
         except Exception as e:
             logger.error(f"Error calculating {self.name} for {col_name}: {e}")
             return MetricResult(value=None, error=str(e))
 
 
-@register
+@register(
+    description=(
+        "Count of rows where the start timestamp is later than the end timestamp"
+    ),
+    parameters={
+        "start_column": {
+            "type": str,
+            "required": False,
+            "default": None,
+            "description": (
+                "Column expected to hold the earlier timestamp. Defaults to the "
+                "first column in schema order, which depends on the source "
+                "layout rather than on intent."
+            ),
+        },
+        "end_column": {
+            "type": str,
+            "required": False,
+            "default": None,
+            "description": (
+                "Column expected to hold the later timestamp. Defaults to the "
+                "second column in schema order."
+            ),
+        },
+    },
+)
 class TimestampOrdering:
-    """Checks if timestamp_a <= timestamp_b for all rows.
+    """Rows where the earlier timestamp is not actually earlier. ``max: 0``.
 
-    Requires two columns in the input DataFrame.
-    Returns the count of rows where timestamp_a > timestamp_b.
+    Returns the count of rows where the start value is greater than the end
+    value.
+
+    `start_column` and `end_column` name the two columns. Without them the
+    metric falls back to the first two columns **in schema order**, which is
+    what it always did and has no way to be right: declaring the same data with
+    the columns the other way round flips the answer::
+
+        columns declared start, end   -> 0 violations
+        SAME DATA declared end, start -> 1 violation
+
+    Adding a column to the source, or a `select` that reorders, silently
+    changes what is being compared. The metric registered no parameters at all,
+    so naming them was not possible.
     """
 
     name = "timestamp_ordering"
 
-    def __call__(self, df: pl.LazyFrame) -> MetricResult:
+    def __call__(
+        self,
+        df: pl.LazyFrame,
+        start_column: str | None = None,
+        end_column: str | None = None,
+    ) -> MetricResult:
         schema = df.collect_schema()
         col_names = schema.names()
-        if len(col_names) < 2:
-            return MetricResult(
-                value=None, error="TimestampOrdering requires at least 2 columns"
-            )
 
-        col_a = col_names[0]
-        col_b = col_names[1]
+        if start_column or end_column:
+            missing = [
+                name
+                for name in (start_column, end_column)
+                if name is not None and name not in col_names
+            ]
+            if missing:
+                return MetricResult(value=None, error=f"Columns not found: {missing}")
+            if not (start_column and end_column):
+                return MetricResult(
+                    value=None,
+                    error=(
+                        "Name both start_column and end_column, or neither - "
+                        "naming one leaves the other to schema order."
+                    ),
+                )
+            col_a, col_b = start_column, end_column
+        else:
+            if len(col_names) < 2:
+                return MetricResult(
+                    value=None, error="TimestampOrdering requires at least 2 columns"
+                )
+            col_a = col_names[0]
+            col_b = col_names[1]
 
         try:
             # Count rows where col_a > col_b
@@ -256,7 +334,7 @@ def gap_detection(
     schema = df.collect_schema()
     col_names = schema.names()
     if not col_names:
-        return MetricResult(value=0)
+        return MetricResult(value=None, error="No columns in slice - nothing to check.")
 
     col_name = col_names[0]
     col_type = schema[col_name]
@@ -293,28 +371,46 @@ def gap_detection(
         # Simple parser for '1h', '1d', '15m', '30s'.
 
         def parse_duration_string(s):
+            """Parse '1h', '15m', '5ms' and friends into a Polars duration.
+
+            The two-character suffixes are checked *first*. They used to come
+            last, after `unit = s[-1]; value = int(s[:-1])`, so '5ms' read its
+            unit as 's' and then failed on `int('5m')`::
+
+                frequency='5ms'   -> error: invalid literal for int(): '5m'
+                frequency='100us' -> error: invalid literal for int(): '100u'
+                frequency='250ns' -> error: invalid literal for int(): '250n'
+
+            The millisecond, microsecond and nanosecond branches were written
+            and could never be reached.
+            """
             if not s:
                 return pl.duration()
-            unit = s[-1]
-            value = int(s[:-1])
-            if unit == "d":
-                return pl.duration(days=value)
-            if unit == "h":
-                return pl.duration(hours=value)
-            if unit == "m":
-                return pl.duration(minutes=value)
-            if unit == "s":
-                return pl.duration(seconds=value)
-            if unit == "w":
-                return pl.duration(weeks=value)
-            # ms, us, ns?
-            if s.endswith("ms"):
-                return pl.duration(milliseconds=int(s[:-2]))
-            if s.endswith("us"):
-                return pl.duration(microseconds=int(s[:-2]))
-            if s.endswith("ns"):
-                return pl.duration(nanoseconds=int(s[:-2]))
-            raise ValueError(f"Unknown duration format: {s}")
+            two_char = {
+                "ms": "milliseconds",
+                "us": "microseconds",
+                "ns": "nanoseconds",
+            }
+            one_char = {
+                "d": "days",
+                "h": "hours",
+                "m": "minutes",
+                "s": "seconds",
+                "w": "weeks",
+            }
+            for suffix, keyword in two_char.items():
+                if s.endswith(suffix):
+                    digits = s[: -len(suffix)]
+                    if digits.isdigit():
+                        return pl.duration(**{keyword: int(digits)})
+                    # 'bogus' also ends in 'us'. Fall through to the one-char
+                    # check rather than calling int('bog').
+                    break
+            keyword = one_char.get(s[-1])
+            digits = s[:-1] if keyword else ""
+            if keyword is None or not digits.isdigit():
+                raise ValueError(f"Unknown duration format: {s!r}")
+            return pl.duration(**{keyword: int(digits)})
 
         freq_dur = parse_duration_string(frequency)
         tol_dur = parse_duration_string(tolerance) if tolerance else pl.duration()
@@ -363,7 +459,7 @@ def late_arriving_data(df: pl.LazyFrame, cutoff_timestamp: str) -> MetricResult:
     schema = df.collect_schema()
     col_names = schema.names()
     if not col_names:
-        return MetricResult(value=100.0)
+        return MetricResult(value=None, error="No columns in slice - nothing to check.")
 
     col_name = col_names[0]
 
@@ -403,14 +499,25 @@ def late_arriving_data(df: pl.LazyFrame, cutoff_timestamp: str) -> MetricResult:
         return MetricResult(value=None, error=str(e))
 
 
+#: The bound `details['is_fresh']` is measured against when the caller
+#: supplies none, so that flag keeps its old meaning.
+DEFAULT_MAX_AGE_HOURS = 24.0
+
+
 @register(
     description="Report dataset age in hours since the most recent timestamp",
     parameters={
         "max_age_hours": {
             "type": float,
             "required": False,
-            "default": 24.0,
-            "description": "Maximum allowed age in hours",
+            "default": None,
+            "description": (
+                "Maximum allowed age in hours. Supply it and exceeding it is "
+                "reported as an error, which fails the run; leave it out and "
+                "the metric only reports, with details['is_fresh'] measured "
+                "against 24 hours. Its own docstring used to say '(for "
+                "reference, not enforced here)'."
+            ),
         },
         "reference_time": {
             "type": str,
@@ -428,18 +535,33 @@ def late_arriving_data(df: pl.LazyFrame, cutoff_timestamp: str) -> MetricResult:
 )
 def data_age_hours(
     df: pl.LazyFrame,
-    max_age_hours: float = 24.0,
+    max_age_hours: float | None = None,
     reference_time: str | None = None,
     column: str | None = None,
 ) -> MetricResult:
-    """Check if data is fresh (recent enough).
+    """Hours since the most recent timestamp. Lower is better (``max:``).
 
-    Calculates time since the most recent timestamp in the dataset.
-    Returns hours since most recent timestamp.
+    `max_age_hours` gates. Its own docstring used to read "(for reference, not
+    enforced here)" and it meant it - the parameter computed
+    `details['is_fresh']` and the metric returned the age anyway::
+
+        96 hours old, max_age_hours=1.0
+          -> value 96.0, is_fresh False, error None, exit 0
+
+    Supplying it now produces an error, which fails the run - the same shape as
+    `pearson_r`'s `min_abs_correlation` and `join_key_uniqueness`'s
+    `threshold`. Leaving it out keeps the reporting-only behaviour, and
+    `is_fresh` is still measured against 24 hours, so nothing reading that flag
+    changes. The value is thresholdable either way.
+
+    **Not reproducible without `reference_time`.** With it omitted the age is
+    measured against `datetime.now(timezone.utc)` at call time, so the same
+    data gives a different answer tomorrow. Pass `reference_time` for a
+    deterministic result.
 
     Args:
         df: LazyFrame with temporal column(s).
-        max_age_hours: Maximum allowed age in hours (for reference, not enforced here).
+        max_age_hours: Maximum allowed age in hours. Unset, it does not gate.
         reference_time: Reference timestamp (ISO 8601). If None, uses datetime.now(UTC).
         column: Specific column name. If None, auto-detects first temporal column.
 
@@ -513,18 +635,33 @@ def data_age_hours(
         delta = ref_dt - max_ts
         hours_old = delta.total_seconds() / 3600.0
 
-        is_fresh = hours_old <= max_age_hours
-
-        return MetricResult(
-            value=round(hours_old, 2),
-            details={
-                "max_timestamp": max_ts.isoformat(),
-                "reference_time": ref_dt.isoformat(),
-                "hours_old": round(hours_old, 2),
-                "is_fresh": is_fresh,
-                "column_used": target_col,
-            },
+        # `is_fresh` keeps its old meaning when no bound was supplied, so
+        # anything reading that flag is unaffected by the new default.
+        effective_max = (
+            DEFAULT_MAX_AGE_HOURS if max_age_hours is None else max_age_hours
         )
+        is_fresh = hours_old <= effective_max
+
+        details = {
+            "max_timestamp": max_ts.isoformat(),
+            "reference_time": ref_dt.isoformat(),
+            "hours_old": round(hours_old, 2),
+            "is_fresh": is_fresh,
+            "max_age_hours": effective_max,
+            "column_used": target_col,
+        }
+
+        if max_age_hours is not None and not is_fresh:
+            return MetricResult(
+                value=round(hours_old, 2),
+                error=(
+                    f"Data is {round(hours_old, 2)}h old, older than the "
+                    f"{max_age_hours}h allowed."
+                ),
+                details=details,
+            )
+
+        return MetricResult(value=round(hours_old, 2), details=details)
 
     except Exception as e:
         return MetricResult(value=None, error=str(e))

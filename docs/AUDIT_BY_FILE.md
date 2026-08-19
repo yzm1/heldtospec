@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 155 (+1 partial, unverified) |
-| Findings open | 232 (224 fixed, 8 recorded) |
+| Audited so far | 156 (+1 partial, unverified) |
+| Findings open | 237 (229 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -7217,3 +7217,95 @@ gives a different answer tomorrow. That is inherent to freshness and is now
 stated in the docstring rather than left for a reader to discover. Naive
 timestamps are assumed UTC, and a `Date` column is refused with a message
 saying to cast it rather than being silently treated as midnight.
+
+### ⚠️ `metrics/temporal.py` — 530 LOC — time-series checks
+
+**Finding 233 — MEDIUM — `gap_detection` could not accept a sub-second
+frequency, and three branches written for it were unreachable.**
+`parse_duration_string` read `unit = s[-1]; value = int(s[:-1])` *before*
+checking the two-character suffixes below:
+
+```
+frequency='5ms'   -> error: invalid literal for int() with base 10: '5m'
+frequency='100us' -> error: invalid literal for int() with base 10: '100u'
+frequency='250ns' -> error: invalid literal for int() with base 10: '250n'
+```
+
+The millisecond, microsecond and nanosecond branches sat under the one-char
+check and could never run. The failure also named integer parsing rather than
+the duration string the user wrote. Both orders are now handled — with the
+subtlety that `'bogus'` also ends in `'us'`, so a non-numeric prefix falls
+through to the one-char check instead of calling `int('bog')`, and every bad
+string now reports `Unknown duration format: 'bogus'`.
+
+The 20 lines of comments this replaced were the author thinking aloud —
+*"Polars doesn't easily parse '1h' to duration in python side without helper,
+but we can use it in expressions? ... Let's try to rely on Polars string
+duration parsing if possible, or implement simple parser."*
+
+**Finding 234 — MEDIUM — `duplicate_timestamps` counted missing timestamps as
+duplicates.** Polars' `unique()` treats nulls as equal to each other, and the
+metric was `total - unique` over the whole column:
+
+```
+[None, None, t1]    -> 1 "duplicate"
+[None, None, None]  -> 2 "duplicates"
+```
+
+A null is not a timestamp, so it cannot duplicate one, and
+`column_null_percentage` is the metric for missing values. **This is the same
+root cause as Finding 230** in `table_checks.py` — the second file where
+`total - unique` over a nullable column produced phantom duplicates. Nulls are
+dropped first now, and `details` reports `non_null_count` and
+`distinct_count`.
+
+**Finding 235 — MEDIUM — `timestamp_ordering` compared whichever two columns
+came first, and registered no parameters at all.** The same data declared the
+other way round flips the answer:
+
+```
+columns declared start, end   -> 0 violations
+SAME DATA declared end, start -> 1 violation
+```
+
+Adding a column to the source, or a `select` that reorders, silently changes
+what is being compared, and there was no way to say what was meant.
+`start_column` and `end_column` are registered parameters now. Schema order
+remains the default so existing configs are unchanged — including their
+fragility, which is now documented rather than hidden. Naming only one is
+refused, because that leaves the other to schema order, which is the trap.
+
+**Finding 236 — MEDIUM — `data_age_hours`'s `max_age_hours` was documented as
+not enforced, and was not.** Its own docstring read *"Maximum allowed age in
+hours (for reference, not enforced here)"*:
+
+```
+96 hours old, max_age_hours=1.0
+  -> value 96.0, is_fresh False, error None, exit 0
+```
+
+Supplying it now produces an error. The default moved from 24.0 to `None`, so
+omitting it keeps the reporting-only behaviour and `details['is_fresh']` is
+still measured against 24 hours — nothing reading that flag changes. This is
+the third instance of the pattern after Findings 208 and 221.
+
+**Finding 237 — LOW — four metrics answered "no columns" three different
+ways.** `business_hours_check` and `late_arriving_data` returned **100.0**,
+`gap_detection` returned **0**, `duplicate_timestamps` returned `None` with an
+error. The first three are claims about data that is not there, and `min: 100`
+passed on nothing. All four now return `None` with the same message.
+
+Thirty-five tests. Teeth confirmed: 25 fail at HEAD. No existing test changed —
+`test_duplicate_timestamps` uses six non-null values, so the null defect was
+never in its path.
+
+**verified_clean:** `business_hours_check` handles a timezone-aware `Datetime`
+correctly (`col_type == pl.Datetime` matches the parameterised dtype), refuses
+a `Date` column with a message rather than pretending midnight, and silently
+skips the weekday test on a `Time` column because a time has no date — that
+last one is inherent, not a defect. `sequence_gaps` counts occurrences of a
+gap rather than their size, which its docstring states. `data_age_hours`
+without `reference_time` measures against `datetime.now(timezone.utc)`, so it
+is deliberately irreproducible; that is now in the docstring with the
+deterministic alternative named, the same treatment `freshness_check` got
+under Finding 232.
