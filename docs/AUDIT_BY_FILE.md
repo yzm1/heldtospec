@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 156 (+1 partial, unverified) |
-| Findings open | 237 (229 fixed, 8 recorded) |
+| Audited so far | 157 (+1 partial, unverified) |
+| Findings open | 242 (234 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -7309,3 +7309,88 @@ without `reference_time` measures against `datetime.now(timezone.utc)`, so it
 is deliberately irreproducible; that is now in the docstring with the
 deterministic alternative named, the same treatment `freshness_check` got
 under Finding 232.
+
+### ⚠️ `metrics/validity/constraints.py` — 160 LOC — key uniqueness and expression checks
+
+**Finding 238 — LOW — the last `pl.count()` in the codebase (IC-68, now
+closed).** Deprecated since Polars 0.20.5 and warning on every call. Cleared
+from `consistency_checks.py` under Finding 199 and from
+`cross_table/integrity.py` (seven occurrences) under Finding 206; this was the
+eighth and last. A test now walks the whole source tree, so a new one cannot
+creep back in.
+
+**Finding 239 — MEDIUM — `expr_check`'s `mode` accepted anything and silently
+ran `auto`.** It was `if mode == "boolean" ... elif mode == "scalar" ... else:
+# auto`, so:
+
+```
+mode='Boolean'  -> ran as auto
+mode='bool'     -> ran as auto
+mode='nonsense' -> ran as auto
+```
+
+For a boolean expression `auto` happens to agree with `boolean`, which is
+exactly what hid it; for a non-boolean expression the typo changes what is
+measured. Validated now, with a test asserting all three documented modes are
+accepted so the vocabulary cannot drift from the parameter description. Same
+shape as Finding 204.
+
+**Finding 240 — MEDIUM — `auto` mode guessed on a one-row slice, and the same
+expression meant different things depending on the row count.** The heuristic
+was `preview.height == 1` → scalar, which cannot distinguish an aggregation
+from a plain column when the slice has exactly one row:
+
+```
+one-row frame,   expression 'a'  ->  7      (read as a scalar)
+three-row frame, expression 'a'  ->  error
+```
+
+**The comment defending the guess was measurably wrong.** It read *"Wait,
+checking df length is expensive. If preview.height == 1, it COULD be a scalar
+aggregation OR a column on a 1-row DF."* Measured on a 2M-row Parquet scan:
+
+```
+select(pl.len()).collect()      0.0006s
+select(expr).limit(2).collect() 0.0016s   <- the preview it already ran
+```
+
+The row count is *cheaper* than the preview, because Polars reads it from
+metadata. `auto` now compares against it: a boolean result is unambiguous
+either way, a multi-row slice collapsing to one row is a scalar, and a
+genuinely ambiguous one-row non-boolean slice is an error naming the
+ambiguity and telling the user which mode to set. This is the sixth
+wondering-aloud comment in the audit that recorded a hazard and shipped it —
+and the first where measurement showed the stated reason was false.
+
+**Finding 241 — LOW — boolean mode counts nulls as failures, undocumented.**
+`expr.sum()` counts True while `pl.len()` counts every row, so a row whose
+expression evaluates to null lands in the denominator and not the numerator:
+
+```
+[1, None, 3, None] against 'a > 0'  ->  50.0
+```
+
+Both non-null values pass. Treating a null as "not shown to satisfy the
+constraint" is defensible and is kept; it is now stated in the docstring, and
+`details` carries `null_count` alongside `passed` and `total` so the split is
+visible rather than inferred.
+
+**Finding 242 — LOW — "nothing to check" answered three ways in one file.**
+`unique_key_check` returned **100.0** for all-null keys and **100.0** for an
+empty frame — "perfect uniqueness" about a slice with no keys, passing a
+`min: 100` gate on nothing — and `None` with only a *warning* for a missing
+column, so a typo'd key column produced no error at all. All four paths in
+this file now return `None` with an error. Finding 237's shape, in a second
+package.
+
+Twenty-two tests. Teeth confirmed: 14 fail at HEAD.
+
+**verified_clean:** `unique_key_check` drops rows with a null in any key
+column before counting, which is right — a null key is not a key — and it is
+the percentage counterpart of `primary_key_valid` in `table_checks.py`, which
+counts offending rows; both docstrings now cross-reference. `expr_check` runs
+the expression through `pl.sql_expr`, which is the user's own config rather
+than untrusted input, and a syntax error is reported rather than raised.
+Scalar mode can return any type the expression yields — including a bool,
+which is thresholdable only since Finding 220 — and the docstring now says the
+rule depends on what you wrote.
