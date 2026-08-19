@@ -5,7 +5,7 @@ from quivra.registry import register
 
 
 @register(
-    description="Check referential integrity by validating FK values exist in parent table (returns validity ratio)",
+    description="Ratio (0-1) of child rows whose FK exists in the parent table",
     parameters={
         "column": {
             "type": str,
@@ -43,7 +43,31 @@ def referential_integrity(
     Requires 'references' parameter to be injected by the evaluator.
     The parent table must be declared in the task's 'references:' block.
 
-    Returns a ratio of valid FK values (1.0 = perfect integrity, 0.0 = all orphans).
+    Returns the **ratio of valid child ROWS**, from 0.0 to 1.0. Higher is
+    better, so the rule that fits is ``min:`` - `min: 1.0` demands perfect
+    integrity.
+
+    See also - six metrics in this module answer versions of "does this foreign
+    key point at something", and they do not agree on direction, unit or
+    denominator. On one dataset of 10 child rows with 5 orphan rows spanning 2
+    distinct orphan values, against a parent of 5 keys of which 4 are used:
+
+    ==================================  ======  ===========================  ======
+    metric                              value   counts                       rule
+    ==================================  ======  ===========================  ======
+    referential_integrity                  0.5  valid ratio of ROWS (0-1)    min:
+    orphan_count                             5  orphan ROWS                  max:
+    orphan_rows                              5  orphan ROWS (plus a sample)  max:
+    referential_integrity_percentage      50.0  orphan % of ROWS (0-100)     max:
+    referential_integrity_legacy             2  orphan DISTINCT FK VALUES    max:
+    lookup_coverage                        0.8  ratio of PARENT keys used    min:
+    ==================================  ======  ===========================  ======
+
+    Note especially that ``details['orphan_percentage']`` is 50.0 here for the
+    row-based metrics and 33.33 for ``referential_integrity_legacy``, which
+    divides by distinct FK values instead; ``details['orphan_basis']`` names
+    which one you are looking at. ``orphan_count`` and ``orphan_rows`` return
+    the same number - ``orphan_rows`` adds sample rows.
     """
     # Validate inputs
     schema = df.collect_schema()
@@ -90,8 +114,8 @@ def referential_integrity(
         )
 
         # Collect counts
-        orphan_count = orphans.select(pl.count()).collect().item()
-        total_count = fk_df.select(pl.count()).collect().item()
+        orphan_count = orphans.select(pl.len()).collect().item()
+        total_count = fk_df.select(pl.len()).collect().item()
 
         # Calculate valid ratio
         valid_ratio = 1.0 - (orphan_count / total_count) if total_count > 0 else 1.0
@@ -109,6 +133,7 @@ def referential_integrity(
                 "total_count": total_count,
                 "valid_count": total_count - orphan_count,
                 "orphan_percentage": round(orphan_pct, 2),
+                "orphan_basis": "rows",
                 "sample_orphans": sample_orphans,
                 "parent_table": parent,
                 "parent_column": parent_column,
@@ -121,7 +146,7 @@ def referential_integrity(
 
 
 @register(
-    description="Check referential integrity - count foreign key values that don't exist in the parent table's key column (legacy version)",
+    description="Count of DISTINCT foreign key values missing from a literal parent list (legacy)",
     parameters={
         "fk_column": {
             "type": str,
@@ -149,8 +174,34 @@ def referential_integrity_legacy(
 ) -> MetricResult:
     """Check referential integrity by comparing FK values against valid parent values.
 
-    Returns the count of orphan foreign key references (FK values not found in parent).
-    A value of 0 means perfect referential integrity.
+    Takes a literal list of parent keys rather than a `references:` table, and
+    counts **distinct FK VALUES** rather than rows - the only metric here that
+    does. Ten rows carrying the same orphan key count as one.
+
+    Returns an orphan count, so lower is better and the rule is ``max:``;
+    `max: 0` demands perfect integrity.
+
+    See also - six metrics in this module answer versions of "does this foreign
+    key point at something", and they do not agree on direction, unit or
+    denominator. On one dataset of 10 child rows with 5 orphan rows spanning 2
+    distinct orphan values, against a parent of 5 keys of which 4 are used:
+
+    ==================================  ======  ===========================  ======
+    metric                              value   counts                       rule
+    ==================================  ======  ===========================  ======
+    referential_integrity                  0.5  valid ratio of ROWS (0-1)    min:
+    orphan_count                             5  orphan ROWS                  max:
+    orphan_rows                              5  orphan ROWS (plus a sample)  max:
+    referential_integrity_percentage      50.0  orphan % of ROWS (0-100)     max:
+    referential_integrity_legacy             2  orphan DISTINCT FK VALUES    max:
+    lookup_coverage                        0.8  ratio of PARENT keys used    min:
+    ==================================  ======  ===========================  ======
+
+    Note especially that ``details['orphan_percentage']`` is 50.0 here for the
+    row-based metrics and 33.33 for ``referential_integrity_legacy``, which
+    divides by distinct FK values instead; ``details['orphan_basis']`` names
+    which one you are looking at. ``orphan_count`` and ``orphan_rows`` return
+    the same number - ``orphan_rows`` adds sample rows.
     """
     schema = df.collect_schema()
     if fk_column not in schema.names():
@@ -181,7 +232,10 @@ def referential_integrity_legacy(
             details={
                 "total_unique_fk_values": total_unique,
                 "orphan_count": orphan_count,
+                # 33.33 where the row-based metrics say 50.0 on the same
+                # data, because this one divides by distinct FK values.
                 "orphan_percentage": round(orphan_pct, 2),
+                "orphan_basis": "distinct_fk_values",
                 "orphan_values": orphan_fks[:10],  # Limit to first 10 for readability
                 "parent_values_count": len(parent_set),
             },
@@ -192,7 +246,7 @@ def referential_integrity_legacy(
 
 
 @register(
-    description="Calculate the percentage of foreign key values that violate referential integrity",
+    description="Percentage (0-100) of child rows whose FK is missing from a literal parent list",
     parameters={
         "fk_column": {
             "type": str,
@@ -220,8 +274,32 @@ def referential_integrity_percentage(
 ) -> MetricResult:
     """Check referential integrity and return the orphan percentage.
 
-    Returns the percentage of FK rows that reference non-existent parent values.
-    A value of 0.0 means perfect referential integrity.
+    Takes a literal list of parent keys rather than a `references:` table.
+    Returns a **percentage of child ROWS, from 0 to 100** - not a ratio, unlike
+    most of its neighbours. Lower is better, so the rule is ``max:``; a
+    tolerance of one percent is `max: 1.0`, not `max: 0.01`.
+
+    See also - six metrics in this module answer versions of "does this foreign
+    key point at something", and they do not agree on direction, unit or
+    denominator. On one dataset of 10 child rows with 5 orphan rows spanning 2
+    distinct orphan values, against a parent of 5 keys of which 4 are used:
+
+    ==================================  ======  ===========================  ======
+    metric                              value   counts                       rule
+    ==================================  ======  ===========================  ======
+    referential_integrity                  0.5  valid ratio of ROWS (0-1)    min:
+    orphan_count                             5  orphan ROWS                  max:
+    orphan_rows                              5  orphan ROWS (plus a sample)  max:
+    referential_integrity_percentage      50.0  orphan % of ROWS (0-100)     max:
+    referential_integrity_legacy             2  orphan DISTINCT FK VALUES    max:
+    lookup_coverage                        0.8  ratio of PARENT keys used    min:
+    ==================================  ======  ===========================  ======
+
+    Note especially that ``details['orphan_percentage']`` is 50.0 here for the
+    row-based metrics and 33.33 for ``referential_integrity_legacy``, which
+    divides by distinct FK values instead; ``details['orphan_basis']`` names
+    which one you are looking at. ``orphan_count`` and ``orphan_rows`` return
+    the same number - ``orphan_rows`` adds sample rows.
     """
     schema = df.collect_schema()
     if fk_column not in schema.names():
@@ -259,6 +337,7 @@ def referential_integrity_percentage(
                 "total_rows": total_rows,
                 "orphan_rows": orphan_rows,
                 "orphan_percentage": round(orphan_pct, 4),
+                "orphan_basis": "rows",
                 "parent_values_count": len(parent_set),
             },
         )
@@ -303,8 +382,30 @@ def orphan_count(
 ) -> MetricResult:
     """Count foreign key values that don't exist in parent table.
 
-    Simpler version of referential_integrity that returns the raw orphan count
-    instead of a ratio. Useful for absolute thresholds (e.g., fail if orphan_count > 10).
+    Counts **child ROWS**, not distinct FK values: ten rows carrying the same
+    bad key count as ten. Lower is better, so the rule is ``max:``.
+
+    See also - six metrics in this module answer versions of "does this foreign
+    key point at something", and they do not agree on direction, unit or
+    denominator. On one dataset of 10 child rows with 5 orphan rows spanning 2
+    distinct orphan values, against a parent of 5 keys of which 4 are used:
+
+    ==================================  ======  ===========================  ======
+    metric                              value   counts                       rule
+    ==================================  ======  ===========================  ======
+    referential_integrity                  0.5  valid ratio of ROWS (0-1)    min:
+    orphan_count                             5  orphan ROWS                  max:
+    orphan_rows                              5  orphan ROWS (plus a sample)  max:
+    referential_integrity_percentage      50.0  orphan % of ROWS (0-100)     max:
+    referential_integrity_legacy             2  orphan DISTINCT FK VALUES    max:
+    lookup_coverage                        0.8  ratio of PARENT keys used    min:
+    ==================================  ======  ===========================  ======
+
+    Note especially that ``details['orphan_percentage']`` is 50.0 here for the
+    row-based metrics and 33.33 for ``referential_integrity_legacy``, which
+    divides by distinct FK values instead; ``details['orphan_basis']`` names
+    which one you are looking at. ``orphan_count`` and ``orphan_rows`` return
+    the same number - ``orphan_rows`` adds sample rows.
     """
     # Validate inputs
     schema = df.collect_schema()
@@ -351,8 +452,8 @@ def orphan_count(
         )
 
         # Collect counts
-        orphan_count = orphans.select(pl.count()).collect().item()
-        total_count = fk_df.select(pl.count()).collect().item()
+        orphan_count = orphans.select(pl.len()).collect().item()
+        total_count = fk_df.select(pl.len()).collect().item()
 
         # Calculate percentage
         orphan_pct = (orphan_count / total_count * 100) if total_count > 0 else 0.0
@@ -367,6 +468,7 @@ def orphan_count(
             details={
                 "total_count": total_count,
                 "orphan_percentage": round(orphan_pct, 2),
+                "orphan_basis": "rows",
                 "sample_orphans": sample_orphans,
                 "parent_table": parent,
                 "parent_column": parent_column,
@@ -419,7 +521,36 @@ def orphan_rows(
     sample_size: int = 10,
     ignore_nulls: bool = True,
 ) -> MetricResult:
-    """Return sample rows with orphan FK values for debugging."""
+    """Return sample rows with orphan FK values for debugging.
+
+    The value is the **total** orphan ROW count - the same number
+    ``orphan_count`` returns - and is computed before ``sample_size`` truncates
+    the listing, so raising `sample_size` to see more examples does not move
+    the number a threshold is compared against. Lower is better; the rule is
+    ``max:``.
+
+    See also - six metrics in this module answer versions of "does this foreign
+    key point at something", and they do not agree on direction, unit or
+    denominator. On one dataset of 10 child rows with 5 orphan rows spanning 2
+    distinct orphan values, against a parent of 5 keys of which 4 are used:
+
+    ==================================  ======  ===========================  ======
+    metric                              value   counts                       rule
+    ==================================  ======  ===========================  ======
+    referential_integrity                  0.5  valid ratio of ROWS (0-1)    min:
+    orphan_count                             5  orphan ROWS                  max:
+    orphan_rows                              5  orphan ROWS (plus a sample)  max:
+    referential_integrity_percentage      50.0  orphan % of ROWS (0-100)     max:
+    referential_integrity_legacy             2  orphan DISTINCT FK VALUES    max:
+    lookup_coverage                        0.8  ratio of PARENT keys used    min:
+    ==================================  ======  ===========================  ======
+
+    Note especially that ``details['orphan_percentage']`` is 50.0 here for the
+    row-based metrics and 33.33 for ``referential_integrity_legacy``, which
+    divides by distinct FK values instead; ``details['orphan_basis']`` names
+    which one you are looking at. ``orphan_count`` and ``orphan_rows`` return
+    the same number - ``orphan_rows`` adds sample rows.
+    """
     # Validate inputs
     schema = df.collect_schema()
     if column not in schema.names():
@@ -465,7 +596,7 @@ def orphan_rows(
         )
 
         # Collect sample
-        orphan_count_total = orphan_rows_df.select(pl.count()).collect().item()
+        orphan_count_total = orphan_rows_df.select(pl.len()).collect().item()
         sample_df = orphan_rows_df.limit(sample_size).collect()
         sample_rows = sample_df.to_dicts()
 
@@ -487,7 +618,7 @@ def orphan_rows(
 
 
 @register(
-    description="Measure percentage of parent table values that are referenced by child table (lookup coverage)",
+    description="Ratio (0-1) of parent table values that are referenced by the child table",
     parameters={
         "column": {
             "type": str,
@@ -520,7 +651,35 @@ def lookup_coverage(
     parent_column: str,
     ignore_nulls: bool = True,
 ) -> MetricResult:
-    """Measure what percentage of parent table values are actually used by child table."""
+    """What fraction of the parent table's keys the child actually references.
+
+    Returns a **ratio from 0.0 to 1.0** despite the word "percentage" in its
+    registered description, which is corrected to match. The percentage is in
+    ``details['coverage_percentage']``. Higher is better, so the rule is
+    ``min:`` - and `min: 0.8` means 80%, not `min: 80`.
+
+    See also - six metrics in this module answer versions of "does this foreign
+    key point at something", and they do not agree on direction, unit or
+    denominator. On one dataset of 10 child rows with 5 orphan rows spanning 2
+    distinct orphan values, against a parent of 5 keys of which 4 are used:
+
+    ==================================  ======  ===========================  ======
+    metric                              value   counts                       rule
+    ==================================  ======  ===========================  ======
+    referential_integrity                  0.5  valid ratio of ROWS (0-1)    min:
+    orphan_count                             5  orphan ROWS                  max:
+    orphan_rows                              5  orphan ROWS (plus a sample)  max:
+    referential_integrity_percentage      50.0  orphan % of ROWS (0-100)     max:
+    referential_integrity_legacy             2  orphan DISTINCT FK VALUES    max:
+    lookup_coverage                        0.8  ratio of PARENT keys used    min:
+    ==================================  ======  ===========================  ======
+
+    Note especially that ``details['orphan_percentage']`` is 50.0 here for the
+    row-based metrics and 33.33 for ``referential_integrity_legacy``, which
+    divides by distinct FK values instead; ``details['orphan_basis']`` names
+    which one you are looking at. ``orphan_count`` and ``orphan_rows`` return
+    the same number - ``orphan_rows`` adds sample rows.
+    """
     # Validate inputs
     schema = df.collect_schema()
     if column not in schema.names():
@@ -567,8 +726,8 @@ def lookup_coverage(
         )
 
         # Collect counts
-        unused_count = unused_parent_keys.select(pl.count()).collect().item()
-        total_parent_count = parent_values.select(pl.count()).collect().item()
+        unused_count = unused_parent_keys.select(pl.len()).collect().item()
+        total_parent_count = parent_values.select(pl.len()).collect().item()
 
         # Calculate coverage
         used_count = total_parent_count - unused_count
@@ -601,7 +760,7 @@ def lookup_coverage(
 
 
 @register(
-    description="Calculate percentage of foreign key column values that are NULL (optional relationship validation)",
+    description="Ratio (0-1) of foreign key column values that are NULL",
     parameters={
         "column": {
             "type": str,
@@ -611,7 +770,13 @@ def lookup_coverage(
     },
 )
 def foreign_key_null_rate(df: pl.LazyFrame, column: str) -> MetricResult:
-    """Calculate percentage of FK column values that are NULL."""
+    """How much of the FK column is null.
+
+    Returns a **ratio from 0.0 to 1.0**, not a percentage: two nulls in ten
+    rows give 0.2, and ``details['null_percentage']`` gives 20.0. Lower is
+    usually better, so the rule is ``max:`` - and a five percent tolerance is
+    `max: 0.05`, not `max: 5`.
+    """
     schema = df.collect_schema()
     if column not in schema.names():
         return MetricResult(value=None, error=f"Column '{column}' not found in table")

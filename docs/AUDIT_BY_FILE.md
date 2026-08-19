@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 146 (+1 partial, unverified) |
-| Findings open | 205 (198 fixed, 7 recorded) |
+| Audited so far | 147 (+1 partial, unverified) |
+| Findings open | 207 (200 fixed, 7 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -6534,3 +6534,80 @@ is deliberate and changing the value to `None` would break a test that is
 pinning that intent rather than a defect — and since Finding 200 a threshold
 on a `None` value now warns, which would be the better shape. Left as a note
 rather than a change.
+
+### ⚠️ `metrics/cross_table/integrity.py` — 643 LOC — referential integrity
+
+This file is where IC-65 stops being a two-metric curiosity. Six metrics
+answer versions of "does this foreign key point at something", and they agree
+on nothing. On one dataset — 10 child rows, 5 of them orphaned across 2
+distinct orphan values, against a parent of 5 keys of which 4 are referenced:
+
+```
+referential_integrity              0.5    valid ratio of ROWS (0-1)     min:
+orphan_count                       5      orphan ROWS                   max:
+orphan_rows                        5      orphan ROWS (plus a sample)   max:
+referential_integrity_percentage   50.0   orphan % of ROWS (0-100)      max:
+referential_integrity_legacy       2      orphan DISTINCT FK VALUES     max:
+lookup_coverage                    0.8    ratio of PARENT keys used     min:
+```
+
+**Finding 206 — MEDIUM — three directions, two denominators, two parameter
+vocabularies, and no cross-reference anywhere.** Beyond the table above:
+
+- `details['orphan_percentage']` is **50.0** for the row-based metrics and
+  **33.33** for `referential_integrity_legacy`, which divides by distinct FK
+  values. The same key name, in the same file, over a different denominator.
+- `referential_integrity` and `orphan_count` take `column` / `parent` /
+  `parent_column`; `referential_integrity_legacy` and
+  `referential_integrity_percentage` take `fk_column` / `parent_values`
+  (a literal list, not a table reference).
+- `orphan_count` and `orphan_rows` return the identical number.
+
+Someone picking a metric by name gets a number whose direction and denominator
+they have to infer. This is the third instance of the same shape — after
+Finding 199 (a value that could not be thresholded) and Finding 201 (a value
+that changed meaning with the frame) — and by far the widest.
+
+**No value was changed.** Flipping a direction under a shipped threshold is
+precisely the failure this audit keeps finding, and it would be silent. What
+changed: every docstring now states what is counted, the range, the direction
+and the rule that fits (`min:` or `max:`), and carries the table above;
+`details['orphan_basis']` names the denominator as `rows` or
+`distinct_fk_values`; and `pl.count()` — deprecated since Polars 0.20.5 and
+warning on every call — became `pl.len()` in all seven places.
+
+**Finding 207 — MEDIUM — two metrics were described as percentages and return
+ratios.** The registered description is what `quivra plugins list` and
+`--list-metrics` print:
+
+```
+lookup_coverage        "Measure percentage of parent table values that are referenced"  -> 0.8
+foreign_key_null_rate  "Calculate percentage of foreign key column values that are NULL" -> 0.2
+```
+
+while `referential_integrity_percentage` genuinely returns 50.0. Someone
+writing `max: 5` on `foreign_key_null_rate` meaning five percent was writing
+five hundred percent — a gate that can never fire. The descriptions now say
+`Ratio (0-1)`, and a test asserts a ratio-valued metric's description never
+says "percentage" while the percentage-valued one always does, so prose and
+value cannot drift apart again.
+
+Twenty-five tests in `tests/metrics/test_integrity_contracts.py` pin every
+number in the table, both denominators, and each direction under degraded
+data, plus a guard that the table covers every metric the module defines
+(discovered via `__module__`, since `register` is imported into that namespace
+and would otherwise count as a metric). Teeth confirmed: 7 fail at HEAD.
+
+**verified_clean:** `orphan_rows` counts the full anti-join *before*
+`sample_size` truncates the listing, so it does not have Finding 203's defect —
+the same shape done correctly, in the same subpackage. Every metric validates
+the FK column, the `references` block, the parent alias and the parent column
+before touching data, and names what was missing and what was available.
+
+**Recorded as IC-69:** `referential_integrity_legacy` is named and described as
+legacy, but nothing warns and nothing supersedes it — `referential_integrity`
+needs a `references:` table where legacy takes a literal list, and
+`referential_integrity_percentage` takes the same list but counts rows rather
+than distinct values. Calling it legacy points users at a migration target
+that does not exist. Resolving that is a decision about a public metric name,
+so this file documents the relationships rather than making it.
