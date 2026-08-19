@@ -6,6 +6,11 @@ from quivra.log import logger
 from quivra.migrate.gx.mappings import ExpectationMapper, QuivraCheckDef
 from quivra.migrate.gx.parser import GXExpectation, GXSuite
 
+# What an entry the parser could not read is reported as. It reaches the
+# user through the CLI's 'Unsupported Expectations' table, which groups
+# `unsupported_specs` by `.type`.
+UNREADABLE = "<unreadable entry>"
+
 
 def _check_item(check: QuivraCheckDef) -> Any:
     """A check entry: `{name, parameters}`, or the bare name when it takes none.
@@ -87,6 +92,15 @@ def generate_config(
     unsupported = []
     table_checks: list[QuivraCheckDef] = []
     column_checks: list[QuivraCheckDef] = []
+
+    # Entries the parser could not read at all are counted as unsupported
+    # rather than forgotten. They were in the user's file and they did not
+    # migrate, so leaving them out of the denominator made `success_rate`
+    # report 100% for a suite two thirds of which had been thrown away.
+    for reason in suite.skipped:
+        unsupported.append(
+            GXExpectation(type=UNREADABLE, kwargs={}, meta={"reason": reason})
+        )
 
     for exp in suite.expectations:
         check_def = ExpectationMapper.map(exp.type, exp.kwargs)

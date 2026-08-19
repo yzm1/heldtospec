@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 170 (+1 partial, unverified) |
-| Findings open | 276 (268 fixed, 8 recorded) |
+| Audited so far | 171 (+1 partial, unverified) |
+| Findings open | 280 (272 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -8274,3 +8274,116 @@ a name its metric would reject.
 - `row_count` and the aggregate thresholds are absolute values, not
   percentages, so the 0-100 scaling correctly does **not** apply to them. Pinned
   by a test in the "must stay quiet" class.
+
+### ⚠️ `migrate/gx/parser.py` — 86 LOC — GX suite JSON → typed specs
+
+**Finding 277 — HIGH — silently skipped expectations vanished from the
+accounting, so the success rate lied.** The loop had `continue  # Skip
+malformed expectations` and nothing else. Combined with the success rate one
+file over, a suite of three expectations with two malformed entries reported:
+
+```
+│ Supported Expectations   │      1 │
+│ Unsupported Expectations │      0 │
+│ Success Rate             │ 100.0% │
+```
+
+Two thirds of the file thrown away, and the number the user reads to decide
+whether the migration worked said it worked perfectly — because the
+denominator only ever saw what the parser had let through. A rate whose
+denominator excludes exactly what failed is not a rate. `GXSuite` now carries a
+`skipped` list, each entry is warned about with its index, and the generator
+counts them as unsupported. The same suite now reports:
+
+```
+│ Supported Expectations   │     1 │
+│ Unsupported Expectations │     2 │
+│ Success Rate             │ 33.3% │
+Unsupported Expectations:
+│ <unreadable entry> (2) │
+WARNING Skipping GX expectation: entry 1 has no 'expectation_type'.
+WARNING Skipping GX expectation: entry 2 has no 'expectation_type'.
+```
+
+This is the second half of Finding 268. Fixing the empty-denominator case there
+was necessary and not sufficient: the denominator was also wrong whenever the
+file contained anything the parser could not read.
+
+**Finding 278 — MEDIUM — the documented exception was not the one raised.**
+`parse_file`'s docstring promises `GXParserError`. Seven of ten hostile shapes
+raised `TypeError` or `AttributeError` straight through, and `cli/migrate.py`
+catches broad `Exception` and relays the text, so the user saw:
+
+```
+ERROR [quivra.cli.migrate] GX Migration failed: 'str' object has no attribute 'get'
+```
+
+for a malformed suite file. Now each shape is checked and the error names both
+the file and the problem — `suite.json: 'expectations' must be a list, got
+str.` A `null` expectations list is treated as absent rather than as an error,
+which is the same thing a GX suite means by omitting it.
+
+**Finding 279 — LOW — the suite-name fallback was silent.**
+`data.get("expectation_suite_name", "unknown_suite")` — and that name becomes
+the *analysis task's* name in the migrated config, so it is what appears in
+every report afterwards. A suite whose name is missing now warns and says why
+it matters.
+
+**Finding 280 — LOW — four dead imports** (`pathlib.Path`, `Dict`, `List`,
+`Optional`). Third file in this package with the shape; same root cause as
+Findings 263 and 270 — F401 is globally ignored (IC-73).
+
+Fourteen tests appended to the existing `tests/unit/migrate/gx/test_parser.py`.
+Teeth confirmed: 13 fail at HEAD. No existing test changed — the four that were
+there cover the valid, invalid-JSON, missing-file and skip paths, and all four
+still describe the behaviour correctly; the skip one simply never asked where
+the skipped entries went.
+
+**verified_clean:**
+
+- `parse_file` opens a local path and nothing else — no `urlopen`, `requests`,
+  socket or subprocess anywhere in the module. Checked because a parser that
+  takes a "path" is where a URL fetch tends to appear (probe 213).
+- `kwargs` and `meta` of the wrong type no longer reach the mapper: a string
+  `kwargs` becomes `{}` with a warning rather than an `AttributeError` three
+  modules later.
+
+---
+
+## Package summary — `migrate/` complete (6 files)
+
+`migrate/__init__.py`, `migrate/base.py` (deleted), `migrate/gx/__init__.py`,
+`generator.py`, `mappings.py`, `parser.py`. **Findings 267–280 — 14 findings
+in 424 lines**, the highest density in the audit, and one of them is the
+worst defect found anywhere: `quivra migrate gx` produced configs in which not
+a single check could run.
+
+The shapes, in order of how much they cost:
+
+1. **Validating is not running.** `RootConfig.model_validate(config)` passing
+   was mistaken for the migration working, in the source, in the tests and in
+   the user guide. It wasn't: every check was rejected by its own metric the
+   moment the config was executed. **Eight existing tests pinned the defect** —
+   more than the rest of the audit put together — because they all asserted the
+   *shape* of the generated dict and none of them ever ran it. The rule this
+   package earned: for anything that generates a config, script or query,
+   execute the output end to end.
+2. **A ratio whose denominator excluded what failed** (268, 277) — twice, from
+   two directions. An empty suite scored 100%, and so did a suite two thirds of
+   which the parser had silently dropped.
+3. **Assumptions written down as questions** (268, 274) — *"Empty is 100%
+   successful? Or 0?"* and *"Quivra has `allowed_values` metric which returns
+   percentage of valid rows? Let's assume yes."* The second was false and
+   inverted a check: `min: 0.9` on a violation count fails on clean data and
+   passes on dirty.
+4. **Units and directions assumed rather than read off the callee** (272, 273)
+   — a fraction where a 0–100 percentage was wanted, and a `column` parameter
+   passed to metrics that declare none.
+5. **Dead weight and duplicated constants** (267, 269, 270, 280) — an ABC
+   nobody implements, a config version literal that another module owns, and
+   four files' worth of unused imports that F401 being globally off (IC-73)
+   kept invisible.
+
+The package is small, self-contained, and was almost entirely untested in the
+only way that would have mattered. That combination is worth remembering for
+the packages still ahead.
