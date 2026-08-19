@@ -62,9 +62,16 @@ def test_enum_check_basic_and_missing_allowed():
     assert enum_check(lf.select("cat"), allowed=["x"]).value == pytest.approx(0.0)
 
 
-def test_enum_check_all_null_is_100():
+def test_enum_check_all_null_is_undefined():
+    """ASSERTED THE DEFECT, and the old name said so: `..._all_null_is_100`
+    pinned "every value is allowed" about a column with no values, which passes
+    a `min: 100` gate on nothing. A percentage over an empty denominator is
+    undefined (Finding 247); a *count* metric may honestly return 0 for the
+    same input, and `allowed_values` does."""
     lf = pl.LazyFrame({"cat": [None, None]})
-    assert enum_check(lf.select("cat"), allowed=["a"]).value == pytest.approx(100.0)
+    result = enum_check(lf.select("cat"), allowed=["a"])
+    assert result.value is None
+    assert result.error
 
 
 def test_unique_key_check_all_unique():

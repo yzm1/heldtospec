@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 159 (+1 partial, unverified) |
-| Findings open | 247 (239 fixed, 8 recorded) |
+| Audited so far | 160 (+1 partial, unverified) |
+| Findings open | 251 (243 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -7540,3 +7540,78 @@ unless the frame is sorted — and is now stated in the docstring rather than
 left in a comment wondering whether it matters. `value_range` skips nulls
 because a comparison against null is null; `range_check` skips them explicitly.
 Both are right and both now say so.
+
+### ⚠️ `metrics/validity/sets.py` — 104 LOC — allow-lists and deny-lists
+
+**Finding 248 — HIGH — `enum_check` reported 0% valid for a correct config.**
+Membership was tested by text only — `str(v) in {str(a) for a in allowed}` —
+which is forgiving in one direction and simply wrong in the other:
+
+```
+column [1, 2, 3]    allowed ['1', '2']   ->  66.67   (int matched str)
+column [1.0, 2.0]   allowed [1, 2]       ->   0.0    (str(1.0) != '1')
+```
+
+The second line is not an inconsistency, it is a wrong answer: both values
+*are* in the allowed set, and the metric said none of them were. A Float64
+column against an integer allow-list — an entirely ordinary config — scored
+zero. Membership is now tested by raw value first (`1.0 in {1, 2}` is True in
+Python) with the text set as a fallback, so the line that used to work still
+works and the line that was wrong is right. Unhashable entries in the config,
+like a nested list, fall back to text rather than raising.
+
+**Finding 249 — MEDIUM — the IC-65 pair shape, in a third file.**
+`enum_check` and `allowed_values` are the same check from opposite ends, with
+different parameter names — `allowed` against `values`. On
+`["A", "B", "C", "D", "A"]`:
+
+```
+enum_check(allowed=['A','B'])       ->  60.0   % IN the set        min:
+allowed_values(values=['A','B'])    ->     2   rows NOT in it      max:
+forbidden_values(values=['C','D'])  ->     2   rows that ARE in it max:
+```
+
+And the two disagree about what membership *means*: `allowed_values` uses
+Polars' `is_in`, which is type-strict, so the first line of Finding 248 does
+not merely mismatch there — it raises:
+
+```
+allowed_values, [1,2,3] against ['1','2']
+  -> 'is_in' cannot check for List(String) values in Int64 data
+```
+
+Values unchanged, as with IC-65; the table is now in all three docstrings and
+a test pins that degrading the data moves `enum_check` down and
+`allowed_values` up.
+
+**Finding 250 — MEDIUM — two metrics that require a parameter declared none.**
+`AllowedValues` and `ForbiddenValues` were bare `@register`, so
+`get_metric_metadata(...).parameters` was `None` for metrics whose `values`
+argument is mandatory — `quivra plugins list` showed no argument at all. Same
+shape as Findings 221, 227 and 235. Both now declare it, and the description
+records that `is_in` is type-strict.
+
+**Finding 251 — LOW — `enum_check` broke the empty-input rule.** All-null
+returned **100.0** — "every value is allowed" about a column with no values.
+`None` now, per Finding 247, while `allowed_values` and `forbidden_values`
+keep returning 0 because a count over an empty set is honest. No-columns
+returned `None` with no error; it carries one now.
+
+**An existing test asserted the defect and its name said so** — the eleventh
+occurrence. `test_enum_check_all_null_is_100` is now
+`test_enum_check_all_null_is_undefined`.
+
+**An over-reach I talked myself out of.** An empty criterion list looked like
+Finding 246's "check with no criterion" — but there the parameters were
+*optional and both absent*, so no constraint had been expressed. Here `values`
+is required, so `[]` is an explicit statement, and each answer to it is true:
+`enum_check(allowed=[])` → 0.0, `allowed_values(values=[])` → every row,
+`forbidden_values(values=[])` → 0. Left alone, and
+`test_enum_check_empty_allowed` — a deliberate Hypothesis test — keeps
+passing. Recorded so the analogy is not drawn again.
+
+Nineteen tests. Teeth confirmed: 6 fail at HEAD.
+
+**verified_clean:** all three skip nulls, and for the same reason in the two
+count metrics — `is_in` returns null for a null and a null predicate drops the
+row from the filter. That is now stated rather than left to be derived.

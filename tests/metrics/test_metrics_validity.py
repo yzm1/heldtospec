@@ -515,3 +515,151 @@ class TestNumericPrecisionIsNotFooledByFloats:
 
     def test_integers_always_pass(self):
         assert self._precision([1, 2, 3]) == 100.0
+
+
+class TestEnumCheckMembershipIsByValueThenText:
+    """Membership was `str(v) in {str(a) for a in allowed}` - forgiving in one
+    direction and wrong in the other::
+
+        column [1, 2, 3]    allowed ['1', '2']  ->  66.67  (int matched str)
+        column [1.0, 2.0]   allowed [1, 2]      ->   0.0   (str(1.0) != '1')
+
+    The second is simply wrong: both values are in the allowed set and the
+    metric reported that none were.
+    """
+
+    def _enum(self, values, allowed):
+        from quivra.metrics.validity.sets import enum_check
+
+        return enum_check(pl.LazyFrame({"v": values}), allowed=allowed)
+
+    def test_floats_match_integer_allowed_values(self):
+        assert self._enum([1.0, 2.0], [1, 2]).value == 100.0
+
+    def test_integers_match_integer_allowed_values(self):
+        assert self._enum([1, 2, 3], [1, 2]).value == pytest.approx(66.667, abs=1e-2)
+
+    def test_the_text_fallback_still_works(self):
+        """The old behaviour that was right - an int column against string
+        allowed values."""
+        assert self._enum([1, 2, 3], ["1", "2"]).value == pytest.approx(
+            66.667, abs=1e-2
+        )
+
+    def test_strings_are_unaffected(self):
+        """The case that must not move."""
+        assert self._enum(["A", "B", "C", "D", "A"], ["A", "B"]).value == 60.0
+
+    def test_a_genuinely_absent_value_still_fails(self):
+        """Membership must not become so forgiving that it stops catching
+        anything."""
+        assert self._enum(["A", "B"], ["X"]).value == 0.0
+
+    def test_an_unhashable_allowed_entry_does_not_raise(self):
+        """A config can put a list in there; the text fallback covers it."""
+        assert self._enum(["[1, 2]"], [[1, 2]]).value == 100.0
+
+
+class TestTheSetMetricsDisagreeAndSaySo:
+    """`enum_check` and `allowed_values` are the same check from opposite ends
+    with different parameter names - the `range_check`/`value_range` pair
+    again, in a second file."""
+
+    FRAME = pl.LazyFrame({"v": ["A", "B", "C", "D", "A"]})
+
+    def test_enum_check_is_a_percentage_in_the_set(self):
+        from quivra.metrics.validity.sets import enum_check
+
+        assert enum_check(self.FRAME, allowed=["A", "B"]).value == 60.0
+
+    def test_allowed_values_is_a_count_outside_it(self):
+        from quivra.metrics.validity.sets import AllowedValues
+
+        assert AllowedValues()(self.FRAME, values=["A", "B"]).value == 2
+
+    def test_they_move_in_opposite_directions(self):
+        """The property. If a future change flips either, this fails."""
+        from quivra.metrics.validity.sets import AllowedValues, enum_check
+
+        worse = pl.LazyFrame({"v": ["X", "Y", "Z", "W", "V"]})
+        assert (
+            enum_check(worse, allowed=["A", "B"]).value
+            < enum_check(self.FRAME, allowed=["A", "B"]).value
+        )
+        assert (
+            AllowedValues()(worse, values=["A", "B"]).value
+            > AllowedValues()(self.FRAME, values=["A", "B"]).value
+        )
+
+    def test_the_parameter_names_really_do_differ(self):
+        import inspect
+
+        from quivra.metrics.validity.sets import AllowedValues, enum_check
+
+        assert "allowed" in inspect.signature(enum_check).parameters
+        assert "values" in inspect.signature(AllowedValues().__call__).parameters
+
+    @pytest.mark.parametrize("name", ["allowed_values", "forbidden_values"])
+    def test_the_class_metrics_now_declare_their_parameter(self, name):
+        """Both registered `parameters: None` for a metric that requires one,
+        so `quivra plugins list` showed no argument at all."""
+        from quivra.metric_loader import discover_and_load_all_metrics
+        from quivra.registry import get_metric_metadata
+
+        discover_and_load_all_metrics()
+        parameters = get_metric_metadata(name).parameters
+        assert parameters is not None
+        assert "values" in parameters
+
+    def test_forbidden_values_is_the_mirror(self):
+        from quivra.metrics.validity.sets import ForbiddenValues
+
+        assert ForbiddenValues()(self.FRAME, values=["C", "D"]).value == 2
+
+
+class TestTheSetMetricsFollowTheEmptyInputRule:
+    ALL_NULL = pl.LazyFrame({"v": [None, None]}, schema={"v": pl.String})
+
+    def test_the_percentage_is_undefined(self):
+        from quivra.metrics.validity.sets import enum_check
+
+        result = enum_check(self.ALL_NULL, allowed=["A"])
+        assert result.value is None
+        assert result.error
+
+    def test_the_counts_honestly_report_zero(self):
+        """Not changed: no rows are outside the set, and none are in it."""
+        from quivra.metrics.validity.sets import AllowedValues, ForbiddenValues
+
+        assert AllowedValues()(self.ALL_NULL, values=["A"]).value == 0
+        assert ForbiddenValues()(self.ALL_NULL, values=["A"]).value == 0
+
+    def test_no_columns_carries_an_error_everywhere(self):
+        from quivra.metrics.validity.sets import (
+            AllowedValues,
+            ForbiddenValues,
+            enum_check,
+        )
+
+        empty = pl.LazyFrame()
+        for result in (
+            enum_check(empty, allowed=["A"]),
+            AllowedValues()(empty, values=["A"]),
+            ForbiddenValues()(empty, values=["A"]),
+        ):
+            assert result.value is None
+            assert result.error
+
+    def test_an_empty_criterion_list_is_left_alone(self):
+        """Unlike `value_range` with no bound at all (Finding 246), an empty
+        list is an explicit statement and each answer to it is true."""
+        from quivra.metrics.validity.sets import (
+            AllowedValues,
+            ForbiddenValues,
+            enum_check,
+        )
+
+        frame = pl.LazyFrame({"v": ["A", "B"]})
+        assert enum_check(frame, allowed=[]).value == 0.0
+        assert AllowedValues()(frame, values=[]).value == 2
+        assert ForbiddenValues()(frame, values=[]).value == 0
