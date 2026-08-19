@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 151 (+1 partial, unverified) |
-| Findings open | 219 (212 fixed, 7 recorded) |
+| Audited so far | 152 (+1 partial, unverified) |
+| Findings open | 221 (214 fixed, 7 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -6930,3 +6930,69 @@ Nineteen tests. Teeth confirmed: 15 fail at HEAD.
 registry wrapper turns that into a `MetricError` that fails the run, so the
 outcome is right even though the shape differs from its neighbours.
 `row_count_range` uses `pl.len()`, not the deprecated `pl.count()`.
+
+### ⚠️ `metrics/stability_checks.py` — 616 LOC — stability and anomaly detection
+
+**Finding 220 — HIGH — not one of the three metrics in the stability file
+could fail a run.** Two different mechanisms, same result:
+
+```
+cross_run_output_stability   value=None    details {stddev 44.25, range 89.0, drift 89.0}
+value_anomaly_zscore         value=False   (a bool)
+volume_anomaly               value=True    (a bool) - the anomaly WAS detected
+
+thresholds {max: 0} on each -> no violations at all, exit 0
+```
+
+`cross_run_output_stability` returned `value=None` on every path, computing
+three numbers and publishing none of them as the value — the Finding 199
+shape. The other two returned booleans, and `_coerce_numeric_value` in
+`validation/thresholds.py` returned `None` for `bool`, so their thresholds
+were skipped. `volume_anomaly` is the sharpest case: it correctly detected
+that a 4-row table was not the expected 10,000, returned `True`, and the gate
+did nothing.
+
+Two fixes. `cross_run_output_stability` now returns the **range** — 0.0 means
+every run produced the same output, larger means less stable, so the rule is
+``max:``. Range rather than stddev because it is defined for temporal columns
+too (stddev is only computed after a numeric cast) and because it bounds
+drift; all three stay in `details`. And `_coerce_numeric_value` now maps
+`True`/`False` to 1.0/0.0 — a boolean is the natural way to write "did this go
+wrong" and `max: 0` the natural gate for it. The guard that mattered is still
+there: the *string* `"True"` is not a number.
+
+**I audited `validation/thresholds.py` under Finding 200 and did not catch
+this.** That pass fixed the silent skip by adding a warning; it did not ask
+why bools were being skipped in the first place. The warning would have fired
+here — which is how the file was worth revisiting, but the underlying
+exclusion was the real defect.
+
+**Finding 221 — MEDIUM — the Z-score cutoff was readable only out of the
+metric's registered name.** `_parse_threshold` splits on `_threshold_` and
+reads `value_anomaly_zscore_threshold_3p5` as 3.5. The metric declared **no
+parameters at all**, so `quivra plugins list` showed no knob, and no config
+could produce such a name — a user would have had to register their own
+subclass with a magic name. In practice the cutoff was always 2.0.
+
+`threshold` is now a real registered parameter. The name-parsing is kept as a
+fallback so anyone who did register such a subclass keeps working, the
+parameter wins when both are present, and omitting it gives 2.0 exactly as
+before.
+
+**An existing test asserted the defect — the eighth occurrence.**
+`test_coerce_numeric_value_boolean` pinned `_coerce_numeric_value(True) is
+None` with no rationale, which is the line that made every boolean metric
+ungateable. Two more (`test_cross_run_stability`,
+`test_cross_run_stability_short`) pinned `value is None` for the stability
+metric.
+
+Nineteen tests, including the cases that must stay quiet: a stable column, a
+healthy volume, a Z-score inside the cutoff, and the string `"True"`. Teeth
+confirmed: 17 fail at HEAD.
+
+**verified_clean:** the temporal handling in `cross_run_output_stability` is
+careful — dates are combined to datetimes before subtraction and timedeltas
+are converted to seconds, with the mixed-type case logged rather than
+silently producing nonsense. `volume_anomaly` handles `expected_count=0`
+explicitly rather than dividing by it. Neither touches the network, the
+filesystem or a subprocess.

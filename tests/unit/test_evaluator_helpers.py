@@ -134,8 +134,15 @@ def test_coerce_numeric_value_json_serialized_complex():
 
 
 def test_coerce_numeric_value_boolean():
-    assert _coerce_numeric_value(True) is None
-    assert _coerce_numeric_value(False) is None
+    """ASSERTED THE DEFECT: this pinned bools to None with no rationale, and
+    the consequence was that no boolean metric could be gated. `volume_anomaly`
+    would detect the anomaly, return True, and `thresholds: {max: 0}` produced
+    no violation - the run exited 0. A boolean is the natural way to write "did
+    this go wrong", and `max: 0` the natural gate for it."""
+    assert _coerce_numeric_value(True) == 1.0
+    assert _coerce_numeric_value(False) == 0.0
+    # The guard that matters is still there: the *string* "True" is not a number.
+    assert _coerce_numeric_value("True") is None
 
 
 def test_coerce_numeric_value_int_float():

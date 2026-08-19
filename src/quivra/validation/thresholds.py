@@ -37,7 +37,12 @@ def _coerce_numeric_value(value: Any) -> float | None:
             return None
 
     if isinstance(value, bool):
-        return None
+        # A boolean metric is the natural way to write "did this go wrong",
+        # and `max: 0` is the natural gate for it. Returning None here meant
+        # every such threshold was silently skipped - `volume_anomaly` could
+        # detect the anomaly, return True, and the run still exited 0. Finding
+        # 200 gave that a warning; it should not need one.
+        return 1.0 if value else 0.0
 
     if isinstance(value, (int, float)):
         return float(value)

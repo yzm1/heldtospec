@@ -31,7 +31,10 @@ def cross_run_data_lf() -> pl.LazyFrame:  # Added return type hint
 def test_cross_run_stability(cross_run_data_lf: pl.LazyFrame):  # Added type hint
     metric = CrossRunOutputStability()
     result = metric(cross_run_data_lf)
-    assert result.value is None
+    # ASSERTED THE DEFECT: the metric returned value=None on every path while
+    # putting stddev, range and drift in details, so a threshold on the
+    # stability metric could never be evaluated. The value is the range now.
+    assert result.value == pytest.approx(2.5)
     assert result.details["count"] == 5
     assert result.details["range"] == pytest.approx(2.5)
     assert result.details["drift"] == pytest.approx(2.5)
@@ -43,14 +46,15 @@ def test_cross_run_stability(cross_run_data_lf: pl.LazyFrame):  # Added type hin
 def test_cross_run_stability_short(cross_run_data_lf: pl.LazyFrame):  # Added type hint
     metric = CrossRunOutputStability()
     result1 = metric(cross_run_data_lf.head(1))
-    assert result1.value is None
+    assert result1.value == 0.0  # one value has no spread
     assert result1.details["count"] == 1
     assert result1.details["range"] == 0.0
     assert result1.details["drift"] == 0.0
     assert result1.details["stddev"] == 0.0
 
     result0 = metric(cross_run_data_lf.head(0))
-    assert result0.value is None
+    assert result0.value is None  # nothing measured; carries an error
+    assert result0.error is not None
     assert result0.details["count"] == 0
     assert result0.details["range"] is None
     assert result0.details["drift"] is None
@@ -355,3 +359,160 @@ def test_cross_run_stability_with_nulls_in_numeric():
     assert result.details["count"] == 5  # Non-null values
     assert result.details["range"] is not None
     assert result.details["drift"] is not None
+
+
+class TestEveryMetricInThisFileCanBeThresholded:
+    """None of the three could be, for two different reasons.
+
+    `cross_run_output_stability` returned `value=None` on every path with its
+    numbers in `details`. `value_anomaly_zscore` and `volume_anomaly` returned
+    a **bool**, and `_coerce_numeric_value` returned None for bools, so::
+
+        volume_anomaly(expected_count=100) over 4 rows
+          -> value True, the anomaly correctly detected
+          -> thresholds {max: 0} -> no violation, exit 0
+
+    A stability file where no stability check can fail a run.
+    """
+
+    DRIFTING = pl.LazyFrame({"v": [10.0, 11.0, 10.5, 99.0]})
+    STABLE = pl.LazyFrame({"v": [10.0, 10.0, 10.0, 10.0]})
+
+    def _violations(self, metric, value, rule_max=0):
+        from quivra.config import ThresholdRule
+        from quivra.validation.thresholds import check_thresholds
+
+        return check_thresholds(
+            [{"metric": metric, "value": value}],
+            {metric: ThresholdRule(max=rule_max)},
+            {},
+        )
+
+    def test_cross_run_output_stability_reports_the_range(self):
+        from quivra.metrics.stability_checks import CrossRunOutputStability
+
+        result = CrossRunOutputStability()(self.DRIFTING)
+        assert result.value == pytest.approx(89.0)
+        assert result.value == result.details["range"]
+
+    def test_a_drifting_column_trips_a_max_rule(self):
+        from quivra.metrics.stability_checks import CrossRunOutputStability
+
+        value = CrossRunOutputStability()(self.DRIFTING).value
+        assert self._violations("cross_run_output_stability", value, rule_max=1.0)
+
+    def test_a_stable_column_does_not(self):
+        """The case that must stay quiet."""
+        from quivra.metrics.stability_checks import CrossRunOutputStability
+
+        result = CrossRunOutputStability()(self.STABLE)
+        assert result.value == 0.0
+        assert not self._violations("cross_run_output_stability", result.value, 1.0)
+
+    def test_volume_anomaly_trips_a_max_rule(self):
+        from quivra.metrics.stability_checks import volume_anomaly
+
+        result = volume_anomaly(self.DRIFTING, expected_count=100)
+        assert result.value is True
+        assert self._violations("volume_anomaly", result.value)
+
+    def test_a_healthy_volume_does_not(self):
+        from quivra.metrics.stability_checks import volume_anomaly
+
+        result = volume_anomaly(self.DRIFTING, expected_count=4)
+        assert result.value is False
+        assert not self._violations("volume_anomaly", result.value)
+
+    def test_value_anomaly_zscore_trips_a_max_rule(self):
+        from quivra.metrics.stability_checks import ValueAnomalyZScore
+
+        result = ValueAnomalyZScore()(self.DRIFTING, threshold=0.5)
+        assert result.value is True
+        assert self._violations("value_anomaly_zscore", result.value)
+
+    def test_a_value_within_the_cutoff_does_not(self):
+        from quivra.metrics.stability_checks import ValueAnomalyZScore
+
+        result = ValueAnomalyZScore()(self.DRIFTING, threshold=10.0)
+        assert result.value is False
+        assert not self._violations("value_anomaly_zscore", result.value)
+
+
+class TestABooleanMetricValueIsThresholdable:
+    """`_coerce_numeric_value` returned None for bools with no comment saying
+    why, so every boolean metric's threshold was silently skipped. Finding 200
+    gave that a warning; it should not have needed one."""
+
+    def _coerce(self, value):
+        from quivra.validation.thresholds import _coerce_numeric_value
+
+        return _coerce_numeric_value(value)
+
+    def test_true_is_one(self):
+        assert self._coerce(True) == 1.0
+
+    def test_false_is_zero(self):
+        assert self._coerce(False) == 0.0
+
+    def test_a_non_numeric_string_is_still_refused(self):
+        """The guard that must stay: 'True' the string is not a number."""
+        assert self._coerce("True") is None
+        assert self._coerce("ERROR: boom") is None
+        assert self._coerce(None) is None
+
+    def test_a_real_number_is_unaffected(self):
+        assert self._coerce(3) == 3.0
+        assert self._coerce(2.5) == 2.5
+
+
+class TestTheZScoreCutoffIsAParameter:
+    """It was parsed out of the registered metric name - `..._threshold_3p5` -
+    and the metric declared no parameters, so no config could reach it and it
+    was always 2.0 in practice."""
+
+    DRIFTING = pl.LazyFrame({"v": [10.0, 11.0, 10.5, 99.0]})
+
+    def test_the_parameter_is_registered(self):
+        from quivra.metric_loader import discover_and_load_all_metrics
+        from quivra.registry import get_metric_metadata
+
+        discover_and_load_all_metrics()
+        parameters = get_metric_metadata("value_anomaly_zscore").parameters
+        assert parameters is not None
+        assert "threshold" in parameters
+
+    @pytest.mark.parametrize(
+        ("threshold", "expected"),
+        [(0.5, True), (1.0, True), (2.0, False), (10.0, False)],
+    )
+    def test_the_parameter_decides_the_verdict(self, threshold, expected):
+        from quivra.metrics.stability_checks import ValueAnomalyZScore
+
+        result = ValueAnomalyZScore()(self.DRIFTING, threshold=threshold)
+        assert result.value is expected
+        assert result.details["threshold"] == threshold
+
+    def test_omitting_it_keeps_the_old_default(self):
+        """Existing configs must not change behaviour."""
+        from quivra.metrics.stability_checks import (
+            DEFAULT_ZSCORE_THRESHOLD,
+            ValueAnomalyZScore,
+        )
+
+        result = ValueAnomalyZScore()(self.DRIFTING)
+        assert result.details["threshold"] == DEFAULT_ZSCORE_THRESHOLD == 2.0
+
+    def test_the_name_encoded_form_still_works(self):
+        """Anyone who registered a `..._threshold_Np0` subclass keeps working."""
+        from quivra.metrics.stability_checks import ValueAnomalyZScore
+
+        metric = ValueAnomalyZScore()
+        metric.name = "value_anomaly_zscore_threshold_3p5"
+        assert metric(self.DRIFTING).details["threshold"] == 3.5
+
+    def test_the_parameter_wins_over_the_name(self):
+        from quivra.metrics.stability_checks import ValueAnomalyZScore
+
+        metric = ValueAnomalyZScore()
+        metric.name = "value_anomaly_zscore_threshold_3p5"
+        assert metric(self.DRIFTING, threshold=0.5).details["threshold"] == 0.5

@@ -15,6 +15,29 @@ from quivra.registry import register
 
 @register
 class CrossRunOutputStability:
+    """How much a column varies across the slice - its spread.
+
+    Returns the **range** (max - min) as the value: 0.0 means every run
+    produced the same output, and larger means less stable. Lower is better, so
+    the rule is ``max:``.
+
+    It used to return `value=None` on every path, putting `stddev`, `range` and
+    `drift` in `details` only, so a threshold on the stability metric could
+    never be evaluated::
+
+        details: {'stddev': 44.25, 'range': 89.0, 'drift': 89.0, 'count': 4}
+        value:   None
+
+    `range` rather than `stddev` because it is defined for temporal columns
+    too - `stddev` is only computed after a numeric cast - and because it
+    bounds `drift`. All three are still in `details`, and for a temporal column
+    the range is in seconds.
+
+    `None` remains the value when nothing could be measured: no columns, a
+    non-numeric and non-temporal column, or no non-null values. Those carry an
+    `error` saying which.
+    """
+
     name = "cross_run_output_stability"
     requires_capabilities: set[ScopeCapability] = {
         ScopeCapability.ACCEPTS_DATASOURCE_GROUPING,
@@ -208,7 +231,7 @@ class CrossRunOutputStability:
                 drift = 0.0
 
             return MetricResult(
-                value=None,
+                value=val_range,
                 details={
                     "stddev": std_dev,
                     "range": val_range,
@@ -234,8 +257,46 @@ class CrossRunOutputStability:
             )
 
 
-@register
+#: The cutoff used when neither the `threshold` parameter nor a
+#: `..._threshold_Np0` name supplies one.
+DEFAULT_ZSCORE_THRESHOLD = 2.0
+
+
+@register(
+    description=(
+        "Whether the last value in a column is a Z-score outlier: 1.0 anomaly, 0.0 not"
+    ),
+    parameters={
+        "threshold": {
+            "type": float,
+            "required": False,
+            "default": None,
+            "description": (
+                "Absolute Z-score above which the last value counts as an "
+                "anomaly. Defaults to 2.0. This used to be readable only out "
+                "of a registered metric name like "
+                "`value_anomaly_zscore_threshold_3p5`, which no config could "
+                "produce."
+            ),
+        },
+    },
+)
 class ValueAnomalyZScore:
+    """Whether the **last** value in the column is a Z-score outlier.
+
+    Returns 1.0 when it is and 0.0 when it is not, so the rule is ``max: 0``.
+    `details['is_anomaly']` keeps the boolean, along with the z-score, the
+    mean, the standard deviation and the count.
+
+    Only the last value is tested, against the mean and deviation of the whole
+    slice - this is a "has the newest run gone strange" check, not an
+    outlier count. Use `outlier_count` for that.
+
+    Fewer than three non-null values, or a zero standard deviation, returns 0.0
+    with a `reason` in details rather than an error: there is nothing anomalous
+    about a column that is too short or perfectly constant.
+    """
+
     name = "value_anomaly_zscore"
     requires_capabilities: set[ScopeCapability] = {
         ScopeCapability.ACCEPTS_DATASOURCE_ORDERING,
@@ -243,6 +304,14 @@ class ValueAnomalyZScore:
     }
 
     def _parse_threshold(self, metric_instance_name: str) -> float:
+        """Read the cutoff out of a registered name like `..._threshold_3p5`.
+
+        This was the *only* way to set it: the metric declared no parameters,
+        so `quivra plugins list` showed no knob and no config could reach one.
+        A user would have had to register their own subclass with a magic name
+        to move it off 2.0. It is kept as a fallback for anyone who did, and
+        the `threshold` parameter below is the supported way now.
+        """
         parts = metric_instance_name.split("_threshold_")
         if len(parts) > 1:
             try:
@@ -251,11 +320,14 @@ class ValueAnomalyZScore:
                 logger.warning(
                     f"Could not parse threshold from '{metric_instance_name}'. Defaulting to 2.0."
                 )
-        return 2.0
+        return DEFAULT_ZSCORE_THRESHOLD
 
-    def __call__(self, df: pl.LazyFrame) -> MetricResult:
+    def __call__(
+        self, df: pl.LazyFrame, threshold: float | None = None
+    ) -> MetricResult:
         metric_name_in_use = getattr(self, "name", ValueAnomalyZScore.name)
-        threshold = self._parse_threshold(metric_name_in_use)
+        if threshold is None:
+            threshold = self._parse_threshold(metric_name_in_use)
         schema = df.collect_schema()
         col_names = schema.names()
         if not col_names:
