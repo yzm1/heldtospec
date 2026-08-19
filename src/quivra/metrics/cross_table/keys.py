@@ -25,8 +25,18 @@ def composite_key_unique(
 ) -> MetricResult:
     """Check if a composite key is unique.
 
-    Returns the count of duplicate rows (Total - Unique).
-    If ignore_nulls is True, rows with any null in the key columns are filtered out before checking uniqueness.
+    Returns the **count of duplicate rows** (total - unique). Lower is better,
+    so the rule is ``max:``; `max: 0` demands a genuinely unique key. An empty
+    table gives 0, which is true - it has no duplicates.
+
+    Compare `join_key_uniqueness` in this module, which answers the same
+    question from the other end, as a *ratio of unique rows* where higher is
+    better and the rule is ``min:``.
+
+    Nulls count as equal to each other unless `ignore_nulls` is set: two rows
+    that are null across the whole key read as one duplicate, which is not
+    SQL's rule for unique constraints. Set `ignore_nulls: true` to skip those
+    rows instead.
     """
     schema = df.collect_schema()
     existing_cols = set(schema.names())
@@ -89,8 +99,15 @@ def composite_key_unique(
         "threshold": {
             "type": float,
             "required": False,
-            "default": 1.0,
-            "description": "Minimum uniqueness ratio (1.0 = fully unique, 0.0 = all duplicates)",
+            "default": None,
+            "description": (
+                "Minimum uniqueness ratio (1.0 = fully unique, 0.0 = all "
+                "duplicates). Supply it and falling short is reported as an "
+                "error, which fails the run; leave it out and the metric only "
+                "reports, with `details['passed_threshold']` measured against "
+                "1.0. It used to compute that flag and discard the verdict, so "
+                "a parameter named `threshold` never gated anything."
+            ),
         },
     },
 )
@@ -101,16 +118,37 @@ def join_key_uniqueness(
     references: dict[str, pl.LazyFrame] | None = None,
     parent: str | None = None,
     parent_columns: list[str] | None = None,
-    threshold: float = 1.0,
+    threshold: float | None = None,
 ) -> MetricResult:
     """Pre-join validation: Check if join keys are unique enough for safe joining.
 
     This metric helps identify potential join issues before execution:
-    - For one-to-one joins: Both sides should have unique keys (ratio ≈ 1.0)
+    - For one-to-one joins: Both sides should have unique keys (ratio ~ 1.0)
     - For many-to-one joins: Parent side should be unique
     - For many-to-many joins: Lower uniqueness expected
 
-    Returns the uniqueness ratio (unique_count / total_count) for specified side(s).
+    Returns the **lowest** uniqueness ratio across the checked sides, from 0.0
+    to 1.0. Higher is better, so the rule is ``min:``.
+
+    `threshold` gates. It used to compute ``details['passed_threshold']`` and
+    then return the ratio anyway with no error, so a parameter named
+    `threshold` never failed anything::
+
+        threshold=1.0, ratio 0.6667 -> passed_threshold False, error None, exit 0
+
+    Supplying it now produces an error, which fails the run - the same shape
+    `pearson_r`'s `min_abs_correlation` already uses. Leaving it out keeps the
+    old reporting-only behaviour, and `passed_threshold` is still measured
+    against 1.0 so nothing that reads that flag changes.
+
+    Compare `composite_key_unique` in this module, which answers the same
+    question from the other end: it returns a *count of duplicate rows* (lower
+    is better, ``max:``) where this returns a *ratio of unique rows* (higher is
+    better, ``min:``). They also disagreed about an empty table - 0 duplicates,
+    which is true, against a ratio of 0.0, which claims every key is a
+    duplicate. An empty side now yields `None`, since `0/0` has no answer; a
+    threshold attached to it is reported as unevaluated rather than silently
+    skipped.
     """
     if side not in ("left", "right", "both"):
         return MetricResult(
@@ -146,10 +184,13 @@ def join_key_uniqueness(
 
             left_total = left_stats.item(0, "total")
             left_unique = left_stats.item(0, "unique")
-            left_ratio = left_unique / left_total if left_total > 0 else 0.0
+            # `0/0` has no answer. Returning 0.0 asserted that every key was
+            # a duplicate, which is false, and made an empty table fail a
+            # `min:` rule for the wrong reason.
+            left_ratio = left_unique / left_total if left_total > 0 else None
 
             results["left_uniqueness"] = {
-                "ratio": round(left_ratio, 4),
+                "ratio": round(left_ratio, 4) if left_ratio is not None else None,
                 "unique_count": left_unique,
                 "total_count": left_total,
                 "duplicate_count": left_total - left_unique,
@@ -170,25 +211,43 @@ def join_key_uniqueness(
 
             right_total = right_stats.item(0, "total")
             right_unique = right_stats.item(0, "unique")
-            right_ratio = right_unique / right_total if right_total > 0 else 0.0
+            right_ratio = right_unique / right_total if right_total > 0 else None
 
             results["right_uniqueness"] = {
-                "ratio": round(right_ratio, 4),
+                "ratio": round(right_ratio, 4) if right_ratio is not None else None,
                 "unique_count": right_unique,
                 "total_count": right_total,
                 "duplicate_count": right_total - right_unique,
             }
 
-        # Calculate minimum ratio across checked sides
-        ratios = []
-        if "left_uniqueness" in results:
-            ratios.append(results["left_uniqueness"]["ratio"])
-        if "right_uniqueness" in results:
-            ratios.append(results["right_uniqueness"]["ratio"])
+        # Lowest ratio across the checked sides. `side` is validated above, so
+        # at least one side is always present; a None means that side was empty.
+        ratios = [
+            results[key]["ratio"]
+            for key in ("left_uniqueness", "right_uniqueness")
+            if key in results
+        ]
+        if any(ratio is None for ratio in ratios):
+            results["passed_threshold"] = None
+            results["threshold"] = threshold
+            return MetricResult(value=None, details=results)
 
-        min_ratio = min(ratios) if ratios else 0.0
-        results["passed_threshold"] = min_ratio >= threshold
-        results["threshold"] = threshold
+        min_ratio = min(ratios)
+        # `passed_threshold` is still measured against 1.0 when no threshold
+        # was supplied, so anything reading that flag is unaffected.
+        effective = 1.0 if threshold is None else threshold
+        results["passed_threshold"] = min_ratio >= effective
+        results["threshold"] = effective
+
+        if threshold is not None and min_ratio < threshold:
+            return MetricResult(
+                value=min_ratio,
+                error=(
+                    f"Join key uniqueness {min_ratio} is below the required "
+                    f"threshold of {threshold}."
+                ),
+                details=results,
+            )
 
         return MetricResult(value=min_ratio, details=results)
 

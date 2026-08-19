@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 147 (+1 partial, unverified) |
-| Findings open | 207 (200 fixed, 7 recorded) |
+| Audited so far | 148 (+1 partial, unverified) |
+| Findings open | 209 (202 fixed, 7 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -6611,3 +6611,62 @@ needs a `references:` table where legacy takes a literal list, and
 than distinct values. Calling it legacy points users at a migration target
 that does not exist. Resolving that is a decision about a public metric name,
 so this file documents the relationships rather than making it.
+
+### ⚠️ `metrics/cross_table/keys.py` — 196 LOC — join-key uniqueness
+
+**Finding 208 — HIGH — a parameter named `threshold` never failed anything.**
+`join_key_uniqueness` took `threshold`, computed
+`details['passed_threshold']` from it, and returned the ratio anyway:
+
+```
+threshold=1.0, ratio 0.6667 -> passed_threshold False, error None, exit 0
+threshold=0.5, ratio 0.6667 -> passed_threshold True,  error None, exit 0
+```
+
+The verdict was computed and discarded. A user who wrote `threshold: 1.0`
+had a gate in their config, a `False` buried in the details, and a passing
+run — the same family as Finding 199 and Finding 131, and about as direct as
+it gets, since the parameter is called `threshold`.
+
+Supplying it now produces an error, which fails the run — the shape
+`pearson_r`'s `min_abs_correlation` already uses in this codebase. The default
+moved from `1.0` to `None` so that **omitting it keeps the old
+reporting-only behaviour**: an existing config that never set the parameter
+cannot start failing. `details['passed_threshold']` is still measured against
+1.0 when nothing was supplied, so anything reading that flag is unaffected —
+which is why both existing tests still pass unchanged. A test asserts the
+registered metadata default matches the signature default, since those drifting
+apart is its own bug.
+
+**Finding 209 — MEDIUM — an empty table was reported as having entirely
+duplicate keys, and the two sibling metrics disagreed about it.**
+`unique / total` with `total == 0` was reported as `0.0`:
+
+```
+empty table:  join_key_uniqueness  -> 0.0   "every key is a duplicate"
+              composite_key_unique -> 0     "no duplicates"   (true)
+```
+
+so a `min: 1.0` rule failed one sibling and passed the other on the same
+input, and the failure named the wrong reason. `0/0` has no answer, so the
+ratio is now `None`; since Finding 200 a threshold attached to it is reported
+as unevaluated rather than silently skipped, which a test checks.
+
+**The two metrics answer the same question from opposite ends**, and neither
+docstring said so: `composite_key_unique` returns a *count of duplicate rows*
+(lower better, `max:`) and `join_key_uniqueness` a *ratio of unique rows*
+(higher better, `min:`). Both docstrings now cross-reference the other and
+state range, direction and rule, and a test degrades the same key and asserts
+the two move in opposite directions. Same treatment as Finding 206.
+
+Fourteen tests. Teeth confirmed: 6 fail at HEAD.
+
+**verified_clean:** `side` is validated against `('left', 'right', 'both')`
+before use, so it is not the typo trap Finding 204 found in `cardinality.py` —
+a mistyped side names itself in the error. `composite_key_unique` reports
+missing columns before touching data. Nulls across a whole composite key read
+as duplicates of one another unless `ignore_nulls` is set, which is not SQL's
+rule for unique constraints; the behaviour is deliberate and now documented in
+the docstring with the escape hatch named.
+
+**The `cross_table/` subpackage is complete: 4 files, 6 findings.**
