@@ -47,15 +47,33 @@ def pearson_r(
         min_abs_correlation: Optional floor on the strongest \\|r\\|.
 
     Returns:
-        MetricResult whose ``value`` is the strongest absolute correlation
-        found (signed r when there is exactly one predictor, so the direction
-        of the relationship isn't lost). ``details['correlations']`` always
-        carries the per-predictor coefficients.
+        MetricResult whose ``value`` is the strongest **absolute** correlation
+        found - always in [0, 1], so ``min:`` is the rule that fits it.
+        ``details['correlations']`` always carries the signed per-predictor
+        coefficients, and ``details['strongest_r']`` the signed value of the
+        winner, so no direction is lost.
+
+    The value used to be signed when there was exactly one *usable* predictor
+    and absolute otherwise, which made it depend on the shape of the frame
+    rather than on the data::
+
+        predictor 'a' correlates -1.0 with the target
+          a alone              -> value -1.0   `min: 0.5` FAILS
+          a plus an unrelated column -> value  1.0   `min: 0.5` PASSES
+
+    Same column, same correlation, opposite verdict - and "usable" counts
+    predictors whose correlation is *defined*, so a second column being
+    constant or non-numeric flips it back again. A gate cannot be written
+    against a number that means two things.
     """
     predictors = X.collect()
 
     if predictors.width == 0:
-        return MetricResult(value=None, error="No predictor columns provided.")
+        return MetricResult(
+            value=None,
+            error="No predictor columns provided.",
+            details={"correlations": {}},
+        )
     if predictors.height != len(y):
         return MetricResult(
             value=None,
@@ -63,11 +81,16 @@ def pearson_r(
                 f"Predictor row count ({predictors.height}) does not match "
                 f"target length ({len(y)})."
             ),
+            details={"correlations": {}},
         )
     if predictors.height < 2:
         return MetricResult(
             value=None,
             error="At least 2 rows are required to compute a correlation.",
+            # `details['correlations']` is documented as always present, so a
+            # consumer can index it without a guard. Empty is the truthful
+            # answer here: nothing was computed.
+            details={"correlations": {}},
         )
 
     correlations: dict[str, float | None] = {}
@@ -99,13 +122,14 @@ def pearson_r(
 
     strongest_col = max(usable, key=lambda k: abs(usable[k]))
     strongest = usable[strongest_col]
-    # One predictor: report signed r so direction survives. Several: report the
-    # strongest magnitude, since a signed "winner" would be misleading.
-    value = strongest if len(usable) == 1 else abs(strongest)
+    # Always the magnitude. The sign lives in `details` - both in
+    # `correlations` and, for the winner, in `strongest_r`.
+    value = abs(strongest)
 
     details: dict[str, object] = {
         "correlations": correlations,
         "strongest_predictor": strongest_col,
+        "strongest_r": strongest,
         "target": y.name,
     }
 

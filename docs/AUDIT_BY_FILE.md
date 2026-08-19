@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 143 (+1 partial, unverified) |
-| Findings open | 200 (193 fixed, 7 recorded) |
+| Audited so far | 144 (+1 partial, unverified) |
+| Findings open | 202 (195 fixed, 7 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -6369,3 +6369,60 @@ required and found column names rather than being swallowed into
 `MetricResult(error=...)`. Empty input still returns `value=None` with empty
 details, which is correct — there is nothing to be consistent about — and that
 row now produces the "not evaluated" warning if a threshold is attached to it.
+
+### ⚠️ `metrics/correlation.py` — 127 LOC — `pearson_r`
+
+This module was written by an earlier pass of this audit (its own docstring
+records that `pearson_r` was named in the README and a fixture config but never
+implemented, leaving the `predictor_target_correlation` scope unusable). It
+still had a defect of the kind the audit has been finding elsewhere.
+
+**Finding 201 — MEDIUM — the value meant two different things depending on the
+shape of the frame.** `value` was the *signed* r when exactly one predictor had
+a defined correlation, and the *absolute* strongest otherwise:
+
+```
+predictor 'a' correlates -1.0 with the target
+
+  a alone                       -> value -1.0    `min: 0.5` FAILS
+  a + an unrelated numeric col  -> value  1.0    `min: 0.5` PASSES
+  a + a constant column         -> value -1.0    `min: 0.5` FAILS
+  a + a string column           -> value -1.0    `min: 0.5` FAILS
+```
+
+Same column, same correlation, opposite verdict. And the switch counts
+predictors whose correlation is *defined*, not columns — so whether the gate
+fires turns on whether some other column happens to vary. A threshold cannot
+be written against a number that means two things, which is the same
+underlying problem as Finding 199 and as IC-65.
+
+`value` is now always the magnitude, in `[0, 1]`, so `min:` is the rule that
+fits it. Nothing is lost: `details['correlations']` already carried the signed
+per-predictor coefficients, and `details['strongest_r']` now carries the signed
+value of the winner by name.
+
+**An existing test asserted the defect** — the fifth occurrence.
+`test_perfect_negative_correlation_keeps_sign_for_single_predictor` asserted
+`abs(result.value + 1.0) < 1e-9` with the message *"single predictor should
+report signed r"*. It described the intent accurately, and the intent is what
+made the metric unthresholdable.
+
+**Finding 202 — LOW — `details['correlations']` was documented as always
+present and was absent on three paths.** The docstring says it "always carries
+the per-predictor coefficients", so a consumer can index it without a guard;
+the no-predictor-columns, row-count-mismatch and fewer-than-two-rows returns
+all gave `details={}`. They now carry `{"correlations": {}}` — empty is the
+truthful answer, and the shape is the one that was promised.
+
+Twelve tests, including one that states the property directly rather than
+case by case: the value must be identical across all four frame shapes. At
+HEAD it prints the instability in a single line — `[-1.0, 1.0, -1.0, -1.0]`.
+Teeth confirmed: 11 fail at HEAD.
+
+**verified_clean:** not batchable, so the `__call__`/`expression` disagreement
+does not apply. A constant column yields NaN rather than an exception, and the
+code already treats NaN as undefined rather than as a correlation of zero —
+the accompanying comment says why, and `test_zero_variance_predictor_is_
+undefined_not_zero` pins it. `min_abs_correlation` returns a value *and* an
+error, which is deliberate: the run fails on the error while the number stays
+visible in the results row.
