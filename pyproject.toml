@@ -103,6 +103,14 @@ streaming = [
     "ijson>=3.2.0",
 ]
 
+# stats: Statistical distribution tests
+# scipy: powers the `ks_test` metric (Kolmogorov-Smirnov two-sample test).
+# Without it that metric is registered and always errors, which is what it did
+# before this extra existed - scipy appeared in no dependency list at all.
+stats = [
+    "scipy>=1.11.0",
+]
+
 # s3: S3 Integration
 # fsspec, s3fs: Read/Write files on S3
 s3 = [
@@ -166,7 +174,9 @@ bigquery = [
 
 # === Convenience Extras ===
 # all: Install all optional data source connectors and metric packages
-all = ["quivra[ml]", "quivra[llm]", "quivra[db]", "quivra[excel]", "quivra[xml]", "quivra[delta]", "quivra[iceberg]", "quivra[duckdb]", "quivra[s3]", "quivra[gcs]", "quivra[azure]", "quivra[observability]", "quivra[memory]", "quivra[gsheets]", "quivra[snowflake]", "quivra[bigquery]"]
+# Every optional extra. `tests/unit/test_package_contents.py` asserts this
+# stays complete - it had drifted, omitting cloud, hudi, orc and streaming.
+all = ["quivra[ml]", "quivra[llm]", "quivra[db]", "quivra[excel]", "quivra[xml]", "quivra[delta]", "quivra[iceberg]", "quivra[orc]", "quivra[hudi]", "quivra[duckdb]", "quivra[streaming]", "quivra[stats]", "quivra[s3]", "quivra[gcs]", "quivra[azure]", "quivra[cloud]", "quivra[observability]", "quivra[memory]", "quivra[gsheets]", "quivra[snowflake]", "quivra[bigquery]"]
 # docs: Documentation building with MkDocs Material
 docs = [
     "mkdocs>=1.5.0",

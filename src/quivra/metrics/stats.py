@@ -554,12 +554,27 @@ def column_kurtosis(df: pl.LazyFrame, excess: bool = True) -> MetricResult:
     },
 )
 class PopulationStabilityIndex:
-    """Calculates Population Stability Index (PSI) to measure distribution shift.
+    """Population Stability Index between two columns of one frame.
 
-    PSI measures the difference between an actual and expected distribution.
-    PSI < 0.1: No significant shift
-    PSI 0.1-0.25: Moderate shift
-    PSI > 0.25: Significant shift
+    Measures how far an actual distribution has moved from an expected one.
+    0.0 means identical; the scale is **unbounded above**, so lower is better
+    and the rule is ``max:``. The conventional bands:
+
+    ==============  ====================
+    PSI             reading
+    ==============  ====================
+    < 0.1           no significant shift
+    0.1 - 0.25      moderate shift
+    > 0.25          significant shift
+    ==============  ====================
+
+    Both columns must be of the same kind - both numeric or both not. A
+    numeric column against a string one used to fall through to the
+    categorical branch and compare their values as opaque keys, which returns
+    a large number for any such pair; it is an error now.
+
+    Compare `ks_test` in this module, which answers the same question on a
+    bounded 0-1 scale and needs SciPy.
     """
 
     name = "population_stability_index"
@@ -585,6 +600,25 @@ class PopulationStabilityIndex:
 
             if len(act_series) == 0 or len(exp_series) == 0:
                 return MetricResult(value=None, error="One or both series are empty")
+
+            # One numeric column against one string column fell through to the
+            # categorical branch and compared their *values* as opaque keys.
+            # Every key belonged to exactly one side, so PSI ran away:
+            #
+            #   actual=[1.0, 2.0, 3.0, 4.0]  expected=["a", "b", "c", "d"]
+            #   -> 15.64, no error, is_numeric False
+            #
+            # a large, confident drift number from a comparison that means
+            # nothing.
+            if act_series.dtype.is_numeric() != exp_series.dtype.is_numeric():
+                return MetricResult(
+                    value=None,
+                    error=(
+                        f"Cannot compare distributions of different kinds: "
+                        f"'{actual}' is {act_series.dtype} and '{expected}' is "
+                        f"{exp_series.dtype}."
+                    ),
+                )
 
             epsilon = 1e-4
             psi_value = 0.0
@@ -682,10 +716,20 @@ class PopulationStabilityIndex:
     },
 )
 class KSTest:
-    """Calculates Kolmogorov-Smirnov consistency test between two samples.
+    """Kolmogorov-Smirnov two-sample statistic between two columns of one frame.
 
-    The KS statistic represents the maximum distance between the CDFs of the
-    two distributions. A value close to 0 indicates identical distributions.
+    The maximum distance between the two CDFs, from 0.0 to 1.0. 0.0 means the
+    distributions are identical, so lower is better and the rule is ``max:``.
+    `details['p_value']` carries the significance.
+
+    **Requires SciPy**, which is the `quivra[stats]` extra. Without it the
+    metric returns an error naming the install command - it used to say only
+    "KS Test requires scipy", and scipy appeared in no dependency list at all,
+    so the metric was advertised and unusable in every default install.
+
+    Compare `population_stability_index` in this module, which answers the
+    same question - have these two distributions diverged - on an unbounded
+    scale with published bands rather than a bounded 0-1 distance.
     """
 
     name = "ks_test"
@@ -700,7 +744,17 @@ class KSTest:
             try:
                 from scipy import stats
             except ImportError:
-                return MetricResult(value=None, error="KS Test requires scipy")
+                # scipy was in no dependency list at all, so this metric was
+                # registered, advertised by `--list-metrics` and docs/METRICS.md,
+                # and could never run. It is the `stats` extra now, and the
+                # message says so the way the ingest layer's do.
+                return MetricResult(
+                    value=None,
+                    error=(
+                        "ks_test requires SciPy. Install it with: "
+                        "pip install 'quivra[stats]'"
+                    ),
+                )
 
             schema = df.collect_schema()
             if actual not in schema.names() or expected not in schema.names():
@@ -711,8 +765,20 @@ class KSTest:
             act_data = data[actual].drop_nulls()
             exp_data = data[expected].drop_nulls()
 
-            if len(data) == 0:
-                return MetricResult(value=None, error="Empty DF")
+            # On `act_data`/`exp_data`, not on `data`: the guard used to run
+            # before nulls were dropped, so an all-null column passed it and
+            # reached scipy, which failed with its own message about empty
+            # input rather than naming the column.
+            if len(act_data) == 0 or len(exp_data) == 0:
+                empty = [
+                    name
+                    for name, series in ((actual, act_data), (expected, exp_data))
+                    if len(series) == 0
+                ]
+                return MetricResult(
+                    value=None,
+                    error=f"No non-null values in {empty} - nothing to compare.",
+                )
 
             if not (act_data.dtype.is_numeric() and exp_data.dtype.is_numeric()):
                 return MetricResult(value=None, error="Requires numeric data")

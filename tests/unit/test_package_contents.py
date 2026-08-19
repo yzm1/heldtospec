@@ -156,3 +156,55 @@ def test_manifest_in_exists():
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+class TestTheAllExtraIsComplete:
+    """`quivra[all]` listed 16 of the 19 real extras.
+
+    `cloud`, `hudi`, `orc` and `streaming` were defined and left out, so
+    `pip install quivra[all]` gave you neither the streaming JSON parser nor
+    ORC nor Hudi - the seventeenth hardcoded list in this audit that had
+    drifted from what the project actually declares.
+    """
+
+    META_EXTRAS = {"all", "docs", "dev", "test"}
+
+    def _extras(self):
+        import pathlib
+
+        import tomllib
+
+        root = pathlib.Path(__file__).resolve().parents[2]
+        data = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+        return data["project"]["optional-dependencies"]
+
+    def _named_in_all(self, extras):
+        import re
+
+        return set(re.findall(r"quivra\[(\w+)\]", " ".join(extras["all"])))
+
+    def test_there_are_extras_to_check(self):
+        """Guards the two below against passing because nothing was found."""
+        extras = self._extras()
+        assert len(set(extras) - self.META_EXTRAS) > 10
+
+    def test_every_extra_is_named_in_all(self):
+        extras = self._extras()
+        missing = sorted(set(extras) - self._named_in_all(extras) - self.META_EXTRAS)
+        assert not missing, f"defined but missing from `all`: {missing}"
+
+    def test_all_names_nothing_that_does_not_exist(self):
+        extras = self._extras()
+        unknown = sorted(self._named_in_all(extras) - set(extras))
+        assert not unknown, f"named in `all` but not defined: {unknown}"
+
+    def test_scipy_is_declared_somewhere(self):
+        """`ks_test` is a registered metric that needs SciPy, and SciPy was in
+        no dependency list at all - so the metric was advertised by
+        `--list-metrics` and could never run."""
+        extras = self._extras()
+        declared = " ".join(
+            requirement for group in extras.values() for requirement in group
+        )
+        assert "scipy" in declared
+        assert "scipy" in " ".join(extras["stats"])

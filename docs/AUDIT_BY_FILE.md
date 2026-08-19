@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 152 (+1 partial, unverified) |
-| Findings open | 221 (214 fixed, 7 recorded) |
+| Audited so far | 153 (+1 partial, unverified) |
+| Findings open | 225 (218 fixed, 7 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -6996,3 +6996,78 @@ are converted to seconds, with the mixed-type case logged rather than
 silently producing nonsense. `volume_anomaly` handles `expected_count=0`
 explicitly rather than dividing by it. Neither touches the network, the
 filesystem or a subprocess.
+
+### ⚠️ `metrics/stats.py` — 727 LOC — the file that actually registers
+
+Seven of its blocks were fixed under Findings 210–212 (it is the live copy of
+what `distribution.py` duplicated). The two remaining metrics —
+`population_stability_index` and `ks_test`, 190 lines — **had no tests at all**
+and had never been read.
+
+**Finding 222 — HIGH — `ks_test` is a registered metric that cannot run.** It
+needs SciPy, and SciPy appears in **no dependency list in `pyproject.toml`** —
+not in `dependencies`, not in any extra. So it is advertised by
+`--list-metrics` and `docs/METRICS.md`, and in every default install it
+returns:
+
+```
+value=None  error='KS Test requires scipy'
+```
+
+with no way to act on it. Every other optional dependency in this project has
+an extra and an install hint — `pip install 'quivra[db]'`, `quivra[streaming]`,
+`quivra[excel]`. There is now a `stats` extra, and the message names it the
+same way.
+
+**Finding 223 — MEDIUM — PSI returned a large, confident number for a
+comparison that means nothing.** A numeric column against a string column fell
+through to the categorical branch, which compares the two columns' *values* as
+opaque keys. Every key belongs to exactly one side, so:
+
+```
+actual=[1.0, 2.0, 3.0, 4.0]  expected=["a", "b", "c", "d"]
+  -> 15.64, no error, is_numeric False
+```
+
+Against published bands where anything over 0.25 is a significant shift, 15.64
+reads as catastrophic drift; it is a type error. Mismatched kinds are now an
+error naming both dtypes. Same-kind pairs are untouched — identical numeric
+columns still score 0.0, and a categorical shift still scores 0.1622.
+
+**Finding 224 — MEDIUM — `ks_test` guarded on the wrong count.** `if len(data)
+== 0` tested the frame *before* nulls were dropped, so an all-null column
+passed the guard and reached SciPy, failing with SciPy's own message about
+empty input rather than naming the column. This is the same shape as Finding
+214, where `checked_count = len(series)` made malformed URLs read as broken
+links. Verified by stubbing `scipy.stats.ks_2samp` — the stub asserts it is
+never reached with an empty sample, and the harness self-check confirmed the
+stub was actually being used before the result was trusted.
+
+**Finding 225 — LOW — `quivra[all]` was missing four of the extras it
+declares.** Found while adding the `stats` extra:
+
+```
+extras defined:                    19 (excluding all/docs/dev/test)
+named in `all`:                    16
+defined but MISSING from `all`:    ['cloud', 'hudi', 'orc', 'streaming']
+```
+
+So `pip install quivra[all]` gave you neither the streaming JSON parser nor
+ORC nor Hudi nor the cloud bundle. The seventeenth drifted hardcoded list in
+this audit. `tests/unit/test_package_contents.py` now asserts the relationship
+in both directions, with a guard that the scan finds more than ten extras so
+it cannot pass by finding none.
+
+Both drift metrics now state their scale, direction and rule and cross-
+reference each other: PSI is **unbounded above** with the conventional bands,
+`ks_test` is a bounded 0-1 CDF distance, and both are ``max:`` rules. A test
+asserts each docstring names the other, so neither is read in isolation.
+
+Twenty-one tests, the first this half of the file has ever had. Teeth
+confirmed: 8 fail at HEAD.
+
+**verified_clean:** the PSI numeric branch falls back to the categorical path
+when the expected column has fewer distinct values than `buckets`, which is
+what stops `np.unique(bins)` collapsing the bin edges; probed with a
+90-identical-values-plus-10 skew and it holds. Neither metric touches the
+network, filesystem or a subprocess.
