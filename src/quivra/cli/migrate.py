@@ -170,7 +170,11 @@ def migrate_gx(
                 str(unsupported_count),
                 style="red" if unsupported_count > 0 else "",
             )
-            table.add_row("Success Rate", f"{result.success_rate:.1%}")
+            rate = result.success_rate
+            table.add_row(
+                "Success Rate",
+                "n/a (no expectations)" if rate is None else f"{rate:.1%}",
+            )
 
             console.print("\n")
             console.print(table)
@@ -205,8 +209,11 @@ def migrate_gx(
                 logger.warning(f"Found {unsupported_count} unsupported expectations:")
                 for exp in result.unsupported_specs:
                     logger.warning(f"  - {exp.type}")
+            rate = result.success_rate
+            rendered = "n/a (no expectations)" if rate is None else f"{rate:.1%}"
             logger.info(
-                f"Summary: {supported_count} supported, {unsupported_count} unsupported ({result.success_rate:.1%})"
+                f"Summary: {supported_count} supported, "
+                f"{unsupported_count} unsupported ({rendered})"
             )
 
             if dry_run:

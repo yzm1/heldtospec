@@ -1,7 +1,8 @@
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any
 
-from quivra.migrate.gx.mappings import ExpectationMapper, QuivraCheckDef
+from quivra.config.versioning import CURRENT_CONFIG_VERSION
+from quivra.migrate.gx.mappings import ExpectationMapper
 from quivra.migrate.gx.parser import GXExpectation, GXSuite
 
 
@@ -14,10 +15,25 @@ class MigrationResult:
     unsupported_specs: list[GXExpectation] = field(default_factory=list)
 
     @property
-    def success_rate(self) -> float:
+    def success_rate(self) -> float | None:
+        """Fraction of the suite's expectations that mapped to a check.
+
+        ``None`` when the suite had no expectations at all. This used to
+        return ``1.0``, above a comment that asked the question and picked
+        the flattering answer - so ``quivra migrate gx`` on an empty or
+        unparsed suite printed::
+
+            Supported Expectations     0
+            Unsupported Expectations   0
+            Success Rate           100.0%
+
+        and wrote a config with ``checks: []``. Nothing failed, but nothing
+        succeeded either, and 100% is the one answer that cannot be right.
+        Callers must render ``None`` rather than format it as a percentage.
+        """
         total = len(self.supported_specs) + len(self.unsupported_specs)
         if total == 0:
-            return 1.0  # Empty is 100% successful? Or 0? Let's say 1.0 because nothing failed.
+            return None
         return len(self.supported_specs) / total
 
 
@@ -76,15 +92,22 @@ def generate_config(
             checks.append(check_item)
         else:
             unsupported.append(exp)
-            # We add a comment placeholder for unsupported ones?
-            # It's hard to inject comments into a python dict -> yaml dump
-            # unless we use a specialized library or post-processing.
-            # For now, we will omit them from the 'checks' list but track them
-            # so the CLI can report them.
+            # Unsupported expectations are tracked here and reported by the
+            # CLI, but deliberately not written into the config: a plain
+            # dict -> yaml.dump cannot carry comments, so the `# TODO:
+            # Manual migration needed for: ...` line that
+            # docs/plans/PLAN_gx_migration.md section 4.3 asked for would need a
+            # round-trip YAML library or post-processing. The user sees the
+            # list on stdout instead. Recorded as IC-75.
 
     # Build the full config structure
     config = {
-        "version": "v0.2",
+        # Derived, not hardcoded. `config/versioning.py:168` carries a
+        # comment about a hardcoded 0.3 that had already drifted from
+        # CURRENT_CONFIG_VERSION once in this repo; this was the second
+        # copy of the same literal. Same value today (v0.2), so nothing
+        # changes until the schema does - which is the point.
+        "version": str(CURRENT_CONFIG_VERSION),
         "data_sources": [
             {
                 "name": source_name,

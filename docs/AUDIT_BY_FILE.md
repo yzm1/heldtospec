@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 168 (+1 partial, unverified) |
-| Findings open | 267 (259 fixed, 8 recorded) |
+| Audited so far | 169 (+1 partial, unverified) |
+| Findings open | 270 (262 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -8058,3 +8058,76 @@ imported `output/`. Re-run as an `ast` scan, three of the four disappeared.
 This is the fourteenth time a probe gave a plausible answer for the wrong
 reason, and it would have produced three false findings in packages not yet
 audited.
+
+### ⚠️ `migrate/gx/generator.py` — 111 LOC — GX suite → quivra config
+
+**Finding 268 — MEDIUM — an empty suite migrated with a "Success Rate" of
+100.0%.** `MigrationResult.success_rate` divided supported by total and, for a
+suite with no expectations at all, returned `1.0` above this:
+
+```python
+return 1.0  # Empty is 100% successful? Or 0? Let's say 1.0 because nothing failed.
+```
+
+A comment that asks the question and picks the flattering answer — the ninth
+"wonders aloud" comment in the audit, and the ninth ratio claiming a number
+over an empty denominator (209, 228, 231, 237, 242, 243, 247, 251, 259). Run
+end to end on a suite with `"expectations": []`:
+
+```
+│ Supported Expectations   │      0 │
+│ Unsupported Expectations │      0 │
+│ Success Rate             │ 100.0% │
+INFO  Quivra configuration saved to /tmp/gxprobe/empty.yaml
+```
+
+and the file it wrote ends `checks: []`. Nothing failed, but nothing succeeded
+either, and 100% is the one answer that cannot be right — it tells a user
+whose suite failed to parse that their migration was perfect. Now `None`, and
+the CLI renders `n/a (no expectations)` rather than formatting it (`f"{None:.1%}"`
+raises, so the consumer had to change with it). The genuinely-zero case is
+untouched and still reports `0.0%`: an *explicit* set of expectations none of
+which map is a defined ratio, unlike an empty one — the 251-versus-246
+distinction again.
+
+**Finding 269 — LOW — `"version": "v0.2"` was a second copy of a literal
+another module owns.** Not currently wrong — measurement killed that half of
+it, see below — but `config/versioning.py:168` carries a comment about a
+hardcoded `0.3` that *had already drifted* from `CURRENT_CONFIG_VERSION` once
+in this repo. This was the same hazard in a second place, in a generator whose
+output is meant to load without migration. Now `str(CURRENT_CONFIG_VERSION)`,
+same value today, pinned by a test that the literal does not reappear and by a
+round trip asserting `detect_version(generated) == target_version`.
+
+**Finding 270 — LOW — three dead `typing` imports and an unused
+`QuivraCheckDef`.** Same root cause as Finding 263: F401 is globally ignored
+(IC-73), so ruff never said so.
+
+Eight new tests appended to the existing `tests/unit/migrate/gx/test_generator.py`.
+Teeth confirmed: 3 fail at HEAD. The fourth — that the emitted version equals
+`CURRENT_CONFIG_VERSION` — passes at HEAD by coincidence and is a property
+test, not a regression test; that is the honest labelling.
+
+**verified_clean:**
+
+- **A plan-doc claim measurement killed.** `docs/plans/PLAN_deprecation_audit.md`
+  §7.1 flags this file's `"version": "v0.2"` with "**Action Required**: Update
+  to v0.3 or v0.4 format". Those versions do not exist:
+  `CURRENT_CONFIG_VERSION` is `v0.2`, `ConfigMigrator().target_version` is
+  `v0.2`, and `detect_version()` on a freshly generated config returns `v0.2`
+  needing no migration. Acting on that item as written would have broken a
+  working generator. The plan entry is corrected in this commit.
+- `scope: "table"` — the comment says "table scope to allow mixed column
+  checks", and `RootConfig.model_validate` does accept it. Checked because a
+  scope name is exactly the kind of string that drifts; this one has not.
+- The two `unsupported` branch comments were rewritten but nothing moved.
+  `PLAN_gx_migration.md` §4.3 asked for a `# TODO: Manual migration needed
+  for: ...` line in the generated YAML; `yaml.dump` of a plain dict cannot
+  carry comments, so the CLI prints the list instead. That is a real gap
+  between a plan and the code, but implementing it needs a round-trip YAML
+  library — recorded as IC-75 rather than done here.
+- **An over-reach talked out of.** A suite where 0 of 2 expectations map still
+  writes a config with `checks: []` and exits 0. The CLI reports `0.0%` and a
+  red table of what it skipped, so the user is told; whether `migrate gx`
+  should *fail* when nothing migrated is a CLI design question, not a
+  generator defect. IC-76.

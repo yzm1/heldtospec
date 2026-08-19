@@ -115,9 +115,15 @@ This document catalogs all deprecated features, legacy code, and backward-compat
 ## 7. Config v0.1 → v0.2 Migration
 
 ### 7.1 GX Migration Generator
-- **Location**: `src/quivra/migrate/gx/generator.py:79`
-- **Generates**: `"version": "v0.2"` in migrated configs
-- **Action Required**: Update to v0.3 or v0.4 format
+- **Location**: `src/quivra/migrate/gx/generator.py`
+- **Generates**: `str(CURRENT_CONFIG_VERSION)` in migrated configs
+- **Action Required**: None. This item said "update to v0.3 or v0.4
+  format"; those versions do not exist. `CURRENT_CONFIG_VERSION` is
+  `v0.2`, `ConfigMigrator().target_version` is `v0.2`, and
+  `detect_version()` on a generated config returns `v0.2` needing no
+  migration - acting on this as written would have broken a working
+  generator. The literal is now derived from the constant instead of
+  duplicated, so the question cannot arise again (Finding 269).
 
 ---
 
