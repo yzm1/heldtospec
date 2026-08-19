@@ -2,15 +2,73 @@ import json
 
 import polars as pl
 
+from quivra.log import logger
 from quivra.metric_result import MetricResult
 from quivra.registry import register
 
+#: Every metric here matches a pattern against text. Four of the six used to
+#: reach `str.contains` on whatever column they were handed and raise::
+#:
+#:     email_format   on an Int64 column -> MetricError: expected String type, got: i64
+#:
+#: which fails the whole run - and `scope: each_column` applies a metric to
+#: every column of the dataset, so one numeric column was enough. A fifth,
+#: `phone_format`, caught it and returned an error; `json_parseable` returned
+#: **0.0**, claiming every value was invalid JSON. Three behaviours across six
+#: siblings, one of them a wrong answer rather than a refusal.
+#:
+#: `basic_stats` settled this shape already (Finding 194): the wrong dtype is
+#: None with a warning, not an exception and not a score.
+STRING_DTYPES = (pl.String, pl.Utf8, pl.Categorical)
 
-@register
+
+def _text_column(
+    df: pl.LazyFrame, metric_name: str
+) -> tuple[str | None, MetricResult | None]:
+    """The single text column of a slice, or the result to return instead."""
+    schema = df.collect_schema()
+    names = schema.names()
+    if not names:
+        return None, MetricResult(
+            value=None, error="No columns in slice - nothing to check."
+        )
+    column = names[0]
+    dtype = schema[column]
+    if dtype not in STRING_DTYPES and dtype != pl.Null:
+        logger.warning(
+            "Metric '%s' applied to non-string column '%s' (type: %s). Returning None.",
+            metric_name,
+            column,
+            dtype,
+        )
+        # `value=None` and no `error`: an `error` fails the run, and at
+        # `scope: each_column` a text metric meets a numeric column as a matter
+        # of course. That is the shape `basic_stats` settled on for the mirror
+        # case, and since Finding 200 a threshold attached to a None is
+        # reported as unevaluated rather than silently skipped.
+        return None, MetricResult(
+            value=None,
+            details={"reason": f"Column '{column}' is not a string type ({dtype})"},
+        )
+    return column, None
+
+
+@register(description="Ratio (0-1) of values matching a valid email format")
 class EmailFormatCheck:
-    """Calculates the percentage of values that match a valid email format.
-    Ignores nulls.
-    Returns a score between 0.0 and 1.0.
+    """Ratio (0-1) of values matching a practical email pattern.
+
+    All six metrics in this module return a **ratio from 0.0 to 1.0** where
+    higher is better, so the rule is ``min:`` - `min: 1.0` demands that every
+    value matches. Their summary lines said "percentage" while the next line
+    said "score between 0.0 and 1.0"; the registered description is what
+    `quivra plugins list` prints, so `max: 5` meaning five percent would have
+    meant five hundred.
+
+    Nulls are ignored. A column with nothing left after dropping them scores
+    1.0 - there are no invalid values - while a slice with no column at all is
+    `None` with an error, since there is nothing to have an opinion about.
+    A non-string column is also `None`, with a warning, rather than an
+    exception.
     """
 
     name = "email_format"
@@ -20,12 +78,9 @@ class EmailFormatCheck:
     EMAIL_REGEX = r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$"
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
-        schema = df.collect_schema()
-        col_names = schema.names()
-        if not col_names:
-            return MetricResult(value=0.0)
-
-        col_name = col_names[0]
+        col_name, refusal = _text_column(df, self.name)
+        if refusal is not None:
+            return refusal
 
         # Count total non-nulls
         total_count = df.select(pl.col(col_name).drop_nulls().count()).collect().item()
@@ -46,11 +101,22 @@ class EmailFormatCheck:
         return MetricResult(value=score)
 
 
-@register
+@register(description="Ratio (0-1) of values matching a valid URL format")
 class UrlFormatCheck:
-    """Calculates the percentage of values that match a valid URL format.
-    Ignores nulls.
-    Returns a score between 0.0 and 1.0.
+    """Ratio (0-1) of values matching an http(s) URL pattern.
+
+    All six metrics in this module return a **ratio from 0.0 to 1.0** where
+    higher is better, so the rule is ``min:`` - `min: 1.0` demands that every
+    value matches. Their summary lines said "percentage" while the next line
+    said "score between 0.0 and 1.0"; the registered description is what
+    `quivra plugins list` prints, so `max: 5` meaning five percent would have
+    meant five hundred.
+
+    Nulls are ignored. A column with nothing left after dropping them scores
+    1.0 - there are no invalid values - while a slice with no column at all is
+    `None` with an error, since there is nothing to have an opinion about.
+    A non-string column is also `None`, with a warning, rather than an
+    exception.
     """
 
     name = "url_format"
@@ -59,12 +125,9 @@ class UrlFormatCheck:
     URL_REGEX = r"^(http|https)://[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(/.*)?$"
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
-        schema = df.collect_schema()
-        col_names = schema.names()
-        if not col_names:
-            return MetricResult(value=0.0)
-
-        col_name = col_names[0]
+        col_name, refusal = _text_column(df, self.name)
+        if refusal is not None:
+            return refusal
 
         total_count = df.select(pl.col(col_name).drop_nulls().count()).collect().item()
 
@@ -81,10 +144,40 @@ class UrlFormatCheck:
         return MetricResult(value=score)
 
 
-@register
+@register(
+    description="Ratio (0-1) of values that are valid UUIDs",
+    parameters={
+        "version": {
+            "type": int,
+            "required": False,
+            "default": None,
+            "description": (
+                "UUID version to require. 4 (the default) demands a version-4 "
+                "UUID; anything else accepts any UUID shape."
+            ),
+        },
+    },
+)
 class UuidFormatCheck:
-    """Check percentage of values that are valid UUIDs.
-    Returns score 0.0 to 1.0.
+    """Ratio (0-1) of values that are valid UUIDs.
+
+    `version` selects the pattern: 4 (the default) requires a version-4 UUID,
+    anything else accepts any UUID shape. It was a constructor argument only,
+    and the registry instantiates metric classes with no arguments, so no
+    config could reach it - this metric always demanded v4.
+
+    All six metrics in this module return a **ratio from 0.0 to 1.0** where
+    higher is better, so the rule is ``min:`` - `min: 1.0` demands that every
+    value matches. Their summary lines said "percentage" while the next line
+    said "score between 0.0 and 1.0"; the registered description is what
+    `quivra plugins list` prints, so `max: 5` meaning five percent would have
+    meant five hundred.
+
+    Nulls are ignored. A column with nothing left after dropping them scores
+    1.0 - there are no invalid values - while a slice with no column at all is
+    `None` with an error, since there is nothing to have an opinion about.
+    A non-string column is also `None`, with a warning, rather than an
+    exception.
     """
 
     name = "uuid_format"
@@ -92,16 +185,20 @@ class UuidFormatCheck:
     def __init__(self, version: int = 4):
         self.version = version
 
-    def __call__(self, df: pl.LazyFrame) -> MetricResult:
-        schema = df.collect_schema()
-        col_names = schema.names()
-        if not col_names:
-            return MetricResult(value=0.0)
+    def __call__(self, df: pl.LazyFrame, version: int | None = None) -> MetricResult:
+        # `version` was a constructor argument only, and the registry
+        # instantiates metric classes with no arguments, so no config could
+        # reach it - `uuid_format` always demanded v4. Same shape as the
+        # Z-score cutoff in Finding 221.
+        if version is None:
+            version = self.version
 
-        col_name = col_names[0]
+        col_name, refusal = _text_column(df, self.name)
+        if refusal is not None:
+            return refusal
 
         # UUID regex
-        if self.version == 4:
+        if version == 4:
             pattern = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
         else:
             # Generic UUID
@@ -121,21 +218,33 @@ class UuidFormatCheck:
         return MetricResult(value=match_count / total_count)
 
 
-@register
+@register(description="Ratio (0-1) of values that parse as JSON")
 class JsonParseableCheck:
-    """Check percentage of values that are valid JSON strings.
-    Returns score 0.0 to 1.0.
+    """Ratio (0-1) of values that parse as JSON.
+
+    Note this one is a Python loop over the collected column - Polars has no
+    cheap JSON-validity expression - so it is the slowest metric here.
+
+    All six metrics in this module return a **ratio from 0.0 to 1.0** where
+    higher is better, so the rule is ``min:`` - `min: 1.0` demands that every
+    value matches. Their summary lines said "percentage" while the next line
+    said "score between 0.0 and 1.0"; the registered description is what
+    `quivra plugins list` prints, so `max: 5` meaning five percent would have
+    meant five hundred.
+
+    Nulls are ignored. A column with nothing left after dropping them scores
+    1.0 - there are no invalid values - while a slice with no column at all is
+    `None` with an error, since there is nothing to have an opinion about.
+    A non-string column is also `None`, with a warning, rather than an
+    exception.
     """
 
     name = "json_parseable"
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
-        schema = df.collect_schema()
-        col_names = schema.names()
-        if not col_names:
-            return MetricResult(value=0.0)
-
-        col_name = col_names[0]
+        col_name, refusal = _text_column(df, self.name)
+        if refusal is not None:
+            return refusal
 
         def is_valid_json(val):
             if val is None:
@@ -164,10 +273,39 @@ class JsonParseableCheck:
             return MetricResult(value=None, error=str(e))
 
 
-@register
+@register(
+    description="Ratio (0-1) of values matching a phone-number pattern",
+    parameters={
+        "country": {
+            "type": str,
+            "required": False,
+            "default": None,
+            "description": (
+                "'US' selects a US-specific pattern; anything else uses a "
+                "generic one. Defaults to generic."
+            ),
+        },
+    },
+)
 class PhoneFormatCheck:
-    """Check if strings are valid phone numbers.
-    Returns score 0.0 to 1.0.
+    """Ratio (0-1) of values matching a phone-number pattern.
+
+    `country="US"` selects a US-specific pattern; anything else uses a generic
+    one. It was a constructor argument only, so no config could reach it and
+    the US branch was unreachable in every shipped run.
+
+    All six metrics in this module return a **ratio from 0.0 to 1.0** where
+    higher is better, so the rule is ``min:`` - `min: 1.0` demands that every
+    value matches. Their summary lines said "percentage" while the next line
+    said "score between 0.0 and 1.0"; the registered description is what
+    `quivra plugins list` prints, so `max: 5` meaning five percent would have
+    meant five hundred.
+
+    Nulls are ignored. A column with nothing left after dropping them scores
+    1.0 - there are no invalid values - while a slice with no column at all is
+    `None` with an error, since there is nothing to have an opinion about.
+    A non-string column is also `None`, with a warning, rather than an
+    exception.
     """
 
     name = "phone_format"
@@ -175,16 +313,19 @@ class PhoneFormatCheck:
     def __init__(self, country: str = "Generic"):
         self.country = country
 
-    def __call__(self, df: pl.LazyFrame) -> MetricResult:
-        schema = df.collect_schema()
-        col_names = schema.names()
-        if not col_names:
-            return MetricResult(value=0.0)
+    def __call__(self, df: pl.LazyFrame, country: str | None = None) -> MetricResult:
+        # Constructor-only, like `uuid_format`'s `version`: the US branch below
+        # was unreachable from any config, so this metric always used the
+        # generic pattern.
+        if country is None:
+            country = self.country
 
-        col_name = col_names[0]
+        col_name, refusal = _text_column(df, self.name)
+        if refusal is not None:
+            return refusal
 
         # Regex patterns
-        if self.country.upper() == "US":
+        if country.upper() == "US":
             pattern = r"^(\+1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}$"
         else:
             # Generic
@@ -212,24 +353,37 @@ class PhoneFormatCheck:
             return MetricResult(value=None, error=str(e))
 
 
-@register
+@register(
+    description=(
+        "Ratio (0-1) of values free of the Unicode replacement character U+FFFD"
+    )
+)
 class EncodingCheck:
-    """Checks for the presence of the Unicode replacement character (U+FFFD).
-    This often indicates a decoding error when the data was originally loaded.
-    Ignores nulls.
-    Returns the percentage of strings that DO NOT contain the replacement character.
-    Score 1.0 = Clean.
+    """Ratio (0-1) of values free of the Unicode replacement character (U+FFFD).
+
+    U+FFFD usually means the data was decoded with the wrong codec when it was
+    loaded, so 1.0 is clean and lower means more damaged values.
+
+    All six metrics in this module return a **ratio from 0.0 to 1.0** where
+    higher is better, so the rule is ``min:`` - `min: 1.0` demands that every
+    value matches. Their summary lines said "percentage" while the next line
+    said "score between 0.0 and 1.0"; the registered description is what
+    `quivra plugins list` prints, so `max: 5` meaning five percent would have
+    meant five hundred.
+
+    Nulls are ignored. A column with nothing left after dropping them scores
+    1.0 - there are no invalid values - while a slice with no column at all is
+    `None` with an error, since there is nothing to have an opinion about.
+    A non-string column is also `None`, with a warning, rather than an
+    exception.
     """
 
     name = "encoding_check"
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
-        schema = df.collect_schema()
-        col_names = schema.names()
-        if not col_names:
-            return MetricResult(value=0.0)
-
-        col_name = col_names[0]
+        col_name, refusal = _text_column(df, self.name)
+        if refusal is not None:
+            return refusal
 
         total_count = df.select(pl.col(col_name).drop_nulls().count()).collect().item()
 

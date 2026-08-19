@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 153 (+1 partial, unverified) |
-| Findings open | 225 (218 fixed, 7 recorded) |
+| Audited so far | 154 (+1 partial, unverified) |
+| Findings open | 229 (222 fixed, 7 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -7071,3 +7071,77 @@ when the expected column has fewer distinct values than `buckets`, which is
 what stops `np.unique(bins)` collapsing the bin edges; probed with a
 90-identical-values-plus-10 skew and it holds. Neither metric touches the
 network, filesystem or a subprocess.
+
+### ⚠️ `metrics/string_checks.py` — 247 LOC — format checks on text columns
+
+Six metrics that all answer "what fraction of this column matches a pattern",
+and they disagreed with each other in four different ways.
+
+**Finding 226 — HIGH — four of the six aborted the run on a non-string
+column.** They reached `str.contains` on whatever they were handed:
+
+```
+email_format    on an Int64 column -> RAISES MetricError: expected String type, got: i64
+url_format      on an Int64 column -> RAISES MetricError
+uuid_format     on an Int64 column -> RAISES MetricError
+encoding_check  on an Int64 column -> RAISES MetricError
+phone_format    on an Int64 column -> error result (fails the run too)
+json_parseable  on an Int64 column -> 0.0
+```
+
+`scope: each_column` applies a metric to every column of the dataset, so one
+numeric column was enough to fail the whole run. Three behaviours across six
+siblings — and `json_parseable`'s 0.0 is the worst of them: a wrong answer
+("every value is invalid JSON") rather than a refusal.
+
+`basic_stats` settled this shape under Finding 194: the wrong dtype is `None`
+with a warning, not an exception and not a score. All six now share one guard
+that does exactly that, with the column and dtype in `details['reason']`. It
+returns **no `error`**, deliberately — an `error` fails the run, which is no
+better than raising. Verified end to end: `scope: each_column` over a
+two-column CSV now warns on the numeric column and exits 0.
+
+**Finding 227 — MEDIUM — two capabilities that no config could reach.**
+`UuidFormatCheck.__init__(version=4)` and
+`PhoneFormatCheck.__init__(country="Generic")` are constructor arguments, and
+the registry instantiates metric classes with no arguments — so
+`get_metric_metadata(...).parameters` was `None` for both. `phone_format`
+always used the generic pattern and its entire US branch was unreachable in
+any shipped run; `uuid_format` always demanded v4. This is the same shape as
+Finding 221, where the Z-score cutoff was readable only out of the metric's
+registered name.
+
+Both are registered parameters now, falling back to the constructor value so
+the direct-construction form in the existing tests keeps working. Pinned by
+tests that show the parameter *changes* the answer — the US pattern accepts
+`(555) 555-5555` where the generic one rejects it, and `version=1` accepts a
+v1 UUID the default rejects — so a parameter that silently did nothing would
+fail.
+
+**Finding 228 — LOW — "nothing to check" scored 0.0 or 1.0 depending on the
+shape.** A slice with no columns returned **0.0**, the worst possible score,
+while a column of nothing but nulls returned **1.0**, the best — both being
+the same situation. All six agreed with each other and contradicted
+themselves. The all-null answer is right (there are no invalid values); the
+no-column case is now `None` with an error, since there is nothing to have an
+opinion about.
+
+**Finding 229 — LOW — every docstring called a 0-1 ratio a percentage, two
+lines above saying otherwise.** *"Calculates the percentage of values that
+match a valid email format. ... Returns a score between 0.0 and 1.0."* The
+first line is the registered description, which is what `quivra plugins list`
+prints, so `max: 5` meaning five percent meant five hundred. This is Finding
+207 again, in six places. All six now read `Ratio (0-1) of ...`, and a test
+asserts no description in the module says "percentage" while the value stays
+in [0, 1].
+
+Thirty-nine tests, including the property stated once — the six must not
+disagree about the same input — and the cases that must not move. Teeth
+confirmed: 36 fail at HEAD.
+
+**verified_clean:** the direction is uniform here, unlike `schema_checks.py`
+(Finding 219) — all six are ratios where higher is better and the rule is
+``min:``. `json_parseable` is a Python loop over the collected column, which
+the code's own comment explains as unavoidable (Polars has no JSON-validity
+expression); that is now in the docstring so a user knows it is the slow one.
+None of the six touches the network, filesystem or a subprocess.
