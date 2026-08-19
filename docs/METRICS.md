@@ -33,7 +33,7 @@ All metrics operate on Polars LazyFrames and handle missing values gracefully.
 
 | Metric Name | Category | Description |
 |------------|----------|-------------|
-| `ResearchSourceUrlValidity` | Research | Checks validity of URLs in a column. |
+| `research_source_url_validity` | Research | HTTP-checks URLs in a column. Makes outbound network requests; requires `allow_network: true`. |
 | `allowed_values` | Validity | Checks if values are in a whitelist. |
 | `business_hours_check` | Table | Checks if timestamps are within business hours. |
 | `cardinality_ratio` | Integrity | Calculates FK:PK ratio (children per parent). |
@@ -89,7 +89,7 @@ All metrics operate on Polars LazyFrames and handle missing values gracefully.
 | `referential_integrity_legacy` | Integrity | Legacy FK check. |
 | `referential_integrity_percentage` | Integrity | Percentage of FK violations. |
 | `regex_match` | Validity | Regex pattern matching. |
-| `research_source_hallucination_proxy` | Experimental | LLM check for citations. |
+| `research_source_hallucination_proxy` | Experimental | Substring/length heuristic for citations. Not an LLM check. |
 | `row_count` | Basic Stats | Total row count. |
 | `row_count_range` | Basic Stats | Checks if row count is in range. |
 | `schema_match` | Table | Checks schema consistency. |
@@ -208,8 +208,8 @@ Metrics for specialized or LLM-based analysis.
 
 - **`expr_check`** (Param: `expression`): Evaluates custom Polars expression.
 - **`judge_expert_score_consistency`**: Compares judge vs. expert scores.
-- **`research_source_hallucination_proxy`**: LLM-based check for citation plausibility.
-- **`ResearchSourceUrlValidity`**: Checks HTTP status of URLs.
+- **`research_source_hallucination_proxy`**: placeholder heuristic (length over 10 plus one of "Journal", "Conf", "Vol" or a digit). No LLM is involved.
+- **`research_source_url_validity`**: Checks HTTP status of URLs. Opens connections to addresses taken from your data, so it does nothing unless `allow_network: true` is set; private/loopback addresses are refused unless `allow_private_hosts: true`, redirects are not followed, and at most `max_urls` (100) are checked per run. The old name `ResearchSourceUrlValidity` still resolves.
 
 ---
 

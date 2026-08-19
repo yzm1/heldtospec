@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 149 (+1 partial, unverified) |
-| Findings open | 212 (205 fixed, 7 recorded) |
+| Audited so far | 150 (+1 partial, unverified) |
+| Findings open | 216 (209 fixed, 7 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -6759,3 +6759,90 @@ never used — removed with the rest of the file, but measurement first showed
 the removal saves nothing at runtime, since `stats.py` uses numpy thirteen
 times and both load on the same package import. Recorded so the "unused import
 costs startup time" hypothesis is not raised again.
+
+### ⚠️ `metrics/network/source_validation.py` — 185 LOC — URL and citation checks
+
+**Finding 213 — HIGH (security) — the only metric that opens a network
+connection did so by default, to addresses taken from the file being
+validated.** Reproduced against a local server, so nothing left the machine:
+
+```
+frame = {"sources": [["http://127.0.0.1:PORT/secret-0", ... x5]]}
+ResearchSourceUrlValidity()(frame)
+
+  paths fetched: ['/secret-0', '/secret-1', '/secret-2', '/secret-3', '/secret-4']
+  5 requests in 0.045s, sequential
+```
+
+Three separate problems in one metric:
+
+- **The addresses come from the data.** Running quivra over an untrusted file
+  pointed it at anything reachable from wherever it happens to run — a cloud
+  instance-metadata endpoint on 169.254.169.254, an internal admin service —
+  and reported the status codes back in `details['error_codes']`, which makes
+  it a usable probe.
+- **`allow_redirects=True`**, so one public URL in the data could forward the
+  request somewhere private.
+- **Unbounded and sequential**, at a five-second timeout: a 10,000-row column
+  is over thirteen hours, and the same data gives a different answer depending
+  on the network.
+
+`allow_network` must now be set for it to run at all; without it the metric
+returns an error naming the parameter and issues zero requests. With it,
+redirects are not followed, addresses resolving to loopback / link-local /
+private / reserved ranges are refused unless `allow_private_hosts` is set
+(resolution failure counts as private — refusing is the safe answer when we
+cannot tell), and at most `max_urls` (100) are checked, with `total_count` and
+`truncated` in details so the cap is not silent.
+
+**Finding 214 — MEDIUM — malformed strings were reported as broken links.**
+`checked_count` was `len(series)` — the number of *values*, not the number
+checked — and `invalid_count = checked_count - valid_count`, so anything
+`_check_url_status` declined to contact was counted as a failure. The existing
+test's own comment gives it away: *"Invalid: notfound (404), error (500),
+timeout (Exception), invalid-url (Exception) -> 4"* — `invalid-url` is not an
+exception, it is never contacted. `checked_count` now means what it says,
+`skipped_count` holds the rest, and the percentage is over what was actually
+checked (the fixture moves from 33.33 to 40.0 for that reason).
+
+A column where **nothing** could be checked used to score 100.0 — "every
+source valid" about data where no request was made. It now returns `None` with
+an error saying so, the same treatment as Finding 209.
+
+**Finding 215 — MEDIUM — a metric that claimed to use an LLM and did not.**
+`ResearchSourceHallucinationProxy`'s docstring read *"Uses an LLM to check if
+citation strings seem plausible"* and it logged a warning naming
+`OPENAI_API_KEY`. The implementation is:
+
+```python
+len(citation) > 10 and ("Journal" in c or "Conf" in c or "Vol" in c
+                        or any(ch.isdigit() for ch in c))
+```
+
+No LLM, no API key, no network. A confident percentage printed under the word
+"hallucination" while running a four-substring check is worse than reporting
+nothing. The docstring, the registered description, the warning and
+`docs/METRICS.md` now say what it actually computes. The value is unchanged.
+Its percentage is also over **distinct** citations — the column is
+de-duplicated first — so `details['basis']` names that, as in Finding 206.
+
+**Finding 216 — LOW — the only non-snake_case metric name in the registry.**
+`ResearchSourceUrlValidity` registered under its class name because it had no
+`name` attribute, so a config had to write CamelCase where all eighty-one
+other metrics are snake_case. It is now `research_source_url_validity`, with
+the old name kept as a deprecated alias that logs what to change it to —
+removing it outright would be the kind of silent break this audit keeps
+finding.
+
+Fourteen tests, all against a local HTTP server or a mocked `requests.head`.
+Teeth confirmed: 15 fail at HEAD.
+
+**One existing test needed updating, and it is the fourth category — my change
+altered the contract, so the test had to follow.** It called the metric with
+no parameters and now needs `allow_network=True, allow_private_hosts=True`.
+Not vacuous, not mislabelled, not asserting a defect: it was testing the
+checking logic correctly under the old contract.
+
+**verified_clean:** `requests` is a hard dependency in `pyproject.toml`, not an
+extra, so the `except ImportError: return 503` branch is unreachable in a
+normal install — left alone rather than "fixed" on a hypothesis.
