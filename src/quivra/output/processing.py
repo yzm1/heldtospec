@@ -68,6 +68,30 @@ def results_to_dataframe(results: list[dict[str, Any]]) -> pl.DataFrame:
             # Legacy value - serialize complex types
             row["value"] = _serialize_value(value, result.get("metric", "unknown"))
 
+        # Serialise every remaining complex field, not just `value`.
+        #
+        # `evaluator._process_metric_result` already unpacks a MetricResult, so
+        # records arriving here have a scalar `value` and take the branch above
+        # - and it sets `output["details"] = json_safe(result.details)`, which
+        # returns a **dict**. That dict went straight into Polars as a Struct,
+        # and `--format csv` then failed outright on any metric with details:
+        #
+        #   details  Struct({'numeric_looking': Int64, 'checked': Int64, ...})
+        #   polars.exceptions.ComputeError: CSV format does not support nested data
+        #   quivra.errors.ConfigError: Failed to write output: CSV format does not
+        #       support nested data
+        #
+        # `MetricResult.to_output_row()` - the path the tests exercise - JSON
+        # encodes details, so the two producers disagreed and only the tested
+        # one was correct. See IC-80 for aligning the evaluator; serialising
+        # here is the boundary guard that makes any field safe for any format.
+        metric_label = result.get("metric", "unknown")
+        for key, field in list(row.items()):
+            if key == "value":
+                continue
+            if isinstance(field, (dict, list)):
+                row[key] = _serialize_value(field, metric_label)
+
         processed_rows.append(row)
 
     # Create DataFrame
@@ -93,12 +117,13 @@ def results_to_dataframe(results: list[dict[str, Any]]) -> pl.DataFrame:
         if col not in columns_order:
             columns_order.append(col)
 
-    # Reorder DataFrame
+    # Reorder DataFrame. This used to `select` twice - once guarded, once in
+    # the return - which was dead work either way.
     if columns_order:
         logger.debug(f"Reordering output columns to: {columns_order}")
         df = df.select(columns_order)
 
-    return df.select(columns_order)
+    return df
 
 
 def _serialize_value(value: Any, metric_name: str) -> Any:

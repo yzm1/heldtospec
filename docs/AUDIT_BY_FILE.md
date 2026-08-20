@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 180 (+1 partial, unverified) |
-| Findings open | 294 (286 fixed, 8 recorded) |
+| Audited so far | 181 (+1 partial, unverified) |
+| Findings open | 296 (288 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -8864,3 +8864,70 @@ with the additions: 5 -> 22, and 3058 + 17 = 3075.
   catches everything and logs, `JsonOutput` silently prints to stdout when no
   path is given. Not changed — that is a package-level contract question for
   the `output/` summary, not a defect in any one target.
+
+### 🔴 `output/processing.py` — 130 LOC — evaluator records → DataFrame
+
+**Finding 295 — HIGH — `--format csv` failed outright on any metric that
+returns `details`.** Reproduced end to end:
+
+```
+$ quivra -c cfg.yaml --format csv     # a config using type_mismatch_check
+polars.exceptions.ComputeError: CSV format does not support nested data
+quivra.errors.ConfigError: Failed to write output: CSV format does not support nested data
+```
+
+Two producers of an output record disagreed, and only the tested one was
+correct. `MetricResult.to_output_row()` JSON-encodes details — and that is the
+path **every one of the twenty-one existing tests in this file exercises**. The
+pipeline does not use it: `evaluator._process_metric_result` unpacks the
+MetricResult itself and sets `output["details"] = json_safe(result.details)`,
+where `json_safe` returns a **dict**. So the record arriving here has a scalar
+`value` (taking the legacy branch, which serialises only `value`) and a raw
+dict sitting beside it, which Polars inferred as a Struct:
+
+```
+details  Struct({'numeric_looking': Int64, 'checked': Int64, 'nulls_excluded': Int64, 'dtype': String})  <-- NESTED
+```
+
+Same shape as Finding 289: the tests covered a code path production never
+takes. And it is now reachable for many metrics — the `metrics/` audit added
+`details` to several of them precisely so a denominator could be inspected.
+
+Fixed at the boundary: every complex field is serialised, not just `value`.
+CSV now writes, and JSON output is byte-identical to before (details was
+already a JSON string there, which is what the existing tests assert). Aligning
+the evaluator so the two producers agree at source is **IC-80**, for when
+`evaluator.py` is audited.
+
+**Finding 296 — LOW — the column reorder ran twice.** `df =
+df.select(columns_order)` inside a guard, then `return df.select(columns_order)`
+again. Dead work either way, and if `columns_order` had ever been empty the
+guarded call would be skipped while the return produced a zero-column frame.
+Now selected once.
+
+Nine tests appended to `tests/unit/test_output_serialization.py`, which had
+**twenty-one**. Teeth confirmed: 5 fail at HEAD. The new tests use the
+**evaluator's** record shape deliberately rather than `MetricResult`, and carry
+a guard asserting `json_safe` really does return a dict — so if IC-80 is acted
+on later, the suite says so instead of these quietly going vacuous.
+
+**verified_clean, and an eighteenth wrong-reason probe — my own:**
+
+- My first probe reported `details: String` and concluded the file was fine.
+  It was wrong for a subtle reason: I built the fixture from two rows with
+  **different** details keys, and with mixed keys Polars gives up on a Struct
+  and infers String. The mixing I added to test one thing masked the very
+  defect I was looking for. The single-row real case is a Struct. There is now
+  a test for the mixed-key case specifically, because it is the normal one.
+- A second wrong turn: I then read `MetricResult.to_output_row()`, saw it
+  JSON-encode details correctly, and nearly recorded the file as clean. Only
+  instrumenting the **real CLI run** — a spy on `CsvOutput.write` printing the
+  frame's schema — showed the Struct. Reading the producer I assumed was in use
+  would have missed it entirely.
+- `_serialize_value`'s own behaviour is correct and unchanged: dict/list →
+  JSON, other non-scalars → `str()` with a warning.
+- The empty-input schema (`task_name, metric, column, value`, no `details` or
+  `error`) differs from the populated one, but `results_to_dataframe([])` is
+  reached only by `validate_only`, which emits no output at all — and an empty
+  `validate:` config is already refused upstream with *"Nothing to check"*. Not
+  a defect; recorded so the asymmetry is not mistaken for one later.

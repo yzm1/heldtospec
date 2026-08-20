@@ -301,3 +301,138 @@ class TestSerializeValue:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+class TestDetailsFromTheEvaluatorAreSerialised:
+    """`--format csv` failed outright on any metric that returns details.
+
+    There are two producers of an output record and they disagreed.
+    `MetricResult.to_output_row()` JSON-encodes details - and that is the path
+    every existing test in this file exercises. The *pipeline* does not use it:
+    `evaluator._process_metric_result` unpacks the MetricResult itself and sets
+    ``output["details"] = json_safe(result.details)``, which returns a **dict**.
+    That dict reached Polars as a Struct::
+
+        details  Struct({'numeric_looking': Int64, 'checked': Int64, ...})
+        polars.exceptions.ComputeError: CSV format does not support nested data
+        quivra.errors.ConfigError: Failed to write output: CSV format does not
+            support nested data
+
+    reproduced end to end with `quivra -c cfg --format csv` on a config using
+    `type_mismatch_check`. So the tested producer was correct and the live one
+    was not - the same shape as Finding 289.
+
+    These tests use the **evaluator's** record shape deliberately, not
+    `MetricResult`, because that is what production hands over.
+    """
+
+    def _evaluator_style_record(self, details=None, error=None):
+        """What `_process_metric_result` actually produces: a scalar value and,
+        alongside it, a raw dict for details."""
+        row = {"task_name": "t", "metric": "type_mismatch_check", "column": "a"}
+        if error:
+            row["value"] = f"ERROR: {error}"
+            row["error"] = error
+        else:
+            row["value"] = 66.66
+        if details is not None:
+            row["details"] = details
+        return row
+
+    def test_the_evaluator_really_emits_a_dict_not_a_string(self):
+        """Guard: pin the assumption these tests are built on. If the evaluator
+        starts JSON-encoding details itself (IC-80), this says so rather than
+        the tests below quietly becoming vacuous."""
+        from quivra.evaluator import json_safe
+
+        assert isinstance(json_safe({"a": 1}), dict)
+
+    def test_a_details_dict_becomes_a_string_column(self):
+        from quivra.output.processing import results_to_dataframe
+
+        df = results_to_dataframe(
+            [self._evaluator_style_record(details={"checked": 3, "dtype": "String"})]
+        )
+        assert df.schema["details"] == pl.String
+
+    def test_the_frame_can_be_written_as_csv(self):
+        """The failure a user actually hit."""
+        from quivra.output.processing import results_to_dataframe
+
+        df = results_to_dataframe(
+            [self._evaluator_style_record(details={"checked": 3, "dtype": "String"})]
+        )
+        csv = df.write_csv()
+        assert "details" in csv.splitlines()[0]
+        assert "checked" in csv
+
+    def test_the_serialised_details_round_trip_as_json(self):
+        import json
+
+        from quivra.output.processing import results_to_dataframe
+
+        original = {"numeric_looking": 2, "checked": 3, "dtype": "String"}
+        df = results_to_dataframe([self._evaluator_style_record(details=original)])
+        assert json.loads(df["details"][0]) == original
+
+    def test_rows_with_different_details_keys_still_write_csv(self):
+        """Mixed keys are the normal case - different metrics report different
+        things. (This is also how my first probe misled me: with mixed keys
+        Polars gave up on a Struct and inferred String, hiding the defect.)"""
+        from quivra.output.processing import results_to_dataframe
+
+        rows = [
+            self._evaluator_style_record(details={"checked": 3}),
+            self._evaluator_style_record(details={"denominator": 4, "unit": "%"}),
+        ]
+        df = results_to_dataframe(rows)
+        assert df.schema["details"] == pl.String
+        assert df.write_csv()
+
+    def test_an_error_string_is_untouched(self):
+        """The case that must stay quiet - `error` is already a string."""
+        from quivra.output.processing import results_to_dataframe
+
+        df = results_to_dataframe([self._evaluator_style_record(error="boom")])
+        assert df.schema["error"] == pl.String
+        assert df["error"][0] == "boom"
+
+    def test_a_scalar_metadata_field_is_untouched(self):
+        from quivra.output.processing import results_to_dataframe
+
+        row = self._evaluator_style_record(details={"a": 1})
+        row["duration_ms"] = 2.5
+        row["scope"] = "each_column"
+        df = results_to_dataframe([row])
+        assert df["duration_ms"][0] == 2.5
+        assert df["scope"][0] == "each_column"
+
+    def test_a_list_valued_metadata_field_is_serialised_too(self):
+        """The guard is on any complex field, not a hardcoded `details`."""
+        from quivra.output.processing import results_to_dataframe
+
+        row = self._evaluator_style_record()
+        row["columns_seen"] = ["a", "b"]
+        df = results_to_dataframe([row])
+        assert df.schema["columns_seen"] == pl.String
+        assert df.write_csv()
+
+    def test_the_metric_result_path_is_unchanged(self):
+        """The other producer must keep working identically."""
+        import json
+
+        from quivra.metric_result import MetricResult
+        from quivra.output.processing import results_to_dataframe
+
+        df = results_to_dataframe(
+            [
+                {
+                    "task_name": "t",
+                    "metric": "m",
+                    "column": "a",
+                    "value": MetricResult(value=1.0, details={"mean": 1.0}),
+                }
+            ]
+        )
+        assert df.schema["details"] == pl.String
+        assert json.loads(df["details"][0]) == {"mean": 1.0}
