@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 179 (+1 partial, unverified) |
-| Findings open | 291 (283 fixed, 8 recorded) |
+| Audited so far | 180 (+1 partial, unverified) |
+| Findings open | 294 (286 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -8770,3 +8770,97 @@ obvious thing to look for after `email.py`, and it is not there:
 parses to exactly **1** testcase. That is the difference between the two files
 stated precisely: `junit.py` uses a document builder, `email.py` built markup
 by f-string. Pinned by a test so the reason survives, not the coincidence.
+
+### 🔴 `output/plugins.py` — 279 LOC — json, csv, parquet, stdout, webhook
+
+**Finding 292 — HIGH — the webhook URL, token and all, was printed on the
+success path of every run.** A webhook URL is frequently *itself* the
+credential: a Slack endpoint is
+`https://hooks.slack.com/services/T.../B.../<token>` and anyone holding it can
+post to the channel. Reproduced:
+
+```
+✓ Results sent to webhook: https://hooks.slack.com/services/T00000000/B00000000/XXXXsecretTOKENxxxx
+TOKEN PRESENT IN CONSOLE OUTPUT: True
+```
+
+That is stdout — a CI log — on every **successful** run, not just on error.
+The failure path printed it again inside the exception text, and
+`logger.error(..., exc_info=True)` attached a traceback carrying it a third
+time. Now the scheme and host only (`https://hooks.slack.com/...`), the
+exception text has the URL substituted out, and the traceback is dropped.
+
+**`_mask_credentials` would not have fixed this, which is the interesting
+part.** The obvious move — reuse the helper `slack.py` and `teams.py` already
+call — does nothing here:
+
+```
+_mask_credentials("https://hooks.slack.com/services/T0/B0/XXXXsecretTOKENxxxx")
+  -> https://hooks.slack.com/services/T0/B0/XXXXsecretTOKENxxxx   (unchanged)
+```
+
+It matches `user:pass@host` and `key=value`; this secret is a **path segment**.
+So the two siblings that *do* call it on their webhook URLs are calling a
+no-op for their own primary credential. Measured here, recorded as **IC-79**,
+and to be settled when `slack.py` and `teams.py` are audited — they are the
+next two files.
+
+**Finding 293 — HIGH — IC-52 closed: user data reached Rich's markup
+parser, and it crashed the run.** Open since early in the audit and now
+reproduced exactly:
+
+```
+a column named 'a[/b]c'
+  -> MarkupError: closing tag '[/b]' at position 1 doesn't match any open tag
+```
+
+`StdoutOutput` handed column names to `table.add_column` and cell values to
+`table.add_row` as bare strings, and Rich parses `[...]` in any string it is
+given. **The audit had recorded only the crash. There is a quieter half:**
+
+```
+a value '[bold red]INJ[/bold red]'
+  -> rendered as styled 'INJ', the tags consumed
+```
+
+No exception — the table silently restyles itself from the data, so what the
+user reads is not what the file contains. Both halves are fixed by wrapping
+headers and cells in `rich.text.Text`. The intentional `✓ PASS` / `✗ FAIL`
+styling is preserved as a real `Text` style rather than embedded markup.
+
+**Finding 294 — MEDIUM — four more paths interpolated into markup strings.**
+The same defect as `junit.py` (Finding 291) in `JsonOutput`, `CsvOutput`
+(twice) and `ParquetOutput`: `console.print(f"[green]✓ Results written to
+{path}[/green]")`. A bracketed path raised `MarkupError` *after* the file was
+written. Factored into a single `_ok()` helper that also handles the tick's
+encoding — decided before printing, because Rich buffers and a `try/except` at
+print time catches nothing (the lesson from Finding 291).
+
+Seventeen tests appended to `tests/unit/test_output_plugins.py`, which had
+**five**. Teeth confirmed: 14 of them fail at HEAD (the other three are the
+`_redact_url` unit cases for inputs that were never mishandled).
+
+A note on my own arithmetic: I predicted the suite would land at 3072 and it
+landed at **3075**. The prediction was wrong, not the suite - I had read
+"8 passed" off a run of *two* test files and taken it as the pre-existing count
+for this one, which was 5. Reconciled by collecting the file alone at HEAD and
+with the additions: 5 -> 22, and 3058 + 17 = 3075.
+
+**verified_clean:**
+
+- `requests` is a **core** dependency (`pyproject.toml:40`), not optional, so
+  probe (m) has nothing to report here — unlike the `boto3`/`prometheus_client`
+  plugins still to come.
+- **Two mistakes of my own, worth recording because both were caught by the
+  tooling rather than by reading.** First, a `str.replace` patch mangled a
+  16-space-indented line because the 12-space pattern is a *substring* of it;
+  the assert-before-write discipline meant the file was never written, and the
+  redo used line numbers. Second, the test asserting no traceback is attached
+  tripped on the fix's own explanatory comment, which mentions `exc_info=True`
+  — the test now strips comments before checking. Sixteenth and seventeenth
+  time something looked right for the wrong reason.
+- Abort semantics differ across the five targets in this one file:
+  `ParquetOutput` raises `ValueError` when `path` is missing, `HttpOutput`
+  catches everything and logs, `JsonOutput` silently prints to stdout when no
+  path is given. Not changed — that is a package-level contract question for
+  the `output/` summary, not a defect in any one target.

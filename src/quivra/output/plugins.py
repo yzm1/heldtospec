@@ -3,17 +3,71 @@ import json
 import logging
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 import polars as pl
 import requests
 from rich.console import Console
 from rich.table import Table
+from rich.text import Text
 
 from .base import OutputTarget
 from .registry import register_output
 
 console = Console()
 logger = logging.getLogger(__name__)
+
+
+def _ok(message: str) -> Text:
+    """A success line, safe to print.
+
+    Two hazards, both reproduced. Interpolating a path or URL into a markup
+    string sends it to Rich's parser - a path containing `[/green]` raised
+    `MarkupError: closing tag '[/green]' at position 60 doesn't match any open
+    tag`, *after* the file had been written. And the tick cannot be encoded to
+    an ASCII stdout, which has to be decided *before* printing: Rich buffers,
+    so a try/except around the print catches nothing and the next print raises.
+    """
+    tick = "\u2713 "
+    try:
+        tick.encode(getattr(console.file, "encoding", None) or "utf-8")
+    except (UnicodeEncodeError, LookupError):
+        tick = ""
+    return Text(f"{tick}{message}", style="green")
+
+
+def _glyphs() -> tuple[str, str]:
+    """`("\u2713 ", "\u2717 ")`, or `("", "")` where stdout cannot encode them."""
+    encoding = getattr(console.file, "encoding", None) or "utf-8"
+    try:
+        "\u2713\u2717".encode(encoding)
+    except (UnicodeEncodeError, LookupError):
+        return "", ""
+    return "\u2713 ", "\u2717 "
+
+
+def _redact_url(url: str) -> str:
+    """Keep the scheme and host; drop everything that might be a secret.
+
+    A webhook URL is frequently *itself* the credential - a Slack endpoint is
+    `https://hooks.slack.com/services/T.../B.../<token>` and anyone holding it
+    can post. This module printed the whole thing on the **success** path of
+    every run, so it landed in CI logs:
+
+        Results sent to webhook: https://hooks.slack.com/services/T0/B0/XXXXsecretTOKENxxxx
+
+    `errors._mask_credentials` does not help: it matches `user:pass@host` and
+    `key=value`, and this secret is a path segment (IC-79).
+    """
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return "<unparseable url>"
+    if not parsed.scheme or not parsed.netloc:
+        return "<redacted>"
+    tail = "/..." if parsed.path.strip("/") or parsed.query else ""
+    return f"{parsed.scheme}://{parsed.hostname or ''}{tail}"
+
 
 # Type aliases for compression options
 ParquetCompression = Literal["zstd", "gzip", "snappy", "lz4", "brotli", "uncompressed"]
@@ -77,7 +131,7 @@ class JsonOutput(OutputTarget):
                 if compression == "gzip" and not str(p).endswith(".gz")
                 else str(p)
             )
-            console.print(f"[green]✓ Results written to {display_path}[/green]")
+            console.print(_ok(f"Results written to {display_path}"))
         else:
             print(json_str)
 
@@ -114,13 +168,13 @@ class CsvOutput(OutputTarget):
                 )
                 _write_compressed_text(p, csv_str, compression)
                 display_path = str(p) + ".gz" if not str(p).endswith(".gz") else str(p)
-                console.print(f"[green]✓ Results written to {display_path}[/green]")
+                console.print(_ok(f"Results written to {display_path}"))
             else:
                 # Use sink_csv for better memory management (streaming write)
                 if isinstance(df, pl.DataFrame):
                     df = df.lazy()
                 df.sink_csv(p, include_header=include_header, separator=separator)
-                console.print(f"[green]✓ Results written to {output_path}[/green]")
+                console.print(_ok(f"Results written to {output_path}"))
         else:
             print(df.write_csv(include_header=include_header, separator=separator))
 
@@ -167,7 +221,7 @@ class ParquetOutput(OutputTarget):
 
         df.sink_parquet(p, **kwargs)
         console.print(
-            f"[green]✓ Results written to {output_path} (compression: {compression})[/green]"
+            _ok(f"Results written to {output_path} (compression: {compression})")
         )
 
 
@@ -193,7 +247,16 @@ class StdoutOutput(OutputTarget):
             console.print("No results.")
             return
 
-        # Use rich table
+        # Use rich table. Every header and cell is a `Text`, not a str: Rich
+        # parses markup in any string it is handed, and both halves of these
+        # rows are user data.
+        #
+        #   a column named `a[/b]c`   -> MarkupError: closing tag '[/b]' at
+        #                                position 1 doesn't match any open tag
+        #   a value `[bold red]X[/]`  -> rendered as styled `X`, tags consumed
+        #
+        # The first crashed the run (IC-52); the second is the quieter half -
+        # data that silently restyles the table it appears in.
         table = Table(title="Validation Results")
 
         # Add columns with styling for passed column
@@ -201,32 +264,36 @@ class StdoutOutput(OutputTarget):
         for idx, col in enumerate(df.columns):
             if col == "passed":
                 passed_col_idx = idx
-                table.add_column(col, justify="center")
+                table.add_column(Text(str(col)), justify="center")
             else:
-                table.add_column(col)
+                table.add_column(Text(str(col)))
 
         # Add rows with colorized pass/fail
         # Limit rows if too many?
         max_rows = config.get("max_rows", 100)
 
+        # Decided once, before any printing: an ASCII stdout cannot encode
+        # these, and Rich buffers, so a try/except at print time is too late.
+        pass_glyph, fail_glyph = _glyphs()
+
         for i, row in enumerate(df.iter_rows()):
             if i >= max_rows:
-                table.add_row(*["..."] * len(df.columns))
+                table.add_row(*[Text("...")] * len(df.columns))
                 break
 
             # Colorize the row based on passed status
-            row_values = []
+            row_values: list[Text] = []
             for idx, val in enumerate(row):
                 if idx == passed_col_idx and val is not None:
                     # Colorize pass/fail
                     if val is True or str(val).lower() == "true":
-                        row_values.append("[green]✓ PASS[/green]")
+                        row_values.append(Text(f"{pass_glyph}PASS", style="green"))
                     elif val is False or str(val).lower() == "false":
-                        row_values.append("[red]✗ FAIL[/red]")
+                        row_values.append(Text(f"{fail_glyph}FAIL", style="red"))
                     else:
-                        row_values.append(str(val))
+                        row_values.append(Text(str(val)))
                 else:
-                    row_values.append(str(val) if val is not None else "")
+                    row_values.append(Text(str(val) if val is not None else ""))
 
             table.add_row(*row_values)
 
@@ -273,7 +340,11 @@ class HttpOutput(OutputTarget):
                 method, url, json=data, headers=headers, timeout=timeout
             )
             response.raise_for_status()
-            console.print(f"[green]✓ Results sent to webhook: {url}[/green]")
+            console.print(_ok(f"Results sent to webhook: {_redact_url(url)}"))
         except Exception as e:
-            console.print(f"[red]✗ Failed to send webhook: {e}[/red]")
-            logger.error(f"Webhook failed: {e}", exc_info=True)
+            # The exception text routinely embeds the full URL, so it is
+            # redacted too - and `exc_info=True` is dropped for the same
+            # reason: the traceback carried the tokenised URL a third time.
+            detail = str(e).replace(url, _redact_url(url))
+            console.print(Text(f"\u2717 Failed to send webhook: {detail}", style="red"))
+            logger.error("Webhook failed: %s", detail)
