@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 181 (+1 partial, unverified) |
-| Findings open | 296 (288 fixed, 8 recorded) |
+| Audited so far | 182 (+1 partial, unverified) |
+| Findings open | 299 (291 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -8931,3 +8931,80 @@ on later, the suite says so instead of these quietly going vacuous.
   reached only by `validate_only`, which emits no output at all — and an empty
   `validate:` config is already refused upstream with *"Nothing to check"*. Not
   a defect; recorded so the asymmetry is not mistaken for one later.
+
+### 🔴 `output/prometheus.py` — 131 LOC — textfile / PushGateway export
+
+**Finding 297 — HIGH — every task collapsed into one Prometheus series, and
+the later task silently overwrote the earlier.** The results frame is
+`task_name, metric, column, value, details, scope, duration_ms`. This read
+`row.get("task", "unknown")`. In Prometheus an identical label set *is* one
+series, so two tasks measuring `row_count` exported a single sample:
+
+```
+quivra_check_value{column="",metric="row_count",scope="table",source="unknown",task="unknown"} 200.0
+```
+
+`task_a`'s 100.0 is not mislabelled — it is **gone**. That is data loss in the
+monitoring export, and it is silent: the file looks well-formed and the run
+exits 0. Third occurrence of the wrong-key-names shape (289 email violations,
+295 details, this).
+
+**Finding 298 — HIGH — `quivra_check_passed` was never populated.** It read
+`row.get("passed")`, and there is no `passed` column either — thresholds are
+evaluated separately and reported as violations. So the gauge an operator would
+actually alert on **did not appear in the exported textfile at all**, even with
+a violation present:
+
+```
+quivra_check_passed appears at all: False
+```
+
+A gate that cannot fire, in the one output whose entire purpose is alerting.
+Now derived from `result.violations`, which is the same data `junit.py` already
+uses for exactly this — the sibling had the right source all along.
+
+Keyed on `(metric, column, value)` rather than `(metric, column)`, because a
+violation dict carries **no task name** (`api.py` builds exactly `metric`,
+`column`, `value`, `threshold_type`, `threshold`). Without the value, two tasks
+running the same check on the same column are indistinguishable and both would
+be marked failing when only one was — verified in all three directions:
+
+```
+task_a violated (100 < min 150)   passed by task: {'task_a': '0.0', 'task_b': '1.0'}
+no violations                     passed by task: {'task_a': '1.0', 'task_b': '1.0'}
+task_b violated (200 > max 150)   passed by task: {'task_a': '1.0', 'task_b': '0.0'}
+```
+
+The residual ambiguity — two tasks measuring the *same* value where only one is
+thresholded — is not solvable here and is recorded as **IC-82**. `junit.py`,
+audited two files ago, has the same coarse `(metric, column)` lookup and the
+same root cause.
+
+**Finding 299 — LOW — the PushGateway URL was logged unmasked.** A gateway URL
+may carry basic auth (`http://user:pass@host:9091`), and unlike the webhook case
+(Finding 292) `_mask_credentials` **does** handle this shape — the secret is in
+the netloc, not the path. Applied to both the success log and the failure log.
+
+Twelve tests appended to `tests/unit/test_output_prometheus.py`, which had
+**three**. Teeth confirmed: 8 fail at HEAD.
+
+**verified_clean:**
+
+- **Probe (m) is clean here**, checked rather than assumed: `prometheus_client`
+  is optional, the `observability` extra exists in
+  `[project.optional-dependencies]`, it contains `prometheus-client>=0.19.0`,
+  and the warning names exactly `quivra[observability]`. Pinned by a test that
+  reads `pyproject.toml`, so the message and the extra cannot drift apart.
+- The `source` label is **always `"unknown"`** and stays that way: nothing in
+  the results frame carries the dataset name, so there is nothing to populate
+  it from. Removing the label would change the series signature of every
+  existing dashboard, which is a worse outcome than an uninformative label.
+  Documented in the class docstring and recorded as IC-81.
+- One of the two masking tests **passes at HEAD** — a connection refusal to
+  `127.0.0.1:1` does not echo the URL, so the credential never appears in that
+  particular message. It is labelled a defence-in-depth test; the one with
+  teeth is the source scan asserting the masker is actually called.
+- **Assert-before-write saved the file a seventh time**, and for the recurring
+  reason: after my first edit `ruff format` reflowed the `status_val` ternary
+  across three lines, so the second exact-string match failed and nothing was
+  written. Redone as a line-range replacement.

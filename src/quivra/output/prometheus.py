@@ -1,6 +1,7 @@
 import logging
 from typing import Any
 
+from ..errors import _mask_credentials
 from .base import OutputTarget
 from .registry import register_output
 
@@ -32,6 +33,12 @@ class PrometheusOutput(OutputTarget):
         job: Job name for PushGateway (default: "quivra_validation")
         metric_prefix: Prefix for metric names (default: "quivra")
         grouping_key: Dict of extra grouping keys for PushGateway (optional)
+
+    Labels: source, task, scope, column, metric. **`source` is always
+    "unknown"** - nothing in the results frame carries the dataset name, so
+    there is nothing to populate it from. The label is kept rather than removed
+    because dropping one would change the series signature of every existing
+    dashboard; see IC-81.
     """
 
     def write(self, result: Any, config: dict[str, Any]) -> None:
@@ -78,14 +85,40 @@ class PrometheusOutput(OutputTarget):
             registry=registry,
         )
 
+        # Pass/fail is not a column of the results frame - thresholds are
+        # evaluated separately and reported as violations. `junit.py` builds
+        # exactly this lookup from the same data; without it `check_passed` was
+        # never populated at all (see below).
+        # Keyed on the measured value as well as (metric, column): a violation
+        # dict carries no task name (api.py builds exactly metric, column,
+        # value, threshold_type, threshold), so two tasks running the same check
+        # on the same column are otherwise indistinguishable and both would be
+        # marked failing when only one was. Matching the value attributes it
+        # correctly whenever the two tasks measured differently, which is the
+        # case that matters. See IC-82 for the root cause.
+        violation_keys = {
+            (v.get("metric"), v.get("column"), v.get("value"))
+            for v in (getattr(result, "violations", None) or [])
+        }
+
         # Iterate through results and record metrics
         # We convert to dicts for easy iteration
         rows = df.to_dicts()
 
         for row in rows:
-            # Extract labels
+            # Extract labels.
+            #
+            # `task_name` is the column the pipeline emits; this read `task`,
+            # which does not exist, so every series was labelled
+            # `task="unknown"` - and a label set that is identical for two
+            # tasks is ONE series in Prometheus. Two tasks measuring row_count
+            # produced:
+            #
+            #   quivra_check_value{...,source="unknown",task="unknown"} 200.0
+            #
+            # a single sample, the first task's 100.0 silently overwritten.
             source = str(row.get("source", "unknown"))
-            task = str(row.get("task", "unknown"))
+            task = str(row.get("task_name") or row.get("task") or "unknown")
             scope = str(row.get("scope", "global"))
             column = str(row.get("column") or "")
             metric_name = str(row.get("metric", "unknown"))
@@ -106,12 +139,25 @@ class PrometheusOutput(OutputTarget):
             except Exception:
                 pass  # Ignore non-numeric values for the gauge
 
-            # Record Status
-            # 'passed' might be boolean or None (if just gathering stats)
-            passed = row.get("passed")
-            if passed is not None:
-                status_val = 1 if passed else 0
-                metric_passed.labels(**labels).set(status_val)
+            # Record Status.
+            #
+            # This read `row.get("passed")`, and there is no `passed` column in
+            # the results frame - so the gauge an operator would actually alert
+            # on was never set. `quivra_check_passed` did not appear in the
+            # exported textfile at all, even with a violation present.
+            #
+            # A row is failing if a violation names its (metric, column). Rows
+            # with no threshold configured are reported as passing, which is
+            # what "nothing was violated" means for an alerting gauge; the
+            # distinction between "passed" and "not thresholded" is available
+            # from `check_value` plus the config.
+            raw_passed = row.get("passed")
+            if raw_passed is not None:
+                status_val = 1 if raw_passed else 0
+            else:
+                key = (metric_name, row.get("column"), row.get("value"))
+                status_val = 0 if key in violation_keys else 1
+            metric_passed.labels(**labels).set(status_val)
 
         # Export
         if file_path:
@@ -126,6 +172,15 @@ class PrometheusOutput(OutputTarget):
                 push_to_gateway(
                     push_gateway, job=job, registry=registry, grouping_key=grouping_key
                 )
-                logger.info(f"Prometheus metrics pushed to {push_gateway} (job={job})")
+                logger.info(
+                    "Prometheus metrics pushed to %s (job=%s)",
+                    _mask_credentials(str(push_gateway)),
+                    job,
+                )
             except Exception as e:
-                logger.error(f"Failed to push Prometheus metrics to gateway: {e}")
+                # A PushGateway URL may carry basic-auth credentials, and the
+                # exception text routinely repeats the URL it failed on.
+                logger.error(
+                    "Failed to push Prometheus metrics to gateway: %s",
+                    _mask_credentials(str(e)),
+                )
