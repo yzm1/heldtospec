@@ -213,7 +213,7 @@ for ep in eps:
 
 ## Reference Documentation
 
-- **Plugin Development:** [docs/PLUGINS.md](PLUGINS.md)
+- **Plugin Development:** [docs/plugins.md](plugins.md)
 - **Plugin Template:** [examples/plugin-template/](../examples/plugin-template/)
 - **API Stability:** [docs/DEVELOPMENT.md](DEVELOPMENT.md)
 

@@ -65,9 +65,11 @@ The `.xyz` file extension is automatically handled:
 
 ```yaml
 sources:
-  my_data:
-    path: data/measurements.xyz
-    # Automatically uses the custom loader
+  - name: my_data
+    files:
+      - alias: main
+        path: data/measurements.xyz
+        # The custom loader is selected by the .xyz extension
 ```
 
 ### Custom Outputs

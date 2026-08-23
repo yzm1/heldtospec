@@ -419,7 +419,7 @@ To list your plugin here:
 1. **Publish to PyPI**: Your plugin must be installable via `pip install`
 2. **Follow conventions**: Use `quivra-*` naming pattern
 3. **Document usage**: Include README with examples
-4. **Submit PR**: Add entry to this table in PLUGINS.md
+4. **Submit PR**: Add entry to this table in plugins.md
 
 ### Plugin Development Tips
 

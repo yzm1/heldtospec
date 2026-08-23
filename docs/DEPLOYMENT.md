@@ -251,4 +251,4 @@ Quivra respects the following environment variables:
 
 ## Monitoring & Telemetry
 
-To integrate with your existing observability stack (e.g., Datadog, Prometheus Pushgateway), configure an **Output Plugin** in your YAML file. See [PLUGINS.md](PLUGINS.md) for details on creating custom output targets.
+To integrate with your existing observability stack (e.g., Datadog, Prometheus Pushgateway), configure an **Output Plugin** in your YAML file. See [plugins.md](plugins.md) for details on creating custom output targets.

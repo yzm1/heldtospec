@@ -233,4 +233,4 @@ Output formats (JSON, Parquet) include schema information:
 
 - [CONFIG_REFERENCE.md](CONFIG_REFERENCE.md) - Configuration syntax
 - [CHANGELOG.md](../CHANGELOG.md) - Release history
-- [PLUGINS.md](PLUGINS.md) - Plugin development
+- [plugins.md](plugins.md) - Plugin development

@@ -58,11 +58,21 @@ class ExampleWebhookOutput:
         include_details = config.get("include_details", False)
         timeout = config.get("timeout", 30)
 
-        # Build payload from result
-        # The result object has attributes like:
-        # - passed: bool
-        # - metrics: dict of metric results
-        # - summary: dict with pass/fail counts
+        # Build payload from result.
+        #
+        # A `quivra.api.ValidationResult` carries exactly:
+        #   passed      bool
+        #   results     polars.DataFrame - one row per metric evaluated, with
+        #               columns task_name, metric, column, value, and
+        #               optionally details / error plus metadata columns
+        #   violations  list[dict] - each {metric, column, value,
+        #               threshold_type, threshold}
+        #   exit_code   ExitCode
+        #   config      the loaded RootConfig
+        #
+        # There is no `metrics` dict and no `summary`. This example used to read
+        # both, guarded by hasattr, so `include_details: true` silently sent
+        # nothing but `passed` and a timestamp.
         payload = self._build_payload(result, include_details)
 
         # Prepare request
@@ -90,18 +100,21 @@ class ExampleWebhookOutput:
             "timestamp": self._get_timestamp(),
         }
 
-        # Include summary if available
-        if hasattr(result, "summary"):
-            payload["summary"] = result.summary
+        # A summary you compute, rather than one you hope exists.
+        results = getattr(result, "results", None)
+        violations = getattr(result, "violations", []) or []
+        payload["summary"] = {
+            "metrics_evaluated": 0 if results is None else results.height,
+            "violations": len(violations),
+        }
 
-        # Include metric results
-        if hasattr(result, "metrics") and include_details:
-            payload["metrics"] = {}
-            for name, metric_result in result.metrics.items():
-                if hasattr(metric_result, "to_dict"):
-                    payload["metrics"][name] = metric_result.to_dict()
-                else:
-                    payload["metrics"][name] = str(metric_result)
+        # Every violation, always - they are the reason anyone reads an alert.
+        payload["violations"] = violations
+
+        # The full per-metric rows only when asked for: one dict per row of the
+        # results frame, which is what `include_details` is for.
+        if include_details and results is not None:
+            payload["metrics"] = results.to_dicts()
 
         return payload
 
@@ -157,20 +170,41 @@ class ExampleFileOutput:
         status = "PASSED" if passed else "FAILED"
         f.write(f"Validation Status: {status}\n")
 
-        if hasattr(result, "summary"):
-            f.write(f"Summary: {result.summary}\n")
+        # Computed from `results` and `violations`; there is no `summary`
+        # attribute on a ValidationResult (see _build_payload above).
+        results = getattr(result, "results", None)
+        violations = getattr(result, "violations", []) or []
+        evaluated = 0 if results is None else results.height
+        f.write(f"Metrics evaluated: {evaluated}\n")
+        f.write(f"Violations: {len(violations)}\n")
 
     def _write_detailed(self, f: Any, result: Any) -> None:
         """Write detailed format."""
         self._write_summary(f, result)
         f.write("\n--- Metric Details ---\n")
 
-        if hasattr(result, "metrics"):
-            for name, metric_result in result.metrics.items():
-                f.write(f"\n{name}:\n")
-                if hasattr(metric_result, "value"):
-                    f.write(f"  Value: {metric_result.value}\n")
-                if hasattr(metric_result, "passed"):
-                    f.write(f"  Passed: {metric_result.passed}\n")
-                if hasattr(metric_result, "details") and metric_result.details:
-                    f.write(f"  Details: {metric_result.details}\n")
+        # Iterate the results DataFrame, not a `metrics` dict - the latter does
+        # not exist, and because this was hasattr-guarded the detailed format
+        # wrote its header and then nothing at all.
+        results = getattr(result, "results", None)
+        if results is not None:
+            for row in results.iter_rows(named=True):
+                name = row.get("metric", "unknown")
+                column = row.get("column")
+                suffix = f" [{column}]" if column else ""
+                f.write(f"\n{name}{suffix}:\n")
+                f.write(f"  Value: {row.get('value')}\n")
+                if row.get("details"):
+                    f.write(f"  Details: {row['details']}\n")
+                if row.get("error"):
+                    f.write(f"  Error: {row['error']}\n")
+
+        violations = getattr(result, "violations", []) or []
+        if violations:
+            f.write("\n--- Violations ---\n")
+            for v in violations:
+                f.write(
+                    f"  {v.get('metric')} ({v.get('column')}): "
+                    f"{v.get('value')} vs {v.get('threshold_type')} "
+                    f"{v.get('threshold')}\n"
+                )

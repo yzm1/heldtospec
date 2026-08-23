@@ -35,10 +35,13 @@ def read_xyz(path: str) -> pl.LazyFrame:
             [project.entry-points."quivra.loaders"]
             ".xyz" = "quivra_example_plugin.loaders:read_xyz"
 
-        Then in your config:
+        Then in your config (note `sources` is a LIST, and each source
+        names its files - a mapping is rejected by RootConfig):
             sources:
-              my_data:
-                path: data/measurements.xyz
+              - name: my_data
+                files:
+                  - alias: main
+                    path: data/measurements.xyz
     """
     # This example just wraps CSV parsing, but you could implement
     # any custom parsing logic here

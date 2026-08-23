@@ -215,8 +215,9 @@ quivra = "quivra.cli:main"
 # API Version: v1 (Quivra 0.3.x)
 # Plugins should declare API compatibility via metadata in their own pyproject.toml
 #
-# Plugin developers: See examples/plugin-template/pyproject.toml for template
-# Documentation: docs/PLUGINS.md
+# Plugin developers: run `quivra create-plugin <name>`, which writes a working
+# project from src/quivra/cli/templates/plugin
+# Documentation: docs/plugins.md
 
 [project.entry-points."quivra.metrics"]
 # Metrics plugins: Import modules containing @register decorated metric functions
@@ -232,6 +233,16 @@ quivra = "quivra.cli:main"
 # Data source plugins: Register DataSourcePlugin implementations
 # Format: "plugin_name" = "module.path:PluginClass"
 # Example: my_source = "my_company.sources:CustomSourcePlugin"
+
+# The three groups above are the ones declared here, but quivra READS six.
+# The other three take no declaration in this file (nothing in quivra itself
+# registers under them) and were undocumented, including the one the bundled
+# plugin scaffold actually uses:
+#
+#   quivra.loaders  ingest/loaders.py:46   ".xyz" = "pkg.loaders:read_xyz"
+#   quivra.hooks    hooks/manager.py:14    "my_hook" = "pkg.hooks:MyHook"
+#   quivra.scopes   scopes/strategies/registry.py:13
+#                                          "my_scope" = "pkg.scopes:MyScope"
 
 # --- Tool Configurations ---
 

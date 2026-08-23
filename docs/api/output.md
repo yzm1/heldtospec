@@ -41,4 +41,4 @@ class SlackOutputPlugin:
 ## See Also
 
 - [Custom Outputs](../CUSTOM_OUTPUTS.md) - Plugin development guide
-- [Plugin System](../PLUGINS.md) - Plugin architecture
+- [Plugin System](../plugins.md) - Plugin architecture

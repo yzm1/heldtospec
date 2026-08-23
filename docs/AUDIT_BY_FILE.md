@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 196 of 249 |
-| Findings open | 312 (304 fixed, 8 recorded) |
+| Audited so far | 200 of 249 |
+| Findings open | 316 (308 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -96,7 +96,6 @@ Still to audit, 53 files / ~6,150 LOC:
 | `validation/` | 5 | 1240 |
 | `scopes/` + `scopes/strategies/` | 10 | 1266 |
 | `testing/` | 4 | 954 |
-| `cli/templates/plugin/` (scaffold shipped to users) | 4 | 578 |
 | `generate/strategies/` | 4 | 260 |
 | `timeout/`, `history/`, `progress/`, `sampling/`, `memory/`, `ratelimit/`, `hooks/` | 8 | 963 |
 | `profile/` + `profile/analyzers/` | 8 | 283 |
@@ -9355,3 +9354,93 @@ Two package-level contract questions, recorded rather than decided:
 
 The package had **41 tests before and 155 after**. Three files —
 `email.py`, `teams.py` and the JSON log formatter's neighbour — had none at all.
+
+## `cli/templates/plugin/` — the scaffold `quivra create-plugin` writes (4 files, 578 LOC)
+
+Audited as a unit because it is one deliverable: the code every third-party
+plugin author starts from. A defect here does not affect quivra — it propagates
+into every plugin written from it.
+
+**Finding 313 — HIGH — both example outputs read attributes `ValidationResult`
+does not have, so the options they document do nothing.** A `ValidationResult`
+carries `passed, results, violations, exit_code, config`. The examples read
+`result.metrics` and `result.summary`, both `hasattr`-guarded, so both failed
+silently. With `include_details: true`, the webhook example sent:
+
+```
+{"passed": false, "timestamp": "2026-08-23T16:11:25.469869+00:00"}
+```
+
+No metrics, no summary, no violations. And `ExampleFileOutput` with `format:
+detailed` wrote its `--- Metric Details ---` header followed by nothing. Two
+documented options that gate nothing, in the official example — the same
+"gate that does not gate" shape as Findings 199/298, but taught rather than
+merely present.
+
+This is IC-84 again from a third angle: nothing writes down what a
+`ValidationResult` carries, so every consumer guesses — four of five real
+output plugins, and the template that teaches people how to write them. The
+attribute set is now spelled out in a comment beside the code that uses it.
+
+**Finding 314 — MEDIUM — the scaffold's config example does not load.** Both
+`README.md` and `loaders.py` showed
+
+```yaml
+sources:
+  my_data:
+    path: data/measurements.xyz
+```
+
+which `RootConfig` **rejects** — `sources` is a list and each source names its
+files. The first config a plugin author copies was invalid. Both corrected, and
+a test now extracts every `sources:` block in the template and validates it.
+
+**Finding 315 — LOW — `pyproject.toml` documented three of the six
+entry-point groups quivra reads**, and the three it omitted included
+`quivra.loaders` — the group the bundled scaffold itself registers under. The
+others are `quivra.hooks` and `quivra.scopes`. They take no declaration in
+quivra's own `pyproject.toml` (nothing here registers under them), which is
+why they were invisible: the file lists what quivra *declares*, not what it
+*reads*. Now documented with the reading site for each.
+
+**Finding 316 — LOW — `docs/PLUGINS.md` does not exist; the file is
+`docs/plugins.md`.** Six live references, one of them the "Documentation:"
+pointer in `pyproject.toml` that a plugin developer follows first.
+
+Two things make this worth more than a typo fix. **The environment hides it:**
+
+```
+PLUGINS.md   in directory listing: False   os.path says: True
+```
+
+On this case-insensitive mount `Path("docs/PLUGINS.md").exists()` is `True`, so
+any check written with `exists()` passes while GitHub and a case-sensitive CI
+runner both 404. The test uses the directory listing instead, and says which
+situation it is in. **And a previous audit claimed to have fixed it:**
+`AUDIT_2026-08-12_post-fix.md` line 200 lists *"fixed the `PLUGINS.md` →
+`plugins.md` link that 404s on GitHub"* — five references survived, and
+`mkdocs build` had been warning about one of them the whole time. Second time
+in this audit that a prior pass's claimed fix turned out incomplete (the first
+was `output/email.py`'s check shape).
+
+Thirteen tests appended to `tests/cli/test_create_plugin.py`, which had
+**thirteen**. Teeth confirmed: 5 fail at HEAD in the first batch, 3 in the
+second.
+
+**verified_clean:**
+
+- **The scaffold works.** `quivra create-plugin quivra-probe-plugin` generates
+  the tree, the name substitution reaches the entry points
+  (`quivra_probe_plugin.metrics`, not the template's `quivra_example_plugin`),
+  there is not one stale `quivra_example` reference left in the output, and the
+  ten generated tests pass. Probe (y) satisfied: the thing a plugin author does
+  first — generate, then `pytest` — works.
+- **A hypothesis measurement killed.** The template registers a loader under
+  `[project.entry-points."quivra.loaders"]`, and quivra's own `pyproject.toml`
+  declares no such group, so it looked like the scaffold was teaching people to
+  register under a group nothing reads. It is read —
+  `ingest/loaders.py:46`. The finding is the reverse of what I expected: the
+  group is real and the *documentation* was incomplete (315).
+- `metrics.py` is exemplary and untouched: `parameters` declared in
+  `@register`, `MetricResult` returned throughout, empty schema handled. It
+  teaches the contract the `metrics/` audit spent 73 findings establishing.
