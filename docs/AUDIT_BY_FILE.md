@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 183 (+1 partial, unverified) |
-| Findings open | 301 (293 fixed, 8 recorded) |
+| Audited so far | 184 (+1 partial, unverified) |
+| Findings open | 303 (295 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -9064,3 +9064,69 @@ rather than counted as teeth.
   `entry_points()` is retried on the next lookup rather than silently
   remembered as "loaded". Left as it is — surfacing the error each time is
   right for a registry lookup.
+
+### ⚠️ `output/s3.py` — 91 LOC — write results to an S3 bucket
+
+**Finding 302 — MEDIUM — the optional-dependency guard was wrapped around the
+dependency that is never missing.** The code carefully does:
+
+```python
+try:
+    import fsspec
+except ImportError as e:
+    raise ImportError("S3 output requires 'fsspec' and 's3fs'. "
+                      "Install with: pip install 'quivra[s3]'") from e
+```
+
+But `fsspec` is a **core** dependency — it is in `[project] dependencies`, not
+in the extra — so that guard can essentially never fire. The package that *is*
+optional is `s3fs`, which fsspec imports lazily inside `filesystem("s3")` on
+line 78, and that call was unguarded. Blocking `s3fs` at import time in a
+subprocess (with a blocker that prints when it fires, so the probe cannot pass
+by never reaching it):
+
+```
+[stub reached: s3fs blocked]
+raised: ImportError
+message: Install s3fs to access S3
+mentions quivra[s3]: False
+```
+
+The one error a user in a bare install actually hits was the one with no
+instructions. Guard moved to the call that needs the optional package; the
+message now names `quivra[s3]`. Probe (m) has been clean twice in this package
+(`requests` core, `prometheus_client` correctly declared) — this is the third
+variant of it and the first that was wrong.
+
+**Finding 303 — LOW — the only network output plugin not masking its failure
+text.** `logger.error(f"Failed to write results to S3: {e}")`, while
+`endpoint_url` is a config option here and botocore/s3fs routinely repeat the
+endpoint they failed against. `email.py`, `slack.py`, `teams.py`, `plugins.py`
+and now `prometheus.py` all mask; this was the outlier. `_mask_credentials`
+handles `user:pass@host`, which is the shape an endpoint URL carries.
+
+Six tests appended to `tests/unit/test_s3_output.py`, which had **three**.
+Teeth confirmed: 3 fail at HEAD.
+
+**verified_clean:**
+
+- **Two probe misfires of my own, both mine, both caught before they became
+  findings.** First, I read `gzip = False` off three separate probes and nearly
+  recorded "compression is silently ignored". The comparison was against
+  `b'\\x1f\\x8b'` written inside a quoted heredoc — eight ASCII characters, not
+  two bytes. Rebuilt as `bytes([0x1F, 0x8B])` and compression is fine. Second,
+  a redirecting fake filesystem called `fsspec.filesystem("file")` inside its
+  own constructor *while `fsspec.filesystem` was patched*, recursing until the
+  stack blew; the real function has to be captured before patching. Nineteenth
+  and twentieth wrong-reason probes.
+- **An over-reach talked out of.** `compression: gzip` writes gzip bytes under
+  the name the user gave (`out.json`, 106 bytes, verified to decompress),
+  while `plugins.py` appends `.gz` for the identical option. Renaming an S3 key
+  the user wrote out explicitly is the worse of the two surprises, so the
+  divergence is documented in the docstring and recorded as **IC-83** rather
+  than resolved by changing behaviour.
+- An unsupported `compression` value fails loudly — `ValueError: Compression
+  type gz not supported` propagates — so the free-string option is not a silent
+  typo trap. Pinned by a test.
+- `format: csv` works, which is the `processing.py` fix (Finding 295) holding
+  on a second consumer.

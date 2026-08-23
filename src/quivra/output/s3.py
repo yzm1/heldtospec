@@ -2,6 +2,7 @@ import json
 import logging
 from typing import Any
 
+from ..errors import _mask_credentials
 from .base import OutputTarget
 from .registry import register_output
 
@@ -16,7 +17,12 @@ class S3Output(OutputTarget):
     Config options:
         path: S3 URI (s3://bucket/key)
         format: Output format (json, csv) - default: json
-        compression: "gzip" or "none" (default: "none")
+        compression: "gzip" or "none" (default: "none"). Note the object keeps
+            the name you gave it - `path: s3://b/out.json` with `compression:
+            gzip` writes gzip bytes to `out.json`, **not** `out.json.gz`. The
+            local file plugins in `plugins.py` append `.gz` for the same
+            option; renaming a key the user wrote out explicitly seemed the
+            worse of the two surprises. See IC-83.
         aws_profile: AWS profile to use (optional)
         endpoint_url: Custom endpoint URL (optional)
     """
@@ -29,14 +35,16 @@ class S3Output(OutputTarget):
         output_format = config.get("format", "json")
         compression = config.get("compression", "none")
 
-        # Lazy import of fsspec/s3fs to avoid hard dependency if not used
-        try:
-            import fsspec
-        except ImportError as e:
-            raise ImportError(
-                "S3 output requires 'fsspec' and 's3fs'. "
-                "Install with: pip install 'quivra[s3]'"
-            ) from e
+        # `fsspec` is a *core* dependency (see pyproject `dependencies`), so
+        # guarding its import can essentially never fire. The optional one is
+        # `s3fs`, which fsspec loads lazily inside `filesystem("s3")` below -
+        # and that failure produced fsspec's own bare message:
+        #
+        #   ImportError: Install s3fs to access S3
+        #
+        # with no mention of the extra that provides it. The guard is on the
+        # call that actually needs the optional package.
+        import fsspec
 
         storage_options = {}
         if config.get("aws_profile"):
@@ -75,7 +83,12 @@ class S3Output(OutputTarget):
             raise ValueError(f"Unsupported format for S3 output: {output_format}")
 
         # Write to S3
-        fs = fsspec.filesystem("s3", **storage_options)
+        try:
+            fs = fsspec.filesystem("s3", **storage_options)
+        except ImportError as e:
+            raise ImportError(
+                "S3 output requires 's3fs'. Install with: pip install 'quivra[s3]'"
+            ) from e
 
         try:
             with fs.open(
@@ -87,5 +100,9 @@ class S3Output(OutputTarget):
                 f.write(content)
             logger.info(f"Results written to {path}")
         except Exception as e:
-            logger.error(f"Failed to write results to S3: {e}")
+            # Masked: `endpoint_url` is a config option here, and botocore and
+            # s3fs routinely repeat the endpoint they failed against in the
+            # exception text. Every other network output plugin in this package
+            # masks; this one did not.
+            logger.error("Failed to write results to S3: %s", _mask_credentials(str(e)))
             raise
