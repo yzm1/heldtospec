@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 184 (+1 partial, unverified) |
-| Findings open | 303 (295 fixed, 8 recorded) |
+| Audited so far | 185 (+1 partial, unverified) |
+| Findings open | 308 (300 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -9130,3 +9130,96 @@ Teeth confirmed: 3 fail at HEAD.
   typo trap. Pinned by a test.
 - `format: csv` works, which is the `processing.py` fix (Finding 295) holding
   on a second consumer.
+
+### 🔴 `output/slack.py` — 288 LOC — Slack incoming-webhook notifications
+
+**Finding 304 — HIGH — every violation line in every Slack message read
+`• unknown: N/A >`.** The fourth plugin caught reading violation keys that do
+not exist, after `email.py` (289) and `prometheus.py` (297, 298). `api.py`
+builds exactly `{metric, column, value, threshold_type, threshold}`; this read
+`metric_name`, `scope`, `actual_value`, `threshold_value`. Reproduced on the
+real dict:
+
+```
+"*Violations:*\n• unknown: N/A > "
+```
+
+**The nineteen existing tests in `tests/unit/test_output_slack.py` were green
+because their fixtures had the same wrong keys** — built from what the plugin
+*read* rather than what the pipeline *emits*. That is the third occurrence of
+this fixture mistake, and one of the three was mine (email.py, last week's
+Finding 289). Both fixtures re-pointed at the producer, and a guard test now
+`ast`-parses `api.py` for the violation dict literal and asserts the fixture
+matches it. Categorising the existing failure honestly: **wrong fixture**, not
+"asserted the defect" — the assertions were right, the data they ran on was
+not.
+
+**Finding 305 — MEDIUM — the ninth untrusted-data-into-markup instance, and it
+was hidden behind Finding 304.** A column name goes into an `mrkdwn` block.
+Slack requires `&`, `<`, `>` as entities, and those three are the dangerous
+ones: `<https://evil|click here>` is link syntax and `<!everyone>` is a channel
+broadcast, so an unescaped column name could put either into a message a whole
+team reads. Worth noting the sequencing: **before fixing 304 the escaping gap
+was unobservable**, because every name was replaced by the literal `unknown` —
+a worse defect masking a subtler one. After the key fix:
+
+```
+'<https://evil.example.com|click here>' -> '• m (&lt;https://evil.example.com|click here&gt;): 1.0 &gt; 0.0'
+'a & b'                                 -> '• m (a &amp; b): 1.0 &gt; 0.0'
+'<!everyone>'                           -> '• m (&lt;!everyone&gt;): 1.0 &gt; 0.0'
+```
+
+`*bold*` and `_italic_` still style, and that is stated in the helper's
+docstring rather than quietly ignored: mrkdwn offers no escape for them. It is
+cosmetic; links and broadcasts are not.
+
+**Finding 306 — MEDIUM — the mask was computed and then not used on the line
+that matters.** `masked_url` is built at the top of `_send_webhook` and used
+only for the `DEBUG` line. The `ERROR` line — the one visible at default log
+level — interpolated the raw exception, and a `requests` failure embeds the URL:
+
+```
+DEBUG Sending Slack notification to https://hooks.slack.com/services/***
+ERROR Failed to send Slack notification: HTTPSConnectionPool: Max retries
+      exceeded with url: https://hooks.slack.com/services/T0/B0/XXXXsecretTOKEN
+```
+
+**Finding 307 — LOW — `_mask_webhook_url`'s host check is a one-entry
+allowlist.** It special-cases the `hooks.slack.com` substring and falls back to
+`_mask_credentials`, which is a **no-op** for path-borne secrets. So
+`hooks.slack-gov.com` — GovSlack, a real Slack endpoint — and any relay or
+proxy URL fell through with the token intact. Now falls back to the new shared
+`_redact_url`.
+
+**Finding 308 — LOW — a second hardcoded version string.** `"User-Agent":
+"Quivra/0.3.0"`, which matches `__version__` today and would drift at the next
+release. `cli/main.py` carries a comment describing `__version__` as *"the only
+hardcoded version string in src/"* — this one made that false. Now derived.
+
+**IC-79 settled.** `_redact_url` moved out of `plugins.py` into `errors.py` as
+a **new** function beside `_mask_credentials` rather than a change to it — the
+two are genuinely different jobs, and `ingest/db.py` masks connection strings
+where dropping the path would destroy the database name. Three plugins now
+share one implementation.
+
+Thirteen tests appended (the file had **nineteen**). Teeth: 12 fail at HEAD
+with the corrected fixtures in place, which is the point — the fixture
+correction is what exposes the defect.
+
+**verified_clean:**
+
+- **IC-79's own premise was partly wrong and I corrected it.** I had recorded
+  that `slack.py` "calls `_mask_credentials` and is NOT protected". Measured,
+  the `hooks.slack.com` special case does mask the common URL completely; only
+  the fallback is a no-op. The finding is narrower and more precise than my
+  note claimed, and the note is corrected in the scratchpad.
+- The footer timestamp is already `datetime.now(timezone.utc)` — no repeat of
+  Finding 281.
+- **Two of my own mistakes this file.** Removing `_redact_url` from
+  `plugins.py` by slicing "until the next `def`" swept up the module-level
+  `TextCompression`/`ParquetCompression` aliases and `_write_compressed_text`;
+  ruff's `F821` and the plugin tests caught it within seconds, and the redo
+  used `ast` to get the function's exact boundaries. And a new test asserted a
+  docstring phrase that **wraps across a line**, so the substring check failed
+  on the newline — now whitespace-normalised. Twenty-first and twenty-second
+  wrong-reason misfires.

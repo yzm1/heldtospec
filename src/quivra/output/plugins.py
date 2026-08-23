@@ -3,7 +3,6 @@ import json
 import logging
 from pathlib import Path
 from typing import Any, Literal
-from urllib.parse import urlsplit
 
 import polars as pl
 import requests
@@ -11,6 +10,7 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
+from ..errors import _redact_url
 from .base import OutputTarget
 from .registry import register_output
 
@@ -44,29 +44,6 @@ def _glyphs() -> tuple[str, str]:
     except (UnicodeEncodeError, LookupError):
         return "", ""
     return "\u2713 ", "\u2717 "
-
-
-def _redact_url(url: str) -> str:
-    """Keep the scheme and host; drop everything that might be a secret.
-
-    A webhook URL is frequently *itself* the credential - a Slack endpoint is
-    `https://hooks.slack.com/services/T.../B.../<token>` and anyone holding it
-    can post. This module printed the whole thing on the **success** path of
-    every run, so it landed in CI logs:
-
-        Results sent to webhook: https://hooks.slack.com/services/T0/B0/XXXXsecretTOKENxxxx
-
-    `errors._mask_credentials` does not help: it matches `user:pass@host` and
-    `key=value`, and this secret is a path segment (IC-79).
-    """
-    try:
-        parsed = urlsplit(url)
-    except ValueError:
-        return "<unparseable url>"
-    if not parsed.scheme or not parsed.netloc:
-        return "<redacted>"
-    tail = "/..." if parsed.path.strip("/") or parsed.query else ""
-    return f"{parsed.scheme}://{parsed.hostname or ''}{tail}"
 
 
 # Type aliases for compression options

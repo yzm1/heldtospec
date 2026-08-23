@@ -7,7 +7,8 @@ from typing import Any
 
 import requests
 
-from ..errors import _mask_credentials
+from .. import __version__
+from ..errors import _redact_url
 from .base import OutputTarget
 from .registry import register_output
 
@@ -15,10 +16,38 @@ logger = logging.getLogger(__name__)
 
 
 def _mask_webhook_url(url: str) -> str:
-    """Mask Slack webhook URL for safe logging."""
+    """Mask a Slack webhook URL for safe logging.
+
+    The fallback used to be `_mask_credentials`, which is a **no-op** for this
+    shape - it masks `user:pass@host` and `key=value`, and a webhook's secret is
+    a path segment:
+
+        _mask_credentials("https://hooks.slack.com/services/T0/B0/tok")
+          -> unchanged
+
+    The `hooks.slack.com` special case covered the common URL, but not
+    `hooks.slack-gov.com` (GovSlack) and not a relay or proxy, both of which
+    fell through to the no-op with the token intact. `_redact_url` keeps scheme
+    and host and drops the rest, so it is safe for any host.
+    """
     if "hooks.slack.com" in url:
         return "https://hooks.slack.com/services/***"
-    return _mask_credentials(url)
+    return _redact_url(url)
+
+
+def _mrkdwn(text: object) -> str:
+    """Escape user data for a Slack `mrkdwn` block.
+
+    Slack requires `&`, `<` and `>` encoded as entities, and those three are
+    exactly the dangerous ones: `<https://evil|click here>` is link syntax and
+    `<!everyone>` is a channel broadcast, so an unescaped column name could put
+    either into a message.
+
+    `*bold*` and `_italic_` are not escapable in mrkdwn - Slack offers no
+    mechanism - so data containing them will still style. That is cosmetic;
+    links and broadcasts are not.
+    """
+    return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
 @register_output("slack")
@@ -66,8 +95,13 @@ class SlackOutput(OutputTarget):
             self._send_webhook(webhook_url, payload, config)
 
         except Exception as e:
-            # Output failures shouldn't break validation
-            logger.error(f"Failed to send Slack notification: {e}")
+            # Output failures shouldn't break validation. Masked because this
+            # catches everything, including exceptions whose text embeds the
+            # webhook URL.
+            logger.error(
+                "Failed to send Slack notification: %s",
+                _redact_url(str(e)) if str(e).startswith("http") else str(e),
+            )
 
     def _get_webhook_url(self, config: dict[str, Any]) -> str:
         """Extract and validate webhook URL from config."""
@@ -203,18 +237,30 @@ class SlackOutput(OutputTarget):
         violation_lines = ["*Violations:*"]
         for v in violations:
             # Format: metric_name (scope): actual vs threshold
-            metric_name = v.get("metric_name", "unknown")
-            scope = v.get("scope", "")
-            actual = v.get("actual_value", "N/A")
+            # The keys `api.py` actually builds: metric, column, value,
+            # threshold_type, threshold. This read `metric_name`, `scope`,
+            # `actual_value` and `threshold_value` - four names that never
+            # exist - so every violation line in every Slack message read
+            #
+            #   *Violations:*
+            #   • unknown: N/A >
+            #
+            # Fourth plugin with this defect, after email.py and prometheus.py
+            # (twice). Escaped, because a column name is user data and this is
+            # an mrkdwn block.
+            metric_name = _mrkdwn(v.get("metric", "unknown"))
+            scope = _mrkdwn(v.get("column") or "")
+            actual = _mrkdwn(v.get("value", "N/A"))
             threshold_type = v.get("threshold_type", "")
-            threshold_value = v.get("threshold_value", "")
+            threshold_value = _mrkdwn(v.get("threshold", ""))
 
             # Build violation description
             desc = f"• {metric_name} ({scope})" if scope else f"• {metric_name}"
 
             # Add comparison
-            if threshold_type and threshold_value is not None:
-                desc += f": {actual} {self._get_comparison_symbol(threshold_type)} {threshold_value}"
+            if threshold_type and v.get("threshold") is not None:
+                symbol = _mrkdwn(self._get_comparison_symbol(threshold_type))
+                desc += f": {actual} {symbol} {threshold_value}"
 
             violation_lines.append(desc)
 
@@ -268,7 +314,11 @@ class SlackOutput(OutputTarget):
                 json=payload,
                 headers={
                     "Content-Type": "application/json",
-                    "User-Agent": "Quivra/0.3.0",
+                    # Derived: a second hardcoded version literal would drift
+                    # at the next release, and cli/main.py already carries a
+                    # comment claiming it was "the only hardcoded version
+                    # string in src/" - which this one made false.
+                    "User-Agent": f"Quivra/{__version__}",
                 },
                 timeout=timeout,
             )
@@ -283,6 +333,19 @@ class SlackOutput(OutputTarget):
         except requests.exceptions.Timeout:
             logger.error(f"Slack webhook request timed out after {timeout}s")
         except requests.exceptions.RequestException as e:
-            logger.error(f"Failed to send Slack notification: {e}")
+            # `masked_url` was computed three lines above and used only for the
+            # debug line. A requests exception embeds the URL it failed on, so
+            # the ERROR line - the one visible at default log level - carried
+            # the token:
+            #
+            #   Failed to send Slack notification: HTTPSConnectionPool: Max
+            #   retries exceeded with url: https://hooks.slack.com/services/T0/B0/XXXXsecretTOKEN
+            logger.error(
+                "Failed to send Slack notification: %s",
+                str(e).replace(webhook_url, masked_url),
+            )
         except Exception as e:
-            logger.error(f"Unexpected error sending Slack notification: {e}")
+            logger.error(
+                "Unexpected error sending Slack notification: %s",
+                str(e).replace(webhook_url, masked_url),
+            )

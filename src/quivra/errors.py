@@ -698,6 +698,35 @@ _CREDENTIAL_KEYS = (
 )
 
 
+def _redact_url(url: str) -> str:
+    """Keep a URL's scheme and host; drop everything that might be a secret.
+
+    Distinct from `_mask_credentials`, deliberately. That function masks
+    credentials that sit in a *recognisable position* - `user:pass@host`, or a
+    `key=value` pair - and it is used on database connection strings where the
+    path carries the database name and must survive.
+
+    A webhook URL is different: the secret IS the path.
+
+        _mask_credentials("https://hooks.slack.com/services/T0/B0/tok")
+          -> unchanged
+
+    so anything logging a webhook needs this instead. Measured, not assumed -
+    three output plugins were relying on `_mask_credentials` for URLs it does
+    not touch.
+    """
+    from urllib.parse import urlsplit
+
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return "<unparseable url>"
+    if not parsed.scheme or not parsed.netloc:
+        return "<redacted>"
+    tail = "/..." if parsed.path.strip("/") or parsed.query else ""
+    return f"{parsed.scheme}://{parsed.hostname or ''}{tail}"
+
+
 def _mask_credentials(connection_string: str) -> str:
     """Mask passwords/keys in connection strings for safe logging.
 

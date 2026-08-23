@@ -48,7 +48,15 @@ def success_result():
 
 @pytest.fixture
 def failure_result():
-    """Validation result with violations."""
+    """Validation result with violations.
+
+    The keys here are the ones `api.py` actually builds - metric, column,
+    value, threshold_type, threshold. This fixture originally used
+    `metric_name`/`scope`/`actual_value`/`threshold_value`, copied from what
+    slack.py *read* rather than what the pipeline *emits*, so the tests below
+    passed while every real Slack message said `• unknown: N/A >`.
+    Finding 304; the same mistake this audit made once itself, in email.py.
+    """
     df = pl.DataFrame(
         {
             "metric": ["row_count", "completeness", "uniqueness"],
@@ -58,25 +66,25 @@ def failure_result():
     )
     violations = [
         {
-            "metric_name": "completeness",
-            "scope": "orders.customer_id",
-            "actual_value": 0.85,
+            "metric": "completeness",
+            "column": "orders.customer_id",
+            "value": 0.85,
             "threshold_type": "min",
-            "threshold_value": 0.95,
+            "threshold": 0.95,
         },
         {
-            "metric_name": "uniqueness",
-            "scope": "orders.order_id",
-            "actual_value": 0.98,
+            "metric": "uniqueness",
+            "column": "orders.order_id",
+            "value": 0.98,
             "threshold_type": "min",
-            "threshold_value": 1.0,
+            "threshold": 1.0,
         },
         {
-            "metric_name": "row_count",
-            "scope": "orders",
-            "actual_value": 450,
+            "metric": "row_count",
+            "column": "orders",
+            "value": 450,
             "threshold_type": "min",
-            "threshold_value": 500,
+            "threshold": 500,
         },
     ]
     return MockValidationResult(passed=False, df=df, violations=violations, exit_code=1)
@@ -258,11 +266,11 @@ def test_max_violations_limit(mock_post):
     # Create result with many violations
     violations = [
         {
-            "metric_name": f"metric_{i}",
-            "scope": f"scope_{i}",
-            "actual_value": i,
+            "metric": f"metric_{i}",
+            "column": f"column_{i}",
+            "value": i,
             "threshold_type": "min",
-            "threshold_value": i + 10,
+            "threshold": i + 10,
         }
         for i in range(20)
     ]
@@ -484,3 +492,204 @@ def test_footer_contains_timestamp(mock_post, success_result):
     assert "UTC" in footer_text
     assert "Powered by Quivra" in footer_text
     assert "github.com/yzm1/quivra" in footer_text
+
+
+class TestTheViolationKeysMatchThePipeline:
+    """Fourth plugin caught reading violation keys that do not exist.
+
+    `api.py` builds exactly `{metric, column, value, threshold_type,
+    threshold}`. slack.py read `metric_name`, `scope`, `actual_value` and
+    `threshold_value`, so every violation line in every Slack message was::
+
+        *Violations:*
+        • unknown: N/A >
+
+    After email.py (289) and prometheus.py (297, 298). The fixtures in this file
+    had the same wrong keys, copied from what the plugin *read* rather than what
+    the pipeline *emits*, which is why nineteen tests were green.
+    """
+
+    def _real_violation(self, **overrides):
+        violation = {
+            "metric": "column_null_percentage",
+            "column": "col_a",
+            "value": 12.5,
+            "threshold_type": "max",
+            "threshold": 5.0,
+        }
+        violation.update(overrides)
+        return violation
+
+    def _section(self, violations):
+        import polars as pl
+
+        from quivra.output.slack import SlackOutput
+
+        class Result:
+            passed = False
+            config = None
+            results = pl.DataFrame({"metric": ["m"], "value": [1.0]})
+
+        Result.violations = violations
+        return SlackOutput()._build_violations_section(Result(), {})["text"]["text"]
+
+    def test_the_fixture_keys_match_what_api_py_constructs(self):
+        """Guard: pin the fixture to the producer. Its absence is what let the
+        whole file pass against a shape no run emits."""
+        import ast
+        from pathlib import Path
+
+        import quivra.api
+
+        tree = ast.parse(Path(quivra.api.__file__).read_text(encoding="utf-8"))
+        built = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Dict) and node.keys:
+                keys = {
+                    k.value
+                    for k in node.keys
+                    if isinstance(k, ast.Constant) and isinstance(k.value, str)
+                }
+                if {"metric", "threshold_type"} <= keys:
+                    built = keys
+                    break
+        assert built == set(self._real_violation()), built
+
+    def test_the_metric_and_column_appear(self):
+        text = self._section([self._real_violation()])
+        assert "column_null_percentage (col_a)" in text
+        assert "unknown" not in text
+        assert "N/A" not in text
+
+    def test_the_actual_and_threshold_appear(self):
+        text = self._section([self._real_violation()])
+        assert "12.5" in text
+        assert "5.0" in text
+
+
+class TestMrkdwnEscaping:
+    """A column name is user data and this is an `mrkdwn` block. Slack requires
+    `&`, `<`, `>` as entities - and those three are the dangerous ones:
+    `<https://evil|click here>` is link syntax and `<!everyone>` is a channel
+    broadcast. Ninth untrusted-data-into-markup instance in the audit.
+
+    Note this was only *reachable* once the key bug above was fixed: before
+    that every name was replaced by the literal `unknown`, so the escaping gap
+    was hidden behind a worse defect.
+    """
+
+    def _line(self, column):
+        import polars as pl
+
+        from quivra.output.slack import SlackOutput
+
+        class Result:
+            passed = False
+            config = None
+            results = pl.DataFrame({"metric": ["m"], "value": [1.0]})
+            violations = [
+                {
+                    "metric": "m",
+                    "column": column,
+                    "value": 1.0,
+                    "threshold_type": "max",
+                    "threshold": 0.0,
+                }
+            ]
+
+        text = SlackOutput()._build_violations_section(Result(), {})["text"]["text"]
+        return text.splitlines()[-1]
+
+    def test_link_syntax_is_neutralised(self):
+        line = self._line("<https://evil.example.com|click here>")
+        assert "<https://evil.example.com|click here>" not in line
+        assert "&lt;https://evil.example.com|click here&gt;" in line
+
+    def test_a_channel_broadcast_is_neutralised(self):
+        line = self._line("<!everyone>")
+        assert "<!everyone>" not in line
+        assert "&lt;!everyone&gt;" in line
+
+    def test_an_ampersand_becomes_an_entity(self):
+        assert "a &amp; b" in self._line("a & b")
+
+    def test_an_ordinary_name_is_untouched(self):
+        assert "(customer_id)" in self._line("customer_id")
+
+    def test_bold_markers_still_style_and_that_is_documented(self):
+        """mrkdwn has no escape for `*`/`_`, so this is cosmetic and stated in
+        the helper's docstring rather than silently ignored."""
+        from quivra.output.slack import _mrkdwn
+
+        assert _mrkdwn("*bold*") == "*bold*"
+        # Whitespace-normalised: the phrase wraps across a line in the
+        # docstring, so a raw substring check failed on the newline.
+        prose = " ".join(_mrkdwn.__doc__.split())
+        assert "Slack offers no mechanism" in prose
+
+
+class TestTheWebhookTokenNeverReachesTheLog:
+    SECRET = "https://hooks.slack.com/services/T00/B00/XXXXsecretTOKEN"
+
+    def test_a_gov_slack_host_is_masked_too(self):
+        """The `hooks.slack.com` substring check missed GovSlack, and the
+        fallback was `_mask_credentials`, a no-op for path-borne secrets."""
+        from quivra.output.slack import _mask_webhook_url
+
+        url = "https://hooks.slack-gov.com/services/T0/B0/XXXXsecretTOKEN"
+        assert "XXXXsecretTOKEN" not in _mask_webhook_url(url)
+
+    def test_an_arbitrary_relay_host_is_masked(self):
+        from quivra.output.slack import _mask_webhook_url
+
+        url = "https://relay.internal/slack/XXXXsecretTOKEN"
+        assert "XXXXsecretTOKEN" not in _mask_webhook_url(url)
+
+    def test_mask_credentials_alone_would_not_have_helped(self):
+        """Why `_redact_url` is a separate function - IC-79."""
+        from quivra.errors import _mask_credentials
+
+        assert _mask_credentials(self.SECRET) == self.SECRET
+
+    def test_a_request_failure_does_not_log_the_token(self, caplog):
+        import logging
+        import unittest.mock as mock
+
+        import polars as pl
+        import requests
+
+        import quivra.output.slack as slack_module
+
+        class Result:
+            passed = False
+            config = None
+            results = pl.DataFrame({"metric": ["m"], "value": [1.0]})
+            violations = []
+
+        def boom(url, **kwargs):
+            raise requests.exceptions.ConnectionError(
+                f"Max retries exceeded with url: {url}"
+            )
+
+        with mock.patch.object(slack_module.requests, "post", boom):
+            with caplog.at_level(logging.ERROR):
+                slack_module.SlackOutput().write(Result(), {"webhook_url": self.SECRET})
+
+        messages = " ".join(record.getMessage() for record in caplog.records)
+        assert messages, "the failure was not logged"
+        assert "XXXXsecretTOKEN" not in messages, messages
+
+
+class TestTheUserAgentIsDerived:
+    def test_it_matches_the_package_version(self):
+        import inspect
+
+        from quivra import __version__
+        from quivra.output.slack import SlackOutput
+
+        source = inspect.getsource(SlackOutput._send_webhook)
+        code = "\n".join(
+            line for line in source.splitlines() if not line.lstrip().startswith("#")
+        )
+        assert "__version__" in code
+        assert f'"Quivra/{__version__}"' not in code, "still a literal"
