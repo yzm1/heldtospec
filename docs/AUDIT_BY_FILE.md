@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 200 of 249 |
-| Findings open | 316 (308 fixed, 8 recorded) |
+| Audited so far | 204 of 249 |
+| Findings open | 324 (316 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -89,14 +89,14 @@ Recounted against the actual file tree (rather than against these notes), the
 its top-level modules were done and its **subpackages were never revisited**.
 The running loop instructions repeated the claim, which is how it survived.
 
-Still to audit, 53 files / ~6,150 LOC:
+Still to audit, 49 files / ~5,890 LOC:
 
 | package | files | LOC |
 |---|---|---|
 | `validation/` | 5 | 1240 |
 | `scopes/` + `scopes/strategies/` | 10 | 1266 |
 | `testing/` | 4 | 954 |
-| `generate/strategies/` | 4 | 260 |
+| ~~`generate/strategies/`~~ | ~~4~~ | ~~260~~ — done, findings 317–324 |
 | `timeout/`, `history/`, `progress/`, `sampling/`, `memory/`, `ratelimit/`, `hooks/` | 8 | 963 |
 | `profile/` + `profile/analyzers/` | 8 | 283 |
 | `ingest/` leftovers | 5 | 154 |
@@ -9444,3 +9444,261 @@ second.
 - `metrics.py` is exemplary and untouched: `parameters` declared in
   `@register`, `MetricResult` returned throughout, empty schema handled. It
   teaches the contract the `metrics/` audit spent 73 findings establishing.
+
+## `generate/strategies/` — the four synthetic-data column generators (4 files + package init, 289 LOC)
+
+Audited depth-first as one unit: the four strategies share a package `__init__`
+and a caller (`generate/generators.py`), and every finding below turned out to
+be about a field one strategy honoured and the others did not. `planner.py`,
+`generators.py` and `models.py` were audited in an earlier pass; two findings
+here required amending `planner.py`, and one required amending
+`cli/generate.py`.
+
+**Finding 317 — HIGH — `unique` was declared on `ColumnSpec` and read by
+exactly one of the four strategies.** `grep -rn "\.unique" src/quivra/generate/`
+returns four hits, and two of them are in `numeric.py`:
+
+```
+planner.py:168                spec.unique = True
+generators.py:115        if col_spec.unique:          # only to skip nulls
+strategies/numeric.py:32            if self.spec.unique:
+strategies/numeric.py:104        if self.spec.unique:
+```
+
+`string.py`, `boolean.py` and `temporal.py` never mentioned the word. Whether a
+column asked to hold distinct values actually did came down to luck:
+
+```
+integer  plain          unique=True -> 20/20 distinct  OK
+string   allowed_values unique=True ->  3/20 distinct  DUPLICATES
+string   plain          unique=True -> 20/20 distinct  OK      <- luck
+boolean  plain          unique=True ->  2/20 distinct  DUPLICATES
+date     plain          unique=True -> 20/20 distinct  OK      <- luck
+```
+
+The two marked "luck" collide as soon as the space narrows — a one-character
+alphabet, or a date column over a two-day range. And this is not an obscure
+flag: `planner.py` sets `unique=True` for **any** column carrying
+`primary_key_valid`, `unique_key_check` or `column_uniqueness_percentage`, and
+`_infer_column_spec` starts every column at STRING. So the ordinary case — a
+config declaring a key column — planned `unique=True`, dispatched to the one
+strategy that ignored it, and **quivra generated data that fails quivra's own
+check**.
+
+Implemented for all three, sharing one bounded helper (`draw_unique` in the
+package `__init__`) rather than three copies, following the reasoning
+`generators._apply_nulls` already records for doing null-punching in one place:
+*"four copies would be four chances to diverge."* Where the request is
+arithmetically impossible it is now named instead of silently approximated —
+20 distinct booleans, 20 values from a 3-element set, 20 dates from a two-day
+span.
+
+**Finding 318 — HIGH — the one strategy that did implement `unique` could hang
+forever, and a plain config reached it.** `numeric.py` deduplicated floats with
+
+```python
+while value in seen:
+    value = float(self.rng.uniform(min_val, max_val))
+```
+
+If the range holds one value, `uniform` returns it every time and the loop never
+exits. Reached from this config, no Python needed:
+
+```yaml
+columns:
+  reading: ["column_uniqueness_percentage"]
+column_thresholds:
+  reading:
+    column_min: {min: 5}
+    column_max: {max: 5}
+```
+
+```
+$ quivra generate -c hang.yaml -o out --rows ds1:5
+(30s timeout)  Terminated   exit=124
+```
+
+No output, no error, no progress — `quivra generate` never returns. The
+comment above the loop argued the case correctly (*"'rare' is not 'guaranteed',
+and the column asked for a guarantee"*) and then wrote an unbounded loop to
+honour it. Now bounded, and the message says how far it got:
+
+```
+Error: Cannot generate 5 unique values for column 'reading' in range
+[5.0, 5.0]: gave up after 1000 attempts to find one more distinct value
+beyond the 1 already drawn.
+```
+
+**Finding 319 — MEDIUM — `unique` threw the generated data away and redrew
+uniformly, so three different distributions returned the same array.** The
+uniqueness branch ran *after* the distribution branch and ignored its result:
+
+```
+sequence unique=False -> [100, 101, 102, 103, 104, 105, 106, 107]
+sequence unique=True  -> [775, 833, 226, 894, 577, 622, 681, 939]
+fixed    unique=False -> [ 42,  42,  42,  42,  42,  42,  42,  42]
+fixed    unique=True  -> [775, 833, 226, 894, 577, 622, 681, 939]
+normal   unique=True  -> [131, 815, 467, 342, 119, 279, 793, 303]
+```
+
+`sequence` and `fixed` came back **byte-identical** with `unique=True`. That is
+precisely the failure shape `strategies/__init__.warn_unsupported` was written
+to prevent — its docstring says so in as many words: *"the shape that made
+`EXPONENTIAL` byte-identical to `UNIFORM` — no test could tell the two apart"* —
+reintroduced one branch further down in the same file. A sequence is already
+distinct, so it is now kept; `fixed` + `unique` beyond one row is a
+contradiction and is named; everything else redraws from **its own**
+distribution, which keeps the shape it asked for:
+
+```
+normal, 50 rows, unique -> 50/50 distinct, mean=498, range [161, 899]
+normal, 50 rows         -> 47/50 distinct, mean=503, range [161, 899]
+```
+
+**Finding 320 — HIGH — the planner could only ever emit two of the seven
+declared `DataType`s.** `_infer_column_spec` starts at STRING and the only
+upgrade in the file is to FLOAT. `generators._generate_table` dispatches to four
+strategies, but two of them — `BooleanGenerator` and `TemporalGenerator` — were
+**unreachable from any config**, and INTEGER, DATE, DATETIME and JSON columns
+were never planned. Generated from a config whose column names could hardly be
+plainer:
+
+```
+┌─────────────────┬─────────────┬───────────────┬────────────────┐
+│ id              ┆ amount      ┆ is_active     ┆ created_at     │
+│ str             ┆ f64         ┆ str           ┆ str            │
+╞═════════════════╪═════════════╪═══════════════╪════════════════╡
+│ C9YfZmm3        ┆ -749.391305 ┆ u0OSEVNnBWE   ┆ SrYylcm        │
+│ LG07hIC         ┆  421.15036  ┆ PGNKodQA      ┆ NR2V91XvEtK    │
+└─────────────────┴─────────────┴───────────────┴────────────────┘
+```
+
+`created_at` carried `future_date_check`; it generated as random alphanumeric
+text. Exercising a date check against generated data was impossible. Added
+`TEMPORAL_METRICS` (five names, with the same registry-drift guard test the
+other two lists carry) and type inference from `allowed_values` contents.
+`date_format_consistency` is deliberately **excluded** — it checks that date
+*strings* share a format and its own docstring says a non-String column is
+skipped, so planning it as a timestamp would defeat the check it belongs to.
+Same config now:
+
+```
+┌──────────────┬─────────────┬───────────┬────────────────────────────┬────────┬─────────┐
+│ id           ┆ amount      ┆ is_active ┆ created_at                 ┆ status ┆ retries │
+│ str          ┆ f64         ┆ bool      ┆ datetime[μs]               ┆ str    ┆ i64     │
+╞══════════════╪═════════════╪═══════════╪════════════════════════════╪════════╪═════════╡
+│ 9jw99F       ┆  240.784761 ┆ true      ┆ 2026-01-08 21:21:37.482503 ┆ active ┆ 0       │
+└──────────────┴─────────────┴───────────┴────────────────────────────┴────────┴─────────┘
+```
+
+Making `BooleanGenerator` reachable immediately exposed a second-order problem:
+`allowed_values: [true, false]` is *how* the planner now recognises a boolean
+column, and `warn_unsupported` warned that the option was unimplemented while
+generating exactly those two values. `BooleanGenerator` now implements
+`allowed_values` (with `weights`, and refusing a non-boolean member), and the
+warning is suppressed only where it is handled. **A pre-existing test changed
+meaning** as a result: `test_allowed_values_on_a_boolean_column_warns` asserted
+the warning fires. Implementing the option makes that assertion wrong, so it was
+repointed at `temporal`, which genuinely still does not implement it, and a new
+test asserts the boolean column honours the set.
+
+**Finding 321 — MEDIUM — the SEQUENCE distribution returned the wrong number of
+rows, walked past its declared bounds, and raised numpy's own error on a zero
+step.** `np.arange(start, start + count * step, step)` is the documented float
+hazard:
+
+```
+{'start': 0, 'step': 0.1} count=10 -> len=10
+{'start': 1, 'step': 0.1} count=3  -> len=4   <-- LENGTH != count
+{'start': 0, 'step': 0}   count=5  -> ZeroDivisionError: division by zero
+sequence 0..99 with max_value=10   -> max generated 99 (spec says <= 10)
+```
+
+A column handing back four values for a three-row table makes `pl.DataFrame`
+raise a shape error at assembly time, naming neither the column nor the reason.
+`np.arange(count) * step + start` is exact in length by construction. Zero step
+now raises a sentence instead of numpy's; leaving the declared range warns
+rather than passing silently (it is not clipped — clipping a sequence would
+create the duplicates the column may have asked not to have).
+
+**Finding 322 — MEDIUM — a unique integer column materialised its entire range
+to pick a few values out of it.** `self.rng.choice(np.arange(min_val, max_val + 1), ...)`:
+
+```
+5 unique values from a range of 50,000,000 -> peak RSS grew 385 MiB
+```
+
+That is 77 MiB per generated value, and a 32-bit id range would need about 8 GB.
+`random.sample` over a `range` object touches only what it keeps — **3 MiB** for
+the same call. The regression test monkeypatches `np.arange` to assert nothing
+over a million elements is ever allocated, which is deterministic where
+measuring RSS would be flaky.
+
+**Finding 323 — LOW — `true_probability` repeated the exact mistake
+`null_probability` carries a guard and a comment about.** `ColumnSpec.null_probability`
+is `Field(ge=0.0, le=1.0)` with the note *"Unbounded, `null_probability: 5` — the
+natural way to write '5%' — was accepted silently."* `true_probability` lives in
+`distribution_params: dict[str, Any]`, which pydantic cannot bound, and was read
+straight into `random.choices(weights=...)`:
+
+```
+true_probability=1.5  -> [True, True, True, True, True, True]
+true_probability=-0.5 -> [False, False, False, False, False, False]
+```
+
+`random.choices` builds cumulative weights and bisects them, which assumes they
+ascend; a negative second weight breaks that assumption without raising. So
+`true_probability: 50` — the natural way to write 50% — produced an all-True
+column and said nothing. Now refused, with the fix in the message: *"To express
+50%, write 0.5."*
+
+**Finding 324 — MEDIUM — `handle_generate_command` formatted two of its three
+failure phases and let the third raise.** Config loading and `--rows` parsing
+both `print(f"Error: {e}")` and return `ExitCode.CONFIG_ERROR`; `generator.generate()`
+was unguarded. Verified at HEAD with `git stash`, and the failure mode depends
+on the inferred type, neither being an error message:
+
+- inferred STRING — `unique` ignored, so the run **wrote a file full of
+  duplicates and exited 0**.
+- inferred FLOAT — the numeric strategy raised, and the unguarded call turned a
+  plain config contradiction into a traceback:
+
+```
+$ quivra generate -c preexisting.yaml -o /tmp/x --rows ds1:5
+  ...twenty lines of quivra internals...
+  ValueError: Cannot generate 5 unique values from 2 allowed values
+```
+
+Both pre-date this pass — the two `Cannot generate…` messages already existed —
+and the handler's own docstring records having fixed this same class of problem
+for `--rows`. Now `Error: <reason>`, exit 1, nothing written.
+
+**Tests: 37 added** — `test_strategies.py` +26 (one of them replacing a
+pre-existing test whose meaning changed, so net +25), `test_planner.py` +7,
+`test_cli_generate.py` +4. Teeth confirmed by `git stash`ing `src/` and keeping
+the tests: **25 fail and 2 hang** at HEAD — the two that hang are the ones for
+318, where hanging *is* the defect. Package total 102 passed, 1 skipped.
+
+**verified_clean:**
+
+- **The seeding work from the earlier pass holds.** `_column_seed`'s crc32
+  derivation, and the global-`random` save/restore that makes regex columns
+  honour `--seed`, both still reproduce; the four `TestRegexColumnsHonourTheSeed`
+  tests pass unchanged, and rewriting the regex branch as a comprehension kept
+  the draw order identical.
+- **`warn_unsupported` works and its docstring is accurate.** It is the best
+  comment in the package and it correctly predicted the shape of finding 319 —
+  the defect was that the branch it was written to guard had a sibling.
+- **`models.py` bounds what it can.** `null_probability` and `row_count`
+  (`ge=0`) are properly constrained, `extra="forbid"` is set on all four models,
+  and the note on `GenerationPlan.seed` being recorded-but-unread is correct.
+- **`_apply_nulls` is right.** Applied once in the caller rather than four times
+  in the strategies, and its refusal to punch nulls into a `unique` column is
+  the correct reading of two settings that contradict each other.
+- **A hypothesis measurement narrowed.** I expected the SEQUENCE and unique-integer
+  defects to be config-reachable. `grep -rn "ColumnSpec(\|TableSpec(" src/`
+  shows `planner.py:111` is the **only** constructor in `src/`, and the planner
+  sets only UNIFORM and CATEGORICAL — so 319, 321 and 322 are reachable through
+  the importable `quivra.generate` API but not from a YAML config. Recorded at
+  MEDIUM rather than HIGH for that reason. 317, 318, 320 and 324 are all
+  config-reachable and were demonstrated end-to-end through the CLI.

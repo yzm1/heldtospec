@@ -42,6 +42,30 @@ NUMERIC_METRICS = frozenset(
     }
 )
 
+#: Metrics whose presence on a column means the column holds timestamps.
+#:
+#: Without these the planner could only ever emit two of the seven declared
+#: `DataType`s - STRING and FLOAT - so `BooleanGenerator` and
+#: `TemporalGenerator` were unreachable from a config and a column obviously
+#: named `created_at` generated as random alphanumeric text:
+#:
+#:     id          amount       is_active      created_at
+#:     str         f64          str            str
+#:     C9YfZmm3    -749.391305  u0OSEVNnBWE    SrYylcm
+#:
+#: `date_format_consistency` is deliberately absent: it checks that date
+#: *strings* share a format, and its own docstring says a non-String column is
+#: skipped. Planning it as a timestamp would defeat the check it belongs to.
+TEMPORAL_METRICS = frozenset(
+    {
+        "future_date_check",
+        "timestamp_ordering",
+        "duplicate_timestamps",
+        "freshness_check",
+        "data_age_hours",
+    }
+)
+
 #: Metrics whose presence on a column means its values must be distinct.
 UNIQUENESS_METRICS = frozenset(
     {
@@ -152,6 +176,12 @@ class GenerationPlanner:
                 if "values" in params:
                     spec.allowed_values = params["values"]
                     spec.distribution = DistributionType.CATEGORICAL
+                    # The declared set is the best evidence there is about the
+                    # column's type - `[True, False]` is a boolean column and
+                    # `[1, 2, 3]` an integer one, whatever the metrics say.
+                    inferred = self._type_of(params["values"])
+                    if inferred is not None:
+                        spec.data_type = inferred
 
             # `value_range` carries its own bounds, which is exactly what a
             # generator wants - and it is what contracts/mapper.py emits for a
@@ -167,9 +197,30 @@ class GenerationPlanner:
             if name in UNIQUENESS_METRICS:
                 spec.unique = True
 
+            # Only upgrade if not already set to something specific - the same
+            # rule the numeric upgrade below follows.
+            if name in TEMPORAL_METRICS and spec.data_type == DataType.STRING:
+                spec.data_type = DataType.DATETIME
+
             # Only upgrade if not already set to something specific.
             if name in NUMERIC_METRICS and spec.data_type == DataType.STRING:
                 spec.data_type = DataType.FLOAT
+
+    @staticmethod
+    def _type_of(values: list[Any]) -> DataType | None:
+        """Infer a column type from the values it is allowed to hold.
+
+        `bool` is checked before `int` because it is a subclass of one.
+        """
+        if not values:
+            return None
+        if all(isinstance(v, bool) for v in values):
+            return DataType.BOOLEAN
+        if all(isinstance(v, int) and not isinstance(v, bool) for v in values):
+            return DataType.INTEGER
+        if all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in values):
+            return DataType.FLOAT
+        return DataType.STRING
 
     def _apply_threshold(self, spec: ColumnSpec, metric_name: str, rule: ThresholdRule):
         if metric_name == "column_min":

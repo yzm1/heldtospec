@@ -196,3 +196,99 @@ class TestExitCodes:
         )
         assert result == ExitCode.SUCCESS
         assert not out.exists()
+
+
+class TestAContradictoryColumnIsReportedNotRaised:
+    """`handle_generate_command` formats the config-loading error and the
+    `--rows` error, then called `generator.generate()` unguarded.
+
+    At HEAD a `unique` column over a two-value set failed two different ways
+    depending on the column's inferred type, and neither was an error message:
+
+      * inferred STRING - the string strategy ignored `unique` outright, so the
+        run wrote a file full of duplicates and exited 0.
+      * inferred FLOAT (add `column_mean`) - the numeric strategy raised, and
+        the unguarded call turned it into a traceback with the message the
+        strategy had carefully written buried at the bottom.
+
+    Both now print `Error: <reason>` and return CONFIG_ERROR.
+    """
+
+    def _contradictory(self, tmp_path):
+        cfg = tmp_path / "bad.yaml"
+        cfg.write_text(
+            "sources:\n"
+            "  - name: d\n"
+            "    files:\n"
+            "      - alias: main\n"
+            "        path: d.csv\n"
+            "        cols: [code]\n"
+            "validate:\n"
+            "  - name: t\n"
+            "    dataset: d\n"
+            "    scope: each_column\n"
+            "    columns:\n"
+            "      code:\n"
+            "        - column_uniqueness_percentage\n"
+            "        - name: allowed_values\n"
+            "          parameters: {values: [a, b]}\n",
+            encoding="utf-8",
+        )
+        return cfg
+
+    def test_it_returns_a_config_error_code(self, tmp_path):
+        from quivra.cli.generate import handle_generate_command
+
+        result = handle_generate_command(_args(self._contradictory(tmp_path), tmp_path))
+        assert result == ExitCode.CONFIG_ERROR
+
+    def test_it_prints_the_reason(self, tmp_path, capsys):
+        from quivra.cli.generate import handle_generate_command
+
+        handle_generate_command(_args(self._contradictory(tmp_path), tmp_path))
+        out = capsys.readouterr().out
+        assert "unique" in out
+        assert "Traceback" not in out
+
+    def _numeric_contradiction(self, tmp_path):
+        """The same contradiction on a column the planner types as numeric."""
+        cfg = tmp_path / "bad_numeric.yaml"
+        cfg.write_text(
+            "sources:\n"
+            "  - name: d\n"
+            "    files:\n"
+            "      - alias: main\n"
+            "        path: d.csv\n"
+            "        cols: [code]\n"
+            "validate:\n"
+            "  - name: t\n"
+            "    dataset: d\n"
+            "    scope: each_column\n"
+            "    columns:\n"
+            "      code:\n"
+            "        - column_uniqueness_percentage\n"
+            "        - column_mean\n"
+            "        - name: allowed_values\n"
+            "          parameters: {values: [1, 2]}\n",
+            encoding="utf-8",
+        )
+        return cfg
+
+    def test_the_numeric_path_is_reported_too(self, tmp_path, capsys):
+        """This is the one that used to raise rather than return."""
+        from quivra.cli.generate import handle_generate_command
+
+        result = handle_generate_command(
+            _args(self._numeric_contradiction(tmp_path), tmp_path)
+        )
+        assert result == ExitCode.CONFIG_ERROR
+        assert "Cannot generate" in capsys.readouterr().out
+
+    def test_it_writes_nothing(self, tmp_path):
+        from quivra.cli.generate import handle_generate_command
+
+        out = tmp_path / "out"
+        handle_generate_command(
+            _args(self._contradictory(tmp_path), tmp_path, output=out)
+        )
+        assert not out.exists() or not list(out.glob("*"))

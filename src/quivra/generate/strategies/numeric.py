@@ -1,9 +1,10 @@
 import random
-from typing import Any, List, Optional
+from typing import Any
 
 import numpy as np
 
 from quivra.generate.models import ColumnSpec, DataType, DistributionType
+from quivra.generate.strategies import draw_unique
 from quivra.log import logger
 
 
@@ -47,39 +48,76 @@ class NumericGenerator:
         if min_val > max_val:
             min_val, max_val = max_val, min_val
 
-        if self.spec.distribution == DistributionType.UNIFORM:
-            if self.spec.data_type == DataType.INTEGER:
-                data = self.rng.integers(
-                    low=int(min_val), high=int(max_val) + 1, size=count
+        is_int = self.spec.data_type == DataType.INTEGER
+
+        if self.spec.distribution == DistributionType.SEQUENCE:
+            return self._sequence(count, min_val, max_val, is_int)
+
+        if self.spec.distribution == DistributionType.FIXED:
+            value = self.spec.distribution_params.get("value", min_val)
+            if self.spec.unique and count > 1:
+                raise ValueError(
+                    f"Column '{self.spec.name}' asks for a fixed value and for "
+                    f"unique values; {count} rows cannot be both."
                 )
-            else:
-                data = self.rng.uniform(
-                    low=float(min_val), high=float(max_val), size=count
+            return np.full(count, value).tolist()
+
+        draw_block = self._draw_block(min_val, max_val, is_int)
+
+        if not self.spec.unique:
+            return draw_block(count).tolist()
+
+        # Uniqueness used to be handled by throwing `data` away and redrawing
+        # uniformly, so the requested distribution vanished - normal, fixed and
+        # sequence columns all returned the *same* uniform array:
+        #
+        #   sequence unique=False -> [100, 101, 102, 103, 104, 105, 106, 107]
+        #   sequence unique=True  -> [775, 833, 226, 894, 577, 622, 681, 939]
+        #   normal   unique=True  -> [131, 815, 467, 342, 119, 279, 793, 303]
+        #   fixed    unique=True  -> [775, 833, 226, 894, 577, 622, 681, 939]
+        #
+        # which is the "byte-identical to UNIFORM" shape `warn_unsupported` was
+        # written to prevent, reintroduced one branch further down. Redrawing
+        # from the column's own distribution keeps the shape it asked for.
+        if is_int:
+            span = int(max_val) - int(min_val) + 1
+            if count > span:
+                raise ValueError(
+                    f"Cannot generate {count} unique integers in range "
+                    f"[{min_val}, {max_val}]"
+                )
+            if self.spec.distribution != DistributionType.NORMAL:
+                # `np.arange(min, max + 1)` materialised the whole range to pick
+                # a handful of values out of it - 385 MiB to draw 5 integers
+                # from [1, 50_000_000], and roughly 8 GB for a 32-bit id range.
+                # `sample` over a `range` object touches only the values it
+                # keeps.
+                return random.Random(self._seed).sample(
+                    range(int(min_val), int(max_val) + 1), k=count
                 )
 
-        elif self.spec.distribution == DistributionType.NORMAL:
+        return draw_unique(
+            lambda: draw_block(1).tolist()[0],
+            count,
+            f"column '{self.spec.name}' in range [{min_val}, {max_val}]",
+        )
+
+    def _draw_block(self, min_val: Any, max_val: Any, is_int: bool):
+        """Return a callable drawing `n` values from the column's distribution."""
+        if self.spec.distribution == DistributionType.NORMAL:
             mean = self.spec.distribution_params.get("mean", (min_val + max_val) / 2)
             std = self.spec.distribution_params.get("std", (max_val - min_val) / 6)
-            data = self.rng.normal(loc=mean, scale=std, size=count)
 
-            # Clip to range
-            data = np.clip(data, min_val, max_val)
+            def draw(n: int) -> np.ndarray:
+                data = self.rng.normal(loc=mean, scale=std, size=n)
+                data = np.clip(data, min_val, max_val)
+                if is_int:
+                    data = np.round(data).astype(int)
+                return data
 
-            if self.spec.data_type == DataType.INTEGER:
-                data = np.round(data).astype(int)
+            return draw
 
-        elif self.spec.distribution == DistributionType.SEQUENCE:
-            start = self.spec.distribution_params.get("start", min_val)
-            step = self.spec.distribution_params.get("step", 1)
-            data = np.arange(start, start + count * step, step)
-            if self.spec.data_type == DataType.INTEGER:
-                data = data.astype(int)
-
-        elif self.spec.distribution == DistributionType.FIXED:
-            val = self.spec.distribution_params.get("value", min_val)
-            data = np.full(count, val)
-
-        else:
+        if self.spec.distribution != DistributionType.UNIFORM:
             # EXPONENTIAL lands here. It produced output byte-identical to
             # UNIFORM, so a config asking for a skewed distribution silently
             # got a flat one and no test could tell the difference. Say so
@@ -91,41 +129,65 @@ class NumericGenerator:
                 self.spec.name,
                 self.spec.distribution.value,
             )
-            if self.spec.data_type == DataType.INTEGER:
-                data = self.rng.integers(
-                    low=int(min_val), high=int(max_val) + 1, size=count
-                )
-            else:
-                data = self.rng.uniform(
-                    low=float(min_val), high=float(max_val), size=count
-                )
 
-        # Handle uniqueness if requested (naive approach for now)
-        if self.spec.unique:
-            if (
-                count > (max_val - min_val + 1)
-                and self.spec.data_type == DataType.INTEGER
+        def draw(n: int) -> np.ndarray:
+            if is_int:
+                return self.rng.integers(
+                    low=int(min_val), high=int(max_val) + 1, size=n
+                )
+            return self.rng.uniform(low=float(min_val), high=float(max_val), size=n)
+
+        return draw
+
+    def _sequence(
+        self, count: int, min_val: Any, max_val: Any, is_int: bool
+    ) -> list[Any]:
+        """Walk from `start` in `step` increments, exactly `count` times.
+
+        This was `np.arange(start, start + count * step, step)`, which is the
+        documented numpy hazard: with a float step the endpoint lands on the
+        wrong side of a rounding error and the array comes back the wrong
+        length.
+
+            start=1 step=0.1 count=3 -> len=4
+
+        A column returning more rows than the table asked for makes
+        `pl.DataFrame` raise a shape error at assembly time, naming neither the
+        column nor the reason. Multiplying an index vector is exact in length by
+        construction.
+        """
+        start = self.spec.distribution_params.get("start", min_val)
+        step = self.spec.distribution_params.get("step", 1)
+
+        if step == 0:
+            # `np.arange` raised a bare ZeroDivisionError from inside numpy.
+            raise ValueError(
+                f"Column '{self.spec.name}': a sequence needs a non-zero step"
+            )
+
+        data = np.arange(count) * step + start
+        if is_int:
+            data = data.astype(int)
+
+        # A sequence walks past whatever bounds the column declared - it has no
+        # reason not to - so a spec of [0, 10] happily generated 99. Nothing
+        # else in this file lets a column violate its own declared range.
+        declared_min = self.spec.min_value
+        declared_max = self.spec.max_value
+        if len(data):
+            low, high = float(data.min()), float(data.max())
+            if (declared_min is not None and low < float(declared_min)) or (
+                declared_max is not None and high > float(declared_max)
             ):
-                raise ValueError(
-                    f"Cannot generate {count} unique integers in range [{min_val}, {max_val}]"
+                logger.warning(
+                    "Column '%s' generates a sequence spanning [%s, %s], which "
+                    "leaves its declared range [%s, %s]; a sequence is not "
+                    "clipped, because clipping it would create duplicates.",
+                    self.spec.name,
+                    low,
+                    high,
+                    declared_min,
+                    declared_max,
                 )
-
-            if self.spec.data_type == DataType.INTEGER:
-                # Use choice without replacement
-                data = self.rng.choice(
-                    np.arange(min_val, max_val + 1), size=count, replace=False
-                )
-            else:
-                # Floats: collisions are vanishingly rare over a continuous
-                # range, but "rare" is not "guaranteed", and the column asked
-                # for a guarantee. Deduplicate rather than hope.
-                seen: set[float] = set()
-                unique_values = []
-                for value in data.tolist():
-                    while value in seen:
-                        value = float(self.rng.uniform(min_val, max_val))
-                    seen.add(value)
-                    unique_values.append(value)
-                data = np.array(unique_values)
 
         return data.tolist()

@@ -1,4 +1,6 @@
-def warn_unsupported(spec, supported: set, generator: str) -> None:
+def warn_unsupported(
+    spec, supported: set, generator: str, handles_allowed_values: bool = False
+) -> None:
     """Say so when a declared option is not implemented here.
 
     Silently substituting uniform for a requested distribution is the shape
@@ -20,10 +22,45 @@ def warn_unsupported(spec, supported: set, generator: str) -> None:
             spec.distribution.value,
             generator,
         )
-    if spec.allowed_values:
+    if spec.allowed_values and not handles_allowed_values:
         logger.warning(
             "Column '%s' declares allowed_values, which the %s generator does "
             "not implement - the generated values will not come from that set.",
             spec.name,
             generator,
         )
+
+
+def draw_unique(draw, count: int, description: str, attempts_per_value: int = 1000):
+    """Draw `count` distinct values from `draw()`, or say why it cannot.
+
+    `unique` was declared on `ColumnSpec` and read by exactly one of the four
+    strategies. The other three ignored it, so whether a column asked to hold
+    distinct values actually did came down to luck:
+
+        string  allowed_values unique=True ->  3/20 distinct
+        boolean plain          unique=True ->  2/20 distinct
+
+    A retry loop is the honest general answer - it works for regexes, random
+    strings and timestamps alike - but it has to be *bounded*. The unbounded
+    version in `numeric.py` hung forever on a range with nothing left to draw,
+    which is how a config could make `quivra generate` never return.
+    """
+    seen: set = set()
+    values: list = []
+    for _ in range(count):
+        for _ in range(attempts_per_value):
+            value = draw()
+            if value not in seen:
+                seen.add(value)
+                values.append(value)
+                break
+        else:
+            raise ValueError(
+                f"Cannot generate {count} unique values for {description}: gave "
+                f"up after {attempts_per_value} attempts to find one more "
+                f"distinct value beyond the {len(values)} already drawn. The "
+                f"range or value set is too small for the number of rows "
+                f"requested."
+            )
+    return values

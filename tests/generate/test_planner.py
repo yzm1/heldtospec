@@ -316,3 +316,158 @@ validate:
     )
     assert df["amount"].min() >= 0
     assert df["amount"].max() <= 100
+
+
+# --- the planner could only ever emit two of seven DataTypes ------------------
+#
+# `_infer_column_spec` starts every column at STRING and the only upgrade was
+# to FLOAT, so `BooleanGenerator` and `TemporalGenerator` were unreachable from
+# a config and a column obviously named `created_at` generated as random text:
+#
+#     id          amount       is_active      created_at
+#     str         f64          str            str
+#     C9YfZmm3    -749.391305  u0OSEVNnBWE    SrYylcm
+
+
+class TestTypeInferenceReachesMoreThanTwoTypes:
+    def test_a_temporal_metric_implies_a_timestamp_column(self, tmp_path):
+        cols = _plan_from(
+            """sources:
+  - name: events
+    files: [{alias: main, path: e.csv, cols: [created_at]}]
+validate:
+  - name: t
+    dataset: events
+    scope: each_column
+    columns:
+      created_at: [future_date_check]
+""",
+            tmp_path,
+        )
+        assert cols["created_at"].data_type.value == "datetime"
+
+    def test_date_format_consistency_keeps_the_column_a_string(self, tmp_path):
+        """It checks that date *strings* share a format; its own docstring says
+        a non-String column is skipped. Planning it as a timestamp would defeat
+        the check it belongs to."""
+        cols = _plan_from(
+            """sources:
+  - name: events
+    files: [{alias: main, path: e.csv, cols: [day]}]
+validate:
+  - name: t
+    dataset: events
+    scope: each_column
+    columns:
+      day:
+        - name: date_format_consistency
+          parameters: {format: "%Y-%m-%d"}
+""",
+            tmp_path,
+        )
+        assert cols["day"].data_type.value == "string"
+
+    def test_boolean_allowed_values_imply_a_boolean_column(self, tmp_path):
+        cols = _plan_from(
+            """sources:
+  - name: users
+    files: [{alias: main, path: u.csv, cols: [is_active]}]
+validate:
+  - name: t
+    dataset: users
+    scope: each_column
+    columns:
+      is_active:
+        - name: allowed_values
+          parameters: {values: [true, false]}
+""",
+            tmp_path,
+        )
+        assert cols["is_active"].data_type.value == "boolean"
+
+    def test_integer_allowed_values_imply_an_integer_column(self, tmp_path):
+        cols = _plan_from(
+            """sources:
+  - name: users
+    files: [{alias: main, path: u.csv, cols: [retries]}]
+validate:
+  - name: t
+    dataset: users
+    scope: each_column
+    columns:
+      retries:
+        - name: allowed_values
+          parameters: {values: [0, 1, 2, 3]}
+""",
+            tmp_path,
+        )
+        assert cols["retries"].data_type.value == "integer"
+
+    def test_string_allowed_values_stay_a_string_column(self, tmp_path):
+        cols = _plan_from(
+            """sources:
+  - name: users
+    files: [{alias: main, path: u.csv, cols: [status]}]
+validate:
+  - name: t
+    dataset: users
+    scope: each_column
+    columns:
+      status:
+        - name: allowed_values
+          parameters: {values: [active, closed]}
+""",
+            tmp_path,
+        )
+        assert cols["status"].data_type.value == "string"
+
+    def test_every_temporal_metric_name_exists(self):
+        """The same drift guard the other two name lists carry."""
+        from quivra.generate.planner import TEMPORAL_METRICS
+        from quivra.metric_loader import discover_and_load_all_metrics
+        from quivra.registry import get_all_metrics
+
+        discover_and_load_all_metrics()
+        missing = sorted(TEMPORAL_METRICS - set(get_all_metrics()))
+        assert not missing, (
+            f"TEMPORAL_METRICS names no longer in the registry: {missing}"
+        )
+
+
+def test_a_unique_column_generates_data_that_is_actually_unique(tmp_path):
+    """`test_a_uniqueness_metric_marks_the_column_unique` checked the *plan*.
+
+    Nothing checked the data, and only the numeric strategy read the flag - so
+    the plan said `unique=True` and the generated key column had duplicates.
+    """
+    from quivra.cli.config_loader import load_configs_from_paths
+    from quivra.generate.generators import DataGenerator
+    from quivra.generate.planner import GenerationPlanner
+
+    cfg_path = tmp_path / "c.yaml"
+    cfg_path.write_text(
+        """sources:
+  - name: sales
+    files: [{alias: main, path: sales.csv, cols: [id, code]}]
+validate:
+  - name: t
+    dataset: sales
+    scope: each_column
+    columns:
+      id: [primary_key_valid]
+      code:
+        - column_uniqueness_percentage
+        - name: regex_match
+          parameters: {pattern: "^[A-Z]{5}$"}
+""",
+        encoding="utf-8",
+    )
+    config = load_configs_from_paths([cfg_path])
+    plan = GenerationPlanner(config).plan({"sales": 40}, seed=42)
+    df = DataGenerator(plan).generate()["sales"]
+
+    for column in ("id", "code"):
+        assert df[column].n_unique() == df.height, (
+            f"{column} was planned unique and generated "
+            f"{df[column].n_unique()} distinct values over {df.height} rows"
+        )

@@ -1,9 +1,9 @@
 import random
-from datetime import date, datetime, timedelta
-from typing import Any, List, Optional
+from datetime import datetime, timedelta
+from typing import Any
 
 from quivra.generate.models import ColumnSpec, DataType
-from quivra.generate.strategies import warn_unsupported
+from quivra.generate.strategies import draw_unique, warn_unsupported
 
 
 class TemporalGenerator:
@@ -27,9 +27,9 @@ class TemporalGenerator:
 
         # Convert to datetime if strings
         if isinstance(min_val, str):
-            min_val = datetime.fromisoformat(min_val)
+            min_val = self._parse(min_val, "min_value")
         if isinstance(max_val, str):
-            max_val = datetime.fromisoformat(max_val)
+            max_val = self._parse(max_val, "max_value")
 
         # Ensure min <= max
         if min_val > max_val:
@@ -38,14 +38,36 @@ class TemporalGenerator:
         delta = max_val - min_val
         total_seconds = delta.total_seconds()
 
-        data = []
-        for _ in range(count):
+        to_date = self.spec.data_type == DataType.DATE
+
+        def draw() -> Any:
             random_seconds = self.rng.uniform(0, total_seconds)
             dt = min_val + timedelta(seconds=random_seconds)
+            return dt.date() if to_date else dt
 
-            if self.spec.data_type == DataType.DATE:
-                data.append(dt.date())
-            else:
-                data.append(dt)
+        # `unique` was read by the numeric strategy alone, so a timestamp column
+        # asked for distinct values got whatever the draws happened to produce.
+        # It matters most for a DATE column, where a year-wide range holds 365
+        # values however many rows are asked for.
+        if self.spec.unique:
+            return draw_unique(
+                draw,
+                count,
+                f"column '{self.spec.name}' between {min_val} and {max_val}",
+            )
 
-        return data
+        return [draw() for _ in range(count)]
+
+    def _parse(self, value: str, field: str) -> datetime:
+        """Turn an ISO string into a datetime, naming the column if it will not.
+
+        `fromisoformat` raises `Invalid isoformat string: 'yesterday'` with no
+        hint as to which column or setting it came from.
+        """
+        try:
+            return datetime.fromisoformat(value)
+        except ValueError as exc:
+            raise ValueError(
+                f"Column '{self.spec.name}': {field} {value!r} is not an ISO "
+                f"date or datetime ({exc})"
+            ) from exc

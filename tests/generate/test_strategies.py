@@ -241,11 +241,18 @@ class TestUnimplementedOptionsAreNotSilent:
             _values(data_type=DataType.DATE, distribution=DistributionType.SEQUENCE)
         assert "temporal generator does not implement" in caplog.text
 
-    def test_allowed_values_on_a_boolean_column_warns(self, caplog):
+    def test_allowed_values_on_a_temporal_column_warns(self, caplog):
+        """Was a boolean column. The boolean strategy now *implements*
+        allowed_values - it is how the planner recognises a boolean column at
+        all - so warning about it there was noise. The temporal strategy still
+        does not implement it, so that is where the warning belongs."""
         from quivra.generate.models import DataType
 
         with caplog.at_level("WARNING"):
-            _values(data_type=DataType.BOOLEAN, allowed_values=[True])
+            _values(
+                data_type=DataType.DATE,
+                allowed_values=["2024-01-01", "2024-01-02"],
+            )
         assert "allowed_values" in caplog.text
 
     def test_the_default_uniform_distribution_is_silent(self, caplog):
@@ -255,3 +262,365 @@ class TestUnimplementedOptionsAreNotSilent:
         with caplog.at_level("WARNING"):
             _values(data_type=DataType.DATE)
         assert "does not implement" not in caplog.text
+
+
+# --- `unique` was read by one strategy of four --------------------------------
+#
+#     integer  plain          unique=True -> 20/20 distinct  OK
+#     string   allowed_values unique=True ->  3/20 distinct  DUPLICATES
+#     boolean  plain          unique=True ->  2/20 distinct  DUPLICATES
+#
+# `generate/planner.py` sets `unique=True` for any column carrying
+# `primary_key_valid`, `unique_key_check` or `column_uniqueness_percentage`, so
+# a config asking quivra to generate a key column got no guarantee that it was
+# one - and quivra generated data that failed quivra's own check.
+
+
+class TestUniqueIsHonouredByEveryStrategy:
+    def test_a_unique_string_column_draws_without_replacement(self):
+        from quivra.generate.models import DataType
+
+        values = _values(
+            rows=5,
+            data_type=DataType.STRING,
+            allowed_values=["a", "b", "c", "d", "e"],
+            unique=True,
+        )
+        assert sorted(values) == ["a", "b", "c", "d", "e"]
+
+    def test_a_unique_string_column_from_too_small_a_set_is_refused(self):
+        from quivra.generate.models import DataType
+
+        with pytest.raises(ValueError, match="unique"):
+            _values(
+                rows=20,
+                data_type=DataType.STRING,
+                allowed_values=["a", "b", "c"],
+                unique=True,
+            )
+
+    def test_a_unique_random_string_column_is_distinct(self):
+        from quivra.generate.models import DataType
+
+        values = _values(rows=200, data_type=DataType.STRING, unique=True)
+        assert len(set(values)) == 200
+
+    def test_a_unique_random_string_column_with_no_room_is_refused(self):
+        """Two one-character strings cannot fill twenty rows."""
+        from quivra.generate.models import DataType
+
+        with pytest.raises(ValueError, match="too small"):
+            _values(
+                rows=20,
+                data_type=DataType.STRING,
+                unique=True,
+                distribution_params={"min_len": 1, "max_len": 1, "chars": "ab"},
+            )
+
+    def test_a_unique_regex_column_is_distinct(self):
+        from quivra.generate.models import DataType
+
+        values = _values(
+            rows=20,
+            data_type=DataType.STRING,
+            regex_pattern="^[A-Z]{6}$",
+            unique=True,
+        )
+        assert len(set(values)) == 20
+
+    def test_a_unique_boolean_column_beyond_two_rows_is_refused(self):
+        from quivra.generate.models import DataType
+
+        with pytest.raises(ValueError, match="only two possible values"):
+            _values(rows=20, data_type=DataType.BOOLEAN, unique=True)
+
+    def test_a_unique_boolean_column_of_two_rows_is_both_values(self):
+        from quivra.generate.models import DataType
+
+        assert sorted(_values(rows=2, data_type=DataType.BOOLEAN, unique=True)) == [
+            False,
+            True,
+        ]
+
+    def test_a_unique_date_column_over_a_narrow_range_is_refused(self):
+        """A two-day span holds three dates, however many rows are asked for."""
+        from quivra.generate.models import DataType
+
+        with pytest.raises(ValueError, match="too small"):
+            _values(
+                rows=20,
+                data_type=DataType.DATE,
+                min_value="2024-01-01",
+                max_value="2024-01-03",
+                unique=True,
+            )
+
+    def test_a_unique_datetime_column_is_distinct(self):
+        from quivra.generate.models import DataType
+
+        values = _values(
+            rows=50,
+            data_type=DataType.DATETIME,
+            min_value="2024-01-01",
+            max_value="2025-01-01",
+            unique=True,
+        )
+        assert len(set(values)) == 50
+
+    def test_every_strategy_reads_unique(self):
+        """The drift guard: `grep -rn "\\.unique" strategies/` found one file."""
+        import pathlib
+
+        root = pathlib.Path("src/quivra/generate/strategies")
+        blind = [
+            path.name
+            for path in sorted(root.glob("*.py"))
+            if path.name != "__init__.py"
+            and "unique" not in path.read_text(encoding="utf-8")
+        ]
+        assert not blind, f"strategies that never read `unique`: {blind}"
+
+
+class TestUniqueDoesNotFlattenTheDistribution:
+    """Uniqueness used to throw the generated data away and redraw uniformly.
+
+        sequence unique=False -> [100, 101, 102, 103, 104, 105, 106, 107]
+        sequence unique=True  -> [775, 833, 226, 894, 577, 622, 681, 939]
+        fixed    unique=True  -> [775, 833, 226, 894, 577, 622, 681, 939]
+
+    which is the "byte-identical to UNIFORM" shape `warn_unsupported` exists to
+    prevent, reintroduced one branch further down.
+    """
+
+    def test_a_unique_sequence_is_still_a_sequence(self):
+        from quivra.generate.models import DataType, DistributionType
+
+        values = _values(
+            rows=8,
+            data_type=DataType.INTEGER,
+            min_value=1,
+            max_value=1000,
+            distribution=DistributionType.SEQUENCE,
+            distribution_params={"start": 100, "step": 1},
+            unique=True,
+        )
+        assert values == [100, 101, 102, 103, 104, 105, 106, 107]
+
+    def test_a_unique_fixed_column_beyond_one_row_is_refused(self):
+        from quivra.generate.models import DataType, DistributionType
+
+        with pytest.raises(ValueError, match="cannot be both"):
+            _values(
+                rows=8,
+                data_type=DataType.INTEGER,
+                min_value=1,
+                max_value=1000,
+                distribution=DistributionType.FIXED,
+                distribution_params={"value": 42},
+                unique=True,
+            )
+
+    def test_a_unique_normal_column_keeps_its_bell_shape(self):
+        import statistics
+
+        from quivra.generate.models import DataType, DistributionType
+
+        kw = dict(
+            rows=60,
+            data_type=DataType.INTEGER,
+            min_value=0,
+            max_value=1000,
+            distribution=DistributionType.NORMAL,
+            distribution_params={"mean": 500, "std": 120},
+        )
+        unique_values = _values(unique=True, **kw)
+        assert len(set(unique_values)) == 60
+        # A uniform draw over [0, 1000] has a standard deviation near 289; a
+        # normal one with std=120 stays well under that. Redrawing uniformly
+        # (the old behaviour) put this above 250.
+        assert statistics.stdev(unique_values) < 200
+
+    def test_the_distributions_no_longer_return_identical_arrays(self):
+        from quivra.generate.models import DataType, DistributionType
+
+        sequence = _values(
+            rows=6,
+            data_type=DataType.INTEGER,
+            min_value=1,
+            max_value=1000,
+            distribution=DistributionType.SEQUENCE,
+            distribution_params={"start": 100, "step": 1},
+            unique=True,
+        )
+        normal = _values(
+            rows=6,
+            data_type=DataType.INTEGER,
+            min_value=1,
+            max_value=1000,
+            distribution=DistributionType.NORMAL,
+            distribution_params={"mean": 500, "std": 120},
+            unique=True,
+        )
+        assert sequence != normal
+
+
+class TestUniqueDrawingTerminates:
+    def test_a_degenerate_float_range_raises_rather_than_hanging(self):
+        """`while value in seen: redraw` never left this loop.
+
+        A config of `column_uniqueness_percentage` with `column_min: {min: 5}`
+        and `column_max: {max: 5}` made `quivra generate` run forever: no
+        output, no error, no progress.
+        """
+        from quivra.generate.models import DataType
+
+        with pytest.raises(ValueError, match="too small"):
+            _values(
+                rows=5,
+                data_type=DataType.FLOAT,
+                min_value=5,
+                max_value=5,
+                unique=True,
+            )
+
+    def test_the_message_says_how_many_it_managed(self):
+        from quivra.generate.models import DataType
+
+        with pytest.raises(ValueError, match="beyond the 1 already drawn"):
+            _values(
+                rows=5, data_type=DataType.FLOAT, min_value=5, max_value=5, unique=True
+            )
+
+
+class TestSequenceLengthAndBounds:
+    def test_a_float_step_returns_exactly_the_rows_asked_for(self):
+        """`np.arange(start, start + count * step, step)` returned four.
+
+        A column handing back more rows than the table asked for makes
+        `pl.DataFrame` raise a shape error naming neither column nor reason.
+        """
+        from quivra.generate.models import DataType, DistributionType
+
+        values = _values(
+            rows=3,
+            data_type=DataType.FLOAT,
+            min_value=0,
+            max_value=100,
+            distribution=DistributionType.SEQUENCE,
+            distribution_params={"start": 1, "step": 0.1},
+        )
+        assert len(values) == 3
+
+    def test_a_zero_step_is_refused_with_a_readable_message(self):
+        """numpy raised a bare ZeroDivisionError from inside its own code."""
+        from quivra.generate.models import DataType, DistributionType
+
+        with pytest.raises(ValueError, match="non-zero step"):
+            _values(
+                rows=5,
+                data_type=DataType.INTEGER,
+                min_value=0,
+                max_value=100,
+                distribution=DistributionType.SEQUENCE,
+                distribution_params={"start": 0, "step": 0},
+            )
+
+    def test_a_sequence_leaving_its_declared_range_says_so(self, caplog):
+        from quivra.generate.models import DataType, DistributionType
+
+        with caplog.at_level("WARNING"):
+            values = _values(
+                rows=100,
+                data_type=DataType.INTEGER,
+                min_value=0,
+                max_value=10,
+                distribution=DistributionType.SEQUENCE,
+                distribution_params={"start": 0, "step": 1},
+            )
+        assert max(values) == 99
+        assert "leaves its declared range" in caplog.text
+
+
+class TestBooleanProbabilityIsValidated:
+    """`ColumnSpec.null_probability` is bounded by pydantic and carries a
+    comment about `null_probability: 5` - the natural way to write "5%" -
+    being accepted silently. `true_probability` lives in `distribution_params`,
+    which pydantic cannot bound, and made exactly the same mistake."""
+
+    def test_a_percentage_written_as_fifty_is_refused(self):
+        from quivra.generate.models import DataType
+
+        with pytest.raises(ValueError, match="write 0.5"):
+            _values(
+                rows=6,
+                data_type=DataType.BOOLEAN,
+                distribution_params={"true_probability": 50},
+            )
+
+    def test_a_negative_probability_is_refused(self):
+        from quivra.generate.models import DataType
+
+        with pytest.raises(ValueError, match="between 0 and 1"):
+            _values(
+                rows=6,
+                data_type=DataType.BOOLEAN,
+                distribution_params={"true_probability": -0.5},
+            )
+
+    def test_a_probability_of_one_is_allowed(self):
+        from quivra.generate.models import DataType
+
+        assert (
+            _values(
+                rows=6,
+                data_type=DataType.BOOLEAN,
+                distribution_params={"true_probability": 1.0},
+            )
+            == [True] * 6
+        )
+
+    def test_allowed_values_on_a_boolean_column_is_honoured(self):
+        """This used to warn that the option was unimplemented. It is how the
+        planner recognises a boolean column, so it had to be implemented."""
+        from quivra.generate.models import DataType
+
+        assert (
+            _values(rows=6, data_type=DataType.BOOLEAN, allowed_values=[True])
+            == [True] * 6
+        )
+
+    def test_a_non_boolean_allowed_value_is_refused(self):
+        from quivra.generate.models import DataType
+
+        with pytest.raises(ValueError, match="boolean column"):
+            _values(rows=6, data_type=DataType.BOOLEAN, allowed_values=["yes", "no"])
+
+
+class TestUniqueIntegersDoNotMaterialiseTheirRange:
+    def test_a_wide_range_is_not_allocated(self, monkeypatch):
+        """`np.arange(min, max + 1)` built the whole range to pick a few out of
+        it - 385 MiB to draw 5 integers from [1, 50_000_000]."""
+        import numpy as np
+
+        from quivra.generate.models import ColumnSpec, DataType
+        from quivra.generate.strategies import numeric as numeric_module
+
+        real_arange = np.arange
+
+        def guarded(*args, **kwargs):
+            result = real_arange(*args, **kwargs)
+            assert result.size <= 1_000_000, (
+                f"materialised an array of {result.size} elements"
+            )
+            return result
+
+        monkeypatch.setattr(numeric_module.np, "arange", guarded)
+        spec = ColumnSpec(
+            name="id",
+            data_type=DataType.INTEGER,
+            min_value=1,
+            max_value=50_000_000,
+            unique=True,
+        )
+        values = numeric_module.NumericGenerator(spec, seed=1).generate(5)
+        assert len(set(values)) == 5

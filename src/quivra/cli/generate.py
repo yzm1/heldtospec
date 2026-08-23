@@ -40,6 +40,11 @@ def handle_generate_command(args) -> int:
     bare `int()` and `split(":")`, so `--rows abc` and `--rows d:1:2` produced
     raw ValueError tracebacks. And a `--rows` entry naming a dataset that is
     not in the config was silently dropped: no data, no message, exit 0.
+
+    Generation itself was likewise unguarded, so a column asking for more
+    unique values than its `allowed_values` set holds ended the run with a
+    `ValueError` traceback rather than the one-line message every other
+    failure in this function prints.
     """
     config_paths = [Path(p) for p in args.config]
     loader = ConfigLoader()
@@ -60,7 +65,16 @@ def handle_generate_command(args) -> int:
     plan = planner.plan(row_counts, seed=args.seed)
 
     generator = DataGenerator(plan)
-    dfs = generator.generate()
+    try:
+        dfs = generator.generate()
+    except ValueError as e:
+        # The strategies refuse contradictory specs by raising - "5 unique
+        # values from 2 allowed values", "a sequence needs a non-zero step" -
+        # and this call was the one step of the three not wrapped, so a plain
+        # config contradiction printed a traceback and the message the
+        # strategy had carefully written was buried at the bottom of it.
+        print(f"Error: {e}")
+        return ExitCode.CONFIG_ERROR
 
     if not dfs:
         print(
