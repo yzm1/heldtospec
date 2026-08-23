@@ -148,7 +148,16 @@ class TestExceptionTextIsMasked:
         assert calls >= 3, f"imported but called only {calls} time(s)"
 
     def test_the_siblings_still_mask_too(self):
-        """Pinning the convention this follows, so the three cannot drift."""
+        """Pinning the convention this follows, so the three cannot drift.
+
+        The convention has since MOVED, for a reason this test originally had
+        no way to see: `_mask_credentials` is a no-op for a webhook URL,
+        because the secret is a path segment (IC-79). slack.py and teams.py now
+        use `_redact_url`. This asserted `_mask_credentials(` and so was simply
+        right under the old contract - the second time that has happened in the
+        audit. What matters is that each network plugin masks *with something
+        that works for its own secret*, which is what it checks now.
+        """
         from pathlib import Path
 
         import quivra.output.slack as slack_module
@@ -156,7 +165,18 @@ class TestExceptionTextIsMasked:
 
         for module in (slack_module, teams_module):
             source = Path(module.__file__).read_text(encoding="utf-8")
-            assert "_mask_credentials(" in source, module.__name__
+            assert "_redact_url" in source, module.__name__
+            # And each still masks before logging a failure.
+            assert "masked_url" in source, module.__name__
+
+    def test_the_shared_redactor_actually_masks_a_webhook_url(self):
+        """The property the convention rests on, which the old assertion did
+        not check: that the function named is effective for this secret."""
+        from quivra.errors import _mask_credentials, _redact_url
+
+        url = "https://hooks.slack.com/services/T0/B0/XXXXsecretTOKEN"
+        assert "XXXXsecretTOKEN" not in _redact_url(url)
+        assert _mask_credentials(url) == url, "the old helper was a no-op here"
 
 
 class TestAFailedSendDoesNotBreakTheRun:

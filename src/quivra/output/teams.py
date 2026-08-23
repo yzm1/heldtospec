@@ -7,7 +7,8 @@ from typing import Any
 
 import requests
 
-from ..errors import _mask_credentials
+from .. import __version__
+from ..errors import _redact_url
 from .base import OutputTarget
 from .registry import register_output
 
@@ -22,7 +23,36 @@ def _mask_webhook_url(url: str) -> str:
     # logged in full.
     if "webhook.office.com" in url or "outlook.office.com" in url:
         return "https://***.office.com/webhook/***"
-    return _mask_credentials(url)
+    # The fallback was `_mask_credentials`, which is a no-op for this shape: it
+    # masks `user:pass@host` and `key=value`, and a webhook's secret is a path
+    # segment. Any relay or proxy host therefore leaked the token in full.
+    return _redact_url(url)
+
+
+def _card_text(text: object) -> str:
+    """Escape user data for an Adaptive Card ``TextBlock``.
+
+    A TextBlock renders a markdown subset, and the construct that matters is
+    ``[text](url)`` - a clickable link. A column name of
+    ``[click here](https://evil.example.com)`` would put one into a message a
+    whole channel reads. Emphasis markers are escaped alongside it.
+
+    Only the link-forming characters are escaped, deliberately. Emphasis
+    markers are left alone: **every** metric name contains an underscore
+    (`column_null_percentage`), so escaping `_` would put a backslash into
+    every line of every card - and if Teams did not honour the escape the user
+    would see them. That is a certain cost against a cosmetic risk. A column
+    name rendering in italics is untidy; a column name becoming a clickable
+    link is not.
+
+    Backslash escaping, per CommonMark, which is what Teams' markdown parser
+    implements. Not verified against a live Teams tenant - what is verified
+    here is that the metacharacters no longer form a link pattern.
+    """
+    out = str(text).replace("\\", "\\\\")
+    for char in ("[", "]"):
+        out = out.replace(char, "\\" + char)
+    return out
 
 
 @register_output("teams")
@@ -260,18 +290,29 @@ class TeamsOutput(OutputTarget):
         violation_lines = []
         for v in violations:
             # Format: metric_name (scope): actual vs threshold
-            metric_name = v.get("metric_name", "unknown")
-            scope = v.get("scope", "")
-            actual = v.get("actual_value", "N/A")
+            # The keys `api.py` actually builds: metric, column, value,
+            # threshold_type, threshold. This read `metric_name`, `scope`,
+            # `actual_value` and `threshold_value` - four names that never
+            # exist - so every violation line in every Teams card read
+            #
+            #   • unknown: N/A >
+            #
+            # Fifth plugin with this defect, after email.py, prometheus.py
+            # (twice) and slack.py. Escaped, because a column name is user data
+            # and a TextBlock renders markdown.
+            metric_name = _card_text(v.get("metric", "unknown"))
+            scope = _card_text(v.get("column") or "")
+            actual = _card_text(v.get("value", "N/A"))
             threshold_type = v.get("threshold_type", "")
-            threshold_value = v.get("threshold_value", "")
+            threshold_value = _card_text(v.get("threshold", ""))
 
             # Build violation description
             desc = f"• {metric_name} ({scope})" if scope else f"• {metric_name}"
 
             # Add comparison
-            if threshold_type and threshold_value is not None:
-                desc += f": {actual} {self._get_comparison_symbol(threshold_type)} {threshold_value}"
+            if threshold_type and v.get("threshold") is not None:
+                symbol = _card_text(self._get_comparison_symbol(threshold_type))
+                desc += f": {actual} {symbol} {threshold_value}"
 
             violation_lines.append(desc)
 
@@ -320,7 +361,9 @@ class TeamsOutput(OutputTarget):
                 json=payload,
                 headers={
                     "Content-Type": "application/json",
-                    "User-Agent": "Quivra/0.3.0",
+                    # Derived: a hardcoded literal would drift at the next
+                    # release, and it was the second one in src/.
+                    "User-Agent": f"Quivra/{__version__}",
                 },
                 timeout=timeout,
             )
@@ -337,6 +380,15 @@ class TeamsOutput(OutputTarget):
         except requests.exceptions.Timeout:
             logger.error(f"Teams webhook request timed out after {timeout}s")
         except requests.exceptions.RequestException as e:
-            logger.error(f"Failed to send Teams notification: {e}")
+            # `masked_url` was computed above and used only for the DEBUG line,
+            # while a requests exception embeds the URL it failed on - so the
+            # ERROR line, the one visible at default level, carried the token.
+            logger.error(
+                "Failed to send Teams notification: %s",
+                str(e).replace(webhook_url, masked_url),
+            )
         except Exception as e:
-            logger.error(f"Unexpected error sending Teams notification: {e}")
+            logger.error(
+                "Unexpected error sending Teams notification: %s",
+                str(e).replace(webhook_url, masked_url),
+            )

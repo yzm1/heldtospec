@@ -76,11 +76,38 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 185 (+1 partial, unverified) |
-| Findings open | 308 (300 fixed, 8 recorded) |
+| Audited so far | 196 of 249 |
+| Findings open | 312 (304 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
+
+### Correction — several packages were marked complete too early
+
+Recounted against the actual file tree (rather than against these notes), the
+"COMPLETE" list above was wrong for four packages: a package was ticked off when
+its top-level modules were done and its **subpackages were never revisited**.
+The running loop instructions repeated the claim, which is how it survived.
+
+Still to audit, 53 files / ~6,150 LOC:
+
+| package | files | LOC |
+|---|---|---|
+| `validation/` | 5 | 1240 |
+| `scopes/` + `scopes/strategies/` | 10 | 1266 |
+| `testing/` | 4 | 954 |
+| `cli/templates/plugin/` (scaffold shipped to users) | 4 | 578 |
+| `generate/strategies/` | 4 | 260 |
+| `timeout/`, `history/`, `progress/`, `sampling/`, `memory/`, `ratelimit/`, `hooks/` | 8 | 963 |
+| `profile/` + `profile/analyzers/` | 8 | 283 |
+| `ingest/` leftovers | 5 | 154 |
+| `infer/` leftovers | 4 | 107 |
+
+Not in that table and not audited file-by-file either: **`cli/`**, where
+individual defects have been fixed opportunistically (`cli/log.py`,
+`cli/migrate.py`, `cli/parser.py`) but no systematic pass has been made — and it
+is the largest surface a user touches. And **`evaluator.py`**, edited twice
+here, which IC-80, IC-81, IC-82 and IC-84 all point at.
 
 This count was 27 until it was recounted against the headings below. Two of
 the `###` sections are cross-cutting rather than per-file (`extra="forbid"`
@@ -9223,3 +9250,108 @@ correction is what exposes the defect.
   docstring phrase that **wraps across a line**, so the substring check failed
   on the newline — now whitespace-normalised. Twenty-first and twenty-second
   wrong-reason misfires.
+
+### 🔴 `output/teams.py` — 342 LOC — Microsoft Teams webhook notifications
+
+The same four defects as `slack.py`, in a file that had **no test of any kind**.
+
+**Finding 309 — HIGH — the fifth plugin reading violation keys that do not
+exist.** `metric_name`, `scope`, `actual_value`, `threshold_value` against a
+dict that carries `metric`, `column`, `value`, `threshold_type`, `threshold`:
+
+```
+"**Violations:**"
+"• unknown: N/A > "
+```
+
+After email.py (289), prometheus.py (297, 298) and slack.py (304). Five of the
+eleven output targets read this one dict, and **four of the five read it
+wrong** — which says the fault is not really in the plugins. Recorded as IC-84.
+
+**Finding 310 — MEDIUM — the tenth untrusted-data-into-markup instance**, and
+again hidden behind 309. An Adaptive Card `TextBlock` renders a markdown
+subset, and `[text](url)` is a clickable link, so a column named
+`[click here](https://evil.example.com)` becomes one in a channel a whole team
+reads.
+
+**The first fix was wrong and I narrowed it.** I escaped the full CommonMark
+punctuation set, which rendered every ordinary metric name as
+`column\_null\_percentage` — because *every* metric name contains an
+underscore. That is a certain cost (a backslash in every line of every card, if
+Teams does not honour the escape — which I cannot verify against a live tenant)
+against a cosmetic risk. Narrowed to the link-forming characters only.
+Emphasis is left alone and the docstring says why: a column name in italics is
+untidy, a column name that is a link is not.
+
+**Finding 311 — MEDIUM — the mask computed and not used, again.**
+`masked_url` fed the `DEBUG` line while the `ERROR` line interpolated the raw
+exception, which embeds the URL:
+
+```
+DEBUG Sending Teams notification to https://***.office.com/webhook/***
+ERROR Failed to send Teams notification: Max retries exceeded with url:
+      https://outlook.office.com/webhook/aaa/IncomingWebhook/XXXXsecretTOKEN
+```
+
+**Finding 312 — LOW — the host allowlist missed non-Microsoft hosts, and a
+third hardcoded version string.** `_mask_webhook_url` covers both live
+`office.com` forms — an earlier audit pass fixed that and left a comment saying
+so — but falls back to `_mask_credentials`, a no-op for path-borne secrets, so
+any relay or proxy leaked the token. Now `_redact_url`. And `"User-Agent":
+"Quivra/0.3.0"` was the second literal of its kind found in this package.
+
+Sixteen tests in a new file. Teeth confirmed: 9 fail at HEAD.
+
+**verified_clean:** the footer timestamp is already `datetime.now(timezone.utc)`
+— no repeat of Finding 281. A missing `webhook_url` is reported and swallowed,
+consistent with the other webhook plugins.
+
+---
+
+## Package summary — `output/` complete (11 files, 1891 LOC)
+
+**Findings 285–312 — 28 findings**, second only to `metrics/` in absolute
+count and the densest by line. Every one of the eleven registered targets was
+audited, and IC-52 was closed here after being open since early in the audit.
+
+The shapes, ordered by how much they cost a user:
+
+1. **Five plugins read the same violation dict; four read it wrong.** email,
+   prometheus (twice), slack and teams all invented key names — `metric_name`,
+   `scope`, `actual_value`, `threshold_value` — against a dict that has
+   `metric`, `column`, `value`, `threshold_type`, `threshold`. Only `junit.py`
+   got it right. Every affected output rendered `unknown` / `N/A` for every
+   violation: an email, a Slack message, a Teams card and a Prometheus gauge,
+   all formatted, all content-free. When four of five consumers of an interface
+   are wrong, the interface is the problem — IC-84.
+2. **Tests that covered a path production never takes.** The nineteen Slack
+   tests and the twenty-one serialization tests were green because their
+   fixtures were built from what the consumer *read* rather than what the
+   producer *emits*. One of those fixtures was mine, written during this audit
+   (Finding 289). Every new test file in this package now carries a guard that
+   `ast`-parses `api.py` and asserts the fixture matches.
+3. **Secrets on the success path.** The webhook URL — which *is* the credential
+   for Slack and Teams — was printed to stdout on every successful run (292),
+   and three plugins logged it again inside exception text (292, 306, 311).
+   Twice the mask was computed and then applied only to the `DEBUG` line.
+4. **Untrusted data into markup, five more times** (287, 291, 293, 294, 305,
+   310), bringing the audit's total to ten. HTML email, a Rich table that
+   *crashed the run*, four output paths, a Slack mrkdwn block and a Teams card.
+   `junit.py` was immune and the reason is instructive: it uses a document
+   builder (`ElementTree`) rather than an f-string.
+5. **`--format csv` broken outright** for any metric with `details` (295), and
+   **every Prometheus task collapsed into one series** with the later
+   overwriting the earlier (297). Both silent, both exit 0.
+
+Two package-level contract questions, recorded rather than decided:
+
+- **Abort semantics differ across all eleven targets.** `ParquetOutput` and
+  `JunitOutput` raise; `HttpOutput`, `EmailOutput`, `SlackOutput` and
+  `TeamsOutput` swallow and log; `JsonOutput` silently prints to stdout when no
+  path is given; `PrometheusOutput` returns early with a warning; `S3Output`
+  raises. A user cannot predict whether a failed output fails the run. IC-85.
+- **`compression: gzip` renames the artefact in one plugin and not the other**
+  (IC-83).
+
+The package had **41 tests before and 155 after**. Three files —
+`email.py`, `teams.py` and the JSON log formatter's neighbour — had none at all.
