@@ -109,3 +109,71 @@ class TestEveryDeclaredNameIsActuallyReachable:
         with pytest.raises(KeyError) as exc:
             output_registry.get("no_such_output")
         assert "Available" in str(exc.value)
+
+
+class TestEntryPointDiscovery:
+    """`load_plugins` had a fallback that could not run and would have crashed
+    if it had::
+
+        try:
+            eps = entry_points(group="quivra.outputs")     # 3.10+ selection API
+        except TypeError:
+            eps = entry_points().get("quivra.outputs", [])  # "Python < 3.10"
+
+    `requires-python` is `>=3.10`, so the `except` branch was unreachable on
+    every supported interpreter - and on 3.12+ `EntryPoints` dropped the dict
+    interface, so reaching it raised
+    `AttributeError: 'EntryPoints' object has no attribute 'get'` instead of
+    recovering. A fallback that turns a clear TypeError into a confusing
+    AttributeError is worse than none.
+    """
+
+    def test_the_modern_selection_api_works_on_this_interpreter(self):
+        """The property the removal rests on. If this ever fails, the fallback
+        was load-bearing after all."""
+        from importlib.metadata import entry_points
+
+        assert entry_points(group="quivra.outputs") is not None
+
+    def test_the_dict_interface_the_fallback_used_is_gone(self):
+        """Why it could not have worked. Guarded rather than asserted from
+        memory: on a Python where `.get` still exists this says so."""
+        import sys
+        from importlib.metadata import entry_points
+
+        if sys.version_info < (3, 12):
+            import pytest
+
+            pytest.skip("EntryPoints kept the dict interface before 3.12")
+        assert not hasattr(entry_points(), "get")
+
+    def test_no_unreachable_fallback_remains(self):
+        import inspect
+
+        from quivra.output.registry import OutputRegistry
+
+        source = inspect.getsource(OutputRegistry.load_plugins)
+        code = "\n".join(
+            line for line in source.splitlines() if not line.lstrip().startswith("#")
+        )
+        assert "except TypeError" not in code
+        assert 'entry_points(group="quivra.outputs")' in code
+
+    def test_discovery_is_only_attempted_once(self):
+        """`_plugins_loaded` guards it - a lookup must not re-scan every time."""
+        from quivra.output.registry import OutputRegistry
+
+        OutputRegistry.load_plugins()
+        assert OutputRegistry._plugins_loaded is True
+
+    def test_a_duplicate_registration_warns_rather_than_passing_silently(self, caplog):
+        import logging
+
+        from quivra.output.registry import OutputRegistry
+
+        existing = OutputRegistry.get("json")
+        with caplog.at_level(logging.WARNING):
+            OutputRegistry.register("json", existing)
+        assert any("already registered" in r.getMessage() for r in caplog.records)
+        # And the registry is left intact.
+        assert OutputRegistry.get("json") is existing

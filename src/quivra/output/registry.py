@@ -1,6 +1,5 @@
-import sys
+from collections.abc import Callable
 from importlib.metadata import entry_points
-from typing import Any, Callable, Type
 
 from ..log import logger
 from .base import OutputTarget
@@ -18,14 +17,21 @@ class OutputRegistry:
         if cls._plugins_loaded:
             return
 
-        try:
-            # Python 3.10+ API
-            eps = entry_points(group="quivra.outputs")
-        except TypeError:
-            # Fallback for older importlib_metadata or Python < 3.10
-            eps = entry_points().get("quivra.outputs", [])
-
-        for ep in eps:
+        # `entry_points(group=...)` is the selection API added in Python 3.10,
+        # and `requires-python` is `>=3.10`, so it is always available.
+        #
+        # There used to be an `except TypeError` fallback here "for older
+        # importlib_metadata or Python < 3.10". It was unreachable on every
+        # supported interpreter - and it would not have worked if it had been
+        # reached, because `EntryPoints` dropped the dict interface:
+        #
+        #   entry_points().get("quivra.outputs", [])
+        #   AttributeError: 'EntryPoints' object has no attribute 'get'
+        #
+        # A fallback that cannot run, and crashes differently if it does, is
+        # worse than no fallback: it turns a clear TypeError into a confusing
+        # AttributeError.
+        for ep in entry_points(group="quivra.outputs"):
             try:
                 plugin_cls = ep.load()
                 # Use the entry point name as the registration name
@@ -63,7 +69,9 @@ class OutputRegistry:
         return list(cls._registry.keys())
 
 
-# Global registry instance (if needed, but class methods are fine)
+# An alias to the class, not an instance - every method on OutputRegistry is a
+# classmethod and the registry itself is class-level state, so there is nothing
+# to instantiate. Named `output_registry` because that is how callers read.
 output_registry = OutputRegistry
 
 

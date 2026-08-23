@@ -76,8 +76,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 182 (+1 partial, unverified) |
-| Findings open | 299 (291 fixed, 8 recorded) |
+| Audited so far | 183 (+1 partial, unverified) |
+| Findings open | 301 (293 fixed, 8 recorded) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -9008,3 +9008,59 @@ Twelve tests appended to `tests/unit/test_output_prometheus.py`, which had
   reason: after my first edit `ruff format` reflowed the `status_val` ternary
   across three lines, so the second exact-string match failed and nothing was
   written. Redone as a line-range replacement.
+
+### ⚠️ `output/registry.py` — 77 LOC — the name→plugin registry
+
+**Finding 300 — LOW — a fallback that could not run, and would have crashed if
+it had.**
+
+```python
+try:
+    eps = entry_points(group="quivra.outputs")      # 3.10+ selection API
+except TypeError:
+    eps = entry_points().get("quivra.outputs", [])  # "Python < 3.10"
+```
+
+Two things are wrong and both are checkable. `requires-python` is `>=3.10`, so
+`entry_points(group=...)` is available on every supported interpreter and the
+`except` branch is unreachable. And on 3.12+ `EntryPoints` dropped the dict
+interface, so reaching it would not have recovered:
+
+```
+type(entry_points()): EntryPoints
+has .get(): False
+.get() call: *** AttributeError: 'EntryPoints' object has no attribute 'get'
+```
+
+A fallback that cannot run and crashes differently when it does is worse than
+none: it converts a clear `TypeError` into a confusing `AttributeError` at the
+one moment you want a legible failure. Removed. Sixth stated reason in this
+audit that measurement disproved — and the first where the *remedy* was as
+wrong as the diagnosis.
+
+**Finding 301 — LOW — three unused imports** (`sys`, `typing.Any`,
+`typing.Type`); `Callable` moved to `collections.abc`. Fifth file in the audit
+with dead imports that F401 being globally disabled (IC-73) kept invisible.
+
+Five tests appended to `tests/unit/test_output_registration_is_complete.py`,
+which had **eight**. **Only one fails at HEAD**, and that is the honest
+outcome: removing unreachable code cannot regress behaviour, so the other four
+are property and guard tests — the modern API works here, the dict interface is
+gone, discovery runs once, a duplicate registration warns. Labelled as such
+rather than counted as teeth.
+
+**verified_clean:**
+
+- **A thread-safety hypothesis dropped after checking.** `OutputRegistry` holds
+  class-level mutable state with no lock, and the CLI has a `--parallel` mode —
+  but that mode uses `ProcessPoolExecutor` for *metric* execution
+  (`cli/main.py:499`), and outputs are written afterwards in the main process
+  (`cli/main.py:639`). Separate processes get separate registries; there is no
+  shared-state window to protect. Not a finding.
+- `register()` warns on overwrite and keeps the last registration, which is the
+  right behaviour for a plugin system where a third-party entry point may
+  deliberately replace a built-in. Pinned by a test.
+- `_plugins_loaded` is set only after a successful scan, so a hard failure in
+  `entry_points()` is retried on the next lookup rather than silently
+  remembered as "loaded". Left as it is — surfacing the error each time is
+  right for a registry lookup.
