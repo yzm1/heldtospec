@@ -10910,14 +10910,12 @@ scope key by dropping what the scope is for.
   window.
 - **An all-null or empty timestamp column returns no slices with a warning**
   rather than raising.
-- **Known and left:** `validate_options_against_schema` checks only that
-  `timestamp_col` exists, not that it is temporal, so a string timestamp reaches
-  polars and comes back as `'start' must be Date or Datetime, got String`. It is
-  wrapped in a `ScopeError`, reported as a `DATASOURCE_ERROR` record and exits
-  non-zero, so it is loud rather than silent - but the message names polars'
-  argument, not the config's column. Recorded here rather than fixed, because
-  the schema-check helper is shared and tightening it belongs with the
-  `scopes/strategies/base.py` pass.
+- **Codex follow-up (fixed):** `generate_slices` now rejects a non-temporal
+  `timestamp_col` before asking polars to construct the window range. The
+  resulting `ConfigError` names the task, configured column, expected temporal
+  types, and actual dtype. A regression test covers a string timestamp column;
+  the earlier low-level ``'start' must be Date or Datetime`` diagnostic is no
+  longer exposed.
 
 ### ⚠️ `scopes/strategies/slice.py` — 143 LOC — `column_range` and `table`
 
