@@ -107,7 +107,9 @@ class RedactingFilter(logging.Filter):
             # Check if pattern expects named groups for precise redaction
             if "prefix" in p.pattern.groupindex and "secret" in p.pattern.groupindex:
                 # Use sub with function to replace only the secret group
-                def replace_secret(match, replacement=p.replacement):
+                def replace_secret(
+                    match: re.Match[str], replacement: str = p.replacement
+                ) -> str:
                     g_dict = match.groupdict()
                     prefix = g_dict.get("prefix", "")
                     suffix = g_dict.get("suffix", "")

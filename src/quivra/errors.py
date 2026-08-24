@@ -598,7 +598,7 @@ class OperationCancelledError(ExecutionError):
     that duplicate is gone, and this keeps the call form working.
     """
 
-    def __init__(self, message: str = "Operation was cancelled", **kwargs) -> None:
+    def __init__(self, message: str = "Operation was cancelled", **kwargs: Any) -> None:
         super().__init__(message, **kwargs)
 
 

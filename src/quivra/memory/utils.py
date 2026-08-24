@@ -26,7 +26,7 @@ def get_memory_usage() -> float:
 
         process = psutil.Process()
         mem_info = process.memory_info()
-        return mem_info.rss / (1024 * 1024)  # Convert bytes to MB
+        return float(mem_info.rss) / (1024 * 1024)  # Convert bytes to MB
     except ImportError:
         logger.warning(
             "psutil not installed - cannot measure memory usage. "

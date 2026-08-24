@@ -21,7 +21,7 @@ with a ``mostly`` actually means.
 """
 
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any, Callable, TypeVar
 
 from quivra.log import logger
 
@@ -51,6 +51,7 @@ class QuivraCheckDef:
 
 
 MappingFunc = Callable[[dict[str, Any]], QuivraCheckDef | None]
+_MappingFunc = TypeVar("_MappingFunc", bound=MappingFunc)
 
 
 class ExpectationMapper:
@@ -59,10 +60,10 @@ class ExpectationMapper:
     _registry: dict[str, MappingFunc] = {}
 
     @classmethod
-    def register(cls, expectation_type: str):
+    def register(cls, expectation_type: str) -> Callable[[_MappingFunc], _MappingFunc]:
         """Decorator to register a mapping function."""
 
-        def decorator(func: MappingFunc):
+        def decorator(func: _MappingFunc) -> _MappingFunc:
             cls._registry[expectation_type] = func
             return func
 

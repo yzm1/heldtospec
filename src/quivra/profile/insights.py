@@ -1,7 +1,7 @@
 from quivra.profile.models import ColumnProfile, TableProfile
 
 
-def generate_insights(profile: TableProfile):
+def generate_insights(profile: TableProfile) -> None:
     # Table level insights
     if profile.row_count == 0:
         profile.warnings.append("Table is empty")
@@ -11,7 +11,7 @@ def generate_insights(profile: TableProfile):
         _analyze_column(col)
 
 
-def _analyze_column(col: ColumnProfile):
+def _analyze_column(col: ColumnProfile) -> None:
     # Null checks
     if col.null_pct > 50:
         col.warnings.append(f"High null percentage: {col.null_pct:.1f}%")

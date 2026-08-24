@@ -29,7 +29,7 @@ Example:
 from __future__ import annotations
 
 import os
-from typing import Protocol, runtime_checkable
+from typing import Protocol, cast, runtime_checkable
 
 from ..log import logger
 
@@ -185,7 +185,7 @@ def _check_provider(provider: object) -> None:
                 f"({exc})"
             ) from exc
 
-    name = provider.name
+    name = cast(ConfigProvider, provider).name
     if not isinstance(name, str) or not name:
         raise TypeError(
             f"Provider {kind}.name must be a non-empty string, got {name!r}"

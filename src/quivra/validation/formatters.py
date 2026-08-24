@@ -7,7 +7,7 @@ from typing import IO, Any, Dict
 
 import yaml
 
-from .models import ValidationResult
+from .models import MetricValidationResult, ValidationResult
 
 
 def _validation_serializer(obj: Any) -> Any:
@@ -16,7 +16,7 @@ def _validation_serializer(obj: Any) -> Any:
         return obj.value
     if isinstance(obj, datetime):
         return obj.isoformat()
-    if is_dataclass(obj):
+    if is_dataclass(obj) and not isinstance(obj, type):
         return asdict(obj)
     return str(obj)
 
@@ -74,7 +74,7 @@ class JunitFormatter(ValidationFormatter):
             testsuites.set("time", str(result.summary.duration_seconds))
 
         # Group metrics by source
-        metrics_by_source = {}
+        metrics_by_source: dict[str, list[MetricValidationResult]] = {}
         for m in result.metrics:
             if m.source not in metrics_by_source:
                 metrics_by_source[m.source] = []

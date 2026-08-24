@@ -51,7 +51,9 @@ class RetryPolicy:
         return delay
 
 
-def retry_with_policy(policy: RetryPolicy | None = None):
+def retry_with_policy(
+    policy: RetryPolicy | None = None,
+) -> Callable[[Callable[P, T]], Callable[P, T]]:
     """Decorator to retry a function call based on a RetryPolicy."""
 
     def decorator(func: Callable[P, T]) -> Callable[P, T]:
