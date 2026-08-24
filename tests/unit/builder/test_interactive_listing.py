@@ -54,7 +54,6 @@ def scripted(monkeypatch):
     def _install(answers):
         fake = _Scripted(answers)
         monkeypatch.setattr(interactive, "questionary", fake)
-        monkeypatch.setattr(interactive, "safe_print", lambda _result: None)
         return fake
 
     return _install

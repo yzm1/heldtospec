@@ -4,10 +4,9 @@ from typing import Any
 
 import questionary  # type: ignore
 
-from ...config import ThresholdRule
+from ...config import MetricSpec, ParameterizedMetric, ThresholdRule
 from ...errors import ConfigError
 from ...registry import get_metric_metadata
-from ..utils.prompts import safe_print
 
 _TRUE_WORDS = frozenset({"true", "yes", "y", "1", "t", "on"})
 _FALSE_WORDS = frozenset({"false", "no", "n", "0", "f", "off"})
@@ -54,10 +53,7 @@ def prompt_metric_parameters(metric_name: str) -> dict[str, Any] | None:
         return None
 
     params = {}
-    print_result = questionary.print(
-        f"Configuring parameters for '{metric_name}':", style="fg:cyan"
-    )
-    safe_print(print_result)
+    questionary.print(f"Configuring parameters for '{metric_name}':", style="fg:cyan")
 
     for param_name, param_info in metadata.parameters.items():
         # Registration stores `type` as a Python *type object* - see
@@ -104,7 +100,7 @@ def prompt_metric_parameters(metric_name: str) -> dict[str, Any] | None:
     return params
 
 
-def prompt_thresholds(metrics: list[str | dict]) -> dict[str, ThresholdRule]:
+def prompt_thresholds(metrics: list[MetricSpec]) -> dict[str, ThresholdRule]:
     """Prompts for thresholds for the selected metrics."""
     thresholds = {}
 
@@ -113,8 +109,8 @@ def prompt_thresholds(metrics: list[str | dict]) -> dict[str, ThresholdRule]:
     for m in metrics:
         if isinstance(m, str):
             metric_names.append(m)
-        elif isinstance(m, dict):
-            metric_names.extend(m.keys())
+        elif isinstance(m, ParameterizedMetric):
+            metric_names.append(m.name)
 
     if not metric_names:
         return {}
@@ -133,8 +129,7 @@ def prompt_thresholds(metrics: list[str | dict]) -> dict[str, ThresholdRule]:
         return {}
 
     for m_name in selected_metrics:
-        print_result = questionary.print(f"Thresholds for '{m_name}':", style="fg:cyan")
-        safe_print(print_result)
+        questionary.print(f"Thresholds for '{m_name}':", style="fg:cyan")
 
         min_val = questionary.text("  Min value (leave empty to skip):").ask()
         max_val = questionary.text("  Max value (leave empty to skip):").ask()

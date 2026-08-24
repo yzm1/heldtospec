@@ -11,7 +11,6 @@ from ..log import logger
 from .steps.analysistask import prompt_estimator
 from .steps.datasource import prompt_dataset
 from .utils.inspection import inspect_file_schema as _inspect_file_schema
-from .utils.prompts import safe_print
 
 
 # --- Backward Compatibility / Helper ---
@@ -23,7 +22,7 @@ def inspect_file_schema(
 
 
 # --- Main Builder Loop ---
-def run_interactive_builder(output_config_path: Path | None = None):
+def run_interactive_builder(output_config_path: Path | None = None) -> None:
     """Main function to run the interactive YAML builder."""
     logger.info(
         f"Starting interactive YAML builder. Target file: {output_config_path or 'Not specified'}"
@@ -42,16 +41,12 @@ def run_interactive_builder(output_config_path: Path | None = None):
                 cfg_data = yaml.safe_load(initial_load_path.read_text(encoding="utf-8"))
                 if cfg_data:
                     config = RootConfig.model_validate(cfg_data)
-                    print_result = questionary.print(
+                    questionary.print(
                         f"Loaded {len(config.data_sources)} dataset(s) and {len(config.analysis_tasks)} estimator(s).",
                         style="fg:green",
                     )
-                    safe_print(print_result)
             except Exception as e:
-                print_result = questionary.print(
-                    f"Error loading existing config: {e}", style="fg:red"
-                )
-                safe_print(print_result)
+                questionary.print(f"Error loading existing config: {e}", style="fg:red")
 
     while True:
         action_prompt = questionary.select(
@@ -87,20 +82,15 @@ def run_interactive_builder(output_config_path: Path | None = None):
                 if new_ds:
                     config.data_sources.append(new_ds)
             elif ds_action == "List":
-                print_result = questionary.print("Defined Datasets:", style="fg:bold")
-                safe_print(print_result)
+                questionary.print("Defined Datasets:", style="fg:bold")
                 if config.data_sources:
                     for i, ds in enumerate(config.data_sources):
-                        print_result = questionary.print(
+                        questionary.print(
                             f" {i + 1}. {ds.name} ({len(ds.files)} files, {len(ds.join)} joins)",
                             style="fg:cyan",
                         )
-                        safe_print(print_result)
                 else:
-                    print_result = questionary.print(
-                        "No datasets defined.", style="fg:yellow"
-                    )
-                    safe_print(print_result)
+                    questionary.print("No datasets defined.", style="fg:yellow")
 
         elif action == "Manage Estimators":
             select_prompt = questionary.select(
@@ -114,21 +104,16 @@ def run_interactive_builder(output_config_path: Path | None = None):
                 if new_est:
                     config.analysis_tasks.append(new_est)
             elif est_action == "List":
-                print_result = questionary.print("Defined Estimators:", style="fg:bold")
-                safe_print(print_result)
+                questionary.print("Defined Estimators:", style="fg:bold")
                 if config.analysis_tasks:
                     for i, est in enumerate(config.analysis_tasks):
-                        print_result = questionary.print(
+                        questionary.print(
                             f" {i + 1}. {est.name} "
                             f"(dataset: {est.data_source_name}, scope: {est.scope})",
                             style="fg:cyan",
                         )
-                        safe_print(print_result)
                 else:
-                    print_result = questionary.print(
-                        "No estimators defined.", style="fg:yellow"
-                    )
-                    safe_print(print_result)
+                    questionary.print("No estimators defined.", style="fg:yellow")
 
         elif action == "View Current Config":
             try:
@@ -138,21 +123,11 @@ def run_interactive_builder(output_config_path: Path | None = None):
                 yaml_str = yaml.dump(
                     config_dict, sort_keys=False, indent=2, default_flow_style=False
                 )
-                print_result = questionary.print(
-                    "\n--- Current Configuration ---", style="fg:bold"
-                )
-                safe_print(print_result)
-                print_result = questionary.print(yaml_str, style="fg:grey")
-                safe_print(print_result)
-                print_result = questionary.print(
-                    "--- End Configuration ---", style="fg:bold"
-                )
-                safe_print(print_result)
+                questionary.print("\n--- Current Configuration ---", style="fg:bold")
+                questionary.print(yaml_str, style="fg:grey")
+                questionary.print("--- End Configuration ---", style="fg:bold")
             except Exception as e:
-                print_result = questionary.print(
-                    f"Error generating config view: {e}", style="fg:red"
-                )
-                safe_print(print_result)
+                questionary.print(f"Error generating config view: {e}", style="fg:red")
 
         elif action == "Save Config and Exit":
             save_path = output_config_path
@@ -162,10 +137,7 @@ def run_interactive_builder(output_config_path: Path | None = None):
                 )
                 save_path_str = path_prompt.ask()
                 if save_path_str is None:
-                    print_result = questionary.print(
-                        "Save cancelled.", style="fg:yellow"
-                    )
-                    safe_print(print_result)
+                    questionary.print("Save cancelled.", style="fg:yellow")
                     continue
                 save_path = Path(save_path_str)
 
@@ -184,21 +156,18 @@ def run_interactive_builder(output_config_path: Path | None = None):
                         indent=2,
                         default_flow_style=False,
                     )
-                print_result = questionary.print(
+                questionary.print(
                     f"Configuration successfully saved to {save_path}", style="fg:green"
                 )
-                safe_print(print_result)
                 break
             except (PydanticValidationError, ConfigError) as e:
-                print_result = questionary.print(
+                questionary.print(
                     f"Configuration is invalid, cannot save: {e}", style="fg:red"
                 )
-                safe_print(print_result)
             except Exception as e:
-                print_result = questionary.print(
+                questionary.print(
                     f"Error saving configuration to {save_path}: {e}", style="fg:red"
                 )
-                safe_print(print_result)
 
         elif action == "Exit Without Saving":
             confirm_prompt = questionary.confirm(

@@ -2,9 +2,8 @@ from pathlib import Path
 
 import questionary  # type: ignore
 
-from ...config import RootConfig
+from ...config import FileSource, RootConfig
 from ...log import logger
-from .prompts import safe_print
 
 
 # --- File Inspection ---
@@ -15,10 +14,7 @@ def inspect_file_schema(
     path = Path(file_path_str)
     if not path.is_file():
         # Use questionary's print method for styled output
-        print_result = questionary.print(
-            f"Error: File not found at '{file_path_str}'", style="fg:red"
-        )
-        safe_print(print_result)
+        questionary.print(f"Error: File not found at '{file_path_str}'", style="fg:red")
         return []
 
     # Ask the ingest layer, rather than keeping a second list of formats here.
@@ -35,18 +31,16 @@ def inspect_file_schema(
     # hardcoded list here can stay correct. Delegating removes the drift rather
     # than adding one more branch to it.
     try:
-        from ...config import FileSource
         from ...ingest.registry import registry as source_registry
 
         source = FileSource(alias="_schema_inspect", path=file_path_str)
         plugin = source_registry.get_plugin(source)
         if plugin is None:
             logger.debug("No ingest plugin handles '%s'", file_path_str)
-            print_result = questionary.print(
+            questionary.print(
                 f"Unsupported file type for schema inspection: '{path.name}'",
                 style="fg:yellow",
             )
-            safe_print(print_result)
             return []
 
         # collect_schema() reads only what the format needs to know its
@@ -54,10 +48,7 @@ def inspect_file_schema(
         return list(plugin.load(source).collect_schema().names())
     except Exception as e:
         logger.debug("Schema inspection failed for %s", file_path_str, exc_info=True)
-        print_result = questionary.print(
-            f"Warning: Could not infer schema: {e}", style="fg:yellow"
-        )
-        safe_print(print_result)
+        questionary.print(f"Warning: Could not infer schema: {e}", style="fg:yellow")
         return []
 
 
@@ -72,6 +63,8 @@ def _get_available_columns_for_estimator(
         return []
     all_cols = set()
     for fs in dataset_def.files:
+        if not isinstance(fs, FileSource):
+            continue
         try:
             initial_cols = inspect_file_schema(fs.path)
             if not initial_cols:

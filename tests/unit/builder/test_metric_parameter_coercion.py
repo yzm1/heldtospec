@@ -41,6 +41,8 @@ class _Answers:
 
         return _Q()
 
+    confirm = checkbox = text
+
     def print(self, *args, **kwargs):
         return None
 
@@ -58,7 +60,6 @@ def ask(monkeypatch):
     def _install(answers):
         fake = _Answers(answers)
         monkeypatch.setattr(metrics_step, "questionary", fake)
-        monkeypatch.setattr(metrics_step, "safe_print", lambda _r: None)
         return fake
 
     return _install
@@ -100,6 +101,21 @@ def test_wizard_output_satisfies_quivras_own_validator(ask, typed_metric):
     ask(["hello", "42", "0.5", "false", "x,y"])
     params = metrics_step.prompt_metric_parameters(typed_metric)
     validate_metric_parameters(typed_metric, params)  # must not raise
+
+
+def test_parameterized_metric_threshold_uses_the_metric_name(ask):
+    """The prompt must not offer the model's `name` and `parameters` fields."""
+    from quivra.config import ParameterizedMetric
+
+    fake = ask([True, ["regex_match"], "1", "", ""])
+    thresholds = metrics_step.prompt_thresholds(
+        [ParameterizedMetric(name="regex_match", parameters={"pattern": "^x$"})]
+    )
+
+    assert set(thresholds) == {"regex_match"}
+    assert thresholds["regex_match"].min == 1.0
+    assert "name" not in fake.prompts
+    assert "parameters" not in fake.prompts
 
 
 @pytest.mark.parametrize(

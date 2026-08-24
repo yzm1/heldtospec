@@ -268,13 +268,6 @@ check_untyped_defs = true
 # Note: pydantic.mypy plugin available but not yet enabled due to AliasChoices
 # compatibility issues. Enable after pydantic v2 models are fully annotated.
 
-[[tool.mypy.overrides]]
-module = "quivra.builder.*"
-ignore_errors = true  # Builder is Phase 5, not yet complete
-# Enable stricter checks gradually if desired
-# check_untyped_defs = true
-# disallow_untyped_defs = true
-
 [tool.pytest.ini_options]
 minversion = "7.0"
 addopts = "-ra -q --strict-markers --color=yes --import-mode=importlib" # Report all except passed, quiet, strict markers, force color
@@ -294,7 +287,6 @@ source = ["src"]
 omit = [
     "src/quivra/__main__.py",           # Entry point
     "src/quivra/cli/__main__.py",       # Entry point
-    "src/quivra/builder/*",             # Interactive builder (tested manually, hard to unit test)
     "*/tests/*",                        # Test files
 ]
 

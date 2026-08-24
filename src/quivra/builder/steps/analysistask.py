@@ -3,21 +3,25 @@ from typing import Any
 import questionary  # type: ignore
 from pydantic import ValidationError as PydanticValidationError
 
-from ...config import AnalysisTask, ColumnMetricRule, RootConfig
+from ...config import (
+    AnalysisTask,
+    ColumnMetricRule,
+    MetricSpec,
+    ParameterizedMetric,
+    RootConfig,
+)
 from ...errors import ConfigError
 from ...registry import get_all_metrics
 from ..utils.inspection import _get_available_columns_for_estimator
-from ..utils.prompts import safe_print
 from .metrics import prompt_metric_parameters, prompt_thresholds
 
 
 def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
     """Interactively prompts for AnalysisTask details."""
     if not config.data_sources:
-        print_result = questionary.print(
+        questionary.print(
             "No datasets defined. Please add a dataset first.", style="fg:red"
         )
-        safe_print(print_result)
         return None
 
     text_prompt = questionary.text("Enter estimator name:")
@@ -25,10 +29,7 @@ def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
     if name is None:
         return None
     if any(e.name == name for e in config.analysis_tasks):
-        print_result = questionary.print(
-            f"Estimator name '{name}' already exists.", style="fg:red"
-        )
-        safe_print(print_result)
+        questionary.print(f"Estimator name '{name}' already exists.", style="fg:red")
         return prompt_estimator(config)
 
     select_prompt = questionary.select(
@@ -42,17 +43,15 @@ def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
     available_cols = _get_available_columns_for_estimator(config, dataset_name)
     col_choices_with_na = ["(Not Applicable / Select Manually)"] + available_cols
     if available_cols:
-        print_result = questionary.print(
+        questionary.print(
             f"Heuristic columns for '{dataset_name}': {', '.join(available_cols)}",
             style="fg:cyan",
         )
-        safe_print(print_result)
     else:
-        print_result = questionary.print(
+        questionary.print(
             f"Warning: Could not determine columns for '{dataset_name}'. Enter manually.",
             style="fg:yellow",
         )
-        safe_print(print_result)
 
     select_prompt = questionary.select(
         "Select view type:",
@@ -141,14 +140,13 @@ def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
         view_args["target_cols"] = targets
 
     all_registered_metrics = list(get_all_metrics().keys())
-    default_metrics = []
-    column_metrics_rules = []
+    default_metrics: list[MetricSpec] = []
+    column_metrics_rules: list[ColumnMetricRule] = []
     if not all_registered_metrics:
-        print_result = questionary.print(
+        questionary.print(
             "Warning: No metrics registered. Estimator will have no metrics.",
             style="fg:yellow",
         )
-        safe_print(print_result)
     else:
         checkbox_prompt = questionary.checkbox(
             "Select default metrics (applied if no column rule matches):",
@@ -162,7 +160,9 @@ def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
         for m_name in selected_default_metrics:
             params = prompt_metric_parameters(m_name)
             if params:
-                default_metrics.append({"name": m_name, "parameters": params})
+                default_metrics.append(
+                    ParameterizedMetric(name=m_name, parameters=params)
+                )
             else:
                 default_metrics.append(m_name)
 
@@ -197,11 +197,13 @@ def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
 
                 if selected_rule_metrics:
                     # Process parameters for rule metrics
-                    rule_metrics = []
+                    rule_metrics: list[MetricSpec] = []
                     for m_name in selected_rule_metrics:
                         params = prompt_metric_parameters(m_name)
                         if params:
-                            rule_metrics.append({"name": m_name, "parameters": params})
+                            rule_metrics.append(
+                                ParameterizedMetric(name=m_name, parameters=params)
+                            )
                         else:
                             rule_metrics.append(m_name)
 
@@ -210,19 +212,17 @@ def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
                             ColumnMetricRule(cols=cols_patterns, metrics=rule_metrics)
                         )
                     except PydanticValidationError as e:
-                        print_result = questionary.print(
+                        questionary.print(
                             f"Error in column rule definition: {e}", style="fg:red"
                         )
-                        safe_print(print_result)
                 else:
-                    print_result = questionary.print(
+                    questionary.print(
                         "No metrics selected for this rule. Skipping.",
                         style="fg:yellow",
                     )
-                    safe_print(print_result)
 
     # Collect all used metrics for threshold configuration
-    all_used_metrics = []
+    all_used_metrics: list[MetricSpec] = []
     all_used_metrics.extend(default_metrics)
     for rule in column_metrics_rules:
         all_used_metrics.extend(rule.metrics)
@@ -232,9 +232,9 @@ def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
     try:
         return AnalysisTask(
             name=name,
-            dataset=dataset_name,
-            view=view,
-            strategy_options=view_args,
+            data_source_name=dataset_name,
+            scope=view,
+            scope_options=view_args,
             default_metrics=default_metrics,
             column_metrics=column_metrics_rules,
             thresholds=thresholds,

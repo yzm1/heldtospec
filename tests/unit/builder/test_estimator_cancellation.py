@@ -62,8 +62,6 @@ def script(monkeypatch):
         # with their own questionary import; without this the wizard escapes
         # into the real prompt and blocks on stdin.
         monkeypatch.setattr(metrics_step, "questionary", fake)
-        monkeypatch.setattr(metrics_step, "safe_print", lambda _r: None)
-        monkeypatch.setattr(analysistask, "safe_print", lambda _r: None)
         monkeypatch.setattr(
             analysistask, "_get_available_columns_for_estimator", lambda *_: ["a", "b"]
         )
