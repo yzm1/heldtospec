@@ -11014,7 +11014,9 @@ scope 'each_row'"` — which does not start with `ERROR:`. So in
 `pipeline_executor`:
 
 ```python
-success_count = sum(1 for r in raw_results if not str(r.get("value","")).startswith("ERROR:"))
+success_count = sum(
+    1 for r in raw_results if not str(r.get("value", "")).startswith("ERROR:")
+)
 error_count = len(raw_results) - success_count
 ```
 
