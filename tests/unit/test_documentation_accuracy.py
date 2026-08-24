@@ -78,9 +78,14 @@ def test_audit_inventory_matches_the_current_source_tree() -> None:
         text=True,
     )
     tracked = {path for path in completed.stdout.splitlines() if path}
-    line_count = sum(
-        (REPO_ROOT / path).read_text(encoding="utf-8").count("\n") for path in tracked
+    indexed = subprocess.run(
+        ["git", "show", *(f":{path}" for path in sorted(tracked))],
+        cwd=REPO_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
     )
+    line_count = indexed.stdout.count("\n")
 
     text = (REPO_ROOT / "docs" / "AUDIT_BY_FILE.md").read_text(encoding="utf-8")
     markers = set(re.findall(r"\*\*Codex rescan — `(src/quivra/[^`]+\.py)`:.*", text))
