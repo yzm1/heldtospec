@@ -18,6 +18,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from quivra.errors import ExitCode
 
 
@@ -85,16 +87,9 @@ validate:
     assert "row_count" in result.stdout
 
 
-def test_plan_and_run_agree_on_unknown_dataset(tmp_path):
-    """--plan already rejected this; execution must not disagree with it.
-
-    Deliberately not parametrised over --validate-config: that flag is
-    documented as checking "config syntax/schema only, without loading", so it
-    legitimately does not resolve cross-references between tasks and data
-    sources. It returns 0 here while --plan and a real run both fail. That gap
-    is recorded as an observation in the audit rather than asserted here.
-    """
-    plan_flag = "--plan"
+@pytest.mark.parametrize("validation_flag", ["--plan", "--validate-config"])
+def test_validation_modes_and_run_agree_on_unknown_dataset(tmp_path, validation_flag):
+    """Every data-free validation path rejects an unknown dataset reference."""
     (tmp_path / "d.csv").write_text("a\n1\n", encoding="utf-8")
     cfg = tmp_path / "c.yaml"
     cfg.write_text(
@@ -105,8 +100,8 @@ validate:
 """,
         encoding="utf-8",
     )
-    planned = subprocess.run(
-        [sys.executable, "-m", "quivra", "-c", str(cfg), plan_flag],
+    validated = subprocess.run(
+        [sys.executable, "-m", "quivra", "-c", str(cfg), validation_flag],
         capture_output=True,
         text=True,
         cwd=tmp_path,
@@ -117,7 +112,10 @@ validate:
         text=True,
         cwd=tmp_path,
     )
-    assert (planned.returncode == 0) == (executed.returncode == 0), (
-        f"{plan_flag} and execution disagree: "
-        f"plan={planned.returncode}, run={executed.returncode}"
+    assert validated.returncode != 0
+    assert executed.returncode != 0
+    assert "MISSPELLED_ds" in validated.stdout + validated.stderr
+    assert (validated.returncode == 0) == (executed.returncode == 0), (
+        f"{validation_flag} and execution disagree: "
+        f"validation={validated.returncode}, run={executed.returncode}"
     )

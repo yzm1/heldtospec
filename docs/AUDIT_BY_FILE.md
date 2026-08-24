@@ -1249,15 +1249,11 @@ exit=2
 A regression test asserts `--plan` and execution agree, since their
 disagreement is what made this hard to notice.
 
-**Observation (not a finding): `--validate-config` does not catch it.**
-
-While writing that test I parametrised it over `--validate-config` too, and it
-failed — that flag returns 0 for the same config. It is documented as checking
-*"config syntax/schema only, without loading"*, so not resolving a
-task→data-source cross-reference is consistent with its contract, and the test
-was narrowed rather than the code changed. Still worth noting: this check needs
-no data access, so `--validate-config` could reasonably catch it and give users
-a faster signal than `--plan`.
+**Codex follow-up (fixed): `--validate-config` now catches it too.** The flag
+checks everything that does not require reading source data, including metric
+names and parameters, task→dataset references, and reference aliases. The
+regression test now covers `--plan`, `--validate-config`, and real execution so
+the three paths cannot silently disagree again.
 
 **Verified clean:** a healthy config is unaffected (exit 0, metrics produced);
 the defined-but-unloadable path still skips and lets sibling tasks succeed under
