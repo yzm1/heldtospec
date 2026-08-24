@@ -1,16 +1,13 @@
-"""Two predicates decided whether a result row was an error, and they disagreed.
+"""Evaluator failures and metric failures share one record predicate.
 
 `run_analysis_task` set `has_metric_errors` on
 
     value.startswith("ERROR:") or metric in {EVALUATOR_SETUP_ERROR,
                                              SLICE_EVALUATION_ERROR}
 
-while `pipeline_executor` (twice) and `cli/runner` (three times) re-derived it
-from the value alone. A setup error's value is its message - "No handler for
-scope 'each_row'" - which does not start with "ERROR:", so every one of those
-sites counted it as a *successful* metric and the run reported nothing wrong:
-
-    scope: each_row  ->  metrics=['EVALUATOR_SETUP_ERROR']  exit_code=0
+while `pipeline_executor` and `cli/runner` used to re-derive it from the value
+alone. A setup error's value need not start with "ERROR:", so those sites could
+count an evaluator failure as a successful metric.
 """
 
 import polars as pl
@@ -42,7 +39,7 @@ class TestIsErrorRecord:
         assert not is_error_record({"metric": "row_count"})
 
 
-class TestASliceThatCouldNotBeEvaluatedFailsTheRun:
+class TestBuiltInScopeDispatch:
     @pytest.fixture
     def csv(self, tmp_path):
         discover_and_load_all_metrics()
@@ -50,7 +47,7 @@ class TestASliceThatCouldNotBeEvaluatedFailsTheRun:
         pl.DataFrame({"a": [1, 2, 3], "b": [4, 5, 6]}).write_csv(path)
         return path
 
-    def _cfg(self, csv, scope):
+    def _cfg(self, csv, scope, *, options=None):
         return RootConfig(
             data_sources=[
                 DataSourceDefinition(
@@ -62,20 +59,31 @@ class TestASliceThatCouldNotBeEvaluatedFailsTheRun:
                     name="t",
                     dataset="d",
                     scope=scope,
-                    columns={"a": ["column_null_percentage"]},
+                    scope_options=options or {},
+                    checks=["row_count"],
                 )
             ],
         )
 
-    def test_a_scope_with_no_handler_does_not_exit_zero(self, csv):
-        """`each_row` is registered and documented; nothing evaluates it."""
+    def test_each_row_evaluates_the_selected_frame_once(self, csv):
         df, code, _ = run_pipeline(self._cfg(csv, "each_row"))
-        assert "EVALUATOR_SETUP_ERROR" in df["metric"].to_list()
-        assert code != ExitCode.SUCCESS, "every check was skipped and the run passed"
+        assert code == ExitCode.SUCCESS
+        assert df.select("metric", "value").rows() == [("row_count", 3)]
 
-    def test_it_reports_a_metric_error(self, csv):
-        _, code, _ = run_pipeline(self._cfg(csv, "each_row"))
-        assert code == ExitCode.METRIC_ERROR
+    def test_sampled_evaluates_the_sample(self, csv):
+        df, code, _ = run_pipeline(
+            self._cfg(csv, "sampled", options={"n": 2, "seed": 42})
+        )
+        assert code == ExitCode.SUCCESS
+        assert df.select("metric", "value").rows() == [("row_count", 2)]
+
+    def test_partitioned_evaluates_each_partition(self, csv):
+        df, code, _ = run_pipeline(
+            self._cfg(csv, "partitioned", options={"partition_by": "a"})
+        )
+        assert code == ExitCode.SUCCESS
+        assert df["metric"].to_list() == ["row_count"] * 3
+        assert df["value"].to_list() == [1, 1, 1]
 
     def test_a_healthy_run_still_exits_zero(self, csv):
         """The risk of the fix is failing runs that were fine."""
@@ -117,30 +125,22 @@ class TestEveryRecordErrorCheckUsesTheSharedPredicate:
         )
 
 
-class TestRegisteredScopesThatCannotRun:
-    """Three of seventeen registered scopes have no evaluation handler. A config
-    may select them, they pass capability validation, and evaluation then emits
-    EVALUATOR_SETUP_ERROR. Pinned so a fourth is noticed."""
-
-    KNOWN_WITHOUT_HANDLER = {"each_row", "partitioned", "sampled"}
+class TestEveryRegisteredScopeCanResolveAnEvaluator:
+    """Every built-in and capability-complete plugin scope must be executable."""
 
     def _gap(self):
         discover_and_load_all_metrics()
-        from quivra.evaluator import EVALUATION_HANDLERS
+        from quivra.evaluator import _resolve_evaluation_handler
         from quivra.scopes.strategies.registry import _SCOPE_REGISTRY
 
-        return set(_SCOPE_REGISTRY) - set(EVALUATION_HANDLERS)
+        return {
+            name
+            for name in _SCOPE_REGISTRY
+            if _resolve_evaluation_handler(name) is None
+        }
 
-    def test_the_gap_has_not_grown(self):
-        new = self._gap() - self.KNOWN_WITHOUT_HANDLER
-        assert not new, f"newly unrunnable scopes: {sorted(new)}"
-
-    def test_the_known_ones_are_still_unrunnable(self):
-        """If one gains a handler, remove it from KNOWN_WITHOUT_HANDLER."""
-        fixed = self.KNOWN_WITHOUT_HANDLER - self._gap()
-        assert not fixed, (
-            f"these scopes now have handlers; drop them from the known list: {sorted(fixed)}"
-        )
+    def test_every_registered_scope_resolves(self):
+        assert not self._gap(), f"unrunnable scopes: {sorted(self._gap())}"
 
     def test_every_handler_has_a_registered_scope(self):
         from quivra.evaluator import EVALUATION_HANDLERS
@@ -149,3 +149,33 @@ class TestRegisteredScopesThatCannotRun:
         discover_and_load_all_metrics()
         orphans = set(EVALUATION_HANDLERS) - set(_SCOPE_REGISTRY)
         assert not orphans, f"handlers for scopes nobody can select: {sorted(orphans)}"
+
+    def test_a_full_frame_plugin_uses_the_capability_fallback(
+        self, tmp_path, monkeypatch
+    ):
+        from quivra.scopes.strategies import EachRowScope
+        from quivra.scopes.strategies.registry import _SCOPE_REGISTRY
+
+        monkeypatch.setitem(_SCOPE_REGISTRY, "plugin_full_frame", EachRowScope)
+        csv = tmp_path / "plugin.csv"
+        pl.DataFrame({"value": [1, 2]}).write_csv(csv)
+        config = RootConfig(
+            data_sources=[
+                DataSourceDefinition(
+                    name="d", files=[FileSource(alias="main", path=str(csv))]
+                )
+            ],
+            analysis_tasks=[
+                AnalysisTask(
+                    name="plugin",
+                    dataset="d",
+                    scope="plugin_full_frame",
+                    checks=["row_count"],
+                )
+            ],
+        )
+
+        frame, code, _ = run_pipeline(config)
+
+        assert code == ExitCode.SUCCESS
+        assert frame.select("metric", "value").rows() == [("row_count", 2)]

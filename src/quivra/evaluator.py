@@ -430,6 +430,9 @@ def _evaluate_predictor_target(
 # The key is the strategy_name (e.g., "column_global")
 EVALUATION_HANDLERS: dict[str, Callable[..., list[dict[str, Any]]]] = {
     "table": _evaluate_slice_aggregate,
+    "each_row": _evaluate_slice_aggregate,
+    "sampled": _evaluate_slice_aggregate,
+    "partitioned": _evaluate_slice_aggregate,
     "each_column": _evaluate_iterative_column_metrics,
     "per_group": _evaluate_iterative_column_metrics,
     "column_range": _evaluate_iterative_column_metrics,
@@ -445,6 +448,43 @@ EVALUATION_HANDLERS: dict[str, Callable[..., list[dict[str, Any]]]] = {
     "aggregate": _evaluate_slice_aggregate,
     "windowed": _evaluate_iterative_column_metrics,
 }
+
+
+def _resolve_evaluation_handler(
+    scope_name: str,
+) -> Callable[..., list[dict[str, Any]]] | None:
+    """Resolve the evaluator for a built-in or third-party scope.
+
+    Built-ins are explicit because a scope's slicing shape does not always
+    communicate its evaluation semantics (``windowed`` is the notable case).
+    A custom scope can use the public capability contract documented for scope
+    plugins: predictor/target pairs use the correlation evaluator, scopes that
+    iterate columns use the column evaluator, and aggregate or full-frame
+    slices use the aggregate evaluator.
+    """
+    handler = EVALUATION_HANDLERS.get(scope_name)
+    if handler is not None:
+        return handler
+
+    from quivra.capabilities import ScopeCapability
+    from quivra.errors import ConfigError
+    from quivra.scopes.strategies import get_scope
+
+    try:
+        capabilities = get_scope(scope_name).provides_capabilities
+    except ConfigError:
+        return None
+
+    if ScopeCapability.PROVIDES_PREDICTOR_TARGET_PAIR in capabilities:
+        return _evaluate_predictor_target
+    if ScopeCapability.ITERATES_OVER_COLUMNS in capabilities:
+        return _evaluate_iterative_column_metrics
+    if capabilities & {
+        ScopeCapability.PROVIDES_AGGREGATE_SLICE,
+        ScopeCapability.PROVIDES_FULL_DATASOURCE,
+    }:
+        return _evaluate_slice_aggregate
+    return None
 
 
 def _process_slice_safe(
@@ -497,7 +537,7 @@ def _process_slice_safe(
     # -------------------------------------------
 
     scope_name = task_config.scope
-    evaluation_func = EVALUATION_HANDLERS.get(scope_name)
+    evaluation_func = _resolve_evaluation_handler(scope_name)
     if not evaluation_func:
         logger.error(
             f"AnalysisTask '{task_config.name}': No evaluation handler for scope '{scope_name}'. Skipping slice."
@@ -674,23 +714,7 @@ ERROR_METRIC_NAMES = frozenset({"EVALUATOR_SETUP_ERROR", "SLICE_EVALUATION_ERROR
 
 
 def is_error_record(record: dict[str, Any]) -> bool:
-    """Whether a result row represents a failure.
-
-    Two predicates for this existed and disagreed. `run_analysis_task` set
-    `has_metric_errors` on `value.startswith("ERROR:") or metric in
-    ERROR_METRIC_NAMES`; every other site - `pipeline_executor` twice,
-    `cli/runner` three times - re-derived it from the value alone. A setup
-    error's value is its message ("No handler for scope 'each_row'"), which
-    does not start with "ERROR:", so those sites counted it as a *successful*
-    metric.
-
-    The consequence was a run that reported nothing wrong:
-
-        scope: each_row   ->  metrics=['EVALUATOR_SETUP_ERROR']  exit_code=0
-
-    `each_row` is a registered, documented scope with no evaluation handler, so
-    every check in that task was skipped and the run exited 0.
-    """
+    """Whether a result row represents a metric or evaluator failure."""
     if str(record.get("value", "")).startswith("ERROR:"):
         return True
     return record.get("metric") in ERROR_METRIC_NAMES

@@ -66,15 +66,27 @@ def violation_only(tmp_path, data):
 
 
 @pytest.fixture
-def setup_error(tmp_path, data):
-    """`each_row` is registered with no evaluation handler, so the slice cannot
-    be evaluated at all - a failure with zero violations."""
+def setup_error(tmp_path, data, monkeypatch):
+    """Return a metric failure with zero threshold violations."""
+    from quivra.evaluator import EVALUATION_HANDLERS
+
+    def fail_metric(*_args, **_kwargs):
+        return [
+            {
+                "column": "N/A_SLICE_AGGREGATE",
+                "metric": "broken_metric",
+                "value": "ERROR: deliberate test failure",
+                "error": "deliberate test failure",
+            }
+        ]
+
+    monkeypatch.setitem(EVALUATION_HANDLERS, "table", fail_metric)
     return quivra.validate(
         _config(
             tmp_path,
             data,
             "err.yaml",
-            "    scope: each_row\n    columns: {amount: [column_null_percentage]}\n",
+            "    scope: table\n    checks: [row_count]\n",
         )
     )
 
@@ -117,7 +129,7 @@ class TestAnErrorIsNotAViolation:
         """It used to say "got violations: []" - true, and useless."""
         with pytest.raises(AssertionError) as exc:
             assert_no_errors(setup_error)
-        assert "EVALUATOR_SETUP_ERROR" in str(exc.value)
+        assert "broken_metric" in str(exc.value)
 
     def test_a_failure_without_violations_can_be_asserted(self, setup_error):
         """This raised "Expected violations but got none" on an exit-4 run."""
