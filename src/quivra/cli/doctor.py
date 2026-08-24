@@ -73,7 +73,7 @@ def check_dependencies(console: Console, quiet: bool = False) -> bool:
             status = "✅" if installed_ver else "⚪"
 
         display_ver = installed_ver if installed_ver else "Not installed"
-        style = "dim" if not installed_ver else None
+        style = "dim" if not installed_ver else ""
 
         table.add_row(pkg, pkg_type, Text(display_ver, style=style), status)
 

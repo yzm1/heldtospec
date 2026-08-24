@@ -1,9 +1,11 @@
+from __future__ import annotations
+
 import argparse
 import logging
 import shutil
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 import yaml
 
@@ -14,6 +16,9 @@ logger = logging.getLogger(__name__)
 
 from ..migrate.gx.generator import generate_config as generate_gx_config
 from ..migrate.gx.parser import GXParser
+
+if TYPE_CHECKING:
+    from argparse import Namespace
 
 
 def migrate_config(
@@ -237,7 +242,7 @@ def migrate_gx(
 
 
 # Register commands for CLI integration
-def register_migrate_commands(subparsers):
+def register_migrate_commands(subparsers: argparse._SubParsersAction) -> None:
     migrate_parser = subparsers.add_parser(
         "migrate",
         help="Migrate configurations",
@@ -313,7 +318,7 @@ def register_migrate_commands(subparsers):
 from ..errors import ExitCode
 
 
-def handle_migrate_command(args) -> ExitCode:
+def handle_migrate_command(args: Namespace) -> ExitCode:
     """Entry point for the migrate command."""
     ret = migrate_config(
         args.config,

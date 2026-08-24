@@ -86,7 +86,7 @@ class DryRunExecutor:
 
         return plan
 
-    def _plan_sources(self, plan: ExecutionPlan):
+    def _plan_sources(self, plan: ExecutionPlan) -> None:
         from .validator import validate_data_source
 
         for ds in self.config.data_sources:
@@ -118,7 +118,7 @@ class DryRunExecutor:
                 if not schema:
                     plan.valid = False
 
-    def _plan_tasks(self, plan: ExecutionPlan):
+    def _plan_tasks(self, plan: ExecutionPlan) -> None:
         from .config.utils import get_all_metrics_from_task
         from .registry import get_metric_metadata
         from .validation.models import ValidationErrorCode, ValidationIssue

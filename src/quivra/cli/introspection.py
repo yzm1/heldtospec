@@ -70,7 +70,7 @@ def validate_metric_capabilities(
             ) from e
 
 
-def print_execution_plan(plan: ExecutionPlan):
+def print_execution_plan(plan: ExecutionPlan) -> None:
     console = Console()
     console.print(
         f"\n[bold green]Execution Plan[/bold green] ({plan.metric_count} metrics to compute)"

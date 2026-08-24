@@ -36,7 +36,7 @@ Stability:
     - ``QuivraError`` - exception hierarchy stable within 1.x. Every error
       Quivra raises derives from it, so ``except QuivraError:`` catches all.
     - ``ExitCode`` - existing codes will not change within 1.x; new codes may
-      be added. A plain class of integer constants, not an ``enum.Enum``.
+      be added. An ``enum.IntEnum``, so values remain process-compatible ints.
     - ``MetricResult`` - attributes (``value``, ``error``, ``details``) stable
       within 1.x.
 
@@ -46,7 +46,7 @@ Note:
 """
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, TypeVar, cast
 
 import polars as pl
 
@@ -58,6 +58,8 @@ from .errors import ExitCode as _ExitCode
 from .errors import QuivraError as _QuivraError
 from .metric_result import MetricResult as _MetricResult
 from .registry import register as _register
+
+_MetricCallable = TypeVar("_MetricCallable", bound=Callable[..., Any])
 
 __all__ = [
     # API versioning
@@ -186,8 +188,7 @@ QuivraError = _QuivraError
 
 #: Exit codes for the CLI and for validation.
 #:
-#: A plain class of integer constants, not an ``enum.Enum`` - compare with
-#: ``==`` and pass directly to ``sys.exit()``.
+#: An ``enum.IntEnum``: compare with ``==`` and pass directly to ``sys.exit()``.
 #:
 #: Stability: existing codes will not change within API version 1.x. New codes
 #: may be added.
@@ -207,7 +208,7 @@ def register(
     description: str | None = None,
     parameters: dict[str, dict[str, Any]] | None = None,
     **kwargs: Any,
-):
+) -> Callable[[_MetricCallable], _MetricCallable]:
     """Register a custom metric function.
 
     This decorator registers a function as a Quivra metric.
@@ -232,7 +233,10 @@ def register(
         Decorator signature guaranteed stable within API version 1.x
         Parameter schema may be extended but existing fields won't change
     """
-    return _register(description=description, parameters=parameters, **kwargs)
+    return cast(
+        Callable[[_MetricCallable], _MetricCallable],
+        _register(description=description, parameters=parameters, **kwargs),
+    )
 
 
 # ============================================================================

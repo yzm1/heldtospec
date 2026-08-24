@@ -474,8 +474,9 @@ validate:
         assert isinstance(result, ValidationResult)
 
     def test_exit_code_values_are_the_documented_ones(self):
-        """ExitCode is a plain class of ints, not an Enum - compare with ==."""
+        """ExitCode is an IntEnum and remains process-compatible with ints."""
         assert ExitCode.SUCCESS == 0
         assert ExitCode.CONFIG_ERROR == 1
         assert ExitCode.THRESHOLD_VIOLATION == 3
-        assert not isinstance(ExitCode.SUCCESS, enum.Enum)
+        assert isinstance(ExitCode.SUCCESS, enum.IntEnum)
+        assert isinstance(ExitCode.SUCCESS, int)
