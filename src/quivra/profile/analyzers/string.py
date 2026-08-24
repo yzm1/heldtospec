@@ -1,3 +1,5 @@
+from typing import cast
+
 import polars as pl
 
 from quivra.profile.models import StringStats
@@ -27,9 +29,9 @@ def analyze_string(series: pl.Series) -> StringStats:
     patterns = detect_patterns(clean)
 
     return StringStats(
-        min_length=int(min_len) if min_len is not None else 0,
-        max_length=int(max_len) if max_len is not None else 0,
-        avg_length=float(avg_len) if avg_len is not None else 0.0,
+        min_length=cast(int, min_len) if min_len is not None else 0,
+        max_length=cast(int, max_len) if max_len is not None else 0,
+        avg_length=cast(float, avg_len) if avg_len is not None else 0.0,
         distinct_count=distinct_count,
         top_values=top_values,
         patterns=patterns,

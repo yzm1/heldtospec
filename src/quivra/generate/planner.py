@@ -121,7 +121,7 @@ class GenerationPlanner:
         return GenerationPlan(tables=tables, seed=seed)
 
     def _collect_mentioned_columns(self, dataset_name: str) -> list[str]:
-        cols = set()
+        cols: set[str] = set()
         for task in self.config.analysis_tasks:
             if task.data_source_name == dataset_name:
                 if task.columns:
@@ -150,11 +150,11 @@ class GenerationPlanner:
             # Check thresholds
             if task.column_thresholds and column_name in task.column_thresholds:
                 thresholds = task.column_thresholds[column_name]
-                for metric_name, rule in thresholds.items():
-                    self._apply_threshold(spec, metric_name, rule)
+                for metric_name, threshold_rule in thresholds.items():
+                    self._apply_threshold(spec, metric_name, threshold_rule)
         return spec
 
-    def _apply_metrics(self, spec: ColumnSpec, metrics: list[Any]):
+    def _apply_metrics(self, spec: ColumnSpec, metrics: list[Any]) -> None:
         for metric in metrics:
             name = metric
             params = {}
@@ -222,7 +222,9 @@ class GenerationPlanner:
             return DataType.FLOAT
         return DataType.STRING
 
-    def _apply_threshold(self, spec: ColumnSpec, metric_name: str, rule: ThresholdRule):
+    def _apply_threshold(
+        self, spec: ColumnSpec, metric_name: str, rule: ThresholdRule
+    ) -> None:
         if metric_name == "column_min":
             if rule.min is not None:  # min(col) >= rule.min
                 spec.min_value = rule.min

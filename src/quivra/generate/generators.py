@@ -1,6 +1,6 @@
 import random
 import zlib
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Protocol
 
 import polars as pl
 
@@ -15,6 +15,10 @@ from quivra.generate.strategies.numeric import NumericGenerator
 from quivra.generate.strategies.string import StringGenerator
 from quivra.generate.strategies.temporal import TemporalGenerator
 from quivra.log import logger
+
+
+class ColumnGenerator(Protocol):
+    def generate(self, count: int) -> list[Any]: ...
 
 
 class DataGenerator:
@@ -67,7 +71,7 @@ class DataGenerator:
 
             # Determine generator
             if col_spec.data_type in [DataType.INTEGER, DataType.FLOAT]:
-                gen = NumericGenerator(col_spec, seed=seed)
+                gen: ColumnGenerator = NumericGenerator(col_spec, seed=seed)
             elif col_spec.data_type == DataType.STRING:
                 gen = StringGenerator(col_spec, seed=seed)
             elif col_spec.data_type in [DataType.DATE, DataType.DATETIME]:

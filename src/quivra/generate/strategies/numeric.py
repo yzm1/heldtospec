@@ -1,5 +1,6 @@
 import random
-from typing import Any
+from collections.abc import Callable
+from typing import Any, cast
 
 import numpy as np
 
@@ -41,8 +42,8 @@ class NumericGenerator:
                 list(self.spec.allowed_values), weights=weights, k=count
             )
 
-        min_val = self.spec.min_value if self.spec.min_value is not None else -1000
-        max_val = self.spec.max_value if self.spec.max_value is not None else 1000
+        min_val = self._numeric_bound(self.spec.min_value, -1000, "min_value")
+        max_val = self._numeric_bound(self.spec.max_value, 1000, "max_value")
 
         # Ensure min <= max
         if min_val > max_val:
@@ -60,12 +61,12 @@ class NumericGenerator:
                     f"Column '{self.spec.name}' asks for a fixed value and for "
                     f"unique values; {count} rows cannot be both."
                 )
-            return np.full(count, value).tolist()
+            return cast(list[Any], np.full(count, value).tolist())
 
         draw_block = self._draw_block(min_val, max_val, is_int)
 
         if not self.spec.unique:
-            return draw_block(count).tolist()
+            return cast(list[Any], draw_block(count).tolist())
 
         # Uniqueness used to be handled by throwing `data` away and redrawing
         # uniformly, so the requested distribution vanished - normal, fixed and
@@ -102,20 +103,44 @@ class NumericGenerator:
             f"column '{self.spec.name}' in range [{min_val}, {max_val}]",
         )
 
-    def _draw_block(self, min_val: Any, max_val: Any, is_int: bool):
+    def _numeric_bound(
+        self,
+        value: int | float | str | None,
+        default: int | float,
+        field: str,
+    ) -> int | float:
+        if value is None:
+            return default
+        if isinstance(value, bool):
+            raise TypeError(
+                f"Column '{self.spec.name}': {field} must be numeric, got bool"
+            )
+        if isinstance(value, (int, float)):
+            return value
+        try:
+            parsed = float(value)
+        except ValueError as exc:
+            raise ValueError(
+                f"Column '{self.spec.name}': {field} must be numeric, got {value!r}"
+            ) from exc
+        return int(parsed) if parsed.is_integer() else parsed
+
+    def _draw_block(
+        self, min_val: int | float, max_val: int | float, is_int: bool
+    ) -> Callable[[int], np.ndarray[Any, Any]]:
         """Return a callable drawing `n` values from the column's distribution."""
         if self.spec.distribution == DistributionType.NORMAL:
             mean = self.spec.distribution_params.get("mean", (min_val + max_val) / 2)
             std = self.spec.distribution_params.get("std", (max_val - min_val) / 6)
 
-            def draw(n: int) -> np.ndarray:
+            def draw_normal(n: int) -> np.ndarray[Any, Any]:
                 data = self.rng.normal(loc=mean, scale=std, size=n)
                 data = np.clip(data, min_val, max_val)
                 if is_int:
                     data = np.round(data).astype(int)
                 return data
 
-            return draw
+            return draw_normal
 
         if self.spec.distribution == DistributionType.EXPONENTIAL:
             span = float(max_val) - float(min_val)
@@ -142,23 +167,23 @@ class NumericGenerator:
             # not pile out-of-range values onto max_value.
             cutoff = 1.0 - np.exp(-float(rate) * span)
 
-            def draw(n: int) -> np.ndarray:
+            def draw_exponential(n: int) -> np.ndarray[Any, Any]:
                 uniform = self.rng.random(n)
                 data = float(min_val) - np.log1p(-(uniform * cutoff)) / float(rate)
                 if is_int:
                     data = np.round(data).astype(int)
-                return data
+                return cast(np.ndarray[Any, Any], data)
 
-            return draw
+            return draw_exponential
 
-        def draw(n: int) -> np.ndarray:
+        def draw_uniform(n: int) -> np.ndarray[Any, Any]:
             if is_int:
                 return self.rng.integers(
                     low=int(min_val), high=int(max_val) + 1, size=n
                 )
             return self.rng.uniform(low=float(min_val), high=float(max_val), size=n)
 
-        return draw
+        return draw_uniform
 
     def _sequence(
         self, count: int, min_val: Any, max_val: Any, is_int: bool
@@ -211,4 +236,4 @@ class NumericGenerator:
                     declared_max,
                 )
 
-        return data.tolist()
+        return cast(list[Any], data.tolist())

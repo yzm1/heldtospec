@@ -42,6 +42,30 @@ def test_numeric_strategy_integer():
     assert all(x == int(x) for x in series.to_list())
 
 
+def test_numeric_strategy_accepts_quoted_numeric_bounds():
+    spec = ColumnSpec(
+        name="number",
+        data_type=DataType.FLOAT,
+        min_value="2.5",
+        max_value="3.5",
+    )
+
+    values = NumericGenerator(spec, seed=1).generate(10)
+
+    assert all(2.5 <= value <= 3.5 for value in values)
+
+
+def test_numeric_strategy_rejects_non_numeric_bounds():
+    spec = ColumnSpec(
+        name="number",
+        data_type=DataType.FLOAT,
+        min_value="low",
+    )
+
+    with pytest.raises(ValueError, match="min_value must be numeric"):
+        NumericGenerator(spec).generate(1)
+
+
 def test_string_strategy_categorical():
     allowed = ["A", "B", "C"]
     spec = ColumnSpec(
