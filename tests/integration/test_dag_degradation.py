@@ -1,11 +1,11 @@
 from concurrent.futures import ThreadPoolExecutor
 
-import polars as pl
 import pytest
 
 from quivra.config import DataSourceDefinition, FileSource, JoinRule
 from quivra.config.models import DegradationPolicy
 from quivra.dag import build_dataset
+from quivra.errors import DataJoinError
 
 
 def test_build_dataset_sequential_fail_strict(tmp_path):
@@ -21,16 +21,16 @@ def test_build_dataset_sequential_fail_strict(tmp_path):
 
 
 def test_build_dataset_sequential_fail_partial_but_base_missing(tmp_path):
-    # Partial mode -> missing base file -> return empty LF
+    # Partial mode may preserve sibling work, but a dataset with no loaded
+    # source is not a valid empty dataset and must remain observable.
     bad_ds = DataSourceDefinition(
         name="bad",
         files=[FileSource(alias="A", path=str(tmp_path / "missing.csv"))],
     )
-    lf = build_dataset(
-        bad_ds, degradation_policy=DegradationPolicy(continue_on_error=True)
-    )
-    assert isinstance(lf, pl.LazyFrame)
-    assert lf.collect_schema().names() == []
+    with pytest.raises(DataJoinError, match="All sources failed to load"):
+        build_dataset(
+            bad_ds, degradation_policy=DegradationPolicy(continue_on_error=True)
+        )
 
 
 def test_build_dataset_partial_skip_bad_join_file(tmp_path):
