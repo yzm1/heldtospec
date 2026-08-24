@@ -260,10 +260,6 @@ def test_infer_schema(sample_csv_file):
     """Test infer command generates schema from data."""
     result = run_quivra_cli("infer", str(sample_csv_file))
 
-    # Infer has a bug - skip if it fails with KeyError
-    if result.returncode != 0 and "KeyError" in result.stderr:
-        pytest.skip("Infer command has known bug - KeyError: 0")
-
     assert result.returncode == 0, f"Infer failed: {result.stderr}"
     output = result.stdout
 
@@ -277,16 +273,10 @@ def test_infer_generate_config(sample_csv_file, temp_test_dir):
     output_file = temp_test_dir / "inferred_config.yaml"
     result = run_quivra_cli("infer", str(sample_csv_file), "--output", str(output_file))
 
-    # Infer has a bug - skip if it fails with KeyError
-    if result.returncode != 0 and "KeyError" in result.stderr:
-        pytest.skip("Infer command has known bug - KeyError: 0")
-
     assert result.returncode == 0, f"Infer failed: {result.stderr}"
-
-    if output_file.exists():
-        config_content = output_file.read_text()
-        # Should have basic config structure
-        assert "sources" in config_content or "data_sources" in config_content
+    assert output_file.is_file()
+    config_content = output_file.read_text()
+    assert "sources" in config_content
 
 
 # =============================================================================
@@ -294,13 +284,13 @@ def test_infer_generate_config(sample_csv_file, temp_test_dir):
 # =============================================================================
 
 
-@pytest.mark.skip(reason="Lineage requires complex multi-source setup")
 def test_lineage_basic(v2_config_file):
     """Test lineage command analyzes data dependencies."""
-    result = run_quivra_cli("lineage", "-c", str(v2_config_file))
+    result = run_quivra_cli("lineage", "show", "-c", str(v2_config_file))
 
-    # Lineage might not have full implementation yet
-    assert result.returncode in [0, 1, 2], f"Lineage failed: {result.stderr}"
+    assert result.returncode == 0, f"Lineage failed: {result.stderr}"
+    assert "graph LR" in result.stdout
+    assert "test_data" in result.stdout
 
 
 # =============================================================================
@@ -339,11 +329,14 @@ def test_plugins_list_metrics():
 # =============================================================================
 
 
-@pytest.mark.skip(reason="Init is interactive and requires stdin mocking")
-def test_init_command():
-    """Test init command creates config interactively."""
-    # This would require complex stdin simulation
-    pass
+def test_init_command(temp_test_dir):
+    """Test init command creates a usable non-interactive config."""
+    output_file = temp_test_dir / "initialized.yaml"
+    result = run_quivra_cli("init", "--non-interactive", "--output", str(output_file))
+
+    assert result.returncode == 0, f"Init failed: {result.stderr}"
+    assert output_file.is_file()
+    assert "sources:" in output_file.read_text()
 
 
 # =============================================================================
@@ -353,9 +346,41 @@ def test_init_command():
 
 def test_generate_data_basic(temp_test_dir):
     """Test generate command creates synthetic data."""
-    # Generate requires a config file, not direct column specification
-    # Skip this test as the API is different than expected
-    pytest.skip("Generate command requires config file, different API than expected")
+    config_file = temp_test_dir / "generate.yaml"
+    config_file.write_text("""\
+sources:
+  - name: synthetic
+    files:
+      - alias: main
+        path: unused.csv
+        cols: [id, score]
+validate:
+  - name: numeric_columns
+    dataset: synthetic
+    scope: columns
+    column_metrics:
+      - cols: [id, score]
+        metrics: [column_mean]
+""")
+    output_dir = temp_test_dir / "generated"
+    result = run_quivra_cli(
+        "generate",
+        "-c",
+        str(config_file),
+        "--rows",
+        "5",
+        "--seed",
+        "42",
+        "--format",
+        "csv",
+        "--output",
+        str(output_dir),
+    )
+
+    assert result.returncode == 0, f"Generate failed: {result.stderr}"
+    output_file = output_dir / "synthetic.csv"
+    assert output_file.is_file()
+    assert len(output_file.read_text().splitlines()) == 6
 
 
 # =============================================================================
@@ -363,11 +388,12 @@ def test_generate_data_basic(temp_test_dir):
 # =============================================================================
 
 
-@pytest.mark.skip(reason="Watch requires streaming data and is complex to test")
-def test_watch_command():
-    """Test watch command for anomaly detection."""
-    # Would require setting up data streams and monitoring
-    pass
+def test_watch_command(temp_test_dir):
+    """Test the watch status command against an isolated empty store."""
+    result = run_quivra_cli("watch", "status", cwd=temp_test_dir)
+
+    assert result.returncode == 0, f"Watch failed: {result.stderr}"
+    assert "No baselines found" in result.stdout
 
 
 # =============================================================================
