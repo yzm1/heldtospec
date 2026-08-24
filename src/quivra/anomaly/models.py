@@ -1,3 +1,4 @@
+import json
 import math
 from datetime import datetime, timezone
 from typing import Literal
@@ -31,11 +32,25 @@ class MetricIdentity(BaseModel):
     tags: dict[str, str] = Field(default_factory=dict)
 
     def to_key(self) -> str:
-        """Generate a unique string key for this metric."""
+        """Generate a deterministic, injective string key for this metric."""
+        return json.dumps(
+            {
+                "dataset": self.dataset,
+                "check_name": self.check_name,
+                "metric_name": self.metric_name,
+                "column": self.column,
+                "tags": self.tags,
+            },
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+
+    def _legacy_key(self) -> str:
+        """Return the delimiter key used by baseline files before 0.3.0."""
         parts = [self.dataset, self.check_name, self.metric_name]
         if self.column:
             parts.append(self.column)
-        # Sort tags for consistent key
         if self.tags:
             tag_str = "_".join(f"{k}={v}" for k, v in sorted(self.tags.items()))
             parts.append(tag_str)

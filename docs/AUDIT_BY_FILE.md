@@ -142,42 +142,41 @@ All 46 `__all__` entries resolve. Worth stating explicitly because
 `quivra/memory/__init__.py` had exactly this bug (three names exported that were
 never imported, raising ImportError); the top-level facade is clean.
 
-**Finding 1 — `__version__` is a second source of truth, unguarded.**
+**Finding 1 (fixed) — `__version__` was a second source of truth, unguarded.**
 
-`__init__.py:1` hardcodes `__version__ = "0.3.0"`; `pyproject.toml` declares the
-version independently. They agree today:
+`__init__.py` previously hardcoded `__version__ = "0.3.0"` while
+`pyproject.toml` declared the version independently. They agreed at the audit
+checkpoint:
 
 ```
 __init__.__version__='0.3.0'  pyproject='0.3.0'  match=True
 ```
 
-but nothing enforces that. This is precisely the failure mode that produced the
+but nothing enforced that. This is precisely the failure mode that produced the
 `--version` bug fixed in the previous pass, where a third hardcoded literal in
 `cli/parser.py` drifted to `0.2.0` and stayed wrong. That fix pointed the CLI at
 `__version__` — which removes one copy but leaves two, and the remaining pair is
-untested: `grep -rn "pyproject" tests/ | grep -i version` returns nothing. The
+untested: `grep -rn "pyproject" tests/ | grep -i version` returned nothing. The
 one test that mentions `__version__` compares the CLI against `__version__`
 itself, so it stays green even if both drift from the package metadata.
 
-*Fix options:* derive `__version__` from installed metadata
-(`importlib.metadata.version("quivra")`), or add a test asserting the two agree.
-The first removes the class of bug; the second only detects it.
+**Current behavior:** `__version__` is derived from installed package metadata,
+so the project version has one source of truth. A source-tree fallback is used
+only when the distribution is not installed, and tests prevent a hardcoded
+version from returning.
 
-**Observation — 10 undeclared-but-importable names.**
+**Codex follow-up (resolved) — 10 undeclared-but-importable names.**
 
-`from quivra import ManagedTempFile` works, as do `CleanupPriority`,
+`from quivra import ManagedTempFile` used to work, as did `CleanupPriority`,
 `CleanupRegistry`, `ManagedDataFrame`, `ManagedDBConnection`,
 `ManagedFileHandle`, `ManagedResource`, `ManagedTempDir`, `cleanup_registry`
 and `ensure_cleanup`. The source comments them as *"Internal resources -
 available but not part of public API"*, but importing them into the package
-namespace makes them de-facto public: users will find them, and removing them
-later is a breaking change regardless of `__all__`.
+namespace made them de-facto public regardless of `__all__`.
 
-This also interacts with the boundary tracking added in the previous pass —
-`boundver`'s `python-exports` provider reads this module, so these names are
-inside the fingerprinted surface. Not a defect; a decision to make deliberately
-rather than by accident. Recorded as an integration question rather than a
-finding, since resolving it depends on `resources.py` (not yet audited).
+The resource imports were removed from the package facade. Those helpers remain
+available from their documented `quivra.resources` module, while the top-level
+namespace and boundary fingerprint now expose only the intentional public API.
 
 ### ✅ `__main__.py` — 4 LOC — `python -m quivra` entry
 
@@ -387,10 +386,12 @@ skips metrics with too few samples during `learn`, and `:266` threads the
 configured value through. It is not the inert setting it first appeared to be
 (unlike `runtime.memory` / `runtime.rate_limit`).
 
-**Observation:** `MetricIdentity.to_key()` joins parts with `"::"` without
-escaping, so a dataset named `a::b` with check `c` produces the same key as
-dataset `a` with check `b::c`. Contrived, but it is the same non-injective
-mapping as Finding 2 and costs one `repr`/escape to close.
+**Codex follow-up (fixed):** `MetricIdentity.to_key()` joined parts with `"::"`
+without escaping, so a dataset named `a::b` with check `c` produced the same key
+as dataset `a` with check `b::c`. Keys are now canonical JSON over named fields,
+including the optional column and sorted tags. The baseline store reads the old
+format only after checking its embedded identity and migrates a matching legacy
+entry on the next save.
 
 `AnomalyConfig` here duplicates `config/anomaly.py::AnomalyDetectionConfig`
 field-for-field; tracked as IC-06.

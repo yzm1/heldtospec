@@ -65,6 +65,17 @@ class BaselineStore:
                     raise
 
         key = baseline.identity.to_key()
+        legacy_key = baseline.identity._legacy_key()
+        if legacy_key in data:
+            try:
+                legacy_baseline = Baseline.model_validate(data[legacy_key])
+            except (TypeError, ValueError):
+                legacy_baseline = None
+            if (
+                legacy_baseline is not None
+                and legacy_baseline.identity == baseline.identity
+            ):
+                del data[legacy_key]
         data[key] = baseline.model_dump(mode="json")
 
         # Write via a temp file and atomic replace so an interrupted write can
@@ -89,6 +100,15 @@ class BaselineStore:
         key = identity.to_key()
         if key in data:
             return Baseline.model_validate(data[key])
+
+        # Baselines written before canonical identity keys used a delimiter
+        # join. Read those files during migration, but verify the embedded
+        # identity because the legacy representation was not injective.
+        legacy_value = data.get(identity._legacy_key())
+        if legacy_value is not None:
+            baseline = Baseline.model_validate(legacy_value)
+            if baseline.identity == identity:
+                return baseline
         return None
 
     def list_baselines(self, dataset: str | None = None) -> list[Baseline]:
