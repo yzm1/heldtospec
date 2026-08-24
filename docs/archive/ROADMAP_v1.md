@@ -1,9 +1,12 @@
-# Quivra v1.0 Roadmap: Path to Production-Ready
+# Quivra v1.0 Roadmap: Historical Planning Snapshot
 
+> **Archived:** This is the original planning document, not a statement of the
+> current product or task status. For implemented behavior, use the current
+> [feature matrix](../FEATURES.md), [configuration reference](../CONFIG_REFERENCE.md),
+> and [quality standard](../QUALITY_STANDARD.md).
+>
 > **Document Version**: 1.2  
-> **Last Updated**: 2026-01-01  
-> **Status**: In Progress  
-> **Tracker**: See [TASK_TRACKER.md](TASK_TRACKER.md) for granular task status  
+> **Last Updated**: 2026-01-01
 
 ---
 

@@ -163,6 +163,24 @@ def test_getting_started_walkthrough_matches_runtime(tmp_path: Path) -> None:
     }
 
 
+def test_custom_metric_integration_tutorial_executes(tmp_path: Path) -> None:
+    """Run the guide's complete plugin example in an isolated interpreter."""
+    text = (REPO_ROOT / "docs" / "CUSTOM_METRICS.md").read_text(encoding="utf-8")
+    section = text.split("\n### Integration Testing\n", 1)[1].split("\n---", 1)[0]
+    python_block = re.search(r"```python\n(.*?)```", section, flags=re.DOTALL)
+    assert python_block is not None
+
+    tutorial_test = tmp_path / "test_custom_metric_tutorial.py"
+    tutorial_test.write_text(textwrap.dedent(python_block.group(1)), encoding="utf-8")
+    completed = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", str(tutorial_test)],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+
+
 def test_checked_in_json_schema_matches_root_config() -> None:
     schema_path = REPO_ROOT / "docs" / "quivra-config-schema.json"
     checked_in = json.loads(schema_path.read_text(encoding="utf-8"))
@@ -223,6 +241,23 @@ def test_current_relative_markdown_links_resolve() -> None:
             if not target:
                 continue
             if not (path.parent / target).resolve().exists():
+                line = text.count("\n", 0, match.start()) + 1
+                missing.append(f"{path.relative_to(REPO_ROOT)}:{line}: {raw_target}")
+    assert not missing
+
+
+def test_archived_relative_markdown_links_resolve() -> None:
+    """Historical status may be stale by design; broken navigation is not."""
+    missing = []
+    pattern = re.compile(r"(?<!!)\[[^]]+\]\(([^)]+)\)")
+    for path in sorted((REPO_ROOT / "docs" / "archive").rglob("*.md")):
+        text = path.read_text(encoding="utf-8")
+        for match in pattern.finditer(text):
+            raw_target = match.group(1).strip().split()[0].strip("<>")
+            if raw_target.startswith(("http://", "https://", "mailto:", "#")):
+                continue
+            target = raw_target.split("#", 1)[0]
+            if target and not (path.parent / target).resolve().exists():
                 line = text.count("\n", 0, match.start()) + 1
                 missing.append(f"{path.relative_to(REPO_ROOT)}:{line}: {raw_target}")
     assert not missing
