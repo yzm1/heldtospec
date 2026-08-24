@@ -110,7 +110,8 @@ The strategies have different execution costs:
   scans the source.
 - `stratified` materializes a lazy input to calculate exact proportional
   allocations.
-- `auto` currently behaves like `head`.
+- `auto` selects exact proportional `stratified` sampling when
+  `stratify_col` is configured; otherwise it selects exact `random` sampling.
 
 Source-level sampling overrides a sampling configuration supplied by the CLI
 or Python caller.

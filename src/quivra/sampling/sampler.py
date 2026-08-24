@@ -42,6 +42,14 @@ class DataSampler:
         size = self.config.size
         seed = self.config.seed
 
+        if strategy == SamplingStrategy.AUTO:
+            strategy = (
+                SamplingStrategy.STRATIFIED
+                if self.config.stratify_col
+                else SamplingStrategy.RANDOM
+            )
+            logger.info("Resolved sampling strategy 'auto' to '%s'", strategy.value)
+
         logger.info(f"Applying sampling: strategy='{strategy}' size={size} seed={seed}")
 
         # HEAD strategy
@@ -164,16 +172,4 @@ class DataSampler:
                     )
             return pl.concat(sampled_groups) if sampled_groups else df.head(0)
 
-        # AUTO is offered by the CLI (`--sample-strategy auto`) and listed in
-        # docs/CLI.md alongside head/tail/random/stratified, but nothing
-        # implements it - it fell through to `head` and produced byte-identical
-        # output, so no test and no user could tell the two apart. Saying so is
-        # what `generate/strategies/warn_unsupported` does for the same shape of
-        # gap, rather than inventing a heuristic here.
-        if strategy == SamplingStrategy.AUTO:
-            logger.warning(
-                "Sampling strategy 'auto' is not implemented; using 'head'. "
-                "Choose 'random' or 'stratified' explicitly if you need a "
-                "representative sample."
-            )
-        return df.head(size)
+        raise ValueError(f"Unsupported sampling strategy: {strategy}")

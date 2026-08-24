@@ -175,13 +175,11 @@ def test_stratified_sampling_requires_a_real_column(sample_lf):
         ).sample(sample_lf)
 
 
-# --- `auto` was `head`, and `seed: null` depended on laziness -----------------
+# --- `auto` resolution and `seed: null` semantics -----------------------------
 
 
-class TestAutoIsNotImplemented:
-    """`auto` is offered by the CLI (`--sample-strategy auto`) and listed in
-    docs/CLI.md beside head/tail/random/stratified. It fell through to `head`
-    and produced byte-identical output, so nothing could tell them apart."""
+class TestAutoSelection:
+    """`auto` chooses a representative strategy from the supplied config."""
 
     @staticmethod
     def _frame():
@@ -189,36 +187,65 @@ class TestAutoIsNotImplemented:
 
         return pl.DataFrame({"id": list(range(20))})
 
-    def _take(self, strategy):
+    def _take(self, strategy, **config):
         from quivra.sampling.models import SamplingConfig
         from quivra.sampling.sampler import DataSampler
 
         return (
-            DataSampler(SamplingConfig(strategy=strategy, size=5))
+            DataSampler(SamplingConfig(strategy=strategy, size=5, seed=7, **config))
             .sample(self._frame())["id"]
             .to_list()
         )
 
-    def test_it_still_returns_the_head(self):
-        """Documenting the behaviour, not endorsing it."""
+    def test_auto_without_stratification_uses_random(self):
         from quivra.sampling.models import SamplingStrategy
 
-        assert self._take(SamplingStrategy.AUTO) == self._take(SamplingStrategy.HEAD)
+        assert self._take(SamplingStrategy.AUTO) == self._take(SamplingStrategy.RANDOM)
+        assert self._take(SamplingStrategy.AUTO) != self._take(SamplingStrategy.HEAD)
 
-    def test_but_it_says_so(self, caplog):
+    def test_auto_with_stratification_uses_stratified(self):
+        import polars as pl
+
+        from quivra.sampling.models import SamplingConfig, SamplingStrategy
+        from quivra.sampling.sampler import DataSampler
+
+        frame = pl.DataFrame({"id": range(20), "group": ["a"] * 12 + ["b"] * 8})
+        auto = DataSampler(
+            SamplingConfig(
+                strategy=SamplingStrategy.AUTO,
+                size=5,
+                seed=7,
+                stratify_col="group",
+            )
+        ).sample(frame)
+        explicit = DataSampler(
+            SamplingConfig(
+                strategy=SamplingStrategy.STRATIFIED,
+                size=5,
+                seed=7,
+                stratify_col="group",
+            )
+        ).sample(frame)
+
+        assert auto.equals(explicit)
+        assert auto.group_by("group").len().sort("group").to_dicts() == [
+            {"group": "a", "len": 3},
+            {"group": "b", "len": 2},
+        ]
+
+    def test_resolution_is_observable(self, caplog):
         from quivra.sampling.models import SamplingStrategy
 
-        with caplog.at_level("WARNING"):
+        with caplog.at_level("INFO"):
             self._take(SamplingStrategy.AUTO)
-        assert "'auto' is not implemented" in caplog.text
+        assert "Resolved sampling strategy 'auto' to 'random'" in caplog.text
 
-    def test_head_itself_is_silent(self, caplog):
-        """The warning must not fire for an ordinary strategy."""
+    def test_explicit_strategy_needs_no_resolution(self, caplog):
         from quivra.sampling.models import SamplingStrategy
 
-        with caplog.at_level("WARNING"):
+        with caplog.at_level("INFO"):
             self._take(SamplingStrategy.HEAD)
-        assert "not implemented" not in caplog.text
+        assert "Resolved sampling strategy" not in caplog.text
 
 
 class TestSeedNoneMeansRandomOnBothPaths:
