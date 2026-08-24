@@ -33,6 +33,11 @@ REFERENCE = re.compile(r"^:::\s+(\S+)", re.MULTILINE)
 def _references() -> list[tuple[Path, str]]:
     found = []
     for path in sorted(DOCS.rglob("*.md")):
+        # MkDocs deliberately excludes proposals and archived material. Those
+        # files describe historical or prospective APIs and must not be held
+        # to the current public surface.
+        if {"plans", "archive"}.intersection(path.relative_to(DOCS).parts):
+            continue
         for target in REFERENCE.findall(path.read_text(encoding="utf-8")):
             found.append((path, target))
     return found
@@ -45,6 +50,44 @@ def _module_of(target: str) -> str:
         return target
     except ModuleNotFoundError:
         return target.rsplit(".", 1)[0]
+
+
+def _documented_members() -> list[tuple[Path, str, str]]:
+    """Return explicit mkdocstrings ``members:`` entries, not filter lists."""
+    found = []
+    for path, target in _references():
+        lines = path.read_text(encoding="utf-8").splitlines()
+        marker = f"::: {target}"
+        start = next(i for i, line in enumerate(lines) if line.strip() == marker)
+        for index in range(start + 1, len(lines)):
+            line = lines[index]
+            if line.startswith(":::") or (line and not line[0].isspace()):
+                break
+            if line.strip() != "members:":
+                continue
+            indent = len(line) - len(line.lstrip())
+            for member_line in lines[index + 1 :]:
+                member_indent = len(member_line) - len(member_line.lstrip())
+                if member_line.strip() and member_indent <= indent:
+                    break
+                match = re.match(r"^\s*-\s+([A-Za-z_]\w*)\s*$", member_line)
+                if match:
+                    found.append((path, target, match.group(1)))
+            break
+    return found
+
+
+def _resolve(target: str):
+    parts = target.split(".")
+    for split_at in range(len(parts), 0, -1):
+        try:
+            value = importlib.import_module(".".join(parts[:split_at]))
+        except ModuleNotFoundError:
+            continue
+        for part in parts[split_at:]:
+            value = getattr(value, part)
+        return value
+    raise ModuleNotFoundError(target)
 
 
 class TestEveryMkdocstringsReferenceResolves:
@@ -73,6 +116,18 @@ class TestEveryMkdocstringsReferenceResolves:
             if t.split(".")[0] not in ("quivra",)
         ]
         assert not stale, f"references outside the quivra package: {stale}"
+
+    @pytest.mark.parametrize(
+        "path,target,member",
+        _documented_members(),
+        ids=lambda value: str(value).split("/")[-1],
+    )
+    def test_explicit_member_exists(self, path, target, member):
+        owner = _resolve(target)
+        assert hasattr(owner, member), (
+            f"{path.relative_to(DOCS.parent)} asks mkdocstrings to render "
+            f"'{target}.{member}', but that member does not exist"
+        )
 
 
 class TestTheMkdocsPathsExist:

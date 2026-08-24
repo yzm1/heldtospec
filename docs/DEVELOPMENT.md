@@ -140,7 +140,7 @@ quivra -vvv run examples/basic_config.yaml
 
 ## Adding a New Metric
 
-1. Create a file in `src/metrics/` (e.g., `my_metrics.py`)
+1. Create a file in `src/quivra/metrics/` (e.g., `my_metrics.py`)
 2. Use the `@register` decorator
 3. Add tests in `tests/metrics/`
 4. Document in `docs/METRICS.md`
@@ -148,23 +148,23 @@ quivra -vvv run examples/basic_config.yaml
 Example:
 
 ```python
-# src/metrics/my_metrics.py
+# src/quivra/metrics/my_metrics.py
 from quivra import register, MetricResult
 
-@register("data_freshness")
-def data_freshness(df, timestamp_column: str, max_age_hours: int = 24, **kwargs):
-    """Check if data is within the specified age threshold."""
+@register(description="Age of the newest timestamp in hours")
+def data_freshness(df, timestamp_column: str, **kwargs):
+    """Return the age of the newest timestamp for use with a max threshold."""
     import polars as pl
-    from datetime import datetime, timedelta
-    
-    latest = df.select(pl.col(timestamp_column).max()).item()
-    threshold = datetime.now() - timedelta(hours=max_age_hours)
-    is_fresh = latest >= threshold
-    
+    from datetime import datetime
+
+    latest = df.select(pl.col(timestamp_column).max()).collect().item()
+    if latest is None:
+        return MetricResult(value=None, error="No timestamps found")
+
+    age_hours = (datetime.now(tz=latest.tzinfo) - latest).total_seconds() / 3600
     return MetricResult(
-        value=latest.isoformat() if latest else None,
-        passed=is_fresh,
-        details={"threshold": threshold.isoformat()}
+        value=age_hours,
+        details={"latest": latest.isoformat()},
     )
 ```
 
@@ -229,12 +229,15 @@ Types: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`
 
 1. Update version in `pyproject.toml`
 2. Update `CHANGELOG.md`
-3. Create a git tag: `git tag v0.x.0`
-4. Push: `git push origin main --tags`
-5. CI will build and publish to PyPI
+3. Build and inspect the distributions: `python -m build` and
+   `python -m twine check dist/*`
+4. Publish the distributions with the repository owner's configured package
+   index credentials
+5. Create and push the matching tag: `git tag v0.x.0` followed by
+   `git push origin v0.x.0`
 
 ## Getting Help
 
 - Check existing [issues](https://github.com/yzm1/quivra/issues)
-- Review [docs/](.) for detailed documentation
+- Review the [documentation overview](index.md)
 - Run `quivra --help` for CLI reference

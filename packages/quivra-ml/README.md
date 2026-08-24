@@ -1,32 +1,43 @@
 # Quivra ML
 
-Machine Learning metrics for Quivra.
+Machine-learning metrics for Quivra.
 
 ## Installation
 
 ```bash
-pip install quivra-ml
+# From the repository root
+pip install -e .
+pip install -e packages/quivra-ml
 ```
 
-Or via main package:
+## Metrics
 
-```bash
-pip install quivra[ml]
-```
+- `pearson_r` calculates the Pearson correlation between each predictor and a
+  target column.
+- `linreg_r2` fits a scikit-learn linear regression to the predictors and
+  returns its R² score on the supplied data.
 
-## Available Metrics
-
-### Regression
-
-*   **`pearson_r`**: Calculates Pearson correlation coefficient between a target column and one or more predictors.
-*   **`linreg_r2`**: (Requires `scikit-learn`) Calculates the R² score of an OLS linear regression model fitted on the provided features and target.
-
-## Usage
-
-Metrics are automatically registered when the package is installed.
+Both metrics use the `correlation` scope:
 
 ```yaml
-metrics:
-  - type: pearson_r
-    params: ...
+sources:
+  - name: training_data
+    files:
+      - alias: training
+        path: training.parquet
+
+validate:
+  - name: model_signal
+    dataset: training_data
+    scope: correlation
+    scope_options:
+      predictor_cols: [feature_a, feature_b]
+      target_cols: [target]
+    checks: [pearson_r, linreg_r2]
+    thresholds:
+      linreg_r2:
+        min: 0.7
 ```
+
+Installing the package registers its metrics through the `quivra.metrics`
+entry-point group.

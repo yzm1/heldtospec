@@ -467,9 +467,9 @@ def _process_slice_safe(
                 not slice_schema.names()
                 or data_slice.select(pl.len()).collect().item() == 0
             )
-        elif (
-            isinstance(data_slice, tuple)
-            and task_config.scope == "predictor_target_correlation"
+        elif isinstance(data_slice, tuple) and task_config.scope in (
+            "correlation",
+            "predictor_target_correlation",
         ):
             X_lazy, y_series = data_slice
             x_schema = X_lazy.collect_schema()
@@ -564,13 +564,14 @@ def yield_analysis_task_results(
 
     Args:
         task_config: The analysis task configuration
-        scope_strategy_iterator: Iterator yielding (data_slice, meta_info) tuples
+        scope_iterator: Iterator yielding (data_slice, meta_info) tuples
         data_sources_cache: Optional dict of all loaded data sources for cross-table metrics
         cancellation_token: Optional token to check for cancellation requests
         on_progress: Optional callback for progress updates (current, total)
         timeout_ctx: Optional timeout context for time-limiting the operation
         executor: Optional executor for parallel slice processing
         streaming: If True, enable streaming mode for metrics
+        batch_metrics: If True, batch compatible metrics into one query
     """
     # Build references dict from task config if needed
     references_dict: dict[str, pl.LazyFrame] | None = None
@@ -683,19 +684,20 @@ def run_analysis_task(
     batch_metrics: bool = True,
 ) -> tuple[list[dict[str, Any]], int, list[ThresholdViolation]]:
     """
-    Runs a single AnalysisTask by iterating through data slices (from scope_strategy_iterator)
+    Runs a single AnalysisTask by iterating through data slices (from scope_iterator)
     and applying metrics using a dispatch mechanism based on the task's scope.
 
     Args:
         task_config: The analysis task configuration
         input_data_context: Primary LazyFrame (for logging/context)
-        scope_strategy_iterator: Iterator yielding (data_slice, meta_info) tuples
+        scope_iterator: Iterator yielding (data_slice, meta_info) tuples
         data_sources_cache: Optional dict of all loaded data sources
         cancellation_token: Optional token to check for cancellation requests
         on_progress: Optional callback for progress updates (current, total)
         timeout_ctx: Optional timeout context for time-limiting the operation
         executor: Optional executor for parallel slice processing
         streaming: If True, metrics will be requested to use streaming execution mode
+        batch_metrics: If True, batch compatible metrics into one query
 
     Returns:
         Tuple of (results_list, exit_code, violations) where exit_code is:
@@ -743,8 +745,9 @@ def run_analysis_task(
         task_config.column_validators,
         violations,
     )
-    if violations:
+    if violations and not has_metric_errors:
         exit_code = ExitCode.THRESHOLD_VIOLATION
+    if violations:
         for v in violations:
             logger.error(
                 f"Threshold violation: {v.metric} on {v.column}: {v.value} {v.threshold_type} {v.threshold}"

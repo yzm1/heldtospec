@@ -2,6 +2,7 @@ import asyncio
 import time
 
 import pytest
+from pydantic import ValidationError
 
 from quivra.ratelimit import RateLimitConfig, TokenBucket
 
@@ -86,3 +87,18 @@ async def test_default_burst_size_derived_from_rate():
         async with bucket.acquire():
             pass
     assert time.monotonic() - start < 0.1  # full burst capacity is free
+
+
+@pytest.mark.asyncio
+async def test_sub_one_rate_still_has_a_usable_burst_token():
+    config = RateLimitConfig(requests_per_second=0.1)
+    assert config.burst_size == 1
+    bucket = TokenBucket(config)
+    async with asyncio.timeout(0.1):
+        async with bucket.acquire():
+            pass
+
+
+def test_rate_limit_config_rejects_unknown_options():
+    with pytest.raises(ValidationError):
+        RateLimitConfig(requests_per_second=1, request_per_second=2)

@@ -1,7 +1,7 @@
 # Quivra  
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-[![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://www.python.org/)
 [![Status](https://img.shields.io/badge/status-development-orange)](https://github.com/yzm1/quivra)
 
 *Aim fast. Measure true.*
@@ -15,19 +15,21 @@
 | What you get | How it helps |
 |--------------|--------------|
 | **One-file config** | Swap data sources or metrics without touching Python. |
-| **Lazy, columnar engine** | Handles multi-GB CSV/JSON/Parquet on a laptop using Polars + Apache Arrow. |
+| **Lazy, columnar engine** | Scans CSV and Parquet lazily with Polars and Apache Arrow. |
 | **Extensible plug-ins** | Add a new quality metric with `@register`—no core patching. |
 | **Flexible scopes** | Slice and dice your data: per-column checks, grouped analysis, table-wide aggregates, and correlations. |
 | **Solid logs & dry-run validation** | Catch schema mistakes and configuration errors before you wait for compute. |
-| **Apache 2.0-licensed & lightweight** | Zero vendor lock-in, install via `pip` in under 10 s. |
+| **Apache 2.0-licensed** | Zero vendor lock-in and editable installation from source. |
 
 ---
 
 ## Quick-start (5 minutes)
 
 ```bash
-# 1. Install
-pip install quivra
+# 1. Install from source
+git clone https://github.com/yzm1/quivra.git
+cd quivra
+pip install -e .
 
 # 2. Create a config file (my_config.yaml)
 ```
@@ -55,17 +57,8 @@ validate:
 quivra -c my_config.yaml
 ```
 
-You'll see output like:
-
-```
-| task           | column | metric                       |   value |
-|:---------------|:-------|:-----------------------------|--------:|
-| quality_checks | id     | row_count                    |     100 |
-| quality_checks | id     | column_null_percentage       |       0 |
-| quality_checks | id     | column_uniqueness_percentage |     1.0 |
-| quality_checks | name   | column_null_percentage       |    0.02 |
-...
-```
+The default table contains the task name, metric, column, value, and pass/fail
+state for each emitted metric result.
 
 For more details, see [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
 
@@ -93,7 +86,7 @@ To enable in VS Code, install the [YAML extension](https://marketplace.visualstu
 ### Database Support
 
 ```bash
-pip install "quivra[db]"
+pip install -e ".[db]"
 ```
 
 ```yaml
@@ -108,7 +101,7 @@ sources:
 ### Excel Support
 
 ```bash
-pip install "quivra[excel]"
+pip install -e ".[excel]"
 ```
 
 ```yaml
@@ -146,7 +139,7 @@ sources:
 |------|-------------|
 | **sources** | Data source definitions—load and optionally join CSV, JSON, Parquet, or database tables. |
 | **validate** | Analysis tasks that apply metrics to your data sources. |
-| **scope** | How data is sliced for analysis: `each_column`, `per_group`, `table`, `column_range`, or `correlation`. |
+| **scope** | How data is sliced for analysis, including `each_column`, `per_group`, `table`, `column_range`, and `correlation`. |
 | **checks** | List of metrics to run (e.g., `row_count`, `column_null_percentage`). |
 
 ---
@@ -244,7 +237,7 @@ validate:
 |-------|-------------|------------------|
 | `each_column` | Apply metrics to each column independently | None |
 | `per_group` | Group by a column, order within groups, then apply metrics | `group_by`, `order_by` |
-| `table` | Apply metrics to an entire column slice as one unit | `column_range` |
+| `table` | Apply metrics to the full table, or an optional selected column range | None |
 | `column_range` | Apply metrics to each column in a specified range | `column_range` |
 | `correlation` | Analyze predictor-target relationships | `predictor_cols`, `target_cols` |
 
@@ -268,21 +261,21 @@ quivra --build-config                    # Interactive config builder
 ```python
 # my_metrics.py
 import polars as pl
-from quivra.registry import register
+from quivra import MetricResult, register
 
 @register
-def my_custom_check(lf: pl.LazyFrame) -> float:
+def my_custom_check(lf: pl.LazyFrame) -> MetricResult:
     """Calculate custom quality score."""
     df = lf.collect()
-    return df.height / 1000  # Example calculation
+    return MetricResult(value=df.height / 1000)
 
 # Or as a class:
 @register
 class MyMetric:
     name = "my_metric"
     
-    def __call__(self, lf: pl.LazyFrame) -> dict:
-        return {"result": lf.collect().height}
+    def __call__(self, lf: pl.LazyFrame) -> MetricResult:
+        return MetricResult(value=lf.collect().height)
 ```
 
 Reference in your config:

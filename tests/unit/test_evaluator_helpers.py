@@ -558,6 +558,58 @@ def test_run_analysis_task_empty_predictor_target(caplog, registry_cleanup):
     )
 
 
+def test_run_analysis_task_empty_predictor_target_modern_scope(
+    caplog, registry_cleanup
+):
+    task = AnalysisTask(
+        name="test_task",
+        data_source_name="test_source",
+        scope="correlation",
+        default_metrics=["unused_metric"],
+    )
+    empty_x = pl.LazyFrame(schema={"feature": pl.Int64})
+    empty_y = pl.Series("target", [], dtype=pl.Float64)
+
+    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
+        results, exit_code, _ = run_analysis_task(
+            task,
+            empty_x,
+            iter([((empty_x, empty_y), {"target_column": "target"})]),
+        )
+
+    assert results == []
+    assert exit_code == ExitCode.SUCCESS
+    assert any(
+        "Skipping empty data slice" in record.message for record in caplog.records
+    )
+
+
+def test_metric_error_takes_precedence_over_threshold_violation(registry_cleanup):
+    from quivra.registry import register
+
+    @register
+    def codex_success(df):
+        return 1
+
+    @register
+    def codex_failure(df):
+        raise RuntimeError("boom")
+
+    task = AnalysisTask(
+        name="test_task",
+        dataset="test_source",
+        scope="table",
+        checks=["codex_success", "codex_failure"],
+        thresholds={"codex_success": ThresholdRule(min=2)},
+    )
+    lf = pl.DataFrame({"value": [1]}).lazy()
+    results, exit_code, violations = run_analysis_task(task, lf, iter([(lf, {})]))
+
+    assert len(results) == 2
+    assert violations
+    assert exit_code == ExitCode.METRIC_ERROR
+
+
 def test_run_analysis_task_unknown_strategy(caplog, registry_cleanup):
     """Test that unknown strategies generate EVALUATOR_SETUP_ERROR."""
     from quivra.registry import register

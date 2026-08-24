@@ -13,18 +13,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Copy the current directory contents into the container at /app
 COPY . /app
 
-# Install the package.
-# Note: the [ml] and [llm] extras pull in the separate quivra-ml / quivra-llm
-# packages, which are not currently published to PyPI (they build fine from
-# packages/ in this repo, but `pip install quivra[ml,llm]` 404s). Install the
-# base package here; add those extras back once they're published.
-RUN pip install --no-cache-dir -e .
+# Install the core package, or a comma-separated set of optional extras passed
+# as `--build-arg QUIVRA_EXTRAS=s3,db`.
+ARG QUIVRA_EXTRAS=""
+RUN if [ -n "$QUIVRA_EXTRAS" ]; then \
+        pip install --no-cache-dir -e ".[${QUIVRA_EXTRAS}]"; \
+    else \
+        pip install --no-cache-dir -e .; \
+    fi
 
 # Run the help command to verify installation
 RUN quivra --help
-
-# Define environment variable
-ENV QUIVRA_CONFIG=quivra_config.yaml
 
 # Run quivra when the container launches
 ENTRYPOINT ["quivra"]

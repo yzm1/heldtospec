@@ -59,6 +59,20 @@ def test_load_plugin_success():
         assert "mock_scope" in _SCOPE_REGISTRY
 
 
+def test_custom_scope_name_is_accepted_by_analysis_task():
+    """Registry-provided names must survive config parsing before discovery."""
+    from quivra.config import AnalysisTask
+
+    task = AnalysisTask(
+        name="plugin_scope_task",
+        dataset="source",
+        scope="mock_scope",
+        checks=[],
+    )
+
+    assert task.scope == "mock_scope"
+
+
 def test_plugin_not_scope_subclass():
     """Test that plugins not inheriting from Scope are ignored."""
 

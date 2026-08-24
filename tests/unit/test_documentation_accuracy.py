@@ -1,0 +1,179 @@
+"""Regression checks for executable claims in current documentation."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+
+from quivra.cli.parser import create_parser
+from quivra.config import RootConfig
+from quivra.scopes import get_scope
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _current_markdown_files() -> list[Path]:
+    files = [REPO_ROOT / "README.md"]
+    for root in ("docs", "examples", "packages"):
+        files.extend((REPO_ROOT / root).rglob("*.md"))
+
+    excluded_parts = {"plans", "archive"}
+    return [
+        path
+        for path in files
+        if not excluded_parts.intersection(path.parts)
+        and not path.name.startswith("AUDIT")
+        and path.name not in {"OSS_READINESS_REVIEW.md"}
+        and "ADR" not in path.parts
+    ]
+
+
+def test_documented_metric_inventory_matches_core_registry() -> None:
+    """The quick-reference table must track every registered core name."""
+    code = """
+import json
+import quivra.metrics
+from quivra.registry import get_all_metadata
+print('__QUIVRA_METRICS__' + json.dumps(sorted(get_all_metadata())))
+"""
+    completed = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=REPO_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    payload = next(
+        line.removeprefix("__QUIVRA_METRICS__")
+        for line in completed.stdout.splitlines()
+        if line.startswith("__QUIVRA_METRICS__")
+    )
+    registered = set(json.loads(payload))
+
+    text = (REPO_ROOT / "docs" / "METRICS.md").read_text(encoding="utf-8")
+    table = text.split("### All Metrics (Alphabetical)", 1)[1].split("\n---", 1)[0]
+    documented = set(re.findall(r"^\| `([^`]+)` \|", table, flags=re.MULTILINE))
+
+    assert documented == registered
+    assert f"includes {len(registered)} registered core metric names" in text
+
+
+def test_cli_reference_lists_every_root_option_and_subcommand() -> None:
+    parser = create_parser()
+    cli_text = (REPO_ROOT / "docs" / "CLI.md").read_text(encoding="utf-8")
+
+    long_options = {
+        option
+        for action in parser._actions
+        for option in action.option_strings
+        if option.startswith("--") and option != "--help"
+    }
+    missing_options = sorted(
+        option for option in long_options if option not in cli_text
+    )
+    assert not missing_options
+
+    subparsers = next(
+        action
+        for action in parser._actions
+        if isinstance(action, argparse._SubParsersAction)
+    )
+    missing_commands = sorted(
+        command for command in subparsers.choices if f"| `{command}` |" not in cli_text
+    )
+    assert not missing_commands
+
+
+def test_example_configs_match_the_current_schema_and_scope_options() -> None:
+    configs = []
+    for path in sorted((REPO_ROOT / "examples").rglob("*.yaml")):
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            continue
+        if not set(data).intersection(
+            {"sources", "data_sources", "validate", "analysis_tasks", "document"}
+        ):
+            continue
+        configs.append(path)
+        config = RootConfig.model_validate(data)
+        for task in config.analysis_tasks:
+            scope = get_scope(task.scope)
+            scope._parse_and_validate_options_structure(task.scope_options, task.name)
+
+    assert len(configs) >= 30
+
+
+def test_config_reference_complete_example_matches_schema() -> None:
+    text = (REPO_ROOT / "docs" / "CONFIG_REFERENCE.md").read_text(encoding="utf-8")
+    section = text.split("\n## Complete Example\n", 1)[1]
+    yaml_text = re.search(r"```yaml\n(.*?)```", section, flags=re.DOTALL)
+    assert yaml_text is not None
+
+    config = RootConfig.model_validate(yaml.safe_load(yaml_text.group(1)))
+    assert config.data_sources
+    assert config.analysis_tasks
+    for task in config.analysis_tasks:
+        scope = get_scope(task.scope)
+        scope._parse_and_validate_options_structure(task.scope_options, task.name)
+
+
+def test_checked_in_json_schema_matches_root_config() -> None:
+    schema_path = REPO_ROOT / "docs" / "quivra-config-schema.json"
+    checked_in = json.loads(schema_path.read_text(encoding="utf-8"))
+    assert checked_in == RootConfig.model_json_schema(by_alias=True)
+
+
+def test_current_docs_do_not_use_retired_cli_spellings() -> None:
+    retired = re.compile(
+        r"\bquivra\s+(?:run|validate|build)\b"
+        r"|\bquivra\s+config\s+migrate\b"
+        r"|\bquivra\s+migrate\s+from-gx\b"
+        r"|\bquivra\s+dbt\s+export\b"
+        r"|--validate-only\b"
+    )
+    matches = []
+    for path in _current_markdown_files():
+        for line_number, line in enumerate(
+            path.read_text(encoding="utf-8").splitlines(), start=1
+        ):
+            if retired.search(line):
+                matches.append(f"{path.relative_to(REPO_ROOT)}:{line_number}: {line}")
+    assert not matches
+
+
+def test_current_docs_do_not_advertise_removed_configuration_hooks() -> None:
+    retired = re.compile(
+        r"\bQUIVRA_(?:METRIC_PATH|STREAMING)\b"
+        r"|\bdata_view_strategy\b"
+        r"|\b(?:gcs|az)://"
+        r"|\bpip install [\"']?quivra(?:\[|\s|[\"'])"
+    )
+    matches = []
+    for path in _current_markdown_files():
+        for line_number, line in enumerate(
+            path.read_text(encoding="utf-8").splitlines(), start=1
+        ):
+            if retired.search(line):
+                matches.append(f"{path.relative_to(REPO_ROOT)}:{line_number}: {line}")
+    assert not matches
+
+
+def test_docs_contain_no_pointer_files_or_symlinks() -> None:
+    docs = REPO_ROOT / "docs"
+    symlinks = [
+        path.relative_to(REPO_ROOT) for path in docs.rglob("*") if path.is_symlink()
+    ]
+    pointer_files = []
+    for path in docs.rglob("*.md"):
+        content = path.read_text(encoding="utf-8").strip()
+        if re.fullmatch(r"\.\.?/[\w./-]+\.md?", content):
+            pointer_files.append(path.relative_to(REPO_ROOT))
+
+    assert not symlinks
+    assert not pointer_files

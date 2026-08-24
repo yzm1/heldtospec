@@ -49,7 +49,8 @@ class MyApiPlugin:
         url = source.path.replace("myapi://", "https://api.example.com/")
         
         # Fetch data
-        response = requests.get(url)
+        response = requests.get(url, timeout=30)
+        response.raise_for_status()
         data = response.json()
         
         # Convert to Polars DataFrame and then LazyFrame
@@ -71,11 +72,9 @@ Quivra will automatically discover and register plugins from the `quivra.ingest`
 
 ## Configuration
 
-Currently, plugins must work with the existing `FileSource` or `DatabaseSource` configuration models.
+Plugins work with the existing `FileSource` or `DatabaseSource` configuration models.
 -   `FileSource`: Use the `path` field to pass connection strings or identifiers (e.g., `s3://...`, `api://...`).
 -   `DatabaseSource`: Use `connection_uri` and `query`.
-
-Future versions of Quivra may support custom configuration models for plugins.
 
 ## Built-in Plugins
 
@@ -84,4 +83,4 @@ Quivra comes with built-in plugins for:
 -   JSON (specialized handling)
 -   YAML, TOML, XML
 -   SQLite
--   SQL Databases (via `connectorx` or `adbc`)
+-   SQL databases (via ConnectorX)

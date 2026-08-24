@@ -23,13 +23,13 @@ A comprehensive overview of all features available in Quivra v0.3.0.
 
 | Feature | Description | Status |
 |---------|-------------|--------|
-| **Declarative YAML Config** | Define all quality checks in plain YAML—no Python required | ✅ Stable |
-| **Polars-Powered Engine** | Uses Polars LazyFrames for memory-efficient, columnar processing | ✅ Stable |
-| **Lazy Evaluation** | Data is loaded and processed lazily for optimal performance | ✅ Stable |
-| **Threshold Validation** | Set min/max thresholds with automatic exit codes for CI/CD | ✅ Stable |
-| **Multi-Source Joins** | Join multiple files/tables within a single data source | ✅ Stable |
-| **Cross-Table References** | Reference other data sources in metrics (e.g., referential integrity) | ✅ Stable |
-| **Plugin Architecture** | Extend with custom metrics, data loaders, and output formats | ✅ Stable |
+| **Declarative YAML Config** | Define all quality checks in plain YAML—no Python required | ✅ Current |
+| **Polars-Powered Engine** | Uses Polars LazyFrames for columnar processing | ✅ Current |
+| **Lazy Evaluation** | File scans and metric plans use Polars LazyFrames where supported | ✅ Current |
+| **Threshold Validation** | Set min/max thresholds with automatic exit codes for CI/CD | ✅ Current |
+| **Multi-Source Joins** | Join multiple files/tables within a single data source | ✅ Current |
+| **Cross-Table References** | Reference other data sources in metrics (e.g., referential integrity) | ✅ Current |
+| **Plugin Architecture** | Extend with custom metrics, data loaders, and output formats | ✅ Current |
 
 ---
 
@@ -39,32 +39,33 @@ A comprehensive overview of all features available in Quivra v0.3.0.
 
 | Format | Extension | Status | Notes |
 |--------|-----------|--------|-------|
-| CSV | `.csv`, `.tsv` | ✅ Stable | Auto-detect delimiter |
-| JSON | `.json` | ✅ Stable | Supports nested JSON |
-| JSONL/NDJSON | `.jsonl`, `.ndjson` | ✅ Stable | Line-delimited JSON |
-| Parquet | `.parquet` | ✅ Stable | Recommended for large datasets |
-| Arrow/Feather | `.arrow`, `.feather` | ✅ Stable | Apache Arrow format |
-| Excel | `.xlsx`, `.xls` | ✅ Stable | Requires `quivra[excel]` |
-| XML | `.xml` | ✅ Stable | Requires `quivra[xml]` |
-| YAML | `.yaml`, `.yml` | ✅ Stable | Config-like data files |
-| TOML | `.toml` | ✅ Stable | Config-like data files |
-| SQLite | `.sqlite`, `.db` | ✅ Stable | Requires `quivra[db]` |
+| CSV | `.csv`, `.tsv` | ✅ Current | Delimited text |
+| JSON | `.json` | ✅ Current | Supports nested JSON |
+| JSONL/NDJSON | `.jsonl`, `.ndjson` | ✅ Current | Line-delimited JSON |
+| Parquet | `.parquet` | ✅ Current | Lazy Polars scan |
+| Arrow/Feather | `.arrow`, `.feather` | ✅ Current | Apache Arrow format |
+| Excel | `.xlsx`, `.xls` | ✅ Current | Requires `quivra[excel]` |
+| XML | `.xml` | ✅ Current | Requires `quivra[xml]` |
+| YAML | `.yaml`, `.yml` | ✅ Current | Structured data files |
+| TOML | `.toml` | ✅ Current | Structured data files |
+| SQLite | `.sqlite`, `.db`, `.sqlite3` | ✅ Current | Standard-library fallback; `quivra[db]` enables ConnectorX |
 
 ### Remote Sources
 
 | Source | Status | Notes |
 |--------|--------|-------|
-| S3 | ✅ Stable | Uses AWS credentials from environment |
-| HTTP/HTTPS | ✅ Stable | Direct URL loading |
-| GCS | ⏳ Planned | Google Cloud Storage |
+| S3 | ✅ Current | `s3://`; requires `quivra[s3]` |
+| HTTP/HTTPS | ✅ Current | `http://` or `https://` |
+| GCS | ✅ Current | `gs://`; requires `quivra[gcs]` |
+| Azure Blob/Data Lake | ✅ Current | `abfs://`; requires `quivra[azure]` |
 
 ### Database Connections
 
 | Database | Status | Notes |
 |----------|--------|-------|
-| PostgreSQL | ✅ Stable | Via connectorx, requires `quivra[db]` |
-| MySQL | ✅ Stable | Via connectorx, requires `quivra[db]` |
-| SQLite | ✅ Stable | Via connectorx, requires `quivra[db]` |
+| PostgreSQL | ✅ Current | Via ConnectorX; requires `quivra[db]` |
+| MySQL | ✅ Current | Via ConnectorX; requires `quivra[db]` |
+| SQLite | ✅ Current | Via ConnectorX; requires `quivra[db]` |
 
 ---
 
@@ -73,64 +74,68 @@ A comprehensive overview of all features available in Quivra v0.3.0.
 | Scope | Key | Description | Use Case |
 |-------|-----|-------------|----------|
 | **Each Column** | `each_column` | Run metrics on each column independently | Per-column null checks, statistics |
-| **Per Group** | `per_group` | Group by column(s), run metrics per group | Time-series stability, entity-level checks |
+| **Per Group** | `per_group` | Group by one column, order rows, and run metrics per group | Time-series stability, entity-level checks |
 | **Table-Wide** | `table` | Run metrics on the entire table | Row count, duplicate detection |
 | **Column Range** | `column_range` | Run metrics on a subset of columns | Targeted analysis |
-| **Correlation** | `correlation` | Analyze relationships between column pairs | Pearson correlation, co-occurrence |
-| **Row-Level** | `row` | Evaluate conditions per row | Row-level validation rules |
+| **Correlation** | `correlation` | Analyze predictor relationships with a target | Pearson correlation |
+| **Row-Level** | `each_row` | Evaluate conditions per row | Row-level validation rules |
+| **Sampled** | `sampled` | Evaluate a configured sample | Large-dataset spot checks |
+| **Partitioned** | `partitioned` | Evaluate partitions independently | Partition health checks |
+| **Windowed** | `windowed` | Evaluate ordered rolling windows | Time-window monitoring |
 
 ---
 
 ## Built-in Metrics
 
-Quivra includes **68+ built-in metrics** across these categories:
+Quivra includes **83 registered core metric names**. The complete, registry-
+checked list is in the [metrics reference](METRICS.md); representative metrics
+include:
 
 ### Basic Statistics
 - `row_count` – Total row count
-- `column_count` – Total column count
 - `column_mean`, `column_median`, `column_min`, `column_max`
-- `column_stddev`, `column_variance`
+- `column_stddev`, `column_skewness`, `column_kurtosis`
 - `column_sum`, `column_percentile`
 - `column_length_stats`, `column_min_length`, `column_max_length`
 
 ### Completeness
 - `column_null_percentage` – Percentage of null values
-- `column_null_count` – Count of null values
 - `column_cardinality` – Count of unique values
 - `column_uniqueness_percentage` – Percentage of unique values
 - `column_existence` – Check if column exists
-- `column_type_check` – Validate column data types
+- `data_exists_in_slice` – Check whether a slice contains rows
 
 ### Validity
 - `allowed_values` – Check values against whitelist
-- `date_format_check` – Validate date formats
-- `email_format_validity` – Check email format
-- `pattern_match` – Regex pattern validation
+- `date_format_consistency` – Validate date formats
+- `email_format` – Check email format
+- `regex_match` – Regex pattern validation
 - `range_check` – Check numeric ranges
-- `json_validity` – Validate JSON column content
+- `json_parseable` – Validate JSON column content
 
 ### Consistency
 - `duplicate_row_count` – Count duplicate rows
-- `cross_column_consistency` – Check column relationships
 - `schema_match` – Validate against expected schema
+- `schema_drift` – Compare current and reference schemas
 - `column_order_check` – Verify column ordering
 
 ### Referential Integrity
 - `referential_integrity` – Foreign key validation
-- `orphan_record_count` – Count orphan records
+- `orphan_count`, `orphan_rows` – Count or sample orphan records
+- `join_cardinality`, `cardinality_match` – Inspect relationship cardinality
 
 ### Stability (Time-Series)
 - `cross_run_output_stability` – Compare across runs
-- `drift_detection` – Detect data drift
-- `temporal_consistency` – Time-based consistency
+- `population_stability_index`, `ks_test` – Detect distribution drift
+- `volume_anomaly`, `value_anomaly_zscore` – Detect anomalous volume or values
 
-### ML Metrics (requires `quivra[ml]`)
+### Correlation and Optional ML Metrics
 - `pearson_r` – Pearson correlation coefficient
-- `linreg_r2` – Linear regression R²
+- `linreg_r2` – Linear regression R² from the optional `quivra-ml` package
 
-### LLM Metrics (requires `quivra[llm]`)
-- `reasoning_coherence` – LLM-based coherence check
-- `reasoning_factuality` – LLM-based factuality check
+### Optional LLM Metrics
+- `reasoning_quality_assessment_llm` – Length-based reasoning-quality heuristic
+- `reasoning_consistency_heuristic` – Flags uncertainty language paired with high scores
 
 ---
 
@@ -139,7 +144,7 @@ Quivra includes **68+ built-in metrics** across these categories:
 ### Config Format
 | Feature | Description |
 |---------|-------------|
-| **YAML v0.2** | Current config schema version |
+| **YAML v0.2** | Current config schema version (independent of package v0.3.0) |
 | **Version Migration** | Automatic migration from v0.1 → v0.2 |
 | **Config Inheritance** | Merge multiple config files |
 | **Aliasing** | Legacy keys supported via aliases |
@@ -150,8 +155,10 @@ Quivra includes **68+ built-in metrics** across these categories:
 |---------|---------|
 | `sources` | Define data sources (files, databases, joins) |
 | `validate` | Define validation tasks with metrics and thresholds |
-| `global_options` | Set defaults for all tasks |
 | `metric_packages` | Import custom metric modules |
+| `outputs` | Configure result destinations |
+| `runtime` | Configure health and logging behavior |
+| `degradation` | Configure partial-failure handling |
 
 ---
 
@@ -166,8 +173,9 @@ quivra [OPTIONS] -c CONFIG_FILE [CONFIG_FILE ...]
 | Flag | Description |
 |------|-------------|
 | `-c`, `--config` | Config file(s) to load |
-| `--validate` | Validate config without running |
-| `--dry-run` | Show what would run without executing |
+| `--validate`, `--dry-run` | Validate config and data references without running metrics |
+| `--validate-config` | Validate syntax/schema without loading data |
+| `--plan` | Show what would run without executing |
 | `--list-metrics` | List all available metrics |
 | `--format` | Output format (table, json, csv, parquet, etc.) |
 | `--out` | Output file path |
@@ -189,13 +197,17 @@ Interactive config builder with:
 ### Watch Mode
 
 ```bash
-quivra watch -c config.yaml
+quivra watch run -c config.yaml
 ```
 
-Continuous monitoring with:
-- File system watching
-- Scheduled re-runs
-- Delta reporting
+Anomaly detection with:
+
+- baseline learning from prior JSON result files;
+- z-score, IQR, and MAD detectors;
+- per-task sensitivity and minimum-sample configuration; and
+- nonzero exit status when an anomaly is found.
+
+See [Anomaly Detection](ANOMALY_DETECTION.md).
 
 ---
 
@@ -203,18 +215,20 @@ Continuous monitoring with:
 
 | Format | Flag | Description |
 |--------|------|-------------|
-| **Table** | `--format table` | Pretty-printed Markdown table (default) |
+| **Table** | `--format table` | Rich terminal table (default) |
 | **JSON** | `--format json` | Machine-readable JSON |
-| **JSONL** | `--format jsonl` | Line-delimited JSON |
 | **CSV** | `--format csv` | Comma-separated values |
 | **Parquet** | `--format parquet` | Apache Parquet (efficient for large results) |
 | **Markdown** | `--format markdown` | GitHub-flavored Markdown |
+| **YAML** | `--format yaml` | Structured validation report |
+| **JUnit** | `--format junit` | CI-compatible XML report |
 
 ### Output Plugins
 
 Custom output targets are supported:
 - File output (`--out path/to/file`)
 - Stdout (default)
+- Built-ins for JSON, CSV, Parquet, JUnit, webhook, Slack, Teams, email, S3, and Prometheus
 - Custom plugins via extension API
 
 ---
@@ -261,9 +275,9 @@ class MyOutput(OutputTarget):
 | Feature | Description |
 |---------|-------------|
 | **Lazy Evaluation** | Data loaded only when needed |
-| **Streaming** | Process larger-than-memory datasets |
-| **Parallel Execution** | Multi-threaded metric execution |
-| **Column Pruning** | Only load required columns |
+| **Streaming** | Request Polars' streaming execution engine for supported plans |
+| **Parallel Execution** | Multi-process execution for independent analysis work |
+| **Column Pruning** | Explicit source-column selection participates in projection pushdown |
 | **Predicate Pushdown** | Filter early in the pipeline |
 | **Schema Caching** | Cache file schemas for repeated access |
 
@@ -281,8 +295,8 @@ class MyOutput(OutputTarget):
 
 | Feature | Description |
 |---------|-------------|
-| `--validate` | Config validation before execution |
-| `--dry-run` | Preview execution plan |
+| `--validate` / `--dry-run` | Validate the config and data references without executing metrics |
+| `--plan` | Preview execution plan |
 | Fixtures | Test fixtures in `tests/conftest.py` |
 | Property Tests | Hypothesis-based property testing |
 
@@ -301,31 +315,37 @@ class MyOutput(OutputTarget):
 |-----------|---------|
 | 0 | Success, all checks passed |
 | 1 | Configuration error |
-| 2 | Execution error |
+| 2 | Data loading or ingest error |
 | 3 | Threshold violation |
+| 4 | Metric execution error |
+| 5 | Unexpected internal error |
+| 6 | Partial success under degradation mode |
+| 7 | Plugin error |
+| 8 | Timeout |
+| 9 | Cancellation |
 
 ---
 
 ## Installation Options
 
 ```bash
-# Core only
-pip install quivra
+# Core from a source checkout
+pip install -e .
 
 # With ML metrics
-pip install "quivra[ml]"
+pip install -e packages/quivra-ml
 
 # With LLM metrics
-pip install "quivra[llm]"
+pip install -e packages/quivra-llm
 
 # With database support
-pip install "quivra[db]"
+pip install -e ".[db]"
 
 # With Excel support
-pip install "quivra[excel]"
+pip install -e ".[excel]"
 
-# All optional features
-pip install "quivra[all]"
+# All optional features in the core distribution
+pip install -e ".[all]"
 ```
 
 ---
@@ -335,7 +355,7 @@ pip install "quivra[all]"
 | Version | Status | Notes |
 |---------|--------|-------|
 | v0.3.0 | Current | Scope refactor, documentation updates |
-| v0.2.0 | Stable | Config v0.2, cross-table references |
+| v0.2.0 | Previous | Config v0.2, cross-table references |
 | v0.1.0 | Legacy | Initial release |
 
 ---

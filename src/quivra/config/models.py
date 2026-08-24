@@ -271,33 +271,21 @@ class AnalysisTask(BaseModel):
     """
 
     name: str = Field(description="Unique name for this task")
+    description: str | None = Field(
+        default=None,
+        description="Optional human-readable description of the validation task",
+    )
     data_source_name: str = Field(
         serialization_alias="dataset", validation_alias="dataset"
     )
-    scope: Literal[
-        # New Scopes
-        "each_column",
-        "each_row",
-        "per_group",
-        "partitioned",
-        "sampled",
-        "table",
-        "column_range",
-        "correlation",
-        "windowed",
-        # Old Strategies (Deprecated)
-        "column_global",
-        "grouped_column_iterative",
-        "slice_column_iterative",
-        "slice_aggregate",
-        "predictor_target_correlation",
-        # Old Aliases (Deprecated)
-        "columns",
-        "grouped",
-        "aggregate",
-    ] = Field(
+    # Scope names are registry keys, so this must remain open to third-party
+    # `quivra.scopes` entry points. A Literal of built-ins made the documented
+    # plugin mechanism impossible to use from YAML: Pydantic rejected the
+    # custom name before the registry had a chance to load it.
+    scope: str = Field(
         serialization_alias="scope",
         validation_alias=AliasChoices("scope", "view"),
+        min_length=1,
     )
 
     scope_options: dict[str, Any] = Field(
@@ -585,7 +573,9 @@ class DocumentValidation(BaseModel):
 
 class HealthConfig(BaseModel):
     enabled: bool = False
-    port: int = 8080
+    # Port 0 is useful for an OS-assigned test/development port; values outside
+    # the TCP range can never bind and should fail during config validation.
+    port: int = Field(default=8080, ge=0, le=65535)
     host: str = "0.0.0.0"
 
     model_config = ConfigDict(extra="forbid")
@@ -595,7 +585,12 @@ class LoggingConfig(BaseModel):
     """Configuration for application logging."""
 
     format: Literal["text", "json"] = "text"
-    level: str = "INFO"
+    level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+
+    @field_validator("level", mode="before")
+    @classmethod
+    def _normalise_level(cls, value: Any) -> Any:
+        return value.upper() if isinstance(value, str) else value
 
     model_config = ConfigDict(extra="forbid")
 

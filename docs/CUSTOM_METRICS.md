@@ -62,6 +62,8 @@ def row_density(df: pl.LazyFrame) -> float:
 ```yaml
 validate:
   - name: check_density
+    dataset: my_data
+    scope: table
     checks:
       - row_density
 ```
@@ -108,7 +110,8 @@ def column_entropy(df: pl.LazyFrame) -> float | None:
 **Key points:**
 - Function name becomes metric name (`column_entropy`)
 - First parameter must be `pl.LazyFrame`
-- Return type should be numeric, None, or dict
+- Return a `MetricResult` for new code; legacy scalar, `None`, and dictionary
+  returns are also converted
 - Handles edge cases (empty data, None values)
 
 ---
@@ -165,7 +168,7 @@ class RevenueValidation:
 
 **Key points:**
 - Class must implement `__call__(self, df: pl.LazyFrame)`
-- Optional `name` attribute (defaults to class name in snake_case)
+- Optional `name` attribute (otherwise the class name is used exactly)
 - Can have class-level configuration
 - Can return dict for multi-value metrics
 - Access to `self` for state or configuration
@@ -298,8 +301,9 @@ def bounded_range_check(
 
 **YAML usage with multiple parameters:**
 ```yaml
-metrics:
-  - bounded_range_check:
+checks:
+  - name: bounded_range_check
+    parameters:
       min_value: 0.0
       max_value: 1.0
       strict: false
@@ -485,7 +489,8 @@ class SequentialDriftDetector:
         }
 ```
 
-**Usage:** This metric only works with view strategies that preserve data ordering.
+**Usage:** Config validation accepts this metric only with scopes that provide
+the declared ordering and per-column capabilities, such as `per_group`.
 
 ---
 
@@ -660,47 +665,18 @@ validate:
 
 ## Deployment
 
-### Method 1: Environment Variable
-
-Set `QUIVRA_METRIC_PATH` to your custom metrics directory:
-
-```bash
-export QUIVRA_METRIC_PATH=/path/to/my_metrics
-quivra -c config.yaml
-```
-
-**Directory structure:**
-```
-my_metrics/
-├── __init__.py           # Can be empty
-├── business_metrics.py   # Revenue, SLA checks
-├── ml_metrics.py         # Custom ML metrics
-└── validation.py         # Data quality checks
-```
-
-**Important:** Each `.py` file should import and use `@register` to register metrics.
-
----
-
-### Method 2: Python Package
+### Method 1: Python Package
 
 Create an installable package:
 
-```python
-# my_metrics/setup.py
-from setuptools import setup, find_packages
+```toml
+[project]
+name = "my-quivra-metrics"
+version = "0.1.0"
+dependencies = ["quivra>=0.3.0,<0.4.0"]
 
-setup(
-    name="my-quivra-metrics",
-    version="0.2.0",
-    packages=find_packages(),
-    install_requires=["quivra>=0.4.0"],
-    entry_points={
-        "quivra.metrics": [
-            "my_metrics = my_metrics"
-        ]
-    }
-)
+[project.entry-points."quivra.metrics"]
+my_metrics = "my_metrics"
 ```
 
 **Install and use:**
@@ -711,7 +687,7 @@ quivra -c config.yaml  # Metrics auto-discovered
 
 ---
 
-### Method 3: In-project Metrics
+### Method 2: In-project Metrics
 
 For project-specific metrics, place them in your project:
 
@@ -724,10 +700,15 @@ project/
     └── custom.py
 ```
 
-**Run with path:**
-```bash
-QUIVRA_METRIC_PATH=./metrics quivra -c config.yaml
+Add the importable package to `metric_packages` in the config:
+
+```yaml
+metric_packages:
+  - metrics
 ```
+
+Run Quivra from the project root so `metrics` is importable, or install the
+project package first.
 
 ---
 
@@ -907,7 +888,7 @@ def bad_metric(df: pl.LazyFrame) -> float:
 
 # ✅ GOOD: Defers collection until the final moment
 def good_metric(df: pl.LazyFrame) -> float:
-    return df.select(pl.count()).collect().item()
+    return df.select(pl.len()).collect().item()
 ```
 
 #### When to Use `.collect()`
@@ -934,7 +915,7 @@ def wasteful_metric(df: pl.LazyFrame) -> dict:
 def efficient_metric(df: pl.LazyFrame) -> dict:
     schema = df.collect_schema()  # ✅ No collection needed
     result = df.select([
-        pl.count().alias("count"),
+        pl.len().alias("count"),
         pl.col("value").mean().alias("mean")
     ]).collect()  # ✅ Single collection
     return result.to_dicts()[0]
@@ -943,12 +924,12 @@ def efficient_metric(df: pl.LazyFrame) -> dict:
 #### Performance Impact
 
 Premature collection can destroy performance:
-- **10x-100x slowdown** on large datasets
+- Can be substantially slower on large datasets
 - Breaks Polars' query optimization
 - Forces unnecessary memory allocation
 - Prevents predicate pushdown and projection pruning
 
-See [PERFORMANCE.md](PERFORMANCE.md) for detailed benchmarks and optimization strategies.
+See [PERFORMANCE.md](PERFORMANCE.md) for measurement and optimization guidance.
 
 #### Common Mistakes
 
@@ -958,7 +939,7 @@ if df.collect().is_empty():
     return None
 
 # ✅ Use select + collect (much faster)
-if df.select(pl.count()).collect().item() == 0:
+if df.select(pl.len()).collect().item() == 0:
     return None
 
 # ❌ Collecting to get column names
@@ -1027,7 +1008,7 @@ def debug_metric(df: pl.LazyFrame) -> float:
     schema = df.collect_schema()
     logger.debug(f"debug_metric: Schema = {schema}")
     
-    result = df.select(pl.count()).collect().item()
+    result = df.select(pl.len()).collect().item()
     logger.info(f"debug_metric: Row count = {result}")
     
     return float(result)
@@ -1052,7 +1033,7 @@ def typed_metric(df: pl.LazyFrame) -> Optional[float]:
     if not col_names:
         return None
     
-    result: Optional[float] = df.select(pl.count()).collect().item()
+    result: Optional[float] = df.select(pl.len()).collect().item()
     return float(result) if result is not None else None
 ```
 
@@ -1248,20 +1229,11 @@ requires_capabilities: set[ScopeCapability] = {
 
 ---
 
-### Environment Variables
-
-- `QUIVRA_METRIC_PATH`: Colon-separated paths to custom metric directories
-  ```bash
-  export QUIVRA_METRIC_PATH=/path/to/metrics1:/path/to/metrics2
-  ```
-
----
-
 ## See Also
 
-- [README](../README.md) - Project overview
+- [Project overview](index.md)
 - [METRICS.md](METRICS.md) - Built-in metrics reference
 - [CONFIG_REFERENCE.md](CONFIG_REFERENCE.md) - Configuration reference
-- [src/quivra/registry.py](../src/quivra/registry.py) - Registry implementation
-- [src/quivra/metric_loader.py](../src/quivra/metric_loader.py) - Metric discovery
-- [examples/](../examples/) - Example configurations
+- [src/quivra/registry.py](https://github.com/yzm1/quivra/blob/main/src/quivra/registry.py) - Registry implementation
+- [src/quivra/metric_loader.py](https://github.com/yzm1/quivra/blob/main/src/quivra/metric_loader.py) - Metric discovery
+- [Examples](examples.md) - Example configurations

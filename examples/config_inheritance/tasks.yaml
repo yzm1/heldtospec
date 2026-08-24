@@ -4,6 +4,6 @@ estimators:
   - name: extra_check
     dataset: extra_dataset
     view: columns
-    metrics:
-      - row_count
-      - completeness
+    checks: [column_null_percentage]
+    thresholds:
+      column_null_percentage: {max: 0.0}

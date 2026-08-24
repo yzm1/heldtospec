@@ -6,15 +6,13 @@ This document provides a complete reference for all configuration options availa
 
 1. [Root Configuration](#root-configuration)
    - [Versioning](#versioning)
-   - [Templates & Inheritance](#templates--inheritance)
+   - [Templates & Inheritance](#templates-inheritance)
    - [Main Sections](#main-sections)
 2. [Sources](#sources)
    - [File Sources](#file-sources)
    - [Database Sources](#database-sources)
    - [Join Rules](#join-rules)
 3. [Runtime Configuration](#runtime-configuration)
-   - [Memory Management](#memory-management)
-   - [Rate Limiting](#rate-limiting)
    - [Health Check](#health-check)
    - [Logging](#logging)
 4. [Validate (Analysis Tasks)](#validate)
@@ -25,15 +23,16 @@ This document provides a complete reference for all configuration options availa
    - [Thresholds](#thresholds)
 5. [Document Validation](#document-validation)
 6. [Metric Packages](#metric-packages)
-7. [Feature Flags](#feature-flags)
-8. [Complete Example](#complete-example)
+7. [Complete Example](#complete-example)
 
 ### Degradation (Partial Failures)
-By default, Quivra allows independent tasks to continue if one fails (`degradation: allow_partial`). You can enforce strict execution by setting `degradation: strict` or using the `--degradation-mode` CLI flag.
+Quivra is strict by default: a source/task failure stops the run. To continue
+independent work after a failure, set `continue_on_error: true` or pass
+`--degradation-mode allow_partial`.
 
 ```yaml
 degradation:
-  continue_on_error: true # Default in allow_partial mode
+  continue_on_error: true
   max_failures: 10 # Optional: stop after 10 failures
   max_failure_percentage: 0.1 # Optional: stop if > 10% tasks fail
 ```
@@ -64,7 +63,7 @@ sources: ...
 ```
 
 If no version is specified, Quivra attempts to detect it. You can upgrade legacy configurations using the CLI:
-`quivra migrate config.yaml`
+`quivra migrate config config.yaml`
 
 ### Templates & Inheritance
 Quivra supports configuration re-use through loading external files (mixins) and inheritance.
@@ -97,8 +96,8 @@ sources:
 
 # common-outputs.yaml
 outputs:
-  - type: markdown
-    path: results.md
+  - type: json
+    path: results.json
 
 # base.yaml
 extends: null  # No parent
@@ -108,8 +107,8 @@ sources:
 validate:
   - name: base_checks
     dataset: transactions
-    view: table
-    metrics: [row_count]
+    scope: table
+    checks: [row_count]
 
 # production.yaml (inherits base, includes partials)
 extends: base.yaml
@@ -126,8 +125,8 @@ sources:
 validate:
   - name: prod_checks
     dataset: users
-    view: columns
-    metrics: [not_null, completeness]
+    scope: each_column
+    checks: [column_null_percentage]
 ```
 
 **Using `--show-resolved` to Debug**:
@@ -140,7 +139,8 @@ quivra --config production.yaml --show-resolved
 This outputs the complete, resolved configuration in YAML format, showing exactly what Quivra will use.
 
 ### Main Sections
-The root level of a Quivra configuration file contains three main sections:
+The root level contains `sources` and `validate`, plus optional composition,
+output, runtime, degradation, document-validation, and extension settings:
 
 ```yaml
 sources:         # Define your data sources
@@ -159,12 +159,16 @@ metric_packages: # Optional: custom metric packages to load
 | `extends` | string | No | - | Path to parent config file to inherit from (single inheritance) |
 | `includes` | list[string] | No | - | Paths to partial config files to merge (composition) |
 | `defaults` | list[string] | No | - | Legacy: Paths to config files to load first (use `includes` instead) |
-| `sources` | list[[SourceDefinition](#sources)] | Yes | `data_sources`, `datasets` | Defines logical datasets from files or databases |
-| `validate` | list[[ValidationTask](#validate)] | Yes | `analysis_tasks`, `estimators` | Defines validation checks to run on data sources |
+| `sources` | list[[SourceDefinition](#sources)] | No* | `data_sources`, `datasets` | Defines logical datasets from files or databases |
+| `validate` | list[[ValidationTask](#validate)] | No* | `analysis_tasks`, `estimators` | Defines validation checks to run on data sources |
 | `metric_packages` | list[string] | No | - | Python packages/modules containing custom metrics |
-| `runtime` | [RuntimeConfig](#runtime-configuration) | No | - | Runtime execution configuration (health, logging, memory, rate limits) |
+| `runtime` | [RuntimeConfig](#runtime-configuration) | No | - | Health-server and logging configuration |
 | `degradation` | [DegradationPolicy](#degradation-partial-failures) | No | - | Policy for handling partial failures |
 | `outputs` | list[dict] | No | - | Output destinations for validation results |
+
+\* Both lists default to empty because a config may contain only document
+checks or reusable included content. A tabular validation run normally needs
+at least one source and one validation task.
 
 ---
 
@@ -198,7 +202,10 @@ sources:
 
 ### File Sources
 
-Defines a file-based data source (CSV, TSV, JSON, JSONL, Parquet, Arrow/Feather, Excel, YAML, TOML, XML, SQLite, DuckDB, Avro, Delta Lake, Iceberg). Supports local paths and remote URLs (S3, HTTP/HTTPS).
+Defines a file-based data source (CSV, TSV, JSON, JSONL, Parquet,
+Arrow/Feather, Excel, YAML, TOML, XML, SQLite, DuckDB, Avro, Delta Lake, or
+Iceberg). Supports local paths and remote URLs (S3, GCS, Azure, and
+HTTP/HTTPS).
 
 ```yaml
 - alias: my_file                        # Required: unique identifier within data source
@@ -246,11 +253,15 @@ Defines a file-based data source (CSV, TSV, JSON, JSONL, Parquet, Arrow/Feather,
 - **SQLite**: `.db`, `.sqlite`, `.sqlite3` - SQLite database file. Supports `table` or `query`. Uses `connectorx` if available (install `quivra[db]`), falls back to `sqlite3`.
 - **DuckDB**: `.duckdb`, `.db` - DuckDB OLAP database. Supports `table` or `query`. Requires `quivra[duckdb]`. For `.db` files, auto-detects SQLite vs DuckDB format.
 
-> **Important:** JSON, YAML, and TOML are first-class data sources in Quivra. Once loaded into a DataFrame, **all metrics work identically** regardless of the source format. You can join CSV with JSON, validate API responses, or analyze configuration files using the same validation logic.
+> **Important:** JSON, YAML, and TOML are first-class data sources in Quivra.
+> Once loaded into a DataFrame, metric behavior depends on the resulting
+> columns and types rather than the original file format.
 
 #### Working with JSON, YAML, and TOML
 
-These structured formats are fully supported and can be used anywhere CSV or Parquet files are used. They are particularly useful for:
+These structured formats are accepted as first-class sources. After loading,
+the available metrics depend on the resulting columns and Polars data types.
+They are particularly useful for:
 - Validating API responses
 - Checking configuration file structure
 - Analyzing log data in JSON format
@@ -296,14 +307,15 @@ sources:
 
 validate:
   - name: check_user_emails
-    source: user_records
+    dataset: user_records
     scope: each_column
     column_metrics:
       - cols: [email]
         metrics: [column_null_percentage, column_uniqueness_percentage]
-    thresholds:
-      column_null_percentage:
-        min: 1.0  # All emails must be present
+    column_thresholds:
+      email:
+        column_null_percentage:
+          max: 0.0  # All emails must be present
 ```
 
 **Cross-Format Joins**
@@ -331,19 +343,19 @@ sources:
 
 validate:
   - name: check_user_enrichment
-    source: enriched_orders
+    dataset: enriched_orders
     scope: each_column
     column_metrics:
       - cols: [name, email]  # Columns from JSON
         metrics: [column_null_percentage]
       - cols: [amount]  # Column from CSV
-        metrics: [mean, stddev]
+        metrics: [column_mean, column_stddev]
 ```
 
 For complete examples, see:
-- [examples/ex_yaml.yaml](../examples/ex_yaml.yaml) - YAML data validation
-- [examples/ex_jsonl.yaml](../examples/ex_jsonl.yaml) - JSON Lines streaming
-- [examples/ex_cross_format_join.yaml](../examples/ex_cross_format_join.yaml) - CSV + JSON join
+- [examples/ex_yaml.yaml](https://github.com/yzm1/quivra/blob/main/examples/ex_yaml.yaml) - YAML data validation
+- [examples/ex_jsonl.yaml](https://github.com/yzm1/quivra/blob/main/examples/ex_jsonl.yaml) - JSON Lines streaming
+- [examples/ex_cross_format_join.yaml](https://github.com/yzm1/quivra/blob/main/examples/ex_cross_format_join.yaml) - CSV + JSON join
 
 #### Remote File Examples
 
@@ -365,7 +377,7 @@ DuckDB is an embedded OLAP database that's useful for local analytics and multi-
 
 **Installation:**
 ```bash
-pip install quivra[duckdb]
+pip install -e ".[duckdb]"
 ```
 
 **Basic table read:**
@@ -375,7 +387,6 @@ sources:
     files:
       - alias: transactions
         path: "data/warehouse.duckdb"
-        type: duckdb
         table: sales_transactions  # Read specific table
 ```
 
@@ -386,7 +397,6 @@ sources:
     files:
       - alias: us_sales
         path: "data/warehouse.duckdb"
-        type: duckdb
         query: |
           SELECT *
           FROM sales
@@ -401,7 +411,6 @@ sources:
     files:
       - alias: mydata
         path: "data/database.db"  # Auto-detects format
-        # Add 'type: duckdb' to skip detection
 ```
 
 **Notes:**
@@ -446,7 +455,7 @@ Defines a database query as a data source.
 
 Requires `quivra[db]` installation:
 ```bash
-pip install quivra[db]
+pip install -e ".[db]"
 ```
 
 Supported via connection URIs:
@@ -475,7 +484,7 @@ join:
 |-------|------|----------|---------|-------------|
 | `left` | string | Yes | - | Left side of join in format `alias.column_name` |
 | `right` | string | Yes | - | Right side of join in format `alias.column_name` |
-| `how` | string | No | `"inner"` | Join type: `inner`, `left`, `right`, `outer`, `cross`, `semi`, `anti` |
+| `how` | string | No | `"inner"` | Join type: `inner`, `left`, `right`, `full` (`outer` is a compatibility alias), `cross`, `semi`, or `anti` |
 
 #### Join Example
 
@@ -497,79 +506,7 @@ sources:
 
 ## Runtime Configuration
 
-The **runtime** section configures execution behavior including memory management and rate limiting.
-
-### Memory Management
-
-Configure memory limits and monitoring (requires `pip install quivra[memory]`):
-
-```yaml
-runtime:
-  memory:
-    max_memory_mb: 8192              # Maximum memory usage in MB
-    buffer_mb: 500                   # Safety buffer to preserve
-    check_before_load: true          # Check available memory before loading
-    streaming_fallback: true         # Use streaming if memory insufficient
-    gc_threshold_mb: 6144            # Trigger garbage collection threshold
-    monitor_interval_sec: 5          # Background monitoring interval (0 = off)
-    log_usage: true                  # Log memory usage at key points
-```
-
-**Memory Fields**:
-- `max_memory_mb`: Hard limit on process memory (None = unlimited)
-- `buffer_mb`: Safety margin when checking available system memory
-- `check_before_load`: Pre-flight memory check before data loading
-- `streaming_fallback`: Automatically switch to streaming mode if needed
-- `gc_threshold_mb`: Trigger manual garbage collection when exceeded
-- `monitor_interval_sec`: How often to check memory (0 disables monitoring)
-- `log_usage`: Enable memory usage logging
-
-### Rate Limiting
-
-Configure rate limits for remote data sources to prevent overwhelming external systems:
-
-```yaml
-runtime:
-  rate_limit:
-    enabled: true                    # Enable rate limiting
-    requests_per_second: 100         # Max requests per second
-    burst_size: 200                  # Token bucket capacity (default: 2x rps)
-    max_concurrent: 10               # Max concurrent requests
-    retry_on_limit: true             # Retry on 429 errors
-    retry_delay_sec: 1.0             # Initial retry delay (exponential backoff)
-    max_retries: 3                   # Max retry attempts
-```
-
-**Rate Limit Fields**:
-- `enabled`: Master switch for rate limiting
-- `requests_per_second`: Sustained request rate limit
-- `burst_size`: Maximum burst capacity (auto: 2× requests_per_second)
-- `max_concurrent`: Maximum parallel requests
-- `retry_on_limit`: Automatically retry when rate limited
-- `retry_delay_sec`: Initial backoff delay (increases exponentially)
-- `max_retries`: Maximum retry attempts before failing
-
-**Source-Level Override**:
-
-You can override the global rate limit for specific data sources:
-
-```yaml
-sources:
-  - name: api_data
-    files:
-      - alias: api
-        path: https://api.example.com/data.json
-    rate_limit:                      # Override global rate_limit
-      requests_per_second: 10
-      max_concurrent: 2
-
-runtime:
-  rate_limit:                        # Global default
-    requests_per_second: 100
-    max_concurrent: 10
-```
-
-Source-level `rate_limit` takes precedence over `runtime.rate_limit`.
+The **runtime** section configures the optional health server and logging.
 
 ### Health Check
 
@@ -605,7 +542,7 @@ validate:
   - name: my_checks                      # Required: unique task identifier
     dataset: my_dataset                  # Required: source name to validate
     scope: each_column                   # Required: how to slice the data
-    strategy_options: {}                 # Required for some scopes
+    scope_options: {}                    # Required for some scopes
     checks: []                           # Metrics applied to all columns by default
     column_metrics: []                   # Column-specific metric rules
     thresholds: {}                       # Global thresholds for metrics
@@ -617,12 +554,13 @@ validate:
 | Field | Type | Required | Aliases | Default | Description |
 |-------|------|----------|---------|---------|-------------|
 | `name` | string | Yes | - | - | Unique identifier for this validation task |
+| `description` | string | No | - | - | Human-readable task description |
 | `dataset` | string | Yes | `data_source_name` | - | Name of the source to validate |
-| `scope` | string | Yes | `view`, `data_view_strategy` | - | How to prepare data (see [Scopes](#scopes)) |
-| `strategy_options` | dict | No* | - | `{}` | Scope-specific options (*required for some scopes) |
+| `scope` | string | Yes | `view` | - | How to prepare data (see [Scopes](#scopes)) |
+| `scope_options` | dict | No* | `strategy_options` | `{}` | Scope-specific options (*required for some scopes) |
 | `references` | dict[string, string] | No | - | `{}` | Cross-table references for referential integrity metrics (see [Cross-Table References](#cross-table-references)) |
-| `group_by` | string \| list[string] | No | - | - | Top-level option for grouping (moved to strategy_options) |
-| `order_by` | string \| list[string] | No | - | - | Top-level option for ordering (moved to strategy_options) |
+| `group_by` | string \| list[string] | No | - | - | Shorthand copied into `scope_options.group_by` |
+| `order_by` | string \| list[string] | No | - | - | Shorthand copied into `scope_options.order_by` |
 | `expr` | string | No | - | - | Shorthand for `expr_check` metric. Polars SQL expression (e.g., `"a > 0"`). |
 | `checks` | list[string] | No | `default_metrics` | `[]` | Metrics to apply to all columns (unless overridden by column_metrics) |
 | `column_metrics` | list[[ColumnMetricRule](#column-metric-rules)] | No | - | `[]` | Column-specific metric rules (by column name or regex) |
@@ -693,8 +631,6 @@ column_metrics:
           column: product_id
           parent: products
           parent_column: id
-        threshold:
-          max: 0  # Fail if any orphans
 
 # Lookup coverage (reverse FK check)
 column_metrics:
@@ -705,8 +641,6 @@ column_metrics:
           column: warehouse_id
           parent: warehouses
           parent_column: id
-        threshold:
-          min: 0.8  # Warn if <80% used
 ```
 
 **Available Cross-Table Metrics:**
@@ -732,13 +666,17 @@ column_metrics:
 
 A **scope** determines how data is prepared and presented to metrics.
 
-| Scope | Description | Required Options | Capabilities |
-|-------|-------------|------------------|--------------|
-| `each_column` | Apply metrics to each column independently across all rows | None | `PROVIDES_FULL_DATASOURCE`, `ITERATES_OVER_COLUMNS` |
-| `per_group` | Group by ID, order within groups, apply metrics per column | `group_by`, `order_by` | `ACCEPTS_DATASOURCE_GROUPING`, `ACCEPTS_DATASOURCE_ORDERING`, `ITERATES_OVER_COLUMNS` |
-| `column_range` | Select column range, apply metrics to each column individually | `column_range` | `ACCEPTS_COLUMN_RANGE_SLICING`, `ITERATES_OVER_COLUMNS` |
-| `table` | Select column range, apply metrics to entire multi-column slice | `column_range` | `ACCEPTS_COLUMN_RANGE_SLICING`, `PROVIDES_AGGREGATE_SLICE` |
-| `correlation` | Analyze relationships between predictor and target columns | `predictor_cols`, `target_cols` | `PROVIDES_PREDICTOR_TARGET_PAIR`, `ACCEPTS_DATASOURCE_GROUPING` |
+| Scope | Description | Required Options |
+|-------|-------------|------------------|
+| `each_column` | Apply metrics to each column independently across all rows | None |
+| `per_group` | Group by ID, order within groups, then apply metrics per column | `group_by`, `order_by` |
+| `column_range` | Select an inclusive column range and evaluate one column at a time | `column_range` |
+| `table` | Apply metrics once to the full table or an optional column range | None |
+| `correlation` | Analyze predictor columns against each target column | `predictor_cols`, `target_cols` |
+| `each_row` | Pass the selected table to a row-oriented metric once | None |
+| `sampled` | Materialize and sample by row count or fraction before evaluation | `n` or `fraction` |
+| `partitioned` | Evaluate one aggregate slice per partition value | `partition_by` |
+| `windowed` | Evaluate timestamp windows | `timestamp_col`, `window_size` |
 
 **Deprecated Names:**
 - `column_global`, `columns` → use `each_column`
@@ -757,7 +695,7 @@ No options required.
 
 ```yaml
 scope: each_column
-strategy_options: {}  # Empty or omit
+scope_options: {}  # Empty or omit
 ```
 
 #### per_group
@@ -777,7 +715,7 @@ order_by: "timestamp"  # Required: column to order by within groups
 
 ```yaml
 scope: column_range
-strategy_options:
+scope_options:
   column_range: "feature_1,feature_10"  # Required: start_col,end_col
 ```
 
@@ -789,19 +727,19 @@ strategy_options:
 
 ```yaml
 scope: table
-strategy_options:
-  column_range: "score_1,score_5"  # Required: start_col,end_col
+scope_options:
+  column_range: "score_1,score_5"  # Optional: start_col,end_col
 ```
 
 | Option | Type | Required | Description |
 |--------|------|----------|-------------|
-| `column_range` | string | Yes | Column range in format `"start_col,end_col"` (inclusive). Metrics applied to entire slice as a single entity. |
+| `column_range` | string | No | Column range in format `"start_col,end_col"` (inclusive). Omit it to use the full table. |
 
 #### correlation
 
 ```yaml
 scope: correlation
-strategy_options:
+scope_options:
   predictor_cols: [feature_a, feature_b]  # Required: predictor columns
   target_cols: [outcome]                  # Required: target columns
   # group_by: []                          # Optional: grouping columns (can be top-level too)
@@ -812,6 +750,39 @@ strategy_options:
 | `predictor_cols` | list[string] | Yes | - | List of predictor/independent variable columns (min 1) |
 | `target_cols` | list[string] | Yes | - | List of target/dependent variable columns (min 1) |
 | `group_by` | list[string] | No | `[]` | Optional columns to group by before computing correlations |
+
+#### each_row
+
+`each_row` accepts the shared `columns` / `exclude_columns` filters and passes
+the resulting table to compatible row-oriented metrics once.
+
+#### sampled
+
+```yaml
+scope: sampled
+scope_options:
+  n: 1000                 # Specify n or fraction, never both
+  seed: 42
+  with_replacement: false
+```
+
+#### partitioned
+
+```yaml
+scope: partitioned
+scope_options:
+  partition_by: region
+```
+
+#### windowed
+
+```yaml
+scope: windowed
+scope_options:
+  timestamp_col: event_time
+  window_size: 1d
+  step: 1h               # Optional; defaults to window_size
+```
 
 ---
 
@@ -856,7 +827,7 @@ checks:
   
   - name: enum_check
     parameters:
-      allowed_values: ["draft", "published", "archived"]
+      allowed: ["draft", "published", "archived"]
 ```
 
 **Common Parameterized Metrics:**
@@ -865,8 +836,8 @@ checks:
 |--------|-----------|-------------|
 | `column_percentile` | `p` (int, 0-100) | Calculate percentile value |
 | `regex_match` | `pattern` (str), `case_sensitive` (bool, optional) | Match column values against regex pattern |
-| `range_check` | `min` (float, optional), `max` (float, optional) | Check if values fall within range |
-| `enum_check` | `allowed_values` (list[str]) | Validate categorical values against allowed list |
+| `range_check` | `min` (float), `max` (float) | Percentage of values inside the inclusive range |
+| `enum_check` | `allowed` (list) | Validate categorical values against an allowed list |
 | `unique_key_check` | `columns` (list[str]) | Check for uniqueness across multiple columns |
 
 For a complete list of metrics and their parameters, run:
@@ -884,7 +855,7 @@ column_metrics:
     metrics: [column_uniqueness_percentage]
   
   - cols: ["^score_.*$"]         # Regex pattern (all columns starting with "score_")
-    metrics: [column_mean, column_std]
+    metrics: [column_mean, column_stddev]
   
   - cols: [".*_percentage$"]     # Regex pattern (all columns ending with "_percentage")
     metrics: [column_min, column_max]
@@ -898,7 +869,7 @@ column_metrics:
 | `metrics` | list[string] | Yes | Metric names to apply to matching columns |
 
 **Regex Matching:**
-- Patterns are matched case-insensitively
+- Patterns are case-sensitive
 - Use `^` for start anchor, `$` for end anchor
 - Common patterns:
   - `^prefix_.*$` - starts with "prefix_"
@@ -939,7 +910,7 @@ column_thresholds:
     column_null_percentage:
       max: 0.0                   # user_id must have 0% nulls (stricter than global)
     column_uniqueness_percentage:
-      min: 100                   # At least 100 unique user IDs
+      min: 100                   # Every non-null user_id must be unique (0-100%)
   
   revenue:
     column_mean:
@@ -953,9 +924,10 @@ column_thresholds:
 |-------|------|----------|-------------|
 | `min` | float \| null | No | Minimum acceptable value (inclusive). `null` = no minimum |
 | `max` | float \| null | No | Maximum acceptable value (inclusive). `null` = no maximum |
+| `eq` | float \| null | No | Exact acceptable value. `null` = no equality rule |
 
 **Notes:**
-- Either `min` or `max` (or both) must be specified
+- Specify at least one of `min`, `max`, or `eq`
 - Thresholds are checked after metric execution
 - Violations result in:
   - Warning messages in output
@@ -1079,7 +1051,7 @@ metric_packages:
 **Requirements:**
 - Packages/modules must be importable (in `PYTHONPATH` or installed)
 - Metrics must be decorated with `@register` from `quivra.registry`
-- See [Custom Metrics Guide](#) for implementation details
+- See the [Custom Metrics Guide](CUSTOM_METRICS.md) for implementation details
 
 ---
 
@@ -1164,7 +1136,7 @@ validate:
   - name: revenue_drivers
     dataset: sales_data
     scope: correlation
-    strategy_options:
+    scope_options:
       predictor_cols: [units]
       target_cols: [revenue]
       group_by: [region]
@@ -1177,64 +1149,22 @@ validate:
   - name: check_feature_consistency
     dataset: sales_data
     scope: table
-    strategy_options:
+    scope_options:
       column_range: "revenue,units"
     checks: [data_exists_in_slice]
 ```
 
 ---
 
-## Feature Flags
-
-Quivra uses feature flags to enable/disable certain capabilities, typically for maintenance, minimal installations, or experimental features. These are Python-level constants defined in the codebase, not YAML configuration options.
-
-### BUILDER_AVAILABLE
-
-- **Location**: `src/quivra/cli/main.py`
-- **Default**: `True` (since v0.2.0)
-- **Purpose**: Controls availability of the `quivra --build-config` interactive configuration builder
-- **Usage**: Set to `False` to disable the `build` command in minimal installations or when the interactive builder dependencies are not available
-
-**Example** (for library integrators):
-```python
-from quivra.cli import main
-
-# Disable builder before invoking CLI
-main.BUILDER_AVAILABLE = False
-```
-
-When disabled, users attempting to run `quivra --build-config` will see:
-```
-Error: Interactive builder is not available in this installation.
-```
-
-**When to disable**:
-- Headless/CI environments where interactive prompts are not desired
-- Minimal installations where dependencies like `questionary` are not installed
-- Containerized deployments where the builder is not part of the workflow
-
-**Note**: This flag does **not** affect the core validation functionality (`quivra validate`). It only impacts the interactive configuration scaffolding tool.
-
-### Future Flags
-
-As Quivra evolves, additional feature flags may be introduced for:
-- Experimental data source connectors
-- Optional telemetry/observability integrations
-- Beta features in development
-
-Feature flags will be documented here when added.
-
----
-
 ## See Also
 
 - [Getting Started Guide](GETTING_STARTED.md) - Step-by-step tutorial
-- [README](../README.md) - Quick-start and overview
+- [Project overview](index.md) - Quick-start and overview
 - [Metrics Reference](METRICS.md) - Complete list of built-in metrics
 - [Custom Metrics Guide](CUSTOM_METRICS.md) - How to create your own metrics
 - [Performance Optimization](PERFORMANCE.md) - Tips for large datasets
-- [Examples Directory](../examples/) - Ready-to-run example configurations
+- [Examples](examples.md) - Ready-to-run example configurations
 
 ---
 
-*Configuration Reference for Quivra | Updated: 2026-01-10 | [Project Home](../README.md)*
+*Configuration Reference for Quivra | [Project Home](index.md)*

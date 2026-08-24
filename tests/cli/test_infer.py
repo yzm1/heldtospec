@@ -136,6 +136,26 @@ class TestGeneratedConfigLoads:
                 "task sets `columns` as a list; AnalysisTask.columns is a dict"
             )
 
+    def test_inferred_schema_preserves_the_exact_polars_dtype(self, tmp_path):
+        """Generic ``integer`` made a UInt8 source fail its own schema check."""
+        src = tmp_path / "unsigned.parquet"
+        pl.DataFrame({"small_id": pl.Series([1, 2, 3], dtype=pl.UInt8)}).write_parquet(
+            src
+        )
+        out = tmp_path / "unsigned.yaml"
+
+        assert (
+            handle_infer_command(_args(src, tmp_path, output=out)) == ExitCode.SUCCESS
+        )
+        doc = yaml.safe_load(out.read_text(encoding="utf-8"))
+        schema_check = doc["validate"][0]["checks"][0]
+        assert schema_check["parameters"]["expected_schema"] == {"small_id": "UInt8"}
+
+        from quivra import validate
+
+        result = validate(out)
+        assert result.passed, result.to_dict()
+
 
 class TestLoading:
     def test_jsonl_is_supported(self, tmp_path):

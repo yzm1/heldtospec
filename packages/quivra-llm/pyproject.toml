@@ -35,19 +35,14 @@ openai = [
     "tiktoken>=0.5.0",
 ]
 
-# Anthropic provider
-anthropic = [
-    "anthropic>=0.3.0",
-]
-
 # Sentence transformers for embeddings
 embeddings = [
     "sentence-transformers>=2.2.0",
 ]
 
-# All LLM providers
+# All bundled features
 all = [
-    "quivra-llm[openai,anthropic,embeddings]",
+    "quivra-llm[openai,embeddings]",
 ]
 
 # Development dependencies

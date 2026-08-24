@@ -405,6 +405,70 @@ def test_main_unexpected_error(
     assert exc.value.code == ExitCode.CONFIG_ERROR
 
 
+@patch("quivra.cli.main.cleanup_registry")
+@patch("quivra.cli.main.discover_and_load_all_metrics")
+@patch("quivra.cli.main.configure_logging")
+@patch("quivra.cli.main.create_parser")
+@patch("quivra.cli.main.load_configs_from_paths")
+def test_main_applies_runtime_logging_config(
+    mock_load,
+    mock_create_parser,
+    mock_configure_logging,
+    mock_discover,
+    mock_cleanup,
+):
+    """Explicit runtime logging values must reach the logging subsystem."""
+    from quivra.config.models import RuntimeConfig
+
+    mock_create_parser.return_value.parse_args.return_value = create_mock_args(
+        config=["c.yaml"], show_resolved=True, log_format=None
+    )
+    config = _config_with_one_task()
+    config.runtime = RuntimeConfig(logging={"level": "warning", "format": "json"})
+    mock_load.return_value = config
+
+    with pytest.raises(SystemExit) as exc:
+        main()
+
+    assert exc.value.code == 0
+    assert mock_configure_logging.call_count == 2
+    assert mock_configure_logging.call_args.kwargs["level_name"] == "WARNING"
+    assert mock_configure_logging.call_args.kwargs["log_format"] == "json"
+
+
+@patch("quivra.cli.main.cleanup_registry")
+@patch("quivra.cli.main.discover_and_load_all_metrics")
+@patch("quivra.cli.main.configure_logging")
+@patch("quivra.cli.main.create_parser")
+@patch("quivra.cli.main.load_configs_from_paths")
+def test_main_cli_logging_overrides_runtime_logging(
+    mock_load,
+    mock_create_parser,
+    mock_configure_logging,
+    mock_discover,
+    mock_cleanup,
+):
+    """Explicit CLI logging choices take precedence over the config file."""
+    from quivra.config.models import RuntimeConfig
+
+    mock_create_parser.return_value.parse_args.return_value = create_mock_args(
+        config=["c.yaml"],
+        show_resolved=True,
+        log_level="ERROR",
+        log_format="text",
+    )
+    config = _config_with_one_task()
+    config.runtime = RuntimeConfig(logging={"level": "warning", "format": "json"})
+    mock_load.return_value = config
+
+    with pytest.raises(SystemExit) as exc:
+        main()
+
+    assert exc.value.code == 0
+    assert mock_configure_logging.call_args.kwargs["level_name"] == "ERROR"
+    assert mock_configure_logging.call_args.kwargs["log_format"] == "text"
+
+
 def _config_with_one_task() -> RootConfig:
     """The smallest config that is not "nothing to check"."""
     from quivra.config.models import AnalysisTask

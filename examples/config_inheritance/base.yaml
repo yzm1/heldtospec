@@ -13,5 +13,6 @@ estimators:
   - name: base_check
     dataset: base_dataset
     view: columns
-    metrics:
-      - not_null
+    checks: [column_null_percentage]
+    thresholds:
+      column_null_percentage: {max: 0.0}

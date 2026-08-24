@@ -1,83 +1,72 @@
 # Schema Inference
 
-Quivra allows you to automatically generate validation rules and data contracts by analyzing your existing data. This feature, known as **Schema Inference**, helps you bootstrapping a new Quivra project quickly without writing configuration files from scratch.
-
-## `quivra infer` Command
-
-The core of this feature is the `quivra infer` CLI command. It scans a data file (CSV, Parquet, JSON, NDJSON) and outputs a valid Quivra configuration (yaml).
-
-### Basic Usage
+`quivra infer` examines one local dataset and writes a runnable validation
+configuration based on the values it observes.
 
 ```bash
-quivra infer path/to/your/data.csv
+# Print YAML to stdout
+quivra infer data/orders.parquet
+
+# Write it to a file
+quivra infer data/orders.parquet -o orders-validation.yaml
 ```
 
-This will print the generated configuration to standard output.
+The generated file already contains the input path. Review it before using it
+as a long-lived contract: observed values are evidence, not necessarily the
+full range of values the domain permits.
 
-### Saving to a File
-
-To save the configuration directly to a file:
+## Strictness
 
 ```bash
-quivra infer data.csv --output quivra_config.yaml
+quivra infer data/orders.parquet --strictness strict -o strict.yaml
 ```
 
-### Strictness Levels
+| Mode | Completeness for an observed non-null column | Numeric/string range | Candidate uniqueness |
+|---|---|---|---|
+| `strict` | Maximum 0% nulls | Observed bounds | Observed percentage (100% when fully unique) |
+| `moderate` (default) | Maximum 1% nulls | 10% buffer around observed range | Minimum 99% |
+| `relaxed` | No inferred null-percentage check | 20% buffer around observed range | Minimum 99% |
 
-You can control how "strict" the generated rules are. Quivra offers three levels:
+For integer columns, buffered numeric bounds are converted to integers.
+Pattern and allowed-value checks remain exact in all three modes, so remove or
+broaden them when the sample does not contain the whole domain.
 
-1.  **Strict** (`--strictness strict`):
-    *   **Nulls**: 0% tolerance. If no nulls are seen in the sample, the column is marked as non-nullable.
-    *   **Uniqueness**: Enforces uniqueness if 100% unique in sample.
-    *   **Ranges**: Uses exact min/max bounds observed (zero buffer).
+## Generated tasks
 
-2.  **Moderate** (Default, `--strictness moderate`):
-    *   **Nulls**: Allows small tolerance (e.g., 1%).
-    *   **Ranges**: Adds a ±10% buffer to numeric ranges.
-    *   **Uniqueness**: Enforces uniqueness if >99% unique (likely Keys).
+Depending on the observed columns, the output can contain:
 
-3.  **Relaxed** (`--strictness relaxed`):
-    *   **Nulls**: More permissive (e.g., 5%). Marks columns as nullable if any doubt exists.
-    *   **Ranges**: Adds a ±20% buffer.
-    *   **Uniqueness**: Only enforces if absolutely certain.
+- one table-level `schema_match` check using the exact source Polars dtypes;
+- `column_null_percentage` checks for columns observed without nulls;
+- `column_uniqueness_percentage` for columns more than 99% unique;
+- `range_check` for numeric columns;
+- `string_length_range` for strings;
+- `regex_match` when all sampled non-null strings match a recognized pattern;
+  and
+- `allowed_values` for low-cardinality columns.
 
-Example:
-```bash
-quivra infer large_dataset.parquet --strictness relaxed -o config.yaml
-```
+Pattern inference recognizes UUID, ISO date/timestamp, email, integer-string,
+and alphanumeric forms. Low-cardinality detection excludes fully unique small
+samples so an identifier is not turned into a closed enum.
 
-## Generated Checks
-
-The inference engine automatically detects and generates rules for:
-
-*   **Schema Schema**: Checks column names and types match the inferred schema.
-*   **Completeness**: `column_null_percentage` checks based on observed null rates.
-*   **Uniqueness**: `column_uniqueness_percentage` for potential primary keys.
-*   **Numeric Ranges**: `range_check` with min/max bounds (and buffers).
-*   **Allowed Values**: `allowed_values` for low-cardinality string columns (enums/categoricals).
-
-## Data Contracts
-
-You can also generate Data Contracts using the inference engine:
+## Validate and run the result
 
 ```bash
-quivra contract init data.csv --name my_dataset -o contract.yaml
+quivra -c orders-validation.yaml --validate-config
+quivra -c orders-validation.yaml
 ```
 
-This creates a `contract.yaml` defining schema, constraints, and SLAs.
+Inference reads through Quivra's local loader registry. Run
+`quivra plugins list --loaders` to see formats available with the installed
+extras.
 
-## Workflow: Infer, Review, Customize
+## Data contracts
 
-The recommended workflow for using inference is:
+To generate the separate contract format instead of a validation config, use:
 
-1.  **Infer**: Run `quivra infer` on a representative sample of your data.
-2.  **Review**: Inspect the generated YAML. Check if the inferred types and thresholds make sense for your domain business logic.
-3.  **Customize**: Edit the YAML to add domain-specific rules (e.g., regex patterns, cross-table checks) that cannot be inferred from a single file.
-4.  **Run**: Use `quivra validate` with your new config.
+```bash
+quivra contract init data/orders.parquet \
+  --name orders \
+  -o orders-contract.yaml
+```
 
-## Supported Formats
-
-*   CSV (`.csv`)
-*   Parquet (`.parquet`)
-*   JSON (`.json`)
-*   Newline Delimited JSON (`.jsonl`, `.ndjson`)
+See [Data Contracts](CONTRACTS.md) for verification semantics.

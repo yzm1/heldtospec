@@ -47,7 +47,10 @@ class DataSampler:
         # RANDOM strategy
         if strategy == SamplingStrategy.RANDOM:
             if isinstance(df, pl.LazyFrame):
-                # Optimize: Avoid full collect() using deterministic hash sampling
+                # Keep the selection lazy and exact. The former probability
+                # filter used a 10% buffer and then `head(size)`, but a buffer
+                # cannot guarantee enough matches (20 rows, size=1, seed=1
+                # deterministically returned zero rows).
                 # 1. Get total count
                 try:
                     # Use collect_schema() to check if empty? No, need count.
@@ -66,57 +69,80 @@ class DataSampler:
                 if total_rows <= size:
                     return df
 
-                # 2. Calculate fraction + buffer (10%)
-                # Add buffer to ensure we get enough rows after filtering
-                fraction = (size / total_rows) * 1.1
-                if fraction >= 1.0:
-                    return df
+                existing = set(df.collect_schema().names())
+                index_col = "_quivra_sample_index"
+                hash_col = "_quivra_sample_hash"
+                while index_col in existing:
+                    index_col += "_"
+                while hash_col in existing or hash_col == index_col:
+                    hash_col += "_"
 
-                # 3. Use hash(row_index) for deterministic pseudo-random sampling
-                # Modulo 1e8 for precision
-                mod = 100_000_000
-                threshold = int(fraction * mod)
-
-                # Use provided seed for hash stability
-                hash_seed = seed if seed is not None else 42
-
+                hash_seed = (seed if seed is not None else 42) % (2**64)
                 return (
-                    df.with_row_index("_quivra_idx")
-                    .filter(
-                        (pl.col("_quivra_idx").hash(seed=hash_seed) % mod) < threshold
+                    df.with_row_index(index_col)
+                    .with_columns(
+                        pl.col(index_col).hash(seed=hash_seed).alias(hash_col)
                     )
-                    .drop("_quivra_idx")
-                    .head(size)  # Clamp to exact requested size
+                    .sort([hash_col, index_col])
+                    .head(size)
+                    .drop([hash_col, index_col])
                 )
 
             # DataFrame (eager)
             return df.sample(n=size, seed=seed, with_replacement=False)
 
-        # STRATIFIED strategy (Placeholder)
+        # STRATIFIED strategy
         if strategy == SamplingStrategy.STRATIFIED:
             strat_col = self.config.stratify_col
             if not strat_col:
-                logger.warning(
-                    "Stratified sampling requested but 'stratify_col' is missing. Falling back to HEAD."
+                raise ValueError(
+                    "Stratified sampling requires 'stratify_col' to be configured."
                 )
-                return df.head(size)
 
-            # naive implementation: collect -> groupby -> sample -> concat
+            # Exact proportional sampling requires group sizes, so the lazy
+            # input is materialized once before allocation.
             logger.warning("Stratified sampling forces materialization.")
             if isinstance(df, pl.LazyFrame):
                 df = df.collect()
 
-            # Stratified sampling logic on DataFrame
-            # Calculate sample size per group? Or total size divided?
-            # For simplicity, let's assume 'size' is total size.
-            # We'll punt on complex stratified implementation for now or implement a simple one.
-            # Simple approach: Sample min(group_len, size/num_groups) for equal representation?
-            # Or proportional?
-            # Let's fallback to head with a warning for now as it's High complexity.
-            logger.warning(
-                "Stratified sampling not fully implemented yet. Falling back to HEAD."
+            if strat_col not in df.columns:
+                raise ValueError(
+                    f"Stratified sampling column '{strat_col}' was not found. "
+                    f"Available columns: {df.columns}"
+                )
+            if size >= df.height:
+                return df
+            if size == 0:
+                return df.head(0)
+
+            # Allocate the requested total proportionally using the largest
+            # remainder method. This preserves the population distribution,
+            # includes null as a real stratum, and always returns exactly
+            # `size` rows.
+            groups = df.partition_by(strat_col, maintain_order=True)
+            exact = [size * group.height / df.height for group in groups]
+            quotas = [int(value) for value in exact]
+            remainder_order = sorted(
+                range(len(groups)),
+                key=lambda i: (exact[i] - quotas[i], groups[i].height, -i),
+                reverse=True,
             )
-            return df.head(size)
+            for i in remainder_order[: size - sum(quotas)]:
+                quotas[i] += 1
+
+            sampled_groups = []
+            base_seed = seed if seed is not None else 42
+            for i, (group, quota) in enumerate(zip(groups, quotas, strict=True)):
+                if quota:
+                    sampled_groups.append(
+                        group.sample(
+                            n=quota,
+                            seed=(base_seed + i) % (2**64),
+                            with_replacement=False,
+                            shuffle=True,
+                        )
+                    )
+            return pl.concat(sampled_groups) if sampled_groups else df.head(0)
 
         # AUTO or Fallback
         return df.head(size)

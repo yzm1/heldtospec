@@ -1,5 +1,4 @@
 from enum import Enum
-from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -16,7 +15,9 @@ class SamplingConfig(BaseModel):
     strategy: SamplingStrategy = Field(
         default=SamplingStrategy.HEAD, description="Method to use for sampling"
     )
-    size: int = Field(default=1000, description="Target sample size (number of rows)")
+    size: int = Field(
+        default=1000, ge=0, description="Target sample size (number of rows)"
+    )
     seed: int | None = Field(
         default=42, description="Random seed for deterministic sampling"
     )

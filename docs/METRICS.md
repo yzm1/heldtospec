@@ -11,14 +11,16 @@ This document provides a comprehensive reference for all built-in metrics in Qui
 - [Validity Checks](#validity-checks)
 - [Referential Integrity](#referential-integrity)
 - [Table Health](#table-health)
-- [Advanced & Stability](#advanced--stability)
-- [Research & Experimental](#research--experimental)
+- [Advanced & Stability](#advanced-stability)
+- [Research & Experimental](#research-experimental)
 
 ---
 
 ## Overview
 
-Quivra includes 70 built-in metrics across several categories. Metrics can be:
+Quivra includes 83 registered core metric names across several categories. One
+of those names, `ResearchSourceUrlValidity`, is a compatibility alias for the
+snake-case spelling.
 
 - **Non-parameterized:** Simple metrics that require no configuration
 - **Parameterized:** Metrics that accept parameters to customize behavior
@@ -33,12 +35,15 @@ All metrics operate on Polars LazyFrames and handle missing values gracefully.
 
 | Metric Name | Category | Description |
 |------------|----------|-------------|
-| `research_source_url_validity` | Research | HTTP-checks URLs in a column. Makes outbound network requests; requires `allow_network: true`. |
 | `allowed_values` | Validity | Checks if values are in a whitelist. |
 | `business_hours_check` | Table | Checks if timestamps are within business hours. |
+| `cardinality_match` | Integrity | Checks detected join cardinality against an expected type. |
 | `cardinality_ratio` | Integrity | Calculates FK:PK ratio (children per parent). |
+| `cardinality_violations` | Integrity | Counts keys that violate an expected cardinality. |
 | `column_cardinality` | Completeness | Counts unique values. |
+| `column_entropy` | Advanced | Shannon entropy of a value distribution. |
 | `column_existence` | Completeness | Checks if columns exist. |
+| `column_kurtosis` | Advanced | Kurtosis of a numeric distribution. |
 | `column_length_stats` | Basic Stats | String length statistics. |
 | `column_max` | Basic Stats | Max value. |
 | `column_max_length` | Basic Stats | Max string length. |
@@ -49,12 +54,14 @@ All metrics operate on Polars LazyFrames and handle missing values gracefully.
 | `column_null_percentage` | Basic Stats | Percentage of nulls. |
 | `column_order_check` | Table | Checks column order. |
 | `column_percentile` | Basic Stats | Computes p-th percentile. |
+| `column_skewness` | Advanced | Skewness of a numeric distribution. |
 | `column_stddev` | Basic Stats | Standard deviation. |
 | `column_sum` | Basic Stats | Sum of values. |
 | `column_uniqueness_percentage` | Basic Stats | Percentage of unique values. |
 | `composite_key_unique` | Integrity | Checks uniqueness of composite key. |
 | `correlation_bounds` | Advanced | Checks correlation between columns. |
 | `cross_run_output_stability` | Stability | Stability of ordered data. |
+| `data_age_hours` | Table | Age in hours since the newest timestamp. |
 | `data_exists_in_slice` | Basic Stats | Checks if data exists. |
 | `date_format_consistency` | Validity | Checks date format. |
 | `duplicate_row_count` | Completeness | Counts duplicate rows. |
@@ -70,7 +77,9 @@ All metrics operate on Polars LazyFrames and handle missing values gracefully.
 | `gap_detection` | Completeness | Detects gaps in time series. |
 | `join_key_uniqueness` | Integrity | Pre-join validation of key uniqueness. |
 | `json_parseable` | Validity | Checks if strings are valid JSON. |
-| `judge_expert_score_consistency` | Research | Consistenty of judge vs expert scores. |
+| `join_cardinality` | Integrity | Detects whether a relationship is 1:1, 1:N, N:1, or N:M. |
+| `judge_expert_score_consistency` | Research | Consistency of judge vs expert scores. |
+| `ks_test` | Advanced | Kolmogorov-Smirnov distance between two numeric columns. |
 | `late_arriving_data` | Completeness | Checks for late data. |
 | `leading_trailing_whitespace` | Validity | Checks for whitespace issues. |
 | `lookup_coverage` | Integrity | Percentage of parent values referenced. |
@@ -81,17 +90,22 @@ All metrics operate on Polars LazyFrames and handle missing values gracefully.
 | `orphan_rows` | Integrity | Returns orphan rows. |
 | `outlier_count` | Advanced | Counts outliers (IQR/Z-score). |
 | `partition_balance` | Table | Checks partition balance. |
+| `pearson_r` | Correlation | Pearson correlation from predictor columns to a target. |
 | `percentile_bounds` | Advanced | Checks if percentile is in range. |
 | `phone_format` | Validity | Validates phone number format. |
 | `primary_key_valid` | Integrity | Validates primary key (unique/non-null). |
+| `population_stability_index` | Advanced | Population Stability Index between two columns. |
 | `range_check` | Validity | Checks basic numeric range. |
 | `referential_integrity` | Integrity | Checks FK existence in parent. |
 | `referential_integrity_legacy` | Integrity | Legacy FK check. |
 | `referential_integrity_percentage` | Integrity | Percentage of FK violations. |
 | `regex_match` | Validity | Regex pattern matching. |
 | `research_source_hallucination_proxy` | Experimental | Substring/length heuristic for citations. Not an LLM check. |
+| `research_source_url_validity` | Research | HTTP-checks URLs in a column. Makes outbound network requests; requires `allow_network: true`. |
+| `ResearchSourceUrlValidity` | Research | Compatibility alias for `research_source_url_validity`. |
 | `row_count` | Basic Stats | Total row count. |
 | `row_count_range` | Basic Stats | Checks if row count is in range. |
+| `schema_drift` | Table | Compares the current schema with a reference schema. |
 | `schema_match` | Table | Checks schema consistency. |
 | `sequence_gaps` | Completeness | Detects gaps in integer sequence. |
 | `string_length_range` | Basic Stats | Checks string length range. |
@@ -101,7 +115,8 @@ All metrics operate on Polars LazyFrames and handle missing values gracefully.
 | `url_format` | Validity | Validates URL format. |
 | `uuid_format` | Validity | Validates UUID format. |
 | `value_anomaly_zscore` | Stability | Z-Score anomaly detection. |
-| `value_range` | Validity | Checks value range (alias/similar to range_check?). |
+| `value_range` | Validity | Counts rows outside one or two configured bounds. |
+| `volume_anomaly` | Stability | Compares row count with an expected baseline. |
 | `zero_variance_check` | Advanced | Checks for constant columns. |
 
 ---
@@ -147,7 +162,7 @@ Metrics for validating data types, formats, and value constraints.
 - **`allowed_values`**: Checks if values are in a whitelist.
 - **`date_format_consistency`** (Param: `format`): Checks conformance to date format spec.
 - **`email_format`**: Validates email address format.
-- **`encoding_check`**: Checks for Unicode replacement characters (``).
+- **`encoding_check`**: Checks for Unicode replacement characters (`U+FFFD`).
 - **`enum_check`** (Param: `allowed`): Checks percentage of values in allowed set.
 - **`forbidden_values`**: Checks if values are in a blacklist.
 - **`future_date_check`**: Checks percentage of dates in the future.
@@ -160,16 +175,19 @@ Metrics for validating data types, formats, and value constraints.
 - **`type_mismatch_check`**: Percentage of a String column's non-null values that look numeric (e.g. a number stored as a string). **Higher is worse — threshold it with `max:`, not `min:`.** This is the one validity percentage that runs the opposite way to its neighbours above, all of which report the share that is *valid*. "Looks numeric" is whatever Python's `float()` accepts, which includes `inf`, `nan`, `1e5` and `1_000`. A column with no non-null values reports no result rather than `0`.
 - **`url_format`**: Validates URL format.
 - **`uuid_format`**: Validates UUID strings.
-- **`value_range`**: Checks if values are within a specified range.
+- **`value_range`** (Params: `min_value`, `max_value`; at least one required): Counts values outside the bounds.
 
 ## Referential Integrity
 
 Metrics for validating relationships between tables and keys.
 
 - **`cardinality_ratio`** (Params: `column`, `parent`, `parent_column`, `ignore_nulls`): Calculates FK:PK ratio (average children per parent). Useful for monitoring relationship types (one-to-one, one-to-many) and detecting unexpected join fan-out.
+- **`cardinality_match`**: Compares detected join cardinality with an expected relationship type.
+- **`cardinality_violations`**: Counts keys that violate the expected relationship type.
 - **`composite_key_unique`** (Param: `columns`): Checks uniqueness of composite key.
 - **`foreign_key_null_rate`** (Param: `column`): Percentage of nulls in FK column.
 - **`join_key_uniqueness`** (Params: `columns`, `side`, `parent`, `parent_columns`, `threshold`): Pre-join validation of key uniqueness on left, right, or both sides. Prevents unexpected join behavior by checking uniqueness ratios before join execution.
+- **`join_cardinality`**: Detects whether a relationship is 1:1, 1:N, N:1, or N:M.
 - **`lookup_coverage`**: Percentage of parent table values referenced by child.
 - **`orphan_count`**: Count of FK values missing in parent (orphans).
 - **`orphan_rows`**: Returns sample rows that are orphans (for debugging).
@@ -186,8 +204,10 @@ Metrics for schema, partitions, and freshness.
 - **`business_hours_check`**: Checks timestamp alignment with business hours.
 - **`column_order_check`**: Verifies strict column ordering.
 - **`freshness_check`** (Param: `timestamp_col`, `max_age_seconds`): Verifies data is recent.
+- **`data_age_hours`**: Reports age in hours since the newest timestamp.
 - **`partition_balance`**: Checks for even distribution across partitions.
 - **`schema_match`**: validates DataFrame schema against expectation.
+- **`schema_drift`**: Compares current and reference schemas.
 - **`timestamp_ordering`**: Verifies chronological ordering of rows.
 
 ## Advanced & Stability
@@ -195,11 +215,18 @@ Metrics for schema, partitions, and freshness.
 Metrics for statistical analysis, anomalies, and drift.
 
 - **`correlation_bounds`**: Checks correlation between columns.
+- **`column_entropy`**: Calculates Shannon entropy.
+- **`column_kurtosis`**: Calculates numeric kurtosis.
+- **`column_skewness`**: Calculates numeric skewness.
 - **`cross_run_output_stability`**: Checks stability across runs (drift, stddev).
 - **`monotonic_check`** (Param: `direction`): Checks if values are monotonic.
 - **`outlier_count`** (Param: `method`, `threshold`): Counts outliers via IQR/Z-Score.
 - **`percentile_bounds`**: Checks if a percentile falls within range.
+- **`pearson_r`**: Calculates predictor-to-target Pearson correlation.
+- **`population_stability_index`**: Measures distribution shift between two columns.
+- **`ks_test`**: Calculates the two-sample Kolmogorov-Smirnov statistic.
 - **`value_anomaly_zscore`**: Z-Score based anomaly detection.
+- **`volume_anomaly`**: Compares row count with a configured baseline.
 - **`zero_variance_check`**: Checks if a column is constant.
 
 ## Research & Experimental
@@ -213,4 +240,5 @@ Metrics for specialized or LLM-based analysis.
 
 ---
 
-For implementation details, refer to `src/metrics/`.
+For implementation details, refer to `src/quivra/metrics/` and the optional
+packages under `packages/`.

@@ -6,7 +6,7 @@ Defines Pydantic models for configuring memory limits and monitoring behavior.
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class MemoryConfig(BaseModel):
@@ -70,8 +70,9 @@ class MemoryConfig(BaseModel):
             raise ValueError(f"Memory value {v} MB seems unreasonably large")
         return v
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
             "examples": [
                 {
                     "max_memory_mb": 8192,
@@ -83,8 +84,8 @@ class MemoryConfig(BaseModel):
                     "log_usage": True,
                 }
             ]
-        }
-    }
+        },
+    )
 
 
 class MemoryStats(BaseModel):

@@ -30,6 +30,13 @@ def test_analyze_string():
     assert stats.top_values["a"] == 2
 
 
+def test_analyze_string_counts_characters_not_utf8_bytes():
+    stats = analyze_string(pl.Series("value", ["é", "🙂"]))
+    assert stats.min_length == 1
+    assert stats.max_length == 1
+    assert stats.avg_length == 1.0
+
+
 def test_analyze_temporal():
     s = pl.Series([date(2023, 1, 1), date(2023, 1, 2), None])
     stats = analyze_temporal(s)

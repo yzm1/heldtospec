@@ -52,6 +52,8 @@ analysis_tasks:
           - name: regex_match
             parameters:
               pattern: "^\\d{3}-\\d{2}-\\d{4}$"
+    thresholds:
+      regex_match: {min: 100.0}
 
   # Check 3: PII Format Validation - Email
   - name: email_format_validation
@@ -62,6 +64,8 @@ analysis_tasks:
       - cols: ["email"]
         metrics:
           - email_format
+    thresholds:
+      email_format: {min: 1.0}
 
   # Check 4: PII Format Validation - Phone
   - name: phone_format_validation
@@ -74,6 +78,8 @@ analysis_tasks:
           - name: regex_match
             parameters:
               pattern: "^\\d{3}-\\d{3}-\\d{4}$"
+    thresholds:
+      regex_match: {min: 100.0}
 
   # Check 5: Patient ID uniqueness
   - name: patient_id_unique
@@ -99,3 +105,31 @@ analysis_tasks:
         metrics:
           - column_min
           - column_max
+
+  # Check 7: Discharge must not precede admission. Missing discharge dates are
+  # allowed for patients who remain admitted; malformed ISO dates fail too.
+  - name: admission_discharge_order
+    description: Discharge is absent or on/after admission
+    dataset: patients
+    scope: table
+    checks:
+      - name: expr_check
+        parameters:
+          expression: "discharge_date IS NULL OR discharge_date >= admission_date"
+          mode: boolean
+    thresholds:
+      expr_check: {min: 100.0}
+
+  # Check 8: ICD-10-like diagnosis code shape
+  - name: diagnosis_code_format
+    description: Diagnosis codes use the expected ICD-10-like format
+    dataset: patients
+    scope: each_column
+    column_metrics:
+      - cols: [diagnosis_code]
+        metrics:
+          - name: regex_match
+            parameters:
+              pattern: "^[A-Z]\\d{2}(\\.\\d{1,4})?$"
+    thresholds:
+      regex_match: {min: 100.0}

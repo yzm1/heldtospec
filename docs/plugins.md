@@ -1,455 +1,210 @@
-# Quivra Plugin System
+# Plugin System
 
-Quivra features a comprehensive plugin system allowing you to extend its capabilities without modifying the core codebase. The system is built on Python's native `entry_points` mechanism, enabling standard Python packages to register new functionality.
+Quivra discovers extensions through Python package entry points. An installed
+package can add file loaders, source handlers, outputs, metric bundles, scopes,
+or pipeline hooks without modifying Quivra itself.
 
-> **📖 See Also:**  
-> [PLUGIN_API_VERSIONING.md](PLUGIN_API_VERSIONING.md) - API versioning strategy and compatibility guarantees
+## Extension points
 
-## Extension Points
+| Entry-point group | Loaded object | Purpose |
+|---|---|---|
+| `quivra.loaders` | loader function | Read another file extension |
+| `quivra.ingest` | `DataSourcePlugin` class | Handle a `FileSource` or `DatabaseSource` |
+| `quivra.outputs` | `OutputTarget` class | Deliver completed validation results |
+| `quivra.metrics` | importable module | Register metrics on import |
+| `quivra.scopes` | `Scope` class | Define a slicing strategy |
+| `quivra.hooks` | `PipelineHook` class | Observe pipeline lifecycle events |
 
-Quivra presently supports five types of plugins:
+Inspect the active environment with:
 
-| Plugin Type | Entry Point Group | Use Case |
-|-------------|-------------------|----------|
-| **Data Loaders** | `quivra.loaders` | Support new file extensions (e.g., `.xyz`, `.custom`) |
-| **Data Sources** | `quivra.ingest` | Support complex data origins (e.g., Databases, APIs) |
-| **Output Targets** | `quivra.outputs` | Custom reporting & telemetry (e.g., Slack, Datadog) |
-| **Metrics** | `quivra.metrics` | Domain-specific analysis logic |
-| **Scopes** | `quivra.scopes` | Custom data slicing strategies (e.g., temporal windows) |
-| **Hooks** | `quivra.hooks` | Event-driven middleware (e.g., Audit Logging, Notifications) |
-
-**Plugin API Version:** v1 (Quivra 0.3.x)  
-**Compatibility:** Pin plugins to `quivra>=0.3.0,<0.4.0` for API stability
-
----
-
-## Entry Point Groups Reference
-
-This section provides a complete reference for all supported entry point groups.
-
-### `quivra.loaders` - File Format Loaders
-
-**Purpose**: Register functions that can load files with specific extensions into Polars LazyFrames.
-
-**Entry Point Name**: The file extension including the dot (e.g., `.xyz`, `.custom`)
-
-**Expected Signature**:
-```python
-def loader_function(path: str) -> pl.LazyFrame:
-    ...
+```bash
+quivra plugins
+quivra plugins list --verbose
+quivra plugins list --metrics
+quivra plugins list --loaders
+quivra plugins list --outputs
+quivra plugins entrypoints
 ```
 
-**pyproject.toml Example**:
+## File loaders
+
+The entry-point name is the file extension. A loader receives the path and may
+accept a projected column tuple:
+
+```python
+import polars as pl
+
+def read_xyz(
+    path: str,
+    columns: tuple[str, ...] | None = None,
+) -> pl.LazyFrame:
+    frame = pl.scan_csv(path)
+    return frame.select(list(columns)) if columns else frame
+```
+
 ```toml
 [project.entry-points."quivra.loaders"]
 ".xyz" = "my_package.loaders:read_xyz"
-".custom" = "my_package.loaders:read_custom"
 ```
 
-**Discovery**: Loaders are discovered at import time via `importlib.metadata.entry_points()`.
+A path-only loader is also accepted; Quivra retries without the `columns`
+keyword when the loader does not support projection.
 
----
+## Data-source handlers
 
-### `quivra.ingest` - Data Source Plugins
+A source handler implements the runtime-checkable `DataSourcePlugin` protocol.
+It is instantiated when entry points are discovered:
 
-**Purpose**: Register classes that can load data from non-file sources (APIs, databases, streams).
-
-**Entry Point Name**: A unique identifier for your source type
-
-**Expected Interface**: Must implement `DataSourcePlugin` protocol:
 ```python
-from quivra.ingest.base import DataSourcePlugin, DataSourceDefinition
 import polars as pl
 
-class MySource(DataSourcePlugin):
+from quivra.config import FileSource
+from quivra.ingest.base import DataSourceDefinition, DataSourcePlugin
+
+class ApiSchemeSource(DataSourcePlugin):
     def can_handle(self, source: DataSourceDefinition) -> bool:
-        """Return True if this plugin should handle the source."""
-        ...
+        return isinstance(source, FileSource) and source.path.startswith("api://")
 
     def load(self, source: DataSourceDefinition) -> pl.LazyFrame:
-        """Load and return the data as a LazyFrame."""
-        ...
+        # Resolve source.path and return the records.
+        return pl.LazyFrame({"value": []})
 ```
 
-**pyproject.toml Example**:
 ```toml
 [project.entry-points."quivra.ingest"]
-"kafka_source" = "my_package.sources:KafkaSource"
-"rest_api" = "my_package.sources:RestApiSource"
+api_source = "my_package.sources:ApiSchemeSource"
 ```
 
-**Discovery**: Plugins are instantiated and checked via `can_handle()` during source loading.
+`can_handle()` should be fast and side-effect free. Source plugins operate on
+the existing `FileSource | DatabaseSource` configuration union; custom keys are
+not accepted by those strict config models.
 
----
+## Output targets
 
-### `quivra.outputs` - Output Target Plugins
+An output class supplies `write(result, config)`. Its entry-point name is the
+`type` used in the YAML `outputs` list:
 
-**Purpose**: Register classes that handle pipeline results (notifications, metrics export, etc.).
-
-**Entry Point Name**: The `type` value used in YAML config (e.g., `slack`, `datadog`)
-
-**Expected Interface**: Must implement `OutputTarget` protocol:
 ```python
 from typing import Any
-from quivra.output.base import OutputTarget
 
-class MyOutput(OutputTarget):
+from quivra.output import OutputTarget
+
+class ArchiveOutput(OutputTarget):
     def write(self, result: Any, config: dict[str, Any]) -> None:
-        """Write results to the target destination."""
-        ...
+        result.results.write_parquet(config["path"])
 ```
 
-**pyproject.toml Example**:
 ```toml
 [project.entry-points."quivra.outputs"]
-"slack" = "my_package.outputs:SlackNotifier"
-"webhook" = "my_package.outputs:WebhookOutput"
+archive = "my_package.outputs:ArchiveOutput"
 ```
 
-**YAML Usage**:
 ```yaml
 outputs:
-  - type: slack
-    webhook_url: "https://..."
+  - type: archive
+    path: results/quality.parquet
 ```
 
-**Discovery**: Outputs are matched by `type` field in the outputs config section.
+See [Output Plugins](CUSTOM_OUTPUTS.md) for the result contract and bundled
+output types.
 
----
+## Metric bundles
 
-### `quivra.metrics` - Metric Bundles
+A metric entry point resolves to a module. Importing that module must execute
+the `@register` decorators:
 
-**Purpose**: Register modules containing metric functions decorated with `@register`.
-
-**Entry Point Name**: A unique identifier for your metric bundle
-
-**Expected Structure**: A module where metrics are defined using the `@register` decorator:
 ```python
-from quivra.registry import register
+# my_package/metrics.py
+import polars as pl
+from quivra import register
 
-@register
-def my_custom_metric(df: pl.LazyFrame, param: str) -> float:
-    """A custom metric implementation."""
-    ...
+@register(description="Count rows")
+def custom_row_count(df: pl.LazyFrame) -> int:
+    return df.select(pl.len()).collect().item()
 ```
 
-**pyproject.toml Example**:
 ```toml
 [project.entry-points."quivra.metrics"]
-"finance_metrics" = "my_company.metrics.finance"
-"compliance_checks" = "my_company.metrics.compliance"
+my_metrics = "my_package.metrics"
 ```
 
-**Discovery**: Modules are imported during Quivra startup, triggering `@register` decorators.
+See [Custom Metrics](CUSTOM_METRICS.md) for parameters, capabilities, testing,
+and `MetricResult`.
 
----
+## Scopes
 
-### `quivra.scopes` - Scope Strategies
+A scope entry point resolves to a subclass of `Scope`. The entry-point name is
+the configured scope name:
 
-**Purpose**: Register classes that define new ways to slice data for analysis.
-
-**Entry Point Name**: The `scope` name used in YAML config (e.g., `temporal_window`)
-
-**Expected Interface**: Must inherit from `quivra.scopes.strategies.base.Scope`:
-```python
-from quivra.scopes.strategies.base import Scope
-
-class TemporalScope(Scope):
-    def generate_slices(self, dataframe, task_config, validated_options):
-        # ... logic to yield slices ...
-        yield (label, slice_df)
-```
-
-**pyproject.toml Example**:
 ```toml
 [project.entry-points."quivra.scopes"]
-"temporal_window" = "my_package.scopes:TemporalScope"
+geo_region = "my_package.scopes:GeoRegionScope"
 ```
 
-**Discovery**: Available as `scope: temporal_window` in `analysis_tasks`.
+The class defines an options model, validates options against the input schema,
+and yields `(slice_data, context_metadata)` pairs from `generate_slices()`.
+See [Custom Scopes](CUSTOM_SCOPES.md) for a complete implementation.
 
----
+## Hooks
 
-### `quivra.hooks` - Event Middleware
-
-**Purpose**: Register classes that react to pipeline lifecycle events (e.g., pipeline start, task error).
-
-**Entry Point Name**: A unique identifier for the hook (e.g., `audit_logger`).
-
-**Expected Interface**: Must inherit from `quivra.hooks.base.PipelineHook`.
+Hook classes inherit `PipelineHook` and override only the lifecycle methods
+they need:
 
 ```python
 from quivra.hooks.base import PipelineHook
 
 class AuditHook(PipelineHook):
     def on_task_error(self, task, error):
-        print(f"ALERT: Task {task.name} failed with {error}")
+        print(f"{task.name}: {error}")
 ```
 
-**pyproject.toml Example**:
 ```toml
 [project.entry-points."quivra.hooks"]
-"audit_logger" = "my_package.hooks:AuditHook"
+audit = "my_package.hooks:AuditHook"
 ```
 
-**Discovery**: Loaded automatically by `HookManager` at pipeline startup.
+Available callbacks are `on_pipeline_start`, `on_data_source_loaded`,
+`on_task_start`, `on_task_success`, `on_task_error`, and `on_pipeline_end`.
+Hook exceptions are logged and do not stop other hooks from running.
 
----
+## Package layout
 
-### Discovering Installed Plugins
-
-Use Python's `importlib.metadata` to list installed plugins:
-
-```python
-from importlib.metadata import entry_points
-
-# List all Quivra entry point groups
-for group in ["quivra.loaders", "quivra.ingest", "quivra.outputs", "quivra.metrics", "quivra.scopes", "quivra.hooks"]:
-    eps = entry_points(group=group)
-    print(f"\n{group}:")
-    for ep in eps:
-        print(f"  {ep.name} -> {ep.value}")
-```
-
-Or use the CLI (if available):
-```bash
-quivra plugins list  # Shows all registered plugins
-```
-
----
-
-## 1. Data Loaders
-
-Use Data Loaders when you have a file-based workflow but need to support a custom file format that Quivra doesn't understand by default.
-
-### Interface
-
-A loader is a simple function that accepts a file path `str` and returns a `polars.LazyFrame`.
-
-```python
-import polars as pl
-
-def read_custom_format(path: str) -> pl.LazyFrame:
-    # Logic to parse file...
-    return pl.LazyFrame({...})
-```
-
-### Registration
-
-In your `pyproject.toml`:
-
-```toml
-[project.entry-points."quivra.loaders"]
-".custom" = "my_plugin.loaders:read_custom_format"
-```
-
-The entry point name (e.g., `.custom`) is the file extension this loader will handle.
-
----
-
-## 2. Data Sources
-
-Use Data Source plugins when you need to load data from something that isn't a file on disk—like a SQL database, a REST API, or a cloud stream.
-
-### Interface
-
-Plugins must implement the `DataSourcePlugin` protocol (`quivra.ingest.base.DataSourcePlugin`).
-
-```python
-from quivra.ingest.base import DataSourcePlugin, DataSourceDefinition
-import polars as pl
-
-class MyApiSource(DataSourcePlugin):
-    def can_handle(self, source: DataSourceDefinition) -> bool:
-        # Check if source config matches this plugin's schema
-        # e.g., source object has a 'type' attribute intended for this plugin
-        return getattr(source, "type", "") == "my_api"
-
-    def load(self, source: DataSourceDefinition) -> pl.LazyFrame:
-        # Connect to API and return LazyFrame
-        return pl.LazyFrame({...})
-```
-
-### Registration
-
-In your `pyproject.toml`:
-
-```toml
-[project.entry-points."quivra.ingest"]
-"my_api_source" = "my_plugin.sources:MyApiSource"
-```
-
----
-
-## 3. Output Targets (Telemetry)
-
-Output plugins handle the results of a Quivra run. This is the integration point for **Telemetry**, **CI/CD**, and **Reporting**. You can use this to send validation results to Slack, Datadog, S3, or custom dashboards.
-
-### Interface
-
-Plugins must implement the `OutputTarget` protocol (`quivra.output.base.OutputTarget`).
-
-```python
-from typing import Any
-from quivra.output.base import OutputTarget
-
-class SlackNotifier(OutputTarget):
-    def write(self, result: Any, config: dict[str, Any]) -> None:
-        """
-        Args:
-            result: The ValidationResult object containing metrics & status.
-            config: The dict section from 'outputs' in the YAML config.
-        """
-        if result.failed_checks > 0:
-            # Send alert to Slack
-            webhook_url = config.get("webhook_url")
-            # ... send POST request ...
-```
-
-### Registration
-
-In your `pyproject.toml`:
-
-```toml
-[project.entry-points."quivra.outputs"]
-"slack" = "my_plugin.outputs:SlackNotifier"
-```
-
-### Usage
-
-Once installed, users can reference your plugin in their `quivra.yaml`:
-
-```yaml
-outputs:
-  - type: slack
-    webhook_url: "https://hooks.slack.com/..."
-```
-
----
-
-## 4. Custom Metrics
-
-Metrics are the core logic of Quivra. You can bundle domain-specific metrics into a plugin package to share across teams.
-
-### Interface
-
-Metrics use the `@register` decorator. See [CUSTOM_METRICS.md](CUSTOM_METRICS.md) for implementation details.
-
-### Registration
-
-In your `pyproject.toml`:
-
-```toml
-[project.entry-points."quivra.metrics"]
-"marketing_bundle" = "my_company.metrics_bundle"
-```
-
-*Note: The entry point value should point to a module where your metrics are defined/imported, so the decorator runs on import.*
-
----
-
-## Developing a Plugin
-
-### Project Structure (Example)
-
-```
-quivra-plugins-marketing/
+```text
+quivra-my-plugin/
 ├── pyproject.toml
 └── src/
-    └── marketing_plugins/
+    └── quivra_my_plugin/
         ├── __init__.py
         ├── metrics.py
-        └── loaders.py
+        └── outputs.py
 ```
 
-### Testing
-
-You can verify your plugin is detected using the Python interactive shell:
-
-```python
-from importlib.metadata import entry_points
-print(entry_points(group="quivra.loaders"))
-```
-
-## See Also
-
-- [CUSTOM_METRICS.md](CUSTOM_METRICS.md) - Deep dive on Metric implementation
-- [LIBRARY_USAGE.md](LIBRARY_USAGE.md) - Using Quivra as a library
-
----
-
-## Community Plugins
-
-This section lists community-contributed plugins for Quivra. To add your plugin, submit a PR to the documentation.
-
-### Official Plugins
-
-These plugins are maintained by the Quivra team:
-
-| Plugin | Type | Description |
-|--------|------|-------------|
-| (Core) | All | Built-in loaders, metrics, and outputs |
-
-### Output Integrations
-
-| Plugin | Type | Description | Install |
-|--------|------|-------------|---------|
-| **Slack** (built-in) | output | Slack webhook notifications | Built into core |
-| *Coming soon* | output | Datadog metrics | `pip install quivra-datadog` |
-| *Coming soon* | output | PagerDuty alerts | `pip install quivra-pagerduty` |
-
-### Data Loaders
-
-| Plugin | Extension(s) | Description | Install |
-|--------|--------------|-------------|---------|
-| *Coming soon* | `.avro` | Apache Avro files | `pip install quivra-avro` |
-| *Coming soon* | `.orc` | ORC files | `pip install quivra-orc` |
-
-### Metric Bundles
-
-| Plugin | Domain | Description | Install |
-|--------|--------|-------------|---------|
-| *Coming soon* | Finance | Financial data validation | `pip install quivra-finance` |
-| *Coming soon* | Healthcare | HIPAA/HL7 compliance checks | `pip install quivra-healthcare` |
-
-### Submitting Your Plugin
-
-To list your plugin here:
-
-1. **Publish to PyPI**: Your plugin must be installable via `pip install`
-2. **Follow conventions**: Use `quivra-*` naming pattern
-3. **Document usage**: Include README with examples
-4. **Submit PR**: Add entry to this table in plugins.md
-
-### Plugin Development Tips
-
-1. **Namespace**: Use unique names to avoid conflicts
-2. **Dependencies**: Keep optional dependencies minimal
-3. **Testing**: Test against multiple Quivra versions
-4. **Versioning**: Follow semver for compatibility
+Generate the repository's working template with:
 
 ```bash
-# Create a new plugin package
-mkdir quivra-my-plugin
-cd quivra-my-plugin
-
-# Initialize with uv or pip
-uv init
-# or
-python -m venv .venv && source .venv/bin/activate
+quivra create-plugin quivra-my-plugin
 ```
 
-Example `pyproject.toml`:
+The generated project includes metric, loader, output, and test examples. Pin
+its Quivra dependency to the version series you test; see
+[Plugin Compatibility](PLUGIN_API_VERSIONING.md).
 
-```toml
-[project]
-name = "quivra-my-plugin"
-version = "0.1.0"
-dependencies = ["quivra>=0.3"]
+## Testing
 
-[project.entry-points."quivra.metrics"]
-my_plugin = "my_plugin.metrics"
+Test the callable directly, then test discovery from an installed wheel. The
+repository template demonstrates both metric execution and output payloads.
+Useful checks after installation are:
 
-[project.entry-points."quivra.outputs"]
-my_output = "my_plugin.outputs:MyOutput"
+```bash
+quivra plugins entrypoints
+quivra plugins list --verbose
+quivra --validate-config -c example.yaml
 ```
+
+## Bundled integrations
+
+Core includes the registered file loaders listed in the
+[configuration reference](CONFIG_REFERENCE.md#supported-file-formats) and the
+built-in outputs listed in [Output Plugins](CUSTOM_OUTPUTS.md#built-in-outputs).
+Optional metric distributions in this repository are `quivra-ml`,
+`quivra-stats`, and `quivra-llm`.

@@ -1,4 +1,5 @@
 import logging
+import os
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -6,7 +7,13 @@ import pytest
 from quivra.config import AnalysisTask, DataSourceDefinition, RootConfig
 from quivra.errors import ConfigError, QuivraError
 from quivra.pipeline_executor import PipelineExecutor
-from quivra.results import DegradationMode, ExecutionStatus, MetricResult, TaskResult
+from quivra.results import (
+    DegradationMode,
+    ExecutionStatus,
+    MetricResult,
+    RunResult,
+    TaskResult,
+)
 
 
 @pytest.fixture
@@ -164,3 +171,24 @@ def test_executor_datasource_failure(mock_build_ds, mock_cfg):
         assert (
             t.status == ExecutionStatus.SKIPPED or t.status == ExecutionStatus.FAILURE
         )
+
+
+def test_streaming_mode_scopes_polars_engine_affinity(mock_cfg, monkeypatch):
+    """Every built-in collect() should see streaming, without leaking globally."""
+    monkeypatch.delenv("POLARS_ENGINE_AFFINITY", raising=False)
+    observed = []
+    expected = RunResult(status=ExecutionStatus.SUCCESS)
+    executor = PipelineExecutor(streaming=True)
+
+    with patch.object(
+        executor,
+        "_execute",
+        side_effect=lambda *_args, **_kwargs: (
+            observed.append(os.environ.get("POLARS_ENGINE_AFFINITY")) or expected
+        ),
+    ):
+        result = executor.execute(mock_cfg)
+
+    assert result is expected
+    assert observed == ["streaming"]
+    assert "POLARS_ENGINE_AFFINITY" not in os.environ

@@ -5,8 +5,8 @@ This directory contains the documentation for Quivra, built with [MkDocs Materia
 ## Building the Docs
 
 ```bash
-# Install dependencies
-pip install "quivra[docs]"
+# From the repository root, install Quivra and the documentation tools
+pip install -e ".[docs]"
 
 # Or install directly
 pip install mkdocs-material mkdocstrings[python] pymdown-extensions
@@ -24,8 +24,8 @@ open http://127.0.0.1:8000
 ## Deployment
 
 ```bash
-# Deploy to GitHub Pages
-mkdocs gh-deploy
+# Build the site that a hosting workflow can publish
+mkdocs build --strict
 ```
 
 ## Structure

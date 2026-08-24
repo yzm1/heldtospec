@@ -304,3 +304,51 @@ analysis_tasks:
           - column_min
           - column_max
           - column_stddev
+
+  # ============================================
+  # REFERENTIAL INTEGRITY
+  # ============================================
+  - name: orders_customer_fk
+    description: All customer IDs in orders must exist in customers
+    dataset: orders
+    scope: table
+    references:
+      customers: customers
+    checks:
+      - name: referential_integrity
+        parameters:
+          column: customer_id
+          parent: customers
+          parent_column: customer_id
+    thresholds:
+      referential_integrity: {min: 1.0}
+
+  - name: orders_product_fk
+    description: All product IDs in orders must exist in products
+    dataset: orders
+    scope: table
+    references:
+      products: products
+    checks:
+      - name: referential_integrity
+        parameters:
+          column: product_id
+          parent: products
+          parent_column: product_id
+    thresholds:
+      referential_integrity: {min: 1.0}
+
+  - name: orders_warehouse_fk
+    description: All warehouse IDs in orders must exist in warehouses
+    dataset: orders
+    scope: table
+    references:
+      warehouses: warehouses
+    checks:
+      - name: referential_integrity
+        parameters:
+          column: warehouse_id
+          parent: warehouses
+          parent_column: warehouse_id
+    thresholds:
+      referential_integrity: {min: 1.0}

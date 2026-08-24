@@ -1,228 +1,155 @@
-# Quivra Library Usage Guide
+# Python Library Usage
 
-This guide explains how to use Quivra as a Python library in your own applications, distinct from the CLI. This allows you to integrate data quality checks directly into your ETL pipelines, notebooks, or services.
+The supported Python entry point is `quivra.validate`. It loads a YAML config
+or accepts an already validated `RootConfig`, executes its analysis tasks, and
+returns a `ValidationResult`.
 
-## Table of Contents
-1. [Quick Start (High-Level API)](#quick-start-high-level-api)
-2. [Core Components (Low-Level API)](#core-components-low-level-api)
-    - [Configuration Loading](#configuration-loading)
-    - [Data Ingestion](#data-ingestion)
-    - [Running Checks](#running-checks)
-3. [Runtime Features](#runtime-features)
-    - [Cancellation](#cancellation)
-    - [Timeouts](#timeouts)
-    - [Progress Reporting](#progress-reporting)
-    - [Retry Logic](#retry-logic)
-4. [Handling Results](#handling-results)
-
----
-
-## Quick Start (High-Level API)
-
-The easiest way to run Quivra programmatically is using `PipelineExecutor`. This orchestrates the entire process: loading data, verifying dependencies, and running all analysis tasks defined in your configuration.
+## Run a configuration
 
 ```python
 from pathlib import Path
-from quivra.config import ConfigLoader
-from quivra.pipeline_executor import PipelineExecutor
-from quivra.results import ExecutionStatus
 
-# 1. Load Configuration
-loader = ConfigLoader()
-config = loader.load_configs([Path("quivra.yaml")])
+import quivra
 
-# 2. Execute Pipeline
-executor = PipelineExecutor()
-result = executor.execute(config)
+result = quivra.validate(Path("quivra.yaml"))
 
-# 3. Check Results
-if result.status == ExecutionStatus.SUCCESS:
-    print("All checks passed!")
+print(f"passed={result.passed}")
+print(f"metrics={len(result.results)}")
+print(f"violations={len(result.violations)}")
+print(f"exit_code={result.exit_code}")
+```
+
+`config` may be a string path, a `Path`, or a `quivra.RootConfig`. Passing an
+unsupported type raises `ConfigError`.
+
+## Validate configuration without executing metrics
+
+```python
+import quivra
+
+if quivra.validate_config("quivra.yaml"):
+    print("Configuration is valid")
+```
+
+This uses Quivra's data-free validation mode. It parses and validates the
+configuration, loads registered metric packages, and checks that the declared
+metrics and scope capabilities are compatible. It does not run metric
+evaluation.
+
+The equivalent result-returning call is:
+
+```python
+result = quivra.validate("quivra.yaml", validate_config_only=True)
+```
+
+## Construct a config in Python
+
+Use the same keys as the YAML schema:
+
+```python
+import quivra
+
+config = quivra.RootConfig.model_validate({
+    "version": "0.2",
+    "sources": [{
+        "name": "customers",
+        "files": [{"alias": "input", "path": "data/customers.csv"}],
+    }],
+    "validate": [{
+        "name": "customer_quality",
+        "dataset": "customers",
+        "scope": "each_column",
+        "checks": ["column_null_percentage"],
+        "thresholds": {
+            "column_null_percentage": {"max": 5.0},
+        },
+    }],
+})
+
+result = quivra.validate(config)
+```
+
+See the [Configuration Reference](CONFIG_REFERENCE.md) for the complete model.
+
+## Handle results
+
+`ValidationResult` has these public attributes:
+
+| Attribute | Type | Meaning |
+|---|---|---|
+| `passed` | `bool` | `True` when the exit code is success |
+| `results` | `polars.DataFrame` | Metric result rows |
+| `violations` | `list[dict]` | Threshold violations |
+| `exit_code` | `int` | Quivra exit code |
+| `config` | `RootConfig \| None` | Resolved configuration |
+
+Each violation dictionary contains `metric`, `column`, `value`,
+`threshold_type`, and `threshold`:
+
+```python
+for violation in result.violations:
+    print(
+        f"{violation['metric']}[{violation['column']}] = "
+        f"{violation['value']} (required "
+        f"{violation['threshold_type']} {violation['threshold']})"
+    )
+```
+
+Use `to_dict()` or `to_json()` when passing a result to another system:
+
+```python
+payload = result.to_dict()
+json_text = result.to_json()
+```
+
+The Polars DataFrame remains available directly for filtering and export:
+
+```python
+import polars as pl
+
+errors = result.results.filter(
+    pl.col("value").cast(pl.String).str.starts_with("ERROR:")
+)
+result.results.write_parquet("quality-results.parquet")
+```
+
+## Error handling
+
+Catch public exceptions from the top-level package:
+
+```python
+import quivra
+
+try:
+    result = quivra.validate("quivra.yaml")
+except quivra.ConfigError as exc:
+    print(f"Configuration error: {exc}")
+except quivra.QuivraError as exc:
+    print(f"Validation could not run: {exc}")
 else:
-    print(f"Pipeline failed: {result.status}")
-    for task_res in result.tasks:
-        if not task_res.is_success:
-            print(f"Task '{task_res.task_name}' failed: {task_res.error}")
+    if not result.passed:
+        print(f"Data failed {len(result.violations)} threshold(s)")
 ```
 
-### Advanced Execution Options
+Threshold violations are returned as a non-passing result; they are not raised
+as configuration exceptions.
 
-You can inject runtime controls directly into the `execute` method:
+## Stable import surface
+
+Applications that want an explicitly versioned compatibility surface can use:
 
 ```python
-from quivra.timeout import TimeoutContext
-from quivra.cancellation import CancellationToken
-
-token = CancellationToken()
-timeout = TimeoutContext(seconds=300)  # 5 minute timeout
-
-result = executor.execute(
-    config,
-    cancellation_token=token,
-    timeout_ctx=timeout
-)
+from quivra.stable import STABLE_API_VERSION, validate
 ```
 
----
+The stable module currently reports API version `1.0` and re-exports the same
+runtime result and exception types as the main package.
 
-## Core Components (Low-Level API)
+## Extending Quivra
 
-For fine-grained control (e.g., checking only one specific dataframe, or running custom logic between steps), you can use the low-level components.
+The top-level package also exports `register`, `register_scope`, `MetricResult`,
+and `ScopeCapability` for extensions. See:
 
-### Configuration Loading
-
-Use `ConfigLoader` to parse and validate YAML configuration files into Python objects.
-
-```python
-from quivra.config import ConfigLoader
-from pathlib import Path
-
-loader = ConfigLoader()
-# Supports loading single or multiple files (merged)
-config = loader.load_configs([Path("base.yaml"), Path("overrides.yaml")])
-```
-
-### Data Ingestion
-
-Use `load_source` to load a data source definition into a Polars `LazyFrame`.
-
-```python
-from quivra.ingest import load_source
-
-source_def = config.sources[0]  # Get first source from config
-
-# Returns a polars.LazyFrame
-df = load_source(source_def)
-
-# You can now manipulate df using standard Polars API
-print(df.collect().head())
-```
-
-### Running Checks
-
-To run a specific validation task against a dataframe, use `run_analysis_task`. Note that you must provide the `scope_iterator` manually if creating a custom pipeline.
-
-```python
-from quivra.evaluator import run_analysis_task
-from quivra.scopes.strategies import get_scope
-
-task = config.validate[0]  # Get first validation task
-
-# 1. Prepare Scope Iterator (defines how to slice the data)
-scope_strategy = get_scope(task.scope)
-avail_cols = df.collect_schema().names()
-scope_opts = scope_strategy.get_validated_options(task, avail_cols)
-
-scope_iterator = scope_strategy.generate_slices(
-    dataset=df, 
-    task_config=task, 
-    options=scope_opts
-)
-
-# 2. Run Analysis
-results, exit_code, violations = run_analysis_task(
-    task_config=task,
-    input_data_context=df,
-    scope_iterator=scope_iterator
-)
-
-print(f"Generated {len(results)} metrics. Found {len(violations)} violations.")
-```
-
----
-
-## Runtime Features
-
-### Cancellation
-
-Quivra provides cooperative cancellation via `CancellationToken`. Pass this to long-running functions to allow aborting the operation.
-
-```python
-from quivra.cancellation import CancellationToken
-import threading
-import time
-
-token = CancellationToken()
-
-def run_job():
-    try:
-        executor.execute(config, cancellation_token=token)
-    except Exception as e:
-        print(f"Stopped: {e}")
-
-# Start job
-t = threading.Thread(target=run_job)
-t.start()
-
-# Cancel after 10 seconds
-time.sleep(10)
-token.cancel()
-t.join()
-```
-
-### Timeouts
-
-Use `TimeoutContext` to enforce strict time limits.
-
-```python
-from quivra.timeout import TimeoutContext
-
-# Limit execution to 60 seconds
-with TimeoutContext(60) as ctx:
-    executor.execute(config, timeout_ctx=ctx)
-```
-
-### Progress Reporting
-
-Progress reporting works via callback functions.
-> **Note:** Currently, `PipelineExecutor` does not expose progress callbacks. To monitor progress, you must use the Low-Level API components (`load_source`, `run_analysis_task`).
-
-```python
-def my_progress(current, total, message=None):
-    if total:
-        print(f"{current}/{total} ({current/total:.1%}) - {message}")
-    else:
-        print(f"{current} items processed...")
-
-# Pass to low-level functions
-df = load_source(source_def, on_progress=my_progress)
-run_analysis_task(task, df, iterator, on_progress=my_progress)
-```
-
-### Retry Logic
-
-Configure `RetryPolicy` to handle transient failures (network glitches, remote file locks).
-
-```python
-from quivra.retry import RetryPolicy
-
-policy = RetryPolicy(
-    max_attempts=5,
-    initial_delay=1.0,  # seconds
-    backoff_factor=2.0
-)
-
-# Pass to executor
-executor.execute(config, retry_policy=policy)
-```
-
----
-
-## Handling Results
-
-### RunResult (Pipeline Executor)
-The `PipelineExecutor.execute()` method returns a `RunResult` object:
-
-- `status`: `ExecutionStatus` (SUCCESS, FAILURE, PARTIAL, SKIPPED)
-- `tasks`: List of `TaskResult`
-- `global_errors`: List of strings (errors unrelated to specific tasks)
-- `start_time` / `end_time`: Unix timestamps
-
-### MetricResult (Low Level)
-`run_analysis_task` returns a list of dictionaries representing metric results. Common keys:
-
-- `metric`: string (Name of the metric)
-- `column`: string (Column name, or None for table-level)
-- `value`: any (The metric result)
-- `timestamp`: datetime
-- `tags`: dict (Metadata)
+- [Custom Metrics](CUSTOM_METRICS.md)
+- [Plugin System](plugins.md)
+- [API Versioning](API_VERSIONING.md)

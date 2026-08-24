@@ -191,12 +191,10 @@ if __name__ == "__main__":
 
 
 class TestTheAllExtraIsComplete:
-    """`quivra[all]` listed 16 of the 19 real extras.
+    """`quivra[all]` must name every implemented optional extra.
 
-    `cloud`, `hudi`, `orc` and `streaming` were defined and left out, so
-    `pip install quivra[all]` gave you neither the streaming JSON parser nor
-    ORC nor Hudi - the seventeenth hardcoded list in this audit that had
-    drifted from what the project actually declares.
+    The assertion is derived from the metadata so adding a new extra without
+    updating the aggregate is caught automatically.
     """
 
     META_EXTRAS = {"all", "docs", "dev", "test"}
@@ -229,6 +227,14 @@ class TestTheAllExtraIsComplete:
         extras = self._extras()
         unknown = sorted(self._named_in_all(extras) - set(extras))
         assert not unknown, f"named in `all` but not defined: {unknown}"
+
+    def test_core_extras_do_not_require_local_only_extension_packages(self):
+        extras = self._extras()
+        declared = " ".join(
+            requirement for group in extras.values() for requirement in group
+        )
+        assert "quivra-ml" not in declared
+        assert "quivra-llm" not in declared
 
     def test_scipy_is_declared_somewhere(self):
         """`ks_test` is a registered metric that needs SciPy, and SciPy was in

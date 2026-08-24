@@ -1,162 +1,107 @@
-# Custom Scopes Guide
+# Custom Scopes
 
-This guide explains how to implement custom scopes (slicing strategies) for Quivra.
+Scopes decide what data slice a metric receives. A custom scope is a subclass
+of `Scope` registered under the name used by `validate[].scope`.
 
----
+Built-in names are `table`, `each_column`, `each_row`, `per_group`, `sampled`,
+`partitioned`, `windowed`, `column_range`, and `correlation`. Third-party names
+are loaded from the `quivra.scopes` entry-point group.
 
-## What Are Scopes?
+## Implement a scope
 
-Scopes define how data is partitioned before metrics are applied. Built-in scopes include:
-
-| Scope | Description |
-|-------|-------------|
-| `table` | Entire dataset as one slice |
-| `each_column` | Each column separately |
-| `each_row` | Each row separately |
-| `per_group` | Group by specified columns |
-| `sampled` | Random sample of data |
-| `partitioned` | Partition by column values |
-| `windowed` | Time-based windows |
-| `column_range` | Range of columns |
-| `correlation` | Column pairs for correlation |
-
----
-
-## Scope Architecture
-
-All scopes inherit from `Scope` abstract base class and use the `@register_scope` decorator:
-
-```
-Scope (ABC)
-  ├── TableScope ("table")
-  ├── EachColumnScope ("each_column")
-  ├── PerGroupScope ("per_group")
-  ├── SampledScope ("sampled")
-  └── YourCustomScope ("your_scope")
-```
-
----
-
-## Creating a Custom Scope
-
-### Step 1: Define Options Model
-
-Create a Pydantic model for your scope's configuration:
-
-```python
-from pydantic import Field
-from quivra.config import BaseScopeOptions
-
-class GeoBoundingBoxOptions(BaseScopeOptions):
-    """Options for geographic bounding box scope."""
-    
-    lat_column: str = Field(..., description="Column containing latitude")
-    lon_column: str = Field(..., description="Column containing longitude")
-    min_lat: float = Field(..., description="Minimum latitude")
-    max_lat: float = Field(..., description="Maximum latitude")
-    min_lon: float = Field(..., description="Minimum longitude")
-    max_lon: float = Field(..., description="Maximum longitude")
-```
-
-### Step 2: Implement Scope Class
+This example filters a dataset to a geographic bounding box and yields one
+LazyFrame:
 
 ```python
 from typing import Any, Iterator
+
 import polars as pl
+from pydantic import Field
+
+from quivra import ScopeCapability, register_scope
 from quivra.config import AnalysisTask, BaseScopeOptions
-from quivra.capabilities import ScopeCapability
-from quivra.scopes.strategies.base import Scope
-from quivra.scopes import register_scope
+from quivra.errors import ConfigError, ScopeError
+from quivra.scopes import Scope
+
+class GeoBoundingBoxOptions(BaseScopeOptions):
+    lat_column: str = Field(description="Latitude column")
+    lon_column: str = Field(description="Longitude column")
+    min_lat: float
+    max_lat: float
+    min_lon: float
+    max_lon: float
 
 @register_scope("geo_bounding_box")
 class GeoBoundingBoxScope(Scope):
-    """Scope that filters to a geographic bounding box."""
-    
-    scope_name = "geo_bounding_box"
     options_model = GeoBoundingBoxOptions
-    
-    # Define what this scope provides
-    provides_capabilities: set[ScopeCapability] = {
+    provides_capabilities = {
         ScopeCapability.PROVIDES_FULL_DATASOURCE,
     }
-    
+
     def validate_options_against_schema(
         self,
         parsed_options: BaseScopeOptions,
         available_columns: list[str],
         task_name: str,
     ) -> None:
-        """Validate that required columns exist."""
-        opts = parsed_options
-        for col in [opts.lat_column, opts.lon_column]:
-            if col not in available_columns:
-                raise ConfigError(
-                    f"Column '{col}' not found in task '{task_name}'. "
-                    f"Available: {available_columns}"
-                )
-    
+        if not isinstance(parsed_options, GeoBoundingBoxOptions):
+            raise ScopeError("Internal scope-options type mismatch")
+
+        missing = [
+            column
+            for column in (parsed_options.lat_column, parsed_options.lon_column)
+            if column not in available_columns
+        ]
+        if missing:
+            raise ConfigError(
+                f"Task '{task_name}' is missing columns: {missing}"
+            )
+        if parsed_options.min_lat > parsed_options.max_lat:
+            raise ConfigError("min_lat must not exceed max_lat")
+        if parsed_options.min_lon > parsed_options.max_lon:
+            raise ConfigError("min_lon must not exceed max_lon")
+
     def generate_slices(
         self,
         dataframe: pl.LazyFrame,
         task_config: AnalysisTask,
         validated_options: BaseScopeOptions,
     ) -> Iterator[tuple[Any, dict[str, Any]]]:
-        """Generate a single slice filtered to the bounding box."""
+        if not isinstance(validated_options, GeoBoundingBoxOptions):
+            raise ScopeError("Internal scope-options type mismatch")
         opts = validated_options
-        
-        # Filter to bounding box
+
         filtered = dataframe.filter(
-            (pl.col(opts.lat_column) >= opts.min_lat) &
-            (pl.col(opts.lat_column) <= opts.max_lat) &
-            (pl.col(opts.lon_column) >= opts.min_lon) &
-            (pl.col(opts.lon_column) <= opts.max_lon)
+            (pl.col(opts.lat_column) >= opts.min_lat)
+            & (pl.col(opts.lat_column) <= opts.max_lat)
+            & (pl.col(opts.lon_column) >= opts.min_lon)
+            & (pl.col(opts.lon_column) <= opts.max_lon)
         )
-        
-        # Yield single slice with context metadata
+
         yield filtered, {
             "scope": self.scope_name,
-            "bounding_box": {
-                "lat": [opts.min_lat, opts.max_lat],
-                "lon": [opts.min_lon, opts.max_lon],
-            }
+            "task_name": task_config.name,
         }
 ```
 
-### Step 3: Register Your Scope
+`@register_scope` assigns the class's `scope_name`, so it does not need to be
+repeated in the class body.
 
-The `@register_scope` decorator automatically registers your scope. To use it:
+## Use it in YAML
 
-**Option A: Import in your script**
-```python
-# my_scopes.py
-from quivra.scopes import register_scope
-from quivra.scopes.strategies.base import Scope
-
-@register_scope("my_custom_scope")
-class MyCustomScope(Scope):
-    ...
-
-# main.py
-import my_scopes  # Import triggers registration
-import quivra
-```
-
-**Option B: Entry point (for packages)**
-```toml
-# pyproject.toml
-[project.entry-points."quivra.scopes"]
-geo_bounding_box = "my_package.scopes:GeoBoundingBoxScope"
-```
-
----
-
-## Using Custom Scopes in Config
-
-Once registered, use your scope in YAML configs:
+Import the module before calling `quivra.validate`, or install it through an
+entry point. Then use the registered name normally:
 
 ```yaml
+sources:
+  - name: locations
+    files:
+      - alias: input
+        path: data/locations.parquet
+
 validate:
-  - name: check_geo_region
+  - name: bay_area_quality
+    dataset: locations
     scope: geo_bounding_box
     scope_options:
       lat_column: latitude
@@ -165,175 +110,68 @@ validate:
       max_lat: 38.0
       min_lon: -122.5
       max_lon: -121.5
-    default_metrics:
-      - row_count
-      - null_count
+    checks: [row_count]
 ```
 
----
+## Package entry point
 
-## Scope Capabilities
-
-Scopes declare their capabilities via `provides_capabilities`:
-
-| Capability | Description |
-|------------|-------------|
-| `ITERATES_OVER_COLUMNS` | Metrics process one column at a time from the slice |
-| `PROVIDES_AGGREGATE_SLICE` | Yields a multi-column slice for whole-slice metrics |
-| `PROVIDES_FULL_DATASOURCE` | Yields the entire data source as a single slice |
-| `PROVIDES_PREDICTOR_TARGET_PAIR` | Yields `(X, y)` for correlation analysis |
-| `ACCEPTS_DATASOURCE_GROUPING` | Can process data grouped by given columns |
-| `ACCEPTS_DATASOURCE_ORDERING` | Can process data ordered by given columns |
-| `ACCEPTS_COLUMN_RANGE_SLICING` | Selects a horizontal subset via `start_col,end_col` |
-
-These are the complete contents of `ScopeCapability` (`src/quivra/capabilities.py`).
-Referencing a name that isn't in that enum raises `AttributeError` at
-class-definition time, i.e. on import - not at run time.
-
-Capabilities help the engine optimize execution and validate metric compatibility.
-
----
-
-## Abstract Methods to Implement
-
-### `validate_options_against_schema`
-
-```python
-def validate_options_against_schema(
-    self,
-    parsed_options: BaseScopeOptions,
-    available_columns: list[str],
-    task_name: str,
-) -> None:
-    """Validate options against actual schema.
-    
-    Called after Pydantic validation. Use this to check:
-    - Column existence
-    - Column type compatibility
-    - Cross-field validation
-    
-    Raise ConfigError for validation failures.
-    """
+```toml
+[project.entry-points."quivra.scopes"]
+geo_bounding_box = "my_package.scopes:GeoBoundingBoxScope"
 ```
 
-### `generate_slices`
+During discovery Quivra loads the class, verifies that it subclasses `Scope`,
+and registers it under the entry-point name.
+
+## Required class members
+
+| Member | Purpose |
+|---|---|
+| `options_model` | Pydantic model used to parse `scope_options` |
+| `provides_capabilities` | Capabilities made available to metrics |
+| `validate_options_against_schema(...)` | Validate parsed options against actual column names |
+| `generate_slices(...)` | Yield `(slice_data, context_metadata)` pairs |
+
+The base `get_validated_options()` method parses the task's options with
+`options_model`, then calls `validate_options_against_schema()`.
+
+`BaseScopeOptions` already supplies `columns` and `exclude_columns`. A custom
+scope may use the base class's `resolve_columns()` helper to apply those
+filters.
+
+## Capabilities
+
+Use members of `ScopeCapability` only:
+
+| Capability | Meaning |
+|---|---|
+| `ITERATES_OVER_COLUMNS` | Metrics operate on columns selected from the slice |
+| `PROVIDES_AGGREGATE_SLICE` | A multi-column aggregate slice is available |
+| `PROVIDES_FULL_DATASOURCE` | The full source-shaped slice is available |
+| `PROVIDES_PREDICTOR_TARGET_PAIR` | Predictor/target data is available |
+| `ACCEPTS_DATASOURCE_GROUPING` | Grouping is supported |
+| `ACCEPTS_DATASOURCE_ORDERING` | Ordering is supported |
+| `ACCEPTS_COLUMN_RANGE_SLICING` | A horizontal column range is supported |
+
+Quivra compares a metric's required capabilities with this set before running
+the task.
+
+## Test the scope
 
 ```python
-def generate_slices(
-    self,
-    dataframe: pl.LazyFrame,
-    task_config: AnalysisTask,
-    validated_options: BaseScopeOptions,
-) -> Iterator[tuple[Any, dict[str, Any]]]:
-    """Generate data slices for metric computation.
-    
-    Yields:
-        Tuple of (slice_data, context_metadata)
-        - slice_data: LazyFrame, Series, or scalar
-        - context_metadata: Dict with scope context (e.g., column name, group key)
-    """
-```
-
----
-
-## Complete Example: Rolling Window Scope
-
-```python
-from typing import Any, Iterator
 import polars as pl
-from pydantic import Field
-from quivra.config import AnalysisTask, BaseScopeOptions
-from quivra.capabilities import ScopeCapability
-from quivra.scopes.strategies.base import Scope
-from quivra.scopes import register_scope
-from quivra.errors import ConfigError
 
-class RollingWindowOptions(BaseScopeOptions):
-    """Options for rolling time window scope."""
-    
-    time_column: str = Field(..., description="Timestamp column")
-    window_size: str = Field(..., description="Window size (e.g., '7d', '1h')")
-    step: str = Field(default="1d", description="Step between windows")
-
-@register_scope("rolling_window")
-class RollingWindowScope(Scope):
-    """Scope that generates rolling time windows."""
-    
-    scope_name = "rolling_window"
-    options_model = RollingWindowOptions
-    provides_capabilities: set[ScopeCapability] = {
-        ScopeCapability.ACCEPTS_DATASOURCE_GROUPING,
-    }
-    
-    def validate_options_against_schema(
-        self,
-        parsed_options: BaseScopeOptions,
-        available_columns: list[str],
-        task_name: str,
-    ) -> None:
-        opts = parsed_options
-        if opts.time_column not in available_columns:
-            raise ConfigError(
-                f"Time column '{opts.time_column}' not found in task '{task_name}'"
-            )
-    
-    def generate_slices(
-        self,
-        dataframe: pl.LazyFrame,
-        task_config: AnalysisTask,
-        validated_options: BaseScopeOptions,
-    ) -> Iterator[tuple[Any, dict[str, Any]]]:
-        opts = validated_options
-        
-        # Use Polars rolling window functionality
-        df = dataframe.collect()
-        time_col = opts.time_column
-        
-        # Sort by time
-        df = df.sort(time_col)
-        
-        # Generate windows using Polars rolling
-        window_df = df.rolling(
-            index_column=time_col,
-            period=opts.window_size,
-            offset="-" + opts.window_size,
-        )
-        
-        for window_start, window_data in window_df:
-            yield window_data.lazy(), {
-                "scope": self.scope_name,
-                "window_start": window_start,
-                "window_size": opts.window_size,
-            }
-```
-
----
-
-## Testing Custom Scopes
-
-```python
-import pytest
-import polars as pl
-from quivra.scopes import get_scope
 from quivra.config import AnalysisTask
+from quivra.scopes import get_scope
 
-def test_custom_scope_registration():
-    """Test that custom scope is registered."""
-    scope = get_scope("geo_bounding_box")
-    assert scope.scope_name == "geo_bounding_box"
-
-def test_custom_scope_generates_slices():
-    """Test slice generation."""
-    scope = get_scope("geo_bounding_box")
-    
-    df = pl.LazyFrame({
+def test_geo_scope():
+    frame = pl.LazyFrame({
         "latitude": [37.5, 38.5, 37.8],
         "longitude": [-122.0, -121.0, -122.2],
-        "value": [1, 2, 3],
     })
-    
     task = AnalysisTask(
-        name="test",
+        name="geo",
+        dataset="locations",
         scope="geo_bounding_box",
         scope_options={
             "lat_column": "latitude",
@@ -343,21 +181,22 @@ def test_custom_scope_generates_slices():
             "min_lon": -122.5,
             "max_lon": -121.5,
         },
-        default_metrics=["row_count"],
+        checks=["row_count"],
     )
-    
-    opts = scope.get_validated_options(task, ["latitude", "longitude", "value"])
-    slices = list(scope.generate_slices(df, task, opts))
-    
+
+    scope = get_scope(task.scope)
+    options = scope.get_validated_options(task, frame.collect_schema().names())
+    slices = list(scope.generate_slices(frame, task, options))
+
     assert len(slices) == 1
-    result_df = slices[0][0].collect()
-    assert len(result_df) == 2  # Only 2 points in bounding box
+    assert slices[0][0].collect().height == 2
 ```
 
----
+Also test invalid options, missing columns, empty frames, and compatibility with
+each metric intended for the scope.
 
-## See Also
+## See also
 
-- [Metrics Reference](METRICS.md) - Built-in metrics
-- [Custom Metrics Guide](CUSTOM_METRICS.md) - Creating custom metrics
-- [Configuration Reference](CONFIG_REFERENCE.md) - YAML configuration options
+- [Plugin System](plugins.md)
+- [Custom Metrics](CUSTOM_METRICS.md)
+- [Configuration Reference](CONFIG_REFERENCE.md)

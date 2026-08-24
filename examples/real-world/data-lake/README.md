@@ -25,7 +25,9 @@ Modern data lakes often follow star or snowflake schemas with fact and dimension
 | **Orphan product** | orders | ORD011 | References PROD999 (doesn't exist) |
 | **Orphan warehouse** | orders | ORD016 | References WH999 (doesn't exist) |
 
-> **Note**: True referential integrity checks (cross-table foreign key validation) require Quivra's cross-table validation features (Phase 13 in roadmap). This example demonstrates per-table validation patterns.
+The config declares the three dimension tables under each fact-table task's
+`references` map and checks all three foreign keys with
+`referential_integrity`.
 
 ## Validation Checks
 
@@ -81,7 +83,8 @@ quivra -c examples/real-world/data-lake/config.yaml --format json --out results.
 
 ## Expected Results
 
-All validation checks pass. The orphan foreign key references (CUST999, PROD999, WH999) would be detected by cross-table referential integrity checks (future feature).
+The per-table checks pass. The three referential-integrity tasks fail as
+intended, identifying the orphan customer, product, and warehouse references.
 
 ## Use Cases
 
@@ -122,21 +125,22 @@ This example is applicable for:
 
 ## Extending This Example
 
-### Cross-Table Validation (Future)
+### Cross-Table Validation
 ```yaml
-# When referential integrity feature is available:
 - name: orders_customer_fk
-  description: "All orders reference valid customers"
   dataset: orders
+  scope: table
   references:
-    table: customers
-    local_key: customer_id
-    foreign_key: customer_id
-  metrics:
-    - referential_integrity
+    customers: customers
+  checks:
+    - name: referential_integrity
+      parameters:
+        column: customer_id
+        parent: customers
+        parent_column: customer_id
   thresholds:
     referential_integrity:
-      min: 100.0
+      min: 1.0
 ```
 
 ### Additional Checks to Consider

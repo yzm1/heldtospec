@@ -1,13 +1,22 @@
-data_sources:
-  - name: main
-    path: ../../data/customers_transformed.csv
-    format: csv
+sources:
+  - name: customers_transformed
+    files:
+      - alias: customers
+        path: data/customers_transformed.csv
 
 validate:
-  - name: output_checks
-    dataset: main
+  - name: output_table
+    dataset: customers_transformed
     scope: table
-    checks:
-      - name: row_count
-        parameters:
-          min: 1000
+    checks: [row_count]
+    thresholds:
+      row_count: {min: 1}
+
+  - name: output_email_format
+    dataset: customers_transformed
+    scope: each_column
+    column_metrics:
+      - cols: [email]
+        metrics: [email_format]
+    thresholds:
+      email_format: {min: 1.0}

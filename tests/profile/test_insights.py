@@ -32,6 +32,8 @@ def test_insights_nulls():
 
     # no_null is unique so it gets a warning about candidate key
     assert "Unique column (candidate key)" in profile.columns["no_null"].warnings
+    assert "Unique column (candidate key)" not in profile.columns["some_null"].warnings
+    assert "Constant column (single value)" not in profile.columns["all_null"].warnings
 
 
 def test_insights_constant():

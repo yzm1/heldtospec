@@ -7,6 +7,7 @@ Quivra provides tools to visualize and analyze the dependencies within your data
 The lineage graph consists of the following node types:
 - **Dataset**: A logical dataset defined in `sources`.
 - **File**: A physical file loaded by a dataset.
+- **Database**: A masked database connection used by a dataset.
 - **Check**: An analysis task (validation rule).
 - **Column**: A specific column in a dataset.
 - **Metric**: A metric function (e.g., `row_count`, `min`, `max`).
@@ -71,12 +72,14 @@ quivra lineage deps -c config.yaml --check validate_revenue
 
 ### Validate Graph
 
-Check the lineage graph for broken references (e.g., a check referencing a non-existent column or dataset).
+Check the lineage graph for cycles, missing datasets, unknown metrics, and
+unused dataset/column nodes.
 
 ```bash
 quivra lineage validate -c config.yaml
 ```
-Output matches `quivra validate` schema checks but visualizes them as graph integrity errors.
+This validates relationships declared by the configuration; it does not load
+the data to compare column nodes with a physical file schema.
 
 ## Integration
 

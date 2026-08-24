@@ -37,8 +37,10 @@ def read_xyz(path: str) -> pl.LazyFrame:
 
         Then in your config:
             sources:
-              my_data:
-                path: data/measurements.xyz
+              - name: my_data
+                files:
+                  - alias: main
+                    path: data/measurements.xyz
     """
     # This example just wraps CSV parsing, but you could implement
     # any custom parsing logic here

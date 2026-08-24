@@ -1,32 +1,19 @@
-# API Versioning Strategy
+# API and Configuration Versioning
 
-This document describes Quivra's approach to versioning across configuration schemas, Python APIs, and CLI interfaces.
+Quivra has two distinct versions:
 
-## Overview
+- the installed package version, available as `quivra.__version__` and through
+  `quivra --version`;
+- the YAML configuration schema version, currently `v0.2`.
 
-Quivra uses [Semantic Versioning 2.0](https://semver.org/) for the package version (`quivra.__version__`) with the format `MAJOR.MINOR.PATCH`:
+The package is currently `0.3.x`; that does not imply a `v0.3` config schema.
 
-- **MAJOR**: Breaking changes to public APIs or configuration schemas
-- **MINOR**: New features that are backwards-compatible
-- **PATCH**: Bug fixes and security patches
+## Configuration Schema
 
-## Configuration Schema Versioning
-
-### Current Schema Version
-
-The current configuration schema version is **v0.2**. This is defined in:
-
-```python
-# src/quivra/config/versioning.py
-CURRENT_CONFIG_VERSION = SchemaVersion(0, 2)
-```
-
-### Version Field
-
-Configuration files can include an explicit `version` field:
+An explicit version is recommended:
 
 ```yaml
-version: "0.2"
+version: "v0.2"
 
 sources:
   - name: my_data
@@ -38,199 +25,93 @@ validate:
   - name: check_data
     dataset: my_data
     scope: table
-    checks:
-      - row_count
+    checks: [row_count]
 ```
 
-If `version` is omitted, Quivra infers it: a config carrying a current
-top-level key (`sources`, `datasets`, `data_sources`, `validate`,
-`analysis_tasks`) is treated as current, and anything else is treated as
-legacy v0.1 and auto-migrated.
+When `version` is absent, the migrator treats configs using current top-level
+vocabulary (`sources`, `datasets`, `data_sources`, `validate`, or
+`analysis_tasks`) as the current schema. Other shapes are treated as legacy
+`v0.1` input and migrated to `v0.2` when possible.
 
-### Migration System
-
-Quivra includes an automatic migration system that upgrades older configuration formats:
-
-```python
-# src/quivra/config/versioning.py
-
-class MigrationV0_1ToV0_2(Migration):
-    source_version = SchemaVersion(0, 1)
-    target_version = SchemaVersion(0, 2)
-```
-
-**Migration workflow:**
-1. `ConfigMigrator.detect_version()` identifies the config version
-2. If older than `CURRENT_CONFIG_VERSION`, migrations are applied in sequence
-3. Each migration transforms the config dict to the next version
-4. Warnings are logged for version downgrades (newer config with older library)
-
-### Adding New Migrations
-
-To add a migration from v0.2 to v0.3:
-
-```python
-@register_migration
-class MigrationV0_2ToV0_3(Migration):
-    source_version = SchemaVersion(0, 2)
-    target_version = SchemaVersion(0, 3)
-    description = "Add new_feature support"
-
-    def apply(self, data: dict[str, Any]) -> dict[str, Any]:
-        # Transform config structure
-        data["version"] = "0.3"
-        # ... apply transformations
-        return data
-```
-
-## Python API Versioning
-
-### Public API Surface
-
-The public API is defined by `src/quivra/__init__.py`:
-
-```python
-__all__ = [
-    "RootConfig",
-    "load_config",
-    "run_pipeline",
-    "ExitCode",
-    # ... other public exports
-]
-```
-
-**Stability guarantees:**
-- Symbols in `__all__` are considered public and follow semver
-- Internal modules (names starting with `_`) may change without notice
-- Submodules not re-exported in `__init__.py` are considered internal
-
-### Deprecation Policy
-
-1. **Deprecation warning**: Feature marked deprecated with `warnings.warn(DeprecationWarning)`
-2. **Documentation**: Deprecation noted in CHANGELOG and docstrings
-3. **Removal**: After at least one minor release, deprecated features may be removed in the next major version
-
-Example:
-```python
-import warnings
-
-def old_function():
-    warnings.warn(
-        "old_function is deprecated and will be removed in v1.0. "
-        "Use new_function instead.",
-        DeprecationWarning,
-        stacklevel=2
-    )
-    return new_function()
-```
-
-### Version Introspection
-
-```python
-import quivra
-
-print(quivra.__version__)  # e.g., "0.3.0"
-```
-
-## CLI Versioning
-
-### Command Stability
-
-CLI commands and flags follow these stability levels:
-
-| Level | Prefix | Meaning |
-|-------|--------|---------|
-| Stable | (none) | Will not change incompatibly |
-| Experimental | `--experimental-` | May change or be removed |
-| Internal | `--debug-` | For debugging only, no stability |
-
-### Version Display
+Use the migration command to preview or write an upgrade:
 
 ```bash
-quivra --version
-# quivra 0.3.0
+quivra migrate config old.yaml --dry-run
+quivra migrate config old.yaml -o upgraded.yaml
 ```
 
-### Exit Codes
+An in-place migration creates `old.yaml.bak` by default. Use `--no-backup` only
+when that backup is not wanted. A config declaring a version newer than the
+installed migrator supports is refused rather than rewritten.
 
-Exit codes are part of the stable API:
+## Python API
+
+The supported import surface is the set exported by `quivra.__all__`. Primary
+entry points include:
+
+```python
+from quivra import RootConfig, ValidationResult, validate, validate_config
+
+result = validate("config.yaml")
+if not result.passed:
+    for violation in result.violations:
+        print(violation)
+```
+
+`validate_config(...)` performs the data-free validation mode. Exception types,
+`MetricResult`, `register`, `register_scope`, and `ExitCode` are also exported;
+inspect `quivra.__all__` for the exact installed-version list.
+
+## CLI Exit Codes
 
 | Code | Meaning |
 |------|---------|
 | 0 | Success |
-| 1 | General error |
-| 2 | Configuration error |
+| 1 | Invalid configuration |
+| 2 | Data loading or ingest error |
 | 3 | Threshold violation |
+| 4 | Metric execution error |
+| 5 | Unexpected internal error |
+| 6 | Partial success under degradation mode |
+| 7 | Plugin error |
+| 8 | Timeout |
+| 9 | Cancellation |
 
-## Metrics Versioning
+Scripts should compare numeric codes or use `quivra.ExitCode` from Python.
 
-Metric behavior is versioned implicitly through the package version:
+## Metric Identifiers
 
-- Metric parameters are validated by Pydantic models
-- New parameters are added with defaults (backwards-compatible)
-- Behavior changes that affect results are documented in CHANGELOG
-
-### Metric Identifier Format
-
-Metrics are identified by name. To support future versioned metrics:
+Metrics are identified by their registered name. A metric specification is
+either a bare string or a mapping with `name` and `parameters`:
 
 ```yaml
-# Current (unversioned, uses latest)
-metrics:
+checks:
   - row_count
-
-# Future (explicit version)
-metrics:
-  - name: row_count
-    version: "1.0"
+  - name: range_check
+    parameters:
+      min: 0
+      max: 100
 ```
 
-## Output Schema Versioning
+There is no per-metric `version` key. Metric parameter metadata and callable
+signatures are validated against the installed registry, so pin the Quivra
+package when reproducibility across deployments matters.
 
-Output formats (JSON, Parquet) include schema information:
+## Output Compatibility
 
-```json
-{
-  "quivra_version": "0.3.0",
-  "schema_version": "1.0",
-  "results": [...]
-}
-```
+The direct CLI JSON, CSV, and Parquet formats serialize the result table. YAML
+and JUnit use their validation-report formatters. Configured JSON output targets
+may additionally wrap results with run metadata, pass/fail state, and
+violations. Consumers should choose one output mode, pin the package version,
+and validate the fields they rely on rather than assuming every format shares a
+single envelope.
 
-## Best Practices
+## Upgrade Practice
 
-### For Users
+1. Pin a compatible package range in deployment dependencies.
+2. Keep `version: "v0.2"` in checked-in configs.
+3. Preview config migrations and review the diff before writing.
+4. Test CLI exit codes and parsed output fields in CI when upgrading.
 
-1. **Pin versions** in `requirements.txt` or `pyproject.toml`:
-   ```toml
-   quivra = ">=0.3,<1.0"
-   ```
-
-2. **Include version in configs** for reproducibility:
-   ```yaml
-   version: "0.2"
-   ```
-
-3. **Test upgrades** in staging before production
-
-### For Contributors
-
-1. **Add migrations** when changing config schema
-2. **Update CHANGELOG** for all user-facing changes
-3. **Add deprecation warnings** before removing features
-4. **Update `__all__`** when adding public APIs
-
-## Version History
-
-| Config Version | Package Version | Changes |
-|----------------|-----------------|---------|
-| v0.1 | 0.1.x | Initial legacy format |
-| v0.2 | 0.2.x+ | Normalized sources/analysis_tasks structure |
-
----
-
-## See Also
-
-- [CONFIG_REFERENCE.md](CONFIG_REFERENCE.md) - Configuration syntax
-- [CHANGELOG.md](../CHANGELOG.md) - Release history
-- [plugins.md](plugins.md) - Plugin development
+See the [configuration reference](CONFIG_REFERENCE.md), [CLI reference](CLI.md),
+and repository [changelog](https://github.com/yzm1/quivra/blob/main/CHANGELOG.md).

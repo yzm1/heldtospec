@@ -1,6 +1,7 @@
 {
   "$defs": {
     "AnalysisTask": {
+      "additionalProperties": false,
       "description": "Configuration for an analysis task.\n\nAttributes:\n    name: Unique name for this task.\n    data_source_name: Name (alias) of the data source to analyze (YAML key: dataset).\n    scope: Validation scope strategy (e.g. \"each_column\", \"table\").\n    scope_options: Additional options for the scope strategy.\n    group_by: Shorthand for group_by option.\n    order_by: Shorthand for order_by option.\n    sample_size: Shorthand for sampling options (n).\n    sample_seed: Shorthand for sampling seed.\n    expr: Direct SQL expression to evaluate (added to default_metrics).\n    columns: Dictionary of column-specific metrics.\n    table: List of table-level metrics.\n    references: Mapping of aliases to other data sources for cross-table metrics.\n    default_metrics: List of metrics to apply to everything in scope.\n    column_metrics: Internal list of column-specific rules.\n    thresholds: Table-level metric thresholds.\n    column_thresholds: Column-level metric thresholds.\n    validators: Table-level validator configurations.\n    column_validators: Column-level validator configurations.\n    anomaly_detection: Configuration for anomaly detection.",
       "properties": {
         "name": {
@@ -8,30 +9,25 @@
           "title": "Name",
           "type": "string"
         },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional human-readable description of the validation task",
+          "title": "Description"
+        },
         "dataset": {
           "title": "Dataset",
           "type": "string"
         },
         "scope": {
-          "enum": [
-            "each_column",
-            "each_row",
-            "per_group",
-            "partitioned",
-            "sampled",
-            "table",
-            "column_range",
-            "correlation",
-            "windowed",
-            "column_global",
-            "grouped_column_iterative",
-            "slice_column_iterative",
-            "slice_aggregate",
-            "predictor_target_correlation",
-            "columns",
-            "grouped",
-            "aggregate"
-          ],
+          "minLength": 1,
           "title": "Scope",
           "type": "string"
         },
@@ -261,6 +257,7 @@
       "type": "object"
     },
     "AnomalyDetectionConfig": {
+      "additionalProperties": false,
       "description": "Configuration for anomaly detection within an AnalysisTask.",
       "properties": {
         "enabled": {
@@ -290,6 +287,7 @@
         },
         "min_samples": {
           "default": 10,
+          "minimum": 1,
           "title": "Min Samples",
           "type": "integer"
         }
@@ -298,6 +296,7 @@
       "type": "object"
     },
     "ColumnMetricRule": {
+      "additionalProperties": false,
       "properties": {
         "cols": {
           "items": {
@@ -416,6 +415,7 @@
       "type": "object"
     },
     "DataSourceDefinition": {
+      "additionalProperties": false,
       "description": "Data source definition with optional rate limiting.\n\nAttributes:\n    name: Data source name/alias\n    files: List of file or database sources\n    join: Join rules for multiple sources\n    contract: Path to data contract file (optional)\n    rate_limit: Source-specific rate limiting configuration (optional)",
       "properties": {
         "name": {
@@ -477,6 +477,7 @@
       "type": "object"
     },
     "DatabaseSource": {
+      "additionalProperties": false,
       "properties": {
         "alias": {
           "title": "Alias",
@@ -549,6 +550,7 @@
       "type": "object"
     },
     "DegradationPolicy": {
+      "additionalProperties": false,
       "description": "Configuration for handling partial failures during execution.",
       "properties": {
         "continue_on_error": {
@@ -749,6 +751,7 @@
       "type": "object"
     },
     "FileSource": {
+      "additionalProperties": false,
       "description": "Configuration for a data source file.\n\nAttributes:\n    alias: Unique identifier for this data source.\n    path: File path or URL (s3://, http://).\n    cols: Columns to select (\"All\", \"None\", or list of names).\n    rename: Dictionary mapping old column names to new names.\n    row_filter: Optional SQL-like filter expression (e.g., \"age > 21\").\n    data_path: Path to data list within JSON/YAML structure (e.g. \"results.items\").\n    xpath: XPath expression for extracting records from XML.\n    json_prefix: ijson-style prefix for streaming large JSON files.\n    json_columns_to_normalize: List of JSON/Struct columns to flatten/normalize.\n    table: Table name for database or multi-component sources (e.g. SQLite).\n    query: SQL query for database sources.\n    sampling: Configuration for downsampling the data.",
       "properties": {
         "alias": {
@@ -895,6 +898,7 @@
       "type": "object"
     },
     "HealthConfig": {
+      "additionalProperties": false,
       "properties": {
         "enabled": {
           "default": false,
@@ -903,6 +907,8 @@
         },
         "port": {
           "default": 8080,
+          "maximum": 65535,
+          "minimum": 0,
           "title": "Port",
           "type": "integer"
         },
@@ -916,6 +922,8 @@
       "type": "object"
     },
     "JoinRule": {
+      "additionalProperties": false,
+      "description": "A join between two file aliases within a data source.\n\n`outer` is accepted and still works, but Polars renamed it to `full` in\n0.20.29 and warns on every use. Both spellings are allowed here so\nexisting configs keep loading; `outer` is normalised to `full` before\nreaching Polars.",
       "properties": {
         "left": {
           "title": "Left",
@@ -932,6 +940,7 @@
             "left",
             "right",
             "outer",
+            "full",
             "cross",
             "semi",
             "anti"
@@ -948,6 +957,7 @@
       "type": "object"
     },
     "LoggingConfig": {
+      "additionalProperties": false,
       "description": "Configuration for application logging.",
       "properties": {
         "format": {
@@ -961,6 +971,13 @@
         },
         "level": {
           "default": "INFO",
+          "enum": [
+            "DEBUG",
+            "INFO",
+            "WARNING",
+            "ERROR",
+            "CRITICAL"
+          ],
           "title": "Level",
           "type": "string"
         }
@@ -969,6 +986,7 @@
       "type": "object"
     },
     "MemoryConfig": {
+      "additionalProperties": false,
       "description": "Configuration for memory limits and monitoring.\n\nAttributes:\n    max_memory_mb: Maximum memory usage in MB (None = no limit)\n    buffer_mb: Safety buffer to preserve when checking available memory\n    check_before_load: Whether to check memory before loading data\n    streaming_fallback: Enable streaming mode if memory is insufficient\n    gc_threshold_mb: Trigger garbage collection when usage exceeds this\n    monitor_interval_sec: Interval for memory monitoring in background (0 = disabled)\n    log_usage: Log memory usage at key points",
       "examples": [
         {
@@ -1067,6 +1085,7 @@
       "type": "object"
     },
     "RateLimitConfig": {
+      "additionalProperties": false,
       "description": "Configuration for rate limiting data source requests.\n\nAttributes:\n    enabled: Whether rate limiting is enabled\n    requests_per_second: Maximum requests per second (None = unlimited)\n    burst_size: Maximum burst size (tokens in bucket)\n    max_concurrent: Maximum concurrent requests (None = unlimited)\n    retry_on_limit: Whether to retry when rate limited\n    retry_delay_sec: Initial retry delay in seconds (with exponential backoff)\n    max_retries: Maximum number of retry attempts",
       "examples": [
         {
@@ -1153,6 +1172,7 @@
       "type": "object"
     },
     "RuntimeConfig": {
+      "additionalProperties": false,
       "description": "Runtime configuration for execution behavior.\n\nAttributes:\n    health: Health check configuration\n    logging: Logging configuration\n    memory: Memory limits and monitoring (optional)\n    rate_limit: Rate limiting for remote sources (optional)",
       "properties": {
         "health": {
@@ -1171,7 +1191,7 @@
             }
           ],
           "default": null,
-          "description": "Memory limits and monitoring configuration"
+          "description": "Memory limits and monitoring configuration. NOT YET ENFORCED - accepted and validated, but no component reads it."
         },
         "rate_limit": {
           "anyOf": [
@@ -1183,7 +1203,7 @@
             }
           ],
           "default": null,
-          "description": "Rate limiting configuration for remote data sources"
+          "description": "Rate limiting configuration for remote data sources. NOT YET ENFORCED - quivra.ratelimit.TokenBucket exists but is not wired into the ingest path."
         }
       },
       "title": "RuntimeConfig",
@@ -1200,6 +1220,7 @@
         "size": {
           "default": 1000,
           "description": "Target sample size (number of rows)",
+          "minimum": 0,
           "title": "Size",
           "type": "integer"
         },
@@ -1251,6 +1272,7 @@
       "type": "string"
     },
     "ThresholdRule": {
+      "additionalProperties": false,
       "properties": {
         "min": {
           "anyOf": [
@@ -1315,8 +1337,22 @@
       "type": "object"
     }
   },
+  "additionalProperties": false,
   "description": "Root configuration for Quivra.\n\nSupports config inheritance and composition via extends/includes fields.\n\nAttributes:\n    extends: Path to parent config file to inherit from (optional)\n    includes: List of partial config files to merge (optional)\n    metadata: Configuration metadata\n    data_sources: Data source definitions\n    analysis_tasks: Validation tasks\n    document: Document validation tasks\n    metric_packages: Custom metric packages\n    degradation: Degradation policy\n    outputs: Output configurations\n    runtime: Runtime execution configuration",
   "properties": {
+    "version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Config schema version (e.g. '0.3'). Used by the migration layer to decide which upgrades to apply.",
+      "title": "Version"
+    },
     "extends": {
       "anyOf": [
         {

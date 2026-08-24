@@ -1,46 +1,30 @@
 sources:
   - name: customers
-    path: ../data/customers.csv
-    format: csv
+    files:
+      - alias: customers
+        path: data/customers.csv
 
-tasks:
-  - name: Customer Data Quality Checks
-    source: customers
+validate:
+  - name: customers_table
+    description: Customer row-count check
+    dataset: customers
     scope: table
-    metrics:
-      - name: row_count
-        min: 1
-      - name: completeness
-        columns:
-          - customer_id
-          - name
-          - email
-          - signup_date
-        min: 1.0
-      - name: uniqueness
-        column: customer_id
-        min: 1.0
-      - name: uniqueness
-        column: email
-        min: 1.0
-
+    checks: [row_count]
     thresholds:
-      - metric: row_count
-        min: 1
-      - metric: completeness
-        min: 1.0
-      - metric: uniqueness
-        min: 1.0
+      row_count: {min: 1}
 
-  - name: Email Format Validation
-    source: customers
-    scope: column
-    metrics:
-      - name: column_pattern
-        column: email
-        pattern: "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"
-        min: 0.95
-
+  - name: customers_columns
+    description: Required fields, unique identifiers, and email format
+    dataset: customers
+    scope: each_column
+    column_metrics:
+      - cols: [customer_id, name, email, signup_date]
+        metrics: [column_null_percentage]
+      - cols: [customer_id, email]
+        metrics: [column_uniqueness_percentage]
+      - cols: [email]
+        metrics: [email_format]
     thresholds:
-      - metric: column_pattern
-        min: 0.95
+      column_null_percentage: {max: 0.0}
+      column_uniqueness_percentage: {min: 100.0}
+      email_format: {min: 1.0}

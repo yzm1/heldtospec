@@ -60,7 +60,8 @@ Symptoms:
 What to do:
 - Check credentials (AWS env vars, profiles) and connectivity
 - Try the URL/path outside Quivra first
-- For JSON: remote JSON loading is not supported; convert to CSV/Parquet or download locally
+- Confirm the URL ends in a supported extension. Remote JSON is supported but
+  is downloaded and parsed eagerly; prefer CSV/Parquet for large remote data.
 
 ### Unsupported file type
 
@@ -119,11 +120,12 @@ When opening an issue, include:
 - The full error output and stack trace
 - OS + Python version
 
-Security-sensitive reports: see [SECURITY.md](../SECURITY.md).
+Security-sensitive reports: see the [security policy](https://github.com/yzm1/quivra/blob/main/SECURITY.md).
 
 ## Resource Management & Cleanup
 
-Quivra guarantees that resources (files, DB connections) are released even on error.
+Resources registered with Quivra's cleanup registry are released when their
+scope exits, including exceptional exits.
 
 ### Debugging Cleanup
 Enable DEBUG logs to see registered resources:
@@ -135,11 +137,20 @@ Look for:
 - "Executing cleanup task: ..."
 - "Global cleanup completed."
 
-crashes without cleanup:
-- Ensure `registry.install_signal_handlers()` is called if running as a script.
-- `kill -9` (SIGKILL) cannot be caught and will bypass cleanup. Use `kill -15` (SIGTERM).
+For a custom long-running process that uses the resource registry directly,
+install its signal handlers explicitly:
+
+```python
+from quivra.resources import cleanup_registry
+
+cleanup_registry.install_signal_handlers()
+```
+
+- `kill -9` (SIGKILL) cannot be caught and bypasses cleanup; use SIGTERM for a
+  graceful stop.
 
 ### Common Issues
 - **File Locked**: If a `ManagedTempFile` isn't deleted, check if some other process (or antivirus) locked it.
-- **Memory Leak**: Use `ManagedDataFrame` or `@ensure_cleanup` to scope memory usage.
+- **Memory Leak**: Import `ManagedDataFrame` or `ensure_cleanup` from
+  `quivra.resources` to scope managed objects.
 - **Scope Nesting**: Resources registered in a scope are ONLY cleaned when that scope exits.

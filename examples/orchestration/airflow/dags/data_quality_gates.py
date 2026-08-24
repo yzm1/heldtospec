@@ -37,11 +37,18 @@ def validate_source_data():
         logger.info(f"Source validation: {results.passed}")
 
         if not results.passed:
-            failed_tasks = [t for t in results.tasks if not t.passed]
-            error_msg = f"Source validation failed: {len(failed_tasks)} tasks"
+            error_msg = (
+                f"Source validation failed with {len(results.violations)} "
+                f"threshold violation(s); exit code {results.exit_code}"
+            )
             logger.error(error_msg)
-            for task in failed_tasks:
-                logger.error(f"  - {task.name}")
+            for violation in results.violations:
+                logger.error(
+                    "  - %s[%s]: %s",
+                    violation["metric"],
+                    violation["column"],
+                    violation["value"],
+                )
             raise ValueError(error_msg)
 
         return "success"
@@ -69,15 +76,16 @@ def validate_transformed_data(**context):
         results = validate(str(config_path))
 
         logger.info(f"Output validation: {results.passed}")
-        logger.info(f"Total tasks: {len(results.tasks)}")
+        logger.info(f"Metric results: {len(results.results)}")
 
         # Store validation results
         context["task_instance"].xcom_push(
             key="output_validation",
             value={
                 "passed": results.passed,
-                "total_tasks": len(results.tasks),
-                "failed_tasks": [t.name for t in results.tasks if not t.passed],
+                "metric_count": len(results.results),
+                "violation_count": len(results.violations),
+                "exit_code": results.exit_code,
             },
         )
 
@@ -112,8 +120,11 @@ def send_failure_alert(**context):
     )
 
     if validation_results:
-        failed_tasks = validation_results.get("failed_tasks", [])
-        logger.error(f"ALERT: Validation failed for tasks: {failed_tasks}")
+        logger.error(
+            "ALERT: Validation failed with %s violation(s); exit code %s",
+            validation_results.get("violation_count", 0),
+            validation_results.get("exit_code"),
+        )
     else:
         logger.error("ALERT: Validation error occurred")
 
@@ -161,21 +172,18 @@ with DAG(
     validate_output = BranchPythonOperator(
         task_id="validate_output",
         python_callable=validate_transformed_data,
-        provide_context=True,
     )
 
     # Load path (success)
     load = PythonOperator(
         task_id="load_to_warehouse",
         python_callable=load_to_warehouse,
-        provide_context=True,
     )
 
     # Alert path (failure)
     alert = PythonOperator(
         task_id="send_failure_alert",
         python_callable=send_failure_alert,
-        provide_context=True,
     )
 
     # End task (both branches converge here)

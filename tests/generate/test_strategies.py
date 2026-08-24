@@ -222,17 +222,20 @@ class TestNumericColumnsHonourAllowedValues:
 
 
 class TestUnimplementedOptionsAreNotSilent:
-    def test_an_unimplemented_numeric_distribution_warns(self, caplog):
+    def test_exponential_numeric_distribution_is_skewed_and_bounded(self):
         from quivra.generate.models import DataType, DistributionType
 
-        with caplog.at_level("WARNING"):
-            _values(
-                data_type=DataType.INTEGER,
-                min_value=1,
-                max_value=10,
-                distribution=DistributionType.EXPONENTIAL,
-            )
-        assert "does not implement" in caplog.text
+        values = _values(
+            rows=1000,
+            data_type=DataType.FLOAT,
+            min_value=0,
+            max_value=10,
+            distribution=DistributionType.EXPONENTIAL,
+            distribution_params={"rate": 1.0},
+        )
+        assert min(values) >= 0
+        assert max(values) <= 10
+        assert sum(value < 2 for value in values) > 750
 
     def test_a_distribution_on_a_temporal_column_warns(self, caplog):
         from quivra.generate.models import DataType, DistributionType

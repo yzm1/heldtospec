@@ -50,29 +50,29 @@ def validated_orders(context: AssetExecutionContext, raw_orders: dict) -> dict:
         context.log.info(
             f"Validation complete: {'PASSED' if results.passed else 'FAILED'}"
         )
-        context.log.info(f"Total tasks: {len(results.tasks)}")
-        context.log.info(f"Passed: {sum(1 for t in results.tasks if t.passed)}")
-        context.log.info(f"Failed: {sum(1 for t in results.tasks if not t.passed)}")
+        context.log.info(f"Metric results: {len(results.results)}")
+        context.log.info(f"Threshold violations: {len(results.violations)}")
 
         # Attach validation results as metadata (visible in Dagster UI)
         context.add_output_metadata(
             {
                 "validation_passed": results.passed,
-                "total_tasks": len(results.tasks),
-                "passed_tasks": sum(1 for t in results.tasks if t.passed),
-                "failed_tasks": sum(1 for t in results.tasks if not t.passed),
+                "metric_count": len(results.results),
+                "violation_count": len(results.violations),
+                "quivra_exit_code": results.exit_code,
                 "raw_data_path": MetadataValue.path(raw_orders["path"]),
             }
         )
 
         # If validation failed, raise exception to prevent downstream execution
         if not results.passed:
-            failed_tasks = [t for t in results.tasks if not t.passed]
             error_details = "\n".join(
-                [f"  - {t.name}: {t.error}" for t in failed_tasks]
+                f"  - {v['metric']}[{v['column']}]: {v['value']}"
+                for v in results.violations
             )
             error_msg = (
-                f"Validation failed: {len(failed_tasks)} task(s) did not pass\n"
+                f"Validation failed with {len(results.violations)} violation(s); "
+                f"exit code {results.exit_code}\n"
                 f"{error_details}"
             )
             context.log.error(error_msg)
@@ -85,7 +85,8 @@ def validated_orders(context: AssetExecutionContext, raw_orders: dict) -> dict:
             "data_path": raw_orders["path"],
             "validation_summary": {
                 "passed": results.passed,
-                "total_tasks": len(results.tasks),
+                "metric_count": len(results.results),
+                "violation_count": len(results.violations),
             },
         }
 

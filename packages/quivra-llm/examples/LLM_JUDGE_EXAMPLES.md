@@ -20,7 +20,7 @@ df = pl.DataFrame({
 })
 
 # Set up LLM provider
-provider = OpenAIProvider(model_name="gpt-4", api_key="your-key")
+provider = OpenAIProvider(model="gpt-4", api_key="your-key")
 
 # Define custom evaluation prompt
 prompt = """Evaluate the factual accuracy of this response on a scale of 0-10.
@@ -271,7 +271,7 @@ result = llm_judge(
 comparison_prompt = """Compare two responses to the same query.
 
 Query: {query}
-Response A: {response_a}
+Response A: {response}
 Response B: {response_b}
 
 Which response is better? Rate the difference:
@@ -336,20 +336,7 @@ Response: {response}
 Score (0-10):"""
 ```
 
-### 4. **Handle Temperature Settings**
-```python
-# For consistent judgments, use temperature=0
-provider = OpenAIProvider(model_name="gpt-4")
-result = llm_judge(
-    df.lazy(),
-    "response",
-    provider,
-    prompt,
-    # Provider should be configured with temperature=0 for deterministic judging
-)
-```
-
-### 5. **Batch Processing for Cost Efficiency**
+### 4. **Batch Processing**
 ```python
 # Process in larger batches when possible
 result = llm_judge(

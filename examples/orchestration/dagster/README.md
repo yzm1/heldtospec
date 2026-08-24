@@ -30,7 +30,7 @@ pip install -e ../../..
 
 ```bash
 pip install dagster==1.6.0 dagster-webserver==1.6.0
-pip install quivra>=0.3.0
+pip install -e ../../..
 ```
 
 ## Running the Examples
@@ -98,7 +98,7 @@ This demonstrates advanced patterns:
 - Multiple quality gates in one pipeline
 - Validation before and after transformation
 - Comprehensive logging and metadata
-- Production-ready pattern
+- Explicit quality-gate pattern
 
 **Try it:**
 ```bash
@@ -166,18 +166,23 @@ To adapt for your pipeline:
 1. **Update data sources** in config YAMLs:
    ```yaml
    sources:
-     my_data:
-       path: /path/to/your/data.parquet
-       format: parquet
+     - name: my_data
+       files:
+         - alias: input
+           path: /path/to/your/data.parquet
    ```
 
 2. **Modify validation tasks**:
    ```yaml
-   tasks:
-     - type: completeness
-       scope: my_data
-       columns: [customer_id, order_date]
-       threshold: 0.99
+   validate:
+     - name: required_fields
+       dataset: my_data
+       scope: each_column
+       columns:
+         customer_id: [column_null_percentage]
+         order_date: [column_null_percentage]
+       thresholds:
+         column_null_percentage: {max: 1.0}
    ```
 
 3. **Adjust asset logic** in Python files:
@@ -260,9 +265,9 @@ def validated_data(context: AssetExecutionContext) -> dict:
     
     context.add_output_metadata({
         "validation_passed": results.passed,
-        "total_tasks": len(results.tasks),
-        "passed_tasks": sum(1 for t in results.tasks if t.passed),
-        "failed_tasks": sum(1 for t in results.tasks if not t.passed),
+        "metric_count": len(results.results),
+        "violation_count": len(results.violations),
+        "quivra_exit_code": results.exit_code,
     })
     
     if not results.passed:
@@ -283,9 +288,11 @@ def validated_data(context: AssetExecutionContext) -> dict:
     
     results = validate("config.yaml")
     
-    for task in results.tasks:
-        status = "✓" if task.passed else "✗"
-        context.log.info(f"{status} {task.name}")
+    for violation in results.violations:
+        context.log.warning(
+            f"{violation['metric']}[{violation['column']}]: "
+            f"{violation['value']}"
+        )
     
     return {"status": "validated"}
 ```
@@ -297,11 +304,19 @@ def validated_data(context: AssetExecutionContext) -> dict:
 Modify a validation config to fail:
 
 ```yaml
-tasks:
-  - type: completeness
-    scope: orders
-    columns: [order_id]
-    threshold: 1.0  # Set to 100% - will likely fail
+sources:
+  - name: orders
+    files:
+      - alias: input
+        path: data/orders.csv
+validate:
+  - name: force_failure
+    dataset: orders
+    scope: each_column
+    columns:
+      order_id: [column_null_percentage]
+    thresholds:
+      column_null_percentage: {max: -1}  # Any computed percentage fails
 ```
 
 Materialize the asset and observe:
@@ -315,8 +330,10 @@ Point a config to a non-existent file:
 
 ```yaml
 sources:
-  my_data:
-    path: /nonexistent/file.csv
+  - name: my_data
+    files:
+      - alias: input
+        path: /nonexistent/file.csv
 ```
 
 Observe how the error is handled and logged.
@@ -381,8 +398,6 @@ dagster dev
 # Ensure Quivra is installed
 pip install -e ../../..  # From repository root
 
-# Or install from PyPI
-pip install quivra>=0.3.0
 ```
 
 ### Issue: Config files not found
@@ -442,17 +457,6 @@ dagster/
 - **Quivra Configuration**: `../../../docs/CONFIG_REFERENCE.md`
 - **Custom Metrics**: `../../../docs/CUSTOM_METRICS.md`
 - **Quivra CLI**: `../../../docs/CLI.md`
-
-### Future: quivra-dagster Package
-
-The examples use direct API calls to `quivra.validate()`. In the future, a separate `quivra-dagster` package will provide:
-
-- `@quivra_asset` decorator for automatic validation
-- `quivra_resource` for configuration management
-- Asset checks integration
-- Pre-built asset factories
-
-See [ADR-0019](../../../docs/ADR/0019-orchestrator-integration.md) for details.
 
 ## References
 

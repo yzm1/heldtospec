@@ -45,18 +45,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# === Machine Learning & AI ===
-# ml: Advanced ML-based metrics (anomaly detection, clustering quality, etc.)
-# Requires separate quivra-ml package for proper isolation
-ml = [
-    "quivra-ml",
-]
-# llm: LLM-based metrics (coherence, factuality, etc.)
-# Requires separate quivra-llm package with LLM provider integrations
-llm = [
-    "quivra-llm",
-]
-
 # === Data Source Connectors ===
 # db: Database connectivity via ConnectorX (PostgreSQL, MySQL, SQLite, etc.)
 # Enables direct database queries as data sources
@@ -83,14 +71,6 @@ delta = [
 # iceberg: Apache Iceberg table support for data lakehouse patterns
 iceberg = [
     "pyiceberg>=0.6.0",
-]
-# orc: Apache ORC columnar format support
-orc = [
-    "pyorc>=0.9.0",  # Pure Python ORC reader/writer
-]
-# hudi: Apache Hudi data lakehouse support
-hudi = [
-    "pyhudi>=0.1.0",  # Python client for Apache Hudi
 ]
 # duckdb: DuckDB integration for SQL queries on local/remote data
 # Enables SQL-based analysis and efficient in-process analytics
@@ -173,10 +153,11 @@ bigquery = [
 ]
 
 # === Convenience Extras ===
-# all: Install all optional data source connectors and metric packages
-# Every optional extra. `tests/unit/test_package_contents.py` asserts this
-# stays complete - it had drifted, omitting cloud, hudi, orc and streaming.
-all = ["quivra[ml]", "quivra[llm]", "quivra[db]", "quivra[excel]", "quivra[xml]", "quivra[delta]", "quivra[iceberg]", "quivra[orc]", "quivra[hudi]", "quivra[duckdb]", "quivra[streaming]", "quivra[stats]", "quivra[s3]", "quivra[gcs]", "quivra[azure]", "quivra[cloud]", "quivra[observability]", "quivra[memory]", "quivra[gsheets]", "quivra[snowflake]", "quivra[bigquery]"]
+# all: Install every optional feature implemented by the core distribution.
+# ML and LLM metrics are separate source packages under packages/ and are
+# installed explicitly; including their unpublished distribution names here
+# made `pip install -e ".[all]"` fail in a source checkout.
+all = ["quivra[db]", "quivra[excel]", "quivra[xml]", "quivra[delta]", "quivra[iceberg]", "quivra[duckdb]", "quivra[streaming]", "quivra[stats]", "quivra[s3]", "quivra[gcs]", "quivra[azure]", "quivra[cloud]", "quivra[observability]", "quivra[memory]", "quivra[gsheets]", "quivra[snowflake]", "quivra[bigquery]"]
 # docs: Documentation building with MkDocs Material
 docs = [
     "mkdocs>=1.5.0",
@@ -185,7 +166,7 @@ docs = [
     "pymdown-extensions>=10.7.0",
 ]
 # dev: Full development environment with testing, linting, and all optional deps
-# Note: excludes quivra[ml] and quivra[llm] as those require separate packages not on PyPI
+# Note: the ML and LLM extensions are separate local packages.
 dev = [
     "pytest>=8.3.5",
     "pytest-mock>=3.14",

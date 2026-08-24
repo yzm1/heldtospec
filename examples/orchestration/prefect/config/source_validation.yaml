@@ -1,13 +1,22 @@
-data_sources:
-  - name: main
-    path: ../../data/customers_raw.csv
-    format: csv
+sources:
+  - name: customers_raw
+    files:
+      - alias: customers
+        path: data/customers_raw.csv
 
 validate:
-  - name: source_checks
-    dataset: main
+  - name: source_table
+    dataset: customers_raw
     scope: table
-    checks:
-      - name: row_count
-        parameters:
-          min: 1000
+    checks: [row_count]
+    thresholds:
+      row_count: {min: 1}
+
+  - name: source_required_columns
+    dataset: customers_raw
+    scope: each_column
+    column_metrics:
+      - cols: [customer_id, name, email]
+        metrics: [column_null_percentage]
+    thresholds:
+      column_null_percentage: {max: 0.0}

@@ -13,13 +13,7 @@ Quivra is a **declarative data quality pipeline** powered by Polars. Define your
 
 ## Installation
 
-### From PyPI (when published)
-
-```bash
-pip install quivra
-```
-
-### From Source (current)
+### From source
 
 ```bash
 git clone https://github.com/yzm1/quivra.git
@@ -33,15 +27,13 @@ Quivra has optional packages for ML and LLM metrics.
 
 **ML Metrics (scikit-learn, etc.):**
 ```bash
-pip install -e ".[ml]"
-# or manually:
+pip install -e .
 pip install -e packages/quivra-ml
 ```
 
 **LLM Metrics (OpenAI, etc.):**
 ```bash
-pip install -e ".[llm]"
-# or manually:
+pip install -e .
 pip install -e packages/quivra-llm
 ```
 
@@ -63,7 +55,8 @@ quivra --show-completion
 ```
 
 After installation, you'll get autocomplete for:
-- Commands: `quivra run`, `quivra validate`, `quivra profile`, etc.
+- Commands: `quivra profile`, `quivra infer`, `quivra diff`, and the other
+  subcommands listed in the [CLI reference](CLI.md#subcommands).
 - Flags: `--config`, `--format`, `--help`, etc.
 
 For detailed setup and troubleshooting, see [Shell Completion](CLI.md#shell-completion) in the CLI docs.
@@ -174,21 +167,22 @@ Some popular ones:
 - **CSV** for spreadsheets: `--format csv`
 - **Parquet** for large results: `--format parquet --out results.parquet`
 
-### Work with Parquet or S3
+### Work with Parquet, HTTP, or S3
 
 Quivra supports:
 - Local files: `path: data.csv`, `path: data.parquet`
-- S3: `path: s3://bucket/data.parquet`
 - HTTP: `path: https://example.com/data.csv`
+- S3: `path: s3://bucket/data.parquet` after installing the S3 extra with
+  `pip install -e ".[s3]"` and configuring credentials for the environment
 
-Just change the `path`—no other config needed!
+The source `path` syntax is otherwise the same for local and remote files.
 
 ### Validate Before Running
 
 Check your config for typos:
 
 ```bash
-quivra -c config.yaml --validate
+quivra -c config.yaml --validate-config
 ```
 
 ## Learn More
@@ -202,7 +196,7 @@ quivra -c config.yaml --validate
 ## Community & Support
 
 - **GitHub Issues**: [https://github.com/yzm1/quivra/issues](https://github.com/yzm1/quivra/issues)
-- **Contributing**: See [CONTRIBUTING.md](../CONTRIBUTING.md)
-- **Security**: See [SECURITY.md](../SECURITY.md)
+- **Contributing**: See the [contribution guide](https://github.com/yzm1/quivra/blob/main/CONTRIBUTING.md)
+- **Security**: See the [security policy](https://github.com/yzm1/quivra/blob/main/SECURITY.md)
 
 Happy data quality checking! 🚀

@@ -85,6 +85,7 @@ class SchemaInferer:
                     nullable=nullable,
                     null_percentage=null_pct,
                     unique_percentage=unique_pct,
+                    source_dtype=str(series.dtype),
                     min_value=min_val,
                     max_value=max_val,
                     mean=mean_val,

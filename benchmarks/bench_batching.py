@@ -76,8 +76,8 @@ def main():
         "column_min",
         "column_stddev",
         "column_null_percentage",
-        ParameterizedMetric(name="column_percentile", parameters={"percentile": 0.5}),
-        ParameterizedMetric(name="column_percentile", parameters={"percentile": 0.9}),
+        ParameterizedMetric(name="column_percentile", parameters={"p": 50}),
+        ParameterizedMetric(name="column_percentile", parameters={"p": 90}),
         "column_median",
     ]
 

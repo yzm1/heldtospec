@@ -22,7 +22,27 @@ class HookManager:
 
     def __init__(self):
         self.hooks: list[PipelineHook] = []
+        #: Whether `on_pipeline_end` has fired for the run in progress. Read by
+        #: `PipelineExecutor.execute` so an abnormal exit can deliver the end
+        #: event exactly once. Reset by `on_pipeline_start`, so an executor
+        #: reused across runs starts each one clean.
+        self.end_notified = False
         self._load_plugins()
+
+    def register(self, hook: PipelineHook) -> None:
+        """Add a hook in process, alongside the ones from entry points.
+
+        Entry points were the only way in, so an in-process hook meant
+        appending to `manager.hooks` directly - which is what
+        `tests/unit/test_hooks.py` does twice. Every other extension point in
+        quivra has a `register` (`registry.py`, `stable.py`, `resources.py`);
+        this one did not.
+        """
+        if not isinstance(hook, PipelineHook):
+            raise TypeError(
+                f"hook must be a PipelineHook instance, got {type(hook).__name__}"
+            )
+        self.hooks.append(hook)
 
     def _load_plugins(self) -> None:
         """Load hooks from entry points."""
@@ -57,6 +77,7 @@ class HookManager:
             logger.warning(f"Error validating hook entry points: {e}")
 
     def on_pipeline_start(self, config: "RootConfig") -> None:
+        self.end_notified = False
         for hook in self.hooks:
             try:
                 hook.on_pipeline_start(config)
@@ -94,6 +115,7 @@ class HookManager:
                 logger.warning(f"Hook {hook} failed on_task_error: {e}")
 
     def on_pipeline_end(self, result: "RunResult") -> None:
+        self.end_notified = True
         for hook in self.hooks:
             try:
                 hook.on_pipeline_end(result)

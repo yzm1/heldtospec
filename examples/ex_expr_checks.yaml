@@ -1,6 +1,4 @@
-# Example: Basic validation checks
-# Note: Advanced expression checks are not yet fully implemented
-# This demonstrates basic column-level quality checks
+# Example: Basic column-level validation checks
 
 sources:
   - name: sales_data

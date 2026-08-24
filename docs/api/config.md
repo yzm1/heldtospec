@@ -17,12 +17,18 @@ Configuration models and loaders for Quivra YAML files.
         - ParameterizedMetric
         - ThresholdRule
         - ValidatorConfig
+        - RuntimeConfig
+        - HealthConfig
+        - LoggingConfig
 
 ## Loaders
 
 ::: quivra.config.loader
     options:
       show_source: false
+      members:
+        - ConfigLoader
+        - load_configs_from_paths
 
 ## Utilities
 

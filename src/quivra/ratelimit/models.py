@@ -4,9 +4,9 @@ Rate limiting configuration models.
 Defines Pydantic models for configuring rate limits and throttling behavior.
 """
 
-from typing import Literal, Optional
+import math
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class RateLimitConfig(BaseModel):
@@ -68,11 +68,14 @@ class RateLimitConfig(BaseModel):
         """Set default burst size based on requests_per_second if not specified."""
         if self.burst_size is None and self.requests_per_second:
             # Default burst size is 2x the per-second rate
-            self.burst_size = int(self.requests_per_second * 2)
+            # A sub-0.5 rate used to truncate to zero, leaving TokenBucket
+            # with a capacity it could never refill and making acquire hang.
+            self.burst_size = max(1, math.ceil(self.requests_per_second * 2))
         return self
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
             "examples": [
                 {
                     "enabled": True,
@@ -84,8 +87,8 @@ class RateLimitConfig(BaseModel):
                     "max_retries": 3,
                 }
             ]
-        }
-    }
+        },
+    )
 
 
 class RateLimitStats(BaseModel):

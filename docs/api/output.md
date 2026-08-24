@@ -1,44 +1,61 @@
 # Output API Reference
 
-Result formatting and output plugins.
+Output targets receive a `ValidationResult` plus target-specific configuration.
 
-## Output Registry
+## Protocol and registry
+
+::: quivra.output.base.OutputTarget
+    options:
+      show_source: false
 
 ::: quivra.output.registry
     options:
       show_source: false
+      members:
+        - register_output
+        - OutputRegistry
 
-## Built-in Outputs
+## Built-in targets
 
-### JUnit XML
+The built-in configured-output names are `stdout`, `json`, `csv`, `parquet`,
+`junit`, `webhook`, `slack`, `teams`, `email`, `prometheus`, and `s3`. Each
+target's options are listed in [Custom Outputs](../CUSTOM_OUTPUTS.md).
 
-::: quivra.output.junit
-    options:
-      show_source: false
-
-### Output Plugins
-
-::: quivra.output.plugins
-    options:
-      show_source: false
-
-## Custom Outputs
-
-See [Custom Outputs Guide](../CUSTOM_OUTPUTS.md) for creating custom output plugins.
+## Minimal custom target
 
 ```python
-from quivra.output.registry import register_output
+import json
+from pathlib import Path
+from typing import Any
 
-@register_output("slack")
-class SlackOutputPlugin:
-    \"\"\"Send validation results to Slack webhook.\"\"\"
-    
-    def write(self, df: pl.DataFrame, config: dict) -> None:
-        webhook_url = config.get("webhook_url")
-        # Send to Slack...
+from quivra import ValidationResult
+from quivra.output import register_output
+
+@register_output("example_audit")
+class AuditOutput:
+    def write(
+        self,
+        result: ValidationResult,
+        config: dict[str, Any],
+    ) -> None:
+        destination = Path(config["destination"])
+        destination.write_text(
+            json.dumps(
+                {
+                    "passed": result.passed,
+                    "metric_count": len(result.results),
+                    "violations": result.violations,
+                },
+                default=str,
+            ),
+            encoding="utf-8",
+        )
 ```
 
-## See Also
+External packages publish the class through the `quivra.outputs` entry-point
+group.
 
-- [Custom Outputs](../CUSTOM_OUTPUTS.md) - Plugin development guide
-- [Plugin System](../plugins.md) - Plugin architecture
+## See also
+
+- [Custom Outputs](../CUSTOM_OUTPUTS.md)
+- [Plugin System](../plugins.md)

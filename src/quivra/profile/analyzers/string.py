@@ -10,7 +10,9 @@ def analyze_string(series: pl.Series) -> StringStats:
     if clean.len() == 0:
         return StringStats(min_length=0, max_length=0, avg_length=0.0, distinct_count=0)
 
-    lengths = clean.str.len_bytes()
+    # Profile human-visible string length. Byte length made a one-character
+    # value such as "é" report 2 and an emoji report 4.
+    lengths = clean.str.len_chars()
     min_len = lengths.min()
     max_len = lengths.max()
     avg_len = lengths.mean()

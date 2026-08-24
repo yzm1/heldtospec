@@ -23,9 +23,13 @@ def _analyze_column(col: ColumnProfile):
 
     # Constant check
     if col.distinct_count is not None:
-        if col.distinct_count == 1:
+        if col.distinct_count == 1 and col.null_count < col.total_count:
             col.warnings.append("Constant column (single value)")
-        if col.distinct_count == col.total_count and col.total_count > 0:
+        if (
+            col.distinct_count == col.total_count
+            and col.total_count > 0
+            and col.null_count == 0
+        ):
             col.warnings.append("Unique column (candidate key)")
 
     # Numeric checks

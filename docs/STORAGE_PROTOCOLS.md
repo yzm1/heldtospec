@@ -1,164 +1,116 @@
-# Storage Protocols & Cloud Integration
+# Storage Protocols and Cloud Sources
 
-Quivra leverages Polars' native engine for high-performance I/O. Polars supports reading from and writing to various cloud storage providers efficiently, often utilizing the Rust `object_store` crate or `fsspec` bridges.
+Quivra accepts local paths and the remote URI schemes `s3://`, `gs://`,
+`abfs://`, `http://`, and `https://` in a file source's `path` field. Install
+the matching optional dependency for object storage:
 
-This document outlines how to configure Quivra to interact with S3, Google Cloud Storage, Azure Blob Storage, and HTTP(S) endpoints.
+```bash
+pip install -e ".[s3]"     # Amazon S3 and S3-compatible storage
+pip install -e ".[gcs]"    # Google Cloud Storage
+pip install -e ".[azure]"  # Azure Blob / Data Lake Storage
+# or all three
+pip install -e ".[cloud]"
+```
 
-## Overview
+## Configuration Shape
 
-Most ingest and output operations in Quivra accept URIs. When a cloud URI is detected (e.g., `s3://bucket/data.parquet`), Quivra passes the configuration to the underlying engine.
+Remote files use the same `sources[].files[]` structure as local files:
 
-Authentication and configuration can be handled in two primary ways:
-1.  **Environment Variables**: Standard provider-specific environment variables.
-2.  **Configuration Config**: Passing `storage_options` in your Quivra dataset configuration.
+```yaml
+sources:
+  - name: remote_sales
+    files:
+      - alias: sales
+        path: "s3://my-bucket/path/to/sales.parquet"
+
+validate:
+  - name: sales_checks
+    dataset: remote_sales
+    scope: table
+    checks: [row_count]
+```
+
+Quivra's file-source schema does not accept inline `storage_options` or
+credentials. Configure authentication through the provider's standard
+environment variables or credential files.
 
 ## Amazon S3 (`s3://`)
 
-Quivra supports AWS S3 and S3-compatible storage (like MinIO).
-
-### Authentication Methods
-
-**1. Environment Variables (Recommended)**
-
-Polars automatically detects standard AWS environment variables:
+The underlying storage clients recognize standard AWS configuration, including
+environment variables and shared profiles:
 
 ```bash
-export AWS_ACCESS_KEY_ID=AKIA...
+export AWS_ACCESS_KEY_ID=...
 export AWS_SECRET_ACCESS_KEY=...
-export AWS_REGION=us-east-1
-export AWS_SESSION_TOKEN=... (optional)
+export AWS_DEFAULT_REGION=us-east-1
+# Optional for temporary credentials:
+export AWS_SESSION_TOKEN=...
 ```
 
-**2. AWS Profile**
+Alternatively, set `AWS_PROFILE` to a profile in the usual AWS credentials
+files. The configured identity needs `s3:GetObject`; globbed paths may also
+need bucket-list permission.
 
-You can specify a profile from your `~/.aws/credentials` file:
+## Google Cloud Storage (`gs://`)
+
+Use the canonical `gs://bucket/key` form and configure Application Default
+Credentials, for example:
 
 ```bash
-export AWS_PROFILE=my-profile
+export GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json
 ```
-
-**3. Quivra Configuration (`storage_options`)**
-
-You can explicitly pass credentials in your Quivra YAML config (though environment variables are more secure):
 
 ```yaml
-datasets:
-  my_s3_data:
-    source: "s3://my-bucket/path/to/data/*.parquet"
-    format: parquet
-    storage_options:
-      aws_access_key_id: "${AWS_ACCESS_KEY_ID}"
-      aws_secret_access_key: "${AWS_SECRET_ACCESS_KEY}"
-      region_name: "us-east-1"
+sources:
+  - name: gcs_data
+    files:
+      - alias: data
+        path: "gs://my-gcs-bucket/data.parquet"
 ```
 
-### S3-Compatible Storage (MinIO)
+## Azure (`abfs://`)
 
-For MinIO or other S3-compatible layers, you must provide the endpoint URL:
-
-```yaml
-datasets:
-  minio_data:
-    source: "s3://my-local-bucket/data.csv"
-    format: csv
-    storage_options:
-      endpoint_url: "http://localhost:9000"
-      aws_access_key_id: "minioadmin"
-      aws_secret_access_key: "minioadmin"
-      allow_http: "true"
-```
-
-## Google Cloud Storage (`gs://` or `gcs://`)
-
-### Authentication Methods
-
-**1. Application Default Credentials (ADC) (Recommended)**
-
-The standard way to authenticate is by pointing the `GOOGLE_APPLICATION_CREDENTIALS` environment variable to your service account JSON key file:
+Configure Azure credentials using the normal Azure environment variables, such
+as `AZURE_STORAGE_CONNECTION_STRING` or the storage account name and key:
 
 ```bash
-export GOOGLE_APPLICATION_CREDENTIALS="/path/to/service-account-key.json"
+export AZURE_STORAGE_ACCOUNT_NAME=...
+export AZURE_STORAGE_ACCOUNT_KEY=...
 ```
-
-Polars will automatically pick this up.
-
-**2. Quivra Configuration**
-
-You can pass specific options if needed, though ADC is preferred for logic separation.
 
 ```yaml
-datasets:
-  gcs_data:
-    source: "gs://my-gcs-bucket/data.parquet"
-    format: parquet
-    # Usually no storage_options needed if env var is set
+sources:
+  - name: azure_data
+    files:
+      - alias: data
+        path: "abfs://container@account.dfs.core.windows.net/path/data.parquet"
 ```
 
-## Azure Blob Storage (`abfs://` or `az://`)
+## HTTP and HTTPS
 
-### Authentication Methods
-
-**1. Connection String**
-
-Set the `AZURE_STORAGE_CONNECTION_STRING` environment variable.
-
-**2. Storage Account Key**
-
-Set `AZURE_STORAGE_ACCOUNT_NAME` and `AZURE_STORAGE_ACCOUNT_KEY`.
-
-**3. Managed Identity (Azure VM/AKS)**
-
-If running efficiently within Azure, Managed Identity is often supported automatically without explicit keys.
-
-**4. Quivra Configuration**
+HTTP(S) sources should point to a concrete file with a supported extension.
+Query parameters are preserved. CSV, Parquet, JSON, and the other registered
+loaders use the same source definition:
 
 ```yaml
-datasets:
-  azure_data:
-    source: "abfs://container@account.dfs.core.windows.net/path/data.parquet"
-    format: parquet
-    storage_options:
-      azure_storage_account_name: "myaccount"
-      azure_storage_account_key: "${AZURE_KEY}"
+sources:
+  - name: public_data
+    files:
+      - alias: sales
+        path: "https://example.com/datasets/sales.csv?version=2"
 ```
 
-## HTTP / HTTPS (`http://`, `https://`)
-
-Quivra can read files directly from web servers. This is useful for public datasets or simple file hosting.
-
-```yaml
-datasets:
-  web_data:
-    source: "https://example.com/datasets/sales_2024.csv"
-    format: csv
-```
-
-**Note**: HTTP sources often do not support globbing or directory scanning. You usually need to point to a specific file.
+Remote JSON is downloaded and parsed eagerly. Prefer a lazy-friendly format
+such as CSV or Parquet for large remote datasets.
 
 ## Troubleshooting
 
-### Common Errors
-
-1.  **Permission Denied (403)**:
-    *   Check your environment variables are exported (`printenv | grep AWS`).
-    *   Verify the IAM user/role has `s3:GetObject` (and `s3:ListBucket` if using globs).
-
-2.  **No Such Bucket/Key (404)**:
-    *   Verify the URI path.
-    *   Check if the region is correct (S3 buckets are region-specific).
-
-3.  **Protocol Not Found**:
-    *   Ensure required optional dependencies are installed.
-        *   For S3: `pip install quivra[s3]`
-        *   For GCS: `pip install quivra[gcs]`
-        *   For Azure: `pip install quivra[azure]`
-        *   For all: `pip install quivra[cloud]`
-    *   Native Polars often uses `object_store`, but legacy paths or specific filesystem operations might rely on `fsspec` implementations provided by these packages.
-
-### Debugging
-
-Use `QUIVRA_LOG_LEVEL=DEBUG` to see more verbose output regarding file discovery.
+Run with debug logging to see protocol and ingest details:
 
 ```bash
-QUIVRA_LOG_LEVEL=DEBUG quivra -c my_config.yaml --validate
+QUIVRA_LOG_LEVEL=DEBUG quivra -c config.yaml
 ```
+
+Typical failures are missing optional dependencies, invalid credentials, a
+wrong bucket/region, or insufficient object-read/list permissions. Quivra adds
+provider-specific hints to common protocol errors.

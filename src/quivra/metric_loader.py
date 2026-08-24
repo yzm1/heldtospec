@@ -88,9 +88,9 @@ def _load_metrics_from_package_or_module(
             except ImportError as ie:
                 missing_pkg_dep = None
                 if "sklearn" in str(ie).lower():
-                    missing_pkg_dep = "scikit-learn (quivra[ml])"
+                    missing_pkg_dep = "scikit-learn (install packages/quivra-ml)"
                 elif "openai" in str(ie).lower():
-                    missing_pkg_dep = "openai (quivra[llm])"
+                    missing_pkg_dep = "openai (install packages/quivra-llm[openai])"
 
                 if missing_pkg_dep:
                     logger.warning(

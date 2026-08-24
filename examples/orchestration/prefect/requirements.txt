@@ -1,6 +1,5 @@
-# Prefect 2.x+ (latest)
-prefect>=2.14.0
+# Prefect version series used by the example commands and APIs
+prefect>=2.14.0,<3
 
-# Quivra (install from parent directory or PyPI)
-# For local development: pip install -e ../../..
-# For production: quivra>=0.3.0
+# Install Quivra from the repository root after this file:
+# pip install -e ../../..

@@ -37,7 +37,7 @@ def test_contract_to_checks_schema():
 
     checks = contract_to_checks(contract, "my_dataset")
 
-    assert len(checks) == 3
+    assert len(checks) == 4
 
     # This test used to assert `metric.params["column"]`, which is what the
     # mapper did and what made every check run against every column: no metric
@@ -66,6 +66,17 @@ def test_contract_to_checks_schema():
     assert c3.column == "status"
     assert c3.metric.params["values"] == ["active", "inactive"]
     assert c3.expect.eq == 0.0
+
+    # Declared column names and dtypes are verified as one table-level schema
+    # check. They used to be documentation-only contract metadata.
+    c4 = checks[3]
+    assert c4.metric.name == "schema_match"
+    assert c4.column is None
+    assert c4.metric.params["expected_schema"] == {
+        "id": "Int64",
+        "status": "String",
+    }
+    assert c4.expect.eq == 1.0
 
 
 def test_contract_to_checks_sla():
@@ -228,9 +239,10 @@ class TestChecksUseTheMetricsRealParameters:
             columns=[{"name": "a", "type": "string", "allowed_values": ["x"]}]
         )
         for check in contract_to_checks(contract, "ds"):
+            name = check.metric if isinstance(check.metric, str) else check.metric.name
             params = {} if isinstance(check.metric, str) else check.metric.params
             assert "column" not in params
-            assert check.column == "a"
+            assert check.column == (None if name == "schema_match" else "a")
 
 
 class TestExpectationsMatchWhatTheMetricReturns:

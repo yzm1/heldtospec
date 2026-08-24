@@ -177,6 +177,28 @@ def contract_to_checks(
                         )
                     )
 
+    # A declared contract schema must check more than the value constraints:
+    # previously ``type: Int64`` was published and rendered in generated docs
+    # but never reached verification. One table-level schema check validates
+    # every declared column's presence and Polars dtype without broadcasting a
+    # separate metric over each column.
+    if contract.data_schema.columns:
+        checks.append(
+            CheckDefinition(
+                dataset=dataset_name,
+                scope="table",
+                metric=ParameterizedMetric(
+                    name="schema_match",
+                    params={
+                        "expected_schema": {
+                            col.name: col.type for col in contract.data_schema.columns
+                        }
+                    },
+                ),
+                expect=Condition(eq=1.0),
+            )
+        )
+
     # 2. SLA Checks
     if contract.sla:
         if contract.sla.freshness:

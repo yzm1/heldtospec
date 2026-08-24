@@ -68,34 +68,34 @@ def source_validated_customers(
         context.log.info(
             f"[GATE 1] Source validation: {'PASSED' if results.passed else 'FAILED'}"
         )
-        context.log.info(f"[GATE 1] Tasks executed: {len(results.tasks)}")
+        context.log.info(f"[GATE 1] Metric results: {len(results.results)}")
 
-        # Log individual task results
-        for task in results.tasks:
-            status = "✓" if task.passed else "✗"
-            context.log.info(f"[GATE 1]   {status} {task.name}")
+        for violation in results.violations:
+            context.log.warning(
+                f"[GATE 1]   {violation['metric']}[{violation['column']}]: "
+                f"{violation['value']}"
+            )
 
         # Attach metadata
         context.add_output_metadata(
             {
                 "validation_gate": "source",
                 "validation_passed": results.passed,
-                "total_tasks": len(results.tasks),
-                "passed_tasks": sum(1 for t in results.tasks if t.passed),
-                "failed_tasks": sum(1 for t in results.tasks if not t.passed),
+                "metric_count": len(results.results),
+                "violation_count": len(results.violations),
+                "quivra_exit_code": results.exit_code,
                 "source_path": MetadataValue.path(raw_customers["path"]),
             }
         )
 
         # Fail if validation didn't pass
         if not results.passed:
-            failed_tasks = [t for t in results.tasks if not t.passed]
             error_msg = (
-                f"[GATE 1] Source validation failed: {len(failed_tasks)} task(s)"
+                f"[GATE 1] Source validation failed with "
+                f"{len(results.violations)} violation(s); "
+                f"exit code {results.exit_code}"
             )
             context.log.error(error_msg)
-            for task in failed_tasks:
-                context.log.error(f"  - {task.name}: {task.error}")
             raise ValueError(error_msg)
 
         context.log.info("[GATE 1] Source quality checks passed ✓")
@@ -191,21 +191,22 @@ def output_validated_customers(
         context.log.info(
             f"[GATE 2] Output validation: {'PASSED' if results.passed else 'FAILED'}"
         )
-        context.log.info(f"[GATE 2] Tasks executed: {len(results.tasks)}")
+        context.log.info(f"[GATE 2] Metric results: {len(results.results)}")
 
-        # Log individual task results
-        for task in results.tasks:
-            status = "✓" if task.passed else "✗"
-            context.log.info(f"[GATE 2]   {status} {task.name}")
+        for violation in results.violations:
+            context.log.warning(
+                f"[GATE 2]   {violation['metric']}[{violation['column']}]: "
+                f"{violation['value']}"
+            )
 
         # Attach metadata
         context.add_output_metadata(
             {
                 "validation_gate": "output",
                 "validation_passed": results.passed,
-                "total_tasks": len(results.tasks),
-                "passed_tasks": sum(1 for t in results.tasks if t.passed),
-                "failed_tasks": sum(1 for t in results.tasks if not t.passed),
+                "metric_count": len(results.results),
+                "violation_count": len(results.violations),
+                "quivra_exit_code": results.exit_code,
                 "transformed_data_path": MetadataValue.path(
                     transformed_customers["data_path"]
                 ),
@@ -215,13 +216,12 @@ def output_validated_customers(
 
         # Fail if validation didn't pass
         if not results.passed:
-            failed_tasks = [t for t in results.tasks if not t.passed]
             error_msg = (
-                f"[GATE 2] Output validation failed: {len(failed_tasks)} task(s)"
+                f"[GATE 2] Output validation failed with "
+                f"{len(results.violations)} violation(s); "
+                f"exit code {results.exit_code}"
             )
             context.log.error(error_msg)
-            for task in failed_tasks:
-                context.log.error(f"  - {task.name}: {task.error}")
             raise ValueError(error_msg)
 
         context.log.info("[GATE 2] Output quality checks passed ✓")

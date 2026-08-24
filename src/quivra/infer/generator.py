@@ -88,7 +88,12 @@ def generate_config(
     # 2. Schema Match (Table Level)
     # We can define expected schema.
     # check: schema_match
-    column_types = {c.name: c.inferred_type for c in schema.columns}
+    # The generic inference type is useful for choosing rules, but not exact
+    # enough for schema verification: UInt8, UInt64 and Int32 all map to
+    # ``integer`` (which schema_match normalizes to Int64). The generated
+    # config consequently failed on the very Parquet file it was inferred
+    # from. Preserve the source Polars dtype for this exact check.
+    column_types = {c.name: c.source_dtype or c.inferred_type for c in schema.columns}
     add_task(
         "inferred_schema_check",
         "table",

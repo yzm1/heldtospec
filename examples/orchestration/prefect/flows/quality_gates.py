@@ -1,6 +1,6 @@
 """Advanced Prefect flow with multiple validation checkpoints.
 
-This flow demonstrates a production-ready pipeline with:
+This flow demonstrates a multi-stage pipeline with:
     - Source data validation (pre-transformation)
     - Output data validation (post-transformation)
     - Conditional execution based on validation results
@@ -53,8 +53,8 @@ def validate_source_data(config_path: str, extract_result: dict) -> dict:
     # Create Prefect artifact for validation results
     markdown = f"""# Source Data Validation
 
-**Status**: {"✅ PASSED" if result.passed else "❌ FAILED"}  
-**Metrics Evaluated**: {len(result.results)}  
+**Status**: {"✅ PASSED" if result.passed else "❌ FAILED"}
+**Metrics Evaluated**: {len(result.results)}
 **Violations**: {len(result.violations)}
 
 ## Summary
@@ -126,8 +126,8 @@ def validate_output_data(config_path: str, transform_result: dict) -> dict:
     # Create Prefect artifact
     markdown = f"""# Output Data Validation
 
-**Status**: {"✅ PASSED" if result.passed else "❌ FAILED"}  
-**Metrics Evaluated**: {len(result.results)}  
+**Status**: {"✅ PASSED" if result.passed else "❌ FAILED"}
+**Metrics Evaluated**: {len(result.results)}
 **Violations**: {len(result.violations)}
 
 ## Transformation Summary

@@ -5,7 +5,8 @@ This example demonstrates how Quivra integrates with Jupyter notebooks using ric
 ## Installation
 
 ```bash
-pip install quivra jupyter
+pip install -e ../..
+pip install jupyter
 ```
 
 ## Usage

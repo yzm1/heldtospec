@@ -61,34 +61,24 @@ Built-in and custom metrics for data quality validation.
 See [Custom Metrics Guide](../CUSTOM_METRICS.md) for detailed instructions.
 
 ```python
-from quivra.registry import register
-from quivra.evaluator import MetricResult
 import polars as pl
+
+from quivra import MetricResult, register
 
 @register(
     description="Count rows where column value is even",
-    parameters={
-        "threshold": {
-            "type": int,
-            "required": False,
-            "default": 0,
-            "description": "Minimum expected even count"
-        }
-    }
 )
-def even_count(df: pl.LazyFrame, threshold: int = 0) -> MetricResult:
+def even_count(df: pl.LazyFrame) -> MetricResult:
     \"\"\"Count even numbers in a column.
     
     Args:
         df: LazyFrame with one numeric column.
-        threshold: Minimum expected count.
-    
     Returns:
         MetricResult with even count.
     \"\"\"
     col_name = df.collect_schema().names()[0]
     count = df.filter(pl.col(col_name) % 2 == 0).select(pl.len()).collect().item()
-    return MetricResult(value=count, details={"threshold": threshold})
+    return MetricResult(value=count)
 ```
 
 ## See Also

@@ -117,18 +117,39 @@ class NumericGenerator:
 
             return draw
 
-        if self.spec.distribution != DistributionType.UNIFORM:
-            # EXPONENTIAL lands here. It produced output byte-identical to
-            # UNIFORM, so a config asking for a skewed distribution silently
-            # got a flat one and no test could tell the difference. Say so
-            # rather than pretending.
-            logger.warning(
-                "Column '%s' requests distribution '%s', which the numeric "
-                "generator does not implement - generating uniform values "
-                "instead.",
-                self.spec.name,
-                self.spec.distribution.value,
+        if self.spec.distribution == DistributionType.EXPONENTIAL:
+            span = float(max_val) - float(min_val)
+            if span <= 0:
+                raise ValueError(
+                    f"Column '{self.spec.name}': exponential distribution needs "
+                    "a range with max_value greater than min_value"
+                )
+            rate = self.spec.distribution_params.get(
+                "rate", self.spec.distribution_params.get("lambda", 1.0 / span)
             )
+            if (
+                not isinstance(rate, (int, float))
+                or isinstance(rate, bool)
+                or rate <= 0
+            ):
+                raise ValueError(
+                    f"Column '{self.spec.name}': exponential rate must be a "
+                    f"positive number, got {rate!r}"
+                )
+
+            # Inverse CDF of an exponential distribution truncated to the
+            # declared interval. Unlike clipping an unbounded draw, this does
+            # not pile out-of-range values onto max_value.
+            cutoff = 1.0 - np.exp(-float(rate) * span)
+
+            def draw(n: int) -> np.ndarray:
+                uniform = self.rng.random(n)
+                data = float(min_val) - np.log1p(-(uniform * cutoff)) / float(rate)
+                if is_int:
+                    data = np.round(data).astype(int)
+                return data
+
+            return draw
 
         def draw(n: int) -> np.ndarray:
             if is_int:

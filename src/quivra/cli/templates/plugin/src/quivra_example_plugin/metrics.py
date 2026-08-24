@@ -22,6 +22,14 @@ from quivra.registry import MetricCategory, register
 @register(
     description="Counts rows with values above a threshold",
     category=MetricCategory.BASIC_STATS,
+    parameters={
+        "threshold": {
+            "type": float,
+            "required": False,
+            "default": 0.0,
+            "description": "Only values greater than this threshold are counted",
+        },
+    },
 )
 class CountAboveThreshold:
     """
@@ -30,12 +38,12 @@ class CountAboveThreshold:
     This is a simple metric that uses a default threshold but can be
     overridden via parameters.
 
-    Usage in YAML:
-        metrics:
-          - name: high_values
-            metric: example.count_above_threshold
-            column: score
-            threshold: 90.0  # optional, defaults to 0.0
+    Usage in a validation task's column mapping:
+        columns:
+          score:
+            - name: example.count_above_threshold
+              parameters:
+                threshold: 90.0
     """
 
     name = "example.count_above_threshold"
@@ -90,12 +98,12 @@ def mean_deviation(df: pl.LazyFrame, expected: float) -> MetricResult:
     from the YAML configuration and computes how far the mean of the column
     deviates from that expected value.
 
-    Usage in YAML:
-        metrics:
-          - name: value_deviation
-            metric: example.mean_deviation
-            column: value
-            expected: 100.0
+    Usage in a validation task's column mapping:
+        columns:
+          value:
+            - name: mean_deviation
+              parameters:
+                expected: 100.0
     """
     schema = df.collect_schema()
     col_names = schema.names()
@@ -153,13 +161,13 @@ def within_tolerance(
     Returns the percentage of values that are within tolerance_pct% of
     the expected value.
 
-    Usage in YAML:
-        metrics:
-          - name: values_ok
-            metric: example.within_tolerance
-            column: measurement
-            expected: 50.0
-            tolerance_pct: 5.0
+    Usage in a validation task's column mapping:
+        columns:
+          measurement:
+            - name: within_tolerance
+              parameters:
+                expected: 50.0
+                tolerance_pct: 5.0
     """
     schema = df.collect_schema()
     col_names = schema.names()

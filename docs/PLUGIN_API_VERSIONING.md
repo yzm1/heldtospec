@@ -1,234 +1,112 @@
-# Plugin API Versioning
+# Plugin Compatibility
 
-## Overview
+Quivra plugins are ordinary Python packages discovered through entry points.
+Compatibility is expressed with the plugin package's Quivra dependency range;
+there is no separate version value in an entry-point declaration.
 
-Quivra's plugin system uses Python entry points to discover and load external plugins. As of Quivra 0.3.0, we've established a **Plugin API v1** that defines stable interfaces for:
+## Current compatibility range
 
-- **Metrics** (`quivra.metrics` entry points)
-- **Output Targets** (`quivra.outputs` entry points) 
-- **Data Sources** (`quivra.ingest` entry points)
-
-This document describes our versioning strategy and compatibility guarantees.
-
----
-
-## API Versions
-
-### v1 (Quivra 0.3.x)
-
-**Status:** Stable  
-**Supported Quivra Versions:** 0.3.0+  
-**Breaking Changes Expected:** No (semver minor/patch only)
-
-**Interfaces:**
-- Metrics: Functions decorated with `@register` returning `MetricResult`
-- Outputs: Classes inheriting `OutputTarget` with `write(result, config)` method
-- Data Sources: Classes implementing `DataSourcePlugin` protocol with `can_handle()` and `load()` methods
-
-**Plugin Requirements:**
-```toml
-# pyproject.toml
-[project]
-dependencies = [
-    "quivra>=0.3.0,<0.4.0",  # Pin to v1 API (0.3.x series)
-]
-
-[project.entry-points."quivra.metrics"]
-my_metrics = "my_package.metrics"
-
-[project.entry-points."quivra.outputs"]
-my_output = "my_package.outputs:MyOutput"
-
-[project.entry-points."quivra.ingest"]
-my_source = "my_package.sources:MySourcePlugin"
-```
-
----
-
-## Versioning Strategy
-
-Quivra follows **Semantic Versioning** for the plugin API:
-
-- **MAJOR (0.x → 1.x):** Breaking changes to plugin interfaces
-- **MINOR (0.3 → 0.4):** New features, backward-compatible API additions
-- **PATCH (0.3.0 → 0.3.1):** Bug fixes, no API changes
-
-### Compatibility Guarantees
-
-| Quivra Version | Plugin API Version | Compatibility |
-|----------------|-------------------|---------------|
-| 0.3.x | v1 | Fully supported |
-| 0.4.x | v2 (future) | May require plugin updates |
-| 1.0.x | v3 (future) | Stable public API, long-term support |
-
-**Plugin developers should:**
-1. Pin to a single minor version range: `quivra>=0.3.0,<0.4.0`
-2. Test against the minimum supported version (0.3.0)
-3. Monitor release notes for deprecation warnings
-
----
-
-## Plugin Development Guidelines
-
-### 1. Declare API Version Compatibility
-
-Always pin your plugin to a specific Quivra minor version series:
+The repository's plugin template targets the Quivra 0.3 minor series:
 
 ```toml
 [project]
 dependencies = [
-    "quivra>=0.3.0,<0.4.0",  # ✅ Good: Pins to v1 API
+    "quivra>=0.3.0,<0.4.0",
 ]
 ```
 
-**Avoid:**
+That range is deliberately narrow for a 0.x package. Expand it only after the
+plugin's tests pass against the additional Quivra release series.
+
+## Contracts used by plugins
+
+| Extension | Entry-point group | Current contract |
+|---|---|---|
+| Metrics | `quivra.metrics` | Importable module whose `@register` calls run on import |
+| File loaders | `quivra.loaders` | Callable returning `polars.LazyFrame` |
+| Sources | `quivra.ingest` | Class satisfying `DataSourcePlugin` |
+| Outputs | `quivra.outputs` | Class satisfying `OutputTarget` |
+| Scopes | `quivra.scopes` | Subclass of `Scope` |
+| Hooks | `quivra.hooks` | Subclass of `PipelineHook` |
+
+The concrete signatures and examples are documented in the
+[Plugin System](plugins.md). `quivra.stable` versions the application-facing
+Python API, but plugin interfaces live in their owning modules and should be
+pinned and tested separately.
+
+## Release policy for plugin authors
+
+For each Quivra minor series:
+
+1. Test the plugin against the lowest and highest Quivra versions allowed by
+   its dependency range.
+2. Keep the upper bound at the next untested minor release.
+3. Read the Quivra changelog before widening the bound.
+4. Publish a plugin release when widening compatibility or adapting an
+   interface.
+
+For example, after successfully testing a later series, a plugin may widen its
+range in a new release:
+
 ```toml
 dependencies = [
-    "quivra>=0.3.0",  # ❌ Bad: May break on 0.4.0
-    "quivra",          # ❌ Bad: No version constraint
+    "quivra>=0.3.0,<0.5.0",
 ]
 ```
 
-### 2. Use Stable Interfaces
+Do not widen the range based only on import success; exercise discovery and the
+plugin's runtime behavior.
 
-Import from stable modules:
+## Compatibility test matrix
 
-```python
-# ✅ Stable v1 imports
-from quivra import register
-from quivra.output import OutputTarget
-from quivra.ingest import DataSourcePlugin
-from quivra.results import MetricResult
+A package can derive a small CI matrix from the dependency range. Until a
+Quivra release is available from a package index, install the corresponding
+source checkout or a wheel built from it before installing the plugin. For
+example, a workflow that has prepared versioned wheels as artifacts can run:
 
-# ❌ Avoid internal/unstable imports
-from quivra.internal.core import _private_function  # May break
+```yaml
+strategy:
+  matrix:
+    quivra-wheel: ["quivra-0.3.0-py3-none-any.whl", "quivra-0.4.0-py3-none-any.whl"]
+
+steps:
+  - uses: actions/download-artifact@v4
+    with:
+      name: ${{ matrix.quivra-wheel }}
+  - run: pip install "${{ matrix.quivra-wheel }}" .
+  - run: pytest
+  - run: quivra plugins entrypoints
 ```
 
-### 3. Handle Version Checks (Optional)
+Also run an end-to-end config for each entry-point type the package exposes:
 
-For robust plugins, check Quivra version at runtime:
+- a metric appears in `quivra plugins list --metrics` and executes;
+- a loader appears in `--loaders` and reads its extension;
+- an output appears in `--outputs` and receives a real result;
+- a scope loads by its configured name and yields valid slices;
+- a hook receives the expected lifecycle events.
 
-```python
-import importlib.metadata
+## Runtime version checks
 
-def check_quivra_version():
-    version = importlib.metadata.version("quivra")
-    major, minor, _ = version.split(".")
-    
-    if (int(major), int(minor)) != (0, 3):
-        raise RuntimeError(
-            f"Plugin requires Quivra 0.3.x, found {version}"
-        )
-
-check_quivra_version()
-```
-
----
-
-## Deprecation Policy
-
-When we need to make breaking changes:
-
-1. **Deprecation Warning** (at least one minor version before removal)
-   - Old API continues to work
-   - Warnings logged when deprecated features are used
-   - Migration guide published
-
-2. **Breaking Change** (next major/minor version)
-   - Old API removed or changed
-   - Plugin API version incremented
-   - Clear upgrade path documented
-
-### Example Timeline
-
-| Version | Change |
-|---------|--------|
-| 0.3.0 | Introduce Plugin API v1 |
-| 0.3.5 | Deprecate `old_function()`, add `new_function()` |
-| 0.4.0 | Remove `old_function()`, Plugin API v2 released |
-
----
-
-## Migration Between API Versions
-
-### Future: v1 → v2 Migration
-
-When Plugin API v2 is released (hypothetical):
-
-1. **Update pyproject.toml:**
-   ```toml
-   dependencies = [
-       "quivra>=0.4.0,<0.5.0",  # Upgrade to v2 API
-   ]
-   ```
-
-2. **Follow migration guide** (to be published in release notes)
-
-3. **Test thoroughly** against new Quivra version
-
-4. **Update plugin version** to signal API v2 compatibility
-
----
-
-## Plugin Discovery Process
-
-Quivra discovers plugins at runtime using Python's `importlib.metadata.entry_points`:
+Prefer dependency metadata to a hand-written version parser. When a plugin has
+a reason to reject a version at runtime, use `packaging` specifiers:
 
 ```python
-from importlib.metadata import entry_points
+from importlib.metadata import version
 
-# Load metric plugins
-eps = entry_points(group="quivra.metrics")
-for ep in eps:
-    module = ep.load()  # Import plugin module
-    # Discover @register decorated functions
+from packaging.specifiers import SpecifierSet
+from packaging.version import Version
+
+SUPPORTED = SpecifierSet(">=0.3.0,<0.4.0")
+
+if Version(version("quivra")) not in SUPPORTED:
+    raise RuntimeError("This plugin requires Quivra >=0.3.0,<0.4.0")
 ```
 
-**Plugin Loading:**
-1. Quivra scans for entry points in installed packages
-2. Imports plugin modules
-3. Discovers decorated classes/functions via registries
-4. Validates plugin compatibility (future: version checks)
+This handles pre-releases and multi-digit version components correctly.
 
----
+## See also
 
-## Best Practices
-
-### For Plugin Authors
-
-- ✅ Pin Quivra to a specific minor version series
-- ✅ Test against minimum supported Quivra version
-- ✅ Document which Quivra versions your plugin supports
-- ✅ Use type hints and follow Quivra coding style
-- ✅ Handle errors gracefully (don't crash Quivra)
-- ✅ Log informative messages using `quivra.log.logger`
-
-### For Plugin Users
-
-- ✅ Check plugin compatibility before installing
-- ✅ Update plugins when upgrading Quivra minor versions
-- ✅ Report compatibility issues to plugin maintainers
-
----
-
-## Reference Documentation
-
-- **Plugin Development:** [docs/plugins.md](plugins.md)
-- **Plugin Template:** [examples/plugin-template/](../examples/plugin-template/)
-- **API Stability:** [docs/DEVELOPMENT.md](DEVELOPMENT.md)
-
----
-
-## Version History
-
-| Date | API Version | Quivra Version | Changes |
-|------|-------------|----------------|---------|
-| 2026-01-10 | v1 | 0.3.0 | Initial plugin API versioning documented |
-
----
-
-## Questions?
-
-- **GitHub Issues:** Report compatibility problems
-- **Discussions:** Ask questions about plugin development
-- **Examples:** See `examples/plugin-template/` for working template
+- [Plugin System](plugins.md)
+- [Plugin Template](https://github.com/yzm1/quivra/tree/main/examples/plugin-template)
+- [API Versioning](API_VERSIONING.md)

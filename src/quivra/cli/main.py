@@ -114,7 +114,7 @@ def main() -> None:
         quiet=args.quiet,
         level_name=args.log_level,
         redact_secrets=redact,
-        log_format=args.log_format,
+        log_format=args.log_format or "text",
     )
 
     # Configure Schema Cache if path provided
@@ -274,6 +274,34 @@ def main() -> None:
         if not (args.list_metrics or args.build_config or args.migrate_config):
             parser.error("-c/--config required for pipeline execution.")
         final_config = RootConfig()
+
+    # Apply logging declared in the loaded config, while preserving explicit
+    # CLI verbosity/quiet/level/format choices. Previously RuntimeConfig
+    # accepted this whole block and no production path read it.
+    config_logging = final_config.runtime.logging
+    configured_logging_fields = config_logging.model_fields_set
+    if configured_logging_fields:
+        cli_controls_level = bool(args.log_level or args.verbose or args.quiet)
+        configure_logging(
+            verbosity=args.verbose,
+            quiet=args.quiet,
+            level_name=(
+                args.log_level
+                if cli_controls_level
+                else config_logging.level
+                if "level" in configured_logging_fields
+                else None
+            ),
+            redact_secrets=redact,
+            log_format=(
+                args.log_format
+                or (
+                    config_logging.format
+                    if "format" in configured_logging_fields
+                    else "text"
+                )
+            ),
+        )
 
     # A config that defines no analysis tasks checks nothing, and every path
     # below reported success for it:
@@ -577,6 +605,7 @@ def main() -> None:
                     db_path=getattr(args, "db_path", ".quivra/history.db"),
                     compare_to_baseline=getattr(args, "compare_to_baseline", False),
                     baseline_runs=getattr(args, "baseline_runs", 5),
+                    baseline_tolerance=getattr(args, "baseline_tolerance", None),
                 )
                 if args.validate_only:
                     if exit_code == ExitCode.SUCCESS:
@@ -643,10 +672,18 @@ def main() -> None:
 
                         # Wrap results for protocol
                         class ResultWrapper:
-                            def __init__(self, df, passed, violations, metadata=None):
+                            def __init__(
+                                self,
+                                df,
+                                passed,
+                                violations,
+                                config,
+                                metadata=None,
+                            ):
                                 self.results = df
                                 self.passed = passed
                                 self.violations = violations
+                                self.config = config
                                 self.metadata = metadata or {}
 
                         passed = exit_code == ExitCode.SUCCESS
@@ -666,7 +703,11 @@ def main() -> None:
                         }
 
                         result_obj = ResultWrapper(
-                            results_df, passed, violations, metadata
+                            results_df,
+                            passed,
+                            violations,
+                            final_config,
+                            metadata,
                         )
 
                         # config.outputs is a list of plain dicts (see

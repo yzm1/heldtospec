@@ -21,7 +21,7 @@ class LinRegR2:
         except ImportError:
             return MetricResult(
                 value=None,
-                error="scikit-learn not installed. Please install quivra-ml[sklearn]",
+                error="scikit-learn not installed. Install or reinstall quivra-ml.",
             )
 
         try:
@@ -35,10 +35,7 @@ class LinRegR2:
             # The evaluator passes materialized Series for 'y' usually?
             # In quivra.evaluator, y is typically passed as pl.Series if coming from a tuple.
 
-            if isinstance(X, pl.LazyFrame):
-                df_X = X.collect()
-            else:
-                df_X = X
+            df_X = X.collect() if isinstance(X, pl.LazyFrame) else X
 
             # If y is lazy, collect it (unlikely for Series but possible in some arch)
             y_data = y

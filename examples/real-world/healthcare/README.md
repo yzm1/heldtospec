@@ -75,22 +75,21 @@ pattern: "^\\d{3}-\\d{3}-\\d{4}$"
 ```
 
 ### 5. Date Consistency
-~~Currently not implemented - would use expression check for production:~~
 ```yaml
-# Future: Check discharge_date >= admission_date
-default_metrics:
+checks:
   - name: expr_check
     parameters:
-      expr: "discharge_date >= admission_date"
+      expression: "discharge_date IS NULL OR discharge_date >= admission_date"
+      mode: boolean
+thresholds:
+  expr_check: {min: 100.0}
 ```
 
 ### 6. ICD-10 Code Validation
-~~Currently not implemented - would validate diagnosis codes:~~
 ```yaml
-# Future: Validate ICD-10 format
 - name: regex_match
   parameters:
-    pattern: "^[A-Z]\\d{2}\\.?\\d*[A-Z]?$"
+    pattern: "^[A-Z]\\d{2}(\\.\\d{1,4})?$"
 ```
 
 ### 7. Patient ID Uniqueness
@@ -110,7 +109,8 @@ Running this example should show:
 
 This example uses **synthetic data** for demonstration. In production:
 
-1. **Never log PII** - Quivra reports aggregate metrics, not individual values
+1. **Control logs and outputs** - keep reports aggregate-only and avoid metrics
+   that include sample rows when processing PII
 2. **Encrypt at rest** - Use encrypted storage for patient data
 3. **Access control** - Limit who can run validation reports
 4. **Audit trails** - Log who runs quality checks and when
@@ -121,22 +121,30 @@ This example uses **synthetic data** for demonstration. In production:
 ### Add New Validations
 
 ```yaml
-# Age validation (must be > 0)
-- name: age_check
+# Admission/discharge ordering
+- name: date_order
+  dataset: patients
   scope: table
-  default_metrics:
-    - metric: expr_check
-      params:
-        expr: "date_of_birth < current_date()"
+  checks:
+    - name: expr_check
+      parameters:
+        expression: "discharge_date IS NULL OR discharge_date >= admission_date"
+        mode: boolean
+  thresholds:
+    expr_check: {min: 100.0}
 
 # Insurance ID format
 - name: insurance_validation
+  dataset: patients
+  scope: each_column
   column_metrics:
-    - cols: ["insurance_id"]
+    - cols: [insurance_id]
       metrics:
-        - metric: regex_match
-          params:
+        - name: regex_match
+          parameters:
             pattern: "^INS-\\d{3}$"
+  thresholds:
+    regex_match: {min: 100.0}
 ```
 
 ### Cross-Table Validation
@@ -151,11 +159,19 @@ data_sources:
     files: [...]
     
 analysis_tasks:
-  - name: referential_integrity
+  - name: encounters_patient_fk
+    dataset: encounters
     scope: table
     references:
-      - from: encounters.patient_id
-        to: patients.patient_id
+      patients: patients
+    checks:
+      - name: referential_integrity
+        parameters:
+          column: patient_id
+          parent: patients
+          parent_column: patient_id
+    thresholds:
+      referential_integrity: {min: 1.0}
 ```
 
 ## Related Examples

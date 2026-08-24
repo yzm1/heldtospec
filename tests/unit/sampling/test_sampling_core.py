@@ -52,6 +52,29 @@ def test_random_sampling_size(sample_lf):
     assert len(sampled) == 20
 
 
+def test_lazy_random_sampling_never_underfills_small_samples():
+    source = pl.DataFrame({"id": range(20)}).lazy()
+    sampled = DataSampler(
+        SamplingConfig(strategy=SamplingStrategy.RANDOM, size=1, seed=1)
+    ).sample(source)
+    assert sampled.collect().height == 1
+
+
+def test_lazy_random_sampling_preserves_colliding_internal_column_names():
+    source = pl.DataFrame(
+        {
+            "_quivra_sample_index": range(20),
+            "_quivra_sample_hash": range(20, 40),
+        }
+    ).lazy()
+    sampled = DataSampler(
+        SamplingConfig(strategy=SamplingStrategy.RANDOM, size=5, seed=3)
+    ).sample(source)
+    result = sampled.collect()
+    assert result.height == 5
+    assert result.columns == ["_quivra_sample_index", "_quivra_sample_hash"]
+
+
 def test_random_sampling_determinism(sample_lf):
     config1 = SamplingConfig(
         enabled=True, strategy=SamplingStrategy.RANDOM, size=20, seed=12345
@@ -107,3 +130,46 @@ def test_large_sample_size(sample_lf):
     sampled = sampler.sample(sample_lf).collect()
 
     assert len(sampled) == 100
+
+
+def test_sampling_size_cannot_be_negative():
+    with pytest.raises(ValueError):
+        SamplingConfig(size=-1)
+
+
+def test_stratified_sampling_is_exact_and_proportional():
+    source = pl.DataFrame(
+        {
+            "id": range(100),
+            "group": ["A"] * 70 + ["B"] * 20 + [None] * 10,
+        }
+    ).lazy()
+    config = SamplingConfig(
+        strategy=SamplingStrategy.STRATIFIED,
+        size=10,
+        seed=7,
+        stratify_col="group",
+    )
+    first = DataSampler(config).sample(source)
+    second = DataSampler(config).sample(source)
+    assert isinstance(first, pl.DataFrame)
+    assert first.height == 10
+    assert {
+        row["group"]: row["len"] for row in first.group_by("group").len().to_dicts()
+    } == {"A": 7, "B": 2, None: 1}
+    assert first.equals(second)
+
+
+def test_stratified_sampling_requires_a_real_column(sample_lf):
+    with pytest.raises(ValueError, match="requires 'stratify_col'"):
+        DataSampler(
+            SamplingConfig(strategy=SamplingStrategy.STRATIFIED, size=10)
+        ).sample(sample_lf)
+    with pytest.raises(ValueError, match="was not found"):
+        DataSampler(
+            SamplingConfig(
+                strategy=SamplingStrategy.STRATIFIED,
+                size=10,
+                stratify_col="missing",
+            )
+        ).sample(sample_lf)

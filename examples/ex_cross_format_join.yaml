@@ -63,6 +63,7 @@ validate:
     scope: per_group
     strategy_options:
       group_by: user_id
+      order_by: order_id
     column_metrics:
       - cols: [amount]
         metrics: [column_sum, row_count]

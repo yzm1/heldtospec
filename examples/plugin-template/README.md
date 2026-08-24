@@ -2,7 +2,7 @@
 
 A minimal example demonstrating how to create a Quivra plugin package.
 
-**Plugin API Version:** v1 (Compatible with Quivra 0.3.x)
+**Target Quivra series:** 0.3.x
 
 > **📖 Documentation:** See [docs/PLUGIN_API_VERSIONING.md](../../docs/PLUGIN_API_VERSIONING.md) for versioning strategy
 
@@ -17,7 +17,7 @@ This plugin package shows how to:
 ## Requirements
 
 - Python 3.10+
-- Quivra 0.3.x (Plugin API v1)
+- Quivra 0.3.x
 
 ```toml
 # Pin to specific Quivra minor version for stability
@@ -52,11 +52,20 @@ The `example_metrics` bundle provides:
 - `example.count_above_threshold` - Counts rows above a threshold
 
 ```yaml
-metrics:
-  - name: value_deviation
-    metric: mean_deviation
-    column: value
-    expected: 100.0
+sources:
+  - name: measurements
+    files:
+      - alias: input
+        path: data/measurements.xyz
+validate:
+  - name: measurement_quality
+    dataset: measurements
+    scope: each_column
+    columns:
+      value:
+        - name: mean_deviation
+          parameters:
+            expected: 100.0
 ```
 
 ### Custom Loaders
@@ -65,9 +74,11 @@ The `.xyz` file extension is automatically handled:
 
 ```yaml
 sources:
-  my_data:
-    path: data/measurements.xyz
-    # Automatically uses the custom loader
+  - name: my_data
+    files:
+      - alias: main
+        path: data/measurements.xyz
+        # The custom loader is selected by the .xyz extension
 ```
 
 ### Custom Outputs

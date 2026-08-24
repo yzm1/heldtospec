@@ -45,8 +45,8 @@ Chosen option: **"Polars-aligned strategy with usage-based tiers"**, because it 
 | Delta Lake | ❌ | `quivra[delta]` | deltalake | Data lake format |
 | Iceberg | ❌ | `quivra[iceberg]` | pyiceberg | Data lake format |
 | Avro | ✅ | - | Native (fastavro) | Polars includes it |
-| ORC | ❌ | `quivra[orc]` | pyarrow | Less common |
-| Hudi | ❌ | `quivra[hudi]` | pyhudi | Less common |
+| ORC | ❌ | — | — | Not implemented |
+| Hudi | ❌ | — | — | Not implemented |
 
 ### Positive Consequences
 

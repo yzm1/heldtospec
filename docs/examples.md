@@ -4,26 +4,26 @@ This page provides links to example configurations and use cases.
 
 ## Quick Start Examples
 
-- **[Basic Example](../examples/example.yaml)** - Simple CSV validation
-- **[CI Gates Example](../examples/ex_ci_gates.yaml)** - Using Quivra in CI/CD
-- **[Cross-Format Join](../examples/ex_cross_format_join.yaml)** - Joining CSV and Parquet
+- **[Basic Example](https://github.com/yzm1/quivra/blob/main/examples/example.yaml)** - Simple CSV validation
+- **[CI Gates Example](https://github.com/yzm1/quivra/blob/main/examples/ex_ci_gates.yaml)** - Using Quivra in CI/CD
+- **[Cross-Format Join](https://github.com/yzm1/quivra/blob/main/examples/ex_cross_format_join.yaml)** - Joining CSV and nested JSON
 
 ## Advanced Examples
 
-- **[Custom Metrics](../examples/ex_custom_metrics.yaml)** - Using custom validation logic
-- **[Custom Outputs](../examples/ex_custom_outputs.yaml)** - Custom result formatters
-- **[Parameterized Metrics](../examples/ex_parameterized.yaml)** - Dynamic metric configuration
-- **[S3 Parquet](../examples/ex_s3_parquet.yaml)** - Validating remote S3 data
+- **[Custom Metrics](https://github.com/yzm1/quivra/blob/main/examples/ex_custom_metrics.yaml)** - Using custom validation logic
+- **[Custom Outputs](https://github.com/yzm1/quivra/blob/main/examples/ex_custom_outputs.yaml)** - Custom result formatters
+- **[Parameterized Metrics](https://github.com/yzm1/quivra/blob/main/examples/ex_parameterized.yaml)** - Dynamic metric configuration
+- **[S3 Parquet](https://github.com/yzm1/quivra/blob/main/examples/ex_s3_parquet.yaml)** - Validating remote S3 data
 
 ## Feature-Specific Examples
 
-- **[Expression Checks](../examples/ex_expr_checks.yaml)** - Complex validation expressions
-- **[Join Quality](../examples/ex_join_quality.yaml)** - Referential integrity checks
-- **[JSONL Validation](../examples/ex_jsonl.yaml)** - JSON Lines format support
+- **[Expression Checks](https://github.com/yzm1/quivra/blob/main/examples/ex_expr_checks.yaml)** - Complex validation expressions
+- **[Join Quality](https://github.com/yzm1/quivra/blob/main/examples/ex_join_quality.yaml)** - Referential integrity checks
+- **[JSONL Validation](https://github.com/yzm1/quivra/blob/main/examples/ex_jsonl.yaml)** - JSON Lines format support
 
 ## Real-World Scenarios
 
-See [examples/real-world/](../examples/real-world/) for production-ready configurations:
+See [examples/real-world/](https://github.com/yzm1/quivra/tree/main/examples/real-world) for complete configurations:
 
 - E-commerce order validation
 - Financial transaction checks
@@ -41,10 +41,10 @@ cd quivra
 pip install -e .
 
 # Run an example
-quivra -c examples/example.yaml --validate
+quivra -c examples/example.yaml
 
 # Run with verbose output
-quivra -c examples/ex_ci_gates.yaml --validate -v
+quivra -c examples/ex_ci_gates.yaml -v
 ```
 
 ## Example Template
@@ -61,14 +61,14 @@ sources:
 validate:
   - name: check_completeness
     dataset: my_data
-    scope: column
-    strategy_options:
-      column: "id"
-    checks:
-      - null_rate
-    thresholds:
-      null_rate:
-        max: 0.01  # Allow <1% nulls
+    scope: each_column
+    column_metrics:
+      - cols: [id]
+        metrics: [column_null_percentage]
+    column_thresholds:
+      id:
+        column_null_percentage:
+          max: 1.0  # Allow at most 1% nulls
 ```
 
 ## See Also

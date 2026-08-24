@@ -145,7 +145,6 @@ extra_css:
 nav:
   - Home:
       - Overview: index.md
-      - Installation: README.md
 
   - Getting Started:
       - Quick Start: GETTING_STARTED.md
@@ -181,15 +180,15 @@ nav:
       - Output: api/output.md
 
   - Development:
-      - Contributing: CONTRIBUTING.md
+      - Contributing: https://github.com/yzm1/quivra/blob/main/CONTRIBUTING.md
       - Development Setup: DEVELOPMENT.md
       - Architecture Decision Records: ADR/index.md
       - Migrating from Great Expectations: MIGRATING_FROM_GX.md
 
   - About:
-      - Code of Conduct: CODE_OF_CONDUCT.md
-      - License: LICENSE.md
-      - Changelog: CHANGELOG.md
+      - Code of Conduct: https://github.com/yzm1/quivra/blob/main/CODE_OF_CONDUCT.md
+      - License: https://github.com/yzm1/quivra/blob/main/LICENSE
+      - Changelog: https://github.com/yzm1/quivra/blob/main/CHANGELOG.md
 
 # Keep proposals, archives and maintainer-only notes out of the published site.
 # Without this every file under docs/ is built and search-indexed even when it
@@ -203,9 +202,11 @@ exclude_docs: |
   README_DOCS.md
 
 # Validation
-strict: false  # Allow warnings (strict mode fails on broken links)
+strict: true
 validation:
-  omitted_files: warn
+  # ADRs and supplemental guides are linked from index pages without making
+  # the primary navigation several screens long.
+  omitted_files: info
   absolute_links: warn
   unrecognized_links: warn
 

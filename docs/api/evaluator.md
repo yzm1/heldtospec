@@ -1,32 +1,36 @@
-# Evaluator API Reference
+# Evaluator Internals
 
-Validation execution engine and task orchestration.
+The evaluator applies registered metrics to the slices produced by a scope.
+Most callers should use `quivra.validate`; these functions are documented for
+scope, metric, and engine contributors.
 
-## Evaluator
+## Task evaluation
 
 ::: quivra.evaluator
     options:
       show_source: false
       members:
-        - Evaluator
-        - evaluate_task
-        - evaluate_check
+        - yield_analysis_task_results
+        - run_analysis_task
 
-## Pipeline Executor
+## Threshold evaluation
 
-::: quivra.pipeline_executor
+::: quivra.validation.thresholds
     options:
       show_source: false
       members:
-        - PipelineExecutor
+        - ThresholdViolation
+        - check_thresholds
+        - apply_validators
 
-## Metrics Registry
+## Pipeline executor
 
-::: quivra.registry
+::: quivra.pipeline_executor.PipelineExecutor
     options:
       show_source: false
 
-## See Also
+## See also
 
-- [Metrics API](metrics.md) - Available metrics
-- [Core API](core.md) - Pipeline execution
+- [Core API](core.md)
+- [Metrics API](metrics.md)
+- [Custom Scopes](../CUSTOM_SCOPES.md)

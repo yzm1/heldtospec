@@ -18,8 +18,7 @@ metadata:
 estimators:
   - name: prod_check
     dataset: base_dataset
-    view: columns
-    metrics:
-      - row_count
-      - completeness
-      - uniqueness
+    scope: table
+    checks: [row_count]
+    thresholds:
+      row_count: {min: 1}

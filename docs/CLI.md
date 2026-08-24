@@ -10,99 +10,108 @@ quivra [command] [options]
 
 ## Global Options
 
-These options apply to the default execution mode (running a pipeline) and most subcommands.
+These options apply to the default pipeline execution mode. Subcommands define
+their own options; use `quivra <command> --help` for those.
 
 ### Execution Control
+
 | Option | Description |
 |--------|-------------|
-| `-c, --config <file>` | Path to a YAML config file. Repeatable for merging. |
-| `--out <path>` | Output file path (defaults to stdout). |
-| `--format <fmt>` | Output format: `markdown` (default), `json`, `csv`, `parquet`, `yaml`, `junit`. |
-| `--validate-config` | Validate config and data source reachability, then exit. |
-| `--validate-config` | Validate config syntax and schema only (no data loading). |
-| `--show-resolved` | Display fully resolved config (after inheritance/includes) and exit. |
-| `--plan`, `--dry-run` | Show detailed execution plan without processing data. |
-| `--no-cache` | Disable file schema/data caching. |
-| `--timeout <sec>` | Hard timeout for execution in seconds. |
-| `--parallel` | Enable parallel execution (auto-detects CPU count). |
-| `-j, --workers <n>` | Explicit number of parallel workers. |
-| `--degradation-mode` | `strict` (fail fast) or `allow_partial` (continue on error). |
-| `--retry-attempts <n>` | Max retry attempts for remote sources. |
-| `--retry-delay <sec>` | Initial retry delay in seconds. |
+| `-c, --config <file>` | Path to a YAML config. Repeat the option to merge configs in order. |
+| `--out <path>` | Output file path; output goes to stdout when omitted. |
+| `--stream <path>` | Stream execution results to a Parquet file. |
+| `--format <fmt>` | `table` (default), `markdown`, `json`, `csv`, `parquet`, `yaml`, or `junit`. Parquet requires `--out`. |
+| `--validate`, `--dry-run` | Validate the resolved config and its data references without executing metrics. |
+| `--validate-config` | Validate syntax and schema only, without loading data. |
+| `--show-resolved` | Print the merged config after inheritance/includes and exit. |
+| `--plan` | Build and print an execution plan without running analysis. |
+| `--no-cache` | Disable file caching for this process. |
+| `--timeout <sec>` | Global pipeline timeout in seconds. |
+| `--profile-execution` | Record Python `cProfile` data for the run. |
+| `--schema-cache-path <dir>` | Use a specific directory for inferred-schema caching. |
+| `--parallel` | Enable process-based parallel analysis work. |
+| `-j, --workers <n>` | Worker count; defaults to 1. |
+| `--degradation-mode <mode>` | `strict` or `allow_partial`; overrides the config policy. |
+| `--retry-attempts <n>` | Enable remote-source retries with this many attempts. |
+| `--retry-delay <sec>` | Enable retries with this initial delay. |
+| `--health-port <port>` | Start the health server on this port. |
+| `--explain` | Print each source's logical Polars plan. |
+| `--explain-optimized` | Print each source's optimized Polars plan. |
+| `--polars-threads <n>` | Set `POLARS_MAX_THREADS` before execution. |
+| `--streaming` | Request Polars streaming execution where supported. |
+| `--profile-timing` | Include task and source timing details. |
+| `--no-batch-metrics` | Disable metric batching/vertical fusion. |
 
 ### Data Sampling
+
 | Option | Description |
 |--------|-------------|
-| `--sample` | Enable data sampling to reduce execution time. |
-| `--sample-strategy` | Strategy: `head` (default), `tail`, `random`, `stratified`. |
-| `--sample-size <n>` | Number of rows to sample (default: 1000). |
-| `--sample-seed <n>` | Random seed for deterministic sampling. |
+| `--sample` | Enable sampling. |
+| `--sample-strategy <strategy>` | `head` (default), `tail`, `random`, `stratified`, or `auto`. |
+| `--sample-size <n>` | Rows to sample; defaults to 1000. |
+| `--sample-seed <n>` | Random seed; defaults to 42. |
 
-### Logging & Output
+### Logging
+
 | Option | Description |
 |--------|-------------|
-| `-v`, `--verbose` | Increase verbosity (repeatable). |
-| `-q`, `--quiet` | Suppress output unless an error occurs. |
-| `--log-level <lvl>` | Explicit log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`). |
-| `--redact-secrets` | Scrub potential secrets (keys, passwords) from logs. |
+| `-v`, `--verbose` | Increase verbosity; repeat up to `-vvv`. |
+| `-q`, `--quiet` | Suppress non-error console output. |
+| `--log-level <level>` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL`. |
+| `--log-format <format>` | `text` or structured `json`. |
+| `--redact-secrets` | Redact credentials and common secret forms in logs. |
 
----
+### History and Trends
 
-## Utility Commands
+| Option | Description |
+|--------|-------------|
+| `--store-results` | Store this run in the local history database. |
+| `--db-path <path>` | Override the history database path. |
+| `--compare-to-baseline` | Report values against previous runs. |
+| `--baseline-runs <n>` | Number of previous runs in the baseline. |
+| `--baseline-tolerance <pct>` | Fail when deviation exceeds this percentage. |
 
-| Command | Description |
-|---------|-------------|
-| `--list-metrics` | List all available built-in and registered metrics. |
-| `--build-config [path]` | Launch interactive wizard to build a config file. |
-| `--migrate-config <path>`| Migrate a legacy configuration to the current version. |
-| `--version` | Show Quivra version information. |
+## Utility Options
 
----
+| Option | Description |
+|--------|-------------|
+| `--list-metrics` | List all built-in and registered metrics. |
+| `--build-config [path]` | Launch the interactive config builder. |
+| `--migrate-config <path>` | Legacy spelling for `quivra migrate config <path>`. |
+| `--version` | Print the installed version. |
+| `--install-completion` | Install completion for the selected/current shell. |
+| `--show-completion` | Print a completion script. |
+| `--completion-shell <shell>` | Select `bash`, `zsh`, or `fish`. |
 
 ## Subcommands
 
-Run `quivra <command> --help` for detailed help on any subcommand.
+| Command | Purpose | Representative usage |
+|---------|---------|----------------------|
+| `init` | Create a config interactively or from a template. | `quivra init --non-interactive --template basic -o quivra.yaml` |
+| `contract` | Lint, initialize, verify, or document data contracts. | `quivra contract verify contract.yaml data.parquet` |
+| `watch` | Learn baselines, inspect status, or detect anomalies. | `quivra watch learn --history-dir .quivra/runs` |
+| `lineage` | Render lineage, calculate impact/dependencies, or validate the graph. | `quivra lineage show -c config.yaml --format mermaid` |
+| `generate` | Generate synthetic data from one or more configs. | `quivra generate -c config.yaml --rows 1000` |
+| `diff` | Compare schema and aggregate statistics. | `quivra diff old.parquet new.parquet --exit-code` |
+| `profile` | Profile a dataset. | `quivra profile data.parquet --format json` |
+| `infer` | Infer a validation config from a dataset. | `quivra infer data.csv -o config.yaml` |
+| `migrate` | Upgrade Quivra configs or convert Great Expectations suites. | `quivra migrate config old.yaml --dry-run` |
+| `plugins` | List loaded plugins or raw entry points. | `quivra plugins list` |
+| `create-plugin` | Scaffold an external plugin project. | `quivra create-plugin quivra-example` |
+| `export-dbt` | Convert Quivra checks to dbt `schema.yml`. | `quivra export-dbt -c config.yaml -o schema.yml` |
+| `doctor` | Diagnose the environment and optionally a config. | `quivra doctor -c config.yaml` |
 
-### `quivra contract`
-Manage Data Contracts.
-- **lint**: `quivra contract lint <contract.yaml>` - Validate contract syntax.
-- **verify**: `quivra contract verify <contract.yaml> <data_path>` - Verify a dataset against a contract.
-
-### `quivra watch`
-Anomaly Detection and Baselines.
-- **learn**: `quivra watch learn -c config.yaml` - Learn baselines from current run.
-- **run**: `quivra watch run -c config.yaml` - Detect anomalies against stored baselines.
-- **status**: `quivra watch status` - Show status of stored baselines.
-
-### `quivra lineage`
-Dependency and Impact Analysis.
-- **show**: `quivra lineage show` - Visualize data dependencies.
-- **impact**: `quivra lineage impact --source <table>` - Show downstream impact of changes.
-- **deps**: `quivra lineage deps --target <table>` - Show upstream dependencies.
-- **validate**: `quivra lineage validate` - Check for broken lineage references.
-
-### `quivra generate`
-Test Data Generation.
-- `quivra generate -c config.yaml --rows 1000` - Generate synthetic data based on config validators.
-
-### `quivra diff`
-Data Comparison.
-- `quivra diff <file1> <file2>` - Compare schematic and statistical differences.
-- Options: `--schema-only`, `--rows`, `--stats`.
-
-### `quivra profile`
-Data Profiling.
-- `quivra profile <file>` - Analyze a dataset to infer schema, stats, and quality rules.
-- Output can be piped to `quivra generate` or saved as a config.
+The `contract` command provides `lint`, `init`, `verify`, and `docs`; `watch`
+provides `learn`, `status`, and `run`; `lineage` provides `show`, `impact`,
+`deps`, and `validate`; and `migrate` provides `config` and `gx`.
 
 ## Output Formats
 
-Quivra supports various output formats suitable for different consumers:
-
-*   **Markdown** (default): Human-readable table, ideal for console or GitHub actions summaries.
-*   **JSON/CSV/Parquet**: Raw execution results, suitable for ingestion into other tools or databases.
-*   **YAML**: A structured validation report containing pass/fail status and error details.
-*   **JUnit**: XML format compatible with CI/CD test parsers (e.g., Jenkins, GitLab CI).
+- **Table** (default): Rich terminal table.
+- **Markdown**: GitHub-flavored Markdown table.
+- **JSON, CSV, and Parquet**: Machine-readable tabular results.
+- **YAML**: Structured validation report.
+- **JUnit**: XML for CI test-report consumers.
 
 ### Example: CI Integration
 
@@ -112,15 +121,35 @@ To generate a JUnit report for your CI pipeline:
 quivra -c config.yaml --format junit --out test-results.xml
 ```
 
+## Exit Codes
+
+| Code | Meaning |
+|---:|---|
+| `0` | All checks passed. |
+| `1` | Configuration error. |
+| `2` | Data loading error. |
+| `3` | Quality threshold or enforced baseline-tolerance violation. |
+| `4` | Metric execution error. |
+| `5` | Unexpected internal error. |
+| `6` | Partial success under degradation mode. |
+| `7` | Plugin loading or registration error. |
+| `8` | Timeout. |
+| `9` | Cancellation by the user or a signal. |
+
+Treat every nonzero value as a failed quality gate unless a caller explicitly
+handles partial success (`6`).
+
 ---
 
 ## Environment Variable Integration
 
-Some CLI flags modify environment variables at runtime. See [ENV_REFERENCE.md](ENV_REFERENCE.md) for a complete list.
+Some CLI flags set process-wide execution controls. See
+[ENV_REFERENCE.md](ENV_REFERENCE.md) for the environment variables that can
+also be configured before startup.
 
 | CLI Flag | Environment Variable | Effect |
 |----------|---------------------|--------|
-| `--no-cache` | `QUIVRA_FILE_CACHE_SIZE=0` | Disables file caching |
+| `--no-cache` | Runtime flag and `QUIVRA_FILE_CACHE_SIZE=0` | Clears and bypasses caches in this process; child processes inherit the zero cache size |
 | `--polars-threads <n>` | `POLARS_MAX_THREADS=<n>` | Limits Polars thread pool |
 | `--streaming` | (internal) | Enables streaming execution mode |
 
@@ -192,7 +221,7 @@ Once enabled, shell completion provides:
 - **Command completion**: Press `Tab` after `quivra ` to see available commands
   ```bash
   quivra <Tab>
-  # Suggests: run, validate, profile, diff, generate, lineage, ...
+  # Suggests: init, contract, watch, lineage, generate, diff, profile, ...
   ```
 
 - **Option completion**: Press `Tab` after `--` to see available flags

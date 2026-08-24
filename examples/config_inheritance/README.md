@@ -65,8 +65,8 @@ Later configs override earlier ones.
 ## Running the Example
 
 ```bash
-# Validate the production config (which inherits from base and includes sources/tasks)
-quivra -c production.yaml --validate
+# Validate schema and metric names without loading the placeholder data paths
+quivra -c production.yaml --validate-config
 
 # See the fully resolved config
 quivra --config production.yaml --show-resolved

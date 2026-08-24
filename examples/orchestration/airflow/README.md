@@ -6,14 +6,14 @@ This directory contains examples of integrating Quivra with Apache Airflow for d
 
 - Python 3.10+
 - Apache Airflow 2.5+
-- Quivra (latest version)
+- Quivra 0.3.x
 
 ## Installation
 
 ```bash
-# Install Airflow and Quivra
-pip install apache-airflow==2.9.0
-pip install quivra
+# Install Airflow and Quivra from the repository checkout
+pip install apache-airflow
+pip install -e ../../..
 
 # Or use requirements.txt
 pip install -r requirements.txt
@@ -150,25 +150,6 @@ Set variable:
 airflow variables set quivra_orders_config /path/to/orders.yaml
 ```
 
-### Using Airflow Connections
-
-For remote configs (S3, HTTP), use Airflow Connections:
-
-```python
-from airflow.hooks.base import BaseHook
-
-conn = BaseHook.get_connection("quivra_config_s3")
-config_url = f"s3://{conn.extra_dejson['bucket']}/{conn.schema}/config.yaml"
-results = validate(config_url)
-```
-
-Set connection:
-```bash
-airflow connections add quivra_config_s3 \
-    --conn-type s3 \
-    --conn-extra '{"bucket": "my-configs"}'
-```
-
 ## Sample Data
 
 The `data/` directory contains sample CSV files:
@@ -235,8 +216,8 @@ config_path = "/opt/airflow/config/orders_validation.yaml"
 # Check installed packages
 pip list | grep quivra
 
-# Install if missing
-pip install quivra
+# Install the repository checkout if missing (from this example directory)
+pip install -e ../../..
 ```
 
 ### Issue: Task fails but validation log is unclear
@@ -247,14 +228,9 @@ logging.getLogger("quivra").setLevel(logging.DEBUG)
 ```
 
 ### Issue: XCom not passing validation results
-**Solution**: Ensure `provide_context=True` is set:
-```python
-validate = PythonOperator(
-    task_id="validate",
-    python_callable=validate_orders,
-    provide_context=True,  # Required for XCom
-)
-```
+**Solution**: Accept Airflow's context in the callable and push a small,
+JSON-serializable summary through `context["task_instance"]`. Do not push the
+Polars results DataFrame itself.
 
 ## Advanced Patterns
 
@@ -297,16 +273,11 @@ with DAG("parallel_validation", ...) as dag:
 
 ## Next Steps
 
-### Production Use: `quivra-airflow` Package
+### Production Use
 
-For production deployments, consider the `quivra-airflow` package (coming soon) which provides:
-
-- **QuivraValidateOperator**: Custom operator with better Airflow integration
-- **QuivraValidationSensor**: Wait for validation to complete
-- **Built-in XCom**: Automatic result passing
-- **Better Logging**: Structured logs with validation details
-- **Error Handling**: Graceful degradation and retries
-- **Metrics Export**: Push metrics to monitoring systems
+Wrap `quivra.validate(...)` in a `PythonOperator`, raise when the result does
+not pass, and pass a compact serializable summary through XCom. The DAGs in
+this directory demonstrate that supported integration pattern.
 
 ### Related Examples
 

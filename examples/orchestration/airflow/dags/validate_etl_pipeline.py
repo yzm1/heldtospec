@@ -41,27 +41,34 @@ def validate_orders(**context):
 
         # Log validation summary
         logger.info(f"Validation complete: {results.passed}")
-        logger.info(f"Total tasks: {len(results.tasks)}")
-        logger.info(f"Passed: {sum(1 for t in results.tasks if t.passed)}")
-        logger.info(f"Failed: {sum(1 for t in results.tasks if not t.passed)}")
+        logger.info(f"Metric results: {len(results.results)}")
+        logger.info(f"Threshold violations: {len(results.violations)}")
 
         # Push results to XCom for downstream tasks
         context["task_instance"].xcom_push(
             key="validation_results",
             value={
                 "passed": results.passed,
-                "total_tasks": len(results.tasks),
-                "failed_tasks": [t.name for t in results.tasks if not t.passed],
+                "metric_count": len(results.results),
+                "violation_count": len(results.violations),
+                "exit_code": results.exit_code,
             },
         )
 
         # Fail task if validation failed
         if not results.passed:
-            failed_tasks = [t for t in results.tasks if not t.passed]
-            error_msg = f"Validation failed: {len(failed_tasks)} tasks failed"
+            error_msg = (
+                f"Validation failed with {len(results.violations)} "
+                f"threshold violation(s); exit code {results.exit_code}"
+            )
             logger.error(error_msg)
-            for task in failed_tasks:
-                logger.error(f"  - {task.name}: {task.error}")
+            for violation in results.violations:
+                logger.error(
+                    "  - %s[%s]: %s",
+                    violation["metric"],
+                    violation["column"],
+                    violation["value"],
+                )
             raise ValueError(error_msg)
 
         return "success"
@@ -113,13 +120,11 @@ with DAG(
     validate = PythonOperator(
         task_id="validate",
         python_callable=validate_orders,
-        provide_context=True,
     )
 
     load = PythonOperator(
         task_id="load",
         python_callable=load_data,
-        provide_context=True,
     )
 
     extract >> transform >> validate >> load

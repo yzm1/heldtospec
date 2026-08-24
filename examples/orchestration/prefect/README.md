@@ -17,7 +17,7 @@ This directory contains examples of integrating Quivra with Prefect for data qua
 ## Prerequisites
 
 - Python 3.10+
-- Prefect 2.14+
+- Prefect 2.14.x
 - Quivra 0.3.0+
 
 ## Installation
@@ -35,8 +35,8 @@ pip install -e ../../..
 ### Option 2: Install dependencies individually
 
 ```bash
-pip install prefect>=2.14.0
-pip install quivra>=0.3.0
+pip install "prefect>=2.14.0,<3"
+pip install -e ../../..
 ```
 
 ### Verify Installation
@@ -121,7 +121,7 @@ python flows/simple_validation.py
 extract → validate_source → transform → validate_output → load
 ```
 
-This demonstrates production-ready patterns:
+This demonstrates multi-stage integration patterns:
 - **Two validation checkpoints**: Before and after transformation
 - **Early failure detection**: Catches bad source data immediately
 - **Output verification**: Ensures transformations are correct
@@ -132,7 +132,7 @@ This demonstrates production-ready patterns:
 - ✓ Prefect artifacts for reporting
 - ✓ Fail-fast on bad source data
 - ✓ Comprehensive error handling
-- ✓ Production-ready pattern
+- ✓ Explicit validation gates
 
 **Run:**
 ```bash
@@ -199,23 +199,27 @@ if not result.passed:
 
 ## Advanced Patterns
 
-### 1. Conditional Loading Based on Severity
+### 1. Conditional Loading Based on Metric
 
 ```python
 @task
-def validate_with_warnings(config_path: str) -> dict:
-    """Validate but allow warnings."""
+def validate_with_critical_metrics(config_path: str) -> dict:
+    """Fail only when a selected metric violates its threshold."""
     result = validate(config_path)
-    
-    critical_violations = [v for v in result.violations 
-                          if v.get('severity') == 'critical']
+
+    critical_metrics = {"row_count", "column_null_percentage"}
+    critical_violations = [
+        violation
+        for violation in result.violations
+        if violation["metric"] in critical_metrics
+    ]
     
     if critical_violations:
         raise ValueError(f"Critical violations: {len(critical_violations)}")
     
     return {
         "passed": len(critical_violations) == 0,
-        "warnings": len(result.violations) - len(critical_violations)
+        "other_violations": len(result.violations) - len(critical_violations)
     }
 ```
 
@@ -306,35 +310,6 @@ prefect deployment apply etl-deployment.yaml
 # Start agent
 prefect agent start --pool default-agent-pool
 ```
-
-## Comparison with Other Orchestrators
-
-| Feature | Prefect | Airflow | Dagster |
-|---------|---------|---------|---------|
-| **Paradigm** | Task-based flows | Task-based DAGs | Asset-based |
-| **Python Code** | ✅ Pure Python | ⚠️ Python + YAML | ✅ Pure Python |
-| **Type Safety** | ✅ Full | ❌ Minimal | ✅ Full |
-| **Dynamic Workflows** | ✅ Native | ⚠️ Limited | ✅ Native |
-| **Local Development** | ✅ Excellent | ⚠️ Complex | ✅ Excellent |
-| **Cloud Option** | ✅ Prefect Cloud | ⚠️ MWAA/Composer | ✅ Dagster+ |
-| **Async Support** | ✅ Yes | ❌ No | ⚠️ Limited |
-| **Deployment** | ✅ Simple | ⚠️ Complex | ✅ Simple |
-
-### When to Use Prefect
-
-- ✅ Python-first development
-- ✅ Need dynamic, conditional workflows
-- ✅ Want simple local development
-- ✅ Prefer modern async patterns
-- ✅ Need easy deployment to cloud
-
-### Prefect Advantages for Quivra
-
-1. **Native Python**: Import Quivra like any Python library
-2. **Simple integration**: Just call `validate()` in a task
-3. **Rich failures**: Full validation details in error messages
-4. **Artifacts**: Markdown reports with validation results
-5. **Fast iteration**: Test locally, deploy to cloud seamlessly
 
 ## Configuration
 

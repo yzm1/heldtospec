@@ -1,204 +1,94 @@
-# Diff Mode
+# Dataset Diff
 
-Quivra's diff mode compares two datasets and reports on schema and statistical differences. This is useful for:
-
-- **Data Migration Validation**: Verify that transformed data matches the source
-- **Schema Evolution Tracking**: Detect column additions, removals, or type changes
-- **Data Pipeline Monitoring**: Compare outputs across different runs
-- **Pre/Post Processing Checks**: Ensure transformations haven't corrupted data
-
-## Quick Start
+`quivra diff` compares two local tabular datasets. It reports schema changes,
+row-count changes, and changed aggregate statistics for columns shared by both
+inputs.
 
 ```bash
-quivra diff old_data.csv new_data.csv
+quivra diff old.parquet new.parquet
 ```
 
-## Usage
+## Options
+
+| Option | Effect |
+|---|---|
+| `--schema-only` | Compare column names and types without collecting statistics. |
+| `--format console` | Render Rich terminal tables (default). |
+| `--format json` | Emit the complete result as JSON. |
+| `--exit-code` | Exit 1 when any schema, row-count, or recorded statistic differs. |
+
+Without `--exit-code`, a successfully completed comparison exits zero even
+when it finds differences. Use the flag for a CI gate:
 
 ```bash
-quivra diff <old> <new> [options]
+quivra diff snapshots/orders.parquet output/orders.parquet --exit-code
 ```
 
-### Arguments
+## What is compared
 
-| Argument | Description |
-|----------|-------------|
-| `old` | Path to the original/baseline dataset (CSV, JSON, or Parquet) |
-| `new` | Path to the new/updated dataset (CSV, JSON, or Parquet) |
+The schema comparison reports:
 
-### Options
+- columns added to the new dataset;
+- columns removed from the new dataset; and
+- changed Polars data types for common columns.
 
-| Option | Description |
-|--------|-------------|
-| `--schema-only` | Only compare schemas (faster, skips statistical comparison) |
-| `--format {console,json}` | Output format (default: `console`) |
+The statistics comparison always checks row count. For each common column it
+compares null count; numeric columns also compare minimum, maximum, mean, and
+standard deviation. Only changed column statistics appear in the result.
 
-## Comparison Types
+This is an aggregate comparison. It does not join rows by a key or report
+individual inserted, deleted, or modified records.
 
-### Schema Comparison
-
-Detects structural changes between datasets:
-
-- **Added Columns**: Columns present in `new` but not in `old`
-- **Removed Columns**: Columns present in `old` but not in `new`
-- **Type Changes**: Columns with different data types
-
-### Statistical Comparison
-
-Compares aggregate statistics for each column:
-
-| Metric | Description |
-|--------|-------------|
-| Row Count | Total number of rows in each dataset |
-| Null Count | Number of null values per column |
-| Mean | Average value for numeric columns |
-| Min/Max | Range for numeric columns |
-| Distinct Count | Number of unique values |
-
-## Examples
-
-### Basic Comparison
+## JSON result
 
 ```bash
-quivra diff data/v1.csv data/v2.csv
+quivra diff old.csv new.csv --format json
 ```
 
-Output:
-```
-╭────────────────────────────────────────────────────────────╮
-│ Dataset Diff: v1.csv vs v2.csv                             │
-╰────────────────────────────────────────────────────────────╯
+The top-level shape is:
 
-Schema Changes:
-  + new_column (added, type: String)
-  - old_column (removed)
-  ~ status: String → Int64
-
-Statistics Changes:
-  Row Count: 1000 → 1200 (+200)
-  
-  Column: price
-    Mean: 29.99 → 34.50 (+15.0%)
-    Nulls: 5 → 12 (+7)
-```
-
-### Schema-Only Comparison
-
-For large datasets, use `--schema-only` for faster comparison:
-
-```bash
-quivra diff large_old.parquet large_new.parquet --schema-only
-```
-
-### JSON Output
-
-For programmatic use or CI/CD integration:
-
-```bash
-quivra diff old.json new.json --format json
-```
-
-Output:
 ```json
 {
-  "dataset_name": "old.json vs new.json",
+  "dataset_name": "old.csv vs new.csv",
   "schema_diff": {
-    "added_columns": ["new_col"],
+    "added_columns": [],
     "removed_columns": [],
-    "type_changes": {}
+    "type_changes": []
   },
   "stats_diff": {
-    "old_row_count": 1000,
-    "new_row_count": 1200,
-    "columns": {
-      "price": {
-        "old_mean": 29.99,
-        "new_mean": 34.50
+    "old_row_count": 100,
+    "new_row_count": 105,
+    "row_count_diff": 5,
+    "row_count_pct": 5.0,
+    "column_diffs": {
+      "amount": {
+        "column": "amount",
+        "stats": [
+          {
+            "metric": "mean",
+            "old_value": 10.0,
+            "new_value": 12.0,
+            "pct_change": 20.0
+          }
+        ]
       }
     }
   }
 }
 ```
 
-## Supported Formats
+`stats_diff` is `null` with `--schema-only`. Percentage change from a zero
+value to a nonzero value is serialized as the string `"Infinity"` (or
+`"-Infinity"`), because JSON has no numeric infinity literal.
 
-| Format | Extensions |
-|--------|------------|
-| CSV | `.csv` |
-| JSON | `.json` |
-| Parquet | `.parquet` |
+## Input formats
 
-Both datasets can be in different formats:
+Diff mode uses Quivra's local file-loader registry rather than maintaining a
+separate format list. Run `quivra plugins list --loaders` to see the formats
+available in the current installation; some formats require their optional
+dependency extra.
 
-```bash
-quivra diff source.csv transformed.parquet
-```
+## See also
 
-## Use Cases
-
-### CI/CD Pipeline Integration
-
-```yaml
-# .github/workflows/data-validation.yml
-- name: Compare data snapshots
-  run: |
-    quivra diff snapshots/baseline.parquet output/current.parquet --format json > diff.json
-    if grep -q '"type_changes": {' diff.json && ! grep -q '"type_changes": {}' diff.json; then
-      echo "Schema changed!"
-      exit 1
-    fi
-```
-
-### Data Migration Validation
-
-```bash
-# Compare source and migrated data
-quivra diff legacy_system.csv new_system.csv
-
-# Check only schema compatibility
-quivra diff legacy_system.csv new_system.csv --schema-only
-```
-
-### Before/After Transformation
-
-```python
-# Python script
-import subprocess
-
-# Run transformation
-# ... your ETL logic ...
-
-# Validate results
-result = subprocess.run(
-    ["quivra", "diff", "input.csv", "output.csv", "--format", "json"],
-    capture_output=True, text=True
-)
-print(result.stdout)
-```
-
-## Interpreting Results
-
-### Schema Diff
-
-| Symbol | Meaning |
-|--------|---------|
-| `+` | Column added in new dataset |
-| `-` | Column removed from old dataset |
-| `~` | Column type changed |
-
-### Stats Diff
-
-- **Positive percentages**: Metric increased
-- **Negative percentages**: Metric decreased
-- **Null changes**: Watch for unexpected null increases
-
-## Limitations
-
-- Row-level diff (matching by key) is not yet implemented (see `--key` option, coming soon)
-- Large datasets with many columns may produce verbose output
-- Nested JSON structures are flattened for comparison
-
-## Related Commands
-
-- [`quivra profile`](PROFILING.md) - Generate detailed statistics for a single dataset
-- [`quivra run`](../README.md) - Run full data quality checks
+- [Profiling](PROFILING.md)
+- [CLI Reference](CLI.md#subcommands)

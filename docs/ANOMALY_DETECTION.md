@@ -1,91 +1,87 @@
 # Anomaly Detection
 
-Quivra's Anomaly Detection ("Watch Mode") allows you to automatically detect data quality issues without hardcoding thresholds. It learns from historical execution data to establish a baseline of "normal" behavior for your metrics and alerts you when new data deviates significantly.
+`quivra watch` learns per-metric baseline files from prior JSON results and
+checks a new pipeline run with z-score, IQR, or MAD detection.
 
-## Workflow
+## 1. Collect JSON results
 
-The typical workflow involves three steps:
-1. **Learn**: Build baselines from historical run data.
-2. **Run**: Execute the pipeline and check for anomalies against the baseline.
-3. **Status**: Inspect the learned baselines.
-
-### 1. Learning Baselines
-
-To start, you need historical data. Quivra uses the JSON output from previous runs to learn what is normal.
+Each input file must contain the JSON list emitted by Quivra. Collect several
+runs in one directory:
 
 ```bash
-# 1. Run your pipeline and save results (do this multiple times/days)
-quivra -c config.yaml --format json --out history/run_2023_01_01.json
-quivra -c config.yaml --format json --out history/run_2023_01_02.json
-...
-
-# 2. Learn from this history
-quivra watch learn --history-dir history/ --min-samples 5
+mkdir -p history
+quivra -c config.yaml --format json --out history/run-01.json
+quivra -c config.yaml --format json --out history/run-02.json
 ```
 
-This will calculate statistics (Mean, StdDev, Median, MAD, etc.) for every metric found in the history files and store them in `.quivra/baselines/`.
+Only records with `dataset`, `task_name`, `metric`, and a numeric `value` can
+form a baseline.
 
-### 2. Detecting Anomalies
-
-Once baselines are learned, you can run the pipeline in "watch mode". This executes the checks defined in your config and compares the results against the stored baselines.
+## 2. Learn baselines
 
 ```bash
-quivra watch run -c config.yaml
+quivra watch learn --history-dir history --min-samples 2
 ```
 
-Options:
-- `--sensitivity`: `low`, `medium` (default), `high`. Controls how strict the detection is.
-- `--algorithm`: `zscore` (default), `iqr`, `mad`. Choose the statistical method.
+Quivra aggregates matching metric identities, calculates their descriptive
+statistics, and writes baseline JSON under `.quivra/baselines/`. Use a larger
+sample history for meaningful production thresholds. The command
+fails if the directory is missing, contains no JSON files, or yields no metric
+with enough usable samples.
 
-If an anomaly is detected, the command will exit with a non-zero status code and print a report:
-
-```text
-Detected 1 anomalies:
-Metric                                             | Value      | Expected             | Severity
-----------------------------------------------------------------------------------------------------
-orders::row_count                                  | 50.00      | [90.00, 110.00]      | high    
-```
-
-### 3. Checking Status
-
-You can view the currently stored baselines to understand what Quivra considers "normal".
+Inspect the learned identities and statistics with:
 
 ```bash
 quivra watch status
 ```
 
-Output:
-```text
-Metric                                             | Samples  | Mean       | StdDev     | Median    
-----------------------------------------------------------------------------------------------------
-orders::row_count                                  | 30       | 100.00     | 5.00       | 100.00    
-orders::completeness:customer_id                   | 30       | 1.00       | 0.00       | 1.00      
+## 3. Detect anomalies
+
+```bash
+quivra watch run -c config.yaml --algorithm zscore --sensitivity medium
 ```
 
-## Algorithms
+The supported algorithms are `zscore`, `iqr`, and `mad`; sensitivity is
+`low`, `medium`, or `high`. The command runs the pipeline first. Pipeline
+errors retain their normal exit code, detected anomalies exit nonzero, and a
+run with no detected anomalies exits zero.
 
-### Z-Score (Standard Score)
-*Best for: Normally distributed data (bell curve).*
-Calculates how many standard deviations a value is from the mean.
-- **Low Sensitivity**: Threshold = 3 sigma
-- **Medium Sensitivity**: Threshold = 2 sigma
-- **High Sensitivity**: Threshold = 1.5 sigma
+Metrics that have no learned baseline, are non-numeric, or have fewer than the
+effective `min_samples` observations are skipped.
 
-### IQR (Interquartile Range)
-*Best for: Data with outliers in the baseline.*
-Uses the range between the 25th and 75th percentile.
-- Anomaly if value is outside `[Q1 - k*IQR, Q3 + k*IQR]`
-- **Low Sensitivity**: k = 3.0
-- **Medium Sensitivity**: k = 1.5
-- **High Sensitivity**: k = 1.0
+## Per-task configuration
 
-### MAD (Median Absolute Deviation)
-*Best for: Robust detection, non-normal distributions.*
-Uses the median of absolute deviations from the median.
-- **Low Sensitivity**: Threshold = 3.5
-- **Medium Sensitivity**: Threshold = 2.5
-- **High Sensitivity**: Threshold = 2.0
+An analysis task can override the command defaults or opt out:
 
-## Configuration
+```yaml
+validate:
+  - name: orders_quality
+    dataset: orders
+    scope: table
+    checks: [row_count]
+    anomaly_detection:
+      enabled: true
+      algorithm: iqr
+      sensitivity: high
+      min_samples: 20
+```
 
-Currently, anomaly detection settings are global flags passed to the CLI. Future versions will support per-check configuration in `config.yaml`.
+When present and enabled, the task block takes precedence over
+`--algorithm` and `--sensitivity`. Setting `enabled: false` excludes that task
+from watch detection.
+
+## Detector thresholds
+
+| Detector | Low sensitivity | Medium sensitivity | High sensitivity |
+|---|---:|---:|---:|
+| z-score | 3 standard deviations | 2 standard deviations | 1.5 standard deviations |
+| IQR | `3.0 × IQR` fences | `1.5 × IQR` fences | `1.0 × IQR` fences |
+| MAD | median-deviation ratio 3.5 | ratio 2.5 | ratio 2.0 |
+
+A value different from a constant baseline is treated as anomalous by all
+three detectors.
+
+## See also
+
+- [History and Trend Comparison](HISTORY_FEATURE.md)
+- [CLI Reference](CLI.md)

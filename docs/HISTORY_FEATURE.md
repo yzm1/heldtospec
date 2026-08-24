@@ -1,42 +1,67 @@
-# History & Trend Analysis
+# History and Trend Comparison
 
-Quivra now supports persisting metric execution results to a local SQLite database and comparing current runs against historical baselines.
+Quivra can store pipeline results in SQLite and compare numeric metrics in the
+current run with their recent historical average.
 
-## Features
-
-- **Local Persistence**: Save run metadata and metric results to `.quivra/history.db`.
-- **Trend Analysis**: Compare current metric values against the average of the last N runs.
-- **Drift Detection**: Logs percentage deviation from baseline.
-
-## Usage
-
-### 1. Store Results
-
-To save the results of a run, add the `--store-results` flag:
+## Store runs
 
 ```bash
 quivra -c config.yaml --store-results
 ```
 
-This will:
-- Create `.quivra/history.db` if it doesn't exist.
-- Save a new record in the `runs` table.
-- Save all metric results in the `metric_results` table.
-
-### 2. Compare to Baseline
-
-To check if the current run deviates from history, add `--compare-to-baseline`:
+The default database is `.quivra/history.db`; select another path with
+`--db-path`:
 
 ```bash
-quivra -c config.yaml --store-results --compare-to-baseline
+quivra -c config.yaml --store-results --db-path artifacts/history.db
 ```
 
-Optional flags:
-- `--baseline-runs N`: Use the last N runs to calculate the baseline (default: 5).
-- `--db-path PATH`: Specify a custom location for the database.
+The database stores one `runs` row per invocation and one `metric_results` row
+per emitted metric. Non-numeric values are retained as strings; only numeric
+values participate in baseline comparison.
 
-## Schema
+## Report against previous runs
 
-The SQLite database contains two tables:
-- `runs`: `run_id`, `timestamp`, `status`, `config_hash`, etc.
-- `metric_results`: `run_id`, `metric_name`, `value`, `scope`, etc.
+```bash
+quivra -c config.yaml --compare-to-baseline --baseline-runs 5
+```
+
+For each numeric metric with history, Quivra logs the current value, the mean
+of up to the requested number of previous matching values, and the percentage
+change. The current run is not included in its own baseline. Comparison does
+not store the current run unless `--store-results` is also supplied.
+
+Reporting alone does not change the exit code. To make excessive deviation a
+quality-gate failure, provide a percentage tolerance:
+
+```bash
+quivra -c config.yaml \
+  --compare-to-baseline \
+  --baseline-runs 10 \
+  --baseline-tolerance 15
+```
+
+An absolute deviation greater than 15% adds a threshold violation and exits
+with code 3. A metric without prior numeric values is skipped. When a prior
+baseline is exactly zero, the reported percentage change is `0`; use an
+ordinary metric threshold when zero-to-nonzero transitions must fail.
+
+## Common scheduled-run pattern
+
+Use both flags so each run compares with history first and is then recorded:
+
+```bash
+quivra -c config.yaml \
+  --compare-to-baseline \
+  --baseline-tolerance 10 \
+  --store-results
+```
+
+History comparison is separate from `quivra watch`: this feature uses the
+SQLite store and a recent arithmetic mean, while watch mode learns baseline
+files and supports z-score, IQR, and MAD detectors.
+
+## See also
+
+- [Anomaly Detection](ANOMALY_DETECTION.md)
+- [CLI Reference](CLI.md#history-and-trends)

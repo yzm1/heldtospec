@@ -1,63 +1,68 @@
 # Core API Reference
 
-This section documents the core Quivra API for programmatic usage.
+Use the top-level `quivra` package for application code. It exposes the
+configuration model, validation functions, result type, and public exception
+hierarchy.
 
-## Core Modules
+## Validation API
 
-### Pipeline Execution
+::: quivra.api
+    options:
+      show_source: false
+      members:
+        - ValidationResult
+        - validate
+        - validate_config
+
+## Usage
+
+```python
+from pathlib import Path
+
+import quivra
+
+result = quivra.validate(Path("config.yaml"))
+
+if result.passed:
+    print(f"{len(result.results)} metric results passed")
+else:
+    for violation in result.violations:
+        print(
+            f"{violation['metric']}[{violation['column']}] "
+            f"was {violation['value']}"
+        )
+```
+
+`ValidationResult.results` is a Polars DataFrame. Threshold violations are
+returned in `violations`; configuration and execution failures can raise a
+`QuivraError` subclass.
+
+## Pipeline executor
+
+`PipelineExecutor` is the lower-level engine used by the API and CLI:
 
 ::: quivra.pipeline_executor.PipelineExecutor
     options:
       show_source: true
       show_root_heading: true
 
-### Configuration Loading
+Prefer `quivra.validate` unless a framework integration needs direct control
+over the executor.
 
-::: quivra.config.loader
-    options:
-      show_source: false
-      members:
-        - load_config
-        - load_config_from_yaml
-
-### Error Handling
+## Errors and exit codes
 
 ::: quivra.errors
     options:
       show_source: false
       members:
+        - ExitCode
         - QuivraError
         - ConfigError
         - DataIngestError
         - MetricError
-        - ThresholdViolation
 
-## Usage Example
+## See also
 
-```python
-from quivra.cli import run_pipeline
-from quivra.cli.config_loader import load_configs_from_paths
-
-# Load configuration (a list: later files override earlier ones)
-config = load_configs_from_paths(["config.yaml"])
-
-# Run validation
-results_df, exit_code, violations = run_pipeline(
-    config=config,
-    fail_fast=False,
-)
-
-# Check results
-if exit_code == 0:
-    print("All validations passed!")
-else:
-    print(f"Found {len(violations)} threshold violations")
-    for violation in violations:
-        print(f"  - {violation.task_name}: {violation.check_name} failed")
-```
-
-## See Also
-
-- [Library Usage Guide](../LIBRARY_USAGE.md) - Integration patterns
-- [Configuration API](config.md) - Configuration models
-- [Evaluator API](evaluator.md) - Validation execution
+- [Library Usage](../LIBRARY_USAGE.md)
+- [Configuration API](config.md)
+- [Evaluator Internals](evaluator.md)

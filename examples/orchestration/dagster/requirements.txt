@@ -4,7 +4,5 @@
 dagster==1.6.0
 dagster-webserver==1.6.0
 
-# Quivra
-# quivra>=0.3.0  # Uncomment for production use
-# For local development, install quivra from the repository root:
+# Install Quivra from the repository root after this file:
 # pip install -e ../../..
