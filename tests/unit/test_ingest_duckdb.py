@@ -1,5 +1,6 @@
 """Tests for DuckDB file loader."""
 
+import builtins
 import os
 import tempfile
 from pathlib import Path
@@ -157,12 +158,18 @@ def test_read_duckdb_complex_query(sample_duckdb):
     assert df["region"][0] == "US"
 
 
-@pytest.mark.skip(reason="Cannot reliably test ImportError for already-imported module")
 def test_duckdb_not_installed_error(monkeypatch, sample_duckdb):
     """Test error message when duckdb package not installed."""
-    # This test is skipped because duckdb is already imported by the time we run tests.
-    # The error handling is still present in the code and will work at runtime.
-    pass
+    real_import = builtins.__import__
+
+    def import_without_duckdb(name, *args, **kwargs):
+        if name == "duckdb":
+            raise ImportError("duckdb intentionally hidden")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", import_without_duckdb)
+    with pytest.raises(DataIngestError, match=r"quivra\[duckdb\]"):
+        read_duckdb(sample_duckdb, table="sales")
 
 
 def test_read_duckdb_query_with_parameters(sample_duckdb):

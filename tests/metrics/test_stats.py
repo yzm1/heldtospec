@@ -261,18 +261,21 @@ class TestKSTest:
     def _frame(self):
         return pl.LazyFrame({"a": [1.0, 2.0, 3.0], "b": [4.0, 5.0, 6.0]})
 
-    @staticmethod
-    def _scipy_installed():
-        import importlib.util
-
-        return importlib.util.find_spec("scipy") is not None
-
     def test_the_error_names_the_extra_to_install(self):
+        import builtins
+
         from quivra.metrics.stats import KSTest
 
-        if self._scipy_installed():
-            pytest.skip("scipy present; the missing-dependency path is unreachable")
-        result = KSTest()(self._frame(), actual="a", expected="b")
+        real_import = builtins.__import__
+
+        def import_without_scipy(name, *args, **kwargs):
+            if name == "scipy":
+                raise ImportError("scipy intentionally hidden")
+            return real_import(name, *args, **kwargs)
+
+        with pytest.MonkeyPatch.context() as monkeypatch:
+            monkeypatch.setattr(builtins, "__import__", import_without_scipy)
+            result = KSTest()(self._frame(), actual="a", expected="b")
         assert result.value is None
         assert "quivra[stats]" in result.error
 

@@ -11,7 +11,7 @@ from quivra.cli.introspection import (
 )
 from quivra.cli.main import main
 from quivra.cli.runner import run_pipeline
-from quivra.config import AnalysisTask, DataSourceDefinition, RootConfig
+from quivra.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
 from quivra.errors import ConfigError, ExitCode, QuivraError
 
 # --- load_configs_from_paths tests ---
@@ -285,37 +285,19 @@ def test_main_no_config(mock_create_parser, mock_configure_logging, mock_cleanup
 # --- run_pipeline tests ---
 
 
-@pytest.mark.skip(
-    reason="run_pipeline refactored to use PipelineExecutor - needs test update"
-)
-@patch("quivra.cli.runner.build_dataset")
-@patch("quivra.cli.runner.get_scope")
-@patch("quivra.cli.runner.run_analysis_task")
-@patch("quivra.cli.runner.validate_metric_capabilities")
-def test_run_pipeline_success(
-    mock_validate_caps, mock_run_task, mock_get_strat, mock_build_ds
-):
-    # Setup mocks
-    mock_lf = MagicMock()
-    mock_lf.collect_schema.return_value.names.return_value = ["col1"]
-    mock_build_ds.return_value = mock_lf
+def test_run_pipeline_success(tmp_path, isolated_registry):
+    from quivra.metric_result import MetricResult
 
-    mock_strat = MagicMock()
-    mock_strat.get_validated_options.return_value = {}
-    mock_strat.provides_capabilities = set()
-    mock_get_strat.return_value = mock_strat
+    @isolated_registry.register()
+    def m1(df):
+        return MetricResult(value=df.select(pl.len()).collect().item())
 
-    mock_run_task.return_value = (
-        [{"metric": "m1", "value": 1.0}],
-        ExitCode.SUCCESS,
-        [],
+    csv_path = tmp_path / "input.csv"
+    csv_path.write_text("col1\n1\n")
+    ds_def = DataSourceDefinition(
+        name="ds1", files=[FileSource(alias="input", path=str(csv_path))]
     )
-
-    # Create config
-    ds_def = DataSourceDefinition(name="ds1", files=[])
-    task = AnalysisTask(
-        name="t1", dataset="ds1", default_metrics=["m1"], scope="columns"
-    )
+    task = AnalysisTask(name="t1", dataset="ds1", default_metrics=["m1"], scope="table")
     cfg = RootConfig(data_sources=[ds_def], analysis_tasks=[task])
 
     # Run pipeline

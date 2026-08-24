@@ -155,20 +155,8 @@ def test_load_non_existent_module_gracefully(caplog):
     assert "Metrics package/module 'non.existent.module.v2' not found" in caplog.text
 
 
-@pytest.mark.skip(
-    reason="Complex mocking of import system. Covered by CLI/integration."
-)
-def test_discover_no_metrics_found_robust(monkeypatch, caplog):
+def test_discover_no_metrics_found_robust(monkeypatch, caplog, tmp_path):
     caplog.set_level(logging.INFO, logger="quivra.metric_loader")
-
-    def selective_mock_import_module(name, package=None):
-        if name == "metrics" or "plugin" in name:
-            raise ModuleNotFoundError(f"Test: No module '{name}'")
-        return importlib.import_module(name, package)
-
-    monkeypatch.setattr("importlib.import_module", selective_mock_import_module)
-    mock_eps = mock.MagicMock()
-    mock_eps.select.return_value = []
     if hasattr(importlib.metadata, "EntryPoints"):  # Check if EntryPoints exists
         monkeypatch.setattr(
             "quivra.metric_loader.importlib_entry_points",
@@ -183,11 +171,9 @@ def test_discover_no_metrics_found_robust(monkeypatch, caplog):
     # Use lambda with underscore for unused arguments to satisfy Ruff ARG005
     monkeypatch.setattr(
         "quivra.metric_loader.pkgutil.walk_packages",
-        lambda path, prefix, onerror: iter([]),
+        lambda path, prefix="", onerror=None: iter([]),
     )
-    dummy_empty_metrics_dir = (
-        Path(caplog.handler.baseFilename).parent / "dummy_empty_metrics_v2"
-    )
+    dummy_empty_metrics_dir = tmp_path / "dummy_empty_metrics_v2"
     dummy_empty_metrics_dir.mkdir(exist_ok=True)
     (dummy_empty_metrics_dir / "__init__.py").touch()
     discover_and_load_all_metrics(
