@@ -18,6 +18,7 @@ from pathlib import Path
 from rich.console import Console
 
 from .. import __version__
+from ..api import ValidationResult
 from ..cancellation import CancellationToken
 from ..config import RootConfig
 from ..dry_run import DryRunConfig, DryRunExecutor, DryRunLevel
@@ -418,10 +419,13 @@ def main() -> None:
             print_execution_plan(plan)
 
         # Create ValidationResult for formatters/exit code
-        from ..validation.models import ValidationResult, ValidationSummary
+        from ..validation.models import (
+            ValidationResult as ConfigValidationResult,
+        )
+        from ..validation.models import ValidationSummary
 
         status = "passed" if plan.valid else "failed"
-        result = ValidationResult(
+        result = ConfigValidationResult(
             summary=ValidationSummary(
                 status=status,
                 total_metrics=plan.metric_count,
@@ -670,27 +674,11 @@ def main() -> None:
 
                         from ..output.registry import output_registry
 
-                        # Wrap results for protocol
-                        class ResultWrapper:
-                            def __init__(
-                                self,
-                                df,
-                                passed,
-                                violations,
-                                config,
-                                metadata=None,
-                            ):
-                                self.results = df
-                                self.passed = passed
-                                self.violations = violations
-                                self.config = config
-                                self.metadata = metadata or {}
-
-                        passed = exit_code == ExitCode.SUCCESS
-
                         # Construct metadata
                         metadata = {
-                            "timestamp": datetime.datetime.now().isoformat(),
+                            "timestamp": datetime.datetime.now(
+                                datetime.timezone.utc
+                            ).isoformat(),
                             "duration_seconds": time.time() - start_time,
                             # __version__, not a literal: this was the only
                             # hardcoded version string in src/ and would drift
@@ -702,12 +690,12 @@ def main() -> None:
                             "violations_count": len(violations),
                         }
 
-                        result_obj = ResultWrapper(
+                        result_obj = ValidationResult.from_pipeline(
                             results_df,
-                            passed,
+                            exit_code,
                             violations,
-                            final_config,
-                            metadata,
+                            config=final_config,
+                            metadata=metadata,
                         )
 
                         # config.outputs is a list of plain dicts (see

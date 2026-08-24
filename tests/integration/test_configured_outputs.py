@@ -8,6 +8,7 @@ plugin system (stdout/webhook/slack/s3/...) down with it. Nothing covered this
 path, so the suite stayed green.
 """
 
+import json
 import subprocess
 import sys
 import tempfile
@@ -78,6 +79,25 @@ def test_csv_output_plugin_actually_writes_file():
             f"csv output plugin did not write its file.\nstderr={result.stderr}"
         )
         assert "row_count" in written.read_text(encoding="utf-8")
+
+
+def test_json_output_uses_versioned_public_result_envelope():
+    """Configured outputs receive the same result contract as library users."""
+    with tempfile.TemporaryDirectory() as td:
+        tmpdir = Path(td)
+        config = _write_project(
+            tmpdir, "\noutputs:\n  - type: json\n    path: out_results.json\n"
+        )
+        result = _run(tmpdir, config)
+
+        assert result.returncode == 0, result.stderr
+        payload = json.loads((tmpdir / "out_results.json").read_text(encoding="utf-8"))
+        assert payload["schema_version"] == "1.0"
+        assert payload["passed"] is True
+        assert payload["exit_code"] == 0
+        assert payload["total_results"] == len(payload["results"])
+        assert payload["metadata"]["quivra_version"]
+        assert payload["metadata"]["timestamp"].endswith("+00:00")
 
 
 def test_unknown_output_type_is_reported_not_swallowed():

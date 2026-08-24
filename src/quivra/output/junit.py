@@ -6,6 +6,7 @@ from typing import Any
 from rich.console import Console
 from rich.text import Text
 
+from ..api import ValidationResult
 from .base import OutputTarget
 from .registry import register_output
 
@@ -20,7 +21,7 @@ class JunitOutput(OutputTarget):
     to visualize validation results as tests.
     """
 
-    def write(self, result: Any, config: dict[str, Any]) -> None:
+    def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
         """Write results to a JUnit XML file."""
         df = result.results
         violations = result.violations

@@ -8,6 +8,7 @@ from typing import Any
 import requests
 
 from .. import __version__
+from ..api import ValidationResult
 from ..errors import _redact_url
 from .base import OutputTarget
 from .registry import register_output
@@ -77,7 +78,7 @@ class SlackOutput(OutputTarget):
             max_violations: 5
     """
 
-    def write(self, result: Any, config: dict[str, Any]) -> None:
+    def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
         """Send validation results to Slack via webhook."""
         try:
             # 1. Validate configuration

@@ -34,8 +34,9 @@ else:
 ```
 
 `ValidationResult.results` is a Polars DataFrame. Threshold violations are
-returned in `violations`; configuration and execution failures can raise a
-`QuivraError` subclass.
+returned in `violations`. The versioned `to_dict()` and `to_json()` envelope is
+the supported serialization boundary for outputs and orchestrators.
+Configuration and execution failures can raise a `QuivraError` subclass.
 
 ## Pipeline executor
 

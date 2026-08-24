@@ -11,21 +11,24 @@ An output class implements the `OutputTarget` protocol:
 ```python
 from typing import Any
 
+from quivra import ValidationResult
 from quivra.output import OutputTarget, register_output
 
 @register_output("my_output")
 class MyOutput(OutputTarget):
-    def write(self, result: Any, config: dict[str, Any]) -> None:
+    def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
         rows = result.results.to_dicts()
         passed = result.passed
         violations = result.violations
         # Send or store rows here.
 ```
 
-The result provides a Polars `results` DataFrame, `passed`, and a list of
-`violations`. CLI-configured outputs also receive `metadata` with a timestamp,
-duration, Quivra version, metric count, and violation count, plus the resolved
-`config`.
+The public result provides a Polars `results` DataFrame, `passed`, `exit_code`,
+a list of `violations`, the resolved `config`, and `metadata`. CLI-configured
+outputs populate metadata with a timestamp, duration, Quivra version, metric
+count, and violation count. `result.to_dict()` and `result.to_json()` produce
+the versioned public envelope; use them instead of assembling a second result
+shape in a plugin.
 
 ## Register an output
 
@@ -66,22 +69,19 @@ MyOutput().write(result, {"destination": "example"})
 from typing import Any
 
 import requests
+from quivra import ValidationResult
 from quivra.output import OutputTarget, register_output
 
 @register_output("quality_webhook")
 class QualityWebhook(OutputTarget):
-    def write(self, result: Any, config: dict[str, Any]) -> None:
+    def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
         url = config.get("url")
         if not url:
             raise ValueError("quality_webhook requires 'url'")
 
         response = requests.post(
             url,
-            json={
-                "passed": result.passed,
-                "violations": result.violations,
-                "results": result.results.to_dicts(),
-            },
+            json=result.to_dict(),
             headers=config.get("headers", {}),
             timeout=config.get("timeout", 10),
         )

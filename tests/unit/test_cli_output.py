@@ -196,3 +196,22 @@ def test_output_results_with_string_path(sample_df, tmp_path):
     output_results(sample_df, OutputFormat.CSV, output_file)
 
     assert Path(output_file).exists()
+
+
+def test_output_plugins_receive_the_public_validation_result(sample_df, monkeypatch):
+    from quivra import ValidationResult
+    from quivra.output.registry import output_registry
+
+    received = []
+
+    class CapturingOutput:
+        def write(self, result, config):
+            received.append((result, config))
+
+    monkeypatch.setattr(output_registry, "get", lambda _name: CapturingOutput)
+
+    output_results(sample_df, OutputFormat.CSV)
+
+    assert len(received) == 1
+    assert type(received[0][0]) is ValidationResult
+    assert received[0][0].results.equals(sample_df)

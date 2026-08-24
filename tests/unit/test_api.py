@@ -57,6 +57,49 @@ class TestValidationResult:
         assert '"passed": true' in json_str
         assert '"exit_code": 0' in json_str
 
+    def test_from_pipeline_normalizes_the_public_boundary(self):
+        """CLI and library callers must construct the same concrete type."""
+
+        class Violation:
+            metric = "row_count"
+            column = None
+            value = 3
+            threshold_type = "min"
+            threshold = 10
+
+        result = ValidationResult.from_pipeline(
+            pl.DataFrame({"metric": ["row_count"], "value": [3]}),
+            exit_code=3,
+            violations=[Violation()],
+            metadata={"run_id": "abc"},
+        )
+
+        assert type(result) is ValidationResult
+        assert result.passed is False
+        assert result.metadata == {"run_id": "abc"}
+        assert result.violations == [
+            {
+                "metric": "row_count",
+                "column": None,
+                "value": 3,
+                "threshold_type": "min",
+                "threshold": 10,
+            }
+        ]
+        assert result.to_dict()["schema_version"] == "1.0"
+
+    def test_to_json_is_standards_compliant_for_non_finite_values(self):
+        result = ValidationResult(
+            passed=True,
+            results=pl.DataFrame({"value": [float("inf"), float("nan")]}),
+        )
+
+        payload = result.to_json()
+
+        assert "Infinity" in payload
+        assert '"NaN"' in payload
+        assert ": NaN" not in payload
+
 
 class TestValidate:
     """Tests for the validate function."""

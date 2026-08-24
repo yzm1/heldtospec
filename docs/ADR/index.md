@@ -40,6 +40,7 @@ ADRs are short documents that capture important architectural decisions along wi
 ### Testing
 
 - [ADR-0030: Property-Based Testing Strategy](0030-property-testing.md) - Hypothesis-based testing guidance
+- [ADR-0031: Best-in-Class Quality Architecture](0031-best-in-class-quality-architecture.md) - Runtime result boundary and release gates
 
 ### Project Management
 

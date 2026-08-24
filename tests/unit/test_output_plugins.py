@@ -5,14 +5,9 @@ from unittest.mock import MagicMock, patch
 import polars as pl
 import pytest
 
+from quivra import ValidationResult
 from quivra.output.plugins import CsvOutput, JsonOutput, ParquetOutput, StdoutOutput
 from quivra.output.registry import output_registry
-
-
-# Mock ValidationResult
-class MockValidationResult:
-    def __init__(self, df):
-        self.results = df
 
 
 @pytest.fixture
@@ -24,7 +19,7 @@ def sample_result():
             "column": [None, "id"],
         }
     )
-    return MockValidationResult(df)
+    return ValidationResult(passed=True, results=df)
 
 
 def test_registry_contains_defaults():
@@ -147,14 +142,10 @@ class TestOutputPathsDoNotReachTheMarkupParser:
     """Same defect as `junit.py` (Finding 291), in four more places."""
 
     def _result(self):
-        import polars as pl
-
-        class Result:
-            passed = True
-            violations = []
-            results = pl.DataFrame({"metric": ["m"], "value": [1.0]})
-
-        return Result()
+        return ValidationResult(
+            passed=True,
+            results=pl.DataFrame({"metric": ["m"], "value": [1.0]}),
+        )
 
     def test_json_accepts_a_bracketed_path(self, tmp_path):
         from quivra.output.plugins import JsonOutput

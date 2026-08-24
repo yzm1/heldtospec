@@ -1,6 +1,8 @@
 # Output API Reference
 
 Output targets receive a `ValidationResult` plus target-specific configuration.
+Use `ValidationResult.to_dict()` or `to_json()` when forwarding the complete
+result so downstream systems receive the versioned public envelope.
 
 ## Protocol and registry
 
@@ -24,7 +26,6 @@ target's options are listed in [Custom Outputs](../CUSTOM_OUTPUTS.md).
 ## Minimal custom target
 
 ```python
-import json
 from pathlib import Path
 from typing import Any
 
@@ -40,14 +41,7 @@ class AuditOutput:
     ) -> None:
         destination = Path(config["destination"])
         destination.write_text(
-            json.dumps(
-                {
-                    "passed": result.passed,
-                    "metric_count": len(result.results),
-                    "violations": result.violations,
-                },
-                default=str,
-            ),
+            result.to_json(),
             encoding="utf-8",
         )
 ```

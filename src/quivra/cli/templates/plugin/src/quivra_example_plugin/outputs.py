@@ -69,6 +69,7 @@ class ExampleWebhookOutput:
         #               threshold_type, threshold}
         #   exit_code   ExitCode
         #   config      the loaded RootConfig
+        #   metadata    run-level metadata such as timestamp and duration
         #
         # There is no `metrics` dict and no `summary`. This example used to read
         # both, guarded by hasattr, so `include_details: true` silently sent

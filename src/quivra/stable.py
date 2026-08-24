@@ -28,7 +28,8 @@ Stability:
     - ``validate``, ``validate_config``, ``register`` - signature and behavior
       stable within API version 1.x.
     - ``ValidationResult`` - public attributes (``passed``, ``results``,
-      ``violations``, ``exit_code``, ``config``) and methods (``to_dict()``,
+      ``violations``, ``exit_code``, ``config``, ``metadata`` and
+      ``schema_version``) and methods (``from_pipeline()``, ``to_dict()``,
       ``to_json()``) stable within 1.x; internal implementation may change.
     - ``RootConfig`` - public attributes stable within 1.x; new optional
       attributes may be added.

@@ -182,6 +182,7 @@ nav:
   - Development:
       - Contributing: https://github.com/yzm1/quivra/blob/main/CONTRIBUTING.md
       - Development Setup: DEVELOPMENT.md
+      - Quality Standard: QUALITY_STANDARD.md
       - Architecture Decision Records: ADR/index.md
       - Migrating from Great Expectations: MIGRATING_FROM_GX.md
 

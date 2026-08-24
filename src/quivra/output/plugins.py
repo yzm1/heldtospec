@@ -10,6 +10,7 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
+from ..api import ValidationResult
 from ..errors import _redact_url
 from .base import OutputTarget
 from .registry import register_output
@@ -76,28 +77,19 @@ class JsonOutput(OutputTarget):
         compression: "gzip" or "none" (default: "none")
     """
 
-    def write(self, result: Any, config: dict[str, Any]) -> None:
-        # result is ValidationResult from quivra.api
+    def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
         df = result.results
         output_path = config.get("path")
         indent = config.get("indent", 2)
         compression: TextCompression = config.get("compression", "none")
 
-        # Convert to row-oriented JSON
-        rows = df.to_dicts()
-
-        # Include metadata if available (Task 21.8.3)
-        if hasattr(result, "metadata") and result.metadata:
-            json_data = {
-                "metadata": result.metadata,
-                "passed": getattr(result, "passed", None),
-                "violations": getattr(result, "violations", []),
-                "results": rows,
-            }
+        if result.metadata:
+            json_str = result.to_json(indent=indent)
         else:
-            json_data = rows
-
-        json_str = json.dumps(json_data, indent=indent, default=str)
+            # Preserve the row-only shape for directly invoked output plugins.
+            # Pipeline-configured outputs carry run metadata and therefore use
+            # the versioned public result envelope above.
+            json_str = json.dumps(df.to_dicts(), indent=indent, default=str)
 
         if output_path:
             p = Path(output_path)
@@ -125,7 +117,7 @@ class CsvOutput(OutputTarget):
         separator: Field separator (default: ",")
     """
 
-    def write(self, result: Any, config: dict[str, Any]) -> None:
+    def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
         df = result.results
         output_path = config.get("path")
         compression: TextCompression = config.get("compression", "none")
@@ -171,7 +163,7 @@ class ParquetOutput(OutputTarget):
         row_group_size: Number of rows per row group (optional)
     """
 
-    def write(self, result: Any, config: dict[str, Any]) -> None:
+    def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
         df = result.results
         output_path = config.get("path")
 
@@ -204,7 +196,7 @@ class ParquetOutput(OutputTarget):
 
 @register_output("stdout")
 class StdoutOutput(OutputTarget):
-    def write(self, result: Any, config: dict[str, Any]) -> None:
+    def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
         df = result.results
 
         # Sort columns to put task_name, metric, column, value, passed first
@@ -289,7 +281,7 @@ class HttpOutput(OutputTarget):
         timeout: Request timeout in seconds (default: 10)
     """
 
-    def write(self, result: Any, config: dict[str, Any]) -> None:
+    def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
         url = config.get("url")
         if not url:
             raise ValueError("Webhook output requires 'url' in config")

@@ -1,0 +1,140 @@
+# Quivra Quality Standard
+
+This document is normative. A Quivra release is not considered ready merely
+because its happy-path tests pass; it must satisfy every gate below from a clean
+checkout. The architecture behind these gates is pinned by
+[ADR-0031](ADR/0031-best-in-class-quality-architecture.md).
+
+## Product standard
+
+Quivra must make data-quality decisions that are reproducible, explainable,
+safe to automate, and inexpensive to operate. In practical terms:
+
+- the same config, inputs, plugin set, and seed produce the same ordered result;
+- invalid or incomplete work never reports success;
+- every result says what ran, on which slice, what it observed, whether it
+  passed, how long it took, and why it failed or was skipped;
+- library, CLI, history, hooks, and output plugins observe the same result
+  contract;
+- secrets are redacted by default and external effects happen only after a
+  complete result exists;
+- lazy and streaming execution preserve semantics, not just performance;
+- configuration, CLI, plugin, output, and exit-code compatibility are explicit
+  and mechanically checked.
+
+The competitive bar is broader than a metric catalogue. [Great
+Expectations](https://docs.greatexpectations.io/docs/core/trigger_actions_based_on_results/)
+couples reusable validations to result-driven actions; [Soda](https://docs.soda.io/)
+unifies contracts, testing, and historical observability; and
+[Pandera](https://pandera.readthedocs.io/en/stable/) emphasizes expressive,
+backend-aware validation with lazy execution. Quivra's differentiator is to
+deliver those operational qualities in a compact, local-first, Polars-native
+engine without requiring a hosted control plane.
+
+## Canonical lifecycle
+
+```text
+config sources
+     │
+     ▼
+resolve → schema-validate → semantic-validate → immutable execution plan
+                                                     │
+                                                     ▼
+                                      load → slice → evaluate → aggregate
+                                                     │
+                                                     ▼
+                                            ValidationResult
+                                             │      │      │
+                                             ▼      ▼      ▼
+                                          outputs history hooks
+```
+
+Resolution, validation, planning, execution, and actions are separate phases.
+No phase may silently discard an unknown field, source, scope, metric, output,
+or validator. Output failures are recorded as action failures without rewriting
+the already-computed data-quality result.
+
+## Required contracts
+
+### Runtime result
+
+`quivra.ValidationResult` is the only public runtime result contract. It owns:
+
+- overall status and semantic exit code;
+- ordered metric records;
+- threshold violations;
+- task and action outcomes;
+- resolved config identity and run metadata;
+- JSON-safe serialization with an explicit schema version.
+
+`RunResult` and `TaskResult` may remain execution-domain objects, but conversion
+to `ValidationResult` occurs once. CLI rendering, history, hooks, and output
+plugins consume that same instance. Local duck-typed wrappers are forbidden.
+
+Configuration validation returns a separately named diagnostic report. It must
+never be confused with a completed data-validation run.
+
+### Metric record
+
+Every metric record has stable required keys: task, metric, scope, column or
+slice identity, value, status, duration, details, error, and metric/plugin
+identity. Slice metadata cannot overwrite those reserved keys. Non-finite and
+extension-provided values must serialize to standards-compliant JSON.
+
+### Status and exit semantics
+
+The status lattice is deterministic:
+
+1. cancellation or timeout;
+2. configuration/plugin failure;
+3. data or metric execution failure;
+4. partial execution;
+5. threshold violation;
+6. success.
+
+No run with zero executed checks succeeds unless it was explicitly invoked as
+configuration-only validation. Skips carry a machine-readable reason.
+
+### Extensions
+
+The six entry-point groups (`metrics`, `outputs`, `ingest`, `loaders`, `hooks`,
+and `scopes`) share one compatibility handshake. Discovery is deterministic,
+duplicate names fail unless an explicit override policy is selected, and the
+generated plugin project is an executable contract test for the public API.
+
+## Release gates
+
+All gates are blocking unless the table explicitly calls them scheduled.
+
+| Dimension | Required evidence |
+|---|---|
+| Correctness | Full unit, property, integration, end-to-end, and example suite passes with no unconditional debt skips, collection warnings, or order dependence. |
+| Static correctness | Ruff check and format pass for shipped Python and tests; mypy reports zero errors for `src/quivra`; no broad error baseline or incomplete-module exclusion. |
+| Coverage | At least 90% line and 85% branch coverage for core runtime modules, 80% overall, and 95% changed-line coverage. Critical CLI/result/output/security paths have direct tests regardless of aggregate percentage. |
+| Compatibility | Config JSON Schema, CLI inventory, exit codes, documented imports, plugin scaffold, and `boundver` boundary lock all match the implementation. |
+| Packaging | Wheel and sdist build reproducibly, pass metadata checks, contain no caches/internal notes, install in a clean environment, and smoke-test on every supported Python version. Satellite packages run their own tests and artifact smoke checks. |
+| Documentation | Strict MkDocs build passes; every shipped YAML example loads; every CLI command and Python snippet used as a tutorial is executed in CI; generated inventories match their registries. |
+| Security | Dependency audit and CodeQL pass; secrets are redacted by default; hostile names/values are tested at every renderer; release artifacts include an SBOM and provenance. |
+| Performance | A committed, machine-readable baseline is required. CI compares median wall time and peak RSS using metric-specific directionality; missing benchmarks or baselines fail rather than skip. Scheduled large-scale runs validate streaming memory bounds. |
+| Reliability | Cancellation, timeout, retry, degradation, output failure, cleanup, and signal paths have deterministic integration tests. Every start notification has exactly one terminal notification. |
+| Release | Version, changelog, schema version, API boundary, artifacts, and release notes agree; the installed artifact—not the source tree—passes the smoke suite. |
+
+## CI topology
+
+- **Pull request:** lint/format, typing, docs, schema/API compatibility, unit and
+  integration tests, coverage, package smoke, security scan, and the small
+  performance regression suite.
+- **Push to `main`:** the pull-request gates plus all satellite packages and
+  supported-Python artifact installs.
+- **Nightly:** large streaming datasets, optional connectors, mutation/property
+  campaigns, dependency pre-release compatibility, and memory regression runs.
+- **Release:** build once, verify and sign those exact artifacts, generate SBOM
+  and provenance, then publish the already-verified files.
+
+## Change discipline
+
+Every behavior change adds a failing reproduction first, updates the relevant
+contract or ADR, and proves the installed-package path. A test may be skipped
+only for a detected unavailable external capability, never because the product
+path is difficult to exercise. A known defect belongs in an issue tracker; user
+documentation describes the implemented behavior after the defect is fixed.

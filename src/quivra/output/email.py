@@ -8,6 +8,7 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Any
 
+from ..api import ValidationResult
 from ..errors import _mask_credentials
 from .base import OutputTarget
 from .registry import register_output
@@ -68,7 +69,7 @@ class EmailOutput(OutputTarget):
             max_violations: 5
     """
 
-    def write(self, result: Any, config: dict[str, Any]) -> None:
+    def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
         """Send validation results via email."""
         try:
             # 1. Validate configuration

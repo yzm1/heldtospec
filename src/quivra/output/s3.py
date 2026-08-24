@@ -2,6 +2,7 @@ import json
 import logging
 from typing import Any
 
+from ..api import ValidationResult
 from ..errors import _mask_credentials
 from .base import OutputTarget
 from .registry import register_output
@@ -27,7 +28,7 @@ class S3Output(OutputTarget):
         endpoint_url: Custom endpoint URL (optional)
     """
 
-    def write(self, result: Any, config: dict[str, Any]) -> None:
+    def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
         path = config.get("path")
         if not path or not path.startswith("s3://"):
             raise ValueError("S3 output requires a valid 'path' starting with s3://")
@@ -56,18 +57,10 @@ class S3Output(OutputTarget):
         df = result.results
 
         if output_format == "json":
-            rows = df.to_dicts()
-            # Include metadata if available (Task 21.8.3)
-            if hasattr(result, "metadata") and result.metadata:
-                json_data = {
-                    "metadata": result.metadata,
-                    "passed": getattr(result, "passed", None),
-                    "violations": getattr(result, "violations", []),
-                    "results": rows,
-                }
+            if result.metadata:
+                content = result.to_json()
             else:
-                json_data = rows
-            content = json.dumps(json_data, default=str, indent=2)
+                content = json.dumps(df.to_dicts(), default=str, indent=2)
 
         elif output_format == "csv":
             content = df.write_csv()

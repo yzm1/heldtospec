@@ -82,6 +82,10 @@ See the [Configuration Reference](CONFIG_REFERENCE.md) for the complete model.
 | `violations` | `list[dict]` | Threshold violations |
 | `exit_code` | `int` | Quivra exit code |
 | `config` | `RootConfig \| None` | Resolved configuration |
+| `metadata` | `dict[str, Any]` | Run identity, timing, and producer metadata |
+
+The serialized envelope includes `schema_version: "1.0"`. This result-schema
+version is independent of the Quivra package and YAML configuration versions.
 
 Each violation dictionary contains `metric`, `column`, `value`,
 `threshold_type`, and `threshold`:

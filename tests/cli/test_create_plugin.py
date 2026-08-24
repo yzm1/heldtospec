@@ -110,7 +110,8 @@ class TestTheScaffoldTeachesTheRealValidationResult:
     """`quivra create-plugin` hands every third-party author this code, so a
     wrong attribute name in it propagates into every plugin written from it.
 
-    `ValidationResult` carries `passed, results, violations, exit_code, config`.
+    `ValidationResult` carries `passed, results, violations, exit_code, config,
+    and metadata`.
     The example outputs read `result.metrics` and `result.summary` - neither
     exists - and both accesses were `hasattr`-guarded, so they failed silently.
     With `include_details: true` the webhook example sent::
@@ -176,7 +177,14 @@ class TestTheScaffoldTeachesTheRealValidationResult:
         from quivra.api import ValidationResult
 
         fields = {f.name for f in dataclasses.fields(ValidationResult)}
-        assert fields == {"passed", "results", "violations", "exit_code", "config"}
+        assert fields == {
+            "passed",
+            "results",
+            "violations",
+            "exit_code",
+            "config",
+            "metadata",
+        }
 
     def test_the_webhook_payload_carries_the_violations(self):
         outputs = self._template_module("outputs")

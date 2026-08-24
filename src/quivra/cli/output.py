@@ -9,6 +9,7 @@ import polars as pl
 from rich.console import Console
 from tabulate import tabulate
 
+from ..api import ValidationResult
 from ..errors import ConfigError
 
 # Re-exported, not unused: cli/runner.py and the output tests import
@@ -83,12 +84,7 @@ def output_results(
     if output_path:
         config["path"] = str(output_path)
 
-    # Wrap results to match OutputTarget protocol
-    class ResultWrapper:
-        def __init__(self, df):
-            self.results = df
-
-    result_obj = ResultWrapper(results)
+    result_obj = ValidationResult(passed=True, results=results)
 
     try:
         plugin.write(result_obj, config)

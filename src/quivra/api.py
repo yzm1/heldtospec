@@ -15,7 +15,7 @@ Example:
 import html as _html
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar, Iterable, Mapping
 
 import polars as pl
 
@@ -24,6 +24,7 @@ from .errors import ConfigError, ExitCode, QuivraError
 from .evaluator import check_thresholds
 from .log import logger
 from .metric_loader import discover_and_load_all_metrics
+from .metric_result import json_safe
 
 
 @dataclass
@@ -36,6 +37,7 @@ class ValidationResult:
         violations: List of threshold violation dictionaries
         exit_code: Exit code (0 = success, non-zero = issues)
         config: The resolved RootConfig that was validated
+        metadata: Run identity, timing, and producer-specific metadata
     """
 
     passed: bool
@@ -43,6 +45,38 @@ class ValidationResult:
     violations: list[dict[str, Any]] = field(default_factory=list)
     exit_code: int = 0
     config: RootConfig | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    #: Version of the serialized public result envelope. This is independent
+    #: of the package and configuration-schema versions.
+    schema_version: ClassVar[str] = "1.0"
+
+    @classmethod
+    def from_pipeline(
+        cls,
+        results: pl.DataFrame,
+        exit_code: int,
+        violations: Iterable[Any] = (),
+        *,
+        config: RootConfig | None = None,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> "ValidationResult":
+        """Create the canonical public result from pipeline-domain values.
+
+        The CLI and library API previously performed this conversion
+        independently, and configured outputs received a fourth, anonymous
+        wrapper type. Keeping conversion here makes output and serialization
+        semantics identical for every caller.
+        """
+        normalized_violations = [_violation_to_dict(item) for item in violations]
+        return cls(
+            passed=exit_code == ExitCode.SUCCESS,
+            results=results,
+            violations=normalized_violations,
+            exit_code=exit_code,
+            config=config,
+            metadata=dict(metadata or {}),
+        )
 
     def __repr__(self) -> str:
         return (
@@ -54,19 +88,21 @@ class ValidationResult:
     def to_dict(self) -> dict[str, Any]:
         """Convert results to a dictionary for serialization."""
         return {
+            "schema_version": self.schema_version,
             "passed": self.passed,
             "exit_code": self.exit_code,
             "total_results": len(self.results),
+            "metadata": self.metadata,
             "violations": self.violations,
             "results": self.results.to_dicts(),
         }
 
-    def to_json(self) -> str:
-        """Convert results to JSON string."""
+    def to_json(self, *, indent: int | None = 2) -> str:
+        """Convert results to standards-compliant JSON."""
         import json
 
-        data = self.to_dict()
-        return json.dumps(data, indent=2, default=str)
+        data = json_safe(self.to_dict())
+        return json.dumps(data, indent=indent, default=str, allow_nan=False)
 
     def _repr_html_(self) -> str:
         """Rich HTML representation for Jupyter notebooks.
@@ -216,27 +252,10 @@ def validate(
         cfg, validate_only=validate_config_only
     )
 
-    # Convert ThresholdViolation objects to dicts
-    violations = []
-    for v in raw_violations:
-        violations.append(
-            {
-                "metric": v.metric,
-                "column": v.column,
-                "value": v.value,
-                "threshold_type": v.threshold_type,
-                "threshold": v.threshold,
-            }
-        )
-
-    # Exit code reflects threshold violations
-    passed = exit_code == ExitCode.SUCCESS
-
-    return ValidationResult(
-        passed=passed,
-        results=results_df,
-        violations=violations,
-        exit_code=exit_code,
+    return ValidationResult.from_pipeline(
+        results_df,
+        exit_code,
+        raw_violations,
         config=cfg,
     )
 
@@ -255,3 +274,16 @@ def validate_config(config: str | Path | RootConfig) -> bool:
     """
     result = validate(config, validate_config_only=True)
     return result.exit_code == 0
+
+
+def _violation_to_dict(violation: Any) -> dict[str, Any]:
+    """Normalize threshold violations at the public result boundary."""
+    if isinstance(violation, Mapping):
+        return dict(violation)
+    return {
+        "metric": getattr(violation, "metric", "unknown"),
+        "column": getattr(violation, "column", None),
+        "value": getattr(violation, "value", None),
+        "threshold_type": getattr(violation, "threshold_type", "unknown"),
+        "threshold": getattr(violation, "threshold", None),
+    }

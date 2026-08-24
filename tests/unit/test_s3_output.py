@@ -4,16 +4,8 @@ from unittest.mock import MagicMock, patch
 import polars as pl
 import pytest
 
+from quivra import ValidationResult
 from quivra.output.s3 import S3Output
-
-
-# Mock ValidationResult
-class MockValidationResult:
-    def __init__(self, results: pl.DataFrame, metadata: dict = None):
-        self.results = results
-        self.metadata = metadata
-        self.passed = True
-        self.violations = []
 
 
 @pytest.fixture
@@ -29,7 +21,7 @@ def test_s3_output_json(mock_fs):
 
     # Create test data
     df = pl.DataFrame({"col1": [1, 2], "col2": ["a", "b"]})
-    result = MockValidationResult(df, metadata={"user": "test"})
+    result = ValidationResult(passed=True, results=df, metadata={"user": "test"})
 
     config = {"path": "s3://test-bucket/results.json", "format": "json"}
 
@@ -49,6 +41,7 @@ def test_s3_output_json(mock_fs):
     written_json = json.loads(args[0])
 
     assert written_json["metadata"]["user"] == "test"
+    assert written_json["schema_version"] == "1.0"
     assert len(written_json["results"]) == 2
     assert written_json["results"][0]["col1"] == 1
 
@@ -56,7 +49,7 @@ def test_s3_output_json(mock_fs):
 def test_s3_output_csv(mock_fs):
     plugin = S3Output()
     df = pl.DataFrame({"col1": [1], "col2": ["a"]})
-    result = MockValidationResult(df)
+    result = ValidationResult(passed=True, results=df)
 
     config = {"path": "s3://test-bucket/results.csv", "format": "csv"}
 
@@ -74,7 +67,7 @@ def test_s3_output_csv(mock_fs):
 def test_s3_output_compression(mock_fs):
     plugin = S3Output()
     df = pl.DataFrame({"a": [1]})
-    result = MockValidationResult(df)
+    result = ValidationResult(passed=True, results=df)
 
     config = {"path": "s3://bucket/file.json.gz", "compression": "gzip"}
 

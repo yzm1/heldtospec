@@ -1,6 +1,7 @@
 import logging
 from typing import Any
 
+from ..api import ValidationResult
 from ..errors import _mask_credentials
 from .base import OutputTarget
 from .registry import register_output
@@ -41,7 +42,7 @@ class PrometheusOutput(OutputTarget):
     dashboard; see IC-81.
     """
 
-    def write(self, result: Any, config: dict[str, Any]) -> None:
+    def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
         if not PROMETHEUS_AVAILABLE:
             logger.warning(
                 "Prometheus output requested but 'prometheus_client' is not installed. "

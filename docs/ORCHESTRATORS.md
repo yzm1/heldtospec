@@ -35,6 +35,7 @@ for violation in result.violations:
 - `violations`: threshold-violation dictionaries
 - `exit_code`: the numeric [Quivra exit code](CLI.md#exit-codes)
 - `config`: the resolved `RootConfig`
+- `metadata`: run identity, timing, and producer metadata
 - `to_dict()` and `to_json()`: serialization helpers
 
 ## Apache Airflow
