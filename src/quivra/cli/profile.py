@@ -10,7 +10,7 @@ from quivra.errors import ExitCode
 from quivra.profile.core import profile_table
 
 
-def register_profile_commands(subparsers):
+def register_profile_commands(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser("profile", help="Profile a dataset")
     parser.add_argument("path", help="Path to the dataset")
     parser.add_argument(
@@ -49,7 +49,7 @@ def _load_dataframe(path: Path) -> pl.DataFrame:
     return plugin.load(source).collect()
 
 
-def handle_profile_command(args) -> int:
+def handle_profile_command(args: argparse.Namespace) -> int:
     """Profile a dataset. Returns an exit code.
 
     Returned None before, while `main.py` called `sys.exit(0)`.

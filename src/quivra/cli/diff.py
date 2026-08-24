@@ -11,7 +11,7 @@ from quivra.diff.schema import compare_schemas
 from quivra.diff.stats import compare_stats
 
 
-def register_diff_commands(subparsers):
+def register_diff_commands(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser("diff", help="Compare two datasets")
     parser.add_argument("old", help="Path to the original dataset")
     parser.add_argument("new", help="Path to the new dataset")
@@ -34,7 +34,7 @@ def register_diff_commands(subparsers):
     )
 
 
-def handle_diff_command(args) -> int:
+def handle_diff_command(args: argparse.Namespace) -> int:
     console = Console()
 
     old_path = args.old

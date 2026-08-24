@@ -18,8 +18,10 @@ from quivra.metric_result import json_safe
 
 
 def render_diff(
-    result: DiffResult, console: Console = None, output_format: str = "console"
-):
+    result: DiffResult,
+    console: Console | None = None,
+    output_format: str = "console",
+) -> None:
     """Render a diff result to the console.
 
     Args:

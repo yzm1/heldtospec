@@ -19,8 +19,10 @@ from quivra.profile.models import ColumnProfile, TableProfile
 
 
 def render_profile(
-    profile: TableProfile, console: Console = None, output_format: str = "console"
-):
+    profile: TableProfile,
+    console: Console | None = None,
+    output_format: str = "console",
+) -> None:
     """Render a table profile to the console.
 
     Args:
@@ -82,7 +84,7 @@ def render_profile(
         console.print()
 
 
-def _render_column(col: ColumnProfile, console: Console):
+def _render_column(col: ColumnProfile, console: Console) -> None:
     """Render a single column profile to the console."""
     heading = Text("──────── Column: ")
     heading.append(str(col.name), style="bold")
@@ -102,38 +104,40 @@ def _render_column(col: ColumnProfile, console: Console):
 
     # Specific stats
     if col.numeric_stats:
-        stats = col.numeric_stats
+        numeric_stats = col.numeric_stats
         t = Table(show_header=False, box=None)
         t.add_column()
         t.add_column(justify="right")
-        t.add_row("Mean", f"{stats.mean:.2f}")
-        t.add_row("Std", f"{stats.std:.2f}")
-        t.add_row("Min", f"{stats.min:.2f}")
-        t.add_row("Max", f"{stats.max:.2f}")
-        t.add_row("Zeros", f"{stats.zeros}")
+        t.add_row("Mean", f"{numeric_stats.mean:.2f}")
+        t.add_row("Std", f"{numeric_stats.std:.2f}")
+        t.add_row("Min", f"{numeric_stats.min:.2f}")
+        t.add_row("Max", f"{numeric_stats.max:.2f}")
+        t.add_row("Zeros", f"{numeric_stats.zeros}")
         console.print(t)
 
     if col.string_stats:
-        stats = col.string_stats
+        string_stats = col.string_stats
         t = Table(show_header=False, box=None)
         t.add_column()
         t.add_column(justify="right")
-        t.add_row("Distinct", f"{stats.distinct_count}")
-        t.add_row("Avg Len", f"{stats.avg_length:.2f}")
+        t.add_row("Distinct", f"{string_stats.distinct_count}")
+        t.add_row("Avg Len", f"{string_stats.avg_length:.2f}")
         console.print(t)
 
-        if stats.top_values:
+        if string_stats.top_values:
             console.print("[dim]Top Values:[/dim]")
-            for val, count in stats.top_values.items():
+            for val, count in string_stats.top_values.items():
                 console.print(f"  {val}: {count}")
 
     if col.temporal_stats:
-        stats = col.temporal_stats
-        console.print(f"Range: {stats.min} to {stats.max}")
+        temporal_stats = col.temporal_stats
+        console.print(f"Range: {temporal_stats.min} to {temporal_stats.max}")
 
     if col.boolean_stats:
-        stats = col.boolean_stats
-        console.print(f"True: {stats.true_count}, False: {stats.false_count}")
+        boolean_stats = col.boolean_stats
+        console.print(
+            f"True: {boolean_stats.true_count}, False: {boolean_stats.false_count}"
+        )
 
     if col.warnings:
         console.print("[bold yellow]Warnings:[/bold yellow]")

@@ -5,14 +5,14 @@ from quivra.config.loader import ConfigLoader
 from quivra.errors import ConfigError, ExitCode
 from quivra.lineage.analyzer import ImpactAnalyzer
 from quivra.lineage.builder import LineageBuilder
-from quivra.lineage.models import NodeType
+from quivra.lineage.models import Node, NodeType
 from quivra.lineage.renderers.dot import DotRenderer
 from quivra.lineage.renderers.mermaid import MermaidRenderer
 from quivra.metric_loader import discover_and_load_all_metrics
 from quivra.registry import get_all_metrics
 
 
-def register_lineage_commands(subparsers):
+def register_lineage_commands(subparsers: argparse._SubParsersAction) -> None:
     lineage_parser = subparsers.add_parser(
         "lineage", help="Lineage and impact analysis"
     )
@@ -62,7 +62,7 @@ def register_lineage_commands(subparsers):
     )
 
 
-def handle_lineage_command(args) -> int:
+def handle_lineage_command(args: argparse.Namespace) -> int:
     """Dispatch a `quivra lineage ...` subcommand and return its exit code.
 
     Every handler returned None while `main.py` called `sys.exit(0)`, so all
@@ -82,7 +82,7 @@ def handle_lineage_command(args) -> int:
     return ExitCode.CONFIG_ERROR
 
 
-def _handle_show(args) -> int:
+def _handle_show(args: argparse.Namespace) -> int:
     config_paths = [Path(p) for p in args.config]
     loader = ConfigLoader()
     try:
@@ -95,16 +95,14 @@ def _handle_show(args) -> int:
     graph = builder.build()
 
     if args.format == "mermaid":
-        renderer = MermaidRenderer(graph)
-        print(renderer.render(orientation=args.orientation))
+        print(MermaidRenderer(graph).render(orientation=args.orientation))
     elif args.format == "dot":
-        renderer = DotRenderer(graph)
-        print(renderer.render(rankdir=args.orientation))
+        print(DotRenderer(graph).render(rankdir=args.orientation))
 
     return ExitCode.SUCCESS
 
 
-def _handle_impact(args) -> int:
+def _handle_impact(args: argparse.Namespace) -> int:
     config_paths = [Path(p) for p in args.config]
     loader = ConfigLoader()
     try:
@@ -117,7 +115,7 @@ def _handle_impact(args) -> int:
     graph = builder.build()
     analyzer = ImpactAnalyzer(graph)
 
-    affected_nodes = []
+    affected_nodes: list[Node] = []
     target = ""
 
     # "No impact found" is a legitimate answer for a node that exists and
@@ -154,7 +152,7 @@ def _handle_impact(args) -> int:
     print(f"Found {len(affected_nodes)} affected nodes:")
 
     # Group by type
-    by_type = {}
+    by_type: dict[NodeType, list[Node]] = {}
     for node in affected_nodes:
         if node.type not in by_type:
             by_type[node.type] = []
@@ -168,7 +166,7 @@ def _handle_impact(args) -> int:
     return ExitCode.SUCCESS
 
 
-def _handle_deps(args) -> int:
+def _handle_deps(args: argparse.Namespace) -> int:
     config_paths = [Path(p) for p in args.config]
     loader = ConfigLoader()
     try:
@@ -199,7 +197,7 @@ def _handle_deps(args) -> int:
     return ExitCode.SUCCESS
 
 
-def _handle_validate(args) -> int:
+def _handle_validate(args: argparse.Namespace) -> int:
     config_paths = [Path(p) for p in args.config]
     loader = ConfigLoader()
     try:
