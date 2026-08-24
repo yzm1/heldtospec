@@ -74,8 +74,8 @@ def _write_format(df: pl.DataFrame, path: Path, fmt: str) -> None:
             import xlsxwriter
 
             df.write_excel(path)
-        except ImportError:
-            raise ImportError("xlsxwriter required for Excel output")
+        except ImportError as exc:
+            raise ImportError("xlsxwriter required for Excel output") from exc
     elif fmt == "avro":
         try:
             import fastavro
@@ -97,8 +97,8 @@ def _write_format(df: pl.DataFrame, path: Path, fmt: str) -> None:
             records = df.to_dicts()
             with open(path, "wb") as f:
                 fastavro.writer(f, schema, records)
-        except ImportError:
-            raise ImportError("fastavro required for Avro output")
+        except ImportError as exc:
+            raise ImportError("fastavro required for Avro output") from exc
     elif fmt == "toml":
         import toml
 
@@ -144,14 +144,11 @@ def bench_load(file_path: Path, iterations: int = 3) -> tuple[float, float]:
 
     for _ in range(iterations):
         gc.collect()
-        mem_before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024  # MB
-
         start = time.perf_counter()
         lf = load_source(fs)
         lf.collect()
         end = time.perf_counter()
 
-        mem_after = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
         times.append(end - start)
 
     gc.collect()

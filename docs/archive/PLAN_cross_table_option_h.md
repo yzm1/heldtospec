@@ -106,19 +106,19 @@ analysis_tasks:
 ```python
 # src/quivra/config/models.py
 
+
 class AnalysisTask(BaseModel):
     name: str
     data_source_name: str = Field(
-        serialization_alias="dataset", 
-        validation_alias="dataset"
+        serialization_alias="dataset", validation_alias="dataset"
     )
-    
+
     # NEW: Cross-table references
     references: dict[str, str] = Field(
         default_factory=dict,
-        description="Alias → data_source_name mapping for cross-table metrics"
+        description="Alias → data_source_name mapping for cross-table metrics",
     )
-    
+
     # ... existing fields ...
 ```
 
@@ -127,11 +127,12 @@ class AnalysisTask(BaseModel):
 ```python
 # src/quivra/config/loader.py (or validation module)
 
+
 def validate_references(config: RootConfig) -> list[str]:
     """Validate that all references point to valid data sources."""
     errors = []
     source_names = {ds.name for ds in config.data_sources}
-    
+
     for task in config.analysis_tasks:
         for alias, source_name in task.references.items():
             if source_name not in source_names:
@@ -140,7 +141,7 @@ def validate_references(config: RootConfig) -> list[str]:
                     f"points to unknown data source '{source_name}'. "
                     f"Available: {sorted(source_names)}"
                 )
-    
+
     return errors
 ```
 
@@ -151,39 +152,35 @@ Metrics that need cross-table access declare a `references` parameter:
 ```python
 # src/metrics/cross_table.py
 
+
 def referential_integrity(
     df: pl.LazyFrame,
     column: str,
     references: dict[str, pl.LazyFrame],  # Injected by evaluator
-    parent: str,                           # User parameter
-    parent_column: str,                    # User parameter
+    parent: str,  # User parameter
+    parent_column: str,  # User parameter
 ) -> MetricResult:
     """Check that all values in column exist in parent table."""
     if parent not in references:
         return MetricResult(
             value=None,
             error=f"Parent table '{parent}' not in references. "
-                  f"Available: {list(references.keys())}"
+            f"Available: {list(references.keys())}",
         )
-    
+
     parent_df = references[parent]
-    
+
     # Get unique values from parent
     parent_values = parent_df.select(pl.col(parent_column)).unique()
-    
+
     # Anti-join to find orphans
-    orphans = df.join(
-        parent_values,
-        left_on=column,
-        right_on=parent_column,
-        how="anti"
-    )
-    
+    orphans = df.join(parent_values, left_on=column, right_on=parent_column, how="anti")
+
     orphan_count = orphans.select(pl.count()).collect().item()
     total_count = df.select(pl.count()).collect().item()
-    
+
     valid_ratio = 1.0 - (orphan_count / total_count) if total_count > 0 else 1.0
-    
+
     return MetricResult(
         value=valid_ratio,
         details={
@@ -205,6 +202,7 @@ The evaluator detects if a metric accepts `references` and injects it:
 
 import inspect
 
+
 def _apply_metric_and_get_value(
     metric_name: str,
     metric_fn: Callable[..., Any],
@@ -215,16 +213,16 @@ def _apply_metric_and_get_value(
     references: dict[str, pl.LazyFrame] | None = None,  # NEW
 ) -> MetricResult:
     """Apply a metric, injecting references if the metric accepts them."""
-    
+
     # Check if metric accepts 'references' parameter
     sig = inspect.signature(metric_fn)
     accepts_references = "references" in sig.parameters
-    
+
     call_kwargs = parameters.copy()
-    
+
     if accepts_references and references is not None:
         call_kwargs["references"] = references
-    
+
     # ... rest of metric invocation ...
 ```
 

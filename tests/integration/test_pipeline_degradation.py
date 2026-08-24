@@ -25,10 +25,16 @@ def test_pipeline_degradation_strict_fails_on_bad_source(tmp_path):
         ],
         analysis_tasks=[
             AnalysisTask(
-                name="task1", dataset="good_ds", default_metrics=["row_count"], scope="table"
+                name="task1",
+                dataset="good_ds",
+                default_metrics=["row_count"],
+                scope="table",
             ),
             AnalysisTask(
-                name="task2", dataset="bad_ds", default_metrics=["row_count"], scope="table"
+                name="task2",
+                dataset="bad_ds",
+                default_metrics=["row_count"],
+                scope="table",
             ),
         ],
     )
@@ -60,10 +66,16 @@ def test_pipeline_degradation_partial_continues_on_bad_source(tmp_path):
         ],
         analysis_tasks=[
             AnalysisTask(
-                name="task1", dataset="good_ds", default_metrics=["row_count"], scope="table"
+                name="task1",
+                dataset="good_ds",
+                default_metrics=["row_count"],
+                scope="table",
             ),
             AnalysisTask(
-                name="task2", dataset="bad_ds", default_metrics=["row_count"], scope="table"
+                name="task2",
+                dataset="bad_ds",
+                default_metrics=["row_count"],
+                scope="table",
             ),
         ],
     )

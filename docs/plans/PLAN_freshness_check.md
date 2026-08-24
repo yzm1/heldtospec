@@ -31,21 +31,21 @@ Implement a `freshness_check` metric that detects data staleness by comparing th
             "type": float,
             "required": False,
             "default": 24.0,
-            "description": "Maximum allowed age in hours"
+            "description": "Maximum allowed age in hours",
         },
         "reference_time": {
             "type": str,
             "required": False,
             "default": None,
-            "description": "Reference timestamp (ISO 8601). If None, uses current time"
+            "description": "Reference timestamp (ISO 8601). If None, uses current time",
         },
         "column": {
             "type": str,
             "required": False,
             "default": None,
-            "description": "Specific column to check. If None, uses first temporal column"
-        }
-    }
+            "description": "Specific column to check. If None, uses first temporal column",
+        },
+    },
 )
 def freshness_check(
     df: pl.LazyFrame,
@@ -54,16 +54,16 @@ def freshness_check(
     column: str | None = None,
 ) -> MetricResult:
     """Check if data is fresh (recent enough).
-    
+
     Calculates time since the most recent timestamp in the dataset.
     Fails if data is older than max_age_hours.
-    
+
     Args:
         df: LazyFrame with temporal column(s)
         max_age_hours: Maximum allowed age in hours
         reference_time: Reference timestamp (ISO 8601). If None, uses datetime.now(UTC)
         column: Specific column name. If None, auto-detects first temporal column
-    
+
     Returns:
         MetricResult with:
         - value: Hours since most recent timestamp
@@ -86,8 +86,8 @@ MetricResult(
         "reference_time": "2026-01-10T22:30:00Z",
         "hours_old": 12.5,
         "is_fresh": True,  # True if hours_old <= max_age_hours
-        "column_used": "created_at"
-    }
+        "column_used": "created_at",
+    },
 )
 ```
 
@@ -165,13 +165,15 @@ import polars as pl
 from datetime import datetime, timezone, timedelta
 
 # Create test data
-df = pl.DataFrame({
-    "timestamp": [
-        datetime.now(timezone.utc) - timedelta(hours=0.5),
-        datetime.now(timezone.utc) - timedelta(hours=12),
-        datetime.now(timezone.utc) - timedelta(hours=36)
-    ]
-}).lazy()
+df = pl.DataFrame(
+    {
+        "timestamp": [
+            datetime.now(timezone.utc) - timedelta(hours=0.5),
+            datetime.now(timezone.utc) - timedelta(hours=12),
+            datetime.now(timezone.utc) - timedelta(hours=36),
+        ]
+    }
+).lazy()
 
 result = freshness_check(df, max_age_hours=24.0)
 print(f"Data is {result.value:.1f} hours old")

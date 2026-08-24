@@ -91,12 +91,9 @@ class GeoBoundingBoxOptions(BaseScopeOptions):
 ```python
 {
     "scope": "geo_bounding_box",
-    "bounding_box": {
-        "lat": [min_lat, max_lat],
-        "lon": [min_lon, max_lon]
-    },
+    "bounding_box": {"lat": [min_lat, max_lat], "lon": [min_lon, max_lon]},
     "inclusive": True,
-    "rows_in_region": count
+    "rows_in_region": count,
 }
 ```
 
@@ -214,14 +211,16 @@ analysis_tasks:
 def test_geo_bounding_box():
     import polars as pl
     from examples.custom_scopes.geo import GeoBoundingBoxScope
-    
+
     # Create test data
-    df = pl.DataFrame({
-        "id": [1, 2, 3, 4],
-        "lat": [37.5, 38.0, 36.5, 37.8],
-        "lon": [-122.5, -122.0, -122.5, -121.5]
-    })
-    
+    df = pl.DataFrame(
+        {
+            "id": [1, 2, 3, 4],
+            "lat": [37.5, 38.0, 36.5, 37.8],
+            "lon": [-122.5, -122.0, -122.5, -121.5],
+        }
+    )
+
     # Configure scope
     scope = GeoBoundingBoxScope()
     options = GeoBoundingBoxOptions(
@@ -230,12 +229,12 @@ def test_geo_bounding_box():
         min_lat=37.0,
         max_lat=38.5,
         min_lon=-123.0,
-        max_lon=-121.5
+        max_lon=-121.5,
     )
-    
+
     # Generate slices
     slices = list(scope.generate_slices(df.lazy(), task, options))
-    
+
     # Verify: Should include rows 1, 2, 4 (in bounds)
     assert len(slices) == 1
     result_df = slices[0][0].collect()

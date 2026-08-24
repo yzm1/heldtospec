@@ -30,17 +30,8 @@ def generate_large_file(rows: int, path: Path):
         return
 
     print(f"Generating {rows} rows to {path}...")
-    # Generate in chunks to avoid OOM during generation
-    chunk_size = 1_000_000
-
     # Schema: id (int), group (str), value (float)
     # We want enough groups to make grouping interesting but not unique
-
-    schema = {"id": pl.Int64, "group": pl.Utf8, "value": pl.Float64}
-
-    # First chunk
-    mode = "w"
-    remaining = rows
 
     # We generate a CSV for simplicity of streaming demostration (CSV streaming is more impactful than Parquet sometimes)
     # But Parquet is the standard. Let's use Parquet.
@@ -91,7 +82,7 @@ def run_benchmark(rows: int, iterations: int):
 
     for streaming, label in modes:
         times = []
-        for i in range(iterations):
+        for _i in range(iterations):
             # Re-create iterator for each run
             import quivra.metrics.basic_stats  # noqa: F401
             from quivra.scopes.strategies.registry import get_scope

@@ -108,9 +108,7 @@ def test_unknown_metric_is_collected_not_raised():
             )
         ]
     )
-    plan = DryRunExecutor(
-        cfg, DryRunConfig(check_source_paths=False)
-    ).create_plan()
+    plan = DryRunExecutor(cfg, DryRunConfig(check_source_paths=False)).create_plan()
 
     assert plan.valid is False
     assert any("definitely_not_a_metric" in str(i.message) for i in plan.issues)
@@ -132,9 +130,7 @@ def test_task_referencing_unknown_source_invalidates_plan():
             )
         ]
     )
-    plan = DryRunExecutor(
-        cfg, DryRunConfig(check_source_paths=False)
-    ).create_plan()
+    plan = DryRunExecutor(cfg, DryRunConfig(check_source_paths=False)).create_plan()
 
     assert plan.valid is False
     assert any("MISSPELLED" in str(i.message) for i in plan.issues)
@@ -158,9 +154,7 @@ def test_all_problems_reported_in_one_pass():
             ),
         ]
     )
-    plan = DryRunExecutor(
-        cfg, DryRunConfig(check_source_paths=False)
-    ).create_plan()
+    plan = DryRunExecutor(cfg, DryRunConfig(check_source_paths=False)).create_plan()
 
     assert plan.valid is False
     assert len(plan.issues) >= 2, "each independent problem should be reported"

@@ -31,15 +31,14 @@ class AnalysisTask(BaseModel):
     # Legacy thresholds (backward compatible)
     thresholds: dict[str, ThresholdRule] = Field(default_factory=dict)
     column_thresholds: dict[str, dict[str, ThresholdRule]] = Field(default_factory=dict)
-    
+
     # New validator configuration (11.8.4)
     validators: dict[str, ValidatorConfig] | None = Field(
         default=None,
-        description="Metric-to-validator mappings using the Validator protocol"
+        description="Metric-to-validator mappings using the Validator protocol",
     )
     column_validators: dict[str, dict[str, ValidatorConfig]] | None = Field(
-        default=None,
-        description="Column-specific validator configurations"
+        default=None, description="Column-specific validator configurations"
     )
 ```
 
@@ -58,13 +57,13 @@ Replace thresholds with a unified validation field:
 ```python
 class ValidationSpec(BaseModel):
     """Unified validation specification."""
+
     type: str = "threshold"  # "threshold", "range", "equals", custom...
     params: dict[str, Any] = Field(default_factory=dict)
 
+
 class AnalysisTask(BaseModel):
-    validations: dict[str, ValidationSpec | ThresholdRule] = Field(
-        default_factory=dict
-    )
+    validations: dict[str, ValidationSpec | ThresholdRule] = Field(default_factory=dict)
 ```
 
 **Pros:**
@@ -87,9 +86,10 @@ Rationale:
 ```python
 class ValidatorConfig(BaseModel):
     """Configuration for a pluggable validator."""
+
     type: str  # Validator name from registry: "min", "max", "range", "equals", "threshold"
     params: dict[str, Any] = Field(default_factory=dict)
-    
+
     def create_validator(self) -> Validator:
         """Create validator instance from config."""
         return get_validator(self.type, **self.params)
@@ -99,53 +99,51 @@ class ValidatorConfig(BaseModel):
 ```python
 class AnalysisTask(BaseModel):
     # ... existing fields ...
-    
+
     # New validator fields (11.8.4)
     validators: dict[str, ValidatorConfig] | None = Field(
-        default=None,
-        description="Mapping of metric names to validator configurations"
+        default=None, description="Mapping of metric names to validator configurations"
     )
     column_validators: dict[str, dict[str, ValidatorConfig]] | None = Field(
         default=None,
-        description="Column-specific validator configurations: {column: {metric: config}}"
+        description="Column-specific validator configurations: {column: {metric: config}}",
     )
 ```
 
 ### 3. Add Method to Get Effective Validators
 ```python
-def get_effective_validators(self) -> tuple[
-    dict[str, Validator],
-    dict[str, dict[str, Validator]]
-]:
+def get_effective_validators(
+    self,
+) -> tuple[dict[str, Validator], dict[str, dict[str, Validator]]]:
     """Get validators, merging thresholds as ThresholdRuleValidators.
-    
+
     Returns:
         Tuple of (global_validators, column_validators)
     """
     global_validators: dict[str, Validator] = {}
     column_validators: dict[str, dict[str, Validator]] = {}
-    
+
     # Convert thresholds to ThresholdRuleValidators
     for metric, rule in self.thresholds.items():
         global_validators[metric] = ThresholdRuleValidator.from_rule(rule)
-    
+
     for col, metrics in self.column_thresholds.items():
         column_validators[col] = {}
         for metric, rule in metrics.items():
             column_validators[col][metric] = ThresholdRuleValidator.from_rule(rule)
-    
+
     # Overlay explicit validators (override thresholds if conflict)
     if self.validators:
         for metric, config in self.validators.items():
             global_validators[metric] = config.create_validator()
-    
+
     if self.column_validators:
         for col, metrics in self.column_validators.items():
             if col not in column_validators:
                 column_validators[col] = {}
             for metric, config in metrics.items():
                 column_validators[col][metric] = config.create_validator()
-    
+
     return global_validators, column_validators
 ```
 

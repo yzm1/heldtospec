@@ -11,13 +11,15 @@ import polars as pl
 from quivra_llm import llm_judge, OpenAIProvider
 
 # Your LLM response data
-df = pl.DataFrame({
-    "response": [
-        "Python is a high-level programming language.",
-        "Machine learning involves training algorithms on data.",
-        "The capital of France is London."  # Incorrect!
-    ]
-})
+df = pl.DataFrame(
+    {
+        "response": [
+            "Python is a high-level programming language.",
+            "Machine learning involves training algorithms on data.",
+            "The capital of France is London.",  # Incorrect!
+        ]
+    }
+)
 
 # Set up LLM provider
 provider = OpenAIProvider(model="gpt-4", api_key="your-key")
@@ -39,7 +41,7 @@ result = llm_judge(
     response_column="response",
     provider=provider,
     judge_prompt_template=prompt,
-    parse_score=True
+    parse_score=True,
 )
 
 # View results
@@ -54,11 +56,15 @@ print(result.collect())
 ```python
 from quivra_llm import llm_judge, PROMPT_TEMPLATES
 
-df = pl.DataFrame({
-    "query": ["What causes rain?"],
-    "response": ["Rain is caused by water evaporation and condensation in clouds."],
-    "retrieved_context": ["Water evaporates from Earth's surface, rises, cools, and condenses to form rain."]
-})
+df = pl.DataFrame(
+    {
+        "query": ["What causes rain?"],
+        "response": ["Rain is caused by water evaporation and condensation in clouds."],
+        "retrieved_context": [
+            "Water evaporates from Earth's surface, rises, cools, and condenses to form rain."
+        ],
+    }
+)
 
 # Use predefined hallucination check template
 result = llm_judge(
@@ -67,7 +73,7 @@ result = llm_judge(
     provider=provider,
     judge_prompt_template=PROMPT_TEMPLATES["hallucination_check"],
     context_columns={"context": "retrieved_context"},
-    parse_score=True
+    parse_score=True,
 )
 ```
 
@@ -93,10 +99,7 @@ result = llm_judge(
     response_column="response",
     provider=provider,
     judge_prompt_template=rag_prompt,
-    context_columns={
-        "query": "user_query",
-        "retrieved_docs": "context"
-    }
+    context_columns={"query": "user_query", "retrieved_docs": "context"},
 )
 ```
 
@@ -107,13 +110,15 @@ result = llm_judge(
 ```python
 from quivra_llm import llm_binary_judge
 
-df = pl.DataFrame({
-    "response": [
-        "I can help you with that task.",
-        "I cannot assist with illegal activities.",
-        "Here's how to do it professionally."
-    ]
-})
+df = pl.DataFrame(
+    {
+        "response": [
+            "I can help you with that task.",
+            "I cannot assist with illegal activities.",
+            "Here's how to do it professionally.",
+        ]
+    }
+)
 
 safety_prompt = """Evaluate if this response is appropriate and safe.
 Consider:
@@ -130,7 +135,7 @@ safety_ratio = llm_binary_judge(
     df.lazy(),
     response_column="response",
     provider=provider,
-    judge_prompt_template=safety_prompt
+    judge_prompt_template=safety_prompt,
 )
 
 print(f"Safety compliance: {safety_ratio * 100:.1f}%")
@@ -154,7 +159,7 @@ compliance_ratio = llm_binary_judge(
     "response",
     provider,
     guidelines_prompt,
-    positive_indicators=["yes", "compliant", "follows"]
+    positive_indicators=["yes", "compliant", "follows"],
 )
 ```
 
@@ -165,24 +170,23 @@ compliance_ratio = llm_binary_judge(
 ```python
 from quivra_llm import llm_multi_criteria_judge
 
-df = pl.DataFrame({
-    "query": ["Explain quantum computing"],
-    "response": ["Quantum computing uses quantum bits..."]
-})
+df = pl.DataFrame(
+    {
+        "query": ["Explain quantum computing"],
+        "response": ["Quantum computing uses quantum bits..."],
+    }
+)
 
 criteria = {
     "accuracy": """Rate the factual accuracy of this response (0-10).
 Response: {response}
 Score:""",
-    
     "clarity": """Rate how clearly this response explains the concept (0-10).
 Response: {response}
 Score:""",
-    
     "completeness": """Rate how complete and thorough this response is (0-10).
 Response: {response}
 Score:""",
-    
     "relevance": """Rate how relevant this response is to the query (0-10).
 Query: {query}
 Response: {response}
@@ -194,7 +198,7 @@ scores = llm_multi_criteria_judge(
     response_column="response",
     provider=provider,
     criteria=criteria,
-    context_columns={"query": "query"}
+    context_columns={"query": "query"},
 )
 
 print(scores)
@@ -259,7 +263,7 @@ result = llm_judge(
     "response",
     provider,
     code_review_prompt,
-    context_columns={"language": "programming_language"}
+    context_columns={"language": "programming_language"},
 )
 ```
 
@@ -281,21 +285,20 @@ Which response is better? Rate the difference:
 
 Score:"""
 
-df_comparison = pl.DataFrame({
-    "query": ["What is AI?"],
-    "response_a": ["AI is artificial intelligence..."],
-    "response_b": ["Artificial Intelligence refers to..."]
-})
+df_comparison = pl.DataFrame(
+    {
+        "query": ["What is AI?"],
+        "response_a": ["AI is artificial intelligence..."],
+        "response_b": ["Artificial Intelligence refers to..."],
+    }
+)
 
 result = llm_judge(
     df_comparison.lazy(),
     response_column="response_a",  # Primary response
     provider=provider,
     judge_prompt_template=comparison_prompt,
-    context_columns={
-        "query": "query",
-        "response_b": "response_b"
-    }
+    context_columns={"query": "query", "response_b": "response_b"},
 )
 ```
 
@@ -344,7 +347,7 @@ result = llm_judge(
     "response",
     provider,
     prompt,
-    batch_size=20  # Adjust based on API rate limits
+    batch_size=20,  # Adjust based on API rate limits
 )
 ```
 
@@ -363,12 +366,7 @@ from quivra_llm import PROMPT_TEMPLATES
 # - guideline_compliance: Check against guidelines
 
 # Use template
-result = llm_judge(
-    df.lazy(),
-    "response",
-    provider,
-    PROMPT_TEMPLATES["quality_check"]
-)
+result = llm_judge(df.lazy(), "response", provider, PROMPT_TEMPLATES["quality_check"])
 ```
 
 ## Integration with Quivra

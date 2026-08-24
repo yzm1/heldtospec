@@ -104,39 +104,36 @@ from ..log import logger
 
 class DbtExporter:
     """Export Quivra config to dbt schema.yml format."""
-    
+
     def __init__(self, config: RootConfig, dbt_version: int = 2):
         self.config = config
         self.dbt_version = dbt_version
         self.unmapped_metrics: list[dict[str, Any]] = []
-    
+
     def export(self) -> dict[str, Any]:
         """Generate dbt schema.yml structure."""
         models = []
-        
+
         for source in self.config.sources:
             model = self._export_source(source)
             if model:
                 models.append(model)
-        
-        schema = {
-            "version": self.dbt_version,
-            "models": models
-        }
-        
+
+        schema = {"version": self.dbt_version, "models": models}
+
         if self.unmapped_metrics:
             logger.warning(
                 f"Found {len(self.unmapped_metrics)} unmappable metrics. "
                 "See output comments for details."
             )
-        
+
         return schema
-    
+
     def _export_source(self, source) -> dict[str, Any]:
         """Export a single data source as a dbt model."""
         # Implementation details...
         pass
-    
+
     def _map_metric_to_dbt_test(self, metric_name: str, params: dict) -> dict | None:
         """Map Quivra metric to dbt test."""
         # Core mapping logic
@@ -147,28 +144,28 @@ def export_dbt_command(
     config_path: Path,
     output_path: Path,
     dbt_version: int = 2,
-    source_filter: str | None = None
+    source_filter: str | None = None,
 ):
     """CLI entrypoint for dbt export."""
     from ..config.loader import load_config
-    
+
     # Load config
     cfg = load_config(config_path)
-    
+
     # Create exporter
     exporter = DbtExporter(cfg, dbt_version=dbt_version)
-    
+
     # Apply source filter if provided
     if source_filter:
         cfg.sources = [s for s in cfg.sources if s.name == source_filter]
-    
+
     # Export to dbt format
     schema = exporter.export()
-    
+
     # Write output
-    with open(output_path, 'w') as f:
+    with open(output_path, "w") as f:
         yaml.dump(schema, f, sort_keys=False, default_flow_style=False)
-    
+
     logger.info(f"Exported dbt schema to {output_path}")
 ```
 
@@ -180,12 +177,17 @@ def export_dbt_command(
 @app.command()
 def export_dbt(
     config: Annotated[Path, typer.Option("--config", "-c", help="Quivra config file")],
-    output: Annotated[Path, typer.Option("--output", "-o", help="Output schema.yml path")],
+    output: Annotated[
+        Path, typer.Option("--output", "-o", help="Output schema.yml path")
+    ],
     dbt_version: Annotated[int, typer.Option(help="dbt schema version")] = 2,
-    source: Annotated[str | None, typer.Option(help="Filter to specific source")] = None,
+    source: Annotated[
+        str | None, typer.Option(help="Filter to specific source")
+    ] = None,
 ):
     """Export Quivra config to dbt schema.yml format."""
     from .dbt import export_dbt_command
+
     export_dbt_command(config, output, dbt_version, source)
 ```
 
@@ -206,13 +208,16 @@ def test_export_not_null_metric():
     """Test exporting column_not_null to dbt not_null."""
     # ...
 
+
 def test_export_unique_metric():
     """Test exporting column_unique to dbt unique."""
     # ...
 
+
 def test_export_accepted_values():
     """Test exporting column_accepted_values to dbt accepted_values."""
     # ...
+
 
 def test_unmapped_metric_warning():
     """Test that unmappable metrics generate warnings."""

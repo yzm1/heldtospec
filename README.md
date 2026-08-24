@@ -267,17 +267,19 @@ quivra --build-config                    # Interactive config builder
 import polars as pl
 from quivra import MetricResult, register
 
+
 @register
 def my_custom_check(lf: pl.LazyFrame) -> MetricResult:
     """Calculate custom quality score."""
     df = lf.collect()
     return MetricResult(value=df.height / 1000)
 
+
 # Or as a class:
 @register
 class MyMetric:
     name = "my_metric"
-    
+
     def __call__(self, lf: pl.LazyFrame) -> MetricResult:
         return MetricResult(value=lf.collect().height)
 ```

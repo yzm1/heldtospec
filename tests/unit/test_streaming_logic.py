@@ -16,17 +16,15 @@ def test_streaming_injection_slice_aggregate():
     """Test that streaming=True is injected into params for slice aggregate metrics."""
     df = pl.LazyFrame({"col1": [1, 2, 3]})
     task = AnalysisTask(
-        name="test",
-        dataset="ds",
-        scope="table",
-        default_metrics=["row_count"]
+        name="test", dataset="ds", scope="table", default_metrics=["row_count"]
     )
     meta = {}
 
     # Mock execute_metric and get_metric_funcs
-    with patch("quivra.evaluator.execute_metric") as mock_exec, \
-         patch("quivra.evaluator.get_metric_funcs") as mock_get_funcs:
-
+    with (
+        patch("quivra.evaluator.execute_metric") as mock_exec,
+        patch("quivra.evaluator.get_metric_funcs") as mock_get_funcs,
+    ):
         mock_exec.return_value = (MetricResult(value=3), 1.0)
         mock_get_funcs.return_value = [lambda x: x]
 
@@ -36,23 +34,22 @@ def test_streaming_injection_slice_aggregate():
         assert mock_exec.called
         args, kwargs = mock_exec.call_args
         # kwargs['parameters'] should contain streaming=True
-        params = args[3] # 4th arg is params
+        params = args[3]  # 4th arg is params
         assert params.get("streaming") is True
+
 
 def test_streaming_injection_iterative_column():
     """Test that streaming=True is injected into params for column metrics."""
     df = pl.LazyFrame({"col1": [1, 2, 3]})
     task = AnalysisTask(
-        name="test",
-        dataset="ds",
-        scope="each_column",
-        default_metrics=["basic_stats"]
+        name="test", dataset="ds", scope="each_column", default_metrics=["basic_stats"]
     )
     meta = {}
 
-    with patch("quivra.evaluator.execute_metric") as mock_exec, \
-         patch("quivra.evaluator.get_metric_funcs") as mock_get_funcs:
-
+    with (
+        patch("quivra.evaluator.execute_metric") as mock_exec,
+        patch("quivra.evaluator.get_metric_funcs") as mock_get_funcs,
+    ):
         mock_exec.return_value = (MetricResult(value=3), 1.0)
         mock_get_funcs.return_value = [lambda x: x]
 
@@ -63,6 +60,7 @@ def test_streaming_injection_iterative_column():
         args, kwargs = mock_exec.call_args
         params = args[3]
         assert params.get("streaming") is True
+
 
 def test_runner_safely_strips_streaming():
     """Test that execute_metric safely strips 'streaming' if metric doesn't support it."""
@@ -83,24 +81,18 @@ def test_runner_safely_strips_streaming():
 
     # 1. Strict metric - should not crash, streaming stripped
     res, _ = execute_metric(
-        "strict", strict_metric, df,
-        parameters={"streaming": True},
-        task_name="t"
+        "strict", strict_metric, df, parameters={"streaming": True}, task_name="t"
     )
-    assert res.value == 1 # Ran successfully
+    assert res.value == 1  # Ran successfully
 
     # 2. Streaming aware metric
     res, _ = execute_metric(
-        "streaming", streaming_metric, df,
-        parameters={"streaming": True},
-        task_name="t"
+        "streaming", streaming_metric, df, parameters={"streaming": True}, task_name="t"
     )
-    assert res.value == 2 # Received True
+    assert res.value == 2  # Received True
 
     # 3. Kwargs metric
     res, _ = execute_metric(
-        "kwargs", kwargs_metric, df,
-        parameters={"streaming": True},
-        task_name="t"
+        "kwargs", kwargs_metric, df, parameters={"streaming": True}, task_name="t"
     )
-    assert res.value is True # Received True via kwargs
+    assert res.value is True  # Received True via kwargs

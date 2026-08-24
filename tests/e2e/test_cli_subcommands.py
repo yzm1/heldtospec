@@ -107,6 +107,7 @@ def run_quivra_cli(*args, input_text=None, timeout=30, cwd=None, env=None):
         subprocess.CompletedProcess with stdout, stderr, returncode
     """
     import os
+
     cmd = [sys.executable, "-m", "quivra.cli"] + list(args)
     run_env = os.environ.copy()
     run_env["PYTHONIOENCODING"] = "utf-8"

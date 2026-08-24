@@ -35,14 +35,17 @@ A new module `src/quivra/inference/` that analyzes sample data and generates:
 @dataclass
 class InferredSchema:
     """Inferred schema from sample data."""
+
     columns: list[ColumnProfile]
     row_sample_size: int
     inference_timestamp: str
     confidence: float  # 0.0-1.0 based on sample size
 
+
 @dataclass
 class ColumnProfile:
     """Profile for a single column."""
+
     name: str
     inferred_type: str  # string, integer, float, date, boolean, json, etc.
     nullable: bool

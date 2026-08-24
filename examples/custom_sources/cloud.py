@@ -45,11 +45,11 @@ import polars as pl
 
 try:
     import fsspec
-except ImportError:
+except ImportError as exc:
     raise ImportError(
         "fsspec is required for cloud storage plugins. "
         "Install with: pip install fsspec s3fs gcsfs"
-    )
+    ) from exc
 
 from quivra.config import DataSourceDefinition, FileSource
 from quivra.ingest.registry import register_source

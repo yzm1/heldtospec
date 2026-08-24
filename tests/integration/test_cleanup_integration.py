@@ -62,7 +62,9 @@ class TestCleanupIntegration:
         """Test nested cleanup scopes."""
         events = []
 
-        cleanup_registry.register("outer", lambda: events.append("outer"), CleanupPriority.LOW)
+        cleanup_registry.register(
+            "outer", lambda: events.append("outer"), CleanupPriority.LOW
+        )
 
         with cleanup_registry.cleanup_scope():
             cleanup_registry.register(

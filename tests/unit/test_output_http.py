@@ -11,7 +11,11 @@ from quivra.output.plugins import HttpOutput
 class MockValidationResult:
     def __init__(self, passed=True, df=None, violations=None, metadata=None):
         self.passed = passed
-        self.results = df if df is not None else pl.DataFrame({"metric": ["row_count"], "value": [100.0]})
+        self.results = (
+            df
+            if df is not None
+            else pl.DataFrame({"metric": ["row_count"], "value": [100.0]})
+        )
         self.violations = violations or []
         self.metadata = metadata or {}
 

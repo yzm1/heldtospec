@@ -65,12 +65,13 @@ import polars as pl
 
 from quivra import MetricResult, register
 
+
 @register(
     description="Count rows where column value is even",
 )
 def even_count(df: pl.LazyFrame) -> MetricResult:
     """Count even numbers in a column.
-    
+
     Args:
         df: LazyFrame with one numeric column.
     Returns:

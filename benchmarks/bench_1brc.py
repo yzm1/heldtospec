@@ -535,7 +535,7 @@ def verify_results(
 
         if not np.allclose(polars_vals, quivra_vals, rtol=tolerance, atol=tolerance):
             # Find first mismatch
-            for i, (p, q) in enumerate(zip(polars_vals, quivra_vals)):
+            for i, (p, q) in enumerate(zip(polars_vals, quivra_vals, strict=True)):
                 if abs(p - q) > tolerance:
                     station = polars_stations[i]
                     return (
@@ -584,7 +584,7 @@ def bench_polars_baseline(file_path: Path, iterations: int = 3) -> BenchmarkResu
     result = None
     row_count = 0
 
-    for i in range(iterations):
+    for _i in range(iterations):
         gc.collect()
 
         start = time.perf_counter()
@@ -647,7 +647,7 @@ def bench_quivra_single_metric(file_path: Path, iterations: int = 3) -> Benchmar
     result = None
     row_count = 0
 
-    for i in range(iterations):
+    for _i in range(iterations):
         gc.collect()
 
         start = time.perf_counter()
@@ -707,7 +707,7 @@ def bench_quivra_multiple_metrics(
 
     metrics_to_run = ["row_count", "column_min", "column_max", "column_mean"]
 
-    for i in range(iterations):
+    for _i in range(iterations):
         gc.collect()
 
         start = time.perf_counter()
@@ -733,10 +733,7 @@ def bench_quivra_multiple_metrics(
         elapsed = time.perf_counter() - start
         times.append(elapsed)
         row_count = results.get("row_count", 0)
-        if isinstance(row_count, (int, float)):
-            row_count = int(row_count)
-        else:
-            row_count = 0
+        row_count = int(row_count) if isinstance(row_count, (int, float)) else 0
 
     best_time = min(times)
     mem_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
@@ -771,7 +768,7 @@ def bench_quivra_1brc_groupby(file_path: Path, iterations: int = 3) -> Benchmark
     result = None
     row_count = 0
 
-    for i in range(iterations):
+    for _i in range(iterations):
         gc.collect()
 
         start = time.perf_counter()
@@ -872,7 +869,7 @@ def bench_quivra_full_pipeline(file_path: Path, iterations: int = 3) -> Benchmar
     times = []
     result_count = 0
 
-    for i in range(iterations):
+    for _i in range(iterations):
         gc.collect()
 
         with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:

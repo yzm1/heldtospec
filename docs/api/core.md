@@ -27,10 +27,7 @@ if result.passed:
     print(f"{len(result.results)} metric results passed")
 else:
     for violation in result.violations:
-        print(
-            f"{violation['metric']}[{violation['column']}] "
-            f"was {violation['value']}"
-        )
+        print(f"{violation['metric']}[{violation['column']}] was {violation['value']}")
 ```
 
 `ValidationResult.results` is a Polars DataFrame. Threshold violations are

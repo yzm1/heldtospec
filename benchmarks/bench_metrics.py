@@ -49,7 +49,7 @@ def bench_metric(
         with MemoryTracker() as tracker:
             start = time.perf_counter()
             # Pass the specific column slice
-            result = metric_callable(df.select(column))
+            metric_callable(df.select(column))
             end = time.perf_counter()
 
         times.append(end - start)

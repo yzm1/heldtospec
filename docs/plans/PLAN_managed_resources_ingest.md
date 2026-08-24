@@ -47,12 +47,13 @@ class ManagedFsspecFile(ManagedResource):
     """
     Wraps fsspec.open() to ensure the file is closed on cleanup.
     """
+
     def __init__(
         self,
         path: str,
         mode: str = "rb",
         priority: CleanupPriority = CleanupPriority.NORMAL,
-        **kwargs # passed to fsspec.open
+        **kwargs,  # passed to fsspec.open
     ):
         ...
         self._fs_open_context = fsspec.open(path, mode=mode, **kwargs)
@@ -61,10 +62,10 @@ class ManagedFsspecFile(ManagedResource):
 
     def cleanup(self) -> None:
         if self._fs_open_context:
-             # fsspec open returns a context manager, we need to exit it or close the file.
-             # self._file.close() should be sufficient if it's the file object.
-             # But proper way for context manager is __exit__.
-             ...
+            # fsspec open returns a context manager, we need to exit it or close the file.
+            # self._file.close() should be sufficient if it's the file object.
+            # But proper way for context manager is __exit__.
+            ...
 ```
 
 Actually, `fsspec.open` context manager yields an `OpenFile` instance or the file-like object depending on version/usage. Usually it yields a file-like object. Calling `close()` on that object is correct.

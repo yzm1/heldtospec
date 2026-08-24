@@ -17,11 +17,13 @@ This causes Polars to execute a separate query plan for each metric. While Polar
 
 Polars supports "Vertical Fusion" or simply selecting multiple expressions in one context:
 ```python
-df.select([
-    pl.col("a").mean().alias("mean"),
-    pl.col("a").max().alias("max"),
-    pl.col("a").null_count().alias("nulls")
-]).collect()
+df.select(
+    [
+        pl.col("a").mean().alias("mean"),
+        pl.col("a").max().alias("max"),
+        pl.col("a").null_count().alias("nulls"),
+    ]
+).collect()
 ```
 This allows Polars to scan the data once and compute all aggregates in parallel.
 

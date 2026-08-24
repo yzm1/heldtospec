@@ -324,7 +324,9 @@ validate:
             text=True,
             cwd=tmpdir,
         )
-        assert _run.returncode == 0, f"quivra failed (rc={_run.returncode}): {_run.stderr}"
+        assert _run.returncode == 0, (
+            f"quivra failed (rc={_run.returncode}): {_run.stderr}"
+        )
 
         # Verify XML is well-formed using xmllint (if available)
         try:

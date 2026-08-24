@@ -81,18 +81,12 @@ client = hvac.Client(url=vault_addr, token=vault_token)
 **AppRole Auth**:
 ```python
 client = hvac.Client(url=vault_addr)
-client.auth.approle.login(
-    role_id=role_id,
-    secret_id=secret_id
-)
+client.auth.approle.login(role_id=role_id, secret_id=secret_id)
 ```
 
 **Kubernetes Auth** (optional):
 ```python
-client.auth.kubernetes.login(
-    role=k8s_role,
-    jwt=jwt_token
-)
+client.auth.kubernetes.login(role=k8s_role, jwt=jwt_token)
 ```
 
 #### 3. Key Resolution
@@ -197,7 +191,7 @@ vault_provider = VaultProvider(
     vault_addr=os.environ["VAULT_ADDR"],
     vault_token=os.environ["VAULT_TOKEN"],
     mount_point="secret",
-    prefix="VAULT_"
+    prefix="VAULT_",
 )
 register_provider(vault_provider, priority=10)
 ```
@@ -271,24 +265,23 @@ vault kv put secret/app/db/password value="password123"
 def test_vault_provider():
     from unittest.mock import Mock, patch
     from examples.custom_providers.vault import VaultProvider
-    
+
     # Mock hvac client
-    with patch('hvac.Client') as mock_client:
+    with patch("hvac.Client") as mock_client:
         mock_instance = Mock()
         mock_instance.secrets.kv.v2.read_secret_version.return_value = {
-            'data': {'data': {'value': 'secret123'}}
+            "data": {"data": {"value": "secret123"}}
         }
         mock_client.return_value = mock_instance
-        
+
         # Test provider
         provider = VaultProvider(
-            vault_addr="http://localhost:8200",
-            vault_token="test-token"
+            vault_addr="http://localhost:8200", vault_token="test-token"
         )
-        
+
         assert provider.supports("VAULT_API_KEY")
         assert not provider.supports("API_KEY")
-        
+
         value = provider.get("VAULT_API_KEY")
         assert value == "secret123"
 ```
@@ -400,8 +393,7 @@ try:
     import hvac
 except ImportError:
     raise ImportError(
-        "hvac is required for VaultProvider. "
-        "Install with: pip install hvac"
+        "hvac is required for VaultProvider. Install with: pip install hvac"
     )
 ```
 

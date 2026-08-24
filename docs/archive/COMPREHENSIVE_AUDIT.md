@@ -790,6 +790,7 @@ Quivra provides four primary extension points via Python entry points:
 # User's package: my_metrics/custom.py
 from quivra.registry import register
 
+
 @register(category="custom", scope="column")
 def my_custom_metric(column: pl.Expr) -> float:
     return column.null_count() / column.len()
@@ -836,6 +837,7 @@ def load_xyz_format(path: str) -> pl.LazyFrame:
 from quivra.ingest.base import DataSourcePlugin, DataSourceDefinition
 import polars as pl
 
+
 class MyApiSource(DataSourcePlugin):
     def can_handle(self, source: DataSourceDefinition) -> bool:
         return getattr(source, "type", "") == "my_api"
@@ -855,6 +857,7 @@ class MyApiSource(DataSourcePlugin):
 
 ```python
 from quivra.output.base import OutputTarget
+
 
 @register_output("slack")
 class SlackNotifier(OutputTarget):

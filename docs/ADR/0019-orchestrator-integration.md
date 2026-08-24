@@ -23,7 +23,7 @@ Quivra core provides a clean programmatic entry point:
 from quivra import validate
 
 results = validate("config.yaml")  # Returns ValidationResults
-results = validate(config_dict)    # Also accepts dict
+results = validate(config_dict)  # Also accepts dict
 results = validate(config_path, fail_fast=True)
 ```
 
@@ -61,6 +61,7 @@ validate_orders = QuivraValidateOperator(
 ```python
 from quivra_dagster import quivra_resource, quivra_asset
 
+
 @quivra_asset(config_path="orders.yaml")
 def validated_orders(context):
     # Asset materializes after validation passes
@@ -71,6 +72,7 @@ def validated_orders(context):
 
 ```python
 from quivra_prefect import validate_task
+
 
 @flow
 def my_pipeline():

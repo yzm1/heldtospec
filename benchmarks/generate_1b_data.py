@@ -633,16 +633,16 @@ def main() -> int:
 Examples:
   Generate 1 million rows:
     python generate_1b_data.py --rows 1_000_000 --output data/1M.csv
-    
+
   Generate 100 million rows in Parquet format:
     python generate_1b_data.py --rows 100_000_000 --output data/100M.parquet --format parquet
-    
+
   Generate all standard sizes (1K to 100M):
     python generate_1b_data.py --all --output-dir data/
-    
+
   Generate 1 billion rows (warning: ~12GB, takes several minutes):
     python generate_1b_data.py --rows 1_000_000_000 --output data/1B.csv
-    
+
   Use semicolon separator for authentic 1BRC format:
     python generate_1b_data.py --rows 1_000_000 --output data/1M.csv --separator ";"
         """,

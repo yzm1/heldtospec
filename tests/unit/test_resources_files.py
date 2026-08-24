@@ -11,7 +11,7 @@ class TestManagedFiles:
         cleanup_registry._is_cleaning = False
 
     def test_managed_temp_file(self):
-        with ManagedTempFile(mode='w') as tmp:
+        with ManagedTempFile(mode="w") as tmp:
             tmp.write("hello")
             tmp.flush()
             path = tmp.path
@@ -24,11 +24,11 @@ class TestManagedFiles:
 
     def test_managed_temp_file_no_delete(self):
         path = ""
-        with ManagedTempFile(mode='w', delete=False) as tmp:
+        with ManagedTempFile(mode="w", delete=False) as tmp:
             path = tmp.path
 
         assert os.path.exists(path)
-        os.remove(path) # Clean up manually since we disabled it
+        os.remove(path)  # Clean up manually since we disabled it
 
     def test_managed_temp_dir(self):
         with ManagedTempDir() as tmpdir:

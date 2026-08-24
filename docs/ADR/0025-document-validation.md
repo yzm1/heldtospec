@@ -35,6 +35,7 @@ We will implement a dual-mode validation system:
 ```python
 class DocumentCheck(BaseModel):
     """Check for non-tabular document validation"""
+
     path: str  # JSONPath/XPath expression
     type: str  # Expected type: "string", "number", "array", "object"
     required: bool = True
@@ -43,8 +44,10 @@ class DocumentCheck(BaseModel):
     max_value: float | None = None
     allowed_values: list[str] | None = None
 
+
 class DocumentValidation(BaseModel):
     """Document-level validation config"""
+
     schema_version: str | None = None
     checks: list[DocumentCheck] = []
     allow_additional_properties: bool = True

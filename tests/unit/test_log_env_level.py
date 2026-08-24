@@ -47,9 +47,7 @@ def test_secrets_in_env_file_are_never_returned(tmp_path):
     The old parser returned 'DEBUG\\nAWS_SECRET_ACCESS_KEY=SUPERSECRET123\\n...'
     which was then printed to stderr.
     """
-    env = _write_env(
-        tmp_path, "LOG_LEVEL=INFO\nAWS_SECRET_ACCESS_KEY=supersecret123\n"
-    )
+    env = _write_env(tmp_path, "LOG_LEVEL=INFO\nAWS_SECRET_ACCESS_KEY=supersecret123\n")
     result = get_log_level_from_env(env)
     assert "SUPERSECRET" not in result.upper()
     assert "\n" not in result
@@ -123,10 +121,7 @@ def test_quivra_logger_can_emit_in_library_mode():
 
     # A subprocess is required: pytest installs its own handlers, so the
     # import-time branch under test is not the one that runs in-process.
-    code = (
-        "from quivra.log import logger\n"
-        "logger.warning('MARKER_LIBRARY_MODE')\n"
-    )
+    code = "from quivra.log import logger\nlogger.warning('MARKER_LIBRARY_MODE')\n"
     result = subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True
     )

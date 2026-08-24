@@ -11,6 +11,7 @@ from __future__ import annotations
 import shutil
 import tempfile
 import time
+from contextlib import suppress
 from pathlib import Path
 
 import polars as pl
@@ -96,10 +97,8 @@ def main():
         print(f"Polars Sequential:    {t_seq:.6f} s")
 
         # Quivra Ingest (Warmup)
-        try:
+        with suppress(Exception):
             _ = bench_quivra_ingest(glob_pattern)
-        except Exception:
-            pass
 
         # Quivra Ingest (Measured)
         t_quivra = bench_quivra_ingest(glob_pattern)

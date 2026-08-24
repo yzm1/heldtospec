@@ -81,8 +81,12 @@ class TokenBucket:
                 self._stats.throttled_count += 1
                 wait_ms = waited * 1000
                 n = self._stats.throttled_count
-                self._stats.avg_wait_time_ms += (wait_ms - self._stats.avg_wait_time_ms) / n
-                self._stats.max_wait_time_ms = max(self._stats.max_wait_time_ms, wait_ms)
+                self._stats.avg_wait_time_ms += (
+                    wait_ms - self._stats.avg_wait_time_ms
+                ) / n
+                self._stats.max_wait_time_ms = max(
+                    self._stats.max_wait_time_ms, wait_ms
+                )
             yield
         finally:
             if self._semaphore is not None:

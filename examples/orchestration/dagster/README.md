@@ -205,6 +205,7 @@ def validated_data(raw_data: dict) -> dict:
         raise ValueError("Validation failed")
     return {"status": "validated"}
 
+
 @asset
 def processed_data(validated_data: dict) -> dict:
     # This only runs if validation passed
@@ -243,6 +244,7 @@ def source_validated(raw: dict) -> dict:
         raise ValueError("Source validation failed")
     return {"status": "source_ok"}
 
+
 # Gate 2: Output validation
 @asset
 def output_validated(transformed: dict) -> dict:
@@ -259,20 +261,23 @@ Attach validation results as metadata for visibility:
 ```python
 from dagster import MetadataValue
 
+
 @asset
 def validated_data(context: AssetExecutionContext) -> dict:
     results = validate("config.yaml")
-    
-    context.add_output_metadata({
-        "validation_passed": results.passed,
-        "metric_count": len(results.results),
-        "violation_count": len(results.violations),
-        "quivra_exit_code": results.exit_code,
-    })
-    
+
+    context.add_output_metadata(
+        {
+            "validation_passed": results.passed,
+            "metric_count": len(results.results),
+            "violation_count": len(results.violations),
+            "quivra_exit_code": results.exit_code,
+        }
+    )
+
     if not results.passed:
         raise ValueError("Validation failed")
-    
+
     return {"status": "validated"}
 ```
 
@@ -285,15 +290,14 @@ Use Dagster's context logger (appears in UI):
 def validated_data(context: AssetExecutionContext) -> dict:
     context.log.info("Starting validation...")  # ✓ Good
     # print("Starting validation...")           # ✗ Bad (won't show in UI)
-    
+
     results = validate("config.yaml")
-    
+
     for violation in results.violations:
         context.log.warning(
-            f"{violation['metric']}[{violation['column']}]: "
-            f"{violation['value']}"
+            f"{violation['metric']}[{violation['column']}]: {violation['value']}"
         )
-    
+
     return {"status": "validated"}
 ```
 
@@ -344,6 +348,7 @@ Both Airflow and Dagster examples use the same underlying Quivra API:
 
 ```python
 from quivra import validate
+
 results = validate("config.yaml")
 ```
 
@@ -356,6 +361,7 @@ def validate_orders(**context):
     context["task_instance"].xcom_push("results", results.to_dict())
     if not results.passed:
         raise ValueError("Validation failed")
+
 
 validate_task = PythonOperator(
     task_id="validate",

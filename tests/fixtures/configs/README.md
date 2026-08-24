@@ -83,10 +83,12 @@ from quivra.validator import validate_config
 
 FIXTURES = Path(__file__).parent / "fixtures" / "configs"
 
+
 def test_valid_minimal():
     config = load_configs_from_paths([FIXTURES / "valid_minimal.yaml"])
     assert len(config.data_sources) == 1
     assert len(config.analysis_tasks) == 1
+
 
 def test_invalid_bad_metric():
     # Loading only parses and merges. An unknown metric is a *validation*

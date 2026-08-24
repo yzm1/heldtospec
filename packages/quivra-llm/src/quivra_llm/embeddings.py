@@ -24,11 +24,11 @@ class EmbeddingModel:
         if self._model is None:
             try:
                 from sentence_transformers import SentenceTransformer
-            except ImportError:
+            except ImportError as exc:
                 raise ImportError(
                     "sentence-transformers is required for embedding metrics. "
                     "Install with: pip install quivra-llm[embeddings]"
-                )
+                ) from exc
             self._model = SentenceTransformer(self.model_name)
         return self._model
 
@@ -69,14 +69,14 @@ class EmbeddingModel:
                     show_progress_bar=False,
                 )
                 # Cache new embeddings
-                for text, emb in zip(uncached_texts, new_embeddings):
+                for text, emb in zip(uncached_texts, new_embeddings, strict=True):
                     self._cache[text] = emb
 
                 # Combine cached and new
                 all_embeddings = np.zeros((len(texts), new_embeddings.shape[1]))
                 for i, emb in cached_embeddings:
                     all_embeddings[i] = emb
-                for i, emb in zip(uncached_indices, new_embeddings):
+                for i, emb in zip(uncached_indices, new_embeddings, strict=True):
                     all_embeddings[i] = emb
                 return all_embeddings
             else:

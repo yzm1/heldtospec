@@ -36,6 +36,7 @@ import requests
 from quivra.ingest import DataSourcePlugin, register_source, DataSourceDefinition
 from quivra.config import FileSource
 
+
 @register_source
 class MyApiPlugin:
     def can_handle(self, source: DataSourceDefinition) -> bool:
@@ -47,12 +48,12 @@ class MyApiPlugin:
     def load(self, source: DataSourceDefinition) -> pl.LazyFrame:
         # Parse the URL
         url = source.path.replace("myapi://", "https://api.example.com/")
-        
+
         # Fetch data
         response = requests.get(url, timeout=30)
         response.raise_for_status()
         data = response.json()
-        
+
         # Convert to Polars DataFrame and then LazyFrame
         return pl.DataFrame(data).lazy()
 ```

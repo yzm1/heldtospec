@@ -34,13 +34,15 @@ from quivra.ingest.plugins import register_source_plugin
 import fsspec
 import polars as pl
 
+
 @register_source_plugin("s3")
 def load_s3_source(config: dict) -> pl.DataFrame:
     """Load data from S3 using fsspec."""
     # Implementation
     pass
 
-@register_source_plugin("gcs")  
+
+@register_source_plugin("gcs")
 def load_gcs_source(config: dict) -> pl.DataFrame:
     """Load data from Google Cloud Storage."""
     # Implementation

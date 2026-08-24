@@ -58,8 +58,13 @@ def test_non_secret_text_is_preserved(flt):
 def test_dict_args_survive_and_are_redacted(flt):
     """%(name)s formatting must keep working - and still be cleaned."""
     record = logging.LogRecord(
-        "t", logging.INFO, "p", 1, "user=%(user)s pw=%(pw)s",
-        {"user": "bob", "pw": f"password={SECRET}"}, None,
+        "t",
+        logging.INFO,
+        "p",
+        1,
+        "user=%(user)s pw=%(pw)s",
+        {"user": "bob", "pw": f"password={SECRET}"},
+        None,
     )
     flt.filter(record)
 

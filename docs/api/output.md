@@ -32,6 +32,7 @@ from typing import Any
 from quivra import ValidationResult
 from quivra.output import register_output
 
+
 @register_output("example_audit")
 class AuditOutput:
     def write(

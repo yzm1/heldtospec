@@ -30,11 +30,11 @@ class OpenAIProvider(LLMProvider):
                 import openai
 
                 self._client = openai.OpenAI(api_key=self.api_key, **self.kwargs)
-            except ImportError:
+            except ImportError as exc:
                 raise ImportError(
                     "OpenAI package not installed. "
                     "Install with: pip install 'quivra-llm[openai]'"
-                )
+                ) from exc
         return self._client
 
     def generate(self, prompt: str, **kwargs: Any) -> str:
@@ -85,7 +85,7 @@ class OpenAIProvider(LLMProvider):
 
             encoding = tiktoken.encoding_for_model(self.model)
             return len(encoding.encode(text))
-        except ImportError:
+        except ImportError as exc:
             raise ImportError(
                 "tiktoken package not installed. Install with: pip install tiktoken"
-            )
+            ) from exc

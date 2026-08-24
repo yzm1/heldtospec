@@ -14,6 +14,7 @@ from typing import Any
 from quivra import ValidationResult
 from quivra.output import OutputTarget, register_output
 
+
 @register_output("my_output")
 class MyOutput(OutputTarget):
     def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
@@ -71,6 +72,7 @@ from typing import Any
 import requests
 from quivra import ValidationResult
 from quivra.output import OutputTarget, register_output
+
 
 @register_output("quality_webhook")
 class QualityWebhook(OutputTarget):

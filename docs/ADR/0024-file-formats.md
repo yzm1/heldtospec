@@ -78,7 +78,8 @@ Loaders are registered via a plugin system:
 ```python
 from quivra.ingest import register_loader
 
-@register_loader(['.csv', '.tsv'])
+
+@register_loader([".csv", ".tsv"])
 def load_csv(path: str, **kwargs) -> pl.DataFrame:
     return pl.read_csv(path, **kwargs)
 ```

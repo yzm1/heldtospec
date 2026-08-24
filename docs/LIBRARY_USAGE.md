@@ -49,22 +49,28 @@ Use the same keys as the YAML schema:
 ```python
 import quivra
 
-config = quivra.RootConfig.model_validate({
-    "version": "0.2",
-    "sources": [{
-        "name": "customers",
-        "files": [{"alias": "input", "path": "data/customers.csv"}],
-    }],
-    "validate": [{
-        "name": "customer_quality",
-        "dataset": "customers",
-        "scope": "each_column",
-        "checks": ["column_null_percentage"],
-        "thresholds": {
-            "column_null_percentage": {"max": 5.0},
-        },
-    }],
-})
+config = quivra.RootConfig.model_validate(
+    {
+        "version": "0.2",
+        "sources": [
+            {
+                "name": "customers",
+                "files": [{"alias": "input", "path": "data/customers.csv"}],
+            }
+        ],
+        "validate": [
+            {
+                "name": "customer_quality",
+                "dataset": "customers",
+                "scope": "each_column",
+                "checks": ["column_null_percentage"],
+                "thresholds": {
+                    "column_null_percentage": {"max": 5.0},
+                },
+            }
+        ],
+    }
+)
 
 result = quivra.validate(config)
 ```

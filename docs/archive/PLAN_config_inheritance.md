@@ -103,87 +103,92 @@ from pathlib import Path
 from typing import Set, Dict, Any, List
 import yaml
 
+
 class ConfigResolver:
     """Resolves config inheritance and includes."""
-    
+
     def __init__(self, base_path: Path):
         self.base_path = base_path
         self._resolved_cache: Dict[Path, dict] = {}
         self._resolution_stack: Set[Path] = set()
-    
+
     def resolve(self, config_path: Path) -> dict:
         """Resolve config with all inheritance and includes."""
-        
+
         abs_path = (self.base_path / config_path).resolve()
-        
+
         # Check cache
         if abs_path in self._resolved_cache:
             return self._resolved_cache[abs_path]
-        
+
         # Check for cycles
         if abs_path in self._resolution_stack:
             cycle = " -> ".join(str(p) for p in self._resolution_stack)
             raise ConfigCycleError(f"Circular config reference: {cycle} -> {abs_path}")
-        
+
         self._resolution_stack.add(abs_path)
-        
+
         try:
             # Load raw config
             with open(abs_path) as f:
                 config = yaml.safe_load(f) or {}
-            
+
             # Handle extends
             if "extends" in config:
                 parent_path = Path(config.pop("extends"))
                 parent = self.resolve(self.base_path / parent_path)
                 config = self._deep_merge(parent, config)
-            
+
             # Handle includes
             if "includes" in config:
                 includes = config.pop("includes")
                 for include_path in includes:
                     include = self.resolve(self.base_path / include_path)
                     config = self._deep_merge(config, include)
-            
+
             self._resolved_cache[abs_path] = config
             return config
-            
+
         finally:
             self._resolution_stack.discard(abs_path)
-    
+
     def _deep_merge(self, base: dict, override: dict) -> dict:
         """Deep merge two dicts, override wins for conflicts."""
         result = base.copy()
-        
+
         for key, value in override.items():
             if key in result:
                 base_value = result[key]
-                
+
                 # Both are dicts - deep merge
                 if isinstance(base_value, dict) and isinstance(value, dict):
                     result[key] = self._deep_merge(base_value, value)
-                
+
                 # Both are lists of named items - merge by name
-                elif (isinstance(base_value, list) and isinstance(value, list) and
-                      self._is_named_list(base_value) and self._is_named_list(value)):
+                elif (
+                    isinstance(base_value, list)
+                    and isinstance(value, list)
+                    and self._is_named_list(base_value)
+                    and self._is_named_list(value)
+                ):
                     result[key] = self._merge_named_lists(base_value, value)
-                
+
                 # Otherwise, override wins
                 else:
                     result[key] = value
             else:
                 result[key] = value
-        
+
         return result
-    
+
     def _is_named_list(self, lst: list) -> bool:
         """Check if list contains named items (dicts with 'name' key)."""
         return all(isinstance(item, dict) and "name" in item for item in lst)
-    
+
     def _merge_named_lists(self, base: list, override: list) -> list:
         """Merge lists of named items by name."""
         result = {item["name"]: item for item in base}
-        
+
         for item in override:
             name = item["name"]
             if name in result:
@@ -192,12 +197,13 @@ class ConfigResolver:
             else:
                 # Add new
                 result[name] = item
-        
+
         return list(result.values())
 
 
 class ConfigCycleError(Exception):
     """Raised when circular config reference is detected."""
+
     pass
 ```
 
@@ -209,16 +215,17 @@ class ConfigCycleError(Exception):
 import os
 from typing import Dict, Any
 
+
 def apply_env_overrides(config: dict) -> dict:
     """Apply environment-specific overrides."""
-    
+
     env = os.environ.get("QUIVRA_ENV", "default")
-    
+
     if "environments" in config:
         env_config = config.get("environments", {}).get(env, {})
         config = deep_merge(config, env_config)
         del config["environments"]  # Remove env section after applying
-    
+
     return config
 ```
 

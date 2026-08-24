@@ -34,14 +34,15 @@ The validator will use Quivra's pluggable validator system:
 from quivra.validation.registry import register_validator
 from quivra.validation.base import Validator
 
+
 @register_validator("relative_change")
 class RelativeChangeValidator(Validator):
     """Validate that metric didn't change more than threshold."""
-    
+
     def __init__(self, max_change_pct: float, baseline_path: str):
         self.max_change_pct = max_change_pct
         self.baseline_path = baseline_path
-    
+
     def validate(self, value: float, context: dict) -> tuple[bool, str | None]:
         # Load baseline, compare, return result
         pass
@@ -134,24 +135,24 @@ from quivra.validation.registry import register_validator
 
 class BaselineStorage:
     """Simple JSON-based storage for baseline metrics."""
-    
+
     def __init__(self, path: Path):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-    
+
     def load(self) -> dict[str, Any]:
         """Load baseline data from file."""
         if not self.path.exists():
             return {"version": "1.0", "metrics": {}, "history": []}
-        
+
         with open(self.path, "r") as f:
             return json.load(f)
-    
+
     def save(self, data: dict[str, Any]) -> None:
         """Save baseline data to file."""
         with open(self.path, "w") as f:
             json.dump(data, f, indent=2)
-    
+
     def get_metric_history(
         self, task_name: str, metric_name: str, column: str | None = None
     ) -> list[dict]:
@@ -159,7 +160,7 @@ class BaselineStorage:
         data = self.load()
         key = self._make_key(task_name, metric_name, column)
         return data.get("metrics", {}).get(key, {}).get("history", [])
-    
+
     def record_metric(
         self,
         task_name: str,
@@ -170,12 +171,12 @@ class BaselineStorage:
     ) -> None:
         """Record a new metric value."""
         data = self.load()
-        
+
         if "metrics" not in data:
             data["metrics"] = {}
-        
+
         key = self._make_key(task_name, metric_name, column)
-        
+
         if key not in data["metrics"]:
             data["metrics"][key] = {
                 "task": task_name,
@@ -183,20 +184,20 @@ class BaselineStorage:
                 "column": column,
                 "history": [],
             }
-        
+
         entry = {
             "value": value,
             "timestamp": timestamp or datetime.now().isoformat(),
         }
-        
+
         data["metrics"][key]["history"].append(entry)
-        
+
         # Keep last 100 entries to avoid unbounded growth
         if len(data["metrics"][key]["history"]) > 100:
             data["metrics"][key]["history"] = data["metrics"][key]["history"][-100:]
-        
+
         self.save(data)
-    
+
     @staticmethod
     def _make_key(task_name: str, metric_name: str, column: str | None) -> str:
         """Create unique key for metric."""
@@ -209,7 +210,7 @@ class BaselineStorage:
 @register_validator("relative_change")
 class RelativeChangeValidator(Validator):
     """Validator that checks for significant relative changes from baseline.
-    
+
     Parameters:
         max_change_pct: Maximum allowed percentage change (e.g., 10.0 for 10%)
         baseline_path: Path to JSON file storing baselines
@@ -220,7 +221,7 @@ class RelativeChangeValidator(Validator):
         window_size: Number of previous runs to average (for moving_avg mode)
         record_value: Whether to record current value for future comparisons
     """
-    
+
     def __init__(
         self,
         max_change_pct: float,
@@ -234,24 +235,26 @@ class RelativeChangeValidator(Validator):
         self.comparison_mode = comparison_mode
         self.window_size = window_size
         self.record_value = record_value
-    
-    def validate(self, value: float, context: dict[str, Any]) -> tuple[bool, str | None]:
+
+    def validate(
+        self, value: float, context: dict[str, Any]
+    ) -> tuple[bool, str | None]:
         """Validate that value hasn't changed too much from baseline.
-        
+
         Args:
             value: Current metric value
             context: Validation context (task_name, metric_name, column, etc.)
-        
+
         Returns:
             Tuple of (is_valid, error_message)
         """
         task_name = context.get("task_name", "unknown")
         metric_name = context.get("metric_name", "unknown")
         column = context.get("column")
-        
+
         # Get history
         history = self.storage.get_metric_history(task_name, metric_name, column)
-        
+
         # First run: establish baseline
         if not history:
             if self.record_value:
@@ -261,7 +264,7 @@ class RelativeChangeValidator(Validator):
                 f"(max change: {self.max_change_pct}%)"
             )
             return True, None
-        
+
         # Get comparison value based on mode
         if self.comparison_mode == "previous":
             comparison_value = history[-1]["value"]
@@ -275,7 +278,7 @@ class RelativeChangeValidator(Validator):
             mode_label = f"moving avg (n={len(recent)})"
         else:
             raise ValueError(f"Invalid comparison_mode: {self.comparison_mode}")
-        
+
         # Calculate relative change
         if comparison_value == 0:
             # Avoid division by zero
@@ -285,14 +288,14 @@ class RelativeChangeValidator(Validator):
                 pct_change = 0.0
         else:
             pct_change = abs((value - comparison_value) / comparison_value) * 100
-        
+
         # Record current value for next comparison
         if self.record_value:
             self.storage.record_metric(task_name, metric_name, value, column)
-        
+
         # Check threshold
         is_valid = pct_change <= self.max_change_pct
-        
+
         if not is_valid:
             error_msg = (
                 f"Relative change too large: {pct_change:.1f}% "
@@ -300,14 +303,14 @@ class RelativeChangeValidator(Validator):
                 f"threshold={self.max_change_pct}%)"
             )
             return False, error_msg
-        
+
         logger.debug(
             f"{metric_name}: {pct_change:.1f}% change "
             f"(current={value}, {mode_label}={comparison_value})"
         )
-        
+
         return True, None
-    
+
     def __repr__(self) -> str:
         return (
             f"RelativeChangeValidator(max_change={self.max_change_pct}%, "
@@ -318,39 +321,39 @@ class RelativeChangeValidator(Validator):
 # Example usage
 if __name__ == "__main__":
     import tempfile
-    
+
     print("Relative Change Validator Example")
     print("=" * 50)
-    
+
     # Create temporary baseline file
     with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
         baseline_path = f.name
-    
+
     validator = RelativeChangeValidator(
         max_change_pct=10.0,
         baseline_path=baseline_path,
         comparison_mode="previous",
     )
-    
+
     # Simulate multiple runs
     test_values = [100, 105, 110, 108, 115, 130]  # Last one exceeds 10% change
-    
+
     print(f"\nSimulating {len(test_values)} runs with 10% threshold:")
     print()
-    
+
     context = {
         "task_name": "test_task",
         "metric_name": "row_count",
         "column": None,
     }
-    
+
     for i, value in enumerate(test_values, 1):
         is_valid, error = validator.validate(value, context)
         status = "✓ PASS" if is_valid else "✗ FAIL"
         print(f"Run {i}: value={value:>3} → {status}")
         if error:
             print(f"        {error}")
-    
+
     print()
     print(f"Baseline data saved to: {baseline_path}")
     print()

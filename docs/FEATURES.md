@@ -246,6 +246,7 @@ import polars as pl
 
 from quivra.registry import register
 
+
 @register
 def my_metric(lf: pl.LazyFrame) -> float:
     """My custom quality metric."""
@@ -256,6 +257,7 @@ def my_metric(lf: pl.LazyFrame) -> float:
 
 ```python
 from quivra.ingest import register_loader
+
 
 @register_loader([".custom"])
 def load_custom(path: str) -> pl.LazyFrame:
@@ -270,6 +272,7 @@ from typing import Any
 
 from quivra import ValidationResult
 from quivra.output import OutputTarget
+
 
 class MyOutput(OutputTarget):
     def write(self, result: ValidationResult, config: dict[str, Any]) -> None:

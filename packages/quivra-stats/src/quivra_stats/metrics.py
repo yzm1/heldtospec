@@ -108,10 +108,18 @@ class PopulationStabilityIndex:
 
                 # Handle Polars value_counts returning a DataFrame
                 exp_map = dict(
-                    zip(exp_vc[exp_series.name].to_list(), exp_vc["count"].to_list())
+                    zip(
+                        exp_vc[exp_series.name].to_list(),
+                        exp_vc["count"].to_list(),
+                        strict=True,
+                    )
                 )
                 act_map = dict(
-                    zip(act_vc[act_series.name].to_list(), act_vc["count"].to_list())
+                    zip(
+                        act_vc[act_series.name].to_list(),
+                        act_vc["count"].to_list(),
+                        strict=True,
+                    )
                 )
 
                 all_keys = set(exp_map.keys()) | set(act_map.keys())

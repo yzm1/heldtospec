@@ -153,21 +153,19 @@ def response_length(
 ) -> int:
     """
     Count response length in tokens or characters.
-    
+
     Args:
         data: DataFrame with LLM responses
         column: Column containing responses
         unit: "tokens" or "characters"
         model: Model name for tiktoken encoding
-        
+
     Returns:
         Length value
     """
     if unit == "tokens":
         enc = tiktoken.encoding_for_model(model)
-        return data[column].map_elements(
-            lambda x: len(enc.encode(str(x)))
-        ).sum()
+        return data[column].map_elements(lambda x: len(enc.encode(str(x)))).sum()
     else:
         return data[column].str.len_chars().sum()
 
@@ -181,23 +179,22 @@ def response_relevance(
 ) -> float:
     """
     Calculate semantic similarity between query and response.
-    
+
     Returns:
         Average cosine similarity (0-1)
     """
     from sentence_transformers import SentenceTransformer
-    
+
     encoder = SentenceTransformer(model)
     queries = data[query_column].to_list()
     responses = data[response_column].to_list()
-    
+
     q_embeddings = encoder.encode(queries)
     r_embeddings = encoder.encode(responses)
-    
+
     # Cosine similarity
     similarities = (q_embeddings * r_embeddings).sum(axis=1) / (
-        np.linalg.norm(q_embeddings, axis=1) * 
-        np.linalg.norm(r_embeddings, axis=1)
+        np.linalg.norm(q_embeddings, axis=1) * np.linalg.norm(r_embeddings, axis=1)
     )
     return float(np.mean(similarities))
 
@@ -209,16 +206,16 @@ def toxicity_score(
 ) -> float:
     """
     Detect toxic content using Detoxify model.
-    
+
     Returns:
         Max toxicity score (0-1)
     """
     from detoxify import Detoxify
-    
+
     model = Detoxify("multilingual")
     texts = data[column].to_list()
     results = model.predict(texts)
-    
+
     # Return max toxicity across all categories
     return max(max(v) for v in results.values())
 ```
@@ -307,6 +304,7 @@ To support LLM-as-a-Judge metrics (like hallucination detection) and embedding-b
 # src/quivra/llm/providers/base.py
 from abc import ABC, abstractmethod
 
+
 class LLMProvider(ABC):
     @abstractmethod
     def generate(self, prompt: str, **kwargs) -> str:
@@ -317,6 +315,7 @@ class LLMProvider(ABC):
     def embed(self, texts: list[str]) -> list[list[float]]:
         """Generate embeddings for a list of texts."""
         pass
+
 
 class OpenAIProvider(LLMProvider):
     def __init__(self, model_name: str, api_key: str | None = None):
@@ -331,11 +330,12 @@ class OpenAIProvider(LLMProvider):
         # Call OpenAI Embeddings API
         pass
 
+
 class LocalProvider(LLMProvider):
     def __init__(self, model_path: str):
         # Initialize llama.cpp or huggingface pipeline
         pass
-    
+
     # ...
 ```
 
@@ -618,13 +618,10 @@ def hallucination_check(
 # tests/fixtures/llm_responses.py
 VALID_RESPONSES = [
     {"query": "What is Python?", "response": "Python is a programming language..."},
-    ...
+    ...,
 ]
 
-TOXIC_RESPONSES = [
-    {"response": "<known toxic text>"},
-    ...
-]
+TOXIC_RESPONSES = [{"response": "<known toxic text>"}, ...]
 ```
 
 ---

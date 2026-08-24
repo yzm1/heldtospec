@@ -46,49 +46,48 @@ from typing import Optional
 from .models import RootConfig
 from .loader import load_config_file  # existing function
 
+
 class ConfigResolver:
     """Resolves config inheritance and composition.
-    
+
     Handles:
     - Single inheritance via 'extends'
     - Multiple includes via 'includes'
     - Relative/absolute path resolution
     """
-    
+
     def __init__(self, base_path: Path | None = None):
         """Initialize resolver.
-        
+
         Args:
             base_path: Base directory for resolving relative paths.
                        Defaults to current working directory.
         """
         self.base_path = base_path or Path.cwd()
-    
+
     def resolve(self, config_path: Path | str) -> RootConfig:
         """Load and resolve a config file with inheritance.
-        
+
         Args:
             config_path: Path to config file
-            
+
         Returns:
             Fully resolved RootConfig
         """
         return self._resolve_recursive(config_path, visited=set())
-    
+
     def _resolve_recursive(
-        self, 
-        config_path: Path | str,
-        visited: set[Path]
+        self, config_path: Path | str, visited: set[Path]
     ) -> RootConfig:
         """Recursively resolve config with cycle detection.
-        
+
         Args:
             config_path: Path to config file
             visited: Set of already-visited paths (cycle detection)
-            
+
         Returns:
             Resolved RootConfig
-            
+
         Raises:
             ConfigError: If cycle detected or file not found
         """
@@ -100,14 +99,14 @@ class ConfigResolver:
         # 6. Merge all configs
         # 7. Return merged result
         pass
-    
+
     def _resolve_path(self, path: str | Path, relative_to: Path) -> Path:
         """Resolve a config path relative to another path.
-        
+
         Args:
             path: Path to resolve
             relative_to: Reference path for relative resolution
-            
+
         Returns:
             Absolute Path
         """
@@ -158,22 +157,26 @@ class ConfigResolver:
 ```python
 # tests/unit/config/test_resolver.py
 
+
 def test_extends_single_parent():
     # parent.yaml has data_sources: [A]
     # child.yaml extends parent.yaml, adds data_sources: [B]
     # Result: [A, B] (or [B] if B overrides A by name)
     pass
 
+
 def test_includes_multiple():
     # base.yaml includes [sources.yaml, tasks.yaml]
     # Result: merged config from all three files
     pass
+
 
 def test_cycle_detection():
     # a.yaml extends b.yaml
     # b.yaml extends a.yaml
     # Should raise ConfigError
     pass
+
 
 def test_relative_path_resolution():
     # config/prod/main.yaml extends ../base.yaml

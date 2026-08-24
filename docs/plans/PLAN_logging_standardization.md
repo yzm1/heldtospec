@@ -31,6 +31,7 @@ Files: `cli/watch.py`, `cli/contract.py`
 **Pattern 2: Module-specific logger**
 ```python
 import logging
+
 logger = logging.getLogger(__name__)
 ```
 Files: `validator.py`, `schema_cache.py`, `sampling/sampler.py`, `config/versioning.py`, `evaluator.py`
@@ -55,6 +56,7 @@ Many modules lack structured logging.
 **Chosen Approach**: Use Python's standard logger hierarchy
 ```python
 import logging
+
 logger = logging.getLogger(__name__)
 ```
 
@@ -88,13 +90,13 @@ Add to `quivra/log.py`:
 ```python
 def get_logger(name: str | None = None) -> logging.Logger:
     """Get a Quivra logger for the given module.
-    
+
     Args:
         name: Module name (use __name__). If None, returns root quivra logger.
-    
+
     Returns:
         Configured logger instance.
-    
+
     Example:
         >>> from quivra.log import get_logger
         >>> logger = get_logger(__name__)
@@ -102,19 +104,19 @@ def get_logger(name: str | None = None) -> logging.Logger:
     """
     if name is None:
         return logging.getLogger(LOGGER_NAME)
-    
+
     # Ensure name starts with "quivra."
     if not name.startswith("quivra."):
         if name == "quivra":
             return logging.getLogger(LOGGER_NAME)
         name = f"{LOGGER_NAME}.{name}"
-    
+
     return logging.getLogger(name)
 
 
 def log_execution(logger: logging.Logger, operation: str):
     """Context manager for logging operation start/end with timing.
-    
+
     Example:
         >>> with log_execution(logger, "data ingestion"):
         >>>     load_data()
@@ -122,6 +124,7 @@ def log_execution(logger: logging.Logger, operation: str):
         INFO: Completed data ingestion in 2.34s
     """
     import time
+
     logger.info(f"Starting {operation}")
     start = time.perf_counter()
     try:
@@ -226,6 +229,7 @@ Add key INFO-level messages for:
 ```python
 from quivra.log import logger
 
+
 def watch_command():
     logger.info("Starting watch mode")
 ```
@@ -233,7 +237,9 @@ def watch_command():
 ### After (cli/watch.py)
 ```python
 import logging
+
 logger = logging.getLogger(__name__)
+
 
 def watch_command():
     logger.info("Starting watch mode")
@@ -250,12 +256,14 @@ def evaluate_task(task, df):
 ### After (evaluator.py - with logging)
 ```python
 import logging
+
 logger = logging.getLogger(__name__)
+
 
 def evaluate_task(task, df):
     logger.info(f"Evaluating task: {task.name}")
     logger.debug(f"Input data: {len(df)} rows")
-    
+
     try:
         result = run_metrics(task, df)
         logger.info(f"Task '{task.name}' completed successfully")
@@ -275,26 +283,29 @@ Create `tests/unit/test_logging.py`:
 def test_get_logger_returns_quivra_child():
     """Test that get_logger creates proper hierarchy."""
     from quivra.log import get_logger
+
     logger = get_logger("test_module")
     assert logger.name.startswith("quivra.")
+
 
 def test_module_logger_inherits_level():
     """Test that module loggers inherit root level."""
     from quivra.log import set_log_level
     import logging
-    
+
     set_log_level("DEBUG")
     logger = logging.getLogger("quivra.test")
     assert logger.level <= logging.DEBUG
 
+
 def test_log_execution_context(caplog):
     """Test log_execution context manager."""
     from quivra.log import log_execution, get_logger
-    
+
     logger = get_logger(__name__)
     with log_execution(logger, "test operation"):
         pass
-    
+
     assert "Starting test operation" in caplog.text
     assert "Completed test operation" in caplog.text
 ```

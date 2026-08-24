@@ -28,6 +28,7 @@ Create a complete Dagster integration example demonstrating how to use Quivra fo
 3. **Quivra Python API**:
    ```python
    from quivra import validate
+
    results = validate("config.yaml")  # Returns ValidationResults
    ```
 
@@ -78,21 +79,24 @@ examples/orchestration/dagster/
 from dagster import asset, AssetExecutionContext
 from quivra import validate
 
+
 @asset
 def raw_orders(context: AssetExecutionContext) -> dict:
     """Raw orders data (assumed to exist)."""
     return {"path": "data/orders.csv"}
 
+
 @asset
 def validated_orders(context: AssetExecutionContext, raw_orders: dict) -> dict:
     """Validate orders data using Quivra."""
     results = validate("config/orders_validation.yaml")
-    
+
     if not results.passed:
         raise ValueError(f"Validation failed: {results.failed_task_count} tasks")
-    
+
     context.log.info(f"Validation passed: {results.passed_task_count} tasks")
     return {"validation_results": results.to_dict()}
+
 
 @asset
 def processed_orders(context: AssetExecutionContext, validated_orders: dict) -> dict:
@@ -271,27 +275,30 @@ quivra>=0.3.0           # Our package
 ```python
 from dagster import asset, AssetExecutionContext, MetadataValue
 
+
 @asset
 def validated_orders(context: AssetExecutionContext, raw_orders: dict) -> dict:
     """Validate orders with comprehensive metadata."""
     from quivra import validate
-    
+
     results = validate("config/orders_validation.yaml")
-    
+
     # Attach metadata to asset
-    context.add_output_metadata({
-        "validation_passed": results.passed,
-        "total_tasks": len(results.tasks),
-        "passed_tasks": results.passed_task_count,
-        "failed_tasks": results.failed_task_count,
-        "validation_report": MetadataValue.md(
-            results.to_markdown()  # If available
-        ),
-    })
-    
+    context.add_output_metadata(
+        {
+            "validation_passed": results.passed,
+            "total_tasks": len(results.tasks),
+            "passed_tasks": results.passed_task_count,
+            "failed_tasks": results.failed_task_count,
+            "validation_report": MetadataValue.md(
+                results.to_markdown()  # If available
+            ),
+        }
+    )
+
     if not results.passed:
         raise ValueError("Validation failed")
-    
+
     return {"status": "validated"}
 ```
 
@@ -300,20 +307,22 @@ def validated_orders(context: AssetExecutionContext, raw_orders: dict) -> dict:
 ```python
 from dagster import asset, ConfigurableResource
 
+
 class QuivraConfig(ConfigurableResource):
     config_path: str
     fail_fast: bool = True
+
 
 @asset
 def validated_data(context: AssetExecutionContext, quivra: QuivraConfig) -> dict:
     """Validate using configured resource."""
     from quivra import validate
-    
+
     results = validate(quivra.config_path, fail_fast=quivra.fail_fast)
-    
+
     if not results.passed:
         raise ValueError("Validation failed")
-    
+
     return {"status": "validated"}
 ```
 
@@ -326,6 +335,7 @@ The current example uses direct API calls. In the future, a separate package wil
 ```python
 # Future API (reference only)
 from quivra_dagster import quivra_resource, quivra_asset
+
 
 @quivra_asset(config_path="orders.yaml")
 def validated_orders(context):
@@ -358,6 +368,7 @@ Both use the same `validate()` API under the hood.
 def validated_orders():
     results = validate("config.yaml")
 
+
 # RIGHT: Explicit dependency
 @asset
 def validated_orders(raw_orders: dict):
@@ -371,6 +382,7 @@ def validated_orders(raw_orders: dict):
 @asset
 def validated_orders():
     print("Running validation")  # Won't appear in Dagster UI
+
 
 # RIGHT: Use context logger
 @asset
@@ -390,6 +402,7 @@ def validated_orders(context: AssetExecutionContext):
     except Exception as e:
         context.log.error(f"Validation failed: {e}")
         return {"status": "failed"}  # Asset still materializes!
+
 
 # RIGHT: Let exception propagate
 @asset

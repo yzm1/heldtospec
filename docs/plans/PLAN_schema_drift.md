@@ -76,12 +76,10 @@ Include detailed drift information in `details` field:
 {
     "added_columns": ["new_col1", "new_col2"],
     "removed_columns": ["old_col"],
-    "type_changes": [
-        {"column": "amount", "expected": "Int64", "actual": "Float64"}
-    ],
+    "type_changes": [{"column": "amount", "expected": "Int64", "actual": "Float64"}],
     "reference_column_count": 10,
     "current_column_count": 11,
-    "drift_score": 0.27  # (2 added + 1 removed + 1 changed) / 11
+    "drift_score": 0.27,  # (2 added + 1 removed + 1 changed) / 11
 }
 ```
 
@@ -93,18 +91,15 @@ Include detailed drift information in `details` field:
 
 ```python
 @register
-def schema_drift(
-    df: pl.LazyFrame,
-    reference_schema: dict[str, str]
-) -> MetricResult:
+def schema_drift(df: pl.LazyFrame, reference_schema: dict[str, str]) -> MetricResult:
     """
     Detect schema drift by comparing current schema to a reference schema.
-    
+
     Parameters:
         df: The DataFrame to check
         reference_schema: Dict mapping column names to expected type strings
                          Example: {"col1": "Int64", "col2": "Utf8"}
-    
+
     Returns:
         MetricResult with:
         - value: Drift score (0.0 = no drift, 1.0 = complete drift)
@@ -139,15 +134,10 @@ Reuse the normalization logic from `schema_match`:
 def normalize_type(type_str: str) -> str:
     """Normalize type string for comparison."""
     normalized = type_str.lower()
-    
+
     # Handle common aliases
-    aliases = {
-        "string": "utf8",
-        "int": "int64",
-        "float": "float64",
-        "bool": "boolean"
-    }
-    
+    aliases = {"string": "utf8", "int": "int64", "float": "float64", "bool": "boolean"}
+
     return aliases.get(normalized, normalized)
 ```
 
@@ -173,31 +163,40 @@ def normalize_type(type_str: str) -> str:
 ```python
 def test_schema_drift_no_change():
     """Test that identical schemas return 0.0 drift."""
-    
+
+
 def test_schema_drift_added_columns():
     """Test detection of newly added columns."""
-    
+
+
 def test_schema_drift_removed_columns():
     """Test detection of removed columns."""
-    
+
+
 def test_schema_drift_type_changes():
     """Test detection of column type changes."""
-    
+
+
 def test_schema_drift_multiple_changes():
     """Test combination of added, removed, and changed columns."""
-    
+
+
 def test_schema_drift_complete_change():
     """Test completely different schemas."""
-    
+
+
 def test_schema_drift_empty_current():
     """Test handling of empty current schema (all columns removed)."""
-    
+
+
 def test_schema_drift_type_normalization():
     """Test that type aliases are handled correctly."""
-    
+
+
 def test_schema_drift_case_insensitive():
     """Test that type comparison is case-insensitive."""
-    
+
+
 def test_schema_drift_empty_reference():
     """Test that empty reference schema raises error."""
 ```

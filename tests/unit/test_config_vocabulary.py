@@ -63,6 +63,7 @@ def test_mixed_vocabulary():
     assert len(config.analysis_tasks) == 1
     assert config.analysis_tasks[0].default_metrics[0] == "row_count"
 
+
 def test_columns_shorthand():
     config_dict = {
         "validate": [
@@ -70,10 +71,7 @@ def test_columns_shorthand():
                 "name": "task1",
                 "dataset": "ds1",
                 "scope": "each_column",
-                "columns": {
-                    "col1": ["check1", "check2"],
-                    "col2": ["check3"]
-                }
+                "columns": {"col1": ["check1", "check2"], "col2": ["check3"]},
             }
         ]
     }
@@ -90,6 +88,7 @@ def test_columns_shorthand():
     col2_rule = next(r for r in rules if "col2" in r.cols)
     assert "check3" in col2_rule.metrics
 
+
 def test_table_shorthand():
     config_dict = {
         "validate": [
@@ -98,7 +97,7 @@ def test_table_shorthand():
                 "dataset": "ds1",
                 "scope": "each_column",
                 "checks": ["null_percentage"],
-                "table": ["row_count"]
+                "table": ["row_count"],
             }
         ]
     }

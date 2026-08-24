@@ -7,6 +7,7 @@ from quivra.scopes.helpers import vertical_iter
 
 # ScopeSpec doesn't exist, vertical_iter takes args directly
 
+
 def test_scope_iteration_performance():
     """
     Performance regression test for scope iteration.
@@ -20,11 +21,9 @@ def test_scope_iteration_performance():
     groups = [f"group_{i}" for i in range(n_groups)]
     repeats = n_rows // n_groups
 
-    df = pl.DataFrame({
-        "category": groups * repeats,
-        "value": range(n_rows),
-        "other": [1.0] * n_rows
-    })
+    df = pl.DataFrame(
+        {"category": groups * repeats, "value": range(n_rows), "other": [1.0] * n_rows}
+    )
 
     lf = df.lazy()
 
@@ -46,7 +45,9 @@ def test_scope_iteration_performance():
     # 4. Assertions
     assert count == n_groups
 
-    print(f"Scope iteration over {n_rows} rows / {n_groups} groups took {duration:.4f}s")
+    print(
+        f"Scope iteration over {n_rows} rows / {n_groups} groups took {duration:.4f}s"
+    )
 
     if duration > 5.0:
-         pytest.warns(UserWarning, match=f"Scope iteration too slow: {duration:.4f}s")
+        pytest.warns(UserWarning, match=f"Scope iteration too slow: {duration:.4f}s")

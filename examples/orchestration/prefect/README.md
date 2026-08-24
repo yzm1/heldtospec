@@ -158,15 +158,16 @@ Then view the markdown artifacts in the Prefect UI for detailed validation repor
 from prefect import task
 from quivra import validate
 
+
 @task(name="validate_data")
 def validate_data(config_path: str) -> dict:
     """Run Quivra validation as a Prefect task."""
     result = validate(config_path)
-    
+
     # Fail task if validation fails
     if not result.passed:
         raise ValueError(f"Validation failed: {len(result.violations)} violations")
-    
+
     return {"passed": True, "metrics": len(result.results)}
 ```
 
@@ -213,13 +214,13 @@ def validate_with_critical_metrics(config_path: str) -> dict:
         for violation in result.violations
         if violation["metric"] in critical_metrics
     ]
-    
+
     if critical_violations:
         raise ValueError(f"Critical violations: {len(critical_violations)}")
-    
+
     return {
         "passed": len(critical_violations) == 0,
-        "other_violations": len(result.violations) - len(critical_violations)
+        "other_violations": len(result.violations) - len(critical_violations),
     }
 ```
 
@@ -228,6 +229,7 @@ def validate_with_critical_metrics(config_path: str) -> dict:
 ```python
 from prefect import flow, task
 
+
 @flow
 def parallel_validation():
     """Validate multiple datasets in parallel."""
@@ -235,10 +237,10 @@ def parallel_validation():
     val1 = validate_data.submit("config1.yaml")
     val2 = validate_data.submit("config2.yaml")
     val3 = validate_data.submit("config3.yaml")
-    
+
     # Wait for all validations
     results = [val1.result(), val2.result(), val3.result()]
-    
+
     # Proceed only if all passed
     if all(r["passed"] for r in results):
         load_data()
@@ -258,23 +260,24 @@ def validate_data(config_path: str) -> dict:
 ```python
 from prefect.artifacts import create_markdown_artifact
 
+
 @task
 def validate_with_artifact(config_path: str) -> dict:
     result = validate(config_path)
-    
+
     # Create rich markdown report
     markdown = f"""# Validation Report
-**Status**: {'✅ PASSED' if result.passed else '❌ FAILED'}
+**Status**: {"✅ PASSED" if result.passed else "❌ FAILED"}
 **Metrics**: {len(result.results)}
 **Violations**: {len(result.violations)}
 """
-    
+
     create_markdown_artifact(
         key="validation-report",
         markdown=markdown,
-        description="Data quality validation results"
+        description="Data quality validation results",
     )
-    
+
     return {"passed": result.passed}
 ```
 
@@ -321,10 +324,7 @@ Both examples support runtime parameters:
 # Simple validation
 from flows.simple_validation import etl_with_validation
 
-etl_with_validation(
-    source_path="custom/path.csv",
-    config_path="custom/config.yaml"
-)
+etl_with_validation(source_path="custom/path.csv", config_path="custom/config.yaml")
 
 # Quality gates
 from flows.quality_gates import multi_stage_validation_pipeline
@@ -332,7 +332,7 @@ from flows.quality_gates import multi_stage_validation_pipeline
 multi_stage_validation_pipeline(
     source_path="custom/customers.csv",
     source_validation_config="custom/source.yaml",
-    output_validation_config="custom/output.yaml"
+    output_validation_config="custom/output.yaml",
 )
 ```
 
@@ -360,18 +360,19 @@ export PREFECT_API_KEY="your-api-key"
 ```python
 from prefect import get_run_logger
 
+
 @task
 def validate_data(config_path: str):
     logger = get_run_logger()
-    
+
     logger.info("Starting validation...")
     result = validate(config_path)
-    
+
     if result.violations:
         logger.warning(f"Found {len(result.violations)} violations")
         for v in result.violations:
             logger.warning(f"  {v['metric']}: {v['value']}")
-    
+
     return result
 ```
 

@@ -50,8 +50,7 @@ The `expr:` field is syntactic sugar for a parameterized `expr_check` metric:
 # In config/models.py (already implemented)
 if self.expr:
     metric = ParameterizedMetric(
-        name="expr_check", 
-        parameters={"expression": self.expr}
+        name="expr_check", parameters={"expression": self.expr}
     )
     self.default_metrics.append(metric)
 ```
@@ -93,6 +92,7 @@ ALLOWED_NAMES = {
     "count": pl.count,
     # ... other safe Polars functions
 }
+
 
 def parse_polars_expr(expr_str: str) -> pl.Expr:
     """Safely parse a Polars expression string."""

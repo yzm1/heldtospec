@@ -40,31 +40,32 @@ def substitute_env_vars(content: str) -> str:
 # src/quivra/config/providers.py
 from typing import Protocol, runtime_checkable
 
+
 @runtime_checkable
 class ConfigProvider(Protocol):
     """Protocol for configuration value providers."""
-    
+
     @property
     def name(self) -> str:
         """Provider name for logging/debugging."""
         ...
-    
+
     def get(self, key: str) -> str | None:
         """
         Get a configuration value by key.
-        
+
         Args:
             key: Configuration key name
-            
+
         Returns:
             Value if found, None otherwise
         """
         ...
-    
+
     def supports(self, key: str) -> bool:
         """
         Check if this provider can handle the given key.
-        
+
         Default: return True (try all keys)
         Override for prefix-based routing (e.g., vault://*, aws://*)
         """
@@ -93,16 +94,16 @@ class EnvVarProvider:
 ```python
 class ProviderRegistry:
     """Registry for config providers with priority ordering."""
-    
+
     def __init__(self) -> None:
         self._providers: list[ConfigProvider] = []
         # Always include EnvVarProvider as default fallback
         self.register(EnvVarProvider())
-    
+
     def register(self, provider: ConfigProvider, priority: int = 0) -> None:
         """Register a provider. Higher priority = checked first."""
         ...
-    
+
     def get(self, key: str) -> str | None:
         """Get value from first matching provider."""
         for provider in self._providers:
@@ -113,8 +114,10 @@ class ProviderRegistry:
                     return value
         return None
 
+
 # Global default registry
 _default_registry = ProviderRegistry()
+
 
 def get_config(key: str) -> str | None:
     """Get config value from default registry."""
@@ -124,38 +127,35 @@ def get_config(key: str) -> str | None:
 ### 4. Refactored substitute_env_vars (11.7.1)
 
 ```python
-def substitute_env_vars(
-    content: str, 
-    registry: ProviderRegistry | None = None
-) -> str:
+def substitute_env_vars(content: str, registry: ProviderRegistry | None = None) -> str:
     """
     Substitutes config variables in the given string.
-    
+
     Uses provider registry for lookups, enabling:
     - Environment variables (default)
     - Secrets managers (Vault, AWS, Azure)
     - Custom providers
-    
+
     Syntax:
         ${VAR_NAME}
         ${VAR_NAME:-default_value}
     """
     if registry is None:
         registry = _default_registry
-    
+
     def replace(match: Match[str]) -> str:
         var_name = match.group(1)
         default_value = match.group(2)
-        
+
         value = registry.get(var_name)
-        
+
         if value is not None:
             return value
         if default_value is not None:
             logger.debug(f"Config '{var_name}' not found, using default.")
             return str(default_value)
         raise ConfigError(f"Missing configuration: {var_name}")
-    
+
     return pattern.sub(replace, content)
 ```
 

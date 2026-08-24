@@ -17,8 +17,7 @@ Create a production-ready Slack webhook output plugin that sends data quality va
    ```python
    @runtime_checkable
    class OutputTarget(Protocol):
-       def write(self, result: Any, config: dict[str, Any]) -> None:
-           ...
+       def write(self, result: Any, config: dict[str, Any]) -> None: ...
    ```
 
 2. **Registry System** (`src/quivra/output/registry.py`):
@@ -281,10 +280,7 @@ class SlackOutput(OutputTarget):
     "blocks": [
         {
             "type": "header",
-            "text": {
-                "type": "plain_text",
-                "text": "✅ Data Quality Check Passed"
-            }
+            "text": {"type": "plain_text", "text": "✅ Data Quality Check Passed"},
         },
         {
             "type": "section",
@@ -292,21 +288,19 @@ class SlackOutput(OutputTarget):
                 {"type": "mrkdwn", "text": "*Source:*\norders_validation.yaml"},
                 {"type": "mrkdwn", "text": "*Results:*\n15 metrics evaluated"},
                 {"type": "mrkdwn", "text": "*Status:*\nAll checks passed"},
-                {"type": "mrkdwn", "text": "*Time:*\n2024-01-10 15:30:45 UTC"}
-            ]
+                {"type": "mrkdwn", "text": "*Time:*\n2024-01-10 15:30:45 UTC"},
+            ],
         },
-        {
-            "type": "divider"
-        },
+        {"type": "divider"},
         {
             "type": "context",
             "elements": [
                 {
                     "type": "mrkdwn",
-                    "text": "Powered by Quivra • <https://github.com/yzm1/quivra|View on GitHub>"
+                    "text": "Powered by Quivra • <https://github.com/yzm1/quivra|View on GitHub>",
                 }
-            ]
-        }
+            ],
+        },
     ]
 }
 ```
@@ -320,23 +314,21 @@ import urllib.request
 import urllib.error
 from typing import Any
 
+
 def _send_webhook(self, url: str, payload: dict) -> None:
     """Send HTTP POST to Slack webhook."""
     try:
-        data = json.dumps(payload).encode('utf-8')
-        headers = {
-            'Content-Type': 'application/json',
-            'User-Agent': 'Quivra/0.3.0'
-        }
-        
-        req = urllib.request.Request(url, data=data, headers=headers, method='POST')
-        
+        data = json.dumps(payload).encode("utf-8")
+        headers = {"Content-Type": "application/json", "User-Agent": "Quivra/0.3.0"}
+
+        req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+
         with urllib.request.urlopen(req, timeout=30) as response:
             if response.status == 200:
                 logger.info("✓ Slack notification sent successfully")
             else:
                 logger.warning(f"Slack webhook returned status {response.status}")
-    
+
     except urllib.error.URLError as e:
         logger.error(f"Failed to send Slack notification: {e}")
         # Don't raise - output failures shouldn't fail validation
@@ -450,12 +442,14 @@ outputs:
 # WRONG: Logs sensitive webhook URL
 logger.info(f"Sending to Slack: {webhook_url}")
 
+
 # RIGHT: Mask the URL
 def _mask_url(url: str) -> str:
     if "hooks.slack.com" in url:
         # Show only domain
         return "https://hooks.slack.com/services/***"
     return url
+
 
 logger.info(f"Sending to Slack: {_mask_url(webhook_url)}")
 ```
@@ -481,14 +475,10 @@ except Exception as e:
 
 ```python
 # WRONG: Might include sensitive values
-{
-    "text": f"Row data: {row_dict}"
-}
+{"text": f"Row data: {row_dict}"}
 
 # RIGHT: Only send metrics, not data
-{
-    "text": f"Metric: {metric_name} = {metric_value}"
-}
+{"text": f"Metric: {metric_name} = {metric_value}"}
 ```
 
 ### Pitfall 4: Not Respecting Rate Limits

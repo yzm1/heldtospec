@@ -41,7 +41,7 @@ You can also provide custom patterns:
 from quivra.redaction import RedactingFilter, SecretPattern
 import re
 
-my_filter = RedactingFilter(patterns=[
-    SecretPattern("SSN", re.compile(r"\d{3}-\d{2}-\d{4}"))
-])
+my_filter = RedactingFilter(
+    patterns=[SecretPattern("SSN", re.compile(r"\d{3}-\d{2}-\d{4}"))]
+)
 ```

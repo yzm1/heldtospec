@@ -53,7 +53,9 @@ def test_load_source_s3_json(mock_fsspec_open):
     # Verify fsspec.open was called correctly.
     # quivra.ingest.json routes remote reads through ManagedFsspecFile, which
     # calls fsspec.open(path, mode=..., **kwargs) with mode as a keyword arg.
-    mock_fsspec_open.assert_called_with("s3://bucket/data.json", mode="r", encoding="utf-8")
+    mock_fsspec_open.assert_called_with(
+        "s3://bucket/data.json", mode="r", encoding="utf-8"
+    )
 
 
 def test_load_source_s3_csv(mock_pl_scan_csv):

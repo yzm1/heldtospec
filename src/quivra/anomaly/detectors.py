@@ -98,9 +98,7 @@ class ZScoreDetector(AnomalyDetector):
                 expected_range=(stats.mean, stats.mean),
                 algorithm="zscore",
                 message=(
-                    "Value deviates from constant baseline"
-                    if is_anomaly
-                    else "Normal"
+                    "Value deviates from constant baseline" if is_anomaly else "Normal"
                 ),
             )
 

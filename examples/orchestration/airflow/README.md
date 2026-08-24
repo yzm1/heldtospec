@@ -224,6 +224,7 @@ pip install -e ../../..
 **Solution**: Enable debug logging:
 ```python
 import logging
+
 logging.getLogger("quivra").setLevel(logging.DEBUG)
 ```
 
@@ -251,11 +252,9 @@ Validate only new/changed data:
 def validate_incremental(**context):
     # Get previous run's max timestamp
     prev_max = context["task_instance"].xcom_pull(
-        task_ids="validate",
-        key="max_timestamp",
-        include_prior_dates=True
+        task_ids="validate", key="max_timestamp", include_prior_dates=True
     )
-    
+
     # Filter data and validate
     # ...
 ```

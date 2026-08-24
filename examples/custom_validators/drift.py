@@ -193,10 +193,7 @@ class RelativeChangeValidator:
         # Calculate relative change
         if comparison_value == 0:
             # Avoid division by zero
-            if value != 0:
-                pct_change = float("inf")
-            else:
-                pct_change = 0.0
+            pct_change = float("inf") if value != 0 else 0.0
         else:
             pct_change = abs((value - comparison_value) / comparison_value) * 100
 
@@ -276,7 +273,7 @@ analysis_tasks:
     checks:
       - row_count
       - column_null_percentage
-    
+
     validators:
       row_count:
         type: relative_change
@@ -284,7 +281,7 @@ analysis_tasks:
           max_change_pct: 10.0
           baseline_path: .quivra/baselines.json
           comparison_mode: previous
-          
+
       column_null_percentage:
         type: relative_change
         params:

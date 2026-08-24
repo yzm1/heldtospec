@@ -84,7 +84,7 @@ def llm_judge(
                 raise ValueError(
                     f"Missing placeholder in template: {e}. "
                     f"Available: {list(prompt_vars.keys())}"
-                )
+                ) from e
 
             # Call LLM judge
             judge_response = provider.generate(prompt, temperature=0.0, max_tokens=100)
@@ -114,7 +114,7 @@ def llm_binary_judge(
     provider: LLMProvider,
     judge_prompt_template: str,
     context_columns: dict[str, str] | None = None,
-    positive_indicators: list[str] = ["yes", "true", "pass"],
+    positive_indicators: list[str] | None = None,
     batch_size: int = 10,
 ) -> float:
     """Binary LLM judge (yes/no, pass/fail).
@@ -144,6 +144,9 @@ def llm_binary_judge(
         ...     judge_prompt_template=prompt,
         ... )
     """
+    if positive_indicators is None:
+        positive_indicators = ["yes", "true", "pass"]
+
     result_df = llm_judge(
         df,
         response_column,

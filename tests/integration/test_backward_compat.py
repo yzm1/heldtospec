@@ -33,6 +33,7 @@ def error_metric(lf: pl.LazyFrame) -> MetricResult:
 def setup_registry():
     """Registers custom metrics for testing."""
     from quivra.registry import _REGISTRY
+
     saved = _REGISTRY.copy()
     clear_registry()
     register(legacy_metric)

@@ -162,13 +162,9 @@ def test_max_failures_tolerates_exactly_that_many():
     from quivra.config import DegradationPolicy
     from quivra.resilience import ResilientExecutor
 
-    ex = ResilientExecutor(
-        DegradationPolicy(continue_on_error=True, max_failures=2)
-    )
+    ex = ResilientExecutor(DegradationPolicy(continue_on_error=True, max_failures=2))
     assert list(ex.map(_maybe_fail, [1, 1, 0])) == [0]
 
-    ex2 = ResilientExecutor(
-        DegradationPolicy(continue_on_error=True, max_failures=2)
-    )
+    ex2 = ResilientExecutor(DegradationPolicy(continue_on_error=True, max_failures=2))
     with pytest.raises(RuntimeError, match="Max failures"):
         list(ex2.map(_maybe_fail, [1, 1, 1, 0]))

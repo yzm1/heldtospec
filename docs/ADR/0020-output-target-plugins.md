@@ -26,14 +26,15 @@ Implement extensible output targets using the plugin architecture (ADR-0015).
 from abc import ABC, abstractmethod
 from quivra import ValidationResults
 
+
 class OutputTarget(ABC):
     """Base class for output plugins."""
-    
+
     @abstractmethod
     def write(self, results: ValidationResults, config: dict) -> None:
         """Write validation results to the target."""
         pass
-    
+
     @property
     @abstractmethod
     def name(self) -> str:
@@ -46,10 +47,11 @@ class OutputTarget(ABC):
 ```python
 from quivra import register_output
 
+
 @register_output("datadog")
 class DatadogOutput(OutputTarget):
     name = "datadog"
-    
+
     def write(self, results: ValidationResults, config: dict) -> None:
         api_key = config["api_key"]
         tags = config.get("tags", [])

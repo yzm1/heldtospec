@@ -16,13 +16,13 @@ from memory_utils import MemoryTracker
 
 # Register metrics
 import quivra.metrics
-from quivra.metrics import table_checks
 from quivra.config import (
     AnalysisTask,
     DataSourceDefinition,
     FileSource,
     RootConfig,
 )
+from quivra.metrics import table_checks
 from quivra.pipeline_executor import PipelineExecutor
 from quivra.sampling import SamplingConfig, SamplingStrategy
 

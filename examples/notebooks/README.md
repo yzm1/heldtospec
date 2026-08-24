@@ -97,7 +97,9 @@ print(results_df)
 
 # Get violation details
 for v in result.violations:
-    print(f"{v['metric']}: {v['value']} violated {v['threshold_type']} {v['threshold']}")
+    print(
+        f"{v['metric']}: {v['value']} violated {v['threshold_type']} {v['threshold']}"
+    )
 ```
 
 ## Benefits

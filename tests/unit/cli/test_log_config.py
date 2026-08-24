@@ -12,6 +12,7 @@ def mock_logger():
     with patch("quivra.cli.log.logging.getLogger") as mock_get:
         # Create a dict of mocks to distinguish calls to different loggers
         loggers = {}
+
         def side_effect(name=None):
             key = name or "root"
             if key not in loggers:
@@ -21,10 +22,12 @@ def mock_logger():
         mock_get.side_effect = side_effect
         yield mock_get
 
+
 @pytest.fixture
 def mock_basic_config():
     with patch("quivra.cli.log.logging.basicConfig") as mock_basic:
         yield mock_basic
+
 
 def test_configure_logging_defaults(mock_basic_config, mock_logger):
     configure_logging()
@@ -42,6 +45,7 @@ def test_configure_logging_defaults(mock_basic_config, mock_logger):
     polars_logger = mock_logger("polars")
     polars_logger.setLevel.assert_called_with(logging.WARNING)
 
+
 def test_configure_logging_verbose(mock_basic_config, mock_logger):
     configure_logging(verbosity=1)
 
@@ -50,6 +54,7 @@ def test_configure_logging_verbose(mock_basic_config, mock_logger):
 
     quivra_logger = mock_logger(LOGGER_NAME)
     quivra_logger.setLevel.assert_called_with(logging.DEBUG)
+
 
 def test_configure_logging_quiet(mock_basic_config, mock_logger):
     configure_logging(quiet=True)
@@ -60,6 +65,7 @@ def test_configure_logging_quiet(mock_basic_config, mock_logger):
     quivra_logger = mock_logger(LOGGER_NAME)
     quivra_logger.setLevel.assert_called_with(logging.ERROR)
 
+
 def test_configure_logging_explicit_level(mock_basic_config, mock_logger):
     configure_logging(level_name="WARNING")
 
@@ -68,6 +74,7 @@ def test_configure_logging_explicit_level(mock_basic_config, mock_logger):
 
     quivra_logger = mock_logger(LOGGER_NAME)
     quivra_logger.setLevel.assert_called_with(logging.WARNING)
+
 
 def test_configure_logging_explicit_invalid(mock_basic_config, mock_logger):
     configure_logging(level_name="INVALID_LEVEL")

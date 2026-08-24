@@ -16,7 +16,9 @@ def run_quivra_cli(*args, env=None, cwd=None):
     if env:
         run_env.update(env)
 
-    result = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", env=run_env, cwd=cwd)
+    result = subprocess.run(
+        cmd, capture_output=True, text=True, encoding="utf-8", env=run_env, cwd=cwd
+    )
     return result
 
 

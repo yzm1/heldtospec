@@ -50,6 +50,7 @@ import quivra
 
 CONFIG = Path("/opt/airflow/dags/config/orders.yaml")
 
+
 def validate_orders(**context):
     result = quivra.validate(CONFIG)
     summary = {
@@ -64,6 +65,7 @@ def validate_orders(**context):
             f"Quivra failed with {len(result.violations)} violation(s); "
             f"exit code {result.exit_code}"
         )
+
 
 validate_task = PythonOperator(
     task_id="validate_orders",
@@ -91,21 +93,22 @@ Raise from an asset to prevent dependent assets from materializing:
 from dagster import AssetExecutionContext, asset
 import quivra
 
+
 @asset
 def validated_orders(context: AssetExecutionContext, raw_orders: dict) -> dict:
     result = quivra.validate("config/orders.yaml")
 
-    context.add_output_metadata({
-        "quality_passed": result.passed,
-        "metric_count": len(result.results),
-        "violation_count": len(result.violations),
-        "quivra_exit_code": result.exit_code,
-    })
+    context.add_output_metadata(
+        {
+            "quality_passed": result.passed,
+            "metric_count": len(result.results),
+            "violation_count": len(result.violations),
+            "quivra_exit_code": result.exit_code,
+        }
+    )
 
     if not result.passed:
-        raise ValueError(
-            f"Quivra reported {len(result.violations)} violation(s)"
-        )
+        raise ValueError(f"Quivra reported {len(result.violations)} violation(s)")
 
     return raw_orders
 ```
@@ -118,17 +121,17 @@ Wrap validation in a task and return a small summary:
 from prefect import flow, task
 import quivra
 
+
 @task
 def quality_gate(config_path: str) -> dict:
     result = quivra.validate(config_path)
     if not result.passed:
-        raise ValueError(
-            f"Quivra reported {len(result.violations)} violation(s)"
-        )
+        raise ValueError(f"Quivra reported {len(result.violations)} violation(s)")
     return {
         "metric_count": len(result.results),
         "violation_count": len(result.violations),
     }
+
 
 @flow
 def pipeline():

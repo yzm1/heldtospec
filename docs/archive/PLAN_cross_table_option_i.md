@@ -121,37 +121,37 @@ analysis_tasks:
 ```python
 # src/quivra/config/models.py
 
+
 class RelationshipEndpoint(BaseModel):
     """One side of a relationship."""
+
     table: str
     column: str
-    
+
 
 class Relationship(BaseModel):
     """A named relationship between two tables."""
+
     name: str
     from_: RelationshipEndpoint = Field(alias="from")
     to: RelationshipEndpoint
-    cardinality: Literal[
-        "one_to_one", 
-        "one_to_many", 
-        "many_to_one", 
-        "many_to_many"
-    ] | None = None
+    cardinality: (
+        Literal["one_to_one", "one_to_many", "many_to_one", "many_to_many"] | None
+    ) = None
     description: str | None = None
-    
+
     model_config = ConfigDict(populate_by_name=True)
 
 
 class RootConfig(BaseModel):
     data_sources: list[DataSourceDefinition] = Field(...)
-    
+
     # NEW: Global relationship definitions
     relationships: list[Relationship] = Field(
         default_factory=list,
-        description="Table relationships for cross-table validation"
+        description="Table relationships for cross-table validation",
     )
-    
+
     analysis_tasks: list[AnalysisTask] = Field(...)
     metric_packages: list[str] = Field(default_factory=list)
 ```
@@ -164,9 +164,11 @@ class RootConfig(BaseModel):
 from dataclasses import dataclass
 import polars as pl
 
+
 @dataclass
 class ResolvedRelationship:
     """A relationship with loaded LazyFrames."""
+
     name: str
     from_table: str
     from_column: str
@@ -179,37 +181,35 @@ class ResolvedRelationship:
 
 class RelationshipRegistry:
     """Holds all relationships and provides lookup methods."""
-    
+
     def __init__(
-        self, 
-        relationships: list[Relationship],
-        data_sources: dict[str, pl.LazyFrame]
+        self, relationships: list[Relationship], data_sources: dict[str, pl.LazyFrame]
     ):
         self._relationships = relationships
         self._data_sources = data_sources
         self._by_name: dict[str, Relationship] = {r.name: r for r in relationships}
         self._by_from_table: dict[str, list[Relationship]] = {}
         self._by_to_table: dict[str, list[Relationship]] = {}
-        
+
         for r in relationships:
             self._by_from_table.setdefault(r.from_.table, []).append(r)
             self._by_to_table.setdefault(r.to.table, []).append(r)
-    
+
     def get_by_name(self, name: str) -> ResolvedRelationship | None:
         """Get a relationship by name with resolved DataFrames."""
         rel = self._by_name.get(name)
         if not rel:
             return None
         return self._resolve(rel)
-    
+
     def get_outgoing(self, table: str) -> list[ResolvedRelationship]:
         """Get all relationships where table is the 'from' side (FK holder)."""
         return [self._resolve(r) for r in self._by_from_table.get(table, [])]
-    
+
     def get_incoming(self, table: str) -> list[ResolvedRelationship]:
         """Get all relationships where table is the 'to' side (PK holder)."""
         return [self._resolve(r) for r in self._by_to_table.get(table, [])]
-    
+
     def get_related_tables(self, table: str) -> set[str]:
         """Get all tables related to this table."""
         related = set()
@@ -218,7 +218,7 @@ class RelationshipRegistry:
         for r in self._by_to_table.get(table, []):
             related.add(r.from_.table)
         return related
-    
+
     def _resolve(self, rel: Relationship) -> ResolvedRelationship:
         return ResolvedRelationship(
             name=rel.name,
@@ -239,6 +239,7 @@ Metrics receive the relationship registry:
 ```python
 # src/metrics/cross_table.py
 
+
 def referential_integrity(
     df: pl.LazyFrame,
     column: str | None = None,
@@ -246,52 +247,54 @@ def referential_integrity(
     relationship_name: str | None = None,  # Optional: validate specific relationship
 ) -> MetricResult:
     """Validate referential integrity for all or specific relationships."""
-    
+
     if relationships is None:
         return MetricResult(
             value=None,
-            error="No relationships defined. Add a 'relationships:' block to config."
+            error="No relationships defined. Add a 'relationships:' block to config.",
         )
-    
+
     # Get current table name from context
     current_table = df.collect_schema().get("_quivra_source")  # metadata
-    
+
     # Validate specific relationship or all outgoing from this table
     if relationship_name:
         rels = [relationships.get_by_name(relationship_name)]
     else:
         rels = relationships.get_outgoing(current_table)
-    
+
     results = []
     all_valid = True
-    
+
     for rel in rels:
         if rel is None:
             continue
-            
+
         # Anti-join to find orphans
         orphans = rel.from_df.join(
             rel.to_df.select(pl.col(rel.to_column)).unique(),
             left_on=rel.from_column,
             right_on=rel.to_column,
-            how="anti"
+            how="anti",
         )
-        
+
         orphan_count = orphans.select(pl.count()).collect().item()
         total = rel.from_df.select(pl.count()).collect().item()
-        
+
         is_valid = orphan_count == 0
         all_valid = all_valid and is_valid
-        
-        results.append({
-            "relationship": rel.name,
-            "from": f"{rel.from_table}.{rel.from_column}",
-            "to": f"{rel.to_table}.{rel.to_column}",
-            "orphan_count": orphan_count,
-            "total_rows": total,
-            "valid": is_valid,
-        })
-    
+
+        results.append(
+            {
+                "relationship": rel.name,
+                "from": f"{rel.from_table}.{rel.from_column}",
+                "to": f"{rel.to_table}.{rel.to_column}",
+                "orphan_count": orphan_count,
+                "total_rows": total,
+                "valid": is_valid,
+            }
+        )
+
     return MetricResult(
         value=1.0 if all_valid else 0.0,
         details={"relationships": results},
@@ -304,34 +307,37 @@ def join_cardinality(
     relationships: RelationshipRegistry | None = None,
 ) -> MetricResult:
     """Verify that actual cardinality matches declared cardinality."""
-    
+
     if relationships is None:
         return MetricResult(value=None, error="No relationships defined.")
-    
+
     current_table = df.collect_schema().get("_quivra_source")
     rels = relationships.get_outgoing(current_table)
-    
+
     results = []
     all_match = True
-    
+
     for rel in rels:
         if rel.cardinality is None:
             continue  # No expectation declared
-        
+
         # Detect actual cardinality
-        actual = _detect_cardinality(rel.from_df, rel.from_column, 
-                                     rel.to_df, rel.to_column)
-        
+        actual = _detect_cardinality(
+            rel.from_df, rel.from_column, rel.to_df, rel.to_column
+        )
+
         matches = actual == rel.cardinality
         all_match = all_match and matches
-        
-        results.append({
-            "relationship": rel.name,
-            "expected": rel.cardinality,
-            "actual": actual,
-            "matches": matches,
-        })
-    
+
+        results.append(
+            {
+                "relationship": rel.name,
+                "expected": rel.cardinality,
+                "actual": actual,
+                "matches": matches,
+            }
+        )
+
     return MetricResult(
         value=1.0 if all_match else 0.0,
         details={"cardinality_checks": results},
@@ -344,11 +350,12 @@ def join_cardinality(
 ```python
 # src/quivra/config/validation.py
 
+
 def validate_relationships(config: RootConfig) -> list[str]:
     """Validate all relationships reference valid tables."""
     errors = []
     source_names = {ds.name for ds in config.data_sources}
-    
+
     for rel in config.relationships:
         if rel.from_.table not in source_names:
             errors.append(
@@ -360,13 +367,13 @@ def validate_relationships(config: RootConfig) -> list[str]:
                 f"Relationship '{rel.name}': to.table '{rel.to.table}' "
                 f"not found in data_sources."
             )
-    
+
     # Check for duplicate relationship names
     names = [r.name for r in config.relationships]
     duplicates = [n for n in names if names.count(n) > 1]
     if duplicates:
         errors.append(f"Duplicate relationship names: {set(duplicates)}")
-    
+
     return errors
 ```
 
@@ -377,28 +384,33 @@ The relationships block naturally feeds into lineage visualization:
 ```python
 # src/quivra/lineage/builder.py
 
+
 def build_lineage_from_relationships(config: RootConfig) -> LineageGraph:
     """Build lineage graph from declared relationships."""
     graph = LineageGraph()
-    
+
     for ds in config.data_sources:
-        graph.add_node(Node(
-            id=ds.name,
-            type="table",
-            label=ds.name,
-        ))
-    
+        graph.add_node(
+            Node(
+                id=ds.name,
+                type="table",
+                label=ds.name,
+            )
+        )
+
     for rel in config.relationships:
-        graph.add_edge(Edge(
-            source=rel.from_.table,
-            target=rel.to.table,
-            label=f"{rel.from_.column} → {rel.to.column}",
-            metadata={
-                "relationship": rel.name,
-                "cardinality": rel.cardinality,
-            }
-        ))
-    
+        graph.add_edge(
+            Edge(
+                source=rel.from_.table,
+                target=rel.to.table,
+                label=f"{rel.from_.column} → {rel.to.column}",
+                metadata={
+                    "relationship": rel.name,
+                    "cardinality": rel.cardinality,
+                },
+            )
+        )
+
     return graph
 ```
 

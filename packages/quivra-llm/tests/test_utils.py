@@ -56,7 +56,7 @@ def test_extract_json_no_markdown():
 
 def test_clean_llm_output():
     """Test cleaning LLM output."""
-    raw = """  
+    raw = """
 ```json
 {"result": "success"}
 ```

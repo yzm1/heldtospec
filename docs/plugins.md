@@ -34,6 +34,7 @@ accept a projected column tuple:
 ```python
 import polars as pl
 
+
 def read_xyz(
     path: str,
     columns: tuple[str, ...] | None = None,
@@ -60,6 +61,7 @@ import polars as pl
 
 from quivra.config import FileSource
 from quivra.ingest.base import DataSourceDefinition, DataSourcePlugin
+
 
 class ApiSchemeSource(DataSourcePlugin):
     def can_handle(self, source: DataSourceDefinition) -> bool:
@@ -90,6 +92,7 @@ from typing import Any
 from quivra import ValidationResult
 from quivra.output import OutputTarget
 
+
 class ArchiveOutput(OutputTarget):
     def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
         result.results.write_parquet(config["path"])
@@ -118,6 +121,7 @@ the `@register` decorators:
 # my_package/metrics.py
 import polars as pl
 from quivra import register
+
 
 @register(description="Count rows")
 def custom_row_count(df: pl.LazyFrame) -> int:
@@ -153,6 +157,7 @@ they need:
 
 ```python
 from quivra.hooks.base import PipelineHook
+
 
 class AuditHook(PipelineHook):
     def on_task_error(self, task, error):

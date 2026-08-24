@@ -81,7 +81,7 @@ def semantic_consistency(
     total_groups = 0
 
     # Process each group
-    for group_name, group_df in data.group_by(group_column):
+    for _group_name, group_df in data.group_by(group_column):
         responses = group_df[response_column].to_list()
         responses = [str(r) if r is not None else "" for r in responses]
 

@@ -94,6 +94,7 @@ environment provider as the default fallback.
 ```python
 from quivra.config import register_provider
 
+
 class VaultProvider:
     @property
     def name(self) -> str:
@@ -104,6 +105,7 @@ class VaultProvider:
 
     def get(self, key: str) -> str | None:
         return vault_client.read_secret(key.removeprefix("VAULT_"))
+
 
 register_provider(VaultProvider(), priority=10)
 ```

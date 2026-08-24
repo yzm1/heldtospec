@@ -127,8 +127,6 @@ def test_cross_join_executes(three_sources):
     Polars rejects join keys on a cross join, and JoinRule requires left/right,
     so passing them through made every cross join fail at runtime.
     """
-    df = _build(
-        three_sources[:2], [JoinRule(left="a.id", right="b.id", how="cross")]
-    )
+    df = _build(three_sources[:2], [JoinRule(left="a.id", right="b.id", how="cross")])
     assert df.height == 4  # 2 x 2 cartesian product
     assert "a_val" in df.columns and "b_val" in df.columns

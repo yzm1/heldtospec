@@ -198,10 +198,7 @@ class VaultProvider:
             # Fetches from secret/data/DB_PASSWORD
         """
         # Strip prefix if present
-        if key.startswith(self.prefix):
-            vault_key = key[len(self.prefix) :]
-        else:
-            vault_key = key
+        vault_key = key[len(self.prefix) :] if key.startswith(self.prefix) else key
 
         try:
             # Read secret from KV v2
@@ -301,7 +298,7 @@ sources:
       host: db.example.com
       username: analytics
       password: "${VAULT_DB_PASSWORD}"  # From Vault
-      
+
 analysis_tasks:
   - name: validate_data
     dataset: production_db

@@ -78,6 +78,7 @@ from airflow.operators.python import PythonOperator
 from datetime import datetime
 from quivra import validate
 
+
 def validate_orders():
     """Run Quivra validation and fail task on errors."""
     results = validate("config/orders_validation.yaml")
@@ -86,18 +87,18 @@ def validate_orders():
         raise ValueError(f"Validation failed: {len(failed_tasks)} tasks")
     return results
 
+
 with DAG(
     "etl_with_validation",
     start_date=datetime(2024, 1, 1),
     schedule_interval="@daily",
     catchup=False,
 ) as dag:
-    
     extract = PythonOperator(task_id="extract", python_callable=extract_data)
     transform = PythonOperator(task_id="transform", python_callable=transform_data)
     validate_task = PythonOperator(task_id="validate", python_callable=validate_orders)
     load = PythonOperator(task_id="load", python_callable=load_data)
-    
+
     extract >> transform >> validate_task >> load
 ```
 
@@ -108,16 +109,19 @@ from airflow.operators.python import PythonOperator, BranchPythonOperator
 from datetime import datetime
 from quivra import validate
 
+
 def validate_source_data():
     """Validate raw data before processing."""
     results = validate("config/customers_validation.yaml")
     if not results.passed:
         raise ValueError("Source validation failed")
 
+
 def validate_transformed_data():
     """Validate transformed data before loading."""
     results = validate("config/orders_validation.yaml")
     return "load_to_warehouse" if results.passed else "send_alert"
+
 
 with DAG(
     "multi_stage_quality_gates",
@@ -125,22 +129,19 @@ with DAG(
     schedule_interval="@daily",
     catchup=False,
 ) as dag:
-    
     validate_source = PythonOperator(
-        task_id="validate_source",
-        python_callable=validate_source_data
+        task_id="validate_source", python_callable=validate_source_data
     )
-    
+
     transform = PythonOperator(task_id="transform", python_callable=transform_data)
-    
+
     validate_output = BranchPythonOperator(
-        task_id="validate_output",
-        python_callable=validate_transformed_data
+        task_id="validate_output", python_callable=validate_transformed_data
     )
-    
+
     load = PythonOperator(task_id="load_to_warehouse", python_callable=load_data)
     alert = PythonOperator(task_id="send_alert", python_callable=send_alert)
-    
+
     validate_source >> transform >> validate_output >> [load, alert]
 ```
 
@@ -198,6 +199,7 @@ Simple ETL pipeline with Quivra validation gate.
 This DAG demonstrates basic integration: run Quivra validation
 and fail the task if validation fails.
 """
+
 from airflow import DAG
 from airflow.operators.python import PythonOperator
 from datetime import datetime, timedelta
@@ -224,29 +226,29 @@ def transform_data():
 def validate_orders(**context):
     """Run Quivra validation on orders data."""
     from quivra import validate
-    
+
     config_path = Path(__file__).parent.parent / "config" / "orders_validation.yaml"
     logger.info(f"Running validation with config: {config_path}")
-    
+
     try:
         results = validate(str(config_path))
-        
+
         # Log validation summary
         logger.info(f"Validation complete: {results.passed}")
         logger.info(f"Total tasks: {len(results.tasks)}")
         logger.info(f"Passed: {sum(1 for t in results.tasks if t.passed)}")
         logger.info(f"Failed: {sum(1 for t in results.tasks if not t.passed)}")
-        
+
         # Push results to XCom for downstream tasks
         context["task_instance"].xcom_push(
             key="validation_results",
             value={
                 "passed": results.passed,
                 "total_tasks": len(results.tasks),
-                "failed_tasks": [t.name for t in results.tasks if not t.passed]
-            }
+                "failed_tasks": [t.name for t in results.tasks if not t.passed],
+            },
         )
-        
+
         # Fail task if validation failed
         if not results.passed:
             failed_tasks = [t for t in results.tasks if not t.passed]
@@ -255,9 +257,9 @@ def validate_orders(**context):
             for task in failed_tasks:
                 logger.error(f"  - {task.name}: {task.error}")
             raise ValueError(error_msg)
-            
+
         return "success"
-        
+
     except Exception as e:
         logger.error(f"Validation error: {str(e)}")
         raise
@@ -267,8 +269,7 @@ def load_data(**context):
     """Simulate data loading."""
     # Get validation results from XCom
     validation_results = context["task_instance"].xcom_pull(
-        task_ids="validate",
-        key="validation_results"
+        task_ids="validate", key="validation_results"
     )
     logger.info(f"Loading validated data: {validation_results}")
     # In real scenario: write to warehouse
@@ -293,29 +294,28 @@ with DAG(
     catchup=False,
     tags=["data-quality", "quivra"],
 ) as dag:
-    
     extract = PythonOperator(
         task_id="extract",
         python_callable=extract_data,
     )
-    
+
     transform = PythonOperator(
         task_id="transform",
         python_callable=transform_data,
     )
-    
+
     validate = PythonOperator(
         task_id="validate",
         python_callable=validate_orders,
         provide_context=True,
     )
-    
+
     load = PythonOperator(
         task_id="load",
         python_callable=load_data,
         provide_context=True,
     )
-    
+
     extract >> transform >> validate >> load
 ```
 

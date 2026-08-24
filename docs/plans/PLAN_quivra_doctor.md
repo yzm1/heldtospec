@@ -36,11 +36,16 @@ from rich.panel import Panel
 
 from .. import __version__
 from ..config.loader import load_config
-from ..features import FEATURES, FeatureFlag # Assuming a feature flag system exists or we create a simple check
+from ..features import (
+    FEATURES,
+    FeatureFlag,
+)  # Assuming a feature flag system exists or we create a simple check
+
 
 def check_package(package_name: str) -> Tuple[bool, str]:
     """Check if a package is installed and return version."""
     ...
+
 
 def check_optional_dependencies() -> List[Tuple[str, bool, str]]:
     """Check optional dependencies defined in pyproject.toml."""
@@ -48,9 +53,11 @@ def check_optional_dependencies() -> List[Tuple[str, bool, str]]:
     # For now, we can maintain a list of known optional extras.
     ...
 
+
 def check_environment_variables() -> List[Tuple[str, str]]:
     """List QUIVRA_* env vars."""
     ...
+
 
 def run_doctor(config_path: str | None = None):
     """Main entry point for doctor command."""
@@ -65,12 +72,16 @@ Register the `doctor` subcommand in the main CLI entry point.
 ```python
 # src/quivra/cli/main.py
 
+
 @cli.command()
 def doctor(
-    config: Optional[str] = typer.Option(None, "--config", "-c", help="Path to config file to validate"),
+    config: Optional[str] = typer.Option(
+        None, "--config", "-c", help="Path to config file to validate"
+    ),
 ):
     """Diagnose setup issues and environment configuration."""
     from .doctor import run_doctor
+
     run_doctor(config)
 ```
 
@@ -120,11 +131,13 @@ from rich.text import Text
 
 from quivra import __version__
 
+
 def get_installed_version(package: str) -> str | None:
     try:
         return importlib.metadata.version(package)
     except importlib.metadata.PackageNotFoundError:
         return None
+
 
 def check_dependencies(console: Console):
     table = Table(title="Dependencies")
@@ -138,9 +151,9 @@ def check_dependencies(console: Console):
         ("pydantic", True),
         ("fsspec", True),
         ("rich", True),
-        ("yaml", True), # pyyaml
+        ("yaml", True),  # pyyaml
     ]
-    
+
     optional = [
         ("openpyxl", False),
         ("lxml", False),
@@ -155,21 +168,24 @@ def check_dependencies(console: Console):
         installed_ver = get_installed_version(pkg)
         if pkg == "yaml":
             installed_ver = get_installed_version("PyYAML")
-        
+
         status = "✅" if installed_ver else ("❌" if required else "⚪")
         if not installed_ver:
-             installed_ver = "Not installed"
-        
+            installed_ver = "Not installed"
+
         table.add_row(pkg, "Yes" if required else "No", installed_ver, status)
-        
+
     console.print(table)
+
 
 def run_doctor(config_path: str | None = None):
     console = Console()
     console.print(f"Quivra Doctor (v{__version__})", style="bold blue")
-    console.print(f"Python: {sys.version.split()[0]} ({platform.system()})", style="dim")
+    console.print(
+        f"Python: {sys.version.split()[0]} ({platform.system()})", style="dim"
+    )
     console.print()
-    
+
     check_dependencies(console)
     # ... checks for env vars and config
 ```

@@ -99,6 +99,7 @@ def run_quivra_cli(*args, input_text=None, timeout=30, cwd=None, env=None):
         subprocess.CompletedProcess with stdout, stderr, returncode
     """
     import sys
+
     cmd = [sys.executable, "-m", "quivra"] + list(args)
 
     # Merge env
@@ -372,9 +373,12 @@ analysis_tasks:
     # 3. Run CLI
     output_json = temp_test_dir / "results.json"
     result = run_quivra_cli(
-        "-c", str(config_path),
-        "--format", "json",
-        "--out", str(output_json),
+        "-c",
+        str(config_path),
+        "--format",
+        "json",
+        "--out",
+        str(output_json),
     )
     assert result.returncode == 0, f"CLI failed: {result.stderr}"
 

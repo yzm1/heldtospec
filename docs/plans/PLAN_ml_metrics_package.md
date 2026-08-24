@@ -115,6 +115,7 @@ ml = [
 
 from quivra.registry import register
 
+
 # Feature metrics
 @register("feature_mean_drift")
 def feature_mean_drift(
@@ -125,13 +126,13 @@ def feature_mean_drift(
 ) -> float:
     """
     Calculate Z-score of current mean vs baseline.
-    
+
     Args:
         data: DataFrame to analyze
         column: Column name
         baseline_mean: Expected mean from training
         baseline_std: Expected std from training
-        
+
     Returns:
         Z-score indicating drift magnitude
     """
@@ -148,12 +149,12 @@ def feature_distribution_shift(
 ) -> float:
     """
     Kolmogorov-Smirnov test for distribution shift.
-    
+
     Returns:
         p-value (lower = more drift)
     """
     from scipy import stats
-    
+
     current = data[column].drop_nulls().to_list()
     stat, pvalue = stats.ks_2samp(current, reference_sample)
     return pvalue
@@ -420,11 +421,9 @@ import mlflow
 from quivra import validate
 
 results = validate("config.yaml")
-mlflow.log_metrics({
-    r["metric"]: r["value"] 
-    for r in results 
-    if isinstance(r["value"], (int, float))
-})
+mlflow.log_metrics(
+    {r["metric"]: r["value"] for r in results if isinstance(r["value"], (int, float))}
+)
 ```
 
 ### 8.2 Evidently AI
@@ -638,8 +637,7 @@ try:
     from scipy import stats
 except ImportError:
     raise ImportError(
-        "scipy is required for quivra-ml metrics. "
-        "Install with: pip install quivra-ml"
+        "scipy is required for quivra-ml metrics. Install with: pip install quivra-ml"
     )
 ```
 

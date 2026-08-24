@@ -71,6 +71,7 @@ from .registry import register_metric
 
 __version__: str
 
+
 def validate_config(config_path: str) -> RootConfig: ...
 def list_metrics() -> list[dict[str, Any]]: ...
 ```
@@ -80,10 +81,11 @@ def list_metrics() -> list[dict[str, Any]]: ...
 from typing import Protocol, Any
 import polars as pl
 
+
 class Metric(Protocol):
     name: str
     description: str
-    
+
     def compute(self, df: pl.DataFrame, **kwargs: Any) -> pl.DataFrame: ...
 ```
 
@@ -92,10 +94,12 @@ class Metric(Protocol):
 from typing import Optional, Any
 from pydantic import BaseModel
 
+
 class DataSource(BaseModel):
     name: str
     files: list[FileSpec]
     ...
+
 
 class RootConfig(BaseModel):
     sources: list[DataSource]
@@ -108,6 +112,7 @@ class RootConfig(BaseModel):
 from .config.models import RootConfig
 from .validation.models import ValidationResult
 
+
 def evaluate(config: RootConfig) -> ValidationResult: ...
 ```
 
@@ -117,7 +122,7 @@ Use TypeVars for generic functions:
 ```python
 from typing import TypeVar, Callable
 
-T = TypeVar('T')
+T = TypeVar("T")
 MetricFunc = Callable[[pl.DataFrame], pl.DataFrame]
 ```
 
@@ -128,8 +133,9 @@ Define structural types for plugin interfaces:
 class MetricProtocol(Protocol):
     @property
     def name(self) -> str: ...
-    
+
     def compute(self, df: pl.DataFrame) -> pl.DataFrame: ...
+
 
 class OutputPlugin(Protocol):
     def write(self, result: ValidationResult, config: dict[str, Any]) -> None: ...

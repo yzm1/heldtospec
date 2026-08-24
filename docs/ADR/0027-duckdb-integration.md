@@ -55,6 +55,7 @@ sources:
 DuckDB → Polars is efficient:
 ```python
 import duckdb
+
 df_polars = duckdb.sql("SELECT * FROM sales").pl()  # Returns Polars DataFrame
 ```
 
@@ -136,13 +137,13 @@ sources:
 ```python
 def _detect_db_type(path: str) -> str:
     """Detect if .db file is SQLite or DuckDB"""
-    with open(path, 'rb') as f:
+    with open(path, "rb") as f:
         header = f.read(16)
-    
-    if header.startswith(b'SQLite format 3'):
-        return 'sqlite'
-    elif header.startswith(b'DUCK'):
-        return 'duckdb'
+
+    if header.startswith(b"SQLite format 3"):
+        return "sqlite"
+    elif header.startswith(b"DUCK"):
+        return "duckdb"
     else:
         raise ValueError(f"Unknown .db format: {path}")
 ```
@@ -163,23 +164,26 @@ import duckdb
 import polars as pl
 from pathlib import Path
 
-def load_duckdb(path: str, table: str | None = None, query: str | None = None) -> pl.DataFrame:
+
+def load_duckdb(
+    path: str, table: str | None = None, query: str | None = None
+) -> pl.DataFrame:
     """
     Load data from DuckDB database file.
-    
+
     Args:
         path: Path to .duckdb file
         table: Table name to read (mutually exclusive with query)
         query: SQL query to execute (mutually exclusive with table)
-    
+
     Returns:
         Polars DataFrame
     """
     if table and query:
         raise ValueError("Specify either 'table' or 'query', not both")
-    
+
     con = duckdb.connect(path, read_only=True)
-    
+
     if query:
         df = con.sql(query).pl()
     elif table:
@@ -190,7 +194,7 @@ def load_duckdb(path: str, table: str | None = None, query: str | None = None) -
         if not tables:
             raise ValueError(f"No tables found in {path}")
         df = con.table(tables[0][0]).pl()
-    
+
     con.close()
     return df
 ```
@@ -204,8 +208,8 @@ class DataSource(BaseModel):
     # ... existing fields ...
     table: str | None = None  # DuckDB/SQLite table name
     query: str | None = None  # SQL query (alternative to table)
-    
-    @model_validator(mode='after')
+
+    @model_validator(mode="after")
     def validate_db_params(self):
         if self.table and self.query:
             raise ValueError("Specify either 'table' or 'query', not both")

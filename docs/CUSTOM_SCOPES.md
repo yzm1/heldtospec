@@ -23,6 +23,7 @@ from quivra.config import AnalysisTask, BaseScopeOptions
 from quivra.errors import ConfigError, ScopeError
 from quivra.scopes import Scope
 
+
 class GeoBoundingBoxOptions(BaseScopeOptions):
     lat_column: str = Field(description="Latitude column")
     lon_column: str = Field(description="Longitude column")
@@ -30,6 +31,7 @@ class GeoBoundingBoxOptions(BaseScopeOptions):
     max_lat: float
     min_lon: float
     max_lon: float
+
 
 @register_scope("geo_bounding_box")
 class GeoBoundingBoxScope(Scope):
@@ -53,9 +55,7 @@ class GeoBoundingBoxScope(Scope):
             if column not in available_columns
         ]
         if missing:
-            raise ConfigError(
-                f"Task '{task_name}' is missing columns: {missing}"
-            )
+            raise ConfigError(f"Task '{task_name}' is missing columns: {missing}")
         if parsed_options.min_lat > parsed_options.max_lat:
             raise ConfigError("min_lat must not exceed max_lat")
         if parsed_options.min_lon > parsed_options.max_lon:
@@ -78,10 +78,13 @@ class GeoBoundingBoxScope(Scope):
             & (pl.col(opts.lon_column) <= opts.max_lon)
         )
 
-        yield filtered, {
-            "scope": self.scope_name,
-            "task_name": task_config.name,
-        }
+        yield (
+            filtered,
+            {
+                "scope": self.scope_name,
+                "task_name": task_config.name,
+            },
+        )
 ```
 
 `@register_scope` assigns the class's `scope_name`, so it does not need to be
@@ -164,11 +167,14 @@ import polars as pl
 from quivra.config import AnalysisTask
 from quivra.scopes import get_scope
 
+
 def test_geo_scope():
-    frame = pl.LazyFrame({
-        "latitude": [37.5, 38.5, 37.8],
-        "longitude": [-122.0, -121.0, -122.2],
-    })
+    frame = pl.LazyFrame(
+        {
+            "latitude": [37.5, 38.5, 37.8],
+            "longitude": [-122.0, -121.0, -122.2],
+        }
+    )
     task = AnalysisTask(
         name="geo",
         dataset="locations",
