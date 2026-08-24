@@ -105,7 +105,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 248 |
 | Current paths with an inline rescan marker | 248 of 248 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 380 |
+| Numbered findings recorded chronologically | 381 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -11147,9 +11147,14 @@ round trip. Teeth: with the old comparison restored, **8 of 17 fail**.
   handles it correctly** — `contracts/generator.py:86` and
   `infer/generator.py:149` compare against `0.99`, and `generator.py:167`
   multiplies by `100.0` before writing the `column_uniqueness_percentage`
-  threshold. I expected an off-by-100 gate and there isn't one. Inference and the
-  metric also agree on counting nulls as distinct (`[1,2,3,None]` → 1.0 and
-  100.0), so an inferred uniqueness threshold validates the data it came from.
+  threshold. I expected an off-by-100 gate and there isn't one.
+
+  **Correction (finding 381).** This entry went on to claim that "inference and
+  the metric also agree on counting nulls as distinct (`[1,2,3,None]` → 1.0 and
+  100.0), so an inferred uniqueness threshold validates the data it came from."
+  That generalised from a single example where the two coincide. They do not
+  agree in general — `[1,1,None]` gives 50.0% from the metric and 66.7% from
+  inference — and the claim is withdrawn. See 381.
 - **`analyze_uniqueness` returns 0.0 for an empty series.** Consistent with the
   metric and only ever compared against `> 0.99`, so it cannot produce a false
   unique-key claim. Noted, not changed.
@@ -11753,3 +11758,53 @@ more often would fail the other seven.
   division is correct; skipping the check in silence is the same shape as the two
   findings above. Choosing a skew measure that behaves near zero is a judgement
   about what the profiler should say, not an audit fix.
+
+### 🔴 `infer/uniqueness.py` — 13 LOC — the uniqueness ratio behind key inference
+
+**Finding 381 — MEDIUM — inference and the metric measured different quantities,
+so a generated config could fail on the data it was generated from.** Found by
+sweeping every `* 100` in `src/` rather than by reading this file, after the same
+denominator mismatch turned up a fourth time (findings 379/380).
+
+`analyze_uniqueness` was `series.n_unique() / len(series)`.
+`column_uniqueness_percentage` decrements the null stratum out of `n_unique()`
+and divides by the **non-null** count. The two coincide whenever every value is
+distinct, which is why nothing caught it:
+
+```
+[1, 1, None]           metric  50.0%   inference 66.7%
+[1, 1, 1, None, None]  metric  33.3%   inference 40.0%
+[1, 2, 3, None]        metric 100.0%   inference 100.0%   <- the case I checked
+```
+
+`infer/generator.py:149` treats a column as a key candidate above `0.99` and
+writes `column_uniqueness_percentage: {min: ratio * 100}`, so the mismatch lands
+exactly at that boundary. A search over plausible shapes found it: **120 rows,
+one duplicate, one null** — inference scores `0.9917` and writes `min: 99.17`,
+the metric reports `99.16`, and `quivra infer` has produced a config its own
+input fails.
+
+Both halves now exclude nulls, so the two agree by construction rather than by
+coincidence, and a parametrised test asserts that across six shapes.
+
+**A correction to my own earlier work.** Finding 365's `verified_clean` claimed
+*"inference and the metric also agree on counting nulls as distinct
+(`[1,2,3,None]` → 1.0 and 100.0), so an inferred uniqueness threshold validates
+the data it came from."* That generalised from the single example where they
+coincide. The claim is withdrawn and annotated in place. A false `verified_clean`
+is worse than no entry: it tells the next reader the ground has been checked.
+
+**Tests: 11 added.** Teeth: **5 of 11** fail at HEAD, and all 45 existing
+`tests/infer/` tests pass unchanged.
+
+**verified_clean:**
+
+- **The empty and all-null cases stay safe.** `analyze_uniqueness` returns `0.0`
+  for both, which keeps them below the `0.99` key-candidate branch. That matters
+  because the *metric* reports `100.0` for an all-null column — so if inference
+  ever proposed a uniqueness threshold for one, it would be a gate over nothing.
+  Recorded as an observation about the metric rather than changed here.
+- **The sweep that found this covers the rest.** Every `* 100` in `src/quivra`
+  was examined; the remaining ones are durations, percentile conversions,
+  contract SLA renderings and `diff/stats.py`, whose ratio is guarded by
+  `if count1 > 0`.
