@@ -69,6 +69,45 @@ print('__QUIVRA_METRICS__' + json.dumps(sorted(get_all_metadata())))
     assert f"includes {len(registered)} registered core metric names" in text
 
 
+def test_audit_inventory_matches_the_current_source_tree() -> None:
+    completed = subprocess.run(
+        ["git", "ls-files", "src/quivra/*.py", "src/quivra/**/*.py"],
+        cwd=REPO_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    tracked = {path for path in completed.stdout.splitlines() if path}
+    line_count = sum(
+        (REPO_ROOT / path).read_text(encoding="utf-8").count("\n") for path in tracked
+    )
+
+    text = (REPO_ROOT / "docs" / "AUDIT_BY_FILE.md").read_text(encoding="utf-8")
+    markers = set(re.findall(r"\*\*Codex rescan — `(src/quivra/[^`]+\.py)`:.*", text))
+    historical = {"src/quivra/builder/utils/prompts.py"}
+    finding_numbers = {
+        int(number)
+        for number in re.findall(r"^\*\*Finding (\d+)\b", text, flags=re.MULTILINE)
+    }
+
+    assert markers - historical == tracked
+    assert historical <= markers
+    assert f"{len(tracked)} tracked files ({line_count:,} lines)" in text
+    assert (
+        f"{len(tracked)} tracked Python files under `src/quivra`, {line_count:,} LOC"
+        in text
+    )
+    assert f"| Current tracked source paths | {len(tracked)} |" in text
+    assert (
+        f"| Current paths with an inline rescan marker | {len(tracked)} of {len(tracked)} |"
+        in text
+    )
+    assert (
+        f"| Numbered findings recorded chronologically | {max(finding_numbers)} |"
+        in text
+    )
+
+
 def test_cli_reference_lists_every_root_option_and_subcommand() -> None:
     parser = create_parser()
     cli_text = (REPO_ROOT / "docs" / "CLI.md").read_text(encoding="utf-8")
