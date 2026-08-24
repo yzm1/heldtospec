@@ -44,6 +44,42 @@ TYPE_ALIASES = {
 }
 
 
+def _base_type(normalized: str) -> str:
+    """The type name without its parameters: `datetime(time_unit='us')` -> `datetime`."""
+    head, _, _ = normalized.partition("(")
+    return head.strip()
+
+
+def _types_match(expected_type_str: str, actual_type_str: str) -> bool:
+    """Whether a declared type describes an actual Polars dtype.
+
+    Comparison used to be equality of the two normalized strings, and a real
+    column's dtype carries its parameters - `Datetime(time_unit='us',
+    time_zone=None)`, `List(Int64)`, `Struct({'a': Int64})`. Nothing that writes
+    a *generic* type name could ever match them, which broke the contract round
+    trip: `quivra contract init` writes `type: datetime` from
+    `infer.dtype_mapper.map_polars_dtype`, and `quivra contract verify` on the
+    same file then reported `schema_match 0.0`.
+
+    Four of fourteen real column types were affected - Datetime, Duration, List
+    and Struct. Enum and Decimal passed only by accident, because
+    `map_polars_dtype` falls through to `str(dtype).lower()` for them, which is
+    exactly what this function compares against.
+
+    A bare expected name matches any parameterisation of that type, which is the
+    useful reading of `type: datetime`. An expected name that *does* carry
+    parameters is still compared in full, so `datetime(time_unit='ns')` does not
+    match a microsecond column - pinning the unit remains possible.
+    """
+    expected = _normalize_type(expected_type_str)
+    actual = _normalize_type(actual_type_str)
+    if expected == actual:
+        return True
+    if "(" not in expected:
+        return expected == _base_type(actual)
+    return False
+
+
 def _normalize_type(type_str: str) -> str:
     """Normalize a type string for comparison.
 
@@ -107,10 +143,8 @@ class SchemaMatch:
                 continue
 
             actual_type = schema[col]
-            expected_norm = _normalize_type(expected_type_str)
-            actual_norm = _normalize_type(str(actual_type))
 
-            if expected_norm != actual_norm:
+            if not _types_match(expected_type_str, str(actual_type)):
                 type_mismatches.append(
                     f"{col}: expected {expected_type_str}, got {actual_type}"
                 )
@@ -278,10 +312,7 @@ def schema_drift(df: pl.LazyFrame, reference_schema: dict[str, str]) -> MetricRe
         expected_type_str = reference_schema[col]
         actual_type_str = str(schema[col])
 
-        expected_norm = _normalize_type(expected_type_str)
-        actual_norm = _normalize_type(actual_type_str)
-
-        if expected_norm != actual_norm:
+        if not _types_match(expected_type_str, actual_type_str):
             type_changes.append(
                 {
                     "column": col,

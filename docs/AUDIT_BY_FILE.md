@@ -100,8 +100,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 213 of 249 |
-| Findings open | 364 (352 fixed, 13 recorded) — 325-333 and 351-364 from this depth-first pass; 334-350 from the concurrent rescan |
+| Audited so far | 217 of 249 |
+| Findings open | 365 (353 fixed, 14 recorded) — 325-333 and 351-365 from this depth-first pass; 334-350 from the concurrent rescan |
 | Codex rescan coverage | 249 of 249 tracked Python files |
 | Codex findings | 20 (20 fixed) |
 
@@ -11071,3 +11071,81 @@ an offender.
   no-columns case explicitly.
 - **`EVALUATION_HANDLERS` has no orphans** — every handler corresponds to a
   registered scope, so the gap runs one way only.
+
+### 🔴 `infer/dtype_mapper.py` — 40 LOC · `infer/strategy.py` — 22 LOC · `infer/uniqueness.py` — 13 LOC
+
+**Finding 365 — HIGH — `quivra contract init` generated contracts that
+`quivra contract verify` rejected, on the same file.** Reproduced end to end with
+an ordinary two-column table:
+
+```
+$ quivra contract init ts.parquet --name ts -o c.yaml
+    - name: created_at
+      type: datetime
+$ quivra contract verify c.yaml ts.parquet
+ERROR  Threshold violation: schema_match on None: 0.0 eq 1.0
+✗ Data failed contract verification                      exit=3
+```
+
+`schema_match` compared the declared type against `str(dtype).lower()`, and a
+real column's dtype carries its parameters — `Datetime(time_unit='us',
+time_zone=None)`, `List(Int64)`, `Struct({'a': Int64})`. `map_polars_dtype`
+writes generic names by design ("a generic Quivra type string"), so the two could
+never meet. Swept across every real column dtype:
+
+```
+column dtype (real instance)              inferred    verifier sees                       match
+Datetime(time_unit='us', time_zone=None)  datetime    datetime(time_unit='us', ...)       MISMATCH
+Duration(time_unit='us')                  datetime    duration(time_unit='us')           MISMATCH
+List(Int64)                               list        list(int64)                         MISMATCH
+Struct({'a': Int64})                      struct      struct({'a': int64})                MISMATCH
+Enum(categories=['a', 'b'])               enum(...)   enum(categories=['a', 'b'])         OK
+Decimal(precision=10, scale=2)            decimal(…)  decimal(precision=10, scale=2)      OK
+```
+
+Four of fourteen. `Enum` and `Decimal` pass **by accident**: `map_polars_dtype`
+has no branch for them, so it falls through to `str(dtype).lower()` — which is
+exactly what the comparison uses. The fallback nobody designed was the only thing
+that worked.
+
+Fixed in the comparison rather than the mapper: `_types_match` accepts a bare
+expected name against any parameterisation of that type, which is the useful
+reading of `type: datetime`, while an expected name that *carries* parameters is
+still compared in full so `datetime(time_unit='ns')` does not match a microsecond
+column. Separately, `Duration` no longer maps to `"datetime"` — an elapsed time
+is not a point in time, and that mapping was wrong independently of the
+round-trip bug. All fourteen dtypes now round-trip, and `contract init` →
+`contract verify` exits 0 for plain, enum, duration, timestamp and mixed frames.
+
+**A measurement error of my own, worth recording.** My first sweep tested
+`pl.Datetime` — the *class* — and reported Datetime as matching, which would have
+left the most consequential case unfixed. Real columns carry instances. Re-running
+against actual `DataFrame` dtypes turned three mismatches into four. Second time
+in this audit that class-vs-instance would have produced a wrong conclusion.
+
+**Tests: 17 added** in `tests/unit/test_contract_type_round_trip.py`, including
+the full dtype sweep, a case per previously-failing type, the pinning guard, five
+unrelated-type pairs that must still mismatch, and a contract-verifies-its-own-data
+round trip. Teeth: with the old comparison restored, **8 of 17 fail**.
+
+**verified_clean, and three hypotheses killed by reading rather than guessing:**
+
+- **`runtime.rate_limit` being unenforced is already recorded**, with a
+  `_warn_on_unenforced_blocks` validator that says so at config time. Not a new
+  finding.
+- **`InferenceStrategy.STATISTICAL` doing nothing is already documented** at
+  `infer/engine.py:19`. Not a new finding.
+- **`unique_percentage` holds a 0–1 ratio despite its name, and every consumer
+  handles it correctly** — `contracts/generator.py:86` and
+  `infer/generator.py:149` compare against `0.99`, and `generator.py:167`
+  multiplies by `100.0` before writing the `column_uniqueness_percentage`
+  threshold. I expected an off-by-100 gate and there isn't one. Inference and the
+  metric also agree on counting nulls as distinct (`[1,2,3,None]` → 1.0 and
+  100.0), so an inferred uniqueness threshold validates the data it came from.
+- **`analyze_uniqueness` returns 0.0 for an empty series.** Consistent with the
+  metric and only ever compared against `> 0.99`, so it cannot produce a false
+  unique-key claim. Noted, not changed.
+- **Minor, recorded:** `TokenBucket(enabled=False, max_concurrent=1)` still
+  serialises callers — 4 calls take 0.20s versus 0.05s uncapped — so `enabled:
+  false` does not disable the concurrency cap. Latent, because the bucket is not
+  wired into the ingest path (already-recorded finding).
