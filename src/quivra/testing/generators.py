@@ -42,6 +42,7 @@ def generate_numeric_column(
     if seed is not None:
         random.seed(seed)
 
+    values: list[int | float]
     if dtype == "int":
         values = [random.randint(int(min_val), int(max_val)) for _ in range(rows)]
     else:

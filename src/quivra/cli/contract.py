@@ -1,5 +1,6 @@
 import logging
 from pathlib import Path
+from typing import Any
 
 from rich.console import Console
 from rich.panel import Panel
@@ -27,7 +28,7 @@ def lint_contract(contract_path: Path) -> int:
         console.print(
             Panel(
                 f"[green]✓ Contract '{contract_file.contract.name}' (v{contract_file.contract.version}) is valid.[/green]\n"
-                f"Owner: {contract_file.contract.owner.team}\n"
+                f"Owner: {contract_file.contract.owner.team if contract_file.contract.owner else 'not specified'}\n"
                 f"Columns: {len(contract_file.contract.data_schema.columns)}",
                 title="Contract Lint Success",
                 border_style="green",
@@ -181,7 +182,7 @@ def generate_contract_docs(contract_path: Path, output_path: Path | None = None)
         return ExitCode.UNEXPECTED_ERROR
 
 
-def register_contract_commands(subparsers):
+def register_contract_commands(subparsers: Any) -> None:
     """
     Register contract-related subcommands.
     """
@@ -227,7 +228,7 @@ def register_contract_commands(subparsers):
     )
 
 
-def handle_contract_command(args) -> int:
+def handle_contract_command(args: Any) -> int:
     """Dispatch a `quivra contract ...` subcommand and return its exit code.
 
     Every branch used to end `return ExitCode.SUCCESS if result == 0 else

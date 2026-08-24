@@ -59,6 +59,7 @@ def create_sample_dataframe(
     data: dict[str, list[Any]] = {}
 
     for col_name, col_type in columns.items():
+        vals: list[Any]
         if col_type == "int":
             vals = [random.randint(1, 1000) for _ in range(rows)]
         elif col_type == "float":
@@ -237,7 +238,7 @@ def create_temp_config(
     if tmp_dir is None:
         tmp_dir = Path(tempfile.mkdtemp())
 
-    config = {"sources": sources}
+    config: dict[str, Any] = {"sources": sources}
     if tasks:
         config["tasks"] = tasks
     if checks:
@@ -252,7 +253,7 @@ def create_temp_config(
 
 
 @pytest.fixture
-def temp_workspace(tmp_path):
+def temp_workspace(tmp_path: Path) -> Path:
     """
     Pytest fixture providing a temporary workspace directory.
 
