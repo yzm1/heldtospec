@@ -6,6 +6,35 @@ from quivra.api import ValidationResult
 from quivra.metric_result import MetricResult
 
 
+def _error_rows(result: "ValidationResult") -> list[dict[str, Any]]:
+    """The error records in a result, which are not the same as its violations.
+
+    `assert_no_errors` asserted `result.passed`, and `passed` is about
+    *thresholds*. So a clean run whose data merely broke a gate was reported as
+    having errors:
+
+        threshold violation run: passed=False violations=1
+          assert_no_errors -> AssertionError: Expected no errors but got
+                              violations: [{'metric': 'column_null_percentage'...
+
+    and a run that genuinely failed to evaluate came back with a message
+    contradicting itself:
+
+        setup-error run: passed=False violations=0 exit=4
+          assert_no_errors -> AssertionError: Expected no errors but got
+                              violations: []
+
+    Errors live in the results frame, not the violation list, and
+    `evaluator.is_error_record` is the one predicate that recognises them.
+    """
+    from quivra.evaluator import is_error_record
+
+    frame = getattr(result, "results", None)
+    if frame is None or getattr(frame, "height", 0) == 0:
+        return []
+    return [row for row in frame.to_dicts() if is_error_record(row)]
+
+
 def assert_metric_result(
     result: MetricResult,
     expected_value: Any = None,
@@ -110,7 +139,15 @@ def assert_validation_failed(
         f"Expected ValidationResult, got {type(result)}"
     )
     assert not result.passed, "Expected validation to fail but it passed"
-    assert len(result.violations) > 0, "Expected violations but got none"
+    # A run can fail with zero violations - a metric that raised, or a scope with
+    # no evaluation handler, fails the run through the error channel instead.
+    # Requiring violations unconditionally made it impossible to assert that
+    # kind of failure: `assert_validation_failed` on an exit-4 run raised
+    # "Expected violations but got none".
+    assert result.violations or _error_rows(result), (
+        "Expected the validation to fail with a violation or an error, but it "
+        "reported neither"
+    )
 
     if expected_violation_count is not None:
         actual_count = len(result.violations)
@@ -141,9 +178,8 @@ def assert_no_errors(result: ValidationResult | MetricResult) -> None:
     if isinstance(result, MetricResult):
         assert result.error is None, f"Expected no error but got: {result.error}"
     elif isinstance(result, ValidationResult):
-        assert result.passed, (
-            f"Expected no errors but got violations: {result.violations}"
-        )
+        errors = _error_rows(result)
+        assert not errors, f"Expected no errors but got: {errors}"
     else:
         raise TypeError(f"Unsupported result type: {type(result)}")
 
@@ -206,6 +242,6 @@ def assert_dataframe_equals(
 
     # Check values
     try:
-        assert_frame_equal(actual, expected, check_dtype=check_dtype)
+        assert_frame_equal(actual, expected, check_dtypes=check_dtype)
     except AssertionError as e:
         raise AssertionError(f"DataFrame values differ: {e}") from e

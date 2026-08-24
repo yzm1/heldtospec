@@ -100,8 +100,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 217 of 249 |
-| Findings open | 365 (353 fixed, 14 recorded) — 325-333 and 351-365 from this depth-first pass; 334-350 from the concurrent rescan |
+| Audited so far | 218 of 249 |
+| Findings open | 366 (354 fixed, 15 recorded) — 325-333 and 351-366 from this depth-first pass; 334-350 from the concurrent rescan |
 | Codex rescan coverage | 249 of 249 tracked Python files |
 | Codex findings | 20 (20 fixed) |
 
@@ -11149,3 +11149,63 @@ round trip. Teeth: with the old comparison restored, **8 of 17 fail**.
   serialises callers — 4 calls take 0.20s versus 0.05s uncapped — so `enabled:
   false` does not disable the concurrency cap. Latent, because the bucket is not
   wired into the ingest path (already-recorded finding).
+
+### 🔴 `testing/assertions.py` — 211 LOC — the assertions plugin authors are told to use
+
+**Finding 366 — MEDIUM — the public test helpers treated violations as the only
+failure channel, so they were wrong in both directions.** `assert_no_errors`
+asserted `result.passed`, and `passed` is about *thresholds*:
+
+```
+threshold violation run: passed=False violations=1
+  assert_no_errors -> AssertionError: Expected no errors but got violations:
+                      [{'metric': 'column_null_percentage'...
+```
+
+Nothing errored. The data broke a gate, which is the tool working. A plugin
+author using `assert_no_errors` to check "my metric did not crash" gets a failure
+whenever the fixture happens to violate a threshold.
+
+The other direction is worse, because the assertion looks like it works:
+
+```
+setup-error run: passed=False violations=0 exit=4
+  assert_no_errors         -> AssertionError: Expected no errors but got violations: []
+  assert_validation_failed -> AssertionError: Expected violations but got none
+```
+
+`assert_no_errors` raised — for the wrong reason, and its message reports an
+empty violation list while a real `EVALUATOR_SETUP_ERROR` sat in the results
+frame. And `assert_validation_failed` **refused to accept a failed validation**,
+because it required `len(violations) > 0` unconditionally: a run that failed
+through the error channel could not be asserted at all.
+
+Errors live in `result.results`, not `result.violations`, and
+`evaluator.is_error_record` (finding 363) is the one predicate that recognises
+them. Both helpers now use it through a shared `_error_rows`. `assert_no_errors`
+looks only at error rows; `assert_validation_failed` requires `not passed` plus
+*either* a violation or an error, so both failure channels are assertable and a
+passing run still cannot be asserted to have failed.
+
+**Tests: 13 added** in `tests/unit/test_testing_assertions_errors_vs_violations.py`,
+covering all three run shapes — violation-only, error-only, clean — from both
+sides. Teeth: **3 of 13 fail** at HEAD; the other ten are the over-fixing guards
+and pass either way, which is the point. The package's existing 34 tests still
+pass unchanged.
+
+**verified_clean:**
+
+- **`assert_metric_result` is sound** — it type-checks first, `expected_value=0`
+  is compared rather than skipped (`0 is not None`), and `expect_error=False`
+  asserts the absence rather than ignoring it.
+- **`assert_validation_passed` is right**: for a *passed* assertion, violations
+  are exactly the thing to report.
+- **`assert_no_errors` on a `MetricResult` was always correct** — `result.error`
+  is the error channel there — and its `TypeError` for anything else is a better
+  failure than a silent pass.
+- **Known limitation, not changed:** `assert_metric_result` uses `None` as the
+  "not supplied" sentinel for `expected_value`, so a metric that legitimately
+  returns `None` cannot be asserted. Fixing it means a distinct sentinel, which
+  changes what `expected_value=None` means for existing callers; nothing in the
+  repo passes it, but it is a public helper and the change belongs with a
+  deliberate API revision.
