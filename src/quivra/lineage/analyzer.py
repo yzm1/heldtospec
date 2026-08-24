@@ -1,5 +1,3 @@
-from typing import Dict, List, Optional, Set
-
 from pydantic import BaseModel
 
 from quivra.lineage.models import EdgeType, LineageGraph, Node, NodeType
@@ -13,7 +11,7 @@ class ValidationIssue(BaseModel):
 
 
 class ImpactAnalyzer:
-    def __init__(self, graph: LineageGraph):
+    def __init__(self, graph: LineageGraph) -> None:
         self.graph = graph
 
     def get_dependencies(self, node_id: str) -> list[Node]:
@@ -110,11 +108,11 @@ class ImpactAnalyzer:
 
     def _check_cycles(self) -> list[ValidationIssue]:
         # Simple DFS for cycle detection
-        visited = set()
-        recursion_stack = set()
-        issues = []
+        visited: set[str] = set()
+        recursion_stack: set[str] = set()
+        issues: list[ValidationIssue] = []
 
-        def dfs(node_id, path):
+        def dfs(node_id: str, path: list[str]) -> None:
             visited.add(node_id)
             recursion_stack.add(node_id)
             path.append(node_id)

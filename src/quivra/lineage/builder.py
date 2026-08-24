@@ -1,12 +1,12 @@
-from typing import List, Union
+from typing import Any
 
-from quivra.config.models import DatabaseSource, ParameterizedMetric, RootConfig
+from quivra.config.models import DatabaseSource, DataSourceDefinition, RootConfig
 from quivra.errors import _mask_credentials
 from quivra.lineage.models import Edge, EdgeType, LineageGraph, Node, NodeType
 
 
 class LineageBuilder:
-    def __init__(self, config: RootConfig):
+    def __init__(self, config: RootConfig) -> None:
         self.config = config
         self.graph = LineageGraph()
 
@@ -15,7 +15,7 @@ class LineageBuilder:
         self._process_analysis_tasks()
         return self.graph
 
-    def _process_data_sources(self):
+    def _process_data_sources(self) -> None:
         for ds in self.config.data_sources:
             ds_node = Node(
                 id=f"dataset:{ds.name}",
@@ -61,7 +61,7 @@ class LineageBuilder:
                         self._add_column_node(ds.name, col)
 
     @staticmethod
-    def _masked_definition(ds) -> dict:
+    def _masked_definition(ds: DataSourceDefinition) -> dict[str, Any]:
         """The source definition, with passwords taken out of every URI.
 
         Nothing in quivra reads this back today, but it is part of the graph
@@ -73,7 +73,7 @@ class LineageBuilder:
             for key in ("path", "connection_uri"):
                 if isinstance(entry.get(key), str):
                     entry[key] = _mask_credentials(entry[key])
-        return definition
+        return dict(definition)
 
     @staticmethod
     def _database_node(source: DatabaseSource) -> Node:
@@ -91,7 +91,7 @@ class LineageBuilder:
             metadata={"alias": source.alias, "query": source.query},
         )
 
-    def _process_analysis_tasks(self):
+    def _process_analysis_tasks(self) -> None:
         for task in self.config.analysis_tasks:
             check_id = f"check:{task.name}"
             check_node = Node(
@@ -165,7 +165,7 @@ class LineageBuilder:
                 )
         return col_id
 
-    def _add_metric_dependency(self, check_id: str, metric_name: str):
+    def _add_metric_dependency(self, check_id: str, metric_name: str) -> None:
         metric_id = f"metric:{metric_name}"
         if not self.graph.get_node(metric_id):
             metric_node = Node(id=metric_id, type=NodeType.METRIC, label=metric_name)

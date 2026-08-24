@@ -1,5 +1,5 @@
 from enum import Enum
-from typing import Any, Dict, List, Optional, Set
+from typing import Any
 
 from pydantic import BaseModel, Field, PrivateAttr
 
@@ -28,7 +28,7 @@ class Node(BaseModel):
     label: str
     metadata: dict[str, Any] = Field(default_factory=dict)
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         return hash(self.id)
 
 
@@ -50,10 +50,10 @@ class LineageGraph(BaseModel):
     _edge_keys: set[tuple[str, str, str]] = PrivateAttr(default_factory=set)
     _indexed: int = PrivateAttr(default=0)
 
-    def add_node(self, node: Node):
+    def add_node(self, node: Node) -> None:
         self.nodes[node.id] = node
 
-    def add_edge(self, edge: Edge):
+    def add_edge(self, edge: Edge) -> None:
         """Add an edge, ignoring one that is already there.
 
         Two declarations can mean the same edge - two column rules in one task
@@ -92,7 +92,7 @@ class LineageGraph(BaseModel):
 
     def get_all_upstream(self, node_id: str) -> set[str]:
         """Every node that transitively depends on this one."""
-        visited = set()
+        visited: set[str] = set()
         queue = [node_id]
         while queue:
             current = queue.pop(0)
@@ -107,7 +107,7 @@ class LineageGraph(BaseModel):
 
     def get_all_downstream(self, node_id: str) -> set[str]:
         """Every node this one transitively depends on."""
-        visited = set()
+        visited: set[str] = set()
         queue = [node_id]
         while queue:
             current = queue.pop(0)
