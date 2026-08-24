@@ -14,7 +14,7 @@ def register_test_metric(
     name: str,
     func: Callable[[pl.LazyFrame], Any],
     cleanup: bool = True,
-) -> None:
+) -> Callable[[], None]:
     """
     Register a test metric in the global registry.
 
@@ -25,28 +25,64 @@ def register_test_metric(
     func : Callable
         Metric function.
     cleanup : bool, default=True
-        Whether to automatically clean up on test completion.
+        Whether the returned undo callable *restores* whatever was registered
+        under `name` before, rather than merely removing the test metric. This
+        matters when a test deliberately shadows a built-in metric.
+
+    Returns
+    -------
+    Callable[[], None]
+        Call it to undo the registration. Pass it to
+        `request.addfinalizer(...)`, or call it in a fixture teardown.
 
     Notes
     -----
-    If cleanup=True, use with pytest's request.addfinalizer to ensure cleanup.
+    Registration is global and immediate. Nothing schedules its removal - this
+    function has no access to the test's lifecycle - so the caller must run the
+    returned callable (or `unregister_test_metric`).
+
+    `cleanup` used to be documented as "whether to automatically clean up on
+    test completion" and was read by nothing: `ast` showed the name never
+    appeared in the body, and ruff could not flag it because `ARG001` is in this
+    project's ignore list. A test metric therefore outlived its test, and
+    registering a name that already existed replaced a built-in for the rest of
+    the session with no warning:
+
+        register_test_metric("row_count", ...) replaced the builtin silently: True
 
     Examples
     --------
     >>> def my_test_metric(df: pl.LazyFrame) -> MetricResult:
     ...     return MetricResult(value=42.0)
     >>>
-    >>> register_test_metric("test_metric", my_test_metric)
+    >>> undo = register_test_metric("test_metric", my_test_metric)
     >>> # Use metric in tests...
-    >>> unregister_test_metric("test_metric")
+    >>> undo()
     """
+    from quivra.log import logger
     from quivra.registry import MetricMetadata
+
+    previous = METRICS_REGISTRY.get(name)
+    if previous is not None:
+        logger.warning(
+            "register_test_metric('%s') replaces a metric that is already "
+            "registered. Call the returned callable to put it back.",
+            name,
+        )
 
     METRICS_REGISTRY[name] = MetricMetadata(
         callable=func,
         name=name,
         description=f"Test metric: {name}",
     )
+
+    def undo() -> None:
+        if cleanup and previous is not None:
+            METRICS_REGISTRY[name] = previous
+        else:
+            METRICS_REGISTRY.pop(name, None)
+
+    return undo
 
 
 def unregister_test_metric(name: str) -> None:
@@ -81,14 +117,25 @@ def mock_data_source(
     DataSourcePlugin
         Mock data source plugin.
 
+    Notes
+    -----
+    `name` is matched against the source's ``alias``. It used to be matched
+    against ``source.type``, which no source has - `DataSourceDefinition` is
+    `FileSource | DatabaseSource`, and neither model declares a `type` field -
+    so `can_handle` returned False for every possible input and the mock could
+    never claim a source. The example was not runnable either:
+    `DataSourceDefinition` is a union alias, so `DataSourceDefinition(type=...)`
+    raises `TypeError: 'types.UnionType' object is not callable`.
+
     Examples
     --------
+    >>> from quivra.config.models import FileSource
     >>> test_df = pl.DataFrame({"id": [1, 2, 3]})
     >>> source = mock_data_source("my_source", test_df)
     >>>
-    >>> # Use in tests
-    >>> can_handle = source.can_handle(DataSourceDefinition(type="my_source"))
-    >>> df = source.load(DataSourceDefinition(type="my_source"))
+    >>> definition = FileSource(alias="my_source", path="unused.csv")
+    >>> assert source.can_handle(definition)
+    >>> df = source.load(definition)
     """
     if data is None:
         data = pl.DataFrame({"id": []})
@@ -98,7 +145,7 @@ def mock_data_source(
 
     class MockSource(DataSourcePlugin):
         def can_handle(self, source: DataSourceDefinition) -> bool:
-            return getattr(source, "type", None) == name
+            return getattr(source, "alias", None) == name
 
         def load(self, source: DataSourceDefinition) -> pl.LazyFrame:
             return data
@@ -137,6 +184,10 @@ def mock_output_target(
     """
 
     class MockOutput(OutputTarget):
+        # `name` was accepted and never referenced. Recording it makes the
+        # parameter mean something and lets a test assert which mock it holds.
+        output_name = name
+
         def write(self, result: Any, config: dict[str, Any]) -> None:
             if write_callback:
                 write_callback(result, config)
@@ -158,6 +209,11 @@ class TestMetricBuilder:
     >>> assert result.value == 100.0
     >>> assert result.details["count"] == 5
     """
+
+    # This is a public test helper, not a pytest test container.  Without the
+    # marker, importing it into a test module produces a collection warning
+    # because the class name starts with ``Test`` and defines ``__init__``.
+    __test__ = False
 
     def __init__(self, name: str):
         self.name = name

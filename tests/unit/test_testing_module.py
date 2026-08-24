@@ -295,18 +295,27 @@ class TestHelpers:
         assert "test_metric_123" not in METRICS_REGISTRY
 
     def test_mock_data_source(self):
-        """Test mock data source creation."""
-        from unittest.mock import Mock
+        """Test mock data source creation.
+
+        This used `Mock(type="my_source")`, and a `Mock` grows whatever
+        attribute you ask it for - so it proved `can_handle` worked against a
+        field no real source has. `DataSourceDefinition` is
+        `FileSource | DatabaseSource` and neither declares `type`, so against a
+        real definition the mock returned False for every input. Using the real
+        models is what makes this test able to fail.
+        """
+        from quivra.config.models import FileSource
 
         test_df = pl.DataFrame({"id": [1, 2, 3], "value": [10, 20, 30]})
         source = mock_data_source("my_source", test_df)
 
-        # Test can_handle
-        assert source.can_handle(Mock(type="my_source"))
-        assert not source.can_handle(Mock(type="other_source"))
+        mine = FileSource(alias="my_source", path="unused.csv")
+        theirs = FileSource(alias="other_source", path="unused.csv")
 
-        # Test load
-        loaded_df = source.load(Mock(type="my_source")).collect()
+        assert source.can_handle(mine)
+        assert not source.can_handle(theirs)
+
+        loaded_df = source.load(mine).collect()
         assert loaded_df.shape == (3, 2)
 
     def test_mock_output_target(self):

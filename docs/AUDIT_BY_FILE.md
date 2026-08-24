@@ -100,8 +100,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 218 of 249 |
-| Findings open | 366 (354 fixed, 15 recorded) — 325-333 and 351-366 from this depth-first pass; 334-350 from the concurrent rescan |
+| Audited so far | 219 of 249 |
+| Findings open | 368 (356 fixed, 15 recorded) — 325-333 and 351-368 from this depth-first pass; 334-350 from the concurrent rescan |
 | Codex rescan coverage | 249 of 249 tracked Python files |
 | Codex findings | 20 (20 fixed) |
 
@@ -11211,3 +11211,82 @@ pass unchanged.
   changes what `expected_value=None` means for existing callers; nothing in the
   repo passes it, but it is a public helper and the change belongs with a
   deliberate API revision.
+
+### 🔴 `testing/helpers.py` — 204 LOC — plugin-test helpers
+
+**Finding 367 — MEDIUM — `register_test_metric`'s `cleanup` parameter was read
+by nothing, while its docstring promised automatic cleanup.** The parameter is
+documented as *"Whether to automatically clean up on test completion"*; an `ast`
+walk of the function body shows the name never appears in it. Ruff cannot flag
+it, because `ARG001` ("Allow unused function arguments (may be required by
+interface)") is in this project's ignore list — so the one linter that would
+catch an inert parameter is switched off for the whole repo.
+
+Two consequences. A test metric outlived its test, because nothing removed it and
+the docstring said something would. And registering a name that already existed
+replaced it for the rest of the session, silently:
+
+```
+register_test_metric("row_count", ...) replaced the builtin silently: True
+```
+
+`register_test_metric` now returns a callable that undoes the registration, and
+`cleanup` decides what "undo" means: `True` (the default) *restores* whatever was
+registered under that name before, `False` removes the entry outright. Shadowing
+an existing metric warns. The return value is additive, so callers that ignore it
+behave exactly as before.
+
+**Finding 368 — MEDIUM — `mock_data_source` could not claim any real source, and
+the test that covered it could not fail.** `can_handle` compared
+`getattr(source, "type", None)` against the mock's name.
+`DataSourceDefinition` is `FileSource | DatabaseSource`, and **neither model
+declares a `type` field**, so the comparison was `None == name` for every
+possible input:
+
+```
+FileSource     fields: alias, path, cols, rename, row_filter, ...   has 'type': False
+DatabaseSource fields: alias, connection_uri, query, ...            has 'type': False
+mock.can_handle(FileSource(...)) -> False
+```
+
+Real plugins match on `isinstance(source, FileSource)` plus the file extension,
+or `isinstance(source, DatabaseSource)`. Nothing anywhere uses a `type`
+attribute.
+
+The docstring example could not run either — `DataSourceDefinition` is a union
+alias, so `DataSourceDefinition(type="my_source")` raises
+`TypeError: 'types.UnionType' object is not callable`. Third instance of the
+broken-docstring-example family, after 313 (the plugin scaffold) and 353
+(`ValidationOutcome.skip`).
+
+**Why it survived is the interesting part.** `tests/unit/test_testing_module.py`
+covered it with `assert source.can_handle(Mock(type="my_source"))`. A `Mock`
+grows whatever attribute you ask it for, so the test proved the mock worked
+against an object no production code ever constructs. It passed for years and
+could not have failed. Rewritten to use real `FileSource` instances, which is
+what makes it able to fail; matching is now on `alias`, which both models have.
+
+Also fixed: `mock_output_target` accepted a `name` its body never referenced —
+same inert-parameter shape as 367, same reason nothing caught it. It is now
+recorded on the instance as `output_name`.
+
+**Tests: 16 added** in `tests/unit/test_testing_helpers_are_usable.py`, plus the
+pre-existing `test_mock_data_source` rewritten. Teeth: **10 of 16 fail** at HEAD.
+
+**A mistake of mine, worth recording twice over.** My first version of the
+docstring test asserted `"DataSourceDefinition(type=" not in doc` and failed —
+because the Notes I had just written *quote* the broken call while explaining it.
+Same trap as the `generate/` pass, where a source-scanning test tripped on its own
+fix's comment; scoped to the `Examples` block. And my `cleanup=False` test deleted
+`row_count` and called `discover_and_load_all_metrics()` to put it back — discovery
+is idempotent and does **not** reinstate an entry a test deleted, so the next test
+had no builtin to shadow and failed. The entry is now saved and restored in a
+`finally`.
+
+**verified_clean:**
+
+- **`TestMetricBuilder` carries `__test__ = False`** with a comment explaining
+  that pytest would otherwise try to collect it — a prior fix that holds.
+- **`unregister_test_metric` is correct** and safe on a missing name.
+- **`mock_output_target`'s callback plumbing works**, and no callback is
+  harmless.
