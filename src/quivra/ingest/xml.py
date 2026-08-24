@@ -38,6 +38,19 @@ def _element_to_dict(elem: Any) -> dict[str, Any] | str:
     if children:
         # Count occurrences of each tag to decide between list or single item
         tag_counts: dict[str, int] = {}
+        # lxml gives comments and processing instructions a *callable* `.tag`
+        # (`etree.Comment`, `etree.PI`) rather than a string. They were counted
+        # and then used as dict keys, so an ordinary comment inside a data
+        # element reached polars as a column name and failed the load with a
+        # message naming no XML concept at all:
+        #
+        #   <root><row><!-- a comment --><name>alice</name></row></root>
+        #   -> DataIngestError: 'cython_function_or_method' object is not an
+        #      instance of 'str'
+        children = [child for child in children if isinstance(child.tag, str)]
+        if not children:
+            return d
+
         for child in children:
             tag = child.tag
             tag_counts[tag] = tag_counts.get(tag, 0) + 1

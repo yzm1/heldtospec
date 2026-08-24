@@ -100,8 +100,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 222 of 249 |
-| Findings open | 372 (360 fixed, 15 recorded) — 325-333 and 351-372 from this depth-first pass; 334-350 from the concurrent rescan |
+| Audited so far | 223 of 249 |
+| Findings open | 373 (361 fixed, 15 recorded) — 325-333 and 351-373 from this depth-first pass; 334-350 from the concurrent rescan |
 | Codex rescan coverage | 249 of 249 tracked Python files |
 | Codex findings | 20 (20 fixed) |
 
@@ -11446,3 +11446,44 @@ Teeth: **4 of 6 fail** at HEAD.
   rather than pretending when the file is not local.
 - **An empty result returns `pl.LazyFrame()` with a warning** naming the prefix,
   which is the right shape for a mistyped `json_prefix`.
+
+### ⚠️ `ingest/xml.py` — 113 LOC — XML via lxml
+
+**Finding 373 — MEDIUM — a comment inside a data element broke the load.** lxml
+gives comments and processing instructions a **callable** `.tag`
+(`etree.Comment`, `etree.PI`) rather than a string. `_element_to_dict` counted
+them alongside real children and then used them as dictionary keys, so they
+reached polars as column names:
+
+```
+<root><row><!-- a comment --><name>alice</name></row></root>
+-> DataIngestError: 'cython_function_or_method' object is not an instance of 'str'
+```
+
+Comments in XML are ordinary — they are how most hand-maintained and
+tool-exported XML is annotated — and the message names no XML concept at all, so
+there is nothing in it to act on. Non-element nodes are now filtered out before
+the tag census, which also stops two comments in one element being collected
+into a list under a shared "tag".
+
+**Tests: 8 added** in `tests/unit/test_ingest_xml_nodes.py`, four of which are
+guards that ordinary XML is unaffected — attributes and text, repeated tags
+becoming a list, nested elements. Teeth: **4 of 8 fail** at HEAD.
+
+**verified_clean — a security hypothesis checked and killed:**
+
+- **External entities are not resolved.** `etree.parse` is called with the
+  default parser and no explicit hardening, so I expected the classic XXE: a
+  `<!ENTITY xxe SYSTEM "file:///...">` payload reading a local file into a
+  column. It does not expand — lxml's default parser leaves the internal DTD
+  subset unprocessed, so the entity is never declared and parsing fails with
+  `Entity 'xxe' not defined`. A canary file's contents never reach the frame.
+  Pinned with a test, because this depends on an lxml default rather than
+  anything this file states, and a future parser change would be silent.
+- **`_element_to_dict` handles the shapes it claims to** — attributes, text with
+  and without siblings, repeated tags as lists, and a text-only element
+  returning a bare string.
+- **The `xpath` branch handles primitive results** (`hasattr(el, "tag")`),
+  wrapping them as `{"value": ...}` rather than crashing.
+- **`lru_cache` keyed on `(path, xpath)`** matches the other loaders in this
+  package; staleness is `ingest/cache.py`'s concern, already audited.
