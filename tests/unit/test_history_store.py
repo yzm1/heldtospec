@@ -26,6 +26,14 @@ def test_init_db(store):
     conn.close()
 
 
+def test_store_connection_is_closed_after_its_context(store):
+    with store._get_connection() as conn:
+        assert conn.execute("SELECT 1").fetchone()[0] == 1
+
+    with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
+        conn.execute("SELECT 1")
+
+
 def test_save_and_get_run(store):
     run = HistoricalRun(
         run_id="run-1",

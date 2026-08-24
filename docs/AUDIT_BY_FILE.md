@@ -10139,10 +10139,16 @@ zero historical baseline as “no change” even when the current value was
 nonzero. It now returns signed infinity for that transition and zero only for
 zero-to-zero, so tolerance enforcement cannot fail open (`aa906e6`).
 
-`store.py` itself is sound. Every defect below is in what the *writer* puts into
-it and what the *reader* does with what comes back, which is only visible from
-the store's side — so the findings name `cli/runner.py` and `cli/parser.py`,
-both of which remain to be audited in their own right.
+**Codex follow-up (fixed):** every database operation used
+`with sqlite3.Connection`, which commits or rolls back but does not close the
+connection. Full-suite runs consequently emitted repeated unclosed-database
+`ResourceWarning`s. `_get_connection` is now a real context manager that retains
+transaction semantics and closes in `finally`; a regression test proves the
+connection is unusable after the block.
+
+The remaining defects below are in what the *writer* puts into the store and
+what the *reader* does with what comes back, which is only visible from the
+store's side — so the findings name `cli/runner.py` and `cli/parser.py`.
 
 **Finding 325 — HIGH — the run was saved into the baseline it was then compared
 against.** `store.save_run(...)` ran before the `if compare_to_baseline:` block,
