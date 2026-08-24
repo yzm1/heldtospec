@@ -337,7 +337,6 @@ class TestTheLinksAPluginDeveloperFollows:
         for path in sorted((self._repo_root() / "docs").rglob("*.md")):
             # Audit and tracker files discuss the filename in prose.
             if path.name in {
-                "AUDIT_2026-08-12_post-fix.md",
                 "AUDIT_BY_FILE.md",
             }:
                 continue

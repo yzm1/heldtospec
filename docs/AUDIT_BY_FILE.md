@@ -10,8 +10,8 @@ Companion document: cross-module questions raised here are tracked in the
 integration-checks scratchpad (see [Method](#method)), because defects that
 live *between* modules don't belong to any single file.
 
-Previous passes: [OSS_READINESS_REVIEW.md](OSS_READINESS_REVIEW.md),
-[AUDIT_2026-08-12_post-fix.md](AUDIT_2026-08-12_post-fix.md).
+Two superseded issue-ledger passes preceded this file. They were removed after
+their actionable findings were fixed; their history remains available in Git.
 
 ## Method
 
@@ -4735,7 +4735,8 @@ codebase are comments saying so — `# from quivra.config.v2.models import ... #
 in `contracts/mapper.py`, and "We might want to reuse CheckDefinition from
 config.v2 but let's keep it simple for now" in `contracts/models.py`.
 
-`docs/AUDIT_2026-08-12_post-fix.md:121` had already listed `config/v2/` under
+The superseded post-fix audit (retained in Git history) had already listed
+`config/v2/` under
 "Zero external references". It was found, written down, and left in place —
 which is the argument for this audit resolving findings rather than only
 listing them.
@@ -8437,7 +8438,7 @@ call the ABC described. `docs/plans/PLAN_gx_migration.md:73` says "Create
 code that followed went a different way.
 
 What makes this a finding rather than tidying: **a previous audit already
-caught it and nothing happened.** `docs/AUDIT_2026-08-12_post-fix.md:121` lists
+caught it and nothing happened.** The superseded post-fix audit listed
 `migrate/base.py` under "Zero external references". A note was not enough, so
 this time the file is gone and a property test stands in its place — every ABC
 declaring `@abstractmethod` must have at least one implementation, with two
@@ -8966,8 +8967,8 @@ The package now has 24 tests where it had none.
 **Codex rescan — `src/quivra/output/base.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **A correction to my own working assumption, before anything else.**
-`docs/AUDIT_2026-08-12_post-fix.md:121` lists `output/email.py` and
-`output/teams.py` as dead, and after `migrate/base.py` and
+The superseded post-fix audit listed `output/email.py` and `output/teams.py` as
+dead, and after `migrate/base.py` and
 `observability/setup.py` both turned out to be exactly that, the reflex was to
 expect a third. It is not: an `OutputTarget` is selected **by name from
 config**, so a call-site scan is the wrong test here. Line 117 of that same
@@ -9840,8 +9841,8 @@ On this case-insensitive mount `Path("docs/PLUGINS.md").exists()` is `True`, so
 any check written with `exists()` passes while GitHub and a case-sensitive CI
 runner both 404. The test uses the directory listing instead, and says which
 situation it is in. **And a previous audit claimed to have fixed it:**
-`AUDIT_2026-08-12_post-fix.md` line 200 lists *"fixed the `PLUGINS.md` →
-`plugins.md` link that 404s on GitHub"* — five references survived, and
+the superseded post-fix audit listed *"fixed the `PLUGINS.md` → `plugins.md`
+link that 404s on GitHub"* — five references survived, and
 `mkdocs build` had been warning about one of them the whole time. Second time
 in this audit that a prior pass's claimed fix turned out incomplete (the first
 was `output/email.py`'s check shape).

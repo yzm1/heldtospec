@@ -101,7 +101,6 @@ def test_internal_docs_and_python_caches_are_excluded_from_sdist():
         names = tf.getnames()
 
     internal_docs = {
-        "OSS_READINESS_REVIEW.md",
         "README_DOCS.md",
     }
     leaked = [
@@ -183,7 +182,7 @@ def test_manifest_in_exists():
     )
     assert "prune docs/plans" in content
     assert "prune docs/archive" in content
-    assert "exclude docs/AUDIT_*.md" in content
+    assert "exclude docs/AUDIT_BY_FILE.md" in content
 
 
 if __name__ == "__main__":

@@ -28,8 +28,7 @@ def _current_markdown_files() -> list[Path]:
         path
         for path in files
         if not excluded_parts.intersection(path.parts)
-        and not path.name.startswith("AUDIT")
-        and path.name not in {"OSS_READINESS_REVIEW.md"}
+        and path.name != "AUDIT_BY_FILE.md"
         and "ADR" not in path.parts
     ]
 

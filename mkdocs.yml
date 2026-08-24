@@ -197,8 +197,7 @@ nav:
 exclude_docs: |
   plans/
   archive/
-  OSS_READINESS_REVIEW.md
-  AUDIT_*.md
+  AUDIT_BY_FILE.md
   README_DOCS.md
 
 # Validation
