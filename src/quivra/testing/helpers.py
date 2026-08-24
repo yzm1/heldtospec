@@ -137,17 +137,18 @@ def mock_data_source(
     >>> df = source.load(definition)
     """
     if data is None:
-        data = pl.DataFrame({"id": []})
-
-    if isinstance(data, pl.DataFrame):
-        data = data.lazy()
+        lazy_data = pl.DataFrame({"id": []}).lazy()
+    elif isinstance(data, pl.DataFrame):
+        lazy_data = data.lazy()
+    else:
+        lazy_data = data
 
     class MockSource(DataSourcePlugin):
         def can_handle(self, source: DataSourceDefinition) -> bool:
             return getattr(source, "alias", None) == name
 
         def load(self, source: DataSourceDefinition) -> pl.LazyFrame:
-            return data
+            return lazy_data
 
     return MockSource()
 
@@ -240,7 +241,7 @@ class TestMetricBuilder:
         """Build the test metric function."""
         from quivra.metric_result import MetricResult
 
-        def test_metric(df: pl.LazyFrame, **kwargs) -> MetricResult:
+        def test_metric(df: pl.LazyFrame, **kwargs: Any) -> MetricResult:
             return MetricResult(
                 value=self._value,
                 details=self._details,
