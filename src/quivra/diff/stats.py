@@ -1,5 +1,5 @@
 import math
-from typing import Any, Dict
+from decimal import Decimal
 
 import polars as pl
 
@@ -7,18 +7,22 @@ from quivra.diff.models import ColumnStatsDiff, NumericStatDiff, StatsDiff
 
 
 def _calculate_col_stats(df: pl.DataFrame, col: str) -> dict[str, float]:
-    stats = {}
+    stats: dict[str, float] = {}
     dtype = df.schema[col]
 
     # Null count
     null_count = df[col].null_count()
-    stats["null_count"] = null_count
+    stats["null_count"] = float(null_count)
 
     if dtype.is_numeric():
-        stats["min"] = df[col].min()
-        stats["max"] = df[col].max()
-        stats["mean"] = df[col].mean()
-        stats["std"] = df[col].std()
+        for name, value in (
+            ("min", df[col].min()),
+            ("max", df[col].max()),
+            ("mean", df[col].mean()),
+            ("std", df[col].std()),
+        ):
+            if isinstance(value, int | float | Decimal):
+                stats[name] = float(value)
 
     return stats
 

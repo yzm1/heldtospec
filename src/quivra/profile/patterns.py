@@ -1,5 +1,3 @@
-from typing import Dict
-
 import polars as pl
 
 PATTERNS = {
@@ -12,7 +10,7 @@ PATTERNS = {
 
 
 def detect_patterns(series: pl.Series) -> dict[str, int]:
-    results = {}
+    results: dict[str, int] = {}
     # Only check if series is string
     if series.dtype != pl.String:
         return results
@@ -24,7 +22,7 @@ def detect_patterns(series: pl.Series) -> dict[str, int]:
     for name, pattern in PATTERNS.items():
         # count matches
         count = series.str.contains(pattern).sum()
-        if count > 0:
+        if count is not None and count > 0:
             results[name] = int(count)
 
     return results

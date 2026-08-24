@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import polars as pl
 
@@ -56,16 +56,16 @@ def generate_config(
         null_tolerance = 0.01
         range_buffer = 0.10
 
-    checks = []
+    checks: list[dict[str, Any]] = []
 
     # Helper to add a check task
     def add_task(
         name: str,
         scope: str,
-        check_list: list[dict[str, Any]],
+        check_list: list[str | dict[str, Any]],
         columns: list[str] | None = None,
         thresholds: dict[str, dict[str, Any]] | None = None,
-    ):
+    ) -> None:
         normalised = [_normalise_check(c) for c in check_list]
         task: dict[str, Any] = {
             "name": name,

@@ -1,5 +1,3 @@
-from typing import List, Optional
-
 import polars as pl
 
 from quivra.profile.analyzers.boolean import analyze_boolean
@@ -15,7 +13,7 @@ def profile_table(
 ) -> TableProfile:
     row_count = df.height
     col_count = df.width
-    size_bytes = df.estimated_size()
+    size_bytes = int(df.estimated_size())
 
     columns = {}
 

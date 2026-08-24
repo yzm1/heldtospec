@@ -1,4 +1,4 @@
-from typing import Any, Optional, Tuple
+from typing import Any, cast
 
 import polars as pl
 
@@ -26,8 +26,8 @@ def analyze_numeric_range(
 
     min_val = series.min()
     max_val = series.max()
-    mean_val = series.mean()
-    std_val = series.std() if len(series) > 1 else 0.0
+    mean_val = cast(float | None, series.mean())
+    std_val = cast(float | None, series.std()) if len(series) > 1 else 0.0
 
     return min_val, max_val, mean_val, std_val
 
@@ -46,12 +46,9 @@ def analyze_string_length(series: pl.Series) -> tuple[int | None, int | None]:
     # character version two lines later - 7.6 ms of pure waste on a 400k-row
     # column, and a confusing pair of comments arguing with each other about
     # which one was wanted.
-    try:
-        lengths = series.str.len_chars()
-    except AttributeError:  # pragma: no cover - older polars
-        lengths = series.str.lengths()
+    lengths = series.str.len_chars()
 
-    min_len = lengths.min()
-    max_len = lengths.max()
+    min_len = cast(int | None, lengths.min())
+    max_len = cast(int | None, lengths.max())
 
     return min_len, max_len
