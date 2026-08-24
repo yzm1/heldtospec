@@ -1,7 +1,6 @@
 import re
 from collections.abc import Iterator
-from typing import Any, Dict, Tuple
-from typing import List as TypingList
+from typing import Any, overload
 
 import polars as pl
 
@@ -49,9 +48,15 @@ def add_slice_key(
     return meta
 
 
-def maybe_rechunk(
-    df: pl.DataFrame | pl.LazyFrame,
-) -> pl.DataFrame | pl.LazyFrame:
+@overload
+def maybe_rechunk(df: pl.DataFrame) -> pl.DataFrame: ...
+
+
+@overload
+def maybe_rechunk(df: pl.LazyFrame) -> pl.LazyFrame: ...
+
+
+def maybe_rechunk(df: pl.DataFrame | pl.LazyFrame) -> pl.DataFrame | pl.LazyFrame:
     """Rechunk only when a concrete DataFrame is available."""
     if isinstance(df, pl.DataFrame):
         return df.rechunk()
