@@ -1,5 +1,16 @@
+from collections.abc import Callable
+from typing import TypeVar
+
+from quivra.generate.models import ColumnSpec, DistributionType
+
+T = TypeVar("T")
+
+
 def warn_unsupported(
-    spec, supported: set, generator: str, handles_allowed_values: bool = False
+    spec: ColumnSpec,
+    supported: set[DistributionType],
+    generator: str,
+    handles_allowed_values: bool = False,
 ) -> None:
     """Say so when a declared option is not implemented here.
 
@@ -8,7 +19,6 @@ def warn_unsupported(
     the two apart, and a config asking for skew got a flat distribution with
     nothing said.
     """
-    from quivra.generate.models import DistributionType
     from quivra.log import logger
 
     if (
@@ -31,7 +41,12 @@ def warn_unsupported(
         )
 
 
-def draw_unique(draw, count: int, description: str, attempts_per_value: int = 1000):
+def draw_unique(
+    draw: Callable[[], T],
+    count: int,
+    description: str,
+    attempts_per_value: int = 1000,
+) -> list[T]:
     """Draw `count` distinct values from `draw()`, or say why it cannot.
 
     `unique` was declared on `ColumnSpec` and read by exactly one of the four
@@ -46,8 +61,8 @@ def draw_unique(draw, count: int, description: str, attempts_per_value: int = 10
     version in `numeric.py` hung forever on a range with nothing left to draw,
     which is how a config could make `quivra generate` never return.
     """
-    seen: set = set()
-    values: list = []
+    seen: set[T] = set()
+    values: list[T] = []
     for _ in range(count):
         for _ in range(attempts_per_value):
             value = draw()

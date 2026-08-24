@@ -88,6 +88,13 @@ def test_temporal_strategy_date():
     assert series.max() <= max_date
 
 
+def test_temporal_strategy_rejects_numeric_bounds():
+    spec = ColumnSpec(name="dt", data_type=DataType.DATE, min_value=0)
+
+    with pytest.raises(TypeError, match="min_value must be an ISO"):
+        TemporalGenerator(spec).generate(1)
+
+
 def test_boolean_strategy():
     spec = ColumnSpec(name="bool_col", data_type=DataType.BOOLEAN)
     strategy = BooleanGenerator(spec)

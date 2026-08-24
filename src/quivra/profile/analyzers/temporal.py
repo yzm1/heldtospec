@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime, time
 
 import polars as pl
 
@@ -15,12 +15,18 @@ def analyze_temporal(series: pl.Series) -> TemporalStats:
     max_val = clean.max()
 
     range_days = 0.0
-    if min_val is not None and max_val is not None:
-        # Assuming datetime or date
-        try:
-            diff = max_val - min_val
-            range_days = diff.total_seconds() / 86400.0
-        except Exception:
-            pass
+    min_datetime = _as_datetime(min_val)
+    max_datetime = _as_datetime(max_val)
+    if min_datetime is not None and max_datetime is not None:
+        range_days = (max_datetime - min_datetime).total_seconds() / 86400.0
 
     return TemporalStats(min=str(min_val), max=str(max_val), range_days=range_days)
+
+
+def _as_datetime(value: object) -> datetime | None:
+    """Normalize the two scalar types Polars returns for temporal columns."""
+    if isinstance(value, datetime):
+        return value
+    if isinstance(value, date):
+        return datetime.combine(value, time.min)
+    return None

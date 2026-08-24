@@ -329,11 +329,17 @@ def partition_balance(df: pl.LazyFrame, partition_cols: list[str]) -> MetricResu
                 error="No rows to partition - balance is undefined.",
             )
 
-        sizes = counts["len"]
-        min_size = sizes.min()
-        max_size = sizes.max()
-        mean_size = sizes.mean()
-        std_dev = sizes.std()
+        summary = counts.select(
+            pl.col("len").min().alias("min_size"),
+            pl.col("len").max().alias("max_size"),
+            pl.col("len").mean().alias("mean_size"),
+            pl.col("len").std().alias("std_dev"),
+        ).row(0, named=True)
+        min_size = int(summary["min_size"])
+        max_size = int(summary["max_size"])
+        mean_size = float(summary["mean_size"])
+        std_dev_value = summary["std_dev"]
+        std_dev = float(std_dev_value) if std_dev_value is not None else None
 
         if max_size == 0:
             # Should not happen if height > 0, unless all counts are 0?

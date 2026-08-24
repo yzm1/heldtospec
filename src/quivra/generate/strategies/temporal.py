@@ -16,20 +16,11 @@ class TemporalGenerator:
         # than uniform was silently ignored.
         warn_unsupported(self.spec, set(), "temporal")
 
-        min_val = self.spec.min_value
-        max_val = self.spec.max_value
-
-        # Defaults
-        if not min_val:
-            min_val = datetime.now() - timedelta(days=365)
-        if not max_val:
-            max_val = datetime.now()
-
-        # Convert to datetime if strings
-        if isinstance(min_val, str):
-            min_val = self._parse(min_val, "min_value")
-        if isinstance(max_val, str):
-            max_val = self._parse(max_val, "max_value")
+        now = datetime.now()
+        min_val = self._resolve_bound(
+            self.spec.min_value, now - timedelta(days=365), "min_value"
+        )
+        max_val = self._resolve_bound(self.spec.max_value, now, "max_value")
 
         # Ensure min <= max
         if min_val > max_val:
@@ -57,6 +48,18 @@ class TemporalGenerator:
             )
 
         return [draw() for _ in range(count)]
+
+    def _resolve_bound(
+        self, value: int | float | str | None, default: datetime, field: str
+    ) -> datetime:
+        if value is None:
+            return default
+        if isinstance(value, str):
+            return self._parse(value, field)
+        raise TypeError(
+            f"Column '{self.spec.name}': {field} must be an ISO date or "
+            f"datetime string, got {type(value).__name__}"
+        )
 
     def _parse(self, value: str, field: str) -> datetime:
         """Turn an ISO string into a datetime, naming the column if it will not.

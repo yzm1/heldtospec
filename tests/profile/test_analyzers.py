@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 
 import polars as pl
 import pytest
@@ -44,6 +44,14 @@ def test_analyze_temporal():
     assert stats.min == "2023-01-01"
     assert stats.max == "2023-01-02"
     assert stats.range_days == 1.0
+
+
+def test_analyze_temporal_datetime():
+    stats = analyze_temporal(
+        pl.Series([datetime(2023, 1, 1, 12), datetime(2023, 1, 3)])
+    )
+
+    assert stats.range_days == 1.5
 
 
 def test_analyze_boolean():
