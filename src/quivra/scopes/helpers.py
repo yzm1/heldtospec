@@ -1,5 +1,3 @@
-# --- src/quivra/views/helpers.py ---
-
 import re
 from collections.abc import Iterator
 from typing import Any, Dict, Tuple
@@ -9,6 +7,46 @@ import polars as pl
 
 from ..errors import ConfigError, ScopeError
 from ..log import logger
+
+#: Keys the results frame owns. `output/processing.py` builds its columns from
+#: these, so a slice must not redefine them.
+RESERVED_SLICE_META = frozenset(
+    {"scope", "task_name", "column", "metric", "value", "details", "duration_ms"}
+)
+
+
+def add_slice_key(
+    meta: dict[str, Any], key: str, value: Any, *, scope_name: str, task_name: str
+) -> dict[str, Any]:
+    """Record a scope's grouping column in the slice metadata, safely.
+
+    `grouped.py` and `partitioned.py` each wrote `opts.group_by: g_val` into the
+    metadata dict *after* the fixed keys, so a data source with a column named
+    after one of them silently overwrote it. Grouping a real config by a column
+    called `scope`:
+
+        task  metric                  column  value  scope  group_value
+        t     column_null_percentage  amount  0.0    A      A
+        t     column_null_percentage  amount  0.0    B      B
+
+    - the `scope` column of the results frame holds the group value instead of
+    `per_group`. That column is part of the documented results contract and is
+    read by the output plugins and by the history store
+    (`attributes={"scope": record.get("scope") or "global"}`), so the corruption
+    travels.
+    """
+    if key in RESERVED_SLICE_META or key in meta:
+        logger.warning(
+            "Task '%s', %s: the grouping column '%s' collides with a reserved "
+            "slice metadata key, so it is not added to the slice metadata. The "
+            "grouping still works; only the extra copy of the key is dropped.",
+            task_name,
+            scope_name,
+            key,
+        )
+        return meta
+    meta[key] = value
+    return meta
 
 
 def maybe_rechunk(
@@ -94,7 +132,10 @@ def vertical_iter(
             logger.debug("vertical-iter: Processing group ID '%s'", key)
 
             # Filter for this group
-            group_df = df.filter(pl.col(id_col) == key)
+            # `== None` produces a null predicate in Polars, so a real null
+            # group was previously emitted as an empty slice. `eq_missing`
+            # gives grouping semantics: null is equal to null.
+            group_df = df.filter(pl.col(id_col).eq_missing(key))
 
             # Optimize memory layout after filtering
             group_df = maybe_rechunk(group_df)
@@ -177,7 +218,7 @@ def impact(
                 # Build filter
                 expr = pl.lit(True)
                 for col, val in row.items():
-                    expr &= pl.col(col) == val
+                    expr &= pl.col(col).eq_missing(val)
 
                 group_df = df.filter(expr)
                 # Optimize memory layout after filtering

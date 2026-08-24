@@ -9,7 +9,7 @@ from ...capabilities import ScopeCapability
 from ...config import AnalysisTask, BaseScopeOptions
 from ...errors import ConfigError, ScopeError
 from ...log import logger
-from ..helpers import maybe_rechunk
+from ..helpers import add_slice_key, maybe_rechunk
 from .base import Scope
 from .registry import register_scope
 
@@ -93,20 +93,25 @@ class GroupedColumnIterativeScope(Scope):
 
             for g_val in group_keys:
                 # 2. Filter by group(s)
-                slice_df = df_filtered.filter(pl.col(opts.group_by) == g_val)
+                slice_df = df_filtered.filter(pl.col(opts.group_by).eq_missing(g_val))
                 # Optimize memory layout after filtering
                 slice_df = maybe_rechunk(slice_df)
                 # 3. Sort by order_by
                 slice_df = slice_df.sort(opts.order_by)
 
-                meta = {
-                    "scope": self.scope_name,
-                    "task_name": task.name,
-                    "group_by": opts.group_by,
-                    "group_value": g_val,
-                    "order_by": opts.order_by,
-                    opts.group_by: g_val,  # Dynamic key for validation
-                }
+                meta = add_slice_key(
+                    {
+                        "scope": self.scope_name,
+                        "task_name": task.name,
+                        "group_by": opts.group_by,
+                        "group_value": g_val,
+                        "order_by": opts.order_by,
+                    },
+                    opts.group_by,
+                    g_val,
+                    scope_name=self.scope_name,
+                    task_name=task.name,
+                )
                 yield slice_df, meta
 
         except Exception as e:

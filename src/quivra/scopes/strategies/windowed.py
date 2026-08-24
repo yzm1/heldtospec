@@ -111,6 +111,10 @@ class WindowedScope(Scope):
                 f"Task '{task.name}': Generated {len(windows)} windows from {min_ts} to {max_ts} (size={opts.window_size}, step={step})."
             )
 
+            # Resolved once: it depends only on the frame's schema and the
+            # options, neither of which changes per window.
+            final_columns = self.resolve_columns(df, opts.columns, opts.exclude_columns)
+
             for w in windows:
                 start = w["window_start"]
                 end = w["window_end"]
@@ -120,14 +124,24 @@ class WindowedScope(Scope):
                 # Optimize memory layout after filtering
                 slice_df = maybe_rechunk(slice_df)
 
-                # Apply column selection
-                final_columns = self.resolve_columns(
-                    df, opts.columns, opts.exclude_columns
-                )
                 slice_df = slice_df.select(final_columns)
 
+                # Every other scope writes `scope`; this one alone wrote
+                # `view_strategy`, the vocabulary of the pre-refactor "views"
+                # design that also left `# --- src/quivra/views/helpers.py ---`
+                # at the top of scopes/helpers.py. The results frame is built
+                # from these keys, so a windowed run produced no `scope` column
+                # at all:
+                #
+                #   task_name  metric  column  value  view_strategy  window_start
+                #   t          column… amount  0.0    windowed       2024-01-01…
+                #
+                # `cli/runner.py` reads `record.get("scope") or "global"` when
+                # writing history, so every windowed result was filed as
+                # "global", and anything selecting the `scope` column raised.
+                # Nothing reads `view_strategy`.
                 meta = {
-                    "view_strategy": self.scope_name,
+                    "scope": self.scope_name,
                     "task_name": task.name,
                     "window_start": start,
                     "window_end": end,

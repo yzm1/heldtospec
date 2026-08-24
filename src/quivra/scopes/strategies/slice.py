@@ -36,12 +36,10 @@ class BaseRangeSliceScope(Scope):
         # So check getattr.
         column_range_str = getattr(opts, "column_range", None)
 
-        # If it's the Iterative scope, column_range is required.
-        # But aggregate scope it's optional.
-        # logic:
-        if isinstance(opts, SliceColumnIterativeScopeOptions) and not column_range_str:
-            # Should not happen due to pydantic, but purely logical check
-            pass
+        # `column_range` is required on the iterative options model and
+        # optional on the aggregate one, so pydantic has already enforced the
+        # difference by the time we get here. (An `if ...: pass` used to stand
+        # here saying as much.)
 
         if column_range_str:
             logger.info(
@@ -113,7 +111,11 @@ class SliceColumnIterativeScope(BaseRangeSliceScope):
     options_model = SliceColumnIterativeScopeOptions
     provides_capabilities: set[ScopeCapability] = {
         ScopeCapability.ACCEPTS_COLUMN_RANGE_SLICING,
-        # ScopeCapability.ITERATES_OVER_COLUMNS, # Removed based on test expectation (yields 1 slice)
+        # This was commented out as "Removed based on test expectation (yields 1
+        # slice)", but the scope yields one slice *per column* - running it over
+        # a three-column frame gives three slices of one column each - and no
+        # test asserts otherwise. Declaring what it does:
+        ScopeCapability.ITERATES_OVER_COLUMNS,
     }
 
     def validate_options_against_schema(

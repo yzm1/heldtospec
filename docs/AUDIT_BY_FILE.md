@@ -100,8 +100,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 212 of 249 |
-| Findings open | 358 (348 fixed, 10 recorded) — 325-333 and 351-358 from this depth-first pass; 334-350 from the concurrent rescan |
+| Audited so far | 211 of 249 |
+| Findings open | 362 (351 fixed, 12 recorded) — 325-333 and 351-362 from this depth-first pass; 334-350 from the concurrent rescan |
 | Codex rescan coverage | 249 of 249 tracked Python files |
 | Codex findings | 20 (20 fixed) |
 
@@ -10775,3 +10775,205 @@ anchored on something unique to its class instead.
   checks `eq` first, matching `check_thresholds`.
 - **The messages name the metric and both numbers**, so a violation reads the
   same whichever path produced it.
+
+## `scopes/helpers.py` — 220 LOC, of which 190 is unreachable
+
+**Finding 359 — MEDIUM — six of the seven functions in this module are dead in
+`src/`, and 23 tests make the file look covered.** An AST scan of every
+`ImportFrom` in `src/quivra` shows exactly one live export:
+
+```
+_range                       DEAD in src
+horizontal                   DEAD in src
+horizontal_slice_aggregate   DEAD in src
+impact                       DEAD in src
+vertical_iter                DEAD in src
+vertical_multi               DEAD in src
+maybe_rechunk                scopes/strategies/{correlation,grouped,partitioned,windowed}.py
+```
+
+`maybe_rechunk` is seven lines. The other ~190 are the pre-refactor
+implementation, superseded by `scopes/strategies/` — `vertical_iter` by
+`per_group`, `horizontal` by the slice scope, `impact` by the correlation scope.
+The file's own first line gave the lineage away: `# --- src/quivra/views/helpers.py ---`,
+a path that no longer exists. `column_range`, the only parameter `_range` and
+both `horizontal*` functions take, appears **nowhere** outside this file — not in
+`config/models.py`, not in any strategy — so those three are unreachable from a
+config by construction.
+
+What makes this worth a finding rather than a note is the coverage illusion:
+`tests/unit/test_scope_helpers.py` (22 tests, 294 LOC) and
+`tests/unit/test_scope_perf.py` (1 test, 52 LOC) exercise the dead code
+thoroughly. A reader — or a coverage report — sees a well-tested module.
+Recorded rather than deleted: removing 190 LOC and 23 tests is a call for
+whoever owns the public surface, and `maybe_rechunk` has to stay regardless.
+The stale `views/` header is removed, and the module now also holds the live
+helper below.
+
+**Finding 360 — MEDIUM — a grouping column named after a results-frame key
+overwrote it.** `grouped.py` and `partitioned.py` each appended
+`opts.group_by: g_val` to the slice metadata *after* the fixed keys, so the
+dynamic key won every collision. Grouping an ordinary config by a column called
+`scope`:
+
+```
+task  metric                  column  value  scope  group_by  group_value
+t     column_null_percentage  amount  0.0    A      scope     A
+t     column_null_percentage  amount  0.0    B      scope     B
+```
+
+The `scope` column of the results frame holds the group value instead of
+`per_group`. That column is part of the documented results contract
+(`task_name, metric, column, value, details, scope, duration_ms`), and it is read
+downstream — the output plugins render it, and `cli/runner.py` writes it into the
+history database as `attributes={"scope": record.get("scope") or "global"}` — so
+the corruption travels past the table. `task_name` is reachable the same way and
+is worse.
+
+Both strategies now go through one `add_slice_key` in `scopes/helpers.py`, which
+refuses any key in `RESERVED_SLICE_META` (or already present) and says so:
+
+```
+Task 't', per_group: the grouping column 'scope' collides with a reserved slice
+metadata key, so it is not added to the slice metadata. The grouping still
+works; only the extra copy of the key is dropped.
+```
+
+One helper rather than two copies, following the reasoning
+`generators._apply_nulls` already records for doing a shared job once: *"four
+copies would be four chances to diverge."* The grouping itself is untouched —
+`group_value` still carries the value, and a non-colliding column such as
+`region` still gets its own column in the frame.
+
+**Tests: 15 added** in `tests/unit/test_scope_slice_meta_keys.py`, including a
+parametrised case per reserved key and a guard that an ordinary grouping column
+still appears in the frame. Teeth: with `add_slice_key` replaced by the old
+unconditional assignment, **10 of 14 fail**.
+
+**verified_clean:**
+
+- **A hypothesis killed, and it mattered.** `vertical_iter` carries a prior
+  audit's fix — `eq_missing` instead of `== None`, because "a real null group was
+  previously emitted as an empty slice". Since that function is dead, a prior
+  audit fixing only the dead copy while the live `per_group` kept the bug would
+  have been serious. `grouped.py:96` uses `eq_missing` too, as does
+  `partitioned.py`. The live path is correct.
+- **`maybe_rechunk` is right** — rechunking is meaningful only on a materialised
+  frame, and it returns a `LazyFrame` untouched.
+- **`impact` and `vertical_iter` both use `eq_missing` and sort their group keys**
+  for deterministic iteration, so the dead code is at least correct dead code.
+- **`grouped.py`'s option aliases** (`group_by`/`id_col`, `order_by`/`order_col`
+  via `AliasChoices`) are what let the old `vertical_iter` vocabulary keep
+  working in configs, and `validate_options_against_schema` checks both columns
+  exist before any slicing happens.
+
+### ⚠️ `scopes/strategies/windowed.py` — 140 LOC — tumbling and sliding time windows
+
+**Finding 361 — MEDIUM — the windowed scope produced no `scope` column at all.**
+Eight of the nine slice-metadata constructions across `scopes/strategies/` write
+`"scope": self.scope_name`. This one wrote `"view_strategy"` — the vocabulary of
+the pre-refactor "views" design that also left `# --- src/quivra/views/helpers.py ---`
+at the top of `scopes/helpers.py` (finding 359). The results frame is built from
+these keys, so:
+
+```
+task_name  metric                  column  value  view_strategy  window_start
+t          column_null_percentage  amount  0.0    windowed       2024-01-01 00:00:00
+```
+
+There is no `scope` column. Every other scope has one, and it is part of the
+documented results contract. Three consequences, all silent: anything selecting
+`scope` raises `ColumnNotFoundError` for a windowed run but works for every other
+scope; `cli/runner.py` writes history as
+`attributes={"scope": record.get("scope") or "global"}`, so every windowed result
+was filed under **"global"**; and output plugins that group by scope saw nothing
+to group. Nothing anywhere reads `view_strategy` — `grep -rn` finds the write
+itself, a stale comment in `evaluator.py`, and unrelated `data_view_strategy`
+config aliases — so the key was pure loss.
+
+Renamed to `scope`. Two static drift guards now cover all nine strategies: none
+may emit `view_strategy`, and every one must set a `scope` key.
+
+Also fixed while here: `resolve_columns` was called **inside** the window loop,
+recomputing the same column list once per window from the same schema and
+options. Hoisted out.
+
+**Tests: 4 added** (19 in the file). Teeth: 4 fail against HEAD's `windowed.py`.
+The fifth assertion — that `window_start`/`window_end` still reach the frame —
+passes both before and after, which is the point: it guards against fixing the
+scope key by dropping what the scope is for.
+
+**verified_clean:**
+
+- **The window arithmetic is right.** `datetime_range(min, max, interval=step,
+  closed="both")` with `window_end = window_start + window_size` gives tumbling
+  windows when `step` is unset and overlapping ones when it is smaller, and the
+  `[start, end)` filter means a row on a boundary lands in exactly one tumbling
+  window.
+- **An all-null or empty timestamp column returns no slices with a warning**
+  rather than raising.
+- **Known and left:** `validate_options_against_schema` checks only that
+  `timestamp_col` exists, not that it is temporal, so a string timestamp reaches
+  polars and comes back as `'start' must be Date or Datetime, got String`. It is
+  wrapped in a `ScopeError`, reported as a `DATASOURCE_ERROR` record and exits
+  non-zero, so it is loud rather than silent - but the message names polars'
+  argument, not the config's column. Recorded here rather than fixed, because
+  the schema-check helper is shared and tightening it belongs with the
+  `scopes/strategies/base.py` pass.
+
+### ⚠️ `scopes/strategies/slice.py` — 143 LOC — `column_range` and `table`
+
+**Finding 362 — LOW — the `column_range` scope declared that it does not iterate
+over columns, and it does.** The capability was commented out with a reason:
+
+```python
+# ScopeCapability.ITERATES_OVER_COLUMNS, # Removed based on test expectation (yields 1 slice)
+```
+
+It yields one slice *per column*. Run against a three-column frame:
+
+```
+column_range yields 3 slices; columns per slice: [['a'], ['b'], ['c']]
+  declares ITERATES_OVER_COLUMNS: False
+```
+
+The stated reason is also no longer true: restoring the capability and running
+every test that touches capabilities, scopes, column filtering, config and the
+integration pipeline gives **124 passed**. Nothing expects it removed. The
+declaration was changed to satisfy a test rather than the test being fixed, and
+the test — whatever it was — is gone.
+
+**Latent rather than active, and worth saying so precisely.** Capabilities gate
+metric/scope pairing in `validator.py:505`. Two metrics require
+`ITERATES_OVER_COLUMNS` — `cross_run_output_stability` and
+`value_anomaly_zscore` — but both *also* require `ACCEPTS_DATASOURCE_ORDERING`,
+which `column_range` genuinely does not provide, so neither was actually blocked
+by this. A check across the whole registry confirms no metric is unsatisfiable by
+every scope. The declaration would have bitten the first metric to require column
+iteration alone. Restored, with a static guard asserting that every scope known
+to iterate columns says so.
+
+Also removed: an `if ... : pass`. `column_range` is required on the iterative
+options model and optional on the aggregate one, so pydantic has already drawn
+the distinction by the time `generate_slices` runs; the empty conditional and its
+"Should not happen due to pydantic, but purely logical check" comment did
+nothing.
+
+**Tests: 4 added** (23 in `tests/unit/test_scope_slice_meta_keys.py`), including
+a guard that the aggregate sibling still yields exactly one slice and still does
+*not* declare the capability — the distinction the two classes exist to draw.
+
+**verified_clean:**
+
+- **The two classes share `BaseRangeSliceScope` correctly**, differing only by
+  options model and the `isinstance` branch at the end, and `table`'s optional
+  `column_range` really does fall through to "all columns".
+- **Column filtering happens after range slicing** and against
+  `column_subset=columns_in_range`, so `exclude_columns` cannot reach outside the
+  declared range.
+- **Recorded, not fixed:** when filters leave no columns, the scope warns and
+  yields `slice_df.select([])`. That is a zero-column frame over which per-column
+  metrics produce no records, so the run exits 0 with a warning nobody has to
+  read. It is the same shape as the empty-slice cases elsewhere and belongs with
+  a decision about whether an empty scope should fail a run - not a change to
+  make inside one strategy.

@@ -9,7 +9,7 @@ from ...capabilities import ScopeCapability
 from ...config import AnalysisTask, BaseScopeOptions
 from ...errors import ConfigError, ScopeError
 from ...log import logger
-from ..helpers import maybe_rechunk
+from ..helpers import add_slice_key, maybe_rechunk
 from .base import Scope
 from .registry import register_scope
 
@@ -93,16 +93,21 @@ class PartitionedScope(Scope):
                     logger.debug("Processing partition: %s", p_val)
 
                 # Create a lazy filter for this partition
-                p_df = df_filtered.filter(pl.col(opts.partition_by) == p_val)
+                p_df = df_filtered.filter(pl.col(opts.partition_by).eq_missing(p_val))
                 # Optimize memory layout after filtering
                 p_df = maybe_rechunk(p_df)
 
-                meta = {
-                    "scope": self.scope_name,
-                    "task_name": task.name,
-                    opts.partition_by: p_val,
-                    "partition_value": p_val,
-                }
+                meta = add_slice_key(
+                    {
+                        "scope": self.scope_name,
+                        "task_name": task.name,
+                        "partition_value": p_val,
+                    },
+                    opts.partition_by,
+                    p_val,
+                    scope_name=self.scope_name,
+                    task_name=task.name,
+                )
                 yield p_df, meta
 
         except Exception as e:
