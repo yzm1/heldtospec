@@ -225,6 +225,8 @@ analysis_tasks:
 
     # 5 error results (one per column) + 1 summary error row = 6 total
     assert results_df.height == 6
+    assert results_df.filter(pl.col("metric") == "TASK_EXECUTION_ERROR").height == 1
+    assert "DATASOURCE_ERROR" not in results_df["metric"].to_list()
     # Filter to just the metric error rows (exclude the summary error row)
     failed_values = results_df.filter(
         (pl.col("task_name") == "task_metric_fail")

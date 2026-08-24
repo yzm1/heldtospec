@@ -18,7 +18,6 @@ from pathlib import Path
 from rich.console import Console
 from rich.progress import Progress
 
-from .. import __version__
 from ..api import ValidationResult
 from ..cancellation import CancellationToken
 from ..config import RootConfig
@@ -101,7 +100,6 @@ def _exit_code_for(error: QuivraError) -> int:
 
 
 def main() -> None:
-    start_time = time.time()
     parser = create_parser()
     args = parser.parse_args()
 
@@ -606,7 +604,7 @@ def main() -> None:
                     ).callback
 
                 try:
-                    results_df, exit_code, violations = run_pipeline(
+                    pipeline_result = run_pipeline(
                         final_config,
                         validate_only=args.validate_only,
                         stream_output_path=args.stream,
@@ -628,6 +626,19 @@ def main() -> None:
                         baseline_tolerance=getattr(args, "baseline_tolerance", None),
                         on_progress=progress_callback,
                     )
+                    if isinstance(pipeline_result, ValidationResult):
+                        result_obj = pipeline_result
+                        results_df, exit_code, violations = result_obj
+                    else:
+                        # Test doubles and older embedded runners may still
+                        # return the pre-v2 tuple.
+                        results_df, exit_code, violations = pipeline_result
+                        result_obj = ValidationResult.from_pipeline(
+                            results_df,
+                            exit_code,
+                            violations,
+                            config=final_config,
+                        )
                 finally:
                     if progress is not None:
                         progress.stop()
@@ -648,28 +659,6 @@ def main() -> None:
                             f"Pipeline finished with exit code {exit_code}. Results streamed to {args.stream}."
                         )
                     sys.exit(exit_code)
-
-                import datetime
-
-                # Build the public result exactly once. CLI renderers and
-                # configured output actions must observe the same truth,
-                # including a non-success exit code; the legacy CLI helper
-                # used to manufacture a second result with ``passed=True``.
-                result_obj = ValidationResult.from_pipeline(
-                    results_df,
-                    exit_code,
-                    violations,
-                    config=final_config,
-                    metadata={
-                        "timestamp": datetime.datetime.now(
-                            datetime.timezone.utc
-                        ).isoformat(),
-                        "duration_seconds": time.time() - start_time,
-                        "quivra_version": __version__,
-                        "metrics_count": results_df.height,
-                        "violations_count": len(violations),
-                    },
-                )
 
                 # Output results in requested format
                 if results_df.is_empty():
@@ -697,10 +686,29 @@ def main() -> None:
                                     result_formatter.write(val_result, f)
                             else:
                                 result_formatter.write(val_result, sys.stdout)
+                            result_obj.record_action(
+                                f"output:{args.format}",
+                                "success",
+                                required=True,
+                                details={"path": str(args.out) if args.out else None},
+                            )
                         else:
                             output_format = OutputFormat(args.format)
                             output_results(result_obj, output_format, args.out)
                     except Exception as e:
+                        action_name = f"output:{args.format}"
+                        if not any(
+                            action.get("name") == action_name
+                            and action.get("status") == "failure"
+                            for action in result_obj.action_outcomes
+                        ):
+                            result_obj.record_action(
+                                action_name,
+                                "failure",
+                                required=True,
+                                error=str(e),
+                                details={"path": str(args.out) if args.out else None},
+                            )
                         logger.error(f"Failed to write output: {e}", exc_info=True)
                         error = format_data_error(
                             message=f"Failed to write output: {e}",
@@ -724,6 +732,12 @@ def main() -> None:
                                     "Skipping output entry with no 'type' key: %r",
                                     out_cfg,
                                 )
+                                result_obj.record_action(
+                                    "configured_output:<missing>",
+                                    "failure",
+                                    error="Output entry has no 'type' key",
+                                    details={"config_keys": sorted(out_cfg)},
+                                )
                                 continue
                             try:
                                 plugin_cls = output_registry.get(out_type)
@@ -735,12 +749,29 @@ def main() -> None:
                                     out_type,
                                     ", ".join(output_registry.list_available()),
                                 )
+                                result_obj.record_action(
+                                    f"configured_output:{out_type}",
+                                    "failure",
+                                    error=f"Unknown output type: {out_type}",
+                                    details={"type": out_type},
+                                )
                                 continue
                             try:
                                 plugin_cls().write(result_obj, out_cfg)
+                                result_obj.record_action(
+                                    f"configured_output:{out_type}",
+                                    "success",
+                                    details={"type": out_type},
+                                )
                             except Exception as e:
                                 logger.error(
                                     f"Configured output '{out_type}' failed: {e}"
+                                )
+                                result_obj.record_action(
+                                    f"configured_output:{out_type}",
+                                    "failure",
+                                    error=str(e),
+                                    details={"type": out_type},
                                 )
 
                 # Exit with the appropriate code from the pipeline

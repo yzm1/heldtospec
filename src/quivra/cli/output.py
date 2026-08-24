@@ -55,49 +55,52 @@ def output_results(
         else ValidationResult.from_pipeline(result, exit_code=0)
     )
     results = result_obj.results
-
-    # `markdown` used to map to the `stdout` plugin, which renders a Rich
-    # table - so `--format markdown` produced box-drawing characters, and
-    # `--format table` produced byte-identical output. There is no markdown
-    # output plugin. Piping the default into a README or a PR comment gave
-    # `┏━━━┳━━━┓`, not a table anyone could read as markdown.
-    if format == OutputFormat.MARKDOWN:
-        _write_markdown(results, output_path)
-        return
-
-    # Map CLI format to plugin name
-    plugin_map = {
-        OutputFormat.TABLE: "stdout",
-        OutputFormat.JSON: "json",
-        OutputFormat.CSV: "csv",
-        OutputFormat.PARQUET: "parquet",
-    }
-
-    plugin_name = plugin_map.get(format)
-    if not plugin_name:
-        raise ConfigError(f"Unsupported output format: {format}")
-
+    action_name = f"output:{format.value}"
+    action_details = {"path": str(output_path) if output_path else None}
     try:
-        plugin_cls = output_registry.get(plugin_name)
-    except KeyError as e:
-        raise ConfigError(f"Output plugin '{plugin_name}' not found.") from e
+        # `markdown` used to map to the `stdout` plugin, which renders a Rich
+        # table - so `--format markdown` produced box-drawing characters.
+        if format == OutputFormat.MARKDOWN:
+            _write_markdown(results, output_path)
+            result_obj.record_action(
+                action_name, "success", required=True, details=action_details
+            )
+            return
 
-    plugin = plugin_cls()
+        plugin_map = {
+            OutputFormat.TABLE: "stdout",
+            OutputFormat.JSON: "json",
+            OutputFormat.CSV: "csv",
+            OutputFormat.PARQUET: "parquet",
+        }
+        plugin_name = plugin_map.get(format)
+        if not plugin_name:
+            raise ConfigError(f"Unsupported output format: {format}")
 
-    # Create config dict
-    config: dict[str, Any] = {}
-    if output_path:
-        config["path"] = str(output_path)
-    # CLI JSON is the documented tabular row list and is consumed directly by
-    # ``watch learn``. Configured JSON outputs default to the versioned result
-    # envelope; this explicit switch preserves the CLI wire format while both
-    # paths consume the same ValidationResult instance.
-    config["envelope"] = False
+        try:
+            plugin_cls = output_registry.get(plugin_name)
+        except KeyError as error:
+            raise ConfigError(f"Output plugin '{plugin_name}' not found.") from error
 
-    try:
+        config: dict[str, Any] = {"envelope": False}
+        if output_path:
+            config["path"] = str(output_path)
+        plugin = plugin_cls()
         plugin.write(result_obj, config)
-    except Exception as e:
-        raise ConfigError(f"Failed to write output: {e}") from e
+        result_obj.record_action(
+            action_name, "success", required=True, details=action_details
+        )
+    except Exception as error:
+        result_obj.record_action(
+            action_name,
+            "failure",
+            required=True,
+            error=str(error),
+            details=action_details,
+        )
+        if isinstance(error, ConfigError):
+            raise
+        raise ConfigError(f"Failed to write output: {error}") from error
 
 
 def _write_markdown(results: pl.DataFrame, output_path: str | Path | None) -> None:

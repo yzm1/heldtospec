@@ -5,7 +5,7 @@ import logging
 import re
 import time
 from collections.abc import Callable, Iterator
-from concurrent.futures import Executor, as_completed
+from concurrent.futures import Executor
 from typing import Any
 
 import polars as pl
@@ -649,7 +649,11 @@ def yield_analysis_task_results(
                 )
             )
 
-        for future in as_completed(futures):
+        # All work is submitted before waiting, so slices still execute in
+        # parallel. Consume futures in submission order to keep the public
+        # metric record order identical to sequential execution; completion
+        # order varies with scheduling and made byte-for-byte results flaky.
+        for future in futures:
             if cancellation_token:
                 cancellation_token.raise_if_cancelled()
             if timeout_ctx:

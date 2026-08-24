@@ -313,6 +313,26 @@ def test_run_pipeline_success(tmp_path, isolated_registry):
     assert progress_updates == [(1, -1)]
 
 
+def test_run_pipeline_with_a_task_but_no_checks_fails_closed(tmp_path):
+    csv_path = tmp_path / "input.csv"
+    csv_path.write_text("col1\n1\n")
+    cfg = RootConfig(
+        data_sources=[
+            DataSourceDefinition(
+                name="ds1", files=[FileSource(alias="input", path=str(csv_path))]
+            )
+        ],
+        analysis_tasks=[AnalysisTask(name="t1", dataset="ds1", scope="table")],
+    )
+
+    result = run_pipeline(cfg)
+
+    assert result.exit_code == ExitCode.METRIC_ERROR
+    assert result.passed is False
+    assert result.records[0]["metric"] == "EVALUATOR_SETUP_ERROR"
+    assert result.records[0]["status"] == "error"
+
+
 # --- _print_available_metrics tests ---
 
 from quivra.cli.introspection import print_available_metrics as _print_available_metrics
@@ -620,9 +640,9 @@ def test_version_metadata_is_not_hardcoded():
     import inspect
 
     import quivra
-    from quivra.cli import main as main_mod
+    from quivra.cli import runner as runner_mod
 
-    source = inspect.getsource(main_mod)
+    source = inspect.getsource(runner_mod._build_public_result)
     assert f'"quivra_version": "{quivra.__version__}"' not in source, (
         "the version is hardcoded next to quivra_version"
     )

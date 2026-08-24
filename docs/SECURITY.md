@@ -7,11 +7,15 @@ Quivra includes built-in capabilities to redact sensitive information from logs.
 ### Usage
 
 **CLI**:
-Use the `--redact-secrets` flag to enable automatic redaction of common secrets (passwords, tokens, keys).
+Automatic redaction of common secrets (passwords, tokens, keys, and credentials
+embedded in URLs) is enabled by default.
 
 ```bash
-quivra -c config.yaml --redact-secrets
+quivra -c config.yaml
 ```
+
+`--no-redact-secrets` disables this protection and should be used only in a
+controlled debugging environment whose logs cannot leave the machine.
 
 **Library**:
 You can use `RedactingFilter` with Python's standard logging.

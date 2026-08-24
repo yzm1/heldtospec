@@ -108,14 +108,15 @@ class ResilientExecutor:
         executor: concurrent.futures.Executor,
         task_name_fn: Callable[[T], str] | None,
     ) -> Iterator[R]:
-        futures = {}
+        futures = []
         for i, item in enumerate(items):
             name = task_name_fn(item) if task_name_fn else f"Item {i}"
             fut = executor.submit(func, item)
-            futures[fut] = name
+            futures.append((fut, name))
 
-        for future in concurrent.futures.as_completed(futures):
-            name = futures[future]
+        # Submission order is the public order. The futures run concurrently,
+        # but completion timing must not reorder otherwise identical results.
+        for future, name in futures:
             try:
                 result = future.result()
                 self.success_count += 1

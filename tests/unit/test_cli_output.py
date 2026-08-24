@@ -5,6 +5,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 
+from quivra.api import ValidationResult
 from quivra.cli.output import OutputFormat, output_results
 from quivra.errors import ConfigError
 
@@ -43,6 +44,23 @@ def test_output_markdown_to_stdout(sample_df, capsys):
     assert "task1" in output
     assert "row_count" in output
     assert "100" in output
+
+
+def test_output_records_action_on_the_same_public_result(sample_df, tmp_path):
+    result = ValidationResult.from_pipeline(sample_df, exit_code=0)
+    output_path = tmp_path / "results.csv"
+
+    output_results(result, OutputFormat.CSV, output_path)
+
+    assert result.action_outcomes == [
+        {
+            "name": "output:csv",
+            "status": "success",
+            "required": True,
+            "error": None,
+            "details": {"path": str(output_path)},
+        }
+    ]
 
 
 def test_output_markdown_empty_df(empty_df, capsys):

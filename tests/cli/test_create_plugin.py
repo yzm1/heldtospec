@@ -183,7 +183,11 @@ class TestTheScaffoldTeachesTheRealValidationResult:
             "violations",
             "exit_code",
             "config",
+            "config_identity",
             "metadata",
+            "task_outcomes",
+            "action_outcomes",
+            "_raw_violations",
         }
 
     def test_the_webhook_payload_carries_the_violations(self):

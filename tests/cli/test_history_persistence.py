@@ -116,6 +116,26 @@ class TestWhatARunRecords:
         assert durations and durations[0] is not None
         assert durations[0] >= 0
 
+    def test_history_uses_the_public_run_and_config_identity(self, tmp_path):
+        db = tmp_path / "h.db"
+        result = run_pipeline(
+            _config(_csv(tmp_path, 1)), store_results=True, db_path=str(db)
+        )
+
+        rows = _rows(db, "SELECT run_id, config_hash FROM runs")
+        assert rows == [
+            (result.metadata["run_id"], result.config_identity),
+        ]
+        assert result.action_outcomes == [
+            {
+                "name": "history",
+                "status": "success",
+                "required": False,
+                "error": None,
+                "details": {"path": str(db), "metric_count": 1},
+            }
+        ]
+
     def test_a_violating_metric_is_recorded_as_failed(self, tmp_path):
         db = tmp_path / "h.db"
         cfg = _config(_csv(tmp_path, 1), threshold={"max": 0})

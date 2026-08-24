@@ -1,3 +1,6 @@
+import time
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
 from quivra.config.models import DegradationPolicy
@@ -166,3 +169,16 @@ def test_max_failures_tolerates_exactly_that_many():
     ex2 = ResilientExecutor(DegradationPolicy(continue_on_error=True, max_failures=2))
     with pytest.raises(RuntimeError, match="Max failures"):
         list(ex2.map(_maybe_fail, [1, 1, 1, 0]))
+
+
+def test_parallel_map_preserves_input_order():
+    executor = ResilientExecutor(DegradationPolicy())
+
+    def finish_in_reverse_order(value):
+        time.sleep((2 - value) * 0.02)
+        return value
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        results = list(executor.map(finish_in_reverse_order, [0, 1, 2], pool))
+
+    assert results == [0, 1, 2]

@@ -92,7 +92,7 @@ def test_json_output_uses_versioned_public_result_envelope():
 
         assert result.returncode == 0, result.stderr
         payload = json.loads((tmpdir / "out_results.json").read_text(encoding="utf-8"))
-        assert payload["schema_version"] == "1.0"
+        assert payload["schema_version"] == "2.0"
         assert payload["passed"] is True
         assert payload["exit_code"] == 0
         assert payload["total_results"] == len(payload["results"])

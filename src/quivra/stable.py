@@ -27,10 +27,12 @@ Stability:
 
     - ``validate``, ``validate_config``, ``register`` - signature and behavior
       stable within API version 1.x.
-    - ``ValidationResult`` - public attributes (``passed``, ``results``,
-      ``violations``, ``exit_code``, ``config``, ``metadata`` and
-      ``schema_version``) and methods (``from_pipeline()``, ``to_dict()``,
-      ``to_json()``) stable within 1.x; internal implementation may change.
+    - ``ValidationResult`` - public attributes (``passed``, ``status``,
+      ``results``, ``records``, ``violations``, ``exit_code``, ``config``,
+      ``config_identity``, ``metadata``, ``task_outcomes``,
+      ``action_outcomes`` and ``schema_version``) and methods
+      (``from_pipeline()``, ``record_action()``, ``to_dict()``, ``to_json()``)
+      stable within 1.x; internal implementation may change.
     - ``RootConfig`` - public attributes stable within 1.x; new optional
       attributes may be added.
     - ``QuivraError`` - exception hierarchy stable within 1.x. Every error

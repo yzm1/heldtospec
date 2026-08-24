@@ -19,7 +19,7 @@ their actionable findings were fixed; their history remains available in Git.
 inventoried the then-current 249 tracked Python files under `src/quivra`, parsed
 every file with the Python AST, ran the static gates and full test suite, and
 manually re-read each file. One inert helper was subsequently deleted, leaving
-248 tracked files (42,498 lines). Every current path still has an inline
+248 tracked files (42,531 lines). Every current path still has an inline
 **Codex rescan** marker; the deleted helper retains a historical marker so its
 removal is auditable. Findings and follow-ups are recorded beside affected files
 rather than in a detached appendix.
@@ -29,7 +29,7 @@ collection failed because `tests/integration/test_remote_sources.py` imported
 four modules through `src.quivra`, which is not an installed package path. The
 test now imports the public `quivra` package and is included in the full run.
 
-- **Inventory:** 248 tracked Python files under `src/quivra`, 42,498 LOC. The
+- **Inventory:** 248 tracked Python files under `src/quivra`, 42,531 LOC. The
   earlier 255/35,459 and 249/41,022 figures were snapshots taken with different
   path globs and are not current inventory claims.
 - **Order:** alphabetical by path — deterministic, so the audit is resumable
@@ -45,7 +45,7 @@ test now imports the public `quivra` package and is included in the full run.
 
 The Codex rescan added 20 reproduced findings (331–350); all were fixed and
 backed by regression tests. Follow-up passes continued the same rule through
-Finding 394: repair a reproduction before describing current behavior. Historical “fails at HEAD”
+Finding 396: repair a reproduction before describing current behavior. Historical “fails at HEAD”
 language below refers to the pre-fix checkpoint used to prove a regression
 test’s teeth, not the current checkout.
 
@@ -105,7 +105,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 248 |
 | Current paths with an inline rescan marker | 248 of 248 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 395 |
+| Numbered findings recorded chronologically | 396 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -1237,7 +1237,7 @@ inspecting another); the `error` branch of `to_output_row` is exclusive of
 neither `value` nor `details`, matching the docstring; `from_legacy` returns an
 existing `MetricResult` identically (`is` check) rather than copying.
 
-### ⚠️ `pipeline_executor.py` — 398 LOC — pipeline orchestration
+### ⚠️ `pipeline_executor.py` — 595 LOC — pipeline orchestration
 
 **Codex rescan — `src/quivra/pipeline_executor.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
@@ -1247,6 +1247,13 @@ direct low-level executor call adapts its terminal state to
 `ValidationResult`, while abnormal `BaseException` paths still send one public
 failure result before propagating. Tests cover direct and production paths and
 prove the runner passes the identical returned instance.
+
+**Finding 396 remediation:** the direct-executor adapter shared a boundary bug
+with the CLI runner: after avoiding a false error summary for ordinary threshold
+violations, it also omitted the summary for genuine metric exceptions. It now
+uses the shared error-record predicate to retain a `TASK_EXECUTION_ERROR`
+summary only for actual metric errors; no-record task failures remain
+`DATASOURCE_ERROR`.
 
 Builds sources, runs tasks, applies the degradation policy and computes the
 final run status. Two findings from earlier passes already landed here (the
@@ -3949,7 +3956,7 @@ verification caught it still failing.
 Also tidied: the optional-Rich guard imported `Progress as RichProgress` and
 never used the name.
 
-### ⚠️ `cli/runner.py` — 386 LOC — pipeline orchestration for the CLI
+### ⚠️ `cli/runner.py` — 666 LOC — pipeline orchestration for the CLI
 
 **Codex rescan — `src/quivra/cli/runner.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
@@ -3963,6 +3970,15 @@ persists its exact identity and normalized statuses, preserves full returned
 records in streaming mode, records history/stream actions, and gives terminal
 hooks the same object. History, stream, empty-work, and identity regressions
 cover the complete path.
+
+**Finding 396 — HIGH (fixed): distinguishing threshold failures from execution
+failures dropped genuine metric-error summaries.** A task whose metric raised
+still returned its individual error records, but the runner no longer emitted
+the task-level summary promised by the legacy and public result contract. The
+runner now suppresses summaries only for cleanly executed threshold violations,
+retains one `TASK_EXECUTION_ERROR` summary for metric exceptions, and reserves
+`DATASOURCE_ERROR` for tasks that produced no records. Regressions cover both
+branches.
 
 **Codex follow-up (fixed):** capability filtering temporarily replaced
 `cfg.analysis_tasks` and restored it only on the ordinary return path. Hooks

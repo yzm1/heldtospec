@@ -1,12 +1,14 @@
 # API and Configuration Versioning
 
-Quivra has two distinct versions:
+Quivra has three distinct versions:
 
 - the installed package version, available as `quivra.__version__` and through
   `quivra --version`;
-- the YAML configuration schema version, currently `v0.2`.
+- the YAML configuration schema version, currently `v0.2`;
+- the serialized `ValidationResult` envelope version, currently `2.0`.
 
 The package is currently `0.3.x`; that does not imply a `v0.3` config schema.
+Neither package nor configuration versions imply a result-envelope version.
 
 ## Configuration Schema
 
@@ -101,10 +103,12 @@ package when reproducibility across deployments matters.
 
 The direct CLI JSON, CSV, and Parquet formats serialize the result table. YAML
 and JUnit use their validation-report formatters. Configured JSON output targets
-may additionally wrap results with run metadata, pass/fail state, and
+default to the full envelope with run metadata, pass/fail state, and
 violations. Consumers should choose one output mode, pin the package version,
 and validate the fields they rely on rather than assuming every format shares a
-single envelope.
+single wire format. All runtime output implementations consume the same
+`ValidationResult` instance; `ValidationResult.to_dict()` and `to_json()` are
+the canonical full envelope when a consumer needs every field.
 
 ## Upgrade Practice
 

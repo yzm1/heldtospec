@@ -76,8 +76,8 @@ never be confused with a completed data-validation run.
 
 ### Metric record
 
-Every metric record has stable required keys: task, metric, scope, column or
-slice identity, value, status, duration, details, error, and metric/plugin
+Every metric record has stable required keys: task, dataset, metric, scope,
+column, slice identity, value, status, `duration_ms`, details, error, and metric/plugin
 identity. Slice metadata cannot overwrite those reserved keys. Non-finite and
 extension-provided values must serialize to standards-compliant JSON.
 

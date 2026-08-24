@@ -2,9 +2,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from quivra.api import ValidationResult
+from quivra.cli.runner import run_pipeline
 from quivra.config import AnalysisTask, DataSourceDefinition, RootConfig
 from quivra.hooks.base import PipelineHook
 from quivra.pipeline_executor import PipelineExecutor
+from quivra.results import ExecutionStatus, RunResult, TaskResult
 
 
 class MockHook(PipelineHook):
@@ -99,7 +102,8 @@ def test_hooks_lifecycle(mock_run_task, mock_build_ds, clean_executor):
     assert hook.call_counts["on_task_error"] == 0
 
     assert hook.call_counts["on_pipeline_end"] == 1
-    assert hook.last_run_result == result
+    assert isinstance(hook.last_run_result, ValidationResult)
+    assert hook.last_run_result.task_outcomes[0]["name"] == result.tasks[0].task_name
 
 
 @patch("quivra.pipeline_executor.build_dataset")
@@ -288,3 +292,39 @@ class TestHooksCanBeRegisteredInProcess:
         """The easy mistake, and `hooks.append` accepted it silently."""
         with pytest.raises(TypeError, match="PipelineHook"):
             clean_executor.hook_manager.register(_Recording)
+
+
+def test_runner_terminal_hook_receives_the_exact_public_result_instance():
+    """Production hooks and callers must observe one canonical object."""
+    execution = RunResult(
+        status=ExecutionStatus.SUCCESS,
+        tasks=[
+            TaskResult(
+                task_name="t",
+                status=ExecutionStatus.SUCCESS,
+                records=[{"metric": "m", "value": 1}],
+            )
+        ],
+        start_time=1.0,
+        end_time=2.0,
+    )
+    pipeline_executor = MagicMock()
+    pipeline_executor.execute.return_value = execution
+    cfg = RootConfig(
+        analysis_tasks=[
+            AnalysisTask(
+                name="t",
+                dataset="ds",
+                scope="each_column",
+                columns={"a": []},
+            )
+        ]
+    )
+
+    with (
+        patch("quivra.cli.runner.PipelineExecutor", return_value=pipeline_executor),
+        patch("quivra.cli.runner.get_scope", return_value=None),
+    ):
+        result = run_pipeline(cfg)
+
+    pipeline_executor.hook_manager.on_pipeline_end.assert_called_once_with(result)

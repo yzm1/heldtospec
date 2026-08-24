@@ -41,7 +41,7 @@ def test_s3_output_json(mock_fs):
     written_json = json.loads(args[0])
 
     assert written_json["metadata"]["user"] == "test"
-    assert written_json["schema_version"] == "1.0"
+    assert written_json["schema_version"] == "2.0"
     assert len(written_json["results"]) == 2
     assert written_json["results"][0]["col1"] == 1
 
@@ -203,7 +203,7 @@ class TestS3FailuresAreMasked:
         messages = " ".join(record.getMessage() for record in caplog.records)
         assert messages, "the failure was not logged"
         assert "hunter2" not in messages, messages
-        assert "****" in messages, messages
+        assert "minio.internal" in messages, messages
 
     def test_the_masker_is_called_by_this_module(self):
         import inspect

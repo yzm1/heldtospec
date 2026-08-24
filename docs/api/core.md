@@ -30,9 +30,12 @@ else:
         print(f"{violation['metric']}[{violation['column']}] was {violation['value']}")
 ```
 
-`ValidationResult.results` is a Polars DataFrame. Threshold violations are
-returned in `violations`. The versioned `to_dict()` and `to_json()` envelope is
-the supported serialization boundary for outputs and orchestrators.
+`ValidationResult.results` is the raw Polars DataFrame; `records` is the
+ordered, normalized, JSON-safe record view. Threshold violations are returned
+in `violations`, while task and external-effect state is available through
+`task_outcomes` and `action_outcomes`. The versioned `to_dict()` and
+`to_json()` envelope is the supported serialization boundary for outputs and
+orchestrators.
 Configuration and execution failures can raise a `QuivraError` subclass.
 
 ## Pipeline executor

@@ -3,8 +3,9 @@ from typing import TYPE_CHECKING
 import polars as pl
 
 if TYPE_CHECKING:
+    from ..api import ValidationResult
     from ..config import AnalysisTask, RootConfig
-    from ..results import RunResult, TaskResult
+    from ..results import TaskResult
 
 
 class PipelineHook:
@@ -35,6 +36,6 @@ class PipelineHook:
         """Called when a task execution fails."""
         pass
 
-    def on_pipeline_end(self, result: "RunResult") -> None:
-        """Called when pipeline execution finishes. result is RunResult."""
+    def on_pipeline_end(self, result: "ValidationResult") -> None:
+        """Called once when a pipeline finishes with its public result."""
         pass

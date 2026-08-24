@@ -23,6 +23,13 @@ import pytest
 from quivra.cli.parser import create_parser
 
 
+def test_secret_redaction_is_enabled_by_default_and_can_be_disabled():
+    parser = create_parser()
+
+    assert parser.parse_args([]).redact_secrets is True
+    assert parser.parse_args(["--no-redact-secrets"]).redact_secrets is False
+
+
 def _all_actions(parser, seen=None):
     """Every action in the parser, descending through subparsers."""
     seen = seen if seen is not None else []

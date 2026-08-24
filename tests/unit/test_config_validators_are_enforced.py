@@ -250,11 +250,13 @@ class TestEndToEnd:
         )
 
     def test_a_validator_only_gate_fails_the_run(self, csv):
-        _, code, violations = run_pipeline(
+        frame, code, violations = run_pipeline(
             self._cfg(csv, validators={METRIC: _validator(max_value=0)})
         )
         assert code == ExitCode.THRESHOLD_VIOLATION
         assert len(violations) == 1
+        assert "DATASOURCE_ERROR" not in frame["metric"].to_list()
+        assert "TASK_EXECUTION_ERROR" not in frame["metric"].to_list()
 
     def test_a_validator_beats_a_passing_threshold_end_to_end(self, csv):
         _, code, violations = run_pipeline(

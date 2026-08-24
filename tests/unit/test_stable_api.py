@@ -80,8 +80,9 @@ class TestValidationResult:
         assert len(result.results) == 1
         assert result.violations == []
         assert result.exit_code == 0
-        assert result.metadata == {}
-        assert result.schema_version == "1.0"
+        assert result.metadata["run_id"]
+        assert result.metadata["timestamp"].endswith("+00:00")
+        assert result.schema_version == "2.0"
 
     def test_validation_result_repr(self):
         """Test ValidationResult string representation."""

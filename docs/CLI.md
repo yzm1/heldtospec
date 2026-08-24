@@ -60,7 +60,7 @@ their own options; use `quivra <command> --help` for those.
 | `-q`, `--quiet` | Suppress non-error console output. |
 | `--log-level <level>` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL`. |
 | `--log-format <format>` | `text` or structured `json`. |
-| `--redact-secrets` | Redact credentials and common secret forms in logs. |
+| `--redact-secrets` / `--no-redact-secrets` | Enable or disable log redaction; enabled by default. |
 
 ### History and Trends
 

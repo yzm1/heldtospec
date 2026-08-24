@@ -24,12 +24,13 @@ class MyOutput(OutputTarget):
         # Send or store rows here.
 ```
 
-The public result provides a Polars `results` DataFrame, `passed`, `exit_code`,
-a list of `violations`, the resolved `config`, and `metadata`. CLI-configured
-outputs populate metadata with a timestamp, duration, Quivra version, metric
-count, and violation count. `result.to_dict()` and `result.to_json()` produce
-the versioned public envelope; use them instead of assembling a second result
-shape in a plugin.
+The public result provides the raw Polars `results` DataFrame, normalized
+`records`, `passed`, `status`, `exit_code`, `violations`, `task_outcomes`,
+`action_outcomes`, the resolved `config`, `config_identity`, and `metadata`.
+CLI-configured outputs populate metadata with a run ID, UTC timestamp,
+duration, Quivra version, metric count, and violation count.
+`result.to_dict()` and `result.to_json()` produce the versioned public
+envelope; use them instead of assembling a second result shape in a plugin.
 
 ## Register an output
 
@@ -239,9 +240,11 @@ Use `push_gateway` instead of `file_path` for a Pushgateway and optionally set
 
 ## Failure behavior
 
-Configured output failures are logged after validation and do not replace the
-validation exit code. Plugins should therefore log enough destination context
-to diagnose delivery failures while redacting credentials.
+Configured output attempts append a `configured_output:<type>` entry to
+`result.action_outcomes`. Failures are also logged after validation and do not
+replace the validation exit code. Plugins should provide enough destination
+context to diagnose delivery failures while never including credentials in an
+exception or log message.
 
 ## See also
 

@@ -1,9 +1,11 @@
 import time
 from concurrent.futures import Executor
+from datetime import datetime, timezone
 from pathlib import Path
 
 import polars as pl
 
+from ..api import ValidationResult
 from ..cancellation import CancellationToken
 from ..config import RootConfig
 from ..errors import ConfigError, ExitCode
@@ -13,7 +15,7 @@ from ..history import HistoricalMetricResult, HistoricalRun, ResultStore
 from ..log import logger
 from ..pipeline_executor import PipelineExecutor
 from ..progress import ProgressCallback
-from ..results import DegradationMode, ExecutionStatus
+from ..results import DegradationMode, ExecutionStatus, TaskResult
 from ..retry import RetryPolicy
 from ..sampling import SamplingConfig
 from ..scopes.strategies import get_scope
@@ -71,7 +73,7 @@ def run_pipeline(
     baseline_runs: int = 5,
     baseline_tolerance: float | None = None,
     on_progress: ProgressCallback | None = None,
-) -> tuple[pl.DataFrame, ExitCode, list[ThresholdViolation]]:
+) -> ValidationResult:
     """
     Orchestrates the data pipeline execution.
 
@@ -97,7 +99,8 @@ def run_pipeline(
         on_progress: Optional callback receiving completed and total slice counts.
 
     Returns:
-        A tuple of (results_dataframe, exit_code, violations).
+        The canonical ValidationResult. It remains iterable as the historical
+        ``(results_dataframe, exit_code, violations)`` tuple.
     """
 
     # The health endpoints existed and reported fiction: nothing anywhere
@@ -111,6 +114,45 @@ def run_pipeline(
     run_started_at = time.perf_counter()
 
     logger.info("Initializing pipeline executor...")
+
+    if not validate_only and not cfg.analysis_tasks:
+        # A runtime validation with no checks proves nothing. The CLI already
+        # rejects this shape, but the library API reaches this function
+        # directly and previously returned a green, zero-row result.
+        df = results_to_dataframe(
+            [
+                {
+                    "task_name": "__pipeline__",
+                    "dataset": None,
+                    "scope": None,
+                    "column": None,
+                    "metric": "TASK_CONFIG_ERROR",
+                    "value": "Configuration defines no analysis tasks",
+                    "error": "Configuration defines no analysis tasks",
+                    "duration_ms": 0.0,
+                }
+            ]
+        )
+        health.record_run_complete(
+            duration_ms=(time.perf_counter() - run_started_at) * 1000,
+            success=False,
+        )
+        return ValidationResult.from_pipeline(
+            df,
+            ExitCode.CONFIG_ERROR,
+            config=cfg,
+            metadata={"config_only": False},
+            task_outcomes=[
+                {
+                    "name": "__pipeline__",
+                    "status": "config_error",
+                    "record_count": 1,
+                    "violation_count": 0,
+                    "duration_seconds": 0.0,
+                    "error": "Configuration defines no analysis tasks",
+                }
+            ],
+        )
 
     # 1. Validation Logic
     # We still perform initial validation as before if requested
@@ -186,7 +228,23 @@ def run_pipeline(
             detail = "; ".join(f"{k}: {v}" for k, v in validation_failures.items())
             raise ConfigError(f"Task configuration errors: {detail}")
         logger.info("Config validated successfully (no metrics executed).")
-        return results_to_dataframe([]), ExitCode.SUCCESS, []
+        return ValidationResult.from_pipeline(
+            results_to_dataframe([]),
+            ExitCode.SUCCESS,
+            config=cfg,
+            metadata={"config_only": True},
+            task_outcomes=[
+                {
+                    "name": task.name,
+                    "status": "validated",
+                    "record_count": 0,
+                    "violation_count": 0,
+                    "duration_seconds": 0.0,
+                    "error": None,
+                }
+                for task in original_tasks
+            ],
+        )
 
     # Resolve the degradation policy. An explicit argument wins; otherwise the
     # config's own policy decides. Previously this read only the argument, so
@@ -204,6 +262,7 @@ def run_pipeline(
         streaming=streaming,
         profile_timing=profile_timing,
         batch_metrics=batch_metrics,
+        defer_terminal_hooks=True,
     )
 
     result = pipeline_exec.execute(
@@ -244,13 +303,23 @@ def run_pipeline(
         all_records.extend(task.records)
         all_violations.extend(task.violations)
 
-        if task.error:
+        # Threshold violations can set TaskResult.error even though the task
+        # produced valid metric records. Do not invent an execution-error row
+        # for those. Genuine metric errors still need their task summary, while
+        # a task with no records represents a failed or unavailable source.
+        has_metric_errors = any(is_error_record(record) for record in task.records)
+        if task.error and (not task.records or has_metric_errors):
             all_records.append(
                 {
                     "task_name": task.task_name,
                     "dataset": task_sources.get(task.task_name),
-                    "metric": "DATASOURCE_ERROR",
+                    "metric": (
+                        "TASK_EXECUTION_ERROR"
+                        if has_metric_errors
+                        else "DATASOURCE_ERROR"
+                    ),
                     "value": task.error,
+                    "error": task.error,
                     "column": None,
                     "scope": None,
                 }
@@ -299,11 +368,28 @@ def run_pipeline(
 
     # Convert records to DataFrame using proper serialization
     df = results_to_dataframe(all_records)
+    if df.is_empty() and exit_code == ExitCode.SUCCESS:
+        message = "Pipeline completed without executing any metric checks"
+        all_records.append(
+            {
+                "task_name": "__pipeline__",
+                "dataset": None,
+                "scope": None,
+                "column": None,
+                "metric": "NO_CHECKS_EXECUTED",
+                "value": message,
+                "error": message,
+                "duration_ms": 0.0,
+            }
+        )
+        validation_failures["__pipeline__"] = message
+        df = results_to_dataframe(all_records)
+        exit_code = ExitCode.CONFIG_ERROR
 
-    # --- HISTORY & PERSISTENCE ---
+    history_store: ResultStore | None = None
     if store_results or compare_to_baseline:
         try:
-            store = ResultStore(db_path)
+            history_store = ResultStore(db_path)
 
             # The comparison runs BEFORE the save. It used to run after, so
             # `get_baseline_metric` returned the current run as part of its own
@@ -330,7 +416,7 @@ def run_pipeline(
                     col = record.get("column")
 
                     # Retrieve baseline values
-                    baseline_values = store.get_baseline_metric(
+                    baseline_values = history_store.get_baseline_metric(
                         source_name=t_name,
                         metric_name=m_name,
                         column_name=col,
@@ -399,107 +485,53 @@ def run_pipeline(
                         except (ValueError, TypeError):
                             pass
 
-            if store_results:
-                import hashlib
-                import uuid
-                from datetime import datetime, timezone
-
-                # Generate a rough hash of the active configuration to detect changes
-                # In a real scenario, this should be deterministic canonical JSON/YAML
-                config_repr = str([t.model_dump_json() for t in cfg.analysis_tasks])
-                # usedforsecurity=False: this is a change-detection
-                # fingerprint, not a security digest, and a bare hashlib.md5()
-                # raises ValueError on a FIPS-enabled interpreter - which would
-                # take down --store-results on a compliant host.
-                config_hash = hashlib.md5(
-                    config_repr.encode("utf-8"), usedforsecurity=False
-                ).hexdigest()
-
-                # Determine status string.
-                #
-                # This tested three of the ten ExitCode values and defaulted
-                # everything else to "success", so six failure modes were
-                # recorded as successful runs. Verified end-to-end: a config
-                # whose data source did not exist exited 2 (DATA_ERROR) and
-                # stored `status='success'`. Enumerated rather than defaulted,
-                # so a new exit code shows up as "unknown" instead of "success".
-                status_str = RUN_STATUS_BY_EXIT_CODE.get(exit_code, "unknown")
-
-                run_id = str(uuid.uuid4())
-                timestamp = datetime.now(timezone.utc)
-
-                run_model = HistoricalRun(
-                    run_id=run_id,
-                    timestamp=timestamp,
-                    config_hash=config_hash,
-                    status=status_str,
-                    # Declared on the model and given a column in the schema,
-                    # but never passed - every stored run had duration_ms NULL.
-                    # The value is computed four lines below this block for
-                    # `health.record_run_complete`.
-                    duration_ms=int((time.perf_counter() - run_started_at) * 1000),
-                    metadata={"project_name": "default", "environment": "local"},
-                )
-
-                # `HistoricalMetricResult.passed` defaults to True and was never
-                # set, so every row in the history said the metric passed -
-                # including a column_null_percentage of 25.0 against `max: 0`.
-                # Keyed on (metric, column) because ThresholdViolation carries
-                # no task name; two tasks sharing a metric and column would both
-                # be marked failed, which is the safe direction to be wrong in.
-                violated = {(v.metric, v.column) for v in all_violations}
-
-                metric_results = []
-                for record in all_records:
-                    # Skip error records
-                    if is_error_record(record):
-                        continue
-                    if record.get("metric") in (
-                        "DATASOURCE_ERROR",
-                        "TASK_CONFIG_ERROR",
-                    ):
-                        continue
-
-                    # Convert value to native types if possible
-                    val = record.get("value")
-                    val_float: float | None = None
-                    val_str: str | None = None
-
-                    if isinstance(val, (int, float)) and not isinstance(val, bool):
-                        val_float = float(val)
-                    elif val is not None and hasattr(val, "item"):  # numpy types
-                        native_value = val.item()
-                        try:
-                            val_float = float(native_value)
-                        except (ValueError, TypeError):
-                            val_str = str(native_value)
-                    else:
-                        val_str = str(val)
-
-                    metric_results.append(
-                        HistoricalMetricResult(
-                            run_id=run_id,
-                            source_name=record.get("task_name", "unknown"),
-                            metric_name=record.get("metric", "unknown"),
-                            column_name=record.get("column"),
-                            metric_value=val_float,
-                            metric_value_str=val_str,
-                            attributes={"scope": record.get("scope") or "global"},
-                            passed=(
-                                record.get("metric"),
-                                record.get("column"),
-                            )
-                            not in violated,
-                        )
-                    )
-
-                store.save_run(run_model, metric_results)
-                logger.info(
-                    f"Persisted {len(metric_results)} metric results to {db_path}"
-                )
-
         except Exception as e:
             logger.error(f"History operation failed: {e}")
+            if compare_to_baseline:
+                all_records.append(
+                    {
+                        "task_name": "__pipeline__",
+                        "dataset": None,
+                        "scope": None,
+                        "column": None,
+                        "metric": "HISTORY_BASELINE_ERROR",
+                        "value": str(e),
+                        "error": str(e),
+                        "duration_ms": 0.0,
+                    }
+                )
+                df = results_to_dataframe(all_records)
+                exit_code = ExitCode.DATA_ERROR
+
+    public_result = _build_public_result(
+        df,
+        exit_code,
+        all_violations,
+        cfg,
+        result.tasks,
+        run_started_at,
+        validation_failures=validation_failures,
+    )
+
+    if store_results:
+        try:
+            if history_store is None:
+                history_store = ResultStore(db_path)
+            metric_count = _persist_history(public_result, history_store)
+            public_result.record_action(
+                "history",
+                "success",
+                details={"path": db_path, "metric_count": metric_count},
+            )
+            logger.info("Persisted %d metric results to %s", metric_count, db_path)
+        except Exception as e:
+            logger.error("History operation failed: %s", e)
+            public_result.record_action(
+                "history",
+                "failure",
+                error=str(e),
+                details={"path": db_path},
+            )
 
     health.record_run_complete(
         duration_ms=(time.perf_counter() - run_started_at) * 1000,
@@ -507,11 +539,128 @@ def run_pipeline(
     )
 
     if stream_output_path:
-        # Ensure parent directory exists
-        stream_output_path.parent.mkdir(parents=True, exist_ok=True)
-        # Write to parquet using streaming sink
-        df.lazy().sink_parquet(stream_output_path)
-        # Return empty DataFrame to mimic streaming behavior (reduce memory usage in caller)
-        return pl.DataFrame(), exit_code, all_violations
+        try:
+            # Ensure parent directory exists
+            stream_output_path.parent.mkdir(parents=True, exist_ok=True)
+            # Write to parquet using streaming sink
+            df.lazy().sink_parquet(stream_output_path)
+            public_result.metadata["stream_output_path"] = str(stream_output_path)
+            public_result.record_action(
+                "stream_output",
+                "success",
+                required=True,
+                details={"path": str(stream_output_path)},
+            )
+        except Exception as error:
+            public_result.record_action(
+                "stream_output",
+                "failure",
+                required=True,
+                error=str(error),
+                details={"path": str(stream_output_path)},
+            )
+            pipeline_exec.hook_manager.on_pipeline_end(public_result)
+            raise
+    pipeline_exec.hook_manager.on_pipeline_end(public_result)
+    return public_result
 
-    return df, exit_code, all_violations
+
+def _build_public_result(
+    frame: pl.DataFrame,
+    exit_code: ExitCode,
+    violations: list[ThresholdViolation],
+    config: RootConfig,
+    tasks: list[TaskResult],
+    started_at: float,
+    *,
+    validation_failures: dict[str, str] | None = None,
+) -> ValidationResult:
+    """Convert execution-domain state once, after metric truth is complete."""
+    from .. import __version__
+
+    metadata = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "duration_seconds": time.perf_counter() - started_at,
+        "quivra_version": __version__,
+        "metrics_count": frame.height,
+        "violations_count": len(violations),
+        "config_only": False,
+    }
+    task_outcomes = [
+        {
+            "name": task.task_name,
+            "status": task.status.value,
+            "record_count": len(task.records),
+            "violation_count": len(task.violations),
+            "duration_seconds": task.duration_seconds,
+            "error": task.error,
+        }
+        for task in tasks
+    ]
+    task_outcomes.extend(
+        {
+            "name": name,
+            "status": "config_error",
+            "record_count": 1,
+            "violation_count": 0,
+            "duration_seconds": 0.0,
+            "error": error,
+        }
+        for name, error in (validation_failures or {}).items()
+    )
+    return ValidationResult.from_pipeline(
+        frame,
+        exit_code,
+        violations,
+        config=config,
+        metadata=metadata,
+        task_outcomes=task_outcomes,
+    )
+
+
+def _persist_history(result: ValidationResult, store: ResultStore) -> int:
+    """Persist the canonical result and return the number of metric rows."""
+    timestamp = datetime.fromisoformat(str(result.metadata["timestamp"]))
+    run_id = str(result.metadata["run_id"])
+    run_model = HistoricalRun(
+        run_id=run_id,
+        timestamp=timestamp,
+        config_hash=result.config_identity or "unknown",
+        status=RUN_STATUS_BY_EXIT_CODE.get(ExitCode(result.exit_code), "unknown"),
+        duration_ms=int(float(result.metadata.get("duration_seconds", 0.0)) * 1000),
+        metadata={"project_name": "default", "environment": "local"},
+    )
+
+    metric_results: list[HistoricalMetricResult] = []
+    for record in result.records:
+        if record["status"] == "error":
+            continue
+        val = record.get("value")
+        val_float: float | None = None
+        val_str: str | None = None
+        if isinstance(val, (int, float)) and not isinstance(val, bool):
+            val_float = float(val)
+        elif val is not None:
+            try:
+                val_float = float(val)
+            except (ValueError, TypeError):
+                val_str = str(val)
+
+        metric_results.append(
+            HistoricalMetricResult(
+                run_id=run_id,
+                source_name=str(record.get("task", "unknown")),
+                metric_name=str(record.get("metric", "unknown")),
+                column_name=record.get("column"),
+                metric_value=val_float,
+                metric_value_str=val_str,
+                attributes={
+                    "scope": record.get("scope") or "global",
+                    "slice": record.get("slice", {}),
+                },
+                passed=record["status"] not in {"failed", "error"},
+            )
+        )
+
+    store.save_run(run_model, metric_results)
+    return len(metric_results)

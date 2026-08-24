@@ -1,3 +1,4 @@
+import time
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
@@ -123,3 +124,34 @@ def test_yield_analysis_task_results_parallel_exception(executor):
         success_results = [r for r in results if r["metric"] == "result"]
         assert len(success_results) == 1
         assert success_results[0]["slice_value"] == "B"
+
+
+def test_parallel_slice_results_preserve_configured_order(executor):
+    task = AnalysisTask(
+        name="test_task",
+        dataset="test_ds",
+        scope="per_group",
+        columns={"val": ["basic_stats"]},
+        group_by=["group"],
+    )
+    iterator = [
+        (pl.DataFrame({"val": [index]}), {"position": index}) for index in range(3)
+    ]
+
+    def finish_in_reverse_order(
+        _data_slice,
+        meta_info,
+        _task_config,
+        _references_dict,
+        _streaming=False,
+        _batch_metrics=True,
+    ):
+        time.sleep((2 - meta_info["position"]) * 0.02)
+        return [{"position": meta_info["position"]}]
+
+    with patch(
+        "quivra.evaluator._process_slice_safe", side_effect=finish_in_reverse_order
+    ):
+        results = list(yield_analysis_task_results(task, iterator, executor=executor))
+
+    assert [result["position"] for result in results] == [0, 1, 2]

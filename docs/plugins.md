@@ -162,6 +162,10 @@ from quivra.hooks.base import PipelineHook
 class AuditHook(PipelineHook):
     def on_task_error(self, task, error):
         print(f"{task.name}: {error}")
+
+    def on_pipeline_end(self, result):
+        # The same quivra.ValidationResult returned to the caller.
+        print(result.status, result.metadata["run_id"])
 ```
 
 ```toml
@@ -171,7 +175,8 @@ audit = "my_package.hooks:AuditHook"
 
 Available callbacks are `on_pipeline_start`, `on_data_source_loaded`,
 `on_task_start`, `on_task_success`, `on_task_error`, and `on_pipeline_end`.
-Hook exceptions are logged and do not stop other hooks from running.
+The terminal callback receives the canonical `ValidationResult`. Hook
+exceptions are logged and do not stop other hooks from running.
 
 ## Package layout
 

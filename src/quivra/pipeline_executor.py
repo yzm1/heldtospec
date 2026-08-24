@@ -8,6 +8,7 @@ import polars as pl
 from rich.console import Console
 from rich.table import Table
 
+from .api import ValidationResult
 from .cancellation import CancellationToken
 from .config import AnalysisTask, RootConfig
 from .dag import build_dataset
@@ -18,6 +19,7 @@ from .evaluator import (
 )
 from .hooks import HookManager
 from .log import logger
+from .output.processing import results_to_dataframe
 from .progress import ProgressCallback
 from .resilience import ResilientExecutor
 from .resources import get_current_memory_usage
@@ -25,6 +27,77 @@ from .results import DegradationMode, ExecutionStatus, RunResult, TaskResult
 from .retry import RetryPolicy
 from .sampling import SamplingConfig
 from .timeout import TimeoutContext
+
+
+def _canonical_hook_result(cfg: RootConfig, result: RunResult) -> ValidationResult:
+    """Adapt a direct executor run to the public terminal-hook contract.
+
+    The CLI runner defers this notification until it has added baseline,
+    history, and streaming outcomes. Direct ``PipelineExecutor`` users still
+    receive a terminal event, but hooks never have to understand ``RunResult``.
+    """
+    task_sources = {
+        task.name: task.data_source_name for task in (cfg.analysis_tasks or [])
+    }
+    records: list[dict[str, Any]] = []
+    violations: list[Any] = []
+    for task in result.tasks:
+        for raw_record in task.records:
+            record = dict(raw_record)
+            record["task_name"] = task.task_name
+            record["dataset"] = task_sources.get(task.task_name)
+            records.append(record)
+        violations.extend(task.violations)
+        has_metric_errors = any(is_error_record(record) for record in task.records)
+        if task.error and (not task.records or has_metric_errors):
+            records.append(
+                {
+                    "task_name": task.task_name,
+                    "dataset": task_sources.get(task.task_name),
+                    "metric": (
+                        "TASK_EXECUTION_ERROR"
+                        if has_metric_errors
+                        else "DATASOURCE_ERROR"
+                    ),
+                    "value": task.error,
+                    "error": task.error,
+                }
+            )
+
+    exit_code = ExitCode.SUCCESS
+    if result.status == ExecutionStatus.FAILURE:
+        exit_code = ExitCode.METRIC_ERROR
+    elif result.status == ExecutionStatus.PARTIAL:
+        exit_code = ExitCode.PARTIAL_SUCCESS
+    if result.global_errors and exit_code != ExitCode.PARTIAL_SUCCESS:
+        exit_code = ExitCode.DATA_ERROR
+    if violations and not any(is_error_record(record) for record in records):
+        exit_code = ExitCode.THRESHOLD_VIOLATION
+
+    return ValidationResult.from_pipeline(
+        results_to_dataframe(records),
+        exit_code,
+        violations,
+        # A few low-level executor tests intentionally supply a spec'd
+        # MagicMock. It is useful as execution scaffolding but is not a
+        # resolved configuration and cannot have a stable identity.
+        config=cfg if type(cfg) is RootConfig else None,
+        metadata={
+            "duration_seconds": max(0.0, result.end_time - result.start_time),
+            "config_only": False,
+        },
+        task_outcomes=[
+            {
+                "name": task.task_name,
+                "status": task.status.value,
+                "record_count": len(task.records),
+                "violation_count": len(task.violations),
+                "duration_seconds": task.duration_seconds,
+                "error": task.error,
+            }
+            for task in result.tasks
+        ],
+    )
 
 
 class PipelineExecutor:
@@ -38,6 +111,7 @@ class PipelineExecutor:
         streaming: bool = False,
         profile_timing: bool = False,
         batch_metrics: bool = True,
+        defer_terminal_hooks: bool = False,
     ) -> None:
         self.mode = mode
         self.explain = explain
@@ -45,6 +119,7 @@ class PipelineExecutor:
         self.streaming = streaming
         self.profile_timing = profile_timing
         self.batch_metrics = batch_metrics
+        self.defer_terminal_hooks = defer_terminal_hooks
         self.hook_manager = HookManager()
 
     def execute(self, cfg: RootConfig, *args: Any, **kwargs: Any) -> RunResult:
@@ -84,16 +159,33 @@ class PipelineExecutor:
         with engine_context:
             started = time.time()
             try:
-                return self._execute(cfg, *args, **kwargs)
+                result = self._execute(cfg, *args, **kwargs)
+                if not self.defer_terminal_hooks and not self.hook_manager.end_notified:
+                    self.hook_manager.on_pipeline_end(
+                        _canonical_hook_result(cfg, result)
+                    )
+                return result
             except BaseException as exc:
                 if not self.hook_manager.end_notified:
                     self.hook_manager.on_pipeline_end(
-                        RunResult(
-                            status=ExecutionStatus.FAILURE,
-                            tasks=[],
-                            global_errors=[f"{type(exc).__name__}: {exc}"],
-                            start_time=started,
-                            end_time=time.time(),
+                        ValidationResult.from_pipeline(
+                            pl.DataFrame(),
+                            ExitCode.UNEXPECTED_ERROR,
+                            config=cfg if type(cfg) is RootConfig else None,
+                            metadata={
+                                "duration_seconds": time.time() - started,
+                                "config_only": False,
+                            },
+                            task_outcomes=[
+                                {
+                                    "name": "__pipeline__",
+                                    "status": "error",
+                                    "record_count": 0,
+                                    "violation_count": 0,
+                                    "duration_seconds": time.time() - started,
+                                    "error": f"{type(exc).__name__}: {exc}",
+                                }
+                            ],
                         )
                     )
                 raise
@@ -194,7 +286,6 @@ class PipelineExecutor:
                         start_time=start_time,
                         end_time=time.time(),
                     )
-                    self.hook_manager.on_pipeline_end(abort_result)
                     return abort_result
 
         # 3. Run Tasks
@@ -320,7 +411,6 @@ class PipelineExecutor:
                         start_time=start_time,
                         end_time=time.time(),
                     )
-                    self.hook_manager.on_pipeline_end(abort_result)
                     return abort_result
 
                 # Unexpected error during execution (that wasn't caught in _run_single_task)
@@ -368,9 +458,6 @@ class PipelineExecutor:
             start_time=start_time,
             end_time=time.time(),
         )
-
-        # Notify End
-        self.hook_manager.on_pipeline_end(run_result)
 
         return run_result
 

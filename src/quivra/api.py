@@ -13,9 +13,13 @@ Example:
 """
 
 import html as _html
+import json
+import uuid
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from hashlib import sha256
 from pathlib import Path
-from typing import Any, ClassVar, Iterable, Mapping
+from typing import Any, ClassVar, Iterable, Iterator, Mapping, cast
 
 import polars as pl
 
@@ -23,6 +27,7 @@ from .config import RootConfig
 from .errors import ConfigError, ExitCode
 from .metric_loader import discover_and_load_all_metrics
 from .metric_result import json_safe
+from .redaction import redact_text
 
 
 @dataclass
@@ -35,7 +40,10 @@ class ValidationResult:
         violations: List of threshold violation dictionaries
         exit_code: Exit code (0 = success, non-zero = issues)
         config: The resolved RootConfig that was validated
+        config_identity: Deterministic SHA-256 identity of the resolved config
         metadata: Run identity, timing, and producer-specific metadata
+        task_outcomes: Ordered terminal outcomes for configured tasks
+        action_outcomes: Ordered outcomes for post-validation effects
     """
 
     passed: bool
@@ -43,11 +51,25 @@ class ValidationResult:
     violations: list[dict[str, Any]] = field(default_factory=list)
     exit_code: int = 0
     config: RootConfig | None = None
+    config_identity: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
+    task_outcomes: list[dict[str, Any]] = field(default_factory=list)
+    action_outcomes: list[dict[str, Any]] = field(default_factory=list)
+    _raw_violations: list[Any] = field(default_factory=list, repr=False)
 
     #: Version of the serialized public result envelope. This is independent
     #: of the package and configuration-schema versions.
-    schema_version: ClassVar[str] = "1.0"
+    schema_version: ClassVar[str] = "2.0"
+
+    def __post_init__(self) -> None:
+        """Make every constructed result a self-identifying envelope."""
+        self.exit_code = int(self.exit_code)
+        self.passed = self.exit_code == ExitCode.SUCCESS
+        self.metadata = dict(self.metadata)
+        self.metadata.setdefault("run_id", str(uuid.uuid4()))
+        self.metadata.setdefault("timestamp", datetime.now(timezone.utc).isoformat())
+        if self.config_identity is None and self.config is not None:
+            self.config_identity = _config_identity(self.config)
 
     @classmethod
     def from_pipeline(
@@ -58,6 +80,8 @@ class ValidationResult:
         *,
         config: RootConfig | None = None,
         metadata: Mapping[str, Any] | None = None,
+        task_outcomes: Iterable[Mapping[str, Any]] = (),
+        action_outcomes: Iterable[Mapping[str, Any]] = (),
     ) -> "ValidationResult":
         """Create the canonical public result from pipeline-domain values.
 
@@ -66,14 +90,71 @@ class ValidationResult:
         wrapper type. Keeping conversion here makes output and serialization
         semantics identical for every caller.
         """
-        normalized_violations = [_violation_to_dict(item) for item in violations]
-        return cls(
+        raw_violations = list(violations)
+        normalized_violations = [_violation_to_dict(item) for item in raw_violations]
+        result = cls(
             passed=exit_code == ExitCode.SUCCESS,
             results=results,
             violations=normalized_violations,
             exit_code=exit_code,
             config=config,
             metadata=dict(metadata or {}),
+            task_outcomes=[dict(item) for item in task_outcomes],
+            action_outcomes=[dict(item) for item in action_outcomes],
+        )
+        result._raw_violations = raw_violations
+        return result
+
+    def __iter__(self) -> Iterator[Any]:
+        """Yield the historical runner tuple for internal compatibility.
+
+        New code consumes this object directly. Existing integrations that
+        unpacked ``run_pipeline`` continue to receive the DataFrame, semantic
+        ``ExitCode``, and domain violation objects without creating a second
+        runtime result.
+        """
+        yield self.results
+        yield ExitCode(self.exit_code)
+        yield self._raw_violations or self.violations
+
+    @property
+    def status(self) -> str:
+        """Stable machine-readable status derived from semantic exit policy."""
+        return _status_for_exit_code(self.exit_code)
+
+    @property
+    def records(self) -> list[dict[str, Any]]:
+        """Return ordered metric records in the versioned public schema."""
+        violations = {
+            (
+                item.get("metric"),
+                item.get("column"),
+                _comparable_value(item.get("value")),
+            )
+            for item in self.violations
+        }
+        return [
+            _normalize_metric_record(row, violations) for row in self.results.to_dicts()
+        ]
+
+    def record_action(
+        self,
+        name: str,
+        status: str,
+        *,
+        error: str | None = None,
+        required: bool = False,
+        details: Mapping[str, Any] | None = None,
+    ) -> None:
+        """Attach a post-validation action outcome without changing metric truth."""
+        self.action_outcomes.append(
+            {
+                "name": name,
+                "status": status,
+                "required": required,
+                "error": redact_text(error) if error is not None else None,
+                "details": dict(details or {}),
+            }
         )
 
     def __repr__(self) -> str:
@@ -85,22 +166,27 @@ class ValidationResult:
 
     def to_dict(self) -> dict[str, Any]:
         """Convert results to a dictionary for serialization."""
-        return {
+        payload = {
             "schema_version": self.schema_version,
+            "status": self.status,
             "passed": self.passed,
             "exit_code": self.exit_code,
             "total_results": len(self.results),
+            "config_identity": self.config_identity,
             "metadata": self.metadata,
+            "task_outcomes": self.task_outcomes,
+            "action_outcomes": self.action_outcomes,
             "violations": self.violations,
+            "records": self.records,
+            # Kept as the v1 compatibility spelling. New consumers should use
+            # `records`, whose required keys do not depend on DataFrame shape.
             "results": self.results.to_dicts(),
         }
+        return cast(dict[str, Any], json_safe(payload))
 
     def to_json(self, *, indent: int | None = 2) -> str:
         """Convert results to standards-compliant JSON."""
-        import json
-
-        data = json_safe(self.to_dict())
-        return json.dumps(data, indent=indent, default=str, allow_nan=False)
+        return json.dumps(self.to_dict(), indent=indent, default=str, allow_nan=False)
 
     def _repr_html_(self) -> str:
         """Rich HTML representation for Jupyter notebooks.
@@ -246,15 +332,14 @@ def validate(
         )
 
     # Run the pipeline
-    results_df, exit_code, raw_violations = run_pipeline(
-        cfg, validate_only=validate_config_only
-    )
+    pipeline_result = run_pipeline(cfg, validate_only=validate_config_only)
+    if isinstance(pipeline_result, ValidationResult):
+        return pipeline_result
 
+    # Compatibility for alternate runners supplied by callers/tests.
+    results_df, exit_code, raw_violations = pipeline_result
     return ValidationResult.from_pipeline(
-        results_df,
-        exit_code,
-        raw_violations,
-        config=cfg,
+        results_df, exit_code, raw_violations, config=cfg
     )
 
 
@@ -285,3 +370,128 @@ def _violation_to_dict(violation: Any) -> dict[str, Any]:
         "threshold_type": getattr(violation, "threshold_type", "unknown"),
         "threshold": getattr(violation, "threshold", None),
     }
+
+
+def _status_for_exit_code(exit_code: int) -> str:
+    statuses = {
+        int(ExitCode.SUCCESS): "success",
+        int(ExitCode.CONFIG_ERROR): "config_error",
+        int(ExitCode.DATA_ERROR): "data_error",
+        int(ExitCode.THRESHOLD_VIOLATION): "violation",
+        int(ExitCode.METRIC_ERROR): "metric_error",
+        int(ExitCode.UNEXPECTED_ERROR): "unexpected_error",
+        int(ExitCode.PARTIAL_SUCCESS): "partial",
+        int(ExitCode.PLUGIN_ERROR): "plugin_error",
+        int(ExitCode.TIMEOUT_ERROR): "timeout",
+        int(ExitCode.CANCELLED): "cancelled",
+    }
+    return statuses.get(int(exit_code), "unexpected_error")
+
+
+def _config_identity(config: RootConfig) -> str:
+    canonical = json.dumps(
+        config.model_dump(mode="json", by_alias=True, exclude_none=True),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+    return sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _comparable_value(value: Any) -> str:
+    # DataFrame construction may coerce a mixed metric-value column to UTF-8,
+    # while threshold evaluation retains the original numeric value. Treat
+    # equivalent numeric spellings (``"25"``, ``25`` and ``25.0``) as the
+    # same value so a violation marks its canonical record as failed.
+    if not isinstance(value, bool):
+        try:
+            return json.dumps(float(value), allow_nan=False)
+        except (TypeError, ValueError):
+            pass
+    return json.dumps(json_safe(value), sort_keys=True, default=str)
+
+
+def _metric_identity(metric_name: Any) -> dict[str, Any]:
+    name = str(metric_name or "unknown")
+    try:
+        from .registry import get_metric_metadata
+
+        metadata = get_metric_metadata(name)
+        module = metadata.callable.__module__
+    except (ConfigError, KeyError):
+        module = "quivra.pipeline"
+
+    package = (
+        "quivra"
+        if module == "quivra" or module.startswith("quivra.")
+        else module.split(".", 1)[0]
+    )
+    return {"name": name, "plugin": package, "module": module}
+
+
+def _normalize_metric_record(
+    row: Mapping[str, Any],
+    violations: set[tuple[Any, Any, str]],
+) -> dict[str, Any]:
+    metric = row.get("metric", "unknown")
+    column = row.get("column")
+    value = row.get("value")
+    error = row.get("error")
+    is_error = (
+        bool(error) or str(value).startswith("ERROR:") or str(metric).endswith("_ERROR")
+    )
+    is_violation = (metric, column, _comparable_value(value)) in violations
+    if is_error:
+        status = "error"
+    elif is_violation:
+        status = "failed"
+    elif value is None:
+        status = "skipped"
+    else:
+        status = "passed"
+
+    details = row.get("details", {})
+    if isinstance(details, str):
+        try:
+            details = json.loads(details)
+        except json.JSONDecodeError:
+            details = {"text": details}
+    elif details is None:
+        details = {}
+
+    reserved = {
+        "task",
+        "task_name",
+        "dataset",
+        "metric",
+        "scope",
+        "column",
+        "value",
+        "status",
+        "duration_ms",
+        "details",
+        "error",
+        "metric_identity",
+    }
+    slice_identity = {
+        key: field_value for key, field_value in row.items() if key not in reserved
+    }
+    return cast(
+        dict[str, Any],
+        json_safe(
+            {
+                "task": row.get("task", row.get("task_name", "unknown")),
+                "dataset": row.get("dataset"),
+                "metric": metric,
+                "scope": row.get("scope"),
+                "column": column,
+                "slice": slice_identity,
+                "value": value,
+                "status": status,
+                "duration_ms": float(row.get("duration_ms", 0.0) or 0.0),
+                "details": details,
+                "error": str(error) if error is not None else None,
+                "metric_identity": _metric_identity(metric),
+            }
+        ),
+    )

@@ -84,14 +84,21 @@ See the [Configuration Reference](CONFIG_REFERENCE.md) for the complete model.
 | Attribute | Type | Meaning |
 |---|---|---|
 | `passed` | `bool` | `True` when the exit code is success |
+| `status` | `str` | Stable semantic status such as `success`, `violation`, or `data_error` |
 | `results` | `polars.DataFrame` | Metric result rows |
+| `records` | `list[dict]` | Ordered, normalized metric records from the versioned result schema |
 | `violations` | `list[dict]` | Threshold violations |
 | `exit_code` | `int` | Quivra exit code |
 | `config` | `RootConfig \| None` | Resolved configuration |
+| `config_identity` | `str \| None` | SHA-256 identity of the resolved configuration |
 | `metadata` | `dict[str, Any]` | Run identity, timing, and producer metadata |
+| `task_outcomes` | `list[dict]` | Ordered terminal outcome for each task |
+| `action_outcomes` | `list[dict]` | Outcomes for history, streaming, and output effects |
 
-The serialized envelope includes `schema_version: "1.0"`. This result-schema
-version is independent of the Quivra package and YAML configuration versions.
+The serialized envelope includes `schema_version: "2.0"`, `records`, and the
+fields above. It also retains `results` as the compatibility view of the raw
+DataFrame rows. The result-schema version is independent of the Quivra package
+and YAML configuration versions.
 
 Each violation dictionary contains `metric`, `column`, `value`,
 `threshold_type`, and `threshold`:

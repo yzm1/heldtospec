@@ -72,7 +72,8 @@ class TestValidationResult:
 
         assert type(result) is ValidationResult
         assert result.passed is False
-        assert result.metadata == {"run_id": "abc"}
+        assert result.metadata["run_id"] == "abc"
+        assert result.metadata["timestamp"].endswith("+00:00")
         assert result.violations == [
             {
                 "metric": "row_count",
@@ -82,7 +83,59 @@ class TestValidationResult:
                 "threshold": 10,
             }
         ]
-        assert result.to_dict()["schema_version"] == "1.0"
+        assert result.to_dict()["schema_version"] == "2.0"
+
+    def test_result_envelope_has_status_identity_outcomes_and_canonical_records(self):
+        result = ValidationResult.from_pipeline(
+            pl.DataFrame(
+                {
+                    "task_name": ["quality"],
+                    "dataset": ["orders"],
+                    "metric": ["row_count"],
+                    "scope": ["table"],
+                    "column": [None],
+                    "value": [3],
+                    "duration_ms": [1.25],
+                }
+            ),
+            exit_code=3,
+            violations=[
+                {
+                    "metric": "row_count",
+                    "column": None,
+                    "value": 3,
+                    "threshold_type": "min",
+                    "threshold": 10,
+                }
+            ],
+            task_outcomes=[{"name": "quality", "status": "success"}],
+        )
+        result.record_action("json", "success")
+
+        payload = result.to_dict()
+        assert payload["status"] == "violation"
+        assert payload["metadata"]["run_id"]
+        assert payload["task_outcomes"] == [{"name": "quality", "status": "success"}]
+        assert payload["action_outcomes"][0]["name"] == "json"
+        record = payload["records"][0]
+        assert record == {
+            "task": "quality",
+            "dataset": "orders",
+            "metric": "row_count",
+            "scope": "table",
+            "column": None,
+            "slice": {},
+            "value": 3,
+            "status": "failed",
+            "duration_ms": 1.25,
+            "details": {},
+            "error": None,
+            "metric_identity": {
+                "name": "row_count",
+                "plugin": "quivra",
+                "module": record["metric_identity"]["module"],
+            },
+        }
 
     def test_to_json_is_standards_compliant_for_non_finite_values(self):
         result = ValidationResult(
@@ -95,6 +148,18 @@ class TestValidationResult:
         assert "Infinity" in payload
         assert '"NaN"' in payload
         assert ": NaN" not in payload
+
+    def test_action_errors_do_not_expose_credentials(self):
+        result = ValidationResult.from_pipeline(pl.DataFrame(), exit_code=0)
+
+        result.record_action(
+            "webhook",
+            "failure",
+            error="connect failed for https://admin:supersecret@example.test",
+        )
+
+        assert "supersecret" not in result.to_json()
+        assert "[REDACTED]" in result.action_outcomes[0]["error"]
 
 
 class TestValidate:
@@ -150,7 +215,9 @@ analysis_tasks: []
 
         result = validate(config_file)
         assert isinstance(result, ValidationResult)
-        assert result.passed is True  # No tasks = no failures
+        assert result.passed is False
+        assert result.exit_code == 1
+        assert result.status == "config_error"
 
     def test_validate_with_threshold_violations(self, tmp_path):
         """Test that violations are correctly extracted."""

@@ -35,8 +35,9 @@ def test_json_output(sample_result, tmp_path):
 
     assert output_file.exists()
     content = json.loads(output_file.read_text())
-    assert len(content) == 2
-    assert content[0]["metric"] == "row_count"
+    assert content["schema_version"] == "2.0"
+    assert content["total_results"] == 2
+    assert content["records"][0]["metric"] == "row_count"
 
 
 def test_csv_output(sample_result, tmp_path):

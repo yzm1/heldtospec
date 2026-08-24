@@ -56,6 +56,26 @@ DEFAULT_PATTERNS = [
 ]
 
 
+def redact_text(text: str, patterns: list[SecretPattern] | None = None) -> str:
+    """Redact known secret forms in arbitrary user-visible text."""
+    for secret_pattern in patterns or DEFAULT_PATTERNS:
+        pattern = secret_pattern.pattern
+        if "prefix" in pattern.groupindex and "secret" in pattern.groupindex:
+
+            def replace_secret(
+                match: re.Match[str], replacement: str = secret_pattern.replacement
+            ) -> str:
+                groups = match.groupdict()
+                return (
+                    f"{groups.get('prefix', '')}{replacement}{groups.get('suffix', '')}"
+                )
+
+            text = pattern.sub(replace_secret, text)
+        else:
+            text = pattern.sub(secret_pattern.replacement, text)
+    return text
+
+
 class RedactingFilter(logging.Filter):
     """Logging filter that redacts sensitive information from log records."""
 
@@ -103,22 +123,4 @@ class RedactingFilter(logging.Filter):
         return True
 
     def _redact(self, text: str) -> str:
-        for p in self.patterns:
-            # Check if pattern expects named groups for precise redaction
-            if "prefix" in p.pattern.groupindex and "secret" in p.pattern.groupindex:
-                # Use sub with function to replace only the secret group
-                def replace_secret(
-                    match: re.Match[str], replacement: str = p.replacement
-                ) -> str:
-                    g_dict = match.groupdict()
-                    prefix = g_dict.get("prefix", "")
-                    suffix = g_dict.get("suffix", "")
-
-                    # If secret is trivial/empty, skip?
-                    return f"{prefix}{replacement}{suffix}"
-
-                text = p.pattern.sub(replace_secret, text)
-            else:
-                # Simple replacement of the whole match
-                text = p.pattern.sub(p.replacement, text)
-        return text
+        return redact_text(text, self.patterns)

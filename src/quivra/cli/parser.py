@@ -246,8 +246,12 @@ def create_parser() -> argparse.ArgumentParser:
     )
     logger_group.add_argument(
         "--redact-secrets",
-        action="store_true",
-        help="Enable redaction of potential secrets (passwords, keys) in logs.",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help=(
+            "Redact potential secrets in logs (enabled by default; "
+            "use --no-redact-secrets only in a controlled environment)."
+        ),
     )
 
     util_group = parser.add_argument_group("Utility")

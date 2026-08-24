@@ -134,7 +134,7 @@ class TestExceptionTextIsMasked:
         messages = " ".join(record.getMessage() for record in caplog.records)
         assert messages, "the failure was not logged at all"
         assert "hunter2" not in messages, messages
-        assert "****" in messages, messages
+        assert "mail.example.com" in messages, messages
 
     def test_the_masker_is_actually_called_by_this_module(self):
         """It was imported but unused before the F401 gate was enabled."""

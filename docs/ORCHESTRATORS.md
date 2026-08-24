@@ -31,11 +31,17 @@ for violation in result.violations:
 `ValidationResult` exposes:
 
 - `passed`: `True` only when the run exits successfully
+- `status`: stable semantic status string
 - `results`: a Polars `DataFrame`, with one row per metric result
+- `records`: ordered JSON-safe records with task, slice, status, duration,
+  error, and metric identity
 - `violations`: threshold-violation dictionaries
 - `exit_code`: the numeric [Quivra exit code](CLI.md#exit-codes)
 - `config`: the resolved `RootConfig`
+- `config_identity`: deterministic SHA-256 identity of that configuration
 - `metadata`: run identity, timing, and producer metadata
+- `task_outcomes` and `action_outcomes`: terminal task and external-effect
+  outcomes
 - `to_dict()` and `to_json()`: serialization helpers
 
 ## Apache Airflow

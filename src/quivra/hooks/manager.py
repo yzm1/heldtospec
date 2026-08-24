@@ -7,8 +7,9 @@ from ..log import logger
 from .base import PipelineHook
 
 if TYPE_CHECKING:
+    from ..api import ValidationResult
     from ..config import AnalysisTask, RootConfig
-    from ..results import RunResult, TaskResult
+    from ..results import TaskResult
 
 ENTRY_POINT_GROUP = "quivra.hooks"
 
@@ -105,7 +106,7 @@ class HookManager:
             except Exception as e:
                 logger.warning(f"Hook {hook} failed on_task_error: {e}")
 
-    def on_pipeline_end(self, result: "RunResult") -> None:
+    def on_pipeline_end(self, result: "ValidationResult") -> None:
         self.end_notified = True
         for hook in self.hooks:
             try:

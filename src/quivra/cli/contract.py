@@ -5,6 +5,7 @@ from typing import Any
 from rich.console import Console
 from rich.panel import Panel
 
+from quivra.api import ValidationResult
 from quivra.cli.contract_init import handle_contract_init
 from quivra.contracts.docs_generator import generate_markdown
 from quivra.contracts.mapper import checks_to_v1_config, contract_to_checks
@@ -99,7 +100,14 @@ def verify_contract(contract_path: Path, data_path: Path) -> int:
         # Import here to avoid circular import - main.py imports contract.py
         from quivra.cli.main import run_pipeline
 
-        results, exit_code, _ = run_pipeline(config)
+        pipeline_result = run_pipeline(config)
+        if isinstance(pipeline_result, ValidationResult):
+            exit_code = ExitCode(pipeline_result.exit_code)
+        else:
+            # Compatibility for embedded runners and test doubles that still
+            # expose the historical tuple contract.
+            _, legacy_exit_code, _ = pipeline_result
+            exit_code = ExitCode(legacy_exit_code)
 
         if exit_code == ExitCode.SUCCESS:
             console.print(

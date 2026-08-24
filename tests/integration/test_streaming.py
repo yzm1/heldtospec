@@ -47,7 +47,9 @@ def test_streaming_output(basic_config, tmp_path):
     )
 
     assert exit_code == ExitCode.SUCCESS
-    assert results_df.is_empty()
+    # Streaming changes where records are written, not the semantic result
+    # returned to callers.
+    assert not results_df.is_empty()
     assert output_path.exists()
 
     # Read back the parquet file
@@ -83,7 +85,8 @@ def test_streaming_with_error(tmp_path):
     results_df, exit_code, _ = run_pipeline(cfg, stream_output_path=output_path)
 
     # Should still write errors to parquet
-    # assert output_path.exists()
+    assert not results_df.is_empty()
+    assert output_path.exists()
     df = pl.read_parquet(output_path)
     assert not df.is_empty()
     assert "DATASOURCE_ERROR" in df["metric"].to_list()
