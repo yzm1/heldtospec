@@ -100,8 +100,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 219 of 249 |
-| Findings open | 368 (356 fixed, 15 recorded) — 325-333 and 351-368 from this depth-first pass; 334-350 from the concurrent rescan |
+| Audited so far | 220 of 249 |
+| Findings open | 369 (357 fixed, 15 recorded) — 325-333 and 351-369 from this depth-first pass; 334-350 from the concurrent rescan |
 | Codex rescan coverage | 249 of 249 tracked Python files |
 | Codex findings | 20 (20 fixed) |
 
@@ -11290,3 +11290,48 @@ had no builtin to shadow and failed. The entry is now saved and restored in a
 - **`unregister_test_metric` is correct** and safe on a missing name.
 - **`mock_output_target`'s callback plumbing works**, and no callback is
   harmless.
+
+### ⚠️ `ratelimit/bucket.py` — 89 LOC — async token bucket
+
+**Finding 369 — LOW — `enabled: false` switched off the throttle but not the
+concurrency cap.** `enabled` was tested inside `_wait_for_token` only, and
+`acquire` takes the semaphore before calling it:
+
+```
+enabled=True,  max_concurrent=1    4 calls took 0.21s
+enabled=False, max_concurrent=1    4 calls took 0.20s     <- still serialised
+enabled=False, no concurrency cap  4 calls took 0.05s
+```
+
+A caller who switched the limiter off still had their requests serialised. The
+field is described as "Whether rate limiting is enabled" and the class is a
+rate limiter whose concurrency cap is part of what it does, so the least
+surprising reading is that `enabled` gates all of it. `acquire` now returns
+early when disabled. Requests are still counted — that is observability, not
+throttling.
+
+**Scope, stated precisely:** only the semaphore was affected. `_wait_for_token`
+already returned immediately when disabled, so token throttling was never wrong.
+That is why **1 of 6** added tests fails at HEAD rather than more: the other five
+are guards — that an *enabled* limiter still throttles and still caps
+concurrency, that counting survives, and that a disabled limiter records no
+throttling. A fix that simply neutered the limiter would fail them.
+
+**Latent in practice:** `runtime.rate_limit` is not wired into the ingest path
+(already recorded, with a config-time warning that says so), so `TokenBucket` is
+reachable today only by importing it directly.
+
+**verified_clean:**
+
+- **The refill arithmetic is right** — `_refill` advances `_last_refill` before
+  computing the new token count, and clamps to `_capacity`.
+- **The running mean is correct**: `avg += (x - avg) / n` over `throttled_count`,
+  which is the throttled population it claims to describe.
+- **Holding `_lock` across `await asyncio.sleep(delay)` is deliberate, not a
+  bug** — it makes waiters queue rather than all wake and race for the same
+  token, and the total rate is still `requests_per_second`.
+- **`burst_size` and `requests_per_second` are bounded by pydantic** (`gt=0`), so
+  the `burst_size or requests_per_second or 0` fallback in `__init__` cannot be
+  reached with a zero, which is what I first suspected.
+- **The semaphore is released in a `finally`**, so a raising body cannot leak a
+  permit.

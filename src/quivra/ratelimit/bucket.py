@@ -70,8 +70,25 @@ class TokenBucket:
 
     @asynccontextmanager
     async def acquire(self) -> AsyncIterator[None]:
-        """Async context manager: waits for rate-limit capacity, then yields."""
+        """Async context manager: waits for rate-limit capacity, then yields.
+
+        `enabled` gates the *whole* limiter. It used to be tested only inside
+        `_wait_for_token`, so the concurrency cap still applied to a limiter the
+        config had switched off:
+
+            enabled=True,  max_concurrent=1   4 calls took 0.21s
+            enabled=False, max_concurrent=1   4 calls took 0.20s
+            enabled=False, no concurrency cap 4 calls took 0.05s
+
+        A caller who set `enabled: false` on a `RateLimitConfig` was still
+        serialised. Requests are still counted, because that is observability
+        rather than throttling.
+        """
         self._stats.total_requests += 1
+
+        if not self._config.enabled:
+            yield
+            return
 
         if self._semaphore is not None:
             await self._semaphore.acquire()

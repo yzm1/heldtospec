@@ -102,3 +102,91 @@ async def test_sub_one_rate_still_has_a_usable_burst_token():
 def test_rate_limit_config_rejects_unknown_options():
     with pytest.raises(ValidationError):
         RateLimitConfig(requests_per_second=1, request_per_second=2)
+
+
+# --- `enabled` gated only half the limiter ----------------------------------
+#
+# `enabled` was tested inside `_wait_for_token` alone, so the concurrency cap
+# still applied to a limiter the config had switched off:
+#
+#     enabled=True,  max_concurrent=1   4 calls took 0.21s
+#     enabled=False, max_concurrent=1   4 calls took 0.20s
+#     enabled=False, no concurrency cap 4 calls took 0.05s
+
+
+class TestEnabledGatesTheWholeLimiter:
+    @staticmethod
+    async def _elapsed(config, calls=4, work=0.05):
+        import asyncio
+        import time
+
+        from quivra.ratelimit.bucket import TokenBucket
+
+        bucket = TokenBucket(config)
+
+        async def one():
+            async with bucket.acquire():
+                await asyncio.sleep(work)
+
+        start = time.monotonic()
+        await asyncio.gather(*(one() for _ in range(calls)))
+        return time.monotonic() - start, bucket
+
+    @pytest.mark.asyncio
+    async def test_disabled_does_not_apply_the_concurrency_cap(self):
+        from quivra.ratelimit.models import RateLimitConfig
+
+        elapsed, _ = await self._elapsed(
+            RateLimitConfig(enabled=False, max_concurrent=1)
+        )
+        # Serialised, four 50ms calls would take ~0.2s; concurrent, ~0.05s.
+        assert elapsed < 0.15, f"still serialised: {elapsed:.2f}s"
+
+    @pytest.mark.asyncio
+    async def test_enabled_still_applies_the_concurrency_cap(self):
+        """The guard against disabling the limiter altogether."""
+        from quivra.ratelimit.models import RateLimitConfig
+
+        elapsed, _ = await self._elapsed(
+            RateLimitConfig(enabled=True, max_concurrent=1)
+        )
+        assert elapsed >= 0.15, f"cap not applied: {elapsed:.2f}s"
+
+    @pytest.mark.asyncio
+    async def test_disabled_does_not_throttle(self):
+        from quivra.ratelimit.models import RateLimitConfig
+
+        elapsed, _ = await self._elapsed(
+            RateLimitConfig(enabled=False, requests_per_second=20, burst_size=1)
+        )
+        assert elapsed < 0.15, f"still throttled: {elapsed:.2f}s"
+
+    @pytest.mark.asyncio
+    async def test_enabled_still_throttles(self):
+        from quivra.ratelimit.models import RateLimitConfig
+
+        elapsed, _ = await self._elapsed(
+            RateLimitConfig(enabled=True, requests_per_second=20, burst_size=1)
+        )
+        assert elapsed >= 0.15, f"not throttled: {elapsed:.2f}s"
+
+    @pytest.mark.asyncio
+    async def test_requests_are_still_counted_when_disabled(self):
+        """Counting is observability, not throttling."""
+        from quivra.ratelimit.models import RateLimitConfig
+
+        _, bucket = await self._elapsed(
+            RateLimitConfig(enabled=False, max_concurrent=1), calls=3, work=0.0
+        )
+        assert bucket.stats.total_requests == 3
+
+    @pytest.mark.asyncio
+    async def test_a_disabled_limiter_records_no_throttling(self):
+        from quivra.ratelimit.models import RateLimitConfig
+
+        _, bucket = await self._elapsed(
+            RateLimitConfig(enabled=False, requests_per_second=1, burst_size=1),
+            calls=3,
+            work=0.0,
+        )
+        assert bucket.stats.throttled_count == 0
