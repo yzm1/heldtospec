@@ -8,6 +8,7 @@ being validated. That is off by default - see the metric's docstring.
 
 import ipaddress
 import socket
+from typing import Any
 from urllib.parse import urlparse
 
 import polars as pl
@@ -309,7 +310,7 @@ class _DeprecatedResearchSourceUrlValidity(ResearchSourceUrlValidity):
 
     name = "ResearchSourceUrlValidity"
 
-    def __call__(self, *args, **kwargs) -> MetricResult:
+    def __call__(self, *args: Any, **kwargs: Any) -> MetricResult:
         logger.warning(
             "Metric 'ResearchSourceUrlValidity' is deprecated; it is now "
             "'research_source_url_validity'. The old name still works."

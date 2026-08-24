@@ -51,7 +51,7 @@ def _coerce_reference(
                 "date or datetime."
             )
         if col_type == pl.Date:
-            return parsed.date(), None
+            return (parsed.date() if isinstance(parsed, datetime) else parsed), None
         reference_date = parsed
 
     if isinstance(reference_date, datetime):

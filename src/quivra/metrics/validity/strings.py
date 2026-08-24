@@ -1,5 +1,3 @@
-from typing import Optional
-
 import polars as pl
 
 from quivra.log import logger
@@ -107,9 +105,10 @@ class StringLengthRange:
         col_name, refusal = _text_column(df, self.name)
         if refusal is not None:
             return refusal
+        assert col_name is not None
 
         try:
-            condition = None
+            condition: pl.Expr | None = None
             str_len = pl.col(col_name).str.len_chars()
 
             if min_length is not None:
@@ -125,6 +124,7 @@ class StringLengthRange:
             # `condition` cannot be None here - the no-bounds case returned
             # above - so the old `return MetricResult(value=0)` fallback is
             # gone with it.
+            assert condition is not None
             invalid_count = df.filter(condition).select(pl.len()).collect().item()
             return MetricResult(value=invalid_count)
 
@@ -162,6 +162,7 @@ class LeadingTrailingWhitespace:
         col_name, refusal = _text_column(df, self.name)
         if refusal is not None:
             return refusal
+        assert col_name is not None
 
         try:
             # Regex for leading whitespace: ^\s

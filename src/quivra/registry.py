@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from enum import Enum
 from functools import wraps
-from typing import Any, Callable, Dict, Optional, cast
+from typing import Any, Callable, Dict, Optional, TypeVar, cast, overload
 from typing import List as TypingList
 
 from .capabilities import ScopeCapability
@@ -79,6 +79,8 @@ class MetricMetadata:
 
 # Global registry dictionary {metric_name: MetricMetadata}
 _REGISTRY: dict[str, MetricMetadata] = {}
+
+_RegisterTarget = TypeVar("_RegisterTarget")
 
 
 def clear_registry() -> None:
@@ -193,6 +195,30 @@ def _catch_and_log_metric(
             raise MetricError(f"Metric '{metric_name_for_log}' failed: {exc}") from exc
 
     return _inner
+
+
+@overload
+def register(
+    cls_or_fn: _RegisterTarget,
+    *,
+    description: str | None = None,
+    category: str | MetricCategory = MetricCategory.OTHER,
+    capabilities: set[ScopeCapability] | None = None,
+    returns: str = "MetricResult",
+    parameters: dict[str, dict[str, Any]] | None = None,
+) -> _RegisterTarget: ...
+
+
+@overload
+def register(
+    cls_or_fn: None = None,
+    *,
+    description: str | None = None,
+    category: str | MetricCategory = MetricCategory.OTHER,
+    capabilities: set[ScopeCapability] | None = None,
+    returns: str = "MetricResult",
+    parameters: dict[str, dict[str, Any]] | None = None,
+) -> Callable[[_RegisterTarget], _RegisterTarget]: ...
 
 
 def register(
@@ -370,7 +396,9 @@ def register(
 
         # If batchable, ensure the wrapper exposes the expression method
         if can_batch:
-            wrapped_callable.expression = metric_obj_instance_or_func.expression
+            cast(
+                Any, wrapped_callable
+            ).expression = metric_obj_instance_or_func.expression
 
         _REGISTRY[metric_name] = MetricMetadata(
             callable=wrapped_callable,

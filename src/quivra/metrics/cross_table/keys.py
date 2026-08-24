@@ -169,7 +169,7 @@ def join_key_uniqueness(
         parent_columns = columns
 
     try:
-        results = {}
+        results: dict[str, object] = {}
 
         # Check left (current) table uniqueness
         if side in ("left", "both"):
@@ -198,6 +198,7 @@ def join_key_uniqueness(
 
         # Check right (parent) table uniqueness
         if side in ("right", "both"):
+            assert references is not None and parent is not None
             parent_df = references[parent]
 
             right_stats = (
@@ -222,17 +223,20 @@ def join_key_uniqueness(
 
         # Lowest ratio across the checked sides. `side` is validated above, so
         # at least one side is always present; a None means that side was empty.
-        ratios = [
-            results[key]["ratio"]
-            for key in ("left_uniqueness", "right_uniqueness")
-            if key in results
-        ]
+        ratios: list[float | None] = []
+        for key in ("left_uniqueness", "right_uniqueness"):
+            side_result = results.get(key)
+            if isinstance(side_result, dict):
+                ratio = side_result.get("ratio")
+                if ratio is None or isinstance(ratio, int | float):
+                    ratios.append(float(ratio) if ratio is not None else None)
         if any(ratio is None for ratio in ratios):
             results["passed_threshold"] = None
             results["threshold"] = threshold
             return MetricResult(value=None, details=results)
 
-        min_ratio = min(ratios)
+        numeric_ratios = [ratio for ratio in ratios if ratio is not None]
+        min_ratio = min(numeric_ratios)
         # `passed_threshold` is still measured against 1.0 when no threshold
         # was supplied, so anything reading that flag is unaffected.
         effective = 1.0 if threshold is None else threshold

@@ -327,7 +327,7 @@ def referential_integrity_percentage(
 
         # Count rows where FK is NOT in parent set
         orphan_mask = ~collected[fk_column].is_in(list(parent_set))
-        orphan_rows = orphan_mask.sum()
+        orphan_rows = int(orphan_mask.sum())
 
         orphan_pct = (orphan_rows / total_rows) * 100
 

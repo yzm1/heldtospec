@@ -316,7 +316,7 @@ def sequence_gaps(df: pl.LazyFrame, step: int = 1) -> MetricResult:
     },
 )
 def gap_detection(
-    df: pl.LazyFrame, frequency: str, tolerance: str = None
+    df: pl.LazyFrame, frequency: str, tolerance: str | None = None
 ) -> MetricResult:
     """Find missing time intervals in a time series.
 
@@ -370,7 +370,7 @@ def gap_detection(
         # Let's try to rely on Polars string duration parsing if possible, or implement simple parser.
         # Simple parser for '1h', '1d', '15m', '30s'.
 
-        def parse_duration_string(s):
+        def parse_duration_string(s: str) -> pl.Expr:
             """Parse '1h', '15m', '5ms' and friends into a Polars duration.
 
             The two-character suffixes are checked *first*. They used to come
@@ -386,31 +386,34 @@ def gap_detection(
             """
             if not s:
                 return pl.duration()
-            two_char = {
-                "ms": "milliseconds",
-                "us": "microseconds",
-                "ns": "nanoseconds",
-            }
-            one_char = {
-                "d": "days",
-                "h": "hours",
-                "m": "minutes",
-                "s": "seconds",
-                "w": "weeks",
-            }
-            for suffix, keyword in two_char.items():
+            two_char = ("ms", "us", "ns")
+            for suffix in two_char:
                 if s.endswith(suffix):
                     digits = s[: -len(suffix)]
                     if digits.isdigit():
-                        return pl.duration(**{keyword: int(digits)})
+                        value = int(digits)
+                        if suffix == "ms":
+                            return pl.duration(milliseconds=value)
+                        if suffix == "us":
+                            return pl.duration(microseconds=value)
+                        return pl.duration(nanoseconds=value)
                     # 'bogus' also ends in 'us'. Fall through to the one-char
                     # check rather than calling int('bog').
                     break
-            keyword = one_char.get(s[-1])
-            digits = s[:-1] if keyword else ""
-            if keyword is None or not digits.isdigit():
+            unit = s[-1]
+            digits = s[:-1]
+            if unit not in {"d", "h", "m", "s", "w"} or not digits.isdigit():
                 raise ValueError(f"Unknown duration format: {s!r}")
-            return pl.duration(**{keyword: int(digits)})
+            value = int(digits)
+            if unit == "d":
+                return pl.duration(days=value)
+            if unit == "h":
+                return pl.duration(hours=value)
+            if unit == "m":
+                return pl.duration(minutes=value)
+            if unit == "s":
+                return pl.duration(seconds=value)
+            return pl.duration(weeks=value)
 
         freq_dur = parse_duration_string(frequency)
         tol_dur = parse_duration_string(tolerance) if tolerance else pl.duration()

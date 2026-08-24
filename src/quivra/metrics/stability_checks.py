@@ -176,7 +176,7 @@ class CrossRunOutputStability:
                             val_range = None
                     except TypeError as e:
                         logger.warning(
-                            f"TypeError calculating range for column '{col_name}'. Max: {max_val}, Min: {min_val}. Error: {e}"
+                            f"TypeError calculating range for column '{col_name}'. Max: {max_val!r}, Min: {min_val!r}. Error: {e}"
                         )
                         val_range = None
 
