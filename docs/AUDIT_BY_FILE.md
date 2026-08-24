@@ -1925,9 +1925,9 @@ constructors producing different types for the same field. Verified no code
 compares or does arithmetic on this timestamp, so making it aware cannot raise
 the naive/aware `TypeError`.
 
-`health/status.py` has six more `utcnow()` calls, deliberately not touched
-here: line 110 subtracts it from a stored `start_time`, so converting one side
-in isolation would raise. Recorded as IC-40 for that file's audit.
+**Codex follow-up (IC-40 fixed):** `health/status.py` had six more `utcnow()`
+calls. All stored timestamps and the uptime clock now use aware UTC values, so
+arithmetic remains type-consistent and Python 3.13 emits no deprecation warning.
 
 **Verified clean:** the `is_regex` heuristic, the reference-alias check with
 its `get_close_matches` suggestions, and the column checks all behave as
@@ -5612,6 +5612,13 @@ live object. The endpoint table in `HealthRequestHandler` is a `ClassVar` dict
 whose four entries all resolve to real methods. Removed an unused
 `_stop_event`.
 
+**Codex follow-up (fixed):** singleton construction formerly assigned
+`_instance` before creating its state and lock. An exception from either step
+left a permanently half-initialized singleton; warning-as-error on the old
+`utcnow()` factory reproduced exactly that failure. Construction now completes
+on a local instance before publishing it, and a fail-once regression test proves
+the next call can recover.
+
 **The `health/` package is complete: 3 files, 2 findings.**
 
 ## `infer/` package
@@ -6114,6 +6121,12 @@ tell (`Unknown database file format: <path>. Expected DuckDB or SQLite.`);
 explaining that a missing table would otherwise surface on the first `.collect()`
 far from the loader — the same eager-check discipline as `sqlite.py`,
 `duckdb.py` and `json_streaming.py`.
+
+**Codex follow-up (fixed):** SQLite's standard-library fallback used
+`with sqlite3.connect(...)`, which manages a transaction but does not close the
+connection. Full-suite runs exposed the leak as an unclosed-database
+`ResourceWarning`. The fallback now wraps the connection with `closing`, and a
+test proves the object is closed immediately after the read.
 
 ### ⚠️ `ingest/utils.py` — 288 LOC — path navigation and shared helpers
 

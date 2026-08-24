@@ -37,7 +37,8 @@ def manage_integration_test_metrics():
 
         def __call__(self, df: pl.LazyFrame) -> str:
             # df will be a single-column frame here
-            return df.columns[0] if df.columns else "NO_COLS"
+            columns = df.collect_schema().names()
+            return columns[0] if columns else "NO_COLS"
 
     @register
     class IntTestSliceAggregateSum:

@@ -47,6 +47,41 @@ def test_health_status_transitions(health_status):
     assert health_status.metrics.run_count == 2
 
 
+def test_health_status_timestamps_are_utc_aware(health_status):
+    health_status.record_run_start()
+    health_status.record_run_complete(duration_ms=1)
+
+    assert health_status._data.start_time.utcoffset() is not None
+    assert health_status._data.last_run_time is not None
+    assert health_status._data.last_run_time.utcoffset() is not None
+    assert health_status._data.last_updated.utcoffset() is not None
+    assert health_status.get_status_dict()["last_updated"].endswith("+00:00")
+
+
+def test_failed_initialization_does_not_poison_the_singleton(monkeypatch):
+    import quivra.health.status as status_module
+
+    real_state = status_module._HealthStatusState
+    attempts = 0
+
+    def fail_once():
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise RuntimeError("initialization failed")
+        return real_state()
+
+    with HealthStatus._lock:
+        HealthStatus._instance = None
+    monkeypatch.setattr(status_module, "_HealthStatusState", fail_once)
+
+    with pytest.raises(RuntimeError, match="initialization failed"):
+        HealthStatus()
+
+    assert HealthStatus._instance is None
+    assert HealthStatus().state == ServiceState.STARTING
+
+
 @pytest.fixture
 def health_server():
     """Start and stop a health server."""

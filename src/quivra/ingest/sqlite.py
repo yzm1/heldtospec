@@ -1,5 +1,6 @@
 import os
 import sqlite3
+from contextlib import closing
 from functools import lru_cache
 
 import polars as pl
@@ -92,7 +93,10 @@ def read_sqlite(
         # Using a callable is safer for serialization/pickling if needed, but here we are eager-ish.
         # Wait, pl.read_database is eager. We turn it to lazy.
 
-        with sqlite3.connect(path) as conn:
+        # A sqlite connection's context manager commits or rolls back but does
+        # not close. Wrap it explicitly so fallback reads cannot leak a file
+        # descriptor until garbage collection.
+        with closing(sqlite3.connect(path)) as conn:
             return pl.read_database(query=sql, connection=conn).lazy()
 
     except Exception as e:

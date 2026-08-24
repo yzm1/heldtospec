@@ -76,7 +76,10 @@ def test_read_sqlite_fallback_logic(sqlite_db):
             call_args = mock_read_db.call_args
             assert call_args.kwargs["query"] == "SELECT * FROM users"
             # connection should be a sqlite3.Connection object
-            assert isinstance(call_args.kwargs["connection"], sqlite3.Connection)
+            connection = call_args.kwargs["connection"]
+            assert isinstance(connection, sqlite3.Connection)
+            with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
+                connection.execute("SELECT 1")
 
 
 def test_read_sqlite_connectorx_error_propagation(sqlite_db):
