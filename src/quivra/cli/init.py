@@ -79,6 +79,7 @@ def handle_init_command(args: Namespace) -> int:
                 print("Aborted.")
                 return 0
 
+    config: dict | None
     if args.non_interactive:
         config = _generate_template(args.template)
     else:
@@ -236,6 +237,7 @@ def _rich_wizard() -> dict | None:
                     default=">=",
                 )
                 threshold = Prompt.ask("Value", default="0")
+                threshold_val: float | int | str
                 try:
                     threshold_val = float(threshold)
                     if threshold_val.is_integer():
@@ -372,6 +374,7 @@ def _basic_wizard() -> dict | None:
             if add_threshold in ("y", "yes"):
                 operator = input("Operator [>=]: ").strip() or ">="
                 threshold = input("Value [0]: ").strip() or "0"
+                threshold_val: float | int | str
                 try:
                     threshold_val = float(threshold)
                     if threshold_val.is_integer():

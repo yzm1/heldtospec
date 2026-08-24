@@ -1,5 +1,8 @@
+from __future__ import annotations
+
 import argparse
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import polars as pl
 
@@ -8,8 +11,11 @@ from quivra.errors import ConfigError, ExitCode
 from quivra.generate.generators import DataGenerator
 from quivra.generate.planner import GenerationPlanner
 
+if TYPE_CHECKING:
+    from argparse import Namespace
 
-def register_generate_commands(subparsers):
+
+def register_generate_commands(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser("generate", help="Generate synthetic test data")
     parser.add_argument(
         "-c", "--config", required=True, help="Path to config file(s)", nargs="+"
@@ -32,7 +38,7 @@ def register_generate_commands(subparsers):
     )
 
 
-def handle_generate_command(args) -> int:
+def handle_generate_command(args: Namespace) -> int:
     """Generate synthetic data. Returns an exit code.
 
     This returned None on a config error while `main.py` called `sys.exit(0)`,
@@ -156,7 +162,7 @@ def _parse_row_counts(spec: str, known_datasets: set[str]) -> dict[str, int]:
     return counts
 
 
-def _write_df(df: pl.DataFrame, path: Path, fmt: str):
+def _write_df(df: pl.DataFrame, path: Path, fmt: str) -> None:
     if fmt == "csv":
         df.lazy().sink_csv(path)
     elif fmt == "parquet":

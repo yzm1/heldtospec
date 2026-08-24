@@ -1,13 +1,19 @@
 """dbt integration utilities - export Quivra configs to dbt format."""
 
+from __future__ import annotations
+
+import argparse
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 
 from ..config import RootConfig
 from ..config.models import AnalysisTask, ColumnMetricRule, ParameterizedMetric
 from ..log import logger
+
+if TYPE_CHECKING:
+    from argparse import Namespace
 
 
 class DbtExporter:
@@ -290,7 +296,7 @@ def export_dbt_command(
         return 1
 
 
-def handle_export_dbt_command(args) -> int:
+def handle_export_dbt_command(args: Namespace) -> int:
     """Handle export-dbt subcommand from CLI args.
 
     Args:
@@ -307,7 +313,7 @@ def handle_export_dbt_command(args) -> int:
     )
 
 
-def register_export_dbt_commands(subparsers) -> None:
+def register_export_dbt_commands(subparsers: argparse._SubParsersAction) -> None:
     """Register export-dbt subcommand.
 
     Args:

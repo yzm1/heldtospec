@@ -21,7 +21,7 @@ from rich.markup import escape
 from ..progress import ProgressCallback, ProgressInfo
 
 if TYPE_CHECKING:
-    from rich.progress import Progress
+    from rich.progress import Progress, TaskID
 
 
 class RichProgressAdapter:
@@ -62,7 +62,7 @@ class RichProgressAdapter:
         self.progress = progress
         self.description = description
         self._total = total
-        self._task_id: int | None = None
+        self._task_id: TaskID | None = None
         self._created = False
 
     def _ensure_task(self, total: int) -> None:

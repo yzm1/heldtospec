@@ -1,6 +1,9 @@
+from __future__ import annotations
+
 import argparse
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import polars as pl
 import yaml
@@ -9,8 +12,11 @@ from rich.console import Console
 from quivra.errors import ExitCode
 from quivra.infer import InferenceStrategy, SchemaInferer, generate_config
 
+if TYPE_CHECKING:
+    from argparse import Namespace
 
-def register_infer_commands(subparsers):
+
+def register_infer_commands(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
         "infer", help="Infer schema and generate config from data"
     )
@@ -26,7 +32,7 @@ def register_infer_commands(subparsers):
     )
 
 
-def _load_dataframe(path: Path):
+def _load_dataframe(path: Path) -> pl.DataFrame:
     """Read a data file using the same machinery a real run would use."""
     from quivra.config import FileSource
     from quivra.ingest.registry import registry as source_registry
@@ -40,7 +46,7 @@ def _load_dataframe(path: Path):
     return plugin.load(source).collect()
 
 
-def handle_infer_command(args) -> int:
+def handle_infer_command(args: Namespace) -> int:
     """Infer a config from data. Returns an exit code.
 
     Returned None before, while `main.py` called `sys.exit(0)`, so a failed

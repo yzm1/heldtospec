@@ -1,6 +1,10 @@
+from __future__ import annotations
+
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
+import polars as pl
 import yaml
 from rich.console import Console
 
@@ -8,8 +12,11 @@ from quivra.contracts.generator import generate_contract
 from quivra.errors import ExitCode
 from quivra.infer import InferenceStrategy, SchemaInferer
 
+if TYPE_CHECKING:
+    from argparse import Namespace
 
-def _load_dataframe(path: Path):
+
+def _load_dataframe(path: Path) -> pl.DataFrame:
     """Read a data file using the same machinery a real run would use.
 
     This used to dispatch on the suffix by hand - `.csv`, `.parquet`, `.json`,
@@ -33,7 +40,7 @@ def _load_dataframe(path: Path):
     return plugin.load(source).collect()
 
 
-def handle_contract_init(args) -> int:
+def handle_contract_init(args: Namespace) -> int:
     """Generate a contract from a data file. Returns an exit code.
 
     It used to return None and call `sys.exit(1)` from inside on a load
