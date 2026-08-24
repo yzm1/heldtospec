@@ -100,8 +100,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 221 of 249 |
-| Findings open | 371 (359 fixed, 15 recorded) — 325-333 and 351-371 from this depth-first pass; 334-350 from the concurrent rescan |
+| Audited so far | 222 of 249 |
+| Findings open | 372 (360 fixed, 15 recorded) — 325-333 and 351-372 from this depth-first pass; 334-350 from the concurrent rescan |
 | Codex rescan coverage | 249 of 249 tracked Python files |
 | Codex findings | 20 (20 fixed) |
 
@@ -11394,3 +11394,55 @@ correct, and the four reproducibility guards pass either way by design.
   a real stratum, and each group gets a distinct derived seed.
 - **`enabled`, `size >= height` and `size == 0` are all handled** before any
   sampling work happens.
+
+### 🔴 `ingest/json_streaming.py` — 343 LOC — incremental JSON via ijson
+
+**Finding 372 — MEDIUM — a field that first appears after a batch boundary broke
+the load, so the same file succeeded under the streaming threshold and failed
+over it.** Each batch's schema is inferred independently from
+`pl.DataFrame(batch)`, and the frames were joined with `how="vertical_relaxed"`,
+which reconciles *dtypes* but requires identical *column sets*:
+
+```
+ComputeError: schema lengths differ
+  ---> FAILED HERE RESOLVING 'vertical concat' <---   DF ["id", "extra"]
+```
+
+`BATCH_SIZE` is 10000, so this fires on any optional key absent from the first
+ten thousand records — schema evolution, sparse fields, an `error` key that only
+appears on bad rows. All ordinary JSON.
+
+What makes it more than a crash is the divergence. `should_use_streaming` picks
+this path on file size (`STREAMING_THRESHOLD_BYTES`), and the non-streaming
+reader handles the identical file without complaint:
+
+```
+pl.read_json(same file) -> [{'id': 0, 'extra': None}, ..., {'id': 5, 'extra': 'x'}]
+```
+
+So a file that loads today fails once it grows past the threshold, for a reason
+that has nothing to do with its size. Both concat sites — local and remote —
+now use `diagonal_relaxed`, which unions the columns and produces output
+**identical** to `pl.read_json`, asserted directly rather than by eye.
+
+**Tests: 6 added** to `tests/integration/test_json_streaming.py` (26 in the
+file), including the mirror case (a key present early and absent later) and two
+guards — a single batch, and explicit `columns` pruning — that pass either way.
+Teeth: **4 of 6 fail** at HEAD.
+
+**verified_clean:**
+
+- **`columns` pruning already protected against this**:
+  `obj = {k: obj.get(k) for k in columns}` gives every object the same keys, so a
+  config naming its columns never hit the bug. That is why it survived.
+- **Non-dict items are wrapped** as `{"value": obj}` rather than crashing the
+  batch.
+- **The read loop's error wrapping is good** — `DataIngestError` carrying the
+  path and the prefix. Worth noting that the concat sits *outside* that `try`,
+  so this particular failure arrived as a bare polars `ComputeError` with no
+  mention of the file; with the fix the concat no longer raises, but the
+  asymmetry is real and is why the error read as an internal one.
+- **`should_use_streaming` is honest**: it requires ijson, and returns False
+  rather than pretending when the file is not local.
+- **An empty result returns `pl.LazyFrame()` with a warning** naming the prefix,
+  which is the right shape for a mistyped `json_prefix`.

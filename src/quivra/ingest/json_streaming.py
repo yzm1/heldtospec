@@ -215,7 +215,20 @@ def stream_json_to_lazyframe(
     if len(frames) == 1:
         return frames[0]
 
-    return pl.concat(frames, how="vertical_relaxed")
+    # `vertical_relaxed` reconciles dtypes but requires identical column sets,
+    # and each batch's schema is inferred independently from the objects in it.
+    # A field that first appears after the batch boundary - BATCH_SIZE is 10000,
+    # so any optional key absent from the first ten thousand records - therefore
+    # blew up at concat time:
+    #
+    #     ComputeError: schema lengths differ  ---> FAILED HERE RESOLVING
+    #     'vertical concat' <---  DF ["id", "extra"]
+    #
+    # The non-streaming path reads the same file without complaint, filling the
+    # missing key with null, so the identical file loaded under the streaming
+    # threshold and failed over it. `diagonal_relaxed` unions the columns and
+    # gives exactly what `pl.read_json` gives.
+    return pl.concat(frames, how="diagonal_relaxed")
 
 
 def stream_json_remote(
@@ -291,7 +304,20 @@ def stream_json_remote(
     if len(frames) == 1:
         return frames[0]
 
-    return pl.concat(frames, how="vertical_relaxed")
+    # `vertical_relaxed` reconciles dtypes but requires identical column sets,
+    # and each batch's schema is inferred independently from the objects in it.
+    # A field that first appears after the batch boundary - BATCH_SIZE is 10000,
+    # so any optional key absent from the first ten thousand records - therefore
+    # blew up at concat time:
+    #
+    #     ComputeError: schema lengths differ  ---> FAILED HERE RESOLVING
+    #     'vertical concat' <---  DF ["id", "extra"]
+    #
+    # The non-streaming path reads the same file without complaint, filling the
+    # missing key with null, so the identical file loaded under the streaming
+    # threshold and failed over it. `diagonal_relaxed` unions the columns and
+    # gives exactly what `pl.read_json` gives.
+    return pl.concat(frames, how="diagonal_relaxed")
 
 
 def infer_json_prefix(path: str, max_depth: int = 5) -> str | None:

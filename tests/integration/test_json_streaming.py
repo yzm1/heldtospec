@@ -266,3 +266,86 @@ class TestPerformanceCharacteristics:
 
         assert len(df) == 50
         assert all(row["status"] == "active" for row in df.iter_rows(named=True))
+
+
+# --- a field that first appears after a batch boundary broke the concat -------
+#
+# Each batch's schema is inferred independently from the objects in it, and
+# `vertical_relaxed` reconciles dtypes but requires identical column sets. With
+# BATCH_SIZE at 10000, any optional key absent from the first ten thousand
+# records blew up at concat time:
+#
+#     ComputeError: schema lengths differ
+#     ---> FAILED HERE RESOLVING 'vertical concat' <---  DF ["id", "extra"]
+#
+# The non-streaming path reads the same file without complaint, so the identical
+# file loaded under the streaming threshold and failed over it.
+
+
+class TestASparseFieldSurvivesTheBatchBoundary:
+    @staticmethod
+    def _sparse(tmp_path, first=3, rest=3):
+        import json
+
+        rows = [{"id": i} for i in range(first)]
+        rows += [{"id": first + i, "extra": "x"} for i in range(rest)]
+        path = tmp_path / "sparse.json"
+        path.write_text(json.dumps(rows), encoding="utf-8")
+        return path
+
+    def test_streaming_does_not_raise(self, tmp_path):
+        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+
+        path = self._sparse(tmp_path)
+        frame = stream_json_to_lazyframe(str(path), "item", batch_size=3).collect()
+        assert frame.height == 6
+
+    def test_it_matches_the_non_streaming_reader_exactly(self, tmp_path):
+        """The same file must not depend on which side of the size threshold
+        it happens to fall."""
+        import polars as pl
+
+        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+
+        path = self._sparse(tmp_path)
+        streamed = stream_json_to_lazyframe(str(path), "item", batch_size=3).collect()
+        whole = pl.read_json(path)
+        assert streamed.to_dicts() == whole.to_dicts()
+
+    def test_the_missing_key_becomes_null(self, tmp_path):
+        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+
+        path = self._sparse(tmp_path)
+        rows = stream_json_to_lazyframe(str(path), "item", batch_size=3).collect()
+        assert rows["extra"].to_list() == [None, None, None, "x", "x", "x"]
+
+    def test_a_key_that_disappears_also_survives(self, tmp_path):
+        """The mirror case: present early, absent later."""
+        import json
+
+        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+
+        path = tmp_path / "vanishing.json"
+        rows = [{"id": i, "extra": "x"} for i in range(3)] + [
+            {"id": 3 + i} for i in range(3)
+        ]
+        path.write_text(json.dumps(rows), encoding="utf-8")
+        out = stream_json_to_lazyframe(str(path), "item", batch_size=3).collect()
+        assert out["extra"].to_list() == ["x", "x", "x", None, None, None]
+
+    def test_a_single_batch_is_unaffected(self, tmp_path):
+        """The guard: the common case must keep working."""
+        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+
+        path = self._sparse(tmp_path)
+        out = stream_json_to_lazyframe(str(path), "item", batch_size=1000).collect()
+        assert out.height == 6
+
+    def test_explicit_columns_still_prune(self, tmp_path):
+        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+
+        path = self._sparse(tmp_path)
+        out = stream_json_to_lazyframe(
+            str(path), "item", batch_size=3, columns=("id",)
+        ).collect()
+        assert out.columns == ["id"]
