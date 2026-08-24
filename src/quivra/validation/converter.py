@@ -69,9 +69,12 @@ def convert_to_report(
     total_duration_ms = 0.0
 
     for row in rows:
-        metric_name = row.get("metric")
-        source = row.get("source")  # Task data source name
-        column = row.get("column")
+        raw_metric_name = row.get("metric")
+        metric_name = raw_metric_name if isinstance(raw_metric_name, str) else "unknown"
+        raw_source = row.get("source")  # Task data source name
+        source = raw_source if isinstance(raw_source, str) else "unknown"
+        raw_column = row.get("column")
+        column = raw_column if isinstance(raw_column, str) else None
         value = row.get("value")
         error_msg = row.get("error")
         duration_ms = row.get("execution_time_ms", 0)
@@ -83,7 +86,7 @@ def convert_to_report(
         # Determine status
         status = "passed"
         issue = None
-        expected = None
+        expected: dict[str, Any] | None = None
         actual = value
 
         # Check for skipped metrics (value is None without an error)
@@ -132,9 +135,10 @@ def convert_to_report(
             if matched_violation:
                 status = "failed"
                 failed_count += 1
-                expected = (
-                    f"{matched_violation.threshold_type} {matched_violation.threshold}"
-                )
+                expected = {
+                    "operator": matched_violation.threshold_type,
+                    "value": matched_violation.threshold,
+                }
                 issue = ValidationIssue(
                     code=ValidationErrorCode.THRESHOLD_VIOLATION,
                     message=f"Value {value} violated {matched_violation.threshold_type} {matched_violation.threshold}",
@@ -147,9 +151,9 @@ def convert_to_report(
         metrics.append(
             MetricValidationResult(
                 name=metric_name,
-                source=source or "unknown",
+                source=source,
                 status=status,
-                expected=str(expected) if expected else None,
+                expected=expected,
                 actual=actual,
                 column=column,
                 duration_ms=duration_ms or 0,

@@ -266,10 +266,10 @@ def apply_validators(
     merged = [v for v in threshold_violations if not overridden(v)]
 
     for row, outcome in validate_results(results, built, built_columns):
-        metric_name = row.get("metric")
-        column_name = row.get("column")
-        if not isinstance(column_name, str):
-            column_name = None
+        raw_metric_name = row.get("metric")
+        metric_name = raw_metric_name if isinstance(raw_metric_name, str) else "unknown"
+        raw_column_name = row.get("column")
+        validated_column = raw_column_name if isinstance(raw_column_name, str) else None
 
         # A skip is `is_success`, so it would otherwise pass in silence - and
         # the built-in validators skip whenever the value is not a number
@@ -280,7 +280,7 @@ def apply_validators(
             logger.warning(
                 "Validator on metric '%s'%s was not evaluated: %s",
                 metric_name,
-                f" for column '{column_name}'" if column_name else "",
+                f" for column '{validated_column}'" if validated_column else "",
                 outcome.message or "the validator skipped it",
             )
             continue
@@ -293,16 +293,16 @@ def apply_validators(
                 "Validator on metric '%s'%s failed but its value %r is not a "
                 "number, so it cannot be reported as a violation.",
                 metric_name,
-                f" for column '{column_name}'" if column_name else "",
+                f" for column '{validated_column}'" if validated_column else "",
                 row.get("value"),
             )
             continue
-        validator = built_columns.get(column_name or "", {}).get(
+        validator = built_columns.get(validated_column or "", {}).get(
             metric_name
         ) or built.get(metric_name)
         merged.append(
             _violation_from_outcome(
-                str(metric_name), column_name, numeric_value, validator, outcome
+                str(metric_name), validated_column, numeric_value, validator, outcome
             )
         )
 

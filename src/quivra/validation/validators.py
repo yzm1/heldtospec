@@ -43,7 +43,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Callable, Protocol, runtime_checkable
 
 from ..log import logger
 
@@ -311,7 +311,9 @@ def reset_validator_registry() -> None:
     _default_registry = None
 
 
-def register_validator(name: str):
+def register_validator(
+    name: str,
+) -> Callable[[ValidatorFactory], ValidatorFactory]:
     """Decorator to register a validator class with the global registry.
 
     Args:
