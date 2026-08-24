@@ -1,4 +1,4 @@
-"""ValidationResult timestamps must be timezone-aware.
+"""ConfigValidationReport timestamps must be timezone-aware.
 
 `datetime.utcnow()` is deprecated and *scheduled for removal*, and it returns a
 naive datetime holding a UTC value. Serialized with `.isoformat()` into the
@@ -15,7 +15,7 @@ import re
 import warnings
 
 from quivra.validation.formatters import JunitFormatter
-from quivra.validation.models import ValidationResult, ValidationSummary
+from quivra.validation.models import ConfigValidationReport, ValidationSummary
 
 
 def _summary():
@@ -31,11 +31,11 @@ def _summary():
 
 
 def test_default_timestamp_is_timezone_aware():
-    assert ValidationResult().timestamp.tzinfo is not None
+    assert ConfigValidationReport().timestamp.tzinfo is not None
 
 
 def test_default_timestamp_is_utc():
-    ts = ValidationResult().timestamp
+    ts = ConfigValidationReport().timestamp
     assert ts.utcoffset().total_seconds() == 0
 
 
@@ -43,11 +43,11 @@ def test_no_deprecation_warning_is_emitted():
     """utcnow() is scheduled for removal, so this is a future breakage."""
     with warnings.catch_warnings():
         warnings.simplefilter("error", DeprecationWarning)
-        ValidationResult()
+        ConfigValidationReport()
 
 
 def test_junit_xml_timestamp_carries_a_utc_marker():
-    result = ValidationResult(summary=_summary())
+    result = ConfigValidationReport(summary=_summary())
     stream = io.StringIO()
     JunitFormatter().write(result, stream)
 

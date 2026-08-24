@@ -427,14 +427,11 @@ def main() -> None:
         if args.plan and args.format in ("table", "markdown"):
             print_execution_plan(plan)
 
-        # Create ValidationResult for formatters/exit code
-        from ..validation.models import (
-            ValidationResult as ConfigValidationResult,
-        )
-        from ..validation.models import ValidationSummary
+        # Create a diagnostic report for formatters/exit code.
+        from ..validation.models import ConfigValidationReport, ValidationSummary
 
         status = "passed" if plan.valid else "failed"
-        result = ConfigValidationResult(
+        result = ConfigValidationReport(
             summary=ValidationSummary(
                 status=status,
                 total_metrics=plan.metric_count,

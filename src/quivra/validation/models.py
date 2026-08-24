@@ -64,8 +64,14 @@ class ValidationSummary:
 
 
 @dataclass
-class ValidationResult:
-    """Top-level container for all validation results."""
+class ConfigValidationReport:
+    """Diagnostic report produced while validating configuration.
+
+    This type is intentionally distinct from :class:`quivra.ValidationResult`,
+    which represents a completed data-validation run. Keeping the names
+    separate prevents configuration diagnostics from leaking into runtime
+    result consumers such as outputs, history, and hooks.
+    """
 
     validation_id: str = field(default_factory=lambda: str(uuid.uuid4()))
     timestamp: datetime = field(default_factory=lambda: datetime.now(timezone.utc))

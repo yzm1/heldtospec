@@ -8,9 +8,9 @@ from ..config import RootConfig
 from ..evaluator import ExitCode, ThresholdViolation
 from .codes import ValidationErrorCode
 from .models import (
+    ConfigValidationReport,
     MetricValidationResult,
     ValidationIssue,
-    ValidationResult,
     ValidationSummary,
 )
 
@@ -20,9 +20,12 @@ def convert_to_report(
     violations: list[ThresholdViolation],
     exit_code: int,
     config: RootConfig | None = None,
-) -> ValidationResult:
+) -> ConfigValidationReport:
     """
-    Converts pipeline execution results (DataFrame + Violations) into a structured ValidationResult.
+    Convert pipeline-domain values into the diagnostic report format.
+
+    Runtime consumers use :class:`quivra.ValidationResult`; this converter is
+    retained only for the YAML and JUnit diagnostic renderers.
     """
     metrics: list[MetricValidationResult] = []
 
@@ -43,7 +46,7 @@ def convert_to_report(
     # Assuming we can iterate results and determine status.
 
     if results_df.is_empty():
-        return ValidationResult(
+        return ConfigValidationReport(
             validation_id=str(uuid.uuid4()),
             timestamp=datetime.now(timezone.utc),
             summary=ValidationSummary(
@@ -172,7 +175,7 @@ def convert_to_report(
         duration_seconds=total_duration_ms / 1000.0,
     )
 
-    return ValidationResult(
+    return ConfigValidationReport(
         validation_id=str(uuid.uuid4()),
         timestamp=datetime.now(timezone.utc),
         summary=summary,

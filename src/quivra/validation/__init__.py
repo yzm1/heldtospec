@@ -7,10 +7,10 @@ from .formatters import (
     YamlFormatter,
 )
 from .models import (
+    ConfigValidationReport,
     MetricValidationResult,
     SourceValidationInfo,
     ValidationIssue,
-    ValidationResult,
     ValidationSummary,
 )
 from .validators import (
@@ -29,7 +29,7 @@ __all__ = [
     # Error codes
     "ValidationErrorCode",
     # Result models
-    "ValidationResult",
+    "ConfigValidationReport",
     "ValidationSummary",
     "MetricValidationResult",
     "SourceValidationInfo",

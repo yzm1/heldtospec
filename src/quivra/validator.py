@@ -14,8 +14,8 @@ from .registry import get_all_metrics, get_metric_metadata
 from .scopes.strategies import get_scope
 from .validation.codes import ValidationErrorCode
 from .validation.models import (
+    ConfigValidationReport,
     ValidationIssue,
-    ValidationResult,
     ValidationSummary,
 )
 
@@ -254,7 +254,7 @@ def validate_analysis_task(
     return task_valid
 
 
-def validate_config(config: RootConfig) -> ValidationResult:
+def validate_config(config: RootConfig) -> ConfigValidationReport:
     """
     Validates the configuration by checking:
     1. Data sources exist and are readable.
@@ -265,7 +265,7 @@ def validate_config(config: RootConfig) -> ValidationResult:
     6. Columns specified in tasks exist in the dataset schema.
 
     Returns:
-        ValidationResult object containing validation details and issues.
+        ConfigValidationReport containing validation details and issues.
     """
     logger.info("Starting configuration validation...")
     issues: list[ValidationIssue] = []
@@ -299,7 +299,7 @@ def validate_config(config: RootConfig) -> ValidationResult:
         duration_seconds=0.0,  # Not tracking overall duration for now
     )
 
-    return ValidationResult(
+    return ConfigValidationReport(
         validation_id=str(uuid.uuid4()),
         timestamp=datetime.now(timezone.utc),
         summary=summary,

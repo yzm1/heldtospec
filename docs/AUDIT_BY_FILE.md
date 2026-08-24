@@ -1919,8 +1919,9 @@ carries a UTC marker: False
 
 Any CI tool parsing that file reads a UTC instant as local time. Fixed at all
 three construction sites for this type — `validator.py`, the
-`ValidationResult` default factory in `validation/models.py`, and both sites
-in `validation/converter.py` — because a partial fix would leave two
+`ConfigValidationReport` default factory in `validation/models.py` (then named
+`ValidationResult`), and both sites in `validation/converter.py` — because a
+partial fix would leave two
 constructors producing different types for the same field. Verified no code
 compares or does arithmetic on this timestamp, so making it aware cannot raise
 the naive/aware `TypeError`.
@@ -3867,6 +3868,13 @@ never used the name.
 ### ⚠️ `cli/runner.py` — 386 LOC — pipeline orchestration for the CLI
 
 **Codex rescan — `src/quivra/cli/runner.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex follow-up (fixed):** capability filtering temporarily replaced
+`cfg.analysis_tasks` and restored it only on the ordinary return path. Hooks
+therefore saw a caller-owned config being rewritten during execution, and an
+executor exception left that config permanently filtered. Execution now uses
+a deep copied `RootConfig`; a regression test forces the exception path and
+proves both the caller and the isolated execution task lists.
 
 **Codex follow-up (fixed):** JSON output omitted dataset identity, so its own
 `watch learn` consumer could not use ordinary CLI result files as history. The
@@ -10535,13 +10543,27 @@ constant/zero warning.
 
 **Codex rescan — `src/quivra/validation/converter.py`:** Independently re-read and AST-compiled; result conversion preserves errors, violations and summary counts with no additional defect found.
 
+**Codex follow-up (fixed):** its return annotation and constructors now name
+`ConfigValidationReport`, so a diagnostic formatter cannot be mistaken for
+the public runtime result.
+
 ### ✅ `validation/formatters.py`
 
 **Codex rescan — `src/quivra/validation/formatters.py`:** Independently re-read and AST-compiled; JSON/YAML/JUnit formatting paths were exercised and no additional defect was found.
 
+**Codex follow-up (fixed):** all formatter signatures now require
+`ConfigValidationReport`; they no longer advertise the unrelated public
+`quivra.ValidationResult` contract by name.
+
 ### ✅ `validation/models.py`
 
 **Codex rescan — `src/quivra/validation/models.py`:** Independently re-read and AST-compiled; validation statuses, summaries and serialization agree with converter/formatters and no additional defect was found.
+
+**Codex follow-up (fixed):** the top-level diagnostic model was still called
+`ValidationResult`, contradicting the pinned one-result boundary and making
+`from quivra.validation import ValidationResult` resolve to a different shape
+than `from quivra import ValidationResult`. It is now unambiguously named and
+exported as `ConfigValidationReport`; every source and test consumer migrated.
 
 ### ✅ `validation/validators.py`
 

@@ -7,7 +7,7 @@ from typing import IO, Any
 
 import yaml
 
-from .models import MetricValidationResult, ValidationResult
+from .models import ConfigValidationReport, MetricValidationResult
 
 
 def _validation_serializer(obj: Any) -> Any:
@@ -25,7 +25,7 @@ class ValidationFormatter(ABC):
     """Abstract base class for validation result formatters."""
 
     @abstractmethod
-    def write(self, result: ValidationResult, stream: IO[str]) -> None:
+    def write(self, result: ConfigValidationReport, stream: IO[str]) -> None:
         """Write the validation result to the stream in the specific format."""
         pass
 
@@ -36,7 +36,7 @@ class JsonFormatter(ValidationFormatter):
     def __init__(self, indent: int = 2):
         self.indent = indent
 
-    def write(self, result: ValidationResult, stream: IO[str]) -> None:
+    def write(self, result: ConfigValidationReport, stream: IO[str]) -> None:
         # Convert to dict first using asdict logic, but we need custom encoder for leaves
         # Actually simplest is to recursively convert to dict with serializer helper
         # But json.dump default=... works well.
@@ -47,7 +47,7 @@ class JsonFormatter(ValidationFormatter):
 class YamlFormatter(ValidationFormatter):
     """Formats validation results as YAML."""
 
-    def write(self, result: ValidationResult, stream: IO[str]) -> None:
+    def write(self, result: ConfigValidationReport, stream: IO[str]) -> None:
         # We need to convert to primitives first because PyYAML
         # doesn't handle dataclasses or Enums automatically in a clean way
         # without custom representers.
@@ -63,7 +63,7 @@ import xml.etree.ElementTree as ET
 class JunitFormatter(ValidationFormatter):
     """Formats validation results as JUnit XML."""
 
-    def write(self, result: ValidationResult, stream: IO[str]) -> None:
+    def write(self, result: ConfigValidationReport, stream: IO[str]) -> None:
         testsuites = ET.Element("testsuites")
         testsuites.set("name", "Quivra Validation")
         testsuites.set("timestamp", result.timestamp.isoformat())

@@ -2,17 +2,17 @@ from dataclasses import asdict
 from datetime import datetime
 
 from quivra.validation import (
+    ConfigValidationReport,
     MetricValidationResult,
     ValidationErrorCode,
     ValidationIssue,
-    ValidationResult,
     ValidationSummary,
 )
 
 
 def test_validation_model_instantiation():
     """Test that we can instantiate the models."""
-    res = ValidationResult(
+    res = ConfigValidationReport(
         summary=ValidationSummary(
             status="failed",
             total_metrics=10,

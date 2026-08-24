@@ -7,12 +7,12 @@ import pytest
 import yaml
 
 from quivra.validation import (
+    ConfigValidationReport,
     JsonFormatter,
     JunitFormatter,
     MetricValidationResult,
     ValidationErrorCode,
     ValidationIssue,
-    ValidationResult,
     ValidationSummary,
     YamlFormatter,
 )
@@ -20,7 +20,7 @@ from quivra.validation import (
 
 @pytest.fixture
 def sample_result():
-    return ValidationResult(
+    return ConfigValidationReport(
         validation_id="test-id-123",
         timestamp=datetime.now(timezone.utc),
         summary=ValidationSummary(

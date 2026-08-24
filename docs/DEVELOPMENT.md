@@ -68,9 +68,10 @@ resolve config → validate → build execution plan → execute
                → ValidationResult → outputs/history/hooks
 ```
 
-`quivra.ValidationResult` is the public runtime boundary. The similarly named
-model under `quivra.validation.models` is an internal configuration-diagnostic
-report and must not be exposed by the CLI, library API, or output plugins. See
+`quivra.ValidationResult` is the public runtime boundary.
+`quivra.validation.ConfigValidationReport` is the distinct internal
+configuration-diagnostic report and must not be exposed by the CLI, library
+API, or output plugins. See
 the [quality standard](QUALITY_STANDARD.md) and
 [ADR-0031](ADR/0031-best-in-class-quality-architecture.md).
 

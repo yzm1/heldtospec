@@ -146,8 +146,9 @@ def run_pipeline(
 
     # Legacy Validation: Ensure metric capabilities match strategy capabilities
     validation_failures = {}
+    original_tasks = list(cfg.analysis_tasks)
     valid_tasks = []
-    for task_config in cfg.analysis_tasks:
+    for task_config in original_tasks:
         try:
             scope_cls = get_scope(task_config.scope)
             # scope_cls is a class (subclass of Scope)
@@ -167,16 +168,20 @@ def run_pipeline(
             )
             valid_tasks.append(task_config)
 
-    # Filter out invalid tasks for execution
-    original_tasks = cfg.analysis_tasks
-    cfg.analysis_tasks = valid_tasks
+    # Build an isolated execution config instead of temporarily rewriting the
+    # caller's RootConfig. The old mutate/restore sequence leaked the filtered
+    # task list to hooks during execution and left the caller modified if the
+    # executor raised before the restore line.
+    execution_cfg = cfg.model_copy(
+        update={"analysis_tasks": valid_tasks},
+        deep=True,
+    )
 
     # `validate_only` means "check the config, don't compute metrics". Both
     # branches that claimed to handle it above were bare `pass`, so the flag was
     # documented but inert: callers (including quivra.validate_config) executed
     # the entire pipeline and then judged the *config* by the *data's* exit code.
     if validate_only:
-        cfg.analysis_tasks = original_tasks
         if validation_failures:
             detail = "; ".join(f"{k}: {v}" for k, v in validation_failures.items())
             raise ConfigError(f"Task configuration errors: {detail}")
@@ -202,7 +207,7 @@ def run_pipeline(
     )
 
     result = pipeline_exec.execute(
-        cfg,
+        execution_cfg,
         cancellation_token=cancellation_token,
         timeout_ctx=timeout_ctx,
         executor=executor,
@@ -268,9 +273,6 @@ def run_pipeline(
             # But here we return results, so maybe METRIC_ERROR to indicate "Task Failed"?
             # Let's use CONFIG_ERROR as it is strictly config.
             exit_code = ExitCode.CONFIG_ERROR
-
-    # Restore original config tasks
-    cfg.analysis_tasks = original_tasks
 
     if result.global_errors and exit_code != ExitCode.PARTIAL_SUCCESS:
         # A data-source failure with surviving successful work is precisely the

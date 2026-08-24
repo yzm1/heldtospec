@@ -6,13 +6,14 @@
 
 ## Context
 
-Quivra has a capable Polars-native execution core, broad format and metric
-coverage, and a large test suite. Its quality mechanisms grew feature by
-feature, however. Runtime results are represented by `RunResult`, the public
-`api.ValidationResult`, an unrelated configuration-validation
-`validation.models.ValidationResult`, and local CLI wrappers. CI runs many
-tests but does not yet prove that documentation, artifacts, extensions,
-security, typing, or performance form one releasable system.
+At the time this decision was adopted, Quivra had a capable Polars-native
+execution core, broad format and metric coverage, and a large test suite, but
+its quality mechanisms had grown feature by feature. Runtime results were
+represented by `RunResult`, the public `api.ValidationResult`, the unrelated
+configuration diagnostic now named `ConfigValidationReport`, and local CLI
+wrappers. CI ran many tests but did not yet prove that documentation,
+artifacts, extensions, security, typing, and performance formed one releasable
+system.
 
 A best-in-class data-quality engine needs one trustworthy answer that can flow
 unchanged into automation. Quality must be an architectural property and a
