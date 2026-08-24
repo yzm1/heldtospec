@@ -21,6 +21,29 @@ from ..validation.converter import convert_to_report
 from .introspection import validate_metric_capabilities
 from .output import results_to_dataframe
 
+#: How a run's exit code is recorded in the history database.
+#:
+#: This was an inline `if/elif` testing three of the ten `ExitCode` values and
+#: defaulting everything else to `"success"`, so six failure modes were stored
+#: as successful runs. Verified end-to-end: a config whose data source did not
+#: exist exited 2 (`DATA_ERROR`) and wrote `status='success'`.
+#:
+#: Kept at module scope so a test can assert it covers every `ExitCode`; the
+#: lookup falls back to `"unknown"` rather than `"success"`, so a code added
+#: without updating this map is visible rather than flattering.
+RUN_STATUS_BY_EXIT_CODE = {
+    ExitCode.SUCCESS: "success",
+    ExitCode.CONFIG_ERROR: "failure",
+    ExitCode.DATA_ERROR: "failure",
+    ExitCode.METRIC_ERROR: "failure",
+    ExitCode.UNEXPECTED_ERROR: "failure",
+    ExitCode.PLUGIN_ERROR: "failure",
+    ExitCode.TIMEOUT_ERROR: "failure",
+    ExitCode.CANCELLED: "failure",
+    ExitCode.PARTIAL_SUCCESS: "partial",
+    ExitCode.THRESHOLD_VIOLATION: "partial",
+}
+
 
 def run_pipeline(
     cfg: RootConfig,
@@ -45,6 +68,7 @@ def run_pipeline(
     db_path: str = ".quivra/history.db",
     compare_to_baseline: bool = False,
     baseline_runs: int = 5,
+    baseline_tolerance: float | None = None,
 ) -> tuple[pl.DataFrame, ExitCode, list[ThresholdViolation]]:
     """
     Orchestrates the data pipeline execution.
@@ -66,6 +90,8 @@ def run_pipeline(
         db_path: Path to the SQLite history database.
         compare_to_baseline: If True, check results against historical average.
         baseline_runs: Number of past runs to use for baseline calculation.
+        baseline_tolerance: Percentage deviation from the baseline that fails
+            the run. None (the default) reports without enforcing.
 
     Returns:
         A tuple of (results_dataframe, exit_code, violations).
@@ -266,6 +292,93 @@ def run_pipeline(
         try:
             store = ResultStore(db_path)
 
+            # The comparison runs BEFORE the save. It used to run after, so
+            # `get_baseline_metric` returned the current run as part of its own
+            # baseline and the reported deviation was diluted by exactly one
+            # sample. For a metric that doubled:
+            #
+            #   --baseline-runs 1: baseline=[200.0]              reported  +0.00%
+            #   --baseline-runs 2: baseline=[200.0, 100.0]       reported +33.33%
+            #   --baseline-runs 5: baseline=[200.0, 100.0, ...]  reported +60.00%
+            #
+            # against a true +100.00% in every case - and at a one-run window the
+            # check compared the value against itself and reported no change.
+            if compare_to_baseline:
+                logger.info(
+                    f"Comparing results against {baseline_runs}-run baseline..."
+                )
+                # Iterate over records and check against store
+                for record in all_records:
+                    if str(record.get("value", "")).startswith("ERROR:"):
+                        continue
+
+                    t_name = record.get("task_name", "unknown")
+                    m_name = record.get("metric", "unknown")
+                    col = record.get("column")
+
+                    # Retrieve baseline values
+                    baseline_values = store.get_baseline_metric(
+                        source_name=t_name,
+                        metric_name=m_name,
+                        column_name=col,
+                        limit=baseline_runs,
+                    )
+
+                    if baseline_values:
+                        avg_baseline = sum(baseline_values) / len(baseline_values)
+                        val = record.get("value")
+                        try:
+                            # If value is numeric string or number
+                            if hasattr(val, "item"):
+                                val = val.item()
+                            val_f = float(val)
+
+                            delta = val_f - avg_baseline
+                            pct_change = (
+                                (delta / avg_baseline) * 100 if avg_baseline != 0 else 0
+                            )
+
+                            log_msg = f"Metric {m_name} ({t_name}"
+                            if col:
+                                log_msg += f", col={col}"
+                            log_msg += f"): Current={val_f:.4f}, Baseline={avg_baseline:.4f} (Delta: {pct_change:+.2f}%)"
+
+                            # "just log for now" is what the removed comment
+                            # said, and the flag's help text said "Enforce
+                            # checks against historical baseline". Nothing was
+                            # enforced: no exit code, no violation, so a
+                            # drifted metric could not fail a build.
+                            #
+                            # Enforcement is opt-in via --baseline-tolerance so
+                            # that no existing pipeline changes behaviour, and
+                            # the violation is reported in the shape every
+                            # consumer already renders (`max` against a
+                            # numeric limit) rather than a new threshold_type
+                            # that cli/errors.py would print as "below".
+                            if (
+                                baseline_tolerance is not None
+                                and abs(pct_change) > baseline_tolerance
+                            ):
+                                logger.warning("%s - exceeds tolerance", log_msg)
+                                all_violations.append(
+                                    ThresholdViolation(
+                                        metric=f"{m_name}:baseline_deviation_pct",
+                                        column=col,
+                                        value=round(abs(pct_change), 4),
+                                        threshold_type="max",
+                                        threshold=baseline_tolerance,
+                                    )
+                                )
+                                if exit_code in (
+                                    ExitCode.SUCCESS,
+                                    ExitCode.PARTIAL_SUCCESS,
+                                ):
+                                    exit_code = ExitCode.THRESHOLD_VIOLATION
+                            else:
+                                logger.info(log_msg)
+                        except (ValueError, TypeError):
+                            pass
+
             if store_results:
                 import hashlib
                 import uuid
@@ -282,15 +395,15 @@ def run_pipeline(
                     config_repr.encode("utf-8"), usedforsecurity=False
                 ).hexdigest()
 
-                # Determine status string
-                status_str = "success"
-                if exit_code == ExitCode.METRIC_ERROR:
-                    status_str = "failure"
-                elif exit_code in (
-                    ExitCode.PARTIAL_SUCCESS,
-                    ExitCode.THRESHOLD_VIOLATION,
-                ):
-                    status_str = "partial"
+                # Determine status string.
+                #
+                # This tested three of the ten ExitCode values and defaulted
+                # everything else to "success", so six failure modes were
+                # recorded as successful runs. Verified end-to-end: a config
+                # whose data source did not exist exited 2 (DATA_ERROR) and
+                # stored `status='success'`. Enumerated rather than defaulted,
+                # so a new exit code shows up as "unknown" instead of "success".
+                status_str = RUN_STATUS_BY_EXIT_CODE.get(exit_code, "unknown")
 
                 run_id = str(uuid.uuid4())
                 timestamp = datetime.now(timezone.utc)
@@ -300,8 +413,21 @@ def run_pipeline(
                     timestamp=timestamp,
                     config_hash=config_hash,
                     status=status_str,
+                    # Declared on the model and given a column in the schema,
+                    # but never passed - every stored run had duration_ms NULL.
+                    # The value is computed four lines below this block for
+                    # `health.record_run_complete`.
+                    duration_ms=int((time.perf_counter() - run_started_at) * 1000),
                     metadata={"project_name": "default", "environment": "local"},
                 )
+
+                # `HistoricalMetricResult.passed` defaults to True and was never
+                # set, so every row in the history said the metric passed -
+                # including a column_null_percentage of 25.0 against `max: 0`.
+                # Keyed on (metric, column) because ThresholdViolation carries
+                # no task name; two tasks sharing a metric and column would both
+                # be marked failed, which is the safe direction to be wrong in.
+                violated = {(v.metric, v.column) for v in all_violations}
 
                 metric_results = []
                 for record in all_records:
@@ -338,6 +464,11 @@ def run_pipeline(
                             metric_value=val_float,
                             metric_value_str=val_str,
                             attributes={"scope": record.get("scope") or "global"},
+                            passed=(
+                                record.get("metric"),
+                                record.get("column"),
+                            )
+                            not in violated,
                         )
                     )
 
@@ -345,51 +476,6 @@ def run_pipeline(
                 logger.info(
                     f"Persisted {len(metric_results)} metric results to {db_path}"
                 )
-
-            if compare_to_baseline:
-                logger.info(
-                    f"Comparing results against {baseline_runs}-run baseline..."
-                )
-                # Iterate over records and check against store
-                for record in all_records:
-                    if str(record.get("value", "")).startswith("ERROR:"):
-                        continue
-
-                    t_name = record.get("task_name", "unknown")
-                    m_name = record.get("metric", "unknown")
-                    col = record.get("column")
-
-                    # Retrieve baseline values
-                    baseline_values = store.get_baseline_metric(
-                        source_name=t_name,
-                        metric_name=m_name,
-                        column_name=col,
-                        limit=baseline_runs,
-                    )
-
-                    if baseline_values:
-                        avg_baseline = sum(baseline_values) / len(baseline_values)
-                        val = record.get("value")
-                        try:
-                            # If value is numeric string or number
-                            if hasattr(val, "item"):
-                                val = val.item()
-                            val_f = float(val)
-
-                            # Simple deviation check (just log for now)
-                            delta = val_f - avg_baseline
-                            pct_change = (
-                                (delta / avg_baseline) * 100 if avg_baseline != 0 else 0
-                            )
-
-                            log_msg = f"Metric {m_name} ({t_name}"
-                            if col:
-                                log_msg += f", col={col}"
-                            log_msg += f"): Current={val_f:.4f}, Baseline={avg_baseline:.4f} (Delta: {pct_change:+.2f}%)"
-
-                            logger.info(log_msg)
-                        except (ValueError, TypeError):
-                            pass
 
         except Exception as e:
             logger.error(f"History operation failed: {e}")

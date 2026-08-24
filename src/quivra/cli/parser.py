@@ -236,7 +236,7 @@ def create_parser() -> argparse.ArgumentParser:
     logger_group.add_argument(
         "--log-format",
         choices=[f.value for f in LogFormat],
-        default=LogFormat.TEXT.value,
+        default=None,
         help="Log output format (text=rich console, json=structured data).",
     )
     logger_group.add_argument(
@@ -302,13 +302,33 @@ def create_parser() -> argparse.ArgumentParser:
     history_group.add_argument(
         "--compare-to-baseline",
         action="store_true",
-        help="Enforce checks against historical baseline (avg of last N runs).",
+        # Said "Enforce checks against historical baseline". It enforced
+        # nothing: the comparison computed a deviation, logged it at INFO, and
+        # never touched the exit code or the violation list, so a drifted
+        # metric could not fail a build. Reporting is what it does; enforcing
+        # is what --baseline-tolerance now adds.
+        help=(
+            "Report each metric against its historical baseline (avg of the "
+            "last N runs). Use --baseline-tolerance to make a deviation fail "
+            "the run."
+        ),
     )
     history_group.add_argument(
         "--baseline-runs",
         type=int,
         default=5,
         help="Number of previous runs to use for baseline calculation.",
+    )
+    history_group.add_argument(
+        "--baseline-tolerance",
+        type=float,
+        default=None,
+        metavar="PCT",
+        help=(
+            "Fail the run when a metric deviates from its baseline by more "
+            "than this percentage. Off by default, so --compare-to-baseline "
+            "alone only reports."
+        ),
     )
 
     # Subcommands

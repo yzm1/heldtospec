@@ -42,7 +42,45 @@ class PipelineExecutor:
         self.batch_metrics = batch_metrics
         self.hook_manager = HookManager()
 
-    def execute(
+    def execute(self, cfg: RootConfig, *args: Any, **kwargs: Any) -> RunResult:
+        """Run the pipeline, guaranteeing hooks see an end for every start.
+
+        `on_pipeline_start` fired at the top of the run and `on_pipeline_end` at
+        the bottom, with no `finally` between them. `HookManager` catches
+        `Exception` per hook - correctly, since swallowing `KeyboardInterrupt`
+        would make Ctrl-C useless - so a `BaseException` propagated straight out
+        and the end event never arrived:
+
+            no failure                     -> ['start', 'task_start', 'end']
+            hook raises ValueError         -> ['start', 'task_start', 'end']
+            hook raises KeyboardInterrupt  -> ['start', 'task_start']
+
+        A hook that opens a span, a file or a connection in `on_pipeline_start`
+        therefore had no guaranteed close, and quivra treats cancellation as a
+        first-class path elsewhere (`cancellation.py`, `cli/signals.py`), so
+        this is the expected way for a long run to end, not an exotic one.
+
+        The cancellation paths inside already build an abort `RunResult` and
+        fire the end event themselves; `end_notified` keeps this from being a
+        second one.
+        """
+        started = time.time()
+        try:
+            return self._execute(cfg, *args, **kwargs)
+        except BaseException as exc:
+            if not self.hook_manager.end_notified:
+                self.hook_manager.on_pipeline_end(
+                    RunResult(
+                        status=ExecutionStatus.FAILURE,
+                        tasks=[],
+                        global_errors=[f"{type(exc).__name__}: {exc}"],
+                        start_time=started,
+                        end_time=time.time(),
+                    )
+                )
+            raise
+
+    def _execute(
         self,
         cfg: RootConfig,
         cancellation_token: CancellationToken | None = None,

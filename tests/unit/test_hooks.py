@@ -144,3 +144,148 @@ def test_hooks_on_error(mock_run_task, mock_build_ds, clean_executor):
     assert hook.call_counts["on_task_error"] == 1
     assert hook.call_counts["on_task_success"] == 0
     assert hook.call_counts["on_pipeline_end"] == 1
+
+
+# --- a hook saw a start it might never see an end for -------------------------
+#
+# `on_pipeline_start` fired at the top of the run and `on_pipeline_end` at the
+# bottom, with no `finally` between them. HookManager catches `Exception` per
+# hook - correctly, since swallowing KeyboardInterrupt would make Ctrl-C
+# useless - so a BaseException propagated out and the end event never arrived:
+#
+#     no failure                     -> ['start', 'task_start', 'end']
+#     hook raises KeyboardInterrupt  -> ['start', 'task_start']
+#
+# quivra treats cancellation as a first-class path (cancellation.py,
+# cli/signals.py), so this is how a long run is expected to end.
+
+
+class _Recording(PipelineHook):
+    def __init__(self, raise_on_task_start=None):
+        self.calls = []
+        self._boom = raise_on_task_start
+
+    def on_pipeline_start(self, config):
+        self.calls.append("start")
+
+    def on_task_start(self, task):
+        self.calls.append("task_start")
+        if self._boom is not None:
+            raise self._boom
+
+    def on_pipeline_end(self, result):
+        self.calls.append("end")
+
+
+@pytest.fixture
+def runnable_config():
+    return RootConfig(
+        data_sources=[DataSourceDefinition(name="ds", files=[])],
+        analysis_tasks=[
+            AnalysisTask(
+                name="t",
+                dataset="ds",
+                scope="each_column",
+                columns={"a": ["column_null_percentage"]},
+            )
+        ],
+    )
+
+
+def _run(executor, cfg, hook):
+    executor.hook_manager.register(hook)
+    with (
+        patch("quivra.pipeline_executor.build_dataset", return_value=MagicMock()),
+        patch(
+            "quivra.pipeline_executor.run_analysis_task",
+            return_value=([{"metric": "m", "value": 1}], 0, []),
+        ),
+    ):
+        try:
+            return executor.execute(cfg)
+        except BaseException as exc:  # noqa: BLE001 - the point of the test
+            return exc
+
+
+class TestEveryStartGetsAnEnd:
+    @pytest.mark.parametrize(
+        "boom",
+        [None, ValueError("nope"), KeyboardInterrupt(), SystemExit(2)],
+        ids=["clean", "exception", "keyboard-interrupt", "system-exit"],
+    )
+    def test_the_end_event_always_arrives(self, clean_executor, runnable_config, boom):
+        hook = _Recording(boom)
+        _run(clean_executor, runnable_config, hook)
+        assert hook.calls[0] == "start"
+        assert "end" in hook.calls, f"start fired, end did not: {hook.calls}"
+
+    @pytest.mark.parametrize(
+        "boom",
+        [None, KeyboardInterrupt()],
+        ids=["clean", "keyboard-interrupt"],
+    )
+    def test_the_end_event_arrives_exactly_once(
+        self, clean_executor, runnable_config, boom
+    ):
+        """The guard matters: the cancellation paths fire the end themselves."""
+        hook = _Recording(boom)
+        _run(clean_executor, runnable_config, hook)
+        assert hook.calls.count("end") == 1, hook.calls
+
+    def test_the_original_exception_still_propagates(
+        self, clean_executor, runnable_config
+    ):
+        """Delivering the end event must not swallow a Ctrl-C."""
+        result = _run(clean_executor, runnable_config, _Recording(KeyboardInterrupt()))
+        assert isinstance(result, KeyboardInterrupt)
+
+    def test_an_ordinary_hook_exception_is_still_absorbed(
+        self, clean_executor, runnable_config
+    ):
+        """ "Safely broadcasts" is the class's own promise; keep it."""
+        result = _run(clean_executor, runnable_config, _Recording(ValueError("nope")))
+        assert not isinstance(result, BaseException), (
+            "a misbehaving hook took the pipeline down with it"
+        )
+
+    def test_a_reused_executor_starts_each_run_clean(
+        self, clean_executor, runnable_config
+    ):
+        """`end_notified` is per-run state, so it has to reset on start."""
+        hook = _Recording()
+        clean_executor.hook_manager.register(hook)
+        for _ in range(2):
+            with (
+                patch(
+                    "quivra.pipeline_executor.build_dataset", return_value=MagicMock()
+                ),
+                patch(
+                    "quivra.pipeline_executor.run_analysis_task",
+                    return_value=([{"metric": "m", "value": 1}], 0, []),
+                ),
+            ):
+                clean_executor.execute(runnable_config)
+        assert hook.calls.count("start") == 2
+        assert hook.calls.count("end") == 2
+
+
+class TestHooksCanBeRegisteredInProcess:
+    """Entry points were the only way in, so `tests/unit/test_hooks.py` reached
+    into `manager.hooks` directly - twice. Every other extension point in
+    quivra has a `register`."""
+
+    def test_a_registered_hook_receives_events(self, clean_executor, runnable_config):
+        hook = _Recording()
+        _run(clean_executor, runnable_config, hook)
+        assert hook.calls == ["start", "task_start", "end"]
+
+    def test_registering_a_non_hook_is_refused(self, clean_executor):
+        with pytest.raises(TypeError, match="PipelineHook"):
+            clean_executor.hook_manager.register(object())
+
+    def test_registering_the_class_rather_than_an_instance_is_refused(
+        self, clean_executor
+    ):
+        """The easy mistake, and `hooks.append` accepted it silently."""
+        with pytest.raises(TypeError, match="PipelineHook"):
+            clean_executor.hook_manager.register(_Recording)

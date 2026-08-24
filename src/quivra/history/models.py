@@ -19,6 +19,13 @@ class HistoricalMetricResult(BaseModel):
     """Represents a single metric result from a run."""
 
     run_id: str
+    #: Holds the **analysis task** name, not the data source name -
+    #: `cli/runner.py` writes `record["task_name"]` here. The column and field
+    #: are misnamed rather than mis-populated, and renaming either would orphan
+    #: every baseline already stored against the current key
+    #: (`source_name, metric_name, column_name`), so the name stays and this
+    #: note explains it. Two tasks reading one data source therefore keep
+    #: separate baselines, which is usually what you want anyway.
     source_name: str
     metric_name: str
     column_name: str | None = None
