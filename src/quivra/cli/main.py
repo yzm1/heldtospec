@@ -636,6 +636,28 @@ def main() -> None:
                         )
                     sys.exit(exit_code)
 
+                import datetime
+
+                # Build the public result exactly once. CLI renderers and
+                # configured output actions must observe the same truth,
+                # including a non-success exit code; the legacy CLI helper
+                # used to manufacture a second result with ``passed=True``.
+                result_obj = ValidationResult.from_pipeline(
+                    results_df,
+                    exit_code,
+                    violations,
+                    config=final_config,
+                    metadata={
+                        "timestamp": datetime.datetime.now(
+                            datetime.timezone.utc
+                        ).isoformat(),
+                        "duration_seconds": time.time() - start_time,
+                        "quivra_version": __version__,
+                        "metrics_count": results_df.height,
+                        "violations_count": len(violations),
+                    },
+                )
+
                 # Output results in requested format
                 if results_df.is_empty():
                     logger.info("Pipeline finished. No results.")
@@ -664,7 +686,7 @@ def main() -> None:
                                 result_formatter.write(val_result, sys.stdout)
                         else:
                             output_format = OutputFormat(args.format)
-                            output_results(results_df, output_format, args.out)
+                            output_results(result_obj, output_format, args.out)
                     except Exception as e:
                         logger.error(f"Failed to write output: {e}", exc_info=True)
                         error = format_data_error(
@@ -677,33 +699,7 @@ def main() -> None:
 
                     # 2. Configured Outputs (New Plugin System)
                     if final_config.outputs:
-                        import datetime
-
                         from ..output.registry import output_registry
-
-                        # Construct metadata
-                        metadata = {
-                            "timestamp": datetime.datetime.now(
-                                datetime.timezone.utc
-                            ).isoformat(),
-                            "duration_seconds": time.time() - start_time,
-                            # __version__, not a literal: this was the only
-                            # hardcoded version string in src/ and would drift
-                            # at the next release.
-                            "quivra_version": __version__,
-                            "metrics_count": results_df.height
-                            if not results_df.is_empty()
-                            else 0,
-                            "violations_count": len(violations),
-                        }
-
-                        result_obj = ValidationResult.from_pipeline(
-                            results_df,
-                            exit_code,
-                            violations,
-                            config=final_config,
-                            metadata=metadata,
-                        )
 
                         # config.outputs is a list of plain dicts (see
                         # RootConfig.outputs), each carrying a 'type' key that

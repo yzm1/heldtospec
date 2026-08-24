@@ -35,14 +35,15 @@ class OutputFormat(str, Enum):
 
 
 def output_results(
-    results: pl.DataFrame,
+    result: ValidationResult | pl.DataFrame,
     format: OutputFormat = OutputFormat.MARKDOWN,
     output_path: str | Path | None = None,
 ) -> None:
     """Write results in the specified format.
 
     Args:
-        results: DataFrame containing metric results
+        result: Canonical validation result. A DataFrame is accepted for
+            backward compatibility and wrapped as a successful result.
         format: Output format (markdown, json, csv, parquet)
         output_path: Optional file path for output (required for parquet)
 
@@ -50,6 +51,13 @@ def output_results(
         ConfigError: If parquet format is used without output_path
     """
     from ..output.registry import output_registry
+
+    result_obj = (
+        result
+        if isinstance(result, ValidationResult)
+        else ValidationResult.from_pipeline(result, exit_code=0)
+    )
+    results = result_obj.results
 
     # `markdown` used to map to the `stdout` plugin, which renders a Rich
     # table - so `--format markdown` produced box-drawing characters, and
@@ -80,11 +88,14 @@ def output_results(
     plugin = plugin_cls()
 
     # Create config dict
-    config = {}
+    config: dict[str, Any] = {}
     if output_path:
         config["path"] = str(output_path)
-
-    result_obj = ValidationResult(passed=True, results=results)
+    # CLI JSON is the documented tabular row list and is consumed directly by
+    # ``watch learn``. Configured JSON outputs default to the versioned result
+    # envelope; this explicit switch preserves the CLI wire format while both
+    # paths consume the same ValidationResult instance.
+    config["envelope"] = False
 
     try:
         plugin.write(result_obj, config)

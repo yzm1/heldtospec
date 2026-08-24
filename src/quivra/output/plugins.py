@@ -83,12 +83,13 @@ class JsonOutput(OutputTarget):
         indent = config.get("indent", 2)
         compression: TextCompression = config.get("compression", "none")
 
-        if result.metadata:
+        envelope = config.get("envelope", bool(result.metadata))
+        if envelope:
             json_str = result.to_json(indent=indent)
         else:
-            # Preserve the row-only shape for directly invoked output plugins.
-            # Pipeline-configured outputs carry run metadata and therefore use
-            # the versioned public result envelope above.
+            # Preserve the CLI's row-list wire format. Pipeline-configured
+            # outputs carry run metadata and default to the versioned public
+            # result envelope above.
             json_str = json.dumps(df.to_dicts(), indent=indent, default=str)
 
         if output_path:
