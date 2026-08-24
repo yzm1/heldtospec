@@ -7,8 +7,10 @@ import polars as pl
 from polars.exceptions import PolarsError
 
 from .config import (
+    DatabaseSource,
     DataSourceDefinition,  # Import FileSpec for type hint if needed elsewhere
     DegradationPolicy,
+    FileSource,
 )
 from .errors import ConfigError, DataJoinError
 from .ingest import load_source
@@ -54,7 +56,7 @@ def build_dataset(
     # --- Load all sources first ---
     frames: dict[str, pl.LazyFrame] = {}
 
-    def _load_task(source):
+    def _load_task(source: FileSource | DatabaseSource) -> pl.LazyFrame:
         return load_source(
             source,
             retry_policy=retry_policy,
@@ -62,7 +64,7 @@ def build_dataset(
         )
 
     # Provide a task name function for logging
-    def _task_name(source):
+    def _task_name(source: FileSource | DatabaseSource) -> str:
         return f"Load source '{source.alias}'"
 
     # Execute loading using ResilientExecutor (handles parallel/sequential + errors)
@@ -71,7 +73,9 @@ def build_dataset(
     # But we need to map result to alias. map yields R.
     # We can wrap _load_task to return (alias, lf)
 
-    def _load_with_alias(source):
+    def _load_with_alias(
+        source: FileSource | DatabaseSource,
+    ) -> tuple[str, pl.LazyFrame]:
         return source.alias, _load_task(source)
 
     try:

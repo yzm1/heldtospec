@@ -2,7 +2,7 @@ import sys
 import time
 from concurrent.futures import Executor
 from contextlib import nullcontext
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 import polars as pl
 from rich.console import Console
@@ -38,7 +38,7 @@ class PipelineExecutor:
         streaming: bool = False,
         profile_timing: bool = False,
         batch_metrics: bool = True,
-    ):
+    ) -> None:
         self.mode = mode
         self.explain = explain
         self.explain_optimized = explain_optimized
@@ -74,8 +74,9 @@ class PipelineExecutor:
         # left the CLI's --streaming flag ineffective for the built-ins. Polars
         # engine affinity applies to every collect() in this scoped run and is
         # restored afterwards, which also keeps library callers isolated.
+        config_factory: Callable[..., pl.Config] = pl.Config
         engine_context = (
-            pl.Config(engine_affinity="streaming", apply_on_context_enter=True)
+            config_factory(engine_affinity="streaming", apply_on_context_enter=True)
             if self.streaming
             else nullcontext()
         )

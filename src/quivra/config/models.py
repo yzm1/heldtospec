@@ -156,7 +156,9 @@ class JoinRule(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     @property
-    def polars_how(self) -> str:
+    def polars_how(
+        self,
+    ) -> Literal["inner", "left", "right", "full", "cross", "semi", "anti"]:
         """The join type as Polars spells it today."""
         return "full" if self.how == "outer" else self.how
 

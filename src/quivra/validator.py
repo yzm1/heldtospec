@@ -455,11 +455,11 @@ def validate_metric_parameters(metric_name: str, parameters: dict[str, Any]) -> 
     schema = metadata.parameters
 
     # Check for unknown parameters
-    unknown = set(parameters.keys()) - set(schema.keys())
-    if unknown:
+    unknown_parameters = set(parameters.keys()) - set(schema.keys())
+    if unknown_parameters:
         valid_params = list(schema.keys())
         raise ConfigError(
-            f"Metric '{metric_name}' received unknown parameters: {sorted(unknown)}. "
+            f"Metric '{metric_name}' received unknown parameters: {sorted(unknown_parameters)}. "
             f"Valid parameters: {valid_params}"
         )
 

@@ -154,7 +154,7 @@ class ResultStore:
               AND mr.metric_name = ?
               AND mr.metric_value IS NOT NULL
         """
-        params = [source_name, metric_name]
+        params: list[str | int] = [source_name, metric_name]
 
         if column_name:
             query += " AND mr.column_name = ?"
