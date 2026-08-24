@@ -44,10 +44,9 @@ def build_dataset(
     """Loads sources and executes joins defined in a Dataset configuration."""
     logger.info(f"Building dataset: '{ds.name}'")
     if not ds.files:
-        logger.warning(
-            f"Dataset '{ds.name}' has no sources defined. Returning empty LazyFrame."
+        raise DataJoinError(
+            f"Dataset '{ds.name}' has no sources defined and cannot be built."
         )
-        return pl.LazyFrame()  # Return empty LazyFrame (no schema)
 
     # --- Setup Resilience ---
     policy = degradation_policy or DegradationPolicy(continue_on_error=False)
@@ -109,8 +108,6 @@ def build_dataset(
     if not frames:
         msg = f"Dataset '{ds.name}': All sources failed to load."
         logger.error(msg)
-        if policy.continue_on_error:
-            return pl.LazyFrame()
         raise DataJoinError(msg)
 
     # --- Perform joins sequentially ---
@@ -134,11 +131,7 @@ def build_dataset(
                 msg
                 + " (Policy allows continuation, but dataset is effectively broken)."
             )
-            # Return empty or raise?
-            # If we return empty, tasks depending on it will skip.
-            return pl.LazyFrame()
-        else:
-            raise DataJoinError(msg)
+        raise DataJoinError(msg)
 
     current_frame_alias = base_source_alias
     current_lf = frames[current_frame_alias]

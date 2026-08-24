@@ -20,6 +20,8 @@ from pathlib import Path
 
 import pytest
 
+from quivra.errors import ExitCode
+
 
 def _run(tmp_path: Path, config: str) -> subprocess.CompletedProcess:
     (tmp_path / "d.csv").write_text("a\n1\n2\n", encoding="utf-8")
@@ -52,7 +54,7 @@ validate:
 
 
 def test_defined_but_unloadable_dataset_is_still_skipped(tmp_path):
-    """The degradation path must keep working - this is not a config typo."""
+    """Degradation continues healthy work but reports partial completion."""
     result = _run(
         tmp_path,
         """
@@ -65,9 +67,9 @@ validate:
   - {name: t_bad,  dataset: bad_ds,  scope: each_column, checks: [row_count]}
 """,
     )
-    assert result.returncode == 0, (
-        "a healthy task should still succeed when a sibling source fails "
-        f"under continue_on_error\nstdout={result.stdout[-500:]}"
+    assert result.returncode == ExitCode.PARTIAL_SUCCESS, (
+        "a healthy task should run while the sibling source failure remains "
+        f"observable under continue_on_error\nstdout={result.stdout[-500:]}"
     )
     assert "t_good" in result.stdout + result.stderr
 

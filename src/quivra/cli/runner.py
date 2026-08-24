@@ -269,10 +269,11 @@ def run_pipeline(
     # Restore original config tasks
     cfg.analysis_tasks = original_tasks
 
-    if result.global_errors:
-        exit_code = (
-            ExitCode.DATA_ERROR
-        )  # Global setup failures usually data/config related
+    if result.global_errors and exit_code != ExitCode.PARTIAL_SUCCESS:
+        # A data-source failure with surviving successful work is precisely the
+        # degradation contract represented by PARTIAL_SUCCESS. Preserve that
+        # semantic result instead of collapsing it to total DATA_ERROR.
+        exit_code = ExitCode.DATA_ERROR
 
     if all_violations and exit_code in (ExitCode.SUCCESS, ExitCode.PARTIAL_SUCCESS):
         # Violations found, upgrade success/partial to THRESHOLD_VIOLATION?

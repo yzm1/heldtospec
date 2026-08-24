@@ -4,8 +4,15 @@ import pytest
 import yaml
 
 from quivra.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
+from quivra.metric_loader import discover_and_load_all_metrics
 from quivra.pipeline_executor import PipelineExecutor
 from quivra.results import DegradationMode, ExecutionStatus
+
+
+@pytest.fixture(autouse=True)
+def _load_builtin_metrics(registry_cleanup):
+    """Keep this module independent from global registry state and test order."""
+    discover_and_load_all_metrics()
 
 
 def test_pipeline_degradation_strict_fails_on_bad_source(tmp_path):
@@ -83,22 +90,18 @@ def test_pipeline_degradation_partial_continues_on_bad_source(tmp_path):
     executor = PipelineExecutor(mode=DegradationMode.ALLOW_PARTIAL)
     result = executor.execute(cfg)
 
-    # In partial mode, if at least one task succeeds, the result is considered "OKish"
-    # Current implementation returns SUCCESS for partial completion.
-    assert result.status in (ExecutionStatus.PARTIAL, ExecutionStatus.SUCCESS)
+    # A healthy task is preserved, but the source failure remains observable.
+    assert result.status == ExecutionStatus.PARTIAL
 
     # task1 should exist and succeed
     task1 = next((t for t in result.tasks if t.task_name == "task1"), None)
     assert task1 is not None, "Task 1 should have run"
     assert task1.status == ExecutionStatus.SUCCESS
 
-    # task2 might be SKIPPED (dependency missing) OR SUCCESS (ran but found no data)
-    # depending on how the executor handles empty/failed datasets in partial mode.
     task2 = next((t for t in result.tasks if t.task_name == "task2"), None)
     assert task2 is not None, "Task 2 should have been tracked"
-    assert task2.status in (ExecutionStatus.SKIPPED, ExecutionStatus.SUCCESS)
-    if task2.status == ExecutionStatus.SUCCESS:
-        assert len(task2.records) == 0
+    assert task2.status == ExecutionStatus.SKIPPED
+    assert len(task2.records) == 0
 
 
 def test_pipeline_degradation_partial_continues_on_bad_task(tmp_path):

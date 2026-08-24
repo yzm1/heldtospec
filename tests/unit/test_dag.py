@@ -21,10 +21,8 @@ def mock_load_source():
 
 def test_build_dataset_no_files():
     ds = DataSourceDefinition(name="test_ds", files=[])
-    lf = build_dataset(ds)
-    assert isinstance(lf, pl.LazyFrame)
-    # Empty lazyframe has no schema until collected, but we can check it's empty
-    # Actually pl.LazyFrame() creates a valid object.
+    with pytest.raises(DataJoinError, match="has no sources defined"):
+        build_dataset(ds)
 
 
 def test_build_dataset_undefined_join_alias_raises(mock_load_source):
