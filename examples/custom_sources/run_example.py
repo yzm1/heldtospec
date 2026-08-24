@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "src"))
 sys.path.insert(0, str(Path(__file__).parent))
 
 # Import the plugin module to trigger registration
-import api_source
+import api_source as _api_source  # noqa: F401 - registers the source plugin
 
 from quivra.cli.main import run_pipeline
 from quivra.config import ConfigLoader

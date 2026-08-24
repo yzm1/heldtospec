@@ -2,7 +2,7 @@ import polars as pl
 import requests
 
 from quivra.config import FileSource
-from quivra.ingest import DataSourceDefinition, DataSourcePlugin, register_source
+from quivra.ingest import DataSourceDefinition, register_source
 from quivra.log import logger
 
 

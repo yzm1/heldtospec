@@ -5,14 +5,12 @@ Benchmark Streaming vs Eager execution for Quivra.
 """
 
 import argparse
-import os
 import time
 from pathlib import Path
-from typing import Any
 
 import polars as pl
 
-from quivra.config import AnalysisTask, DataSourceDefinition, MetricSpec
+from quivra.config import AnalysisTask
 from quivra.evaluator import run_analysis_task
 
 # Try to use memory_utils if available

@@ -1,7 +1,6 @@
 """Tests for the example plugin metrics."""
 
 import polars as pl
-import pytest
 
 # Import the metrics module which registers metrics on import
 import quivra_example_plugin.metrics  # noqa: F401

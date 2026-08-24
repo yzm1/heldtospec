@@ -7,8 +7,6 @@ The validation task acts as a quality gate - if validation fails,
 the load task will not execute.
 """
 
-from pathlib import Path
-
 from prefect import flow, get_run_logger, task
 
 # Import Quivra

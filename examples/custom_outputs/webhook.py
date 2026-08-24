@@ -1,5 +1,4 @@
 import json
-import sys
 from typing import Any
 from urllib.error import URLError
 from urllib.request import Request, urlopen

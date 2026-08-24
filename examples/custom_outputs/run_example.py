@@ -1,4 +1,3 @@
-import os
 import sys
 from pathlib import Path
 
@@ -7,8 +6,8 @@ project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
 # Import plugins to register them
-import examples.custom_outputs.slack
-import examples.custom_outputs.webhook
+import examples.custom_outputs.slack as _slack  # noqa: F401 - registers output
+import examples.custom_outputs.webhook as _webhook  # noqa: F401 - registers output
 from quivra.api import validate
 from quivra.log import logger, set_log_level
 

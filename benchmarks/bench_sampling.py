@@ -6,8 +6,6 @@ import sys
 import time
 from pathlib import Path
 
-import polars as pl
-
 # Ensure src is in path
 sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 
@@ -15,14 +13,14 @@ from generate_test_data import _build_frame, _write
 from memory_utils import MemoryTracker
 
 # Register metrics
-import quivra.metrics
+import quivra.metrics as _metrics  # noqa: F401 - registers built-in metrics
 from quivra.config import (
     AnalysisTask,
     DataSourceDefinition,
     FileSource,
     RootConfig,
 )
-from quivra.metrics import table_checks
+from quivra.metrics import table_checks as _table_checks  # noqa: F401
 from quivra.pipeline_executor import PipelineExecutor
 from quivra.sampling import SamplingConfig, SamplingStrategy
 

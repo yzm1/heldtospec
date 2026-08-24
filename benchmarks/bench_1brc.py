@@ -43,9 +43,9 @@ import json
 import resource
 import sys
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Literal
+from typing import Any
 
 import polars as pl
 
@@ -640,7 +640,7 @@ def bench_quivra_single_metric(file_path: Path, iterations: int = 3) -> Benchmar
     NOTE: This is NOT equivalent to the Polars 1BRC baseline (no grouping).
     """
     # Import Quivra components
-    import quivra.metrics  # Ensure metrics are registered
+    import quivra.metrics as _metrics  # noqa: F401 - registers built-in metrics
     from quivra.registry import get_metric_metadata
 
     times = []
@@ -698,7 +698,7 @@ def bench_quivra_multiple_metrics(
     Computes global min/mean/max without grouping by station.
     NOTE: This is NOT equivalent to the Polars 1BRC baseline (no group_by).
     """
-    import quivra.metrics
+    import quivra.metrics as _metrics  # noqa: F401 - registers built-in metrics
     from quivra.registry import get_metric_metadata
 
     times = []

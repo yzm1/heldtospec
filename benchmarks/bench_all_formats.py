@@ -8,13 +8,10 @@ from __future__ import annotations
 
 import gc
 import json
-import os
 import sys
 import time
-import traceback
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 import polars as pl
 
@@ -71,7 +68,7 @@ def _write_format(df: pl.DataFrame, path: Path, fmt: str) -> None:
         df.write_ndjson(path)
     elif fmt in ("xlsx", "xls"):
         try:
-            import xlsxwriter
+            import xlsxwriter as _xlsxwriter  # noqa: F401 - availability check
 
             df.write_excel(path)
         except ImportError as exc:

@@ -47,7 +47,6 @@ Security:
 """
 
 import os
-from typing import Any
 
 try:
     import hvac

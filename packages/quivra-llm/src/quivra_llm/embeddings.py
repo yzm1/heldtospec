@@ -1,7 +1,5 @@
 """Embedding utilities for semantic similarity metrics."""
 
-from typing import Optional
-
 import numpy as np
 
 

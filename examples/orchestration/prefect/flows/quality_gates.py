@@ -10,9 +10,6 @@ Pipeline:
     extract → validate_source → transform → validate_output → load
 """
 
-from pathlib import Path
-from typing import Any
-
 from prefect import flow, get_run_logger, task
 from prefect.artifacts import create_markdown_artifact
 

@@ -6,7 +6,6 @@ Corresponds to Task 22.17.4.
 
 import argparse
 import gc
-import os
 import shutil
 import time
 import tracemalloc

@@ -5,7 +5,6 @@ Uses sampled process RSS when psutil is available so native allocations from
 Polars/Arrow are included, with tracemalloc as a portable fallback.
 """
 
-import sys
 import threading
 import tracemalloc
 from dataclasses import dataclass
@@ -146,7 +145,7 @@ def format_memory_value(stats: MemoryStats | None) -> str:
 def check_psutil_available() -> bool:
     """Check if psutil is available for process memory tracking."""
     try:
-        import psutil
+        import psutil as _psutil  # noqa: F401 - availability check
 
         return True
     except ImportError:

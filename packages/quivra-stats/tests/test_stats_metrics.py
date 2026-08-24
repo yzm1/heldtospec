@@ -1,9 +1,6 @@
 import numpy as np
 import polars as pl
-import pytest
 from quivra_stats.metrics import KSTest, PopulationStabilityIndex
-
-from quivra.metric_result import MetricResult
 
 
 class TestPopulationStabilityIndex:
