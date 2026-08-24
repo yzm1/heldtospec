@@ -1,6 +1,6 @@
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any
 
 # Re-implementing simplified models here to support contract mapping
 # until contracts are fully updated to the main config model
@@ -31,7 +31,7 @@ class Condition(BaseModel):
 
 class ParameterizedMetric(BaseModel):
     name: str
-    params: dict[str, Any] = {}
+    params: dict[str, Any] = Field(default_factory=dict)
 
 
 class CheckDefinition(BaseModel):
@@ -324,20 +324,17 @@ def checks_to_v1_config(checks: list[CheckDefinition], data_path: Path) -> RootC
         name=dataset_name, files=[FileSource(path=str(data_path), alias=dataset_name)]
     )
 
-    tasks = []
+    tasks: list[AnalysisTask] = []
     for i, check in enumerate(checks):
         # Convert metric
-        metrics_v1 = []
+        metrics_v1: list[MetricSpec] = []
 
         def convert_metric(
-            m: MetricSpec,
-        ) -> Any:  # Returns API compatible spec (str or dict/model)
+            m: str | ParameterizedMetric,
+        ) -> MetricSpec:
             if isinstance(m, str):
                 return m
-            # If using ParameterizedMetric model from above or config
-            if isinstance(m, ParameterizedMetric):
-                return {"name": m.name, "parameters": m.params}
-            return m  # Fallback
+            return ParameterizedMetricV1(name=m.name, parameters=m.params)
 
         # CheckDefinition.metric is a single required field. An earlier plural
         # `check.metrics` branch lived here and raised AttributeError on every
@@ -346,33 +343,17 @@ def checks_to_v1_config(checks: list[CheckDefinition], data_path: Path) -> RootC
             metrics_v1.append(convert_metric(check.metric))
 
         # Convert expectations to thresholds
-        thresholds = {}
+        thresholds: dict[str, ThresholdRule] = {}
         if check.expect:
-            if isinstance(check.expect, Condition):
-                # If there is only one metric, use its name.
-                if len(metrics_v1) == 1:
-                    # `convert_metric` above returns either a plain string or
-                    # a dict `{"name": ..., "parameters": ...}` - never an
-                    # object with a `.name` attribute. The `.name` fallback
-                    # therefore raised AttributeError for every parameterized
-                    # metric, and `quivra contract init` generates nothing but
-                    # parameterized metrics, so `contract verify` crashed on
-                    # every contract quivra itself produced.
-                    first = metrics_v1[0]
-                    if isinstance(first, str):
-                        m_name = first
-                    elif isinstance(first, dict):
-                        m_name = first["name"]
-                    else:  # pragma: no cover - defensive, for custom metrics
-                        m_name = getattr(first, "name", str(first))
-                    thresholds[m_name] = ThresholdRule(
-                        min=check.expect.min, max=check.expect.max, eq=check.expect.eq
-                    )
-            elif isinstance(check.expect, dict):
-                for m_name, cond in check.expect.items():
-                    thresholds[m_name] = ThresholdRule(
-                        min=cond.min, max=cond.max, eq=cond.eq
-                    )
+            # CheckDefinition has one metric and one condition, so the target
+            # metric name is unambiguous after conversion.
+            first = metrics_v1[0]
+            m_name = first if isinstance(first, str) else first.name
+            thresholds[m_name] = ThresholdRule(
+                min=check.expect.min,
+                max=check.expect.max,
+                eq=check.expect.eq,
+            )
 
         # Determine scope.
         #
@@ -403,17 +384,22 @@ def checks_to_v1_config(checks: list[CheckDefinition], data_path: Path) -> RootC
         # `default_metrics`, aliased `checks`). Pydantic silently discarded it,
         # so every contract-derived task was built with NO metrics at all -
         # `quivra contract verify` ran, reported success, and checked nothing.
-        task = AnalysisTask(
-            name=f"contract_check_{i}",
-            dataset=check.dataset,
-            scope=view,
-            thresholds=thresholds,
-            **(
-                {"columns": {check.column: metrics_v1}}
-                if check.column
-                else {"default_metrics": metrics_v1}
-            ),
-        )
+        if check.column:
+            task = AnalysisTask(
+                name=f"contract_check_{i}",
+                data_source_name=check.dataset,
+                scope=view,
+                thresholds=thresholds,
+                columns={check.column: metrics_v1},
+            )
+        else:
+            task = AnalysisTask(
+                name=f"contract_check_{i}",
+                data_source_name=check.dataset,
+                scope=view,
+                thresholds=thresholds,
+                default_metrics=metrics_v1,
+            )
         tasks.append(task)
 
     return RootConfig(data_sources=[ds], analysis_tasks=tasks)

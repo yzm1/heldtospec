@@ -181,7 +181,8 @@ class DataSourceDefinition(BaseModel):
         description="Path to a data contract file (YAML) to validate this dataset against.",
     )
     rate_limit: RateLimitConfig | None = Field(
-        None, description="Source-specific rate limiting (overrides runtime.rate_limit)"
+        default=None,
+        description="Source-specific rate limiting (overrides runtime.rate_limit)",
     )
 
     model_config = ConfigDict(extra="forbid")
@@ -449,9 +450,9 @@ class AnalysisTask(BaseModel):
         for metric, rule in self.thresholds.items():
             global_validators[metric] = ThresholdRuleValidator.from_rule(rule)
 
-        for col, metrics in self.column_thresholds.items():
+        for col, threshold_rules in self.column_thresholds.items():
             col_validators[col] = {}
-            for metric, rule in metrics.items():
+            for metric, rule in threshold_rules.items():
                 col_validators[col][metric] = ThresholdRuleValidator.from_rule(rule)
 
         # Overlay explicit validators (take precedence over thresholds)
@@ -460,10 +461,10 @@ class AnalysisTask(BaseModel):
                 global_validators[metric] = config.create_validator()
 
         if self.column_validators:
-            for col, metrics in self.column_validators.items():
+            for col, validator_configs in self.column_validators.items():
                 if col not in col_validators:
                     col_validators[col] = {}
-                for metric, config in metrics.items():
+                for metric, config in validator_configs.items():
                     col_validators[col][metric] = config.create_validator()
 
         return global_validators, col_validators
@@ -635,14 +636,14 @@ class RuntimeConfig(BaseModel):
     health: HealthConfig = Field(default_factory=HealthConfig)
     logging: LoggingConfig = Field(default_factory=LoggingConfig)
     memory: MemoryConfig | None = Field(
-        None,
+        default=None,
         description=(
             "Memory limits and monitoring configuration. "
             "NOT YET ENFORCED - accepted and validated, but no component reads it."
         ),
     )
     rate_limit: RateLimitConfig | None = Field(
-        None,
+        default=None,
         description=(
             "Rate limiting configuration for remote data sources. "
             "NOT YET ENFORCED - quivra.ratelimit.TokenBucket exists but is not "
@@ -690,12 +691,12 @@ class RootConfig(BaseModel):
     """
 
     version: str | None = Field(
-        None,
+        default=None,
         description="Config schema version (e.g. '0.3'). Used by the migration "
         "layer to decide which upgrades to apply.",
     )
     extends: str | None = Field(
-        None,
+        default=None,
         description="Path to parent config file to inherit from (single inheritance)",
     )
     includes: list[str] = Field(
@@ -795,9 +796,9 @@ class RootConfig(BaseModel):
             new_tasks.append(
                 AnalysisTask(
                     name=generated_name,
-                    dataset=task.data_source_name,
+                    data_source_name=task.data_source_name,
                     scope="table",
-                    checks=task.table,
+                    default_metrics=task.table,
                     thresholds={
                         name: rule
                         for name, rule in task.thresholds.items()
