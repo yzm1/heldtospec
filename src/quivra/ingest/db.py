@@ -1,4 +1,3 @@
-
 import polars as pl
 
 from ..errors import DataIngestError, _mask_credentials

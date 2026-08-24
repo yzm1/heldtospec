@@ -1,4 +1,3 @@
-
 import pytest
 
 from quivra.config.models import DegradationPolicy

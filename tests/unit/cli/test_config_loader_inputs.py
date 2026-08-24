@@ -11,7 +11,6 @@ inside `config/loader.py` and naming neither the argument nor a file::
   character by character and the first character produced that same error.
 """
 
-
 import pytest
 
 from quivra.cli import load_configs_from_paths

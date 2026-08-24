@@ -1,4 +1,3 @@
-
 import polars as pl
 
 from quivra.metric_result import MetricResult

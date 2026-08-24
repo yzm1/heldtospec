@@ -1,4 +1,3 @@
-
 import questionary  # type: ignore
 from pydantic import ValidationError as PydanticValidationError
 

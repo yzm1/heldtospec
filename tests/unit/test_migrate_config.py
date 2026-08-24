@@ -1,4 +1,3 @@
-
 import yaml
 
 from quivra.cli.migrate import migrate_config

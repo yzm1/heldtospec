@@ -1,4 +1,3 @@
-
 import polars as pl
 
 from quivra.log import logger

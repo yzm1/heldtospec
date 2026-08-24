@@ -1,4 +1,3 @@
-
 import pytest
 
 from quivra.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig

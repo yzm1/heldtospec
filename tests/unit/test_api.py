@@ -1,7 +1,6 @@
 # tests/unit/test_api.py
 """Tests for the Quivra Python API."""
 
-
 import polars as pl
 import pytest
 

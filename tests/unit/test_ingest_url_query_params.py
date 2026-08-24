@@ -1,6 +1,5 @@
 """Tests for URL query parameter handling in remote file paths."""
 
-
 from quivra.ingest.utils import _get_extension, _is_remote_path
 
 

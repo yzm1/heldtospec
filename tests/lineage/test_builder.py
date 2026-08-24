@@ -1,4 +1,3 @@
-
 from quivra.config.models import (
     AnalysisTask,
     DataSourceDefinition,

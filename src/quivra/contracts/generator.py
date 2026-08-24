@@ -1,4 +1,3 @@
-
 from quivra.infer import InferredSchema
 
 from .models import (
