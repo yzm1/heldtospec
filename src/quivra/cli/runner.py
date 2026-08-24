@@ -7,7 +7,7 @@ import polars as pl
 from ..cancellation import CancellationToken
 from ..config import RootConfig
 from ..errors import ConfigError, ExitCode
-from ..evaluator import ThresholdViolation
+from ..evaluator import ThresholdViolation, is_error_record
 from ..health import HealthStatus
 from ..history import HistoricalMetricResult, HistoricalRun, ResultStore
 from ..log import logger
@@ -278,9 +278,7 @@ def run_pipeline(
         # Key distinction:
         # - If there are actual metric execution errors (ERROR: prefix in values), keep PARTIAL_SUCCESS
         # - If the only "failures" are threshold violations, use THRESHOLD_VIOLATION
-        has_actual_errors = any(
-            str(r.get("value", "")).startswith("ERROR:") for r in all_records
-        )
+        has_actual_errors = any(is_error_record(r) for r in all_records)
         if not has_actual_errors or exit_code == ExitCode.SUCCESS:
             exit_code = ExitCode.THRESHOLD_VIOLATION
 
@@ -309,7 +307,7 @@ def run_pipeline(
                 )
                 # Iterate over records and check against store
                 for record in all_records:
-                    if str(record.get("value", "")).startswith("ERROR:"):
+                    if is_error_record(record):
                         continue
 
                     t_name = record.get("task_name", "unknown")
@@ -432,7 +430,7 @@ def run_pipeline(
                 metric_results = []
                 for record in all_records:
                     # Skip error records
-                    if str(record.get("value", "")).startswith("ERROR:"):
+                    if is_error_record(record):
                         continue
                     if record.get("metric") in (
                         "DATASOURCE_ERROR",

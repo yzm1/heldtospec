@@ -100,8 +100,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 211 of 249 |
-| Findings open | 362 (351 fixed, 12 recorded) — 325-333 and 351-362 from this depth-first pass; 334-350 from the concurrent rescan |
+| Audited so far | 213 of 249 |
+| Findings open | 364 (352 fixed, 13 recorded) — 325-333 and 351-364 from this depth-first pass; 334-350 from the concurrent rescan |
 | Codex rescan coverage | 249 of 249 tracked Python files |
 | Codex findings | 20 (20 fixed) |
 
@@ -165,7 +165,7 @@ managers.
 **Verified**
 
 ```python
-missing = [n for n in quivra.__all__ if not hasattr(quivra, n)]   # -> none
+missing = [n for n in quivra.__all__ if not hasattr(quivra, n)]  # -> none
 ```
 
 All 46 `__all__` entries resolve. Worth stating explicitly because
@@ -215,6 +215,7 @@ finding, since resolving it depends on `resources.py` (not yet audited).
 
 ```python
 from .cli.main import main
+
 if __name__ == "__main__":
     main()
 ```
@@ -261,7 +262,8 @@ is safe), but `list_baselines` filters by *file*, never re-checking
 `identity.dataset`:
 
 ```python
-store.save(mk("sales.v1")); store.save(mk("salesv1"))
+store.save(mk("sales.v1"))
+store.save(mk("salesv1"))
 # files on disk:                          ['salesv1.json']
 # list_baselines(dataset='sales.v1') ->   ['sales.v1', 'salesv1']   # foreign baseline leaked
 ```
@@ -617,7 +619,7 @@ Consequences, both reproduced on a **perfectly valid** config whose data happens
 to breach a threshold:
 
 ```python
-quivra.validate_config("c.yaml")                 # -> False      (config is valid!)
+quivra.validate_config("c.yaml")  # -> False      (config is valid!)
 quivra.validate("c.yaml", validate_config_only=True)
 #   -> 3 metric rows computed, exit_code=3, 3.1s elapsed
 ```
@@ -1068,9 +1070,9 @@ most consequential of the three.
 The import-time block builds a `StreamHandler`, then:
 
 ```python
-logging.basicConfig(level=..., handlers=[handler])   # installs on ROOT
+logging.basicConfig(level=..., handlers=[handler])  # installs on ROOT
 logger.setLevel(_numeric_level)
-logger.propagate = False                             # cuts logger off from ROOT
+logger.propagate = False  # cuts logger off from ROOT
 ```
 
 `basicConfig` attaches handlers to the **root** logger. Setting
@@ -1230,7 +1232,7 @@ tasks:
 
 ```python
 has_failures = global_errors or any(
-    not t.is_success and t.status != ExecutionStatus.SKIPPED   # skipped excluded
+    not t.is_success and t.status != ExecutionStatus.SKIPPED  # skipped excluded
     for t in tasks_results
 )
 ```
@@ -1673,8 +1675,12 @@ and plugin authors.
 The five exported types were declared as *subclasses* of the internal ones:
 
 ```python
-class ValidationResult(_ValidationResult): pass
-class QuivraError(_QuivraError): pass
+class ValidationResult(_ValidationResult):
+    pass
+
+
+class QuivraError(_QuivraError):
+    pass
 ```
 
 That inverts the relationship a facade needs. Quivra raises and returns the
@@ -2130,10 +2136,14 @@ string:
 
 ```python
 p_type = param_info.get("type", "str")
-if p_type == "int":   ...
-elif p_type == "float": ...
-elif p_type == "bool":  ...
-else: params[param_name] = val_str
+if p_type == "int":
+    ...
+elif p_type == "float":
+    ...
+elif p_type == "bool":
+    ...
+else:
+    params[param_name] = val_str
 ```
 
 Registration stores `type` as a Python **type object** —
@@ -2953,8 +2963,10 @@ of the duplicated-list pattern.
 **Finding 82 — LOW: the config summary never printed.**
 
 ```python
-if hasattr(config, "datasets"): ...
-if hasattr(config, "checks"): ...
+if hasattr(config, "datasets"):
+    ...
+if hasattr(config, "checks"):
+    ...
 ```
 
 `RootConfig` has `data_sources` and `analysis_tasks`; neither `datasets` nor
@@ -4722,6 +4734,7 @@ developer thinking out loud:
 from ..models import (
     AnalysisTask as CheckDefinition,  # Rough mapping?
 )
+
 ...
 # If exact classes were needed by contracts, I might need to reproduce them or refactor mapper.py.
 # Contracts seem to define 'CheckDefinition', 'Condition'.
@@ -7185,8 +7198,9 @@ citation strings seem plausible"* and it logged a warning naming
 `OPENAI_API_KEY`. The implementation is:
 
 ```python
-len(citation) > 10 and ("Journal" in c or "Conf" in c or "Vol" in c
-                        or any(ch.isdigit() for ch in c))
+len(citation) > 10 and (
+    "Journal" in c or "Conf" in c or "Vol" in c or any(ch.isdigit() for ch in c)
+)
 ```
 
 No LLM, no API key, no network. A confident percentage printed under the word
@@ -9448,7 +9462,7 @@ it had.**
 
 ```python
 try:
-    eps = entry_points(group="quivra.outputs")      # 3.10+ selection API
+    eps = entry_points(group="quivra.outputs")  # 3.10+ selection API
 except TypeError:
     eps = entry_points().get("quivra.outputs", [])  # "Python < 3.10"
 ```
@@ -9508,8 +9522,9 @@ dependency that is never missing.** The code carefully does:
 try:
     import fsspec
 except ImportError as e:
-    raise ImportError("S3 output requires 'fsspec' and 's3fs'. "
-                      "Install with: pip install 'quivra[s3]'") from e
+    raise ImportError(
+        "S3 output requires 'fsspec' and 's3fs'. Install with: pip install 'quivra[s3]'"
+    ) from e
 ```
 
 But `fsspec` is a **core** dependency — it is in `[project] dependencies`, not
@@ -10977,3 +10992,82 @@ a guard that the aggregate sibling still yields exactly one slice and still does
   read. It is the same shape as the empty-slice cases elsewhere and belongs with
   a decision about whether an empty scope should fail a run - not a change to
   make inside one strategy.
+
+### 🔴 `scopes/strategies/global_scope.py` + `row_scope.py` — 117 LOC — the two full-frame scopes
+
+These two files are byte-identical apart from their class names, scope names and
+capability sets. Both yield the whole frame once. That duplication is what led to
+the two findings below: `each_row` does not iterate rows, and nothing evaluates
+it at all.
+
+**Finding 363 — HIGH — two predicates decided whether a result row was an error,
+and they disagreed, so a task whose slice could not be evaluated at all exited
+0.** `run_analysis_task` set `has_metric_errors` on
+
+```python
+value.startswith("ERROR:") or metric in {EVALUATOR_SETUP_ERROR, SLICE_EVALUATION_ERROR}
+```
+
+while `pipeline_executor` (twice) and `cli/runner` (three times) re-derived it
+from the value alone. A setup error's value is its own message — `"No handler for
+scope 'each_row'"` — which does not start with `ERROR:`. So in
+`pipeline_executor`:
+
+```python
+success_count = sum(1 for r in raw_results if not str(r.get("value","")).startswith("ERROR:"))
+error_count = len(raw_results) - success_count
+```
+
+`error_count` came out **0**, the `if error_count == 0` branch fired, and the
+task was reclassified `ExecutionStatus.SUCCESS`. Measured:
+
+```
+scope: each_row     ->  metrics=['EVALUATOR_SETUP_ERROR']  exit_code=0
+scope: each_column  ->  metrics=['column_null_percentage'...]  exit_code=0
+```
+
+The reasoning on that branch is sound for the case it was written for — *"the
+pipeline-level exit code says METRIC_ERROR, but none of this task's rows are
+errors — another task failed"* — but its error test is narrower than the one that
+set the flag. `grep -rn 'startswith("ERROR:")'` finds **ten** sites; exactly one
+also checked the metric name. The same narrow test meant these rows were written
+to the history database as ordinary passing metrics and rendered as passing tests
+by `output/junit.py`.
+
+One `is_error_record()` in `evaluator.py` now backs all five record-level sites.
+`each_row` exits 4; `each_column` still exits 0.
+
+**Finding 364 — MEDIUM — three of seventeen registered scopes have no evaluation
+handler.** `set(_SCOPE_REGISTRY) - set(EVALUATION_HANDLERS)` is
+`{each_row, partitioned, sampled}`. A config may select any of them: the scope
+resolves, capability validation runs, and evaluation then emits
+`EVALUATOR_SETUP_ERROR: No handler for scope 'X'`. All three are documented — 6,
+11 and 10 mentions across `docs/` — and none appears in `examples/`. With 363
+fixed they now fail the run loudly instead of passing silently, which is the
+right interim behaviour; wiring handlers (or unregistering the scopes) is a
+product decision, so the gap is pinned by a test that fails if a **fourth**
+appears, and fails again if one of these three gains a handler and the list is
+not updated.
+
+Note for the record: finding 360 fixed the slice-metadata key collision in
+`partitioned.py`, which is one of these three. The fix is still correct — it is
+the same code path a handler would use — but no config exercises it today.
+
+**Tests: 13 added** in `tests/unit/test_error_records_are_errors.py`, including a
+guard that no record-level check re-implements the predicate. That guard is
+AST-based rather than line-based: it walks each function and skips
+`is_error_record` itself, because a regex scan flagged the helper's own body as
+an offender.
+
+**verified_clean:**
+
+- **The narrow predicate is right where it is used on a *value* rather than a
+  record** — `validation/thresholds.py`, `validation/builtin_validators.py` and
+  `validation/converter.py` all receive a bare metric value, where
+  `"ERROR: ..."` is the only signal available. Those four sites are deliberately
+  left alone.
+- **`each_column` (`global_scope.py`) is correct**: it resolves columns once,
+  yields the full frame with `scope`/`task_name` metadata, and handles the
+  no-columns case explicitly.
+- **`EVALUATION_HANDLERS` has no orphans** — every handler corresponds to a
+  registered scope, so the gap runs one way only.

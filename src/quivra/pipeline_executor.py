@@ -12,7 +12,11 @@ from .cancellation import CancellationToken
 from .config import AnalysisTask, RootConfig
 from .dag import build_dataset
 from .errors import ConfigError, ExitCode, QuivraError
-from .evaluator import ThresholdViolation, run_analysis_task
+from .evaluator import (
+    ThresholdViolation,
+    is_error_record,
+    run_analysis_task,
+)
 from .hooks import HookManager
 from .log import logger
 from .resilience import ResilientExecutor
@@ -280,10 +284,7 @@ class PipelineExecutor:
                 # with a violated threshold reported METRIC_ERROR instead of
                 # THRESHOLD_VIOLATION. The final exit code is still derived
                 # from the violations themselves further down.
-                has_metric_errors = any(
-                    str(r.get("value", "")).startswith("ERROR:")
-                    for r in task_result.records
-                )
+                has_metric_errors = any(is_error_record(r) for r in task_result.records)
                 executed_ok = (
                     task_result.is_success
                     or task_result.status == ExecutionStatus.PARTIAL
@@ -417,11 +418,7 @@ class PipelineExecutor:
                 # If we have some successes, it could be PARTIAL
                 # But currently evaluator sets METRIC_ERROR if ANY error.
                 # Let's count successes vs errors
-                success_count = sum(
-                    1
-                    for r in raw_results
-                    if not str(r.get("value", "")).startswith("ERROR:")
-                )
+                success_count = sum(1 for r in raw_results if not is_error_record(r))
                 error_count = len(raw_results) - success_count
 
                 if error_count == 0:

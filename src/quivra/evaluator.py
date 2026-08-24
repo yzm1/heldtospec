@@ -668,6 +668,34 @@ def yield_analysis_task_results(
         )
 
 
+#: Metric names the evaluator uses to report that a slice could not be
+#: evaluated at all, rather than that a metric computed a bad value.
+ERROR_METRIC_NAMES = frozenset({"EVALUATOR_SETUP_ERROR", "SLICE_EVALUATION_ERROR"})
+
+
+def is_error_record(record: dict[str, Any]) -> bool:
+    """Whether a result row represents a failure.
+
+    Two predicates for this existed and disagreed. `run_analysis_task` set
+    `has_metric_errors` on `value.startswith("ERROR:") or metric in
+    ERROR_METRIC_NAMES`; every other site - `pipeline_executor` twice,
+    `cli/runner` three times - re-derived it from the value alone. A setup
+    error's value is its message ("No handler for scope 'each_row'"), which
+    does not start with "ERROR:", so those sites counted it as a *successful*
+    metric.
+
+    The consequence was a run that reported nothing wrong:
+
+        scope: each_row   ->  metrics=['EVALUATOR_SETUP_ERROR']  exit_code=0
+
+    `each_row` is a registered, documented scope with no evaluation handler, so
+    every check in that task was skipped and the run exited 0.
+    """
+    if str(record.get("value", "")).startswith("ERROR:"):
+        return True
+    return record.get("metric") in ERROR_METRIC_NAMES
+
+
 def run_analysis_task(
     task_config: AnalysisTask,  # Renamed from est
     # input_data_context is primarily for logging or context if needed at this top level.
@@ -719,11 +747,7 @@ def run_analysis_task(
         streaming=streaming,
         batch_metrics=batch_metrics,
     ):
-        value_str = str(result.get("value", ""))
-        if value_str.startswith("ERROR:") or result.get("metric") in (
-            "EVALUATOR_SETUP_ERROR",
-            "SLICE_EVALUATION_ERROR",
-        ):
+        if is_error_record(result):
             has_metric_errors = True
         all_task_results.append(result)
 
