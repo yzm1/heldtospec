@@ -1,5 +1,8 @@
 """Tests for embedding utilities."""
 
+import sys
+import types
+
 import numpy as np
 import pytest
 from quivra_llm.embeddings import (
@@ -109,10 +112,25 @@ def test_compute_centroid_empty():
     assert len(centroid) == 0
 
 
-@pytest.mark.skipif(
-    True, reason="Requires sentence-transformers (heavy dependency), skipped in CI"
-)
-def test_embedding_model():
+@pytest.fixture
+def fake_sentence_transformers(monkeypatch):
+    class FakeSentenceTransformer:
+        def __init__(self, model_name):
+            self.model_name = model_name
+
+        def encode(self, texts, **_kwargs):
+            return np.array(
+                [[float(len(text)), float(sum(map(ord, text)) % 101)] for text in texts]
+            )
+
+    monkeypatch.setitem(
+        sys.modules,
+        "sentence_transformers",
+        types.SimpleNamespace(SentenceTransformer=FakeSentenceTransformer),
+    )
+
+
+def test_embedding_model(fake_sentence_transformers):
     """Test EmbeddingModel wrapper."""
     model = EmbeddingModel("all-MiniLM-L6-v2")
 
@@ -123,10 +141,7 @@ def test_embedding_model():
     assert embeddings.shape[1] > 0  # Embedding dimension
 
 
-@pytest.mark.skipif(
-    True, reason="Requires sentence-transformers (heavy dependency), skipped in CI"
-)
-def test_embedding_model_caching():
+def test_embedding_model_caching(fake_sentence_transformers):
     """Test embedding caching."""
     model = EmbeddingModel("all-MiniLM-L6-v2")
 

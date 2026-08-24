@@ -71,10 +71,7 @@ def test_reasoning_quality_assessment_llm_placeholder():
     )
     result = metric(df.select("reasoning"))
 
-    # Updated for MetricResult
-    if result.error:
-        pytest.skip(f"Skipping LLM test: {result.error}")
-
+    assert result.error is None
     assert result.details["count"] == 3
     # Avg: (1 + 1 + 3) / 3 = 1.67
     assert result.value == pytest.approx(1.67, abs=1e-2)

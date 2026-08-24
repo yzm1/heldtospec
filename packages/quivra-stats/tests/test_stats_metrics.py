@@ -131,10 +131,3 @@ class TestKSTest:
 
         assert result.value is None
         assert "numeric" in result.error.lower()
-
-    def test_ks_missing_scipy(self, monkeypatch):
-        # Mock sys.modules or __import__?
-        # Simulating ImportError is hard if it's already imported.
-        # But we can try to patch the class method import if we could.
-        # For now, let's skip rigorous ImportError testing unless we want to mock builtins.import
-        pass
