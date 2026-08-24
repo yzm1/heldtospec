@@ -100,8 +100,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 223 of 249 |
-| Findings open | 373 (361 fixed, 15 recorded) — 325-333 and 351-373 from this depth-first pass; 334-350 from the concurrent rescan |
+| Audited so far | 224 of 249 |
+| Findings open | 374 (362 fixed, 15 recorded) — 325-333 and 351-374 from this depth-first pass; 334-350 from the concurrent rescan |
 | Codex rescan coverage | 249 of 249 tracked Python files |
 | Codex findings | 20 (20 fixed) |
 
@@ -11487,3 +11487,56 @@ becoming a list, nested elements. Teeth: **4 of 8 fail** at HEAD.
   wrapping them as `{"value": ...}` rather than crashing.
 - **`lru_cache` keyed on `(path, xpath)`** matches the other loaders in this
   package; staleness is `ingest/cache.py`'s concern, already audited.
+
+### ⚠️ `ingest/json.py` — 124 LOC — eager JSON, local and remote
+
+**Finding 374 — LOW — a `cols:` entry naming a field no record carries errored
+on one JSON path and invented a null column on the other.** The non-streaming
+reader ends with `df.select(columns)`, which refuses a column that is not there;
+the streaming reader pruned with `{k: obj.get(k) for k in columns}`, which
+manufactures one:
+
+```
+field present in some rows:   both -> [{'id': 0, 'extra': None}]      agree
+field absent entirely:
+  non-streaming  -> DataIngestError: unable to find column "extra"; valid columns: ["id"]
+  streaming      -> [{'id': 0, 'extra': None}]                        invented
+```
+
+Since `should_use_streaming` chooses between them on **file size**, a `cols:`
+typo — `exrta` for `extra` — was reported on a small file and silently accepted
+on a large one, where every metric on the invented column then reports 100% null
+rather than a mistake. Second instance of the streaming/non-streaming divergence
+family, after 372.
+
+Fixed toward the stricter side: streaming now tracks which keys it actually saw
+and raises when a requested column appeared in no record, naming the column, the
+record count and what was found. A field present in *only some* records is still
+filled with null, because that is legitimately sparse rather than a typo — the
+distinction the two cases turn on.
+
+**Tests: 6 added** (32 in `tests/integration/test_json_streaming.py`), including
+the sparse-is-fine guard, an empty file (no records means nothing to conclude),
+and a direct assertion that both readers now refuse the same input. Teeth:
+**3 of 6 fail** against the pre-fix file.
+
+**A note on provenance.** The source fix for this landed in the concurrent
+session's commit `7dfc6d1 refactor: make registration imports explicit`, which
+swept up my uncommitted working-tree changes. The mirror of the hazard recorded
+earlier in this audit, where my own staging nearly took *their* unfinished work:
+in a shared tree, `git add -A` moves work across sessions in whichever direction
+it happens to run first. The tests and this entry are committed separately.
+
+**verified_clean:**
+
+- **The local and remote readers agree** on every shape I could construct — a
+  list of primitives becomes a `value` column, a bare object is wrapped, an
+  empty list and a JSON `null` both return an empty frame. Their branch
+  structures differ (`if/else` versus a chain of `elif`) but the outcomes match,
+  which is worth knowing because two near-duplicate functions is exactly where
+  they would not.
+- **The remote reader's error hints are earned** — `FileNotFoundError` becomes a
+  `RemoteSourceError` naming S3 credentials, and the timeout/401/connection
+  branches key off the actual exception text rather than guessing.
+- **`lru_cache` keyed on `(path, columns)`** is consistent with the rest of the
+  package.

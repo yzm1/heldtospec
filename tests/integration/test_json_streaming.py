@@ -349,3 +349,75 @@ class TestASparseFieldSurvivesTheBatchBoundary:
             str(path), "item", batch_size=3, columns=("id",)
         ).collect()
         assert out.columns == ["id"]
+
+
+class TestARequestedColumnThatNeverAppears:
+    """`cols:` naming a field no record carries errored on the non-streaming
+    reader (`unable to find column "extra"`) and silently produced an all-null
+    column on the streaming one, so the same typo behaved differently depending
+    on file size. A metric on that invented column reports 100% null rather
+    than a mistake."""
+
+    @staticmethod
+    def _write(tmp_path, name, rows):
+        import json
+
+        path = tmp_path / name
+        path.write_text(json.dumps(rows), encoding="utf-8")
+        return str(path)
+
+    def test_a_column_present_in_no_record_is_refused(self, tmp_path):
+        from quivra.errors import DataIngestError
+        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+
+        path = self._write(tmp_path, "m.json", [{"id": i} for i in range(4)])
+        with pytest.raises(DataIngestError, match="present in none"):
+            stream_json_to_lazyframe(path, "item", columns=("id", "extra")).collect()
+
+    def test_the_message_names_the_column_and_what_was_found(self, tmp_path):
+        from quivra.errors import DataIngestError
+        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+
+        path = self._write(tmp_path, "m.json", [{"id": i} for i in range(4)])
+        with pytest.raises(DataIngestError) as exc:
+            stream_json_to_lazyframe(path, "item", columns=("id", "exrta")).collect()
+        assert "exrta" in str(exc.value)
+        assert "'id'" in str(exc.value)
+
+    def test_a_column_present_in_only_some_records_is_fine(self, tmp_path):
+        """The guard: sparse is legitimate, absent is a typo."""
+        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+
+        rows = [{"id": 0}, {"id": 1, "extra": "x"}]
+        path = self._write(tmp_path, "s.json", rows)
+        out = stream_json_to_lazyframe(
+            path, "item", columns=("id", "extra"), batch_size=1
+        ).collect()
+        assert out["extra"].to_list() == [None, "x"]
+
+    def test_it_agrees_with_the_non_streaming_reader(self, tmp_path):
+        from quivra.errors import DataIngestError
+        from quivra.ingest.json import _read_json_base
+        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+
+        path = self._write(tmp_path, "m.json", [{"id": i} for i in range(4)])
+        with pytest.raises(DataIngestError):
+            _read_json_base(path, ("id", "extra"))
+        with pytest.raises(DataIngestError):
+            stream_json_to_lazyframe(path, "item", columns=("id", "extra")).collect()
+
+    def test_no_columns_requested_is_unaffected(self, tmp_path):
+        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+
+        path = self._write(tmp_path, "m.json", [{"id": i} for i in range(4)])
+        assert stream_json_to_lazyframe(path, "item").collect().height == 4
+
+    def test_an_empty_file_does_not_trip_the_guard(self, tmp_path):
+        """No records means nothing to conclude about the columns."""
+        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+
+        path = self._write(tmp_path, "e.json", [])
+        assert (
+            stream_json_to_lazyframe(path, "item", columns=("id",)).collect().height
+            == 0
+        )
