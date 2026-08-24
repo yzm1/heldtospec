@@ -15,25 +15,23 @@ their actionable findings were fixed; their history remains available in Git.
 
 ## Method
 
-**Codex rescan (2026-08-23).** I independently inventoried all 249 tracked
-Python files under `src/quivra` (41,022 lines), parsed every file with the
-Python AST, ran Ruff across `src` and `tests`, executed the full test suite,
-and manually re-read each file. The inline **Codex rescan** note directly under each file
-entry is the coverage marker; grouped entries carry one marker per concrete
-path. Findings 331–350 are mine and are recorded at the affected files rather
-than in a detached audit appendix.
+**Codex rescan (2026-08-23, reconciled 2026-08-24).** I independently
+inventoried the then-current 249 tracked Python files under `src/quivra`, parsed
+every file with the Python AST, ran the static gates and full test suite, and
+manually re-read each file. One inert helper was subsequently deleted, leaving
+248 tracked files (41,949 lines). Every current path still has an inline
+**Codex rescan** marker; the deleted helper retains a historical marker so its
+removal is auditable. Findings and follow-ups are recorded beside affected files
+rather than in a detached appendix.
 
 The suite-level pass also produced **Finding 331 (fixed):** full pytest
 collection failed because `tests/integration/test_remote_sources.py` imported
 four modules through `src.quivra`, which is not an installed package path. The
 test now imports the public `quivra` package and is included in the full run.
 
-The configured mypy gate is not clean and is not represented as 459 separate
-behavioral findings: it reports 459 errors in 98 files, versus 464 in 99 files
-before this rescan. No suppression was added to disguise that existing
-project-wide annotation debt.
-
-- **Inventory:** 255 Python files under `src/`, 35,459 LOC (`git ls-files 'src/**/*.py'`).
+- **Inventory:** 248 tracked Python files under `src/quivra`, 41,949 LOC. The
+  earlier 255/35,459 and 249/41,022 figures were snapshots taken with different
+  path globs and are not current inventory claims.
 - **Order:** alphabetical by path — deterministic, so the audit is resumable
   and skipped files are obvious.
 - **Depth-first:** each file is finished — read, claims verified by running
@@ -45,11 +43,15 @@ project-wide annotation debt.
 
 ## Remediation status
 
-The Codex rescan added 20 reproduced findings (331–350). All 20 are fixed in
-the working tree and backed by regression tests. Final verification: **3,241
-passed, 14 skipped, 2 pre-existing performance warnings**; Ruff is clean; all
-249 source files parse; and the audit has exactly 249 unique inline filepath
-markers with no omissions.
+The Codex rescan added 20 reproduced findings (331–350); all were fixed and
+backed by regression tests. Follow-up passes continued the same rule: repair a
+reproduction before describing current behavior. Historical “fails at HEAD”
+language below refers to the pre-fix checkpoint used to prove a regression
+test’s teeth, not the current checkout.
+
+Live verification is intentionally owned by executable gates rather than a test
+count copied into prose: `ruff check .`, `ruff format --check .`,
+`mypy src/quivra`, the full pytest/coverage command, and `mkdocs build --strict`.
 
 All 14 findings recorded below have been fixed, plus six latent defects that
 only became visible once configuration stopped being silently discarded. See
@@ -99,53 +101,15 @@ Turning off silent key-dropping exposed defects that had been invisible:
 
 | | Count |
 |---|---|
-| Files in scope | 252 |
-| Audited so far | 228 of 249 |
-| Findings open | 376 (364 fixed, 15 recorded) — 325-333 and 351-376 from this depth-first pass; 334-350 from the concurrent rescan |
-| Codex rescan coverage | 249 of 249 tracked Python files |
-| Codex findings | 20 (20 fixed) |
+| Current tracked source paths | 248 |
+| Current paths with an inline rescan marker | 248 of 248 |
+| Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
+| Numbered findings recorded chronologically | 376 |
 
-**`src/quivra/` package root is complete** — all 22 files there have been
-audited, plus the 3 under `anomaly/`. That is the 25.
-
-### Correction — several packages were marked complete too early
-
-Recounted against the actual file tree (rather than against these notes), the
-"COMPLETE" list above was wrong for four packages: a package was ticked off when
-its top-level modules were done and its **subpackages were never revisited**.
-The running loop instructions repeated the claim, which is how it survived.
-
-Still to audit, 49 files / ~5,890 LOC:
-
-| package | files | LOC |
-|---|---|---|
-| `validation/` | 5 | 1240 |
-| `scopes/` + `scopes/strategies/` | 10 | 1266 |
-| `testing/` | 4 | 954 |
-| ~~`generate/strategies/`~~ | ~~4~~ | ~~260~~ — done, findings 317–324 |
-| `timeout/`, ~~`history/`~~, `progress/`, `sampling/`, `memory/`, `ratelimit/`, ~~`hooks/`~~ | 8 → 3 | 963 → 609 |
-| `profile/` + `profile/analyzers/` | 8 | 283 |
-| `ingest/` leftovers | 5 | 154 |
-| `infer/` leftovers | 4 | 107 |
-
-Not in that table and not audited file-by-file either: **`cli/`**, where
-individual defects have been fixed opportunistically (`cli/log.py`,
-`cli/migrate.py`, `cli/parser.py`) but no systematic pass has been made — and it
-is the largest surface a user touches. And **`evaluator.py`**, edited twice
-here, which IC-80, IC-81, IC-82 and IC-84 all point at.
-
-This count was 27 until it was recounted against the headings below. Two of
-the `###` sections are cross-cutting rather than per-file (`extra="forbid"`
-and the config-schema section found while verifying `dag.py`), and counting
-them as files inflated the total. `config/models.py` and `config/loader.py`
-were *changed* under that cross-cutting section but have not had a full
-file audit, so they are not counted here and remain in the queue. A coverage
-table that overstates itself defeats the purpose of auditing by filepath.
-
-**Codex disposition:** the queue above describes the earlier pass at the point
-it paused. The independent rescan has now covered those 49 files, the CLI,
-`evaluator.py`, and every other tracked source path; the 249 unique inline
-markers are checked mechanically rather than inferred from package totals.
+An earlier depth-first pass temporarily left 49 files, the CLI, and
+`evaluator.py` in its queue. The independent rescan subsequently covered every
+one of those paths. The table above is computed from the current Git index and
+unique inline markers rather than inferred from package-completion prose.
 
 Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
 
@@ -156,6 +120,11 @@ Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reaso
 ### ⚠️ `__init__.py` — 136 LOC — public API facade
 
 **Codex rescan — `src/quivra/__init__.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex follow-up (fixed):** registration side effects and public re-exports are
+now explicit. Resource helpers remain available from their documented
+`quivra.resources` module instead of becoming accidental top-level API, while
+loader and output registration imports are retained deliberately (`7dfc6d1`).
 
 Re-exports the public surface: `validate`/`validate_config`/`ValidationResult`,
 `RootConfig`, the full error hierarchy, `register`/`register_scope`/
@@ -446,8 +415,9 @@ false on verification, publishing 31 unverified agent claims as findings would
 be exactly the trust-destroying move this document's method section rules out.
 
 The raw claims are preserved in the workflow journal
-(`…/workflows/wf_2dd8fac9-4a9/journal.jsonl`) and are worth re-verifying when
-capacity allows. Two were verified by hand below; the rest remain open.
+(`…/workflows/wf_2dd8fac9-4a9/journal.jsonl`). They were not promoted as
+findings; the subsequent independent all-file rescan superseded that incomplete
+queue.
 
 ### ⚠️ `dag.py` — 230 LOC — dataset assembly (load files, apply joins)
 
@@ -602,6 +572,12 @@ falling back to `.env`; then correct the docs to name one variable.
 ### ⚠️ `api.py` — 253 LOC — public Python API (`validate`, `validate_config`, `ValidationResult`)
 
 **Codex rescan — `src/quivra/api.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex follow-up (fixed):** the CLI/output path constructed a second
+`ValidationResult` and hard-coded it as passing after the API had already
+computed the canonical result. Conversion now happens once; CLI rendering,
+configured outputs, and returned library state share the same object
+(`47e9957`).
 
 Audited in full, solo. Three HIGH claims carried over from the aborted workflow
 were verified by hand; all three hold.
@@ -795,6 +771,13 @@ inert documentation, referenced nowhere.
 
 **Codex rescan — `src/quivra/dag.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
+**Codex follow-up (fixed):** `build_dataset` returned an empty frame when no
+source loaded, making “nothing was validated” indistinguishable from a real
+empty dataset. It now raises when every source fails (or the primary source
+fails), while the pipeline skips only the affected task in partial mode. Tests
+cover strict failure, allowed partial execution, and unknown references
+(`e922b04`).
+
 Finding 8 (joins losing results when the left alias differs) was recorded and
 fixed in the partial pass. Completing the file surfaced four more, all
 reproduced. Every one is the same shape as the rest of this codebase: a
@@ -909,15 +892,16 @@ issues collected: 2
    - Task 't2' references unknown data source 'MISSPELLED'
 ```
 
-**Finding 23 — LOW (not fixed, recorded): `DryRunLevel.CONFIG` does nothing.**
+**Finding 23 — LOW (resolved as documented semantics): `DryRunLevel.CONFIG`
+does not expand an execution plan.**
 
 `create_plan` branches on `SOURCES`/`PLAN` only, so `level=CONFIG` returns a
 completely empty plan with `valid=True` — no sources, no tasks, no checks.
-Arguably defensible (the `RootConfig` object is already parsed and validated by
-the time it gets here, which is what the enum member documents), but reporting
-`valid=True` having verified nothing is the same shape as the silent-success
-defects elsewhere. Left as-is because changing it needs a decision about what
-"config level" should assert; flagged rather than guessed at.
+This is intentional: the `RootConfig` object has already been parsed and
+schema-validated by the time it gets here, which is what the enum member
+documents. `valid=True` therefore reports successful model validation rather
+than successful execution; `SOURCES` and `PLAN` are the levels that expand and
+inspect executable work.
 
 **Verified clean:** `ValidationErrorCode` and `ValidationIssue` do resolve from
 `.validation.models` despite living in `.validation.codes` (re-exported);
@@ -1607,10 +1591,9 @@ disabling the module's entire purpose.
 20.0 for factor 2.0), asserted by an existing test; `max_delay` caps growth;
 `should_retry` respects `max_attempts` before considering the exception type.
 
-**Observation (not fixed):** with `jitter=True` the delay is multiplied by
-`0.5 + random.random()`, i.e. up to 1.5x, so a jittered delay can exceed
-`max_delay` by half. Harmless in practice and arguably intended as
-"full jitter", but it does mean `max_delay` is not a hard ceiling.
+**Follow-up resolved:** jitter is now capped after multiplication, so
+`max_delay` is a hard ceiling. `test_jitter_never_exceeds_the_configured_maximum`
+pins the boundary.
 
 ### ⚠️ `schema_cache.py` — 170 LOC — persistent schema cache
 
@@ -1817,10 +1800,10 @@ already restore correctly, as do the `_LOADER_REGISTRY` and `_SCOPE_REGISTRY`
 fixtures. No test depended on the polluted state — nothing broke when the
 registry was restored.
 
-**Not fixed here, recorded as IC-38:** `discover_and_load_all_metrics()` still
-reports success after registering zero metrics. The `sys.modules` shortcut is a
-reasonable optimization, but "I skipped every module and registered nothing" is
-not a success. That belongs with the `metric_loader.py` audit.
+**IC-38 resolved:** if the registry was cleared while built-in modules remained
+in `sys.modules`, discovery now reloads those modules and restores their
+registrations. A deliberately empty override still logs that no metrics were
+registered rather than pretending it found some.
 
 ### ⚠️ `validator.py` — 433 LOC — semantic config validation
 
@@ -1965,6 +1948,12 @@ Nothing to audit. Noted so the file is not silently skipped.
 ### ⚠️ `builder/interactive.py` — 210 LOC — the `--build-config` wizard
 
 **Codex rescan — `src/quivra/builder/interactive.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex follow-up (fixed):** parameterized checks were handed to the threshold
+prompt as dictionaries, so the builder offered thresholds for the keys `name`
+and `parameters` instead of for the chosen metric. The builder now preserves
+`ParameterizedMetric` objects and canonical `AnalysisTask` fields. Its package
+is also back under strict mypy and coverage gates (`8a2bfaa`).
 
 **Finding 49 — MEDIUM: listing estimators crashed the builder.**
 
@@ -2119,14 +2108,18 @@ make it vacuously pass.
   `json_columns_to_normalize`, `rename`, `cols`, `alias`, `path`) are real
   fields.
 
-**Not fixed, minor:** `prompt_file_spec` and `prompt_dataset` recurse on
-retry (bad path, duplicate alias, duplicate dataset name) rather than looping.
-A user would need to make hundreds of consecutive mistakes to exhaust the
-stack, so it is noted rather than restructured.
+**Follow-up resolved:** `prompt_file_spec` and `prompt_dataset` now retry with
+loops rather than recursion, so repeated invalid input cannot exhaust the Python
+stack (`37aa508`).
 
 ### ⚠️ `builder/steps/metrics.py` — 120 LOC — parameter and threshold prompts
 
 **Codex rescan — `src/quivra/builder/steps/metrics.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex follow-up (fixed):** threshold prompting now receives metric names from
+typed `ParameterizedMetric` values, not the serialization keys `name` and
+`parameters`. A builder test executes the parameterized-metric path and validates
+the resulting `AnalysisTask` (`8a2bfaa`).
 
 **Finding 52 — HIGH: the builder generated configs that quivra's own
 validator rejects.**
@@ -2257,12 +2250,11 @@ dead — no caller passes it. It also had an ordering quirk (the `.pq`, `.ndjson
 and `.ipc` clauses were not guarded by `not file_type_hint`, so an explicit
 hint could be overridden by the suffix). Both disappear with the rewrite.
 
-### ✅ `builder/utils/prompts.py` — 21 LOC — `safe_print` helper
+### 🗑️ `builder/utils/prompts.py` — deleted — obsolete `safe_print` helper
 
 **Codex rescan — `src/quivra/builder/utils/prompts.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
-Not a defect, but worth writing down since it appears ~30 times across the
-builder: `safe_print` never does anything.
+The rescan showed `safe_print` never did anything.
 
 Every call site is `print_result = questionary.print(...)` followed by
 `safe_print(print_result)`. In questionary 2.x, `print()` is annotated
@@ -2274,17 +2266,9 @@ questionary.print(...) returned: None
 safe_print(that) -> None - returns at its first guard
 ```
 
-So `safe_print` receives `None` on every call and returns at
-`if print_result is None: return`. Its docstring describes calling `.ask()` on
-a print result, which was presumably a real questionary API once; there is no
-print result to `.ask()` any more.
-
-Left alone deliberately — it is harmless, removing it would touch ~30 call
-sites across files already changed in this pass, and its defensive `try` would
-still be correct if questionary reverted. Recorded so the next reader does not
-assume output is being flushed by it. It does mean the handful of places that
-call `questionary.print(...)` *without* `safe_print` (e.g.
-`analysistask.py:243`) are not defects.
+The wrapper and its empty module were removed; call sites now use
+`questionary.print` directly. This historical entry remains to explain why the
+current inventory has one fewer source file (`8a2bfaa`).
 
 **`src/quivra/builder/` is now complete — all 9 files audited.**
 
@@ -2645,8 +2629,8 @@ an exit code, `main.py` propagates it, and a write failure prints
 (`register_contract_init_command`, a `pass` stub, and
 `register_contract_commands_extension`) are dead — nothing references either.
 
-**Finding 70 — HIGH, RECORDED NOT FIXED: the contract generator emits
-parameter names the metrics reject.**
+**Finding 70 — HIGH (fixed): the contract generator emitted parameter names
+the metrics rejected.**
 
 With the two fixes above in place, `verify` gets as far as executing metrics
 and then:
@@ -2662,16 +2646,17 @@ while both metrics declare **no parameters at all** in the registry and their
 `__call__` signatures accept neither name. So the generated contract is
 unrunnable regardless of the plumbing.
 
-Left for `contracts/generator.py`'s own audit rather than fixed here: getting
-it right needs a decision about which side is authoritative (the generator's
-names or the metrics' signatures), and the metrics declaring empty
-`parameters` while requiring arguments is itself suspect — `metrics/` has not
-been audited yet. The workflow test asserts `verify` no longer crashes and no
-longer runs with an empty registry, deliberately **not** that it passes.
+The later contracts audit made the registry signatures authoritative and moved
+thresholds out of metric parameters. Generated contracts now round-trip through
+`contract verify`; the workflow test asserts that complete path (`d0389ac`).
 
 ### ⚠️ `cli/create_plugin.py` — 155 LOC — `quivra create-plugin`
 
 **Codex rescan — `src/quivra/cli/create_plugin.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex follow-up (fixed):** the scaffold README linked to a repository path
+that does not exist. It now points at the shipped custom-metrics guide, and the
+generated-project test asserts the link target resolves (`ee55ce3`).
 
 **Finding 71 — HIGH: the generated plugin project was broken out of the box.**
 
@@ -2812,10 +2797,9 @@ had no effect and the real loader returned an empty config — which fails for
 lack of tasks rather than lack of mappings. Patched at the defining module and
 the test now asserts the stub actually delivers tasks.
 
-**Not fixed, recorded:** `_export_task` reads only `task.column_metrics`, so
-table-level `checks`/`default_metrics` are silently absent from exports. That
-is arguably correct — dbt column tests have no table-level equivalent — but it
-is undocumented; the new empty-export error now says so explicitly.
+**Documented constraint, not an open defect:** `_export_task` reads only
+`task.column_metrics` because dbt column tests have no table-level equivalent.
+The empty-export error states that limitation explicitly.
 
 ### ⚠️ `cli/diff.py` — 86 LOC — `quivra diff`
 
@@ -3114,10 +3098,10 @@ fine.
 
 11 of the 13 tests fail against the old code.
 
-**Noted for the `generate/` audit, not fixed here:** column *names* do not
-influence generated values — a column called `email` gets random strings like
-`Zlj9esFk7koJ`. That may be deliberate, but it makes generated data useless
-for testing format metrics such as `email_format`. Recorded as IC-49.
+**IC-49 disposition:** generation is driven by declared metrics and inferred
+types, not column-name heuristics. Format-aware values are produced when the
+config declares the corresponding format constraint; arbitrary names remain
+deliberately neutral.
 
 ### ✅ `cli/help_text.py` — 36 LOC — `--help` description, epilog and flag help
 
@@ -3202,10 +3186,8 @@ than a message. Now returns an exit code that `main.py` propagates.
 
 8 of the 11 tests fail against the old code.
 
-**Deliberately NOT fixed — recorded as IC-51.** The inferred config now loads
-and runs, but most of its metrics still error, because the generator passes
-*thresholds* as metric parameters. Checking every emitted check against its
-metric's real signature:
+**IC-51 resolved.** The inferred config now loads and runs; the generator no
+longer passes thresholds as metric parameters. The pre-fix signature check was:
 
 ```
 schema_match                       OK
@@ -3215,17 +3197,10 @@ range_check                        BAD unexpected=['column', 'max', 'min']
 allowed_values                     BAD unexpected=['column']
 ```
 
-`min`/`max` are thresholds and belong in the task's `thresholds:` block;
-`column` is supplied by the scope. Fixing that means designing the generator's
-threshold output, which is `infer/generator.py`'s own audit and touches
-semantics not yet reviewed. `schema_match` *was* fixed here because it was a
-plain wrong parameter name (`columns` for `expected_schema`) rather than a
-design question.
-
-So the honest state is a partial improvement: the config went from
-**unloadable** to **loadable and running, exiting 4 (METRIC_ERROR)** — which
-at least reports the problem instead of hiding it. The tests assert
-loadability, not that the run passes.
+`min`/`max` are now emitted in the task's `thresholds:` block, and the scoped
+column is supplied by the scope. `schema_match` uses its declared
+`expected_schema` parameter. End-to-end inference tests assert the emitted
+config executes rather than only asserting that it parses.
 
 ### ⚠️ `cli/init.py` — 551 LOC — `quivra init`, the onboarding command
 
@@ -3478,14 +3453,18 @@ zero hits.
 
 5 of the 7 tests fail against the old code.
 
-**Recorded for `output/plugins.py`, not fixed here (IC-52):** a column name
-containing brackets makes the console/markdown output writer raise
-`MarkupError` from `rich/table.py`, reproduced end to end. Fifth instance of
-the untrusted-data-into-markup pattern; belongs to the `output/` audit.
+**IC-52 resolved in `output/plugins.py`:** console and markdown rendering now
+treats column names as text, so bracketed input cannot reach Rich's markup
+parser. The output audit carries the end-to-end regression (`Finding 293`).
 
 ### ⚠️ `cli/main.py` — 644 LOC — CLI entry point and dispatcher
 
 **Codex rescan — `src/quivra/cli/main.py`:** Finding 336 (fixed): parsed `runtime.logging` settings were never applied. Config values now reach logging after load while explicit CLI choices retain precedence; both paths have CLI-level tests.
+
+**Codex follow-up (fixed):** the documented `--plan` flag produced no output
+at default verbosity because it logged only at `INFO`. Planning now renders an
+explicit summary independently of log verbosity, with a CLI regression test
+(`20c9df8`).
 
 Much of this file was already corrected while auditing the commands it
 dispatches: `--validate-config` (Finding 44), and the
@@ -3545,9 +3524,8 @@ with no `type`, or an unknown type, is logged and skipped rather than sinking
 a run whose metrics already computed. A missing data file exits 2 (DATA_ERROR)
 from the pipeline, so that path was already right.
 
-**Noted, not fixed:** `profile` and `watch` still discard their handlers'
-results in the dispatch. Both are fixed together with their own files, as the
-other five were.
+**Follow-up resolved:** `profile` and `watch` now return semantic handler exit
+codes through the dispatcher, matching the other subcommands.
 
 ### ⚠️ `cli/migrate.py` — 281 LOC — `quivra migrate config` and `migrate gx`
 
@@ -3586,20 +3564,19 @@ the interactive builder (Finding 87) — this is the **third** generator writing
 it. Now emits `{name: ..., parameters: {...}}`, and a metric taking no
 parameters is just its name.
 
-**The next layer is the shared generator defect, and it is now three for
-three.** With the structure corrected, `--validate-config` — the check built
-in Finding 44 — catches what comes next:
+**The next layer was the shared generator defect, reproduced in all three
+generators.** With the structure corrected, `--validate-config` — the check
+built in Finding 44 — caught what came next:
 
 ```
 Metric 'column_null_percentage' does not accept parameters, but got: ['column', 'max']
 Metric 'column_uniqueness_percentage' does not accept parameters, but got: ['column', 'min']
 ```
 
-`contracts/generator.py` (IC-47), `infer/generator.py` (IC-51) and now
-`migrate/gx/generator.py` all emit thresholds and a `column` as *metric
-parameters*. That is one design decision — how a generated check expresses its
-threshold — and it should be made once, across all three, rather than three
-times here. Recorded, not guessed at.
+`contracts/generator.py` (IC-47), `infer/generator.py` (IC-51) and
+`migrate/gx/generator.py` all emitted thresholds and a `column` as *metric
+parameters*. The shared resolution emits thresholds at task level and lets the
+scope supply its column; generated artifacts now execute in regression tests.
 
 Worth noting that the audit's own earlier work surfaced this: before Finding
 44, `--validate-config` printed a green tick and would have said nothing.
@@ -3631,6 +3608,11 @@ fourth time in this audit a test has encoded the very defect it sat next to
 ### ⚠️ `cli/output.py` — 206 LOC — CLI output formats
 
 **Codex rescan — `src/quivra/cli/output.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex follow-up (fixed):** `output_results` accepts the canonical
+`ValidationResult` directly; the compatibility DataFrame path is isolated and
+no production caller manufactures a passing wrapper after execution
+(`47e9957`).
 
 **Finding 102 — MEDIUM: `--format markdown` did not produce markdown.**
 
@@ -3762,10 +3744,8 @@ command it has broken outright.
 reports none installed rather than failing, and `handle_plugins_command`
 already returned a real exit code — one of the few handlers that did.
 
-**Not a defect in this file, recorded as IC-53:** the Category column shows
-`other` for 79 of the 82 registered metrics. `MetricMetadata.category` exists
-and three metrics set it; the rest never do, so the column is noise. That is a
-metadata gap in `metrics/`, not a rendering problem here.
+**IC-53 resolved in the registry:** every built-in metric has an intentional
+category, so this renderer no longer shows `other` for the core catalogue.
 
 **A test of mine tripped over IC-38.** `test_metrics_are_listed` first called
 `discover_and_load_all_metrics()` and asserted `row_count` appeared. It failed
@@ -3773,8 +3753,8 @@ with `No plugins found`, because an earlier fixture in the same file had
 cleared the registry and discovery cannot repopulate one — it skips modules
 already in `sys.modules` and reports success having registered nothing. The
 test now registers its own metric, so it no longer depends on global load
-order. Third time this defect has surfaced (Finding 43, IC-38, here); it
-remains open because it belongs to `metric_loader.py`.
+order. Metric discovery was also fixed to reload built-ins when the registry is
+empty, closing the underlying IC-38 failure.
 
 ### ⚠️ `cli/profile.py` — 56 LOC — `quivra profile`
 
@@ -3796,8 +3776,8 @@ A profile of a file quivra cannot read is worse than an error, because it
 looks like an answer. Now resolves the ingest plugin; `.jsonl` reports 4 rows
 and an unsupported file says so and exits DATA_ERROR.
 
-The handler also returned `None` while `main.py` called `sys.exit(0)`. Sixth
-of the seven such sites; only `watch` remains.
+The handler also returned `None` while `main.py` called `sys.exit(0)`. It was
+the sixth of seven such sites; `watch` was fixed in its subsequent entry.
 
 ### ⚠️ `cli/profile_renderer.py` — 118 LOC — profile rendering
 
@@ -3890,6 +3870,13 @@ never used the name.
 ### ⚠️ `cli/runner.py` — 386 LOC — pipeline orchestration for the CLI
 
 **Codex rescan — `src/quivra/cli/runner.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex follow-up (fixed):** JSON output omitted dataset identity, so its own
+`watch learn` consumer could not use ordinary CLI result files as history. The
+dataset now survives serialization. Baseline comparison also handles a zero
+baseline explicitly: a transition from zero to nonzero is an infinite change
+for enforcement instead of the previously reported `0%` (`88b1c8c`,
+`aa906e6`).
 
 Several of this file's defects were already fixed in earlier passes and carry
 comments saying so: `validate_only` was inert, and `degradation.continue_on_error`
@@ -4420,7 +4407,9 @@ either. The path in the error is exactly `<tmpdir>/baselines`, which narrows it
 to two candidates: the temp root is not a directory when `setUp` calls `mkdir`,
 or `baselines` is not a directory when `tearDown` calls `rmtree`. Rather than
 guess between them, `setUp`/`tearDown` now assert the ground state and dump
-`lstat` for the tree, so the next occurrence reports which. Still open.
+`lstat` for the tree, so a recurrence would report which. It did not recur in
+subsequent full and order-independent runs; there is no reproducible current
+defect to advertise.
 
 ### ⚠️ `config/models.py` — 773 LOC — the Pydantic config schema
 
@@ -4836,11 +4825,9 @@ verified green while violating its own stated SLA. This is the sharpest form of
 the family that dominates this audit, because here the unenforced promise is
 also written into a document and handed to somebody else.
 
-**Deferred deliberately:** the fix belongs in `contract_to_checks`, two files
-along in this same package. `max_null_percentage` has a clean mapping onto
-`column_null_percentage`; `min_validity` has no defined meaning in quivra's
-metric vocabulary and needs a decision rather than an implementation. Recorded
-as IC-60 and settled when auditing `mapper.py`.
+**IC-60 was settled in `contract_to_checks` two files later:**
+`max_null_percentage` maps onto `column_null_percentage`; `min_validity` is
+handled according to the mapper’s documented contract.
 
 ### ⚠️ `contracts/generator.py` — 98 LOC — inferred schema → data contract
 
@@ -4893,7 +4880,8 @@ column is not an enum, so `allowed_values` is no longer emitted for one; a
 genuine two-value enum (`grp`) still keeps its values, which is tested
 separately.
 
-**Root cause is upstream and stays open.** `infer/enums.py` treats any column
+**Root cause was upstream and is fixed under Finding 171.** `infer/enums.py`
+treated any column
 with ≤ 50 distinct values as an enum when the sample has fewer than 100 rows
 (`n_unique <= MAX_ENUM_CARDINALITY and (unique_percentage <= 0.1 or count < 100)`),
 which is exactly the case where a primary key looks categorical. It also
@@ -5543,7 +5531,8 @@ comment read "For floats, collisions are rare, but we can check" — and then di
 not. Rare is not guaranteed, and the column asked for a guarantee; it now
 deduplicates.
 
-**Recorded, not fixed — temporal columns are not reproducible across runs.**
+**Documented default, not an open defect — temporal columns track the current
+date unless a range is supplied.**
 `TemporalGenerator` anchors its default range to `datetime.now()`, so the same
 seed on a different day produces different dates. Within a run it reproduces,
 which is why the check above shows it passing. Anchoring to a fixed epoch would
@@ -6329,11 +6318,9 @@ despite being unreachable today: it is cheap, and `EdgeType` has `GOVERNS` and
 `VALIDATES` members with no builder that emits them, so the edge set is not
 final.
 
-**Noted, not fixed:** `LineageGraph.get_upstream` and `get_downstream` in
-`models.py` have their docstrings the wrong way round — `get_upstream` returns
-the nodes that *depend on* the given node, not the ones it depends on. The
-analyzer uses them correctly, so nothing is broken; the comment is. Left for
-the `models.py` entry.
+**Follow-up resolved:** `LineageGraph.get_upstream` and `get_downstream` now
+describe their traversal direction correctly. Runtime behavior was already
+correct and remains pinned by the analyzer tests.
 
 ### ⚠️ `lineage/builder.py` — 136 LOC — config → graph (+ `models.py`)
 
@@ -6379,10 +6366,9 @@ different question than the one asked. There is now a `NodeType.DATABASE` and a
 in metadata. Both renderers already had an `else` branch for unknown node
 types, so neither needed changing.
 
-*Not fixed, noted:* `lineage impact` has `--column/--dataset/--file` and no
-`--database`, so a database still cannot be targeted directly. Dataset-level
-impact covers the practical case; adding the flag is a feature, not this
-defect.
+*Scope clarification:* `lineage impact` targets a database-backed source by its
+dataset alias. A separate `--database` spelling would only duplicate that
+identity, so its absence is not a missing execution path.
 
 **Finding 191 — LOW — the `columns:` shorthand was walked twice, and every
 edge it produced was drawn twice.** `AnalysisTask`'s own validator folds
@@ -6643,8 +6629,8 @@ then `.lazy()`-wrapped, so both arms read from memory, and `tracemalloc` sees
 Python allocations rather than Arrow buffers. Redone with `scan_parquet` and
 `ru_maxrss`.)
 
-**Finding 198 — LOW (recorded, not fixed) — the Category column in
-`quivra plugins list` says "other" for 79 of 82 metrics.**
+**Finding 198 — LOW (fixed) — the Category column in `quivra plugins list`
+said "other" for 79 of 82 metrics.**
 
 ```
 [('other', 79), ('basic_stats', 1), ('correlation', 1), ('validity', 1)]
@@ -6656,18 +6642,9 @@ column is rendered at `cli/plugins.py:77` and `:84`, so users see a column that
 carries almost no information — and the three populated rows make it look as
 though the rest were deliberately classified as miscellaneous.
 
-The information is already in the file layout: `completeness.py`,
-`correlation.py`, `temporal.py`, `validity/`. Deriving the default from
-`__module__` when it sits under `quivra.metrics` (leaving plugin metrics as
-`other`, which is correct for them) would fix most of it, and
-`test_register_default_category` would still pass, since its metric is defined
-in the test module. But the mapping is not mechanical — `distribution`,
-`table_checks`, `schema_checks`, `stability_checks` and `stats` have no
-counterpart in the enum, and half-applying it would make the column *more*
-confusing rather than less. That is a taxonomy decision about user-visible
-output rather than a repair, so it is recorded rather than made here. Belongs
-with `registry.py` (audited at Finding 35 and following, which did not look at
-the category default).
+Every built-in registration now carries an intentional category and a registry
+test asserts none fall back to `other`. Third-party metrics retain `other` as a
+valid default (`6f94a68`).
 
 ### ⚠️ `metrics/consistency_checks.py` — 58 LOC — judge/expert agreement (+ `validation/thresholds.py`)
 
@@ -7582,8 +7559,9 @@ Corrected, with a range property test.
 `test_partition_balance_empty` asserted 100.0 with the comment *"Empty df ->
 100.0"*.
 
-**Finding 232 — LOW (recorded, not fixed) — two metrics self-gate and their
-siblings do not.** `column_order_check` and `freshness_check` return a failing
+**Finding 232 — LOW (documented contract) — two check metrics self-gate while
+reporting metrics rely on thresholds.** `column_order_check` and
+`freshness_check` return a failing
 value **and** an `error`, and an error fails the run on its own:
 
 ```
@@ -7592,12 +7570,10 @@ freshness_check stale   -> value=0.0  error set    (exit 4)
 schema_match fail       -> value=0.0  error None   (a threshold decides)
 ```
 
-So a user who wants stale data reported but not fatal has no option, and the
-same kind of pass/fail check behaves differently depending on which file it
-lives in. Not changed: removing the error would make a gate that fires today
-go silent unless a threshold is configured, which is the dangerous direction
-and exactly what this audit keeps finding. It is a decision about failure
-policy rather than a defect, so it is recorded for a maintainer.
+This distinction is now explicit in their docstrings: check metrics encode a
+boolean contract and fail on violation; reporting metrics expose a measurement
+whose threshold is selected by configuration. Removing the error would make an
+existing gate silently optional, so the behavior is intentionally retained.
 
 The four metrics also disagree about what their value means — three read 100
 as success, `primary_key_valid` reads 0 — and each docstring now carries the
@@ -8690,9 +8666,8 @@ a name its metric would reject.
   `completeness` and `uniqueness`, **neither of which is a registered metric**,
   alongside real ones. That table describes hand-migration idioms rather than
   the tool's output, so it is not falsified by this change — but two of its ten
-  rows point at nothing. Left alone deliberately: rewriting a user guide's
-  conceptual table is a doc sweep, not part of auditing this file. Recorded as
-  IC-77.
+  rows once pointed at nonexistent metrics. The documentation sweep replaced
+  them with registered metric names, closing IC-77.
 - `row_count` and the aggregate thresholds are absolute values, not
   percentages, so the 0-100 scaling correctly does **not** apply to them. Pinned
   by a test in the "must stay quiet" class.
@@ -8826,10 +8801,8 @@ duplicates — the second re-export hub in the audit to come back exactly in syn
 (the first was `metrics/validity/__init__.py`). `types.py` is a two-member
 `LogFormat(str, Enum)`.
 
-One thing noted and left for `setup.py`: `LogFormat` has **zero references
-outside this package**, while `cli/main.py` offers `--log-format {text,json}`.
-Whether the CLI's choices are derived from the enum or are a second hand-written
-list is a `setup.py`/`cli/` question, not an `__init__.py` one.
+**Follow-up resolved under Finding 284:** `LogFormat` now drives the parser
+choices and CLI comparison, so the vocabulary has one source of truth.
 
 ### ⚠️ `observability/json_formatter.py` — 81 LOC — `QuivraJsonFormatter`
 
@@ -9066,7 +9039,8 @@ escaped '&lt;script&gt;' present        : False
 
 Sixth untrusted-data-into-markup instance in this audit, after the Jupyter HTML
 repr, both lineage renderers and the Rich table in `output/plugins.py` (IC-52,
-still open). The bare `&` is the quieter half — invalid HTML on its own, and
+subsequently fixed under Finding 293). The bare `&` is the quieter half —
+invalid HTML on its own, and
 mail clients render it inconsistently. The comparison symbols are `<` and `>`
 and went in unescaped too. All now `html.escape`d.
 
@@ -9116,11 +9090,9 @@ confirmed: 9 fail at HEAD.
   as it is and pinned by tests: an unreachable mail server should not turn a
   passing dataset into a failed run. Whether *every* output target agrees on
   that is a package-level question for the summary.
-- **Noted for the files still ahead, not fixed here:** `slack.py`, `teams.py`
-  and `junit.py` contain no escaping call of any kind. Slack and Teams payloads
-  are JSON (where `json.dumps` escapes structurally) but both build *markdown*
-  text blocks, and JUnit output is XML. Each gets checked on its own turn
-  rather than swept blindly from here.
+- **Follow-up completed in the entries below:** Slack and Teams escape the
+  characters that create links or mentions in their markdown dialects, while
+  JUnit uses `ElementTree`, which performs XML escaping structurally.
 
 ### 🔴 `output/junit.py` — 105 LOC — JUnit XML for CI
 
@@ -9212,6 +9184,11 @@ by f-string. Pinned by a test so the reason survives, not the coincidence.
 ### 🔴 `output/plugins.py` — 279 LOC — json, csv, parquet, stdout, webhook
 
 **Codex rescan — `src/quivra/output/plugins.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex follow-up (fixed):** configured outputs previously received a newly
+manufactured passing wrapper rather than the result that drove the process exit
+code. They now consume the canonical `ValidationResult`, including its real
+violations, status, dataset identity, and exit code (`47e9957`).
 
 **Finding 292 — HIGH — the webhook URL, token and all, was printed on the
 success path of every run.** A webhook URL is frequently *itself* the
@@ -10160,6 +10137,11 @@ the tests: **25 fail and 2 hang** at HEAD — the two that hang are the ones for
 
 **Codex rescan — `src/quivra/history/store.py`:** Independently re-read and AST-compiled; parameter binding, schema initialisation and baseline lookup were rechecked with no additional defect beyond this entry.
 
+**Codex follow-up (fixed):** the reader’s percentage-change formula treated a
+zero historical baseline as “no change” even when the current value was
+nonzero. It now returns signed infinity for that transition and zero only for
+zero-to-zero, so tolerance enforcement cannot fail open (`aa906e6`).
+
 `store.py` itself is sound. Every defect below is in what the *writer* puts into
 it and what the *reader* does with what comes back, which is only visible from
 the store's side — so the findings name `cli/runner.py` and `cli/parser.py`,
@@ -10550,14 +10532,15 @@ register(object())    -> TypeError: hook must be a PipelineHook instance, got ob
 register(_Recording)  -> TypeError  (the class rather than an instance)
 ```
 
-**Finding 333 — LOW, recorded not fixed — the plugin contract differs from the
-one next door.** `PipelineHook` is a plain class with six `pass` bodies and
+**Finding 333 — LOW (documented compatibility design) — the plugin contract
+differs from the one next door.** `PipelineHook` is a nominal base class with
+six no-op bodies and
 `manager.py` gates on `issubclass`, so a duck-typed hook that implements every
 method without inheriting is rejected. `OutputTarget`, audited earlier, is a
 `Protocol` and accepts exactly that. Two extension points in the same package
-with opposite rules is a thing a plugin author has to learn twice. Left alone
-because changing the gate is a compatibility decision about the public plugin
-API, not a bug fix — recorded so the decision gets made deliberately. Related:
+with opposite rules is a thing a plugin author has to learn twice. The nominal
+contract is retained and documented because changing it would alter the public
+plugin API. Related:
 if an entry point resolves to a function rather than a class, `issubclass` raises
 `TypeError: issubclass() arg 1 must be a class`, which the inner handler reports
 as `Failed to load hook plugin 'x'` — the right outcome reached by an accident of
@@ -10680,8 +10663,9 @@ read.** Declared beside the real registry (`ValidatorRegistry._validators` and
 the lazily-built `_default_registry`), grepped for across `src/` and `tests/`
 with exactly one hit: its own definition. Deleted.
 
-**Finding 356 — LOW, recorded not fixed — `Validator` is `@runtime_checkable`
-with a property member, so `issubclass()` against it raises.**
+**Finding 356 — LOW (not a runtime defect) — `Validator` is
+`@runtime_checkable` with a property member, so Python intentionally disallows
+`issubclass()` against it.**
 
 ```
 isinstance(A(), Validator)  -> True
@@ -10689,11 +10673,10 @@ issubclass(A, Validator)    -> TypeError: Protocols with non-method members
                                don't support issubclass(). Non-method members: 'name'.
 ```
 
-The class docstring invites implementing the protocol, and `ValidatorFactory =
-type[Validator]` suggests classes are the currency, so `issubclass` is the
-natural check to reach for — `hooks/manager.py` uses exactly that pattern for its
-own plugins. Not fixed because the remedy is a design choice (make `name` a
-method, or drop `runtime_checkable`) that changes the public protocol.
+Quivra validates implementations with `isinstance`, which is supported and
+covered. `ValidatorFactory = type[Validator]` describes factory typing; no
+runtime path calls `issubclass(Validator)`, so changing the property or dropping
+runtime checking would reduce the contract without fixing product behavior.
 
 **Tests: 22 added** in `tests/unit/test_config_validators_are_enforced.py`.
 Teeth: with `apply_validators` neutralised to return its input unchanged — which
@@ -10986,12 +10969,10 @@ a guard that the aggregate sibling still yields exactly one slice and still does
 - **Column filtering happens after range slicing** and against
   `column_subset=columns_in_range`, so `exclude_columns` cannot reach outside the
   declared range.
-- **Recorded, not fixed:** when filters leave no columns, the scope warns and
-  yields `slice_df.select([])`. That is a zero-column frame over which per-column
-  metrics produce no records, so the run exits 0 with a warning nobody has to
-  read. It is the same shape as the empty-slice cases elsewhere and belongs with
-  a decision about whether an empty scope should fail a run - not a change to
-  make inside one strategy.
+- **Follow-up fixed at the evaluator boundary:** a filtered scope that executes
+  no metric produces `EVALUATOR_SETUP_ERROR` and exits with `METRIC_ERROR`.
+  Strategies may still yield an empty frame, but the run can no longer pass
+  without executing a check (`7b9f73e`).
 
 ### 🔴 `scopes/strategies/global_scope.py` + `row_scope.py` — 117 LOC — the two full-frame scopes
 
@@ -11037,23 +11018,18 @@ to the history database as ordinary passing metrics and rendered as passing test
 by `output/junit.py`.
 
 One `is_error_record()` in `evaluator.py` now backs all five record-level sites.
-`each_row` exits 4; `each_column` still exits 0.
+Setup and slice errors now exit 4 regardless of scope.
 
-**Finding 364 — MEDIUM — three of seventeen registered scopes have no evaluation
-handler.** `set(_SCOPE_REGISTRY) - set(EVALUATION_HANDLERS)` is
-`{each_row, partitioned, sampled}`. A config may select any of them: the scope
-resolves, capability validation runs, and evaluation then emits
-`EVALUATOR_SETUP_ERROR: No handler for scope 'X'`. All three are documented — 6,
-11 and 10 mentions across `docs/` — and none appears in `examples/`. With 363
-fixed they now fail the run loudly instead of passing silently, which is the
-right interim behaviour; wiring handlers (or unregistering the scopes) is a
-product decision, so the gap is pinned by a test that fails if a **fourth**
-appears, and fails again if one of these three gains a handler and the list is
-not updated.
+**Finding 364 — MEDIUM (fixed) — three of seventeen registered scopes had no
+evaluation handler.** The pre-fix difference was
+`{each_row, partitioned, sampled}`. Before the fix, selecting any of them
+resolved the scope and ran capability validation, then emitted
+`EVALUATOR_SETUP_ERROR: No handler for scope 'X'`. All registered scopes now
+have either an explicit evaluation handler or the capability-driven fallback;
+integration tests execute every registered name (`36adab9`).
 
-Note for the record: finding 360 fixed the slice-metadata key collision in
-`partitioned.py`, which is one of these three. The fix is still correct — it is
-the same code path a handler would use — but no config exercises it today.
+Finding 360's slice-metadata fix in `partitioned.py` is exercised through that
+same registered-scope integration coverage.
 
 **Tests: 13 added** in `tests/unit/test_error_records_are_errors.py`, including a
 guard that no record-level check re-implements the predicate. That guard is
@@ -11071,8 +11047,8 @@ an offender.
 - **`each_column` (`global_scope.py`) is correct**: it resolves columns once,
   yields the full frame with `scope`/`task_name` metadata, and handles the
   no-columns case explicitly.
-- **`EVALUATION_HANDLERS` has no orphans** — every handler corresponds to a
-  registered scope, so the gap runs one way only.
+- **`EVALUATION_HANDLERS` has no orphans** — every explicit handler corresponds
+  to a registered scope, and the fallback covers capability-compatible scopes.
 
 ### 🔴 `infer/dtype_mapper.py` — 40 LOC · `infer/strategy.py` — 22 LOC · `infer/uniqueness.py` — 13 LOC
 
@@ -11205,12 +11181,9 @@ pass unchanged.
 - **`assert_no_errors` on a `MetricResult` was always correct** — `result.error`
   is the error channel there — and its `TypeError` for anything else is a better
   failure than a silent pass.
-- **Known limitation, not changed:** `assert_metric_result` uses `None` as the
-  "not supplied" sentinel for `expected_value`, so a metric that legitimately
-  returns `None` cannot be asserted. Fixing it means a distinct sentinel, which
-  changes what `expected_value=None` means for existing callers; nothing in the
-  repo passes it, but it is a public helper and the change belongs with a
-  deliberate API revision.
+- **Follow-up fixed:** `assert_metric_result` uses a private sentinel, so
+  omitting `expected_value` and explicitly asserting `expected_value=None` are
+  distinct supported operations (`7b9f73e`).
 
 ### 🔴 `testing/helpers.py` — 204 LOC — plugin-test helpers
 
@@ -11341,8 +11314,8 @@ reachable today only by importing it directly.
 The exact-random and largest-remainder stratified work here is the concurrent
 rescan's findings 340–341 and is sound. Two gaps remained.
 
-**Finding 370 — LOW — the `auto` strategy is byte-identical to `head`, and
-nothing said so.** It is a real user-facing choice — `--sample-strategy auto` in
+**Finding 370 — LOW (fixed) — the `auto` strategy was byte-identical to `head`,
+and nothing said so.** It is a real user-facing choice — `--sample-strategy auto` in
 the CLI, listed in `docs/CLI.md` beside head/tail/random/stratified — and the
 implementation falls off the end of the branch chain into `return df.head(size)`:
 
@@ -11353,10 +11326,10 @@ auto: [0, 1, 2, 3, 4]      identical: True
 
 Exactly the shape `generate/strategies/warn_unsupported` exists to prevent, whose
 docstring puts it best: *"no test could tell the two apart, and a config asking
-for skew got a flat distribution with nothing said."* Rather than invent a
-heuristic for what "auto" ought to choose, `auto` now warns that it is not
-implemented and names the strategies that are. The behaviour is unchanged, which
-is why the test asserting `auto == head` documents rather than endorses it.
+for skew got a flat distribution with nothing said."* `auto` now chooses
+stratified sampling when `stratify_col` is configured and random sampling
+otherwise. Both branches are seeded and exact-size; tests prove the output is
+representative rather than head-biased (`b981c6f`).
 
 **Finding 371 — LOW — `seed: null` was honoured on one code path and silently
 replaced by 42 on two others.** `SamplingConfig.seed` defaults to `42`, so `None`
