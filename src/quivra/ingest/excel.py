@@ -17,15 +17,11 @@ def read_excel(path: str, columns: tuple[str, ...] | None = None) -> pl.LazyFram
     Requires 'quivra[excel]' extra dependencies (fastexcel, openpyxl, or xlrd).
     """
     try:
-        # read_excel is eager, so we convert to lazy immediately
-        # Handling columns here would be optimization if read_excel supported it directly
-        # But polars.read_excel might support it depending on engine.
-        # For now, we apply selection after lazy conversion.
-        lf = pl.read_excel(path).lazy()
-        cols_list = list(columns) if columns else None
-        if cols_list:
-            return lf.select(cols_list)
-        return lf
+        # Keep the complete source schema here. ``ingest/core.py`` validates
+        # and applies ``columns`` after loading, which gives users the canonical
+        # alias, path, available-column, and did-you-mean diagnostics for a bad
+        # request.
+        return pl.read_excel(path).lazy()
     except ImportError as e:
         raise DataIngestError(
             f"Failed to load Excel file '{path}'. "

@@ -25,6 +25,15 @@ def test_read_excel_simple(tmp_path):
         mock_read.assert_called_once_with(str(file_path))
 
 
+def test_read_excel_leaves_column_selection_to_core():
+    mock_df = pl.DataFrame({"customer_id": [1], "amount": [2]})
+
+    with patch("polars.read_excel", return_value=mock_df):
+        result = read_excel("test.xlsx", columns=("customer_id",)).collect()
+
+    assert result.columns == ["customer_id", "amount"]
+
+
 def test_read_excel_extensions(tmp_path):
     """Test that all excel extensions are registered."""
     mock_df = pl.DataFrame({"a": [1]})

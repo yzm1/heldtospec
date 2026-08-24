@@ -18,6 +18,16 @@ def test_read_arrow_simple(tmp_path):
     assert result.equals(data)
 
 
+def test_read_arrow_leaves_column_selection_to_core(tmp_path):
+    data = pl.DataFrame({"customer_id": [1], "amount": [2]})
+    file_path = tmp_path / "test.arrow"
+    data.write_ipc(file_path)
+
+    result = read_arrow(str(file_path), columns=("customer_id",)).collect()
+
+    assert result.columns == ["customer_id", "amount"]
+
+
 def test_read_arrow_extensions(tmp_path):
     """Test that all arrow extensions are registered."""
     data = pl.DataFrame({"a": [1]})

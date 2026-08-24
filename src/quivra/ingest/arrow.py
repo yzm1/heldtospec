@@ -12,8 +12,7 @@ def read_arrow(path: str, columns: tuple[str, ...] | None = None) -> pl.LazyFram
     """
     Reads an Arrow IPC (Feather) file into a Polars LazyFrame.
     """
-    cols_list = list(columns) if columns else None
-    lf = pl.scan_ipc(path)
-    if cols_list:
-        return lf.select(cols_list)
-    return lf
+    # Keep the complete source schema here. ``ingest/core.py`` validates and
+    # applies ``columns`` after loading, which gives users the canonical alias,
+    # path, available-column, and did-you-mean diagnostics for a bad request.
+    return pl.scan_ipc(path)
