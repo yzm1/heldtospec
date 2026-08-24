@@ -14,8 +14,21 @@ def read_tsv(path: str, columns: tuple[str, ...] | None = None) -> pl.LazyFrame:
 
     Schema inference depth is configurable via QUIVRA_INFER_SCHEMA_LENGTH (default: 1000).
     """
-    cols_list = list(columns) if columns else None
     lf = pl.scan_csv(path, separator="\t", infer_schema_length=INFER_SCHEMA_LENGTH)
-    if cols_list:
-        return lf.select(cols_list)
+    # `columns` is accepted for the loader protocol but deliberately not
+    # applied here. `ingest/core.py` selects the same columns immediately
+    # afterwards, and it must see the file's *real* schema to do two things
+    # this loader cannot: report a bad `cols:` against the full column list
+    # ("Available: id, name", with a did-you-mean), and cache the schema.
+    #
+    # Pruning first corrupted both. The cached schema became the pruned one, and
+    # `SCHEMA_CACHE` lives in ~/.cache/quivra/schemas and outlives the process:
+    #
+    #   clean cache, no cols        -> ['id', 'name']
+    #   run 1: cols: [id]           -> exit 0, caches ['id']
+    #   run 2: no cols, checks name -> the column is gone
+    #
+    # so one run with `cols:` silently narrowed every later run on that file.
+    # polars pushes the projection down through the scan either way, so
+    # deferring costs nothing.
     return lf

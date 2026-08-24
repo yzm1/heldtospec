@@ -17,7 +17,6 @@ def read_jsonl(path_str: str, columns: tuple[str, ...] | None = None) -> pl.Lazy
     Cache size is configurable via QUIVRA_FILE_CACHE_SIZE environment variable.
     """
     logger.debug("Reading JSONL: %s (cols=%s)", path_str, columns)
-    cols_list = list(columns) if columns else None
 
     # Try to load schema from cache
     cached_schema = SCHEMA_CACHE.get(path_str)
@@ -29,6 +28,20 @@ def read_jsonl(path_str: str, columns: tuple[str, ...] | None = None) -> pl.Lazy
     else:
         lf = pl.scan_ndjson(path_str)
 
-    if cols_list:
-        return lf.select(cols_list)
+    # `columns` is accepted for the loader protocol but deliberately not
+    # applied here. `ingest/core.py` selects the same columns immediately
+    # afterwards, and it must see the file's *real* schema to do two things
+    # this loader cannot: report a bad `cols:` against the full column list
+    # ("Available: id, name", with a did-you-mean), and cache the schema.
+    #
+    # Pruning first corrupted both. The cached schema became the pruned one, and
+    # `SCHEMA_CACHE` lives in ~/.cache/quivra/schemas and outlives the process:
+    #
+    #   clean cache, no cols        -> ['id', 'name']
+    #   run 1: cols: [id]           -> exit 0, caches ['id']
+    #   run 2: no cols, checks name -> the column is gone
+    #
+    # so one run with `cols:` silently narrowed every later run on that file.
+    # polars pushes the projection down through the scan either way, so
+    # deferring costs nothing.
     return lf

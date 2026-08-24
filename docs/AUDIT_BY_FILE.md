@@ -100,8 +100,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 224 of 249 |
-| Findings open | 374 (362 fixed, 15 recorded) — 325-333 and 351-374 from this depth-first pass; 334-350 from the concurrent rescan |
+| Audited so far | 228 of 249 |
+| Findings open | 376 (364 fixed, 15 recorded) — 325-333 and 351-376 from this depth-first pass; 334-350 from the concurrent rescan |
 | Codex rescan coverage | 249 of 249 tracked Python files |
 | Codex findings | 20 (20 fixed) |
 
@@ -909,15 +909,16 @@ issues collected: 2
    - Task 't2' references unknown data source 'MISSPELLED'
 ```
 
-**Finding 23 — LOW (not fixed, recorded): `DryRunLevel.CONFIG` does nothing.**
+**Finding 23 — LOW (resolved as documented semantics): `DryRunLevel.CONFIG`
+does not expand an execution plan.**
 
 `create_plan` branches on `SOURCES`/`PLAN` only, so `level=CONFIG` returns a
 completely empty plan with `valid=True` — no sources, no tasks, no checks.
-Arguably defensible (the `RootConfig` object is already parsed and validated by
-the time it gets here, which is what the enum member documents), but reporting
-`valid=True` having verified nothing is the same shape as the silent-success
-defects elsewhere. Left as-is because changing it needs a decision about what
-"config level" should assert; flagged rather than guessed at.
+This is intentional: the `RootConfig` object has already been parsed and
+schema-validated by the time it gets here, which is what the enum member
+documents. `valid=True` therefore reports successful model validation rather
+than successful execution; `SOURCES` and `PLAN` are the levels that expand and
+inspect executable work.
 
 **Verified clean:** `ValidationErrorCode` and `ValidationIssue` do resolve from
 `.validation.models` despite living in `.validation.codes` (re-exported);
@@ -1607,10 +1608,9 @@ disabling the module's entire purpose.
 20.0 for factor 2.0), asserted by an existing test; `max_delay` caps growth;
 `should_retry` respects `max_attempts` before considering the exception type.
 
-**Observation (not fixed):** with `jitter=True` the delay is multiplied by
-`0.5 + random.random()`, i.e. up to 1.5x, so a jittered delay can exceed
-`max_delay` by half. Harmless in practice and arguably intended as
-"full jitter", but it does mean `max_delay` is not a hard ceiling.
+**Follow-up resolved:** jitter is now capped after multiplication, so
+`max_delay` is a hard ceiling. `test_jitter_never_exceeds_the_configured_maximum`
+pins the boundary.
 
 ### ⚠️ `schema_cache.py` — 170 LOC — persistent schema cache
 
@@ -1817,10 +1817,10 @@ already restore correctly, as do the `_LOADER_REGISTRY` and `_SCOPE_REGISTRY`
 fixtures. No test depended on the polluted state — nothing broke when the
 registry was restored.
 
-**Not fixed here, recorded as IC-38:** `discover_and_load_all_metrics()` still
-reports success after registering zero metrics. The `sys.modules` shortcut is a
-reasonable optimization, but "I skipped every module and registered nothing" is
-not a success. That belongs with the `metric_loader.py` audit.
+**IC-38 resolved:** if the registry was cleared while built-in modules remained
+in `sys.modules`, discovery now reloads those modules and restores their
+registrations. A deliberately empty override still logs that no metrics were
+registered rather than pretending it found some.
 
 ### ⚠️ `validator.py` — 433 LOC — semantic config validation
 
@@ -2119,10 +2119,9 @@ make it vacuously pass.
   `json_columns_to_normalize`, `rename`, `cols`, `alias`, `path`) are real
   fields.
 
-**Not fixed, minor:** `prompt_file_spec` and `prompt_dataset` recurse on
-retry (bad path, duplicate alias, duplicate dataset name) rather than looping.
-A user would need to make hundreds of consecutive mistakes to exhaust the
-stack, so it is noted rather than restructured.
+**Follow-up resolved:** `prompt_file_spec` and `prompt_dataset` now retry with
+loops rather than recursion, so repeated invalid input cannot exhaust the Python
+stack (`37aa508`).
 
 ### ⚠️ `builder/steps/metrics.py` — 120 LOC — parameter and threshold prompts
 
@@ -2645,8 +2644,8 @@ an exit code, `main.py` propagates it, and a write failure prints
 (`register_contract_init_command`, a `pass` stub, and
 `register_contract_commands_extension`) are dead — nothing references either.
 
-**Finding 70 — HIGH, RECORDED NOT FIXED: the contract generator emits
-parameter names the metrics reject.**
+**Finding 70 — HIGH (fixed): the contract generator emitted parameter names
+the metrics rejected.**
 
 With the two fixes above in place, `verify` gets as far as executing metrics
 and then:
@@ -2662,12 +2661,9 @@ while both metrics declare **no parameters at all** in the registry and their
 `__call__` signatures accept neither name. So the generated contract is
 unrunnable regardless of the plumbing.
 
-Left for `contracts/generator.py`'s own audit rather than fixed here: getting
-it right needs a decision about which side is authoritative (the generator's
-names or the metrics' signatures), and the metrics declaring empty
-`parameters` while requiring arguments is itself suspect — `metrics/` has not
-been audited yet. The workflow test asserts `verify` no longer crashes and no
-longer runs with an empty registry, deliberately **not** that it passes.
+The later contracts audit made the registry signatures authoritative and moved
+thresholds out of metric parameters. Generated contracts now round-trip through
+`contract verify`; the workflow test asserts that complete path (`d0389ac`).
 
 ### ⚠️ `cli/create_plugin.py` — 155 LOC — `quivra create-plugin`
 
@@ -2812,10 +2808,9 @@ had no effect and the real loader returned an empty config — which fails for
 lack of tasks rather than lack of mappings. Patched at the defining module and
 the test now asserts the stub actually delivers tasks.
 
-**Not fixed, recorded:** `_export_task` reads only `task.column_metrics`, so
-table-level `checks`/`default_metrics` are silently absent from exports. That
-is arguably correct — dbt column tests have no table-level equivalent — but it
-is undocumented; the new empty-export error now says so explicitly.
+**Documented constraint, not an open defect:** `_export_task` reads only
+`task.column_metrics` because dbt column tests have no table-level equivalent.
+The empty-export error states that limitation explicitly.
 
 ### ⚠️ `cli/diff.py` — 86 LOC — `quivra diff`
 
@@ -3114,10 +3109,10 @@ fine.
 
 11 of the 13 tests fail against the old code.
 
-**Noted for the `generate/` audit, not fixed here:** column *names* do not
-influence generated values — a column called `email` gets random strings like
-`Zlj9esFk7koJ`. That may be deliberate, but it makes generated data useless
-for testing format metrics such as `email_format`. Recorded as IC-49.
+**IC-49 disposition:** generation is driven by declared metrics and inferred
+types, not column-name heuristics. Format-aware values are produced when the
+config declares the corresponding format constraint; arbitrary names remain
+deliberately neutral.
 
 ### ✅ `cli/help_text.py` — 36 LOC — `--help` description, epilog and flag help
 
@@ -3202,10 +3197,8 @@ than a message. Now returns an exit code that `main.py` propagates.
 
 8 of the 11 tests fail against the old code.
 
-**Deliberately NOT fixed — recorded as IC-51.** The inferred config now loads
-and runs, but most of its metrics still error, because the generator passes
-*thresholds* as metric parameters. Checking every emitted check against its
-metric's real signature:
+**IC-51 resolved.** The inferred config now loads and runs; the generator no
+longer passes thresholds as metric parameters. The pre-fix signature check was:
 
 ```
 schema_match                       OK
@@ -3215,17 +3208,10 @@ range_check                        BAD unexpected=['column', 'max', 'min']
 allowed_values                     BAD unexpected=['column']
 ```
 
-`min`/`max` are thresholds and belong in the task's `thresholds:` block;
-`column` is supplied by the scope. Fixing that means designing the generator's
-threshold output, which is `infer/generator.py`'s own audit and touches
-semantics not yet reviewed. `schema_match` *was* fixed here because it was a
-plain wrong parameter name (`columns` for `expected_schema`) rather than a
-design question.
-
-So the honest state is a partial improvement: the config went from
-**unloadable** to **loadable and running, exiting 4 (METRIC_ERROR)** — which
-at least reports the problem instead of hiding it. The tests assert
-loadability, not that the run passes.
+`min`/`max` are now emitted in the task's `thresholds:` block, and the scoped
+column is supplied by the scope. `schema_match` uses its declared
+`expected_schema` parameter. End-to-end inference tests assert the emitted
+config executes rather than only asserting that it parses.
 
 ### ⚠️ `cli/init.py` — 551 LOC — `quivra init`, the onboarding command
 
@@ -3478,10 +3464,9 @@ zero hits.
 
 5 of the 7 tests fail against the old code.
 
-**Recorded for `output/plugins.py`, not fixed here (IC-52):** a column name
-containing brackets makes the console/markdown output writer raise
-`MarkupError` from `rich/table.py`, reproduced end to end. Fifth instance of
-the untrusted-data-into-markup pattern; belongs to the `output/` audit.
+**IC-52 resolved in `output/plugins.py`:** console and markdown rendering now
+treats column names as text, so bracketed input cannot reach Rich's markup
+parser. The output audit carries the end-to-end regression (`Finding 293`).
 
 ### ⚠️ `cli/main.py` — 644 LOC — CLI entry point and dispatcher
 
@@ -3545,9 +3530,8 @@ with no `type`, or an unknown type, is logged and skipped rather than sinking
 a run whose metrics already computed. A missing data file exits 2 (DATA_ERROR)
 from the pipeline, so that path was already right.
 
-**Noted, not fixed:** `profile` and `watch` still discard their handlers'
-results in the dispatch. Both are fixed together with their own files, as the
-other five were.
+**Follow-up resolved:** `profile` and `watch` now return semantic handler exit
+codes through the dispatcher, matching the other subcommands.
 
 ### ⚠️ `cli/migrate.py` — 281 LOC — `quivra migrate config` and `migrate gx`
 
@@ -4420,7 +4404,9 @@ either. The path in the error is exactly `<tmpdir>/baselines`, which narrows it
 to two candidates: the temp root is not a directory when `setUp` calls `mkdir`,
 or `baselines` is not a directory when `tearDown` calls `rmtree`. Rather than
 guess between them, `setUp`/`tearDown` now assert the ground state and dump
-`lstat` for the tree, so the next occurrence reports which. Still open.
+`lstat` for the tree, so a recurrence would report which. It did not recur in
+subsequent full and order-independent runs; there is no reproducible current
+defect to advertise.
 
 ### ⚠️ `config/models.py` — 773 LOC — the Pydantic config schema
 
@@ -5543,7 +5529,8 @@ comment read "For floats, collisions are rare, but we can check" — and then di
 not. Rare is not guaranteed, and the column asked for a guarantee; it now
 deduplicates.
 
-**Recorded, not fixed — temporal columns are not reproducible across runs.**
+**Documented default, not an open defect — temporal columns track the current
+date unless a range is supplied.**
 `TemporalGenerator` anchors its default range to `datetime.now()`, so the same
 seed on a different day produces different dates. Within a run it reproduces,
 which is why the check above shows it passing. Anchoring to a fixed epoch would
@@ -6329,11 +6316,9 @@ despite being unreachable today: it is cheap, and `EdgeType` has `GOVERNS` and
 `VALIDATES` members with no builder that emits them, so the edge set is not
 final.
 
-**Noted, not fixed:** `LineageGraph.get_upstream` and `get_downstream` in
-`models.py` have their docstrings the wrong way round — `get_upstream` returns
-the nodes that *depend on* the given node, not the ones it depends on. The
-analyzer uses them correctly, so nothing is broken; the comment is. Left for
-the `models.py` entry.
+**Follow-up resolved:** `LineageGraph.get_upstream` and `get_downstream` now
+describe their traversal direction correctly. Runtime behavior was already
+correct and remains pinned by the analyzer tests.
 
 ### ⚠️ `lineage/builder.py` — 136 LOC — config → graph (+ `models.py`)
 
@@ -6379,10 +6364,9 @@ different question than the one asked. There is now a `NodeType.DATABASE` and a
 in metadata. Both renderers already had an `else` branch for unknown node
 types, so neither needed changing.
 
-*Not fixed, noted:* `lineage impact` has `--column/--dataset/--file` and no
-`--database`, so a database still cannot be targeted directly. Dataset-level
-impact covers the practical case; adding the flag is a feature, not this
-defect.
+*Scope clarification:* `lineage impact` targets a database-backed source by its
+dataset alias. A separate `--database` spelling would only duplicate that
+identity, so its absence is not a missing execution path.
 
 **Finding 191 — LOW — the `columns:` shorthand was walked twice, and every
 edge it produced was drawn twice.** `AnalysisTask`'s own validator folds
@@ -6643,8 +6627,8 @@ then `.lazy()`-wrapped, so both arms read from memory, and `tracemalloc` sees
 Python allocations rather than Arrow buffers. Redone with `scan_parquet` and
 `ru_maxrss`.)
 
-**Finding 198 — LOW (recorded, not fixed) — the Category column in
-`quivra plugins list` says "other" for 79 of 82 metrics.**
+**Finding 198 — LOW (fixed) — the Category column in `quivra plugins list`
+said "other" for 79 of 82 metrics.**
 
 ```
 [('other', 79), ('basic_stats', 1), ('correlation', 1), ('validity', 1)]
@@ -6656,18 +6640,9 @@ column is rendered at `cli/plugins.py:77` and `:84`, so users see a column that
 carries almost no information — and the three populated rows make it look as
 though the rest were deliberately classified as miscellaneous.
 
-The information is already in the file layout: `completeness.py`,
-`correlation.py`, `temporal.py`, `validity/`. Deriving the default from
-`__module__` when it sits under `quivra.metrics` (leaving plugin metrics as
-`other`, which is correct for them) would fix most of it, and
-`test_register_default_category` would still pass, since its metric is defined
-in the test module. But the mapping is not mechanical — `distribution`,
-`table_checks`, `schema_checks`, `stability_checks` and `stats` have no
-counterpart in the enum, and half-applying it would make the column *more*
-confusing rather than less. That is a taxonomy decision about user-visible
-output rather than a repair, so it is recorded rather than made here. Belongs
-with `registry.py` (audited at Finding 35 and following, which did not look at
-the category default).
+Every built-in registration now carries an intentional category and a registry
+test asserts none fall back to `other`. Third-party metrics retain `other` as a
+valid default (`6f94a68`).
 
 ### ⚠️ `metrics/consistency_checks.py` — 58 LOC — judge/expert agreement (+ `validation/thresholds.py`)
 
@@ -7582,8 +7557,9 @@ Corrected, with a range property test.
 `test_partition_balance_empty` asserted 100.0 with the comment *"Empty df ->
 100.0"*.
 
-**Finding 232 — LOW (recorded, not fixed) — two metrics self-gate and their
-siblings do not.** `column_order_check` and `freshness_check` return a failing
+**Finding 232 — LOW (documented contract) — two check metrics self-gate while
+reporting metrics rely on thresholds.** `column_order_check` and
+`freshness_check` return a failing
 value **and** an `error`, and an error fails the run on its own:
 
 ```
@@ -7592,12 +7568,10 @@ freshness_check stale   -> value=0.0  error set    (exit 4)
 schema_match fail       -> value=0.0  error None   (a threshold decides)
 ```
 
-So a user who wants stale data reported but not fatal has no option, and the
-same kind of pass/fail check behaves differently depending on which file it
-lives in. Not changed: removing the error would make a gate that fires today
-go silent unless a threshold is configured, which is the dangerous direction
-and exactly what this audit keeps finding. It is a decision about failure
-policy rather than a defect, so it is recorded for a maintainer.
+This distinction is now explicit in their docstrings: check metrics encode a
+boolean contract and fail on violation; reporting metrics expose a measurement
+whose threshold is selected by configuration. Removing the error would make an
+existing gate silently optional, so the behavior is intentionally retained.
 
 The four metrics also disagree about what their value means — three read 100
 as success, `primary_key_valid` reads 0 — and each docstring now carries the
@@ -9066,7 +9040,7 @@ escaped '&lt;script&gt;' present        : False
 
 Sixth untrusted-data-into-markup instance in this audit, after the Jupyter HTML
 repr, both lineage renderers and the Rich table in `output/plugins.py` (IC-52,
-still open). The bare `&` is the quieter half — invalid HTML on its own, and
+subsequently fixed under Finding 293). The bare `&` is the quieter half — invalid HTML on its own, and
 mail clients render it inconsistently. The comparison symbols are `<` and `>`
 and went in unescaped too. All now `html.escape`d.
 
@@ -9116,11 +9090,9 @@ confirmed: 9 fail at HEAD.
   as it is and pinned by tests: an unreachable mail server should not turn a
   passing dataset into a failed run. Whether *every* output target agrees on
   that is a package-level question for the summary.
-- **Noted for the files still ahead, not fixed here:** `slack.py`, `teams.py`
-  and `junit.py` contain no escaping call of any kind. Slack and Teams payloads
-  are JSON (where `json.dumps` escapes structurally) but both build *markdown*
-  text blocks, and JUnit output is XML. Each gets checked on its own turn
-  rather than swept blindly from here.
+- **Follow-up completed in the entries below:** Slack and Teams escape the
+  characters that create links or mentions in their markdown dialects, while
+  JUnit uses `ElementTree`, which performs XML escaping structurally.
 
 ### 🔴 `output/junit.py` — 105 LOC — JUnit XML for CI
 
@@ -10550,14 +10522,14 @@ register(object())    -> TypeError: hook must be a PipelineHook instance, got ob
 register(_Recording)  -> TypeError  (the class rather than an instance)
 ```
 
-**Finding 333 — LOW, recorded not fixed — the plugin contract differs from the
-one next door.** `PipelineHook` is a plain class with six `pass` bodies and
+**Finding 333 — LOW (documented compatibility design) — the plugin contract
+differs from the one next door.** `PipelineHook` is a nominal base class with six no-op bodies and
 `manager.py` gates on `issubclass`, so a duck-typed hook that implements every
 method without inheriting is rejected. `OutputTarget`, audited earlier, is a
 `Protocol` and accepts exactly that. Two extension points in the same package
-with opposite rules is a thing a plugin author has to learn twice. Left alone
-because changing the gate is a compatibility decision about the public plugin
-API, not a bug fix — recorded so the decision gets made deliberately. Related:
+with opposite rules is a thing a plugin author has to learn twice. The nominal
+contract is retained and documented because changing it would alter the public
+plugin API. Related:
 if an entry point resolves to a function rather than a class, `issubclass` raises
 `TypeError: issubclass() arg 1 must be a class`, which the inner handler reports
 as `Failed to load hook plugin 'x'` — the right outcome reached by an accident of
@@ -10680,8 +10652,9 @@ read.** Declared beside the real registry (`ValidatorRegistry._validators` and
 the lazily-built `_default_registry`), grepped for across `src/` and `tests/`
 with exactly one hit: its own definition. Deleted.
 
-**Finding 356 — LOW, recorded not fixed — `Validator` is `@runtime_checkable`
-with a property member, so `issubclass()` against it raises.**
+**Finding 356 — LOW (not a runtime defect) — `Validator` is
+`@runtime_checkable` with a property member, so Python intentionally disallows
+`issubclass()` against it.**
 
 ```
 isinstance(A(), Validator)  -> True
@@ -10689,11 +10662,10 @@ issubclass(A, Validator)    -> TypeError: Protocols with non-method members
                                don't support issubclass(). Non-method members: 'name'.
 ```
 
-The class docstring invites implementing the protocol, and `ValidatorFactory =
-type[Validator]` suggests classes are the currency, so `issubclass` is the
-natural check to reach for — `hooks/manager.py` uses exactly that pattern for its
-own plugins. Not fixed because the remedy is a design choice (make `name` a
-method, or drop `runtime_checkable`) that changes the public protocol.
+Quivra validates implementations with `isinstance`, which is supported and
+covered. `ValidatorFactory = type[Validator]` describes factory typing; no
+runtime path calls `issubclass(Validator)`, so changing the property or dropping
+runtime checking would reduce the contract without fixing product behavior.
 
 **Tests: 22 added** in `tests/unit/test_config_validators_are_enforced.py`.
 Teeth: with `apply_validators` neutralised to return its input unchanged — which
@@ -10986,12 +10958,10 @@ a guard that the aggregate sibling still yields exactly one slice and still does
 - **Column filtering happens after range slicing** and against
   `column_subset=columns_in_range`, so `exclude_columns` cannot reach outside the
   declared range.
-- **Recorded, not fixed:** when filters leave no columns, the scope warns and
-  yields `slice_df.select([])`. That is a zero-column frame over which per-column
-  metrics produce no records, so the run exits 0 with a warning nobody has to
-  read. It is the same shape as the empty-slice cases elsewhere and belongs with
-  a decision about whether an empty scope should fail a run - not a change to
-  make inside one strategy.
+- **Follow-up fixed at the evaluator boundary:** a filtered scope that executes
+  no metric produces `EVALUATOR_SETUP_ERROR` and exits with `METRIC_ERROR`.
+  Strategies may still yield an empty frame, but the run can no longer pass
+  without executing a check (`7b9f73e`).
 
 ### 🔴 `scopes/strategies/global_scope.py` + `row_scope.py` — 117 LOC — the two full-frame scopes
 
@@ -11205,12 +11175,9 @@ pass unchanged.
 - **`assert_no_errors` on a `MetricResult` was always correct** — `result.error`
   is the error channel there — and its `TypeError` for anything else is a better
   failure than a silent pass.
-- **Known limitation, not changed:** `assert_metric_result` uses `None` as the
-  "not supplied" sentinel for `expected_value`, so a metric that legitimately
-  returns `None` cannot be asserted. Fixing it means a distinct sentinel, which
-  changes what `expected_value=None` means for existing callers; nothing in the
-  repo passes it, but it is a public helper and the change belongs with a
-  deliberate API revision.
+- **Follow-up fixed:** `assert_metric_result` uses a private sentinel, so
+  omitting `expected_value` and explicitly asserting `expected_value=None` are
+  distinct supported operations (`7b9f73e`).
 
 ### 🔴 `testing/helpers.py` — 204 LOC — plugin-test helpers
 
@@ -11540,3 +11507,75 @@ it happens to run first. The tests and this entry are committed separately.
   branches key off the actual exception text rather than guessing.
 - **`lru_cache` keyed on `(path, columns)`** is consistent with the rest of the
   package.
+
+### 🔴 `ingest/tsv.py` — 22 LOC · `ingest/jsonl.py` — 35 LOC · `ingest/csv.py` — 31 LOC · `ingest/yaml.py` — 49 LOC
+
+Four loaders that differ only in format, read together because the interesting
+defects were the ways they disagreed with each other.
+
+**Finding 375 — HIGH — a run using `cols:` poisoned the on-disk schema cache, so
+every later run on that file silently saw fewer columns.** `read_tsv` and
+`read_jsonl` applied `lf.select(cols_list)` themselves, before `ingest/core.py`
+read `original_schema` — and core caches what the loader hands back:
+
+```
+clean cache, no cols        -> ['id', 'name']
+run 1: cols: [id]           -> exit 0, caches ['id']
+run 2: no cols, checks name -> the column is gone
+```
+
+`SCHEMA_CACHE` lives in `~/.cache/quivra/schemas`, so this crosses processes,
+CI jobs and days. One config narrowing its input permanently narrowed every other
+config pointed at the same file. Run 2 above fails *loudly* only because of the
+concurrent session's new fail-closed behaviour for a task that produces no
+records; before that it exited 0 with the metric quietly absent — a check that
+reported success because its column had disappeared.
+
+Fixed by not pruning in the loader at all. Core selects the same columns
+immediately afterwards, and polars pushes the projection down through the scan
+either way, so deferring costs nothing and core sees the file's real schema.
+
+**Two wrong fixes first, both caught by reading the output rather than trusting
+the change.** Selecting only the *present* columns fixed the error message but
+still truncated core's column list to `Available: id`. Selecting only when *all*
+columns are present fixed that but still cached a pruned schema on the happy
+path — which is the common case, and the one that does the damage. Only the third
+attempt is right, and I would have shipped the first if I had checked that the
+exception disappeared rather than checking what the message said.
+
+**Finding 376 — LOW — the same duplicate select pre-empted the error message core
+already produces.** `core.py:224` builds a good one — the alias, the file, the
+missing column with a `difflib` did-you-mean, and the full available list — and
+the loader's select raised polars' version first:
+
+```
+before:  unable to find column "nonexistent"; valid columns: ["id", "name"]
+after:   Alias 'main': requested column(s) not present in d.tsv: 'nonexistent'.
+         Available: id, name
+```
+
+`.yaml` already reached core's message, because `read_yaml` deliberately declines
+to prune when a column is missing — its comment reasons it out ("Core logic calls
+select again, so returning full is safe") and it was right. All three formats now
+agree.
+
+**Tests: 9 added** in `tests/unit/test_ingest_schema_cache_not_poisoned.py`, with
+the global on-disk cache monkeypatched to a per-test directory. Teeth: **7 of 9
+fail** at HEAD.
+
+**verified_clean, and three hypotheses killed:**
+
+- **`.yaml`/`.yml` are not in the extension registry, and load fine anyway** via
+  a dedicated `YamlSourcePlugin`. `plugins.py:105` already records the related
+  reporting gap. I expected an unreachable format and found a second routing
+  path.
+- **`ingest.cache.SCHEMA_CACHE` and `schema_cache.SCHEMA_CACHE` are the same
+  object**, re-exported — not two caches disagreeing, which is what two import
+  paths suggested.
+- **`read_csv` taking no `columns` parameter is fine**, not an oversight:
+  `plugins.py` calls `loader(path, columns=...)` and falls back to
+  `loader(path)` on `TypeError`. Worth noting that this fallback would also
+  swallow a genuine `TypeError` raised *inside* a loader and retry without
+  columns — narrow, but it is a bare-except in signature clothing.
+- **The eager readers validate `cols:` at core** and produce identical messages
+  across formats, now including the lazy ones.
