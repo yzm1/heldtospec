@@ -88,6 +88,35 @@ def test_documentation_files_in_sdist():
             )
 
 
+def test_internal_docs_and_python_caches_are_excluded_from_sdist():
+    """Release artifacts must not ship maintainer notes or local bytecode."""
+    dist_dir = Path(__file__).parent.parent.parent / "dist"
+    sdists = list(dist_dir.glob("quivra-*.tar.gz"))
+    assert sdists, "No source distribution found"
+
+    # The documentation test immediately above creates a fresh archive. Using
+    # mtime also makes this robust when older build artifacts are present.
+    sdist_path = max(sdists, key=lambda path: path.stat().st_mtime_ns)
+    with tarfile.open(sdist_path, "r:gz") as tf:
+        names = tf.getnames()
+
+    internal_docs = {
+        "OSS_READINESS_REVIEW.md",
+        "README_DOCS.md",
+    }
+    leaked = [
+        name
+        for name in names
+        if "/docs/plans/" in name
+        or "/docs/archive/" in name
+        or "/docs/AUDIT_" in name
+        or any(name.endswith(f"/docs/{doc}") for doc in internal_docs)
+        or "/__pycache__/" in name
+        or name.endswith((".pyc", ".pyo"))
+    ]
+    assert not leaked, f"Internal/generated files leaked into sdist: {leaked}"
+
+
 def test_examples_in_sdist():
     """Verify example configuration files are included in source distribution."""
     # Find the source distribution
@@ -152,6 +181,9 @@ def test_manifest_in_exists():
     assert "prune examples/data/runs" in content, (
         "MANIFEST.in should exclude runs directory"
     )
+    assert "prune docs/plans" in content
+    assert "prune docs/archive" in content
+    assert "exclude docs/AUDIT_*.md" in content
 
 
 if __name__ == "__main__":

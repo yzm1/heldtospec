@@ -33,4 +33,3 @@ Configuration models and loaders for Quivra YAML files.
 ## See Also
 
 - [Configuration Reference](../CONFIG_REFERENCE.md) - YAML schema documentation
-- [Config Reference V2](../CONFIG_REFERENCE_V2.md) - Latest config format

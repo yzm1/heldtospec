@@ -577,7 +577,6 @@ def main() -> None:
                     db_path=getattr(args, "db_path", ".quivra/history.db"),
                     compare_to_baseline=getattr(args, "compare_to_baseline", False),
                     baseline_runs=getattr(args, "baseline_runs", 5),
-                    baseline_tolerance=getattr(args, "baseline_tolerance", None),
                 )
                 if args.validate_only:
                     if exit_code == ExitCode.SUCCESS:

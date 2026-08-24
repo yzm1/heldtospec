@@ -22,6 +22,15 @@ prune examples/data/runs
 # Documentation
 recursive-include docs *.md
 prune docs/plans
+prune docs/archive
+exclude docs/AUDIT_*.md
+exclude docs/OSS_READINESS_REVIEW.md
+exclude docs/README_DOCS.md
+
+# The plugin scaffold is package data, including its own tests. Keep this
+# directive before the global exclusions so local bytecode can never leak into
+# an sdist when a developer has executed the generated scaffold in place.
+recursive-include src/quivra/cli/templates *
 
 # Exclude development and build artifacts
 global-exclude __pycache__
@@ -29,4 +38,3 @@ global-exclude *.py[co]
 global-exclude .DS_Store
 global-exclude *.so
 global-exclude *.dylib
-recursive-include src/quivra/cli/templates *

@@ -338,8 +338,6 @@ class TestTheLinksAPluginDeveloperFollows:
             # Audit and tracker files discuss the filename in prose.
             if path.name in {
                 "AUDIT_2026-08-12_post-fix.md",
-                "DOCS_AUDIT.md",
-                "TASK_TRACKER.md",
                 "AUDIT_BY_FILE.md",
             }:
                 continue

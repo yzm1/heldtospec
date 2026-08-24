@@ -51,7 +51,3 @@ When adding new documentation:
 2. Update the `nav` section in `mkdocs.yml`
 3. Use Google-style docstrings in Python code for API docs
 4. Test locally with `mkdocs serve`
-
-## Research
-
-See [RESEARCH_SPHINX_VS_MKDOCS.md](RESEARCH_SPHINX_VS_MKDOCS.md) for the decision rationale behind choosing MkDocs over Sphinx.

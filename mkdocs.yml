@@ -1,6 +1,6 @@
 # Quivra MkDocs Configuration
 # Task: 19.8.1
-# Based on research from task 21.1.1 (RESEARCH_SPHINX_VS_MKDOCS.md)
+# Markdown-first documentation built with MkDocs and mkdocstrings.
 
 site_name: Quivra Documentation
 site_description: Declarative data quality validation with Polars
@@ -154,7 +154,6 @@ nav:
 
   - User Guide:
       - Features: FEATURES.md
-      - Configuration Reference: CONFIG_REFERENCE_V2.md
       - Metrics Library: METRICS.md
       - Custom Metrics: CUSTOM_METRICS.md
       - Custom Data Sources: CUSTOM_DATA_SOURCES.md
@@ -199,13 +198,9 @@ nav:
 exclude_docs: |
   plans/
   archive/
-  TASK_TRACKER.md
-  DOCS_AUDIT.md
-  PRESENTATION_SCRIPT.md
   OSS_READINESS_REVIEW.md
   AUDIT_*.md
   README_DOCS.md
-  RESEARCH_SPHINX_VS_MKDOCS.md
 
 # Validation
 strict: false  # Allow warnings (strict mode fails on broken links)

@@ -439,7 +439,7 @@ dagster/
 ### Related Documentation
 
 - **Airflow Integration**: `../airflow/README.md`
-- **Quivra Configuration**: `../../../docs/CONFIG_REFERENCE_V2.md`
+- **Quivra Configuration**: `../../../docs/CONFIG_REFERENCE.md`
 - **Custom Metrics**: `../../../docs/CUSTOM_METRICS.md`
 - **Quivra CLI**: `../../../docs/CLI.md`
 
@@ -460,7 +460,6 @@ See [ADR-0019](../../../docs/ADR/0019-orchestrator-integration.md) for details.
 - **Software-Defined Assets**: https://docs.dagster.io/concepts/assets/software-defined-assets
 - **Asset Checks**: https://docs.dagster.io/concepts/assets/asset-checks
 - **Quivra GitHub**: https://github.com/yzm1/quivra
-- **Task Tracker**: `../../../docs/TASK_TRACKER.md` (Task 19.11.2)
 
 ## License
 
