@@ -22,16 +22,12 @@ from quivra.registry import register
 STRING_DTYPES = (pl.String, pl.Utf8, pl.Categorical)
 
 
-def _text_column(
-    df: pl.LazyFrame, metric_name: str
-) -> tuple[str | None, MetricResult | None]:
+def _text_column(df: pl.LazyFrame, metric_name: str) -> str | MetricResult:
     """The single text column of a slice, or the result to return instead."""
     schema = df.collect_schema()
     names = schema.names()
     if not names:
-        return None, MetricResult(
-            value=None, error="No columns in slice - nothing to check."
-        )
+        return MetricResult(value=None, error="No columns in slice - nothing to check.")
     column = names[0]
     dtype = schema[column]
     if dtype not in STRING_DTYPES and dtype != pl.Null:
@@ -46,11 +42,11 @@ def _text_column(
         # of course. That is the shape `basic_stats` settled on for the mirror
         # case, and since Finding 200 a threshold attached to a None is
         # reported as unevaluated rather than silently skipped.
-        return None, MetricResult(
+        return MetricResult(
             value=None,
             details={"reason": f"Column '{column}' is not a string type ({dtype})"},
         )
-    return column, None
+    return column
 
 
 @register(description="Ratio (0-1) of values matching a valid email format")
@@ -78,9 +74,9 @@ class EmailFormatCheck:
     EMAIL_REGEX = r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$"
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
-        col_name, refusal = _text_column(df, self.name)
-        if refusal is not None:
-            return refusal
+        col_name = _text_column(df, self.name)
+        if isinstance(col_name, MetricResult):
+            return col_name
 
         # Count total non-nulls
         total_count = df.select(pl.col(col_name).drop_nulls().count()).collect().item()
@@ -125,9 +121,9 @@ class UrlFormatCheck:
     URL_REGEX = r"^(http|https)://[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(/.*)?$"
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
-        col_name, refusal = _text_column(df, self.name)
-        if refusal is not None:
-            return refusal
+        col_name = _text_column(df, self.name)
+        if isinstance(col_name, MetricResult):
+            return col_name
 
         total_count = df.select(pl.col(col_name).drop_nulls().count()).collect().item()
 
@@ -193,9 +189,9 @@ class UuidFormatCheck:
         if version is None:
             version = self.version
 
-        col_name, refusal = _text_column(df, self.name)
-        if refusal is not None:
-            return refusal
+        col_name = _text_column(df, self.name)
+        if isinstance(col_name, MetricResult):
+            return col_name
 
         # UUID regex
         if version == 4:
@@ -242,11 +238,11 @@ class JsonParseableCheck:
     name = "json_parseable"
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
-        col_name, refusal = _text_column(df, self.name)
-        if refusal is not None:
-            return refusal
+        col_name = _text_column(df, self.name)
+        if isinstance(col_name, MetricResult):
+            return col_name
 
-        def is_valid_json(val):
+        def is_valid_json(val: str | None) -> bool:
             if val is None:
                 return False
             try:
@@ -320,9 +316,9 @@ class PhoneFormatCheck:
         if country is None:
             country = self.country
 
-        col_name, refusal = _text_column(df, self.name)
-        if refusal is not None:
-            return refusal
+        col_name = _text_column(df, self.name)
+        if isinstance(col_name, MetricResult):
+            return col_name
 
         # Regex patterns
         if country.upper() == "US":
@@ -381,9 +377,9 @@ class EncodingCheck:
     name = "encoding_check"
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
-        col_name, refusal = _text_column(df, self.name)
-        if refusal is not None:
-            return refusal
+        col_name = _text_column(df, self.name)
+        if isinstance(col_name, MetricResult):
+            return col_name
 
         total_count = df.select(pl.col(col_name).drop_nulls().count()).collect().item()
 

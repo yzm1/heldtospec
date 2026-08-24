@@ -1,5 +1,7 @@
 # --- src/metrics/basic_stats.py ---
 
+from typing import Any
+
 import polars as pl
 
 from quivra.log import logger
@@ -7,7 +9,7 @@ from quivra.metric_result import MetricResult
 from quivra.registry import register
 
 
-def _non_numeric(dtype) -> bool:
+def _non_numeric(dtype: pl.DataType | None) -> bool:
     """True when a column's dtype is one the numeric metrics decline.
 
     Their `__call__` has always checked `schema[col].is_numeric()` and returned
@@ -53,7 +55,7 @@ class RowCount:
         count = df.select(pl.len()).collect().item()
         return MetricResult(value=count)
 
-    def expression(self, col: str | None = None, **params) -> pl.Expr:
+    def expression(self, col: str | None = None, **params: Any) -> pl.Expr:
         return pl.len().cast(pl.Int64)
 
 
@@ -81,7 +83,7 @@ class ColumnNullPercentage:
         except Exception as e:
             return MetricResult(value=None, error=str(e))
 
-    def expression(self, col: str | None = None, **params) -> pl.Expr:
+    def expression(self, col: str | None = None, **params: Any) -> pl.Expr:
         if not col:
             # Fallback or error? Usually evaluator provides col.
             # If default logic, maybe literal None?
@@ -127,7 +129,7 @@ class ColumnUniquenessPercentage:
             logger.error(f"Error calculating {self.name} for column '{col_name}': {e}")
             return MetricResult(value=None, error=str(e))
 
-    def expression(self, col: str | None = None, **params) -> pl.Expr:
+    def expression(self, col: str | None = None, **params: Any) -> pl.Expr:
         if not col:
             # Fallback for uniqueness when no col provided? Usually invalid.
             return pl.lit(None)
@@ -182,7 +184,10 @@ class ColumnMean:
             return MetricResult(value=None, error=str(e))
 
     def expression(
-        self, col: str | None = None, dtype=None, **params
+        self,
+        col: str | None = None,
+        dtype: pl.DataType | None = None,
+        **params: Any,
     ) -> pl.Expr | None:
         if not col or _non_numeric(dtype):
             return None if col else pl.lit(None)
@@ -221,7 +226,10 @@ class ColumnStddev:
             return MetricResult(value=None, error=str(e))
 
     def expression(
-        self, col: str | None = None, dtype=None, **params
+        self,
+        col: str | None = None,
+        dtype: pl.DataType | None = None,
+        **params: Any,
     ) -> pl.Expr | None:
         if not col or _non_numeric(dtype):
             return None if col else pl.lit(None)
@@ -258,7 +266,10 @@ class ColumnMin:
             return MetricResult(value=None, error=str(e))
 
     def expression(
-        self, col: str | None = None, dtype=None, **params
+        self,
+        col: str | None = None,
+        dtype: pl.DataType | None = None,
+        **params: Any,
     ) -> pl.Expr | None:
         if not col or _non_numeric(dtype):
             return None if col else pl.lit(None)
@@ -295,7 +306,10 @@ class ColumnMax:
             return MetricResult(value=None, error=str(e))
 
     def expression(
-        self, col: str | None = None, dtype=None, **params
+        self,
+        col: str | None = None,
+        dtype: pl.DataType | None = None,
+        **params: Any,
     ) -> pl.Expr | None:
         if not col or _non_numeric(dtype):
             return None if col else pl.lit(None)
@@ -332,7 +346,10 @@ class ColumnMedian:
             return MetricResult(value=None, error=str(e))
 
     def expression(
-        self, col: str | None = None, dtype=None, **params
+        self,
+        col: str | None = None,
+        dtype: pl.DataType | None = None,
+        **params: Any,
     ) -> pl.Expr | None:
         if not col or _non_numeric(dtype):
             return None if col else pl.lit(None)
@@ -398,7 +415,12 @@ class ColumnPercentile:
             return MetricResult(value=None, error=str(e))
 
     def expression(
-        self, col: str | None = None, *, p: int | None = None, dtype=None, **kwargs
+        self,
+        col: str | None = None,
+        *,
+        p: int | None = None,
+        dtype: pl.DataType | None = None,
+        **kwargs: Any,
     ) -> pl.Expr | None:
         # `p` is declared required and `__call__` requires it, but this
         # defaulted it to 50 - so a config that named the metric and
@@ -547,7 +569,10 @@ class ColumnSum:
             return MetricResult(value=None, error=str(e))
 
     def expression(
-        self, col: str | None = None, dtype=None, **params
+        self,
+        col: str | None = None,
+        dtype: pl.DataType | None = None,
+        **params: Any,
     ) -> pl.Expr | None:
         if not col or _non_numeric(dtype):
             return None if col else pl.lit(None)
