@@ -3,7 +3,9 @@ from unittest.mock import Mock, patch
 import polars as pl
 import pytest
 
+from quivra.config import FileSource
 from quivra.ingest import loaders
+from quivra.ingest.plugins import GenericFilePlugin
 
 
 @pytest.fixture(autouse=True)
@@ -98,3 +100,29 @@ def test_load_plugins_error_handling():
             args, _ = mock_logger.warning.call_args
             assert "Failed to load plugin '%s'" in args[0]
             assert "bad" in args[1]
+
+
+def test_generic_file_plugin_supports_legacy_path_only_loaders():
+    def path_only_loader(path):
+        return pl.LazyFrame({"path": [path]})
+
+    source = FileSource(alias="input", path="data.custom", cols=["path"])
+    with patch("quivra.ingest.plugins.get_loader", return_value=path_only_loader):
+        result = GenericFilePlugin().load(source).collect()
+
+    assert result["path"].to_list() == ["data.custom"]
+
+
+def test_generic_file_plugin_does_not_retry_an_internal_type_error():
+    calls = []
+
+    def broken_loader(path, columns=None):
+        calls.append((path, columns))
+        raise TypeError("loader implementation failed")
+
+    source = FileSource(alias="input", path="data.custom", cols=["id"])
+    with patch("quivra.ingest.plugins.get_loader", return_value=broken_loader):
+        with pytest.raises(TypeError, match="loader implementation failed"):
+            GenericFilePlugin().load(source)
+
+    assert calls == [("data.custom", ("id",))]

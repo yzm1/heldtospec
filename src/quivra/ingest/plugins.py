@@ -1,3 +1,4 @@
+import inspect
 from typing import ClassVar, cast
 
 import polars as pl
@@ -44,16 +45,18 @@ class GenericFilePlugin:
 
         is_remote = _is_remote_path(source.path)
         try:
+            try:
+                inspect.signature(loader).bind(source.path, columns=cols_arg)
+            except (TypeError, ValueError):
+                # Preserve compatibility with external path-only loaders, but
+                # decide from the signature rather than catching TypeError from
+                # inside the loader and executing it a second time.
+                logger.debug(
+                    "Loader for '%s' does not accept 'columns' argument. Falling back to path-only call.",
+                    ext,
+                )
+                return loader(source.path)
             return loader(source.path, columns=cols_arg)
-        except TypeError:
-            # Fallback for loaders that haven't been updated to accept columns kwarg
-            # or if the signature match fails (e.g. plugins defined externally)
-            # We try calling without columns.
-            logger.debug(
-                "Loader for '%s' does not accept 'columns' argument. Falling back to path-only call.",
-                ext,
-            )
-            return loader(source.path)
         except Exception as remote_err:
             if is_remote:
                 error_msg = f"Failed to load remote file: {source.path} (alias: '{source.alias}')"

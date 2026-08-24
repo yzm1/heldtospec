@@ -11576,11 +11576,13 @@ fail** at HEAD.
 - **`ingest.cache.SCHEMA_CACHE` and `schema_cache.SCHEMA_CACHE` are the same
   object**, re-exported — not two caches disagreeing, which is what two import
   paths suggested.
-- **`read_csv` taking no `columns` parameter is fine**, not an oversight:
-  `plugins.py` calls `loader(path, columns=...)` and falls back to
-  `loader(path)` on `TypeError`. Worth noting that this fallback would also
-  swallow a genuine `TypeError` raised *inside* a loader and retry without
-  columns — narrow, but it is a bare-except in signature clothing.
+- **`read_csv` taking no `columns` parameter is supported**, not an oversight:
+  `plugins.py` inspects the callable signature and invokes a legacy path-only
+  loader without the keyword. **Codex follow-up (fixed):** this used to catch
+  any `TypeError` around the call, so a genuine failure *inside* a loader was
+  swallowed and the loader ran a second time without columns. Signature binding
+  now distinguishes protocol compatibility from an implementation error, and
+  regression tests cover both paths.
 - **The eager readers validate `cols:` at core** and produce identical messages
   across formats, now including the lazy ones.
 
