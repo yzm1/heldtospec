@@ -1,6 +1,6 @@
 import os
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -60,6 +60,45 @@ def test_save_and_get_run(store):
     assert fetched is not None
     assert fetched.run_id == "run-1"
     assert fetched.metadata["user"] == "test"
+
+
+def test_run_timestamps_are_normalized_to_utc():
+    naive = HistoricalRun(
+        run_id="naive", timestamp=datetime(2025, 1, 1), status="success"
+    )
+    offset = HistoricalRun(
+        run_id="offset",
+        timestamp=datetime(2025, 1, 1, 2, tzinfo=timezone(timedelta(hours=2))),
+        status="success",
+    )
+
+    assert naive.timestamp.isoformat() == "2025-01-01T00:00:00+00:00"
+    assert offset.timestamp.isoformat() == "2025-01-01T00:00:00+00:00"
+
+
+def test_baseline_order_uses_instants_not_offset_spellings(store):
+    runs = [
+        (
+            "older",
+            datetime(2025, 1, 1, 0, 30, tzinfo=timezone(timedelta(hours=2))),
+            1.0,
+        ),
+        ("newer", datetime(2025, 1, 1, tzinfo=timezone.utc), 2.0),
+    ]
+    for run_id, timestamp, value in runs:
+        store.save_run(
+            HistoricalRun(run_id=run_id, timestamp=timestamp, status="success"),
+            [
+                HistoricalMetricResult(
+                    run_id=run_id,
+                    source_name="source",
+                    metric_name="metric",
+                    metric_value=value,
+                )
+            ],
+        )
+
+    assert store.get_baseline_metric("source", "metric") == [2.0, 1.0]
 
 
 def test_get_baseline_metric(store):

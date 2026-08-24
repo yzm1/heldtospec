@@ -69,8 +69,8 @@ def test_column_uniqueness_percentage(basic_lf, empty_lf, all_null_lf):
     metric = ColumnUniquenessPercentage()
     assert metric(basic_lf.select("col_a")).value == pytest.approx(75.0)
     assert metric(basic_lf.select("col_b")).value == pytest.approx(60.0)
-    assert metric(all_null_lf.select("col_n")).value == pytest.approx(100.0)
-    assert metric(empty_lf).value == pytest.approx(100.0)
+    assert metric(all_null_lf.select("col_n")).value is None
+    assert metric(empty_lf).value is None
 
 
 def test_column_mean(basic_lf, empty_lf, all_null_lf):

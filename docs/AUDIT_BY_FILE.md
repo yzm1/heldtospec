@@ -19,7 +19,7 @@ their actionable findings were fixed; their history remains available in Git.
 inventoried the then-current 249 tracked Python files under `src/quivra`, parsed
 every file with the Python AST, ran the static gates and full test suite, and
 manually re-read each file. One inert helper was subsequently deleted, leaving
-248 tracked files (41,934 lines). Every current path still has an inline
+248 tracked files (41,999 lines). Every current path still has an inline
 **Codex rescan** marker; the deleted helper retains a historical marker so its
 removal is auditable. Findings and follow-ups are recorded beside affected files
 rather than in a detached appendix.
@@ -29,7 +29,7 @@ collection failed because `tests/integration/test_remote_sources.py` imported
 four modules through `src.quivra`, which is not an installed package path. The
 test now imports the public `quivra` package and is included in the full run.
 
-- **Inventory:** 248 tracked Python files under `src/quivra`, 41,934 LOC. The
+- **Inventory:** 248 tracked Python files under `src/quivra`, 41,999 LOC. The
   earlier 255/35,459 and 249/41,022 figures were snapshots taken with different
   path globs and are not current inventory claims.
 - **Order:** alphabetical by path — deterministic, so the audit is resumable
@@ -6513,6 +6513,11 @@ walk order that discovery imposes cannot change which implementation wins.
 
 **Codex rescan — `src/quivra/metrics/basic_stats.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
+**Codex follow-up (fixed):** `column_uniqueness_percentage` returned 100% for
+an empty or all-null column, letting `min: 100` pass without any values. That
+contradicted the empty-denominator rule established in Finding 247. Both the
+direct and batched paths now return `None`, with regression coverage for each.
+
 All ten batchable metrics in quivra live in this file. Each carries a
 `__call__` and an `expression`; the evaluator prefers `expression`, and
 batching is the default, so `expression` is what a user normally gets. The two
@@ -10048,11 +10053,13 @@ Making `BooleanGenerator` reachable immediately exposed a second-order problem:
 column, and `warn_unsupported` warned that the option was unimplemented while
 generating exactly those two values. `BooleanGenerator` now implements
 `allowed_values` (with `weights`, and refusing a non-boolean member), and the
-warning is suppressed only where it is handled. **A pre-existing test changed
-meaning** as a result: `test_allowed_values_on_a_boolean_column_warns` asserted
-the warning fires. Implementing the option makes that assertion wrong, so it was
-repointed at `temporal`, which genuinely still does not implement it, and a new
-test asserts the boolean column honours the set.
+warning is suppressed only where it is handled.
+
+**Codex follow-up (fixed):** temporal columns were the last strategy to warn
+that `allowed_values` was ignored. They now parse ISO date/datetime strings (or
+date objects), honor weights, and sample without replacement for `unique`
+columns. Tests verify the generated values stay inside the declared set and
+that the obsolete warning is gone.
 
 **Finding 321 — MEDIUM — the SEQUENCE distribution returned the wrong number of
 rows, walked past its declared bounds, and raised numpy's own error on a zero
@@ -10263,13 +10270,11 @@ over-fixing 327 — and one asserts an unmapped code is not silently successful.
 
 **verified_clean:**
 
-- **A hypothesis killed by measurement.** `with sqlite3.connect(...)` commits the
-  transaction but does **not** close the connection, and all four methods use
-  that pattern, so I expected a leak. Measured after 50 calls: `0` live
-  `sqlite3.Connection` objects and `0` open descriptors on the database file.
-  CPython's refcounting closes it the moment `conn` leaves scope. The pattern is
-  fragile — it depends on refcounting rather than saying what it means — but it
-  is not leaking, so it is recorded rather than "fixed".
+- **A first measurement was runtime-specific.** CPython refcounting happened to
+  close `sqlite3.Connection` objects promptly in a 50-call probe, but a strict
+  Python 3.13 suite later emitted unclosed-database `ResourceWarning`s. The
+  store now closes every connection explicitly in `finally`, and a regression
+  test proves the handle is unusable after its context exits.
 - **No SQL injection.** `get_baseline_metric` builds its `WHERE` clause
   conditionally but binds every value, `limit` included, and the `IS NULL` branch
   is a literal rather than an interpolated parameter.
@@ -10281,13 +10286,12 @@ over-fixing 327 — and one asserts an unmapped code is not silently successful.
   hot.
 - **`get_run` is unused by anything in `src/`** but is a reasonable public
   accessor and correct as written; left alone rather than deleted.
-- **Latent, not a finding: ISO-string timestamp ordering.** `ORDER BY
-  r.timestamp DESC` sorts the `isoformat()` text. That is correct while every
-  writer uses the same offset, and `cli/runner.py` always writes
-  `datetime.now(timezone.utc)`. A caller passing naive or non-UTC datetimes
-  through the public `ResultStore` API would sort wrongly. Recorded here rather
-  than fixed, because a fix means either a schema change or rejecting datetimes
-  the model currently accepts.
+- **Codex follow-up (fixed): ISO-string timestamp ordering.** `ORDER BY
+  r.timestamp DESC` sorts persisted text, so different offsets could order
+  lexically rather than chronologically. `HistoricalRun` now converts aware
+  timestamps to UTC and treats historically accepted naive timestamps as UTC
+  before persistence. Tests cover normalization and two instants whose
+  original offset spellings sort in the wrong order.
 
 ## `hooks/` package
 
@@ -10342,6 +10346,36 @@ over-fixing 327 — and one asserts an unmapped code is not silently successful.
 ### ⚠️ `profile/insights.py` — profile insight generation
 
 **Codex rescan — `src/quivra/profile/insights.py`:** **Finding 347 (fixed):** nullable data such as `[1, 2, None]` was declared a unique-key candidate because null counted as unique, and all-null columns could be labelled constant. Candidate keys now require zero nulls and constants require at least one value; both cases have regression tests.
+
+Two further defects had the same shape: a numerator and a denominator drawn
+from different populations, so nulls silently suppressed the warning.
+
+**Finding 379 — MEDIUM (fixed) — the constant-column check could only fire on
+a column with no nulls.** `distinct_count` is `series.n_unique()`, and Polars
+counts null as one of the distinct values. Five 5s and ninety-five nulls
+therefore reported `distinct=2`, even though every value present is identical.
+The check now compares distinct non-null values.
+
+**Finding 380 — MEDIUM (fixed) — the zero percentage divided a non-null
+numerator by a total-row denominator.** Ten zeros and ninety nulls scored 10%
+and stayed silent. The denominator is now the non-null population, so that case
+correctly reports `High zero percentage: 100.0%`.
+
+**Codex follow-up (fixed):** the mean/median skew check skipped every zero-mean
+distribution to avoid dividing by zero. Cancellation is not symmetry: for
+`[-6, 1, 1, 1, 1, 1, 1]`, the mean is zero and the median is one. Zero-mean
+columns now warn when their median differs, while a balanced `[-1, 0, 1]`
+remains quiet.
+
+**Tests: 11 added** (15 in `tests/profile/test_insights.py`). The guards cover
+varied data, two values plus nulls, all-null data, a minority of zeros, the
+zero-mean cancellation case, and a genuinely balanced zero-mean column. Three
+tests fail against the pre-fix snapshot; the guards prevent broad over-warning.
+
+**verified_clean:** the unique-key check correctly requires zero nulls; the
+empty-table short-circuit reports that no column-level conclusion is available;
+and all-null numeric columns neither divide by zero nor acquire a false
+constant/zero warning.
 
 ### ✅ `profile/models.py`
 
@@ -11155,13 +11189,38 @@ round trip. Teeth: with the old comparison restored, **8 of 17 fail**.
   That generalised from a single example where the two coincide. They do not
   agree in general — `[1,1,None]` gives 50.0% from the metric and 66.7% from
   inference — and the claim is withdrawn. See 381.
-- **`analyze_uniqueness` returns 0.0 for an empty series.** Consistent with the
-  metric and only ever compared against `> 0.99`, so it cannot produce a false
-  unique-key claim. Noted, not changed.
-- **Minor, recorded:** `TokenBucket(enabled=False, max_concurrent=1)` still
-  serialises callers — 4 calls take 0.20s versus 0.05s uncapped — so `enabled:
-  false` does not disable the concurrency cap. Latent, because the bucket is not
-  wired into the ingest path (already-recorded finding).
+- **`analyze_uniqueness` returns 0.0 for an empty series.** It is only compared
+  against `> 0.99`, so it cannot produce a false key claim; the reporting metric
+  returns `None`, because a percentage without values is undefined.
+- **Closed by Finding 369:** `TokenBucket(enabled=False,
+  max_concurrent=1)` no longer serialises callers. `enabled: false` bypasses
+  both the token throttle and concurrency semaphore while retaining request
+  statistics.
+
+**Finding 381 — MEDIUM (fixed) — inference and the metric measured different
+quantities, so an inferred config could fail on the data it came from.**
+`analyze_uniqueness` used `series.n_unique() / len(series)`, while
+`column_uniqueness_percentage` excluded nulls from both numerator and
+denominator:
+
+```
+[1, 1, None]           metric  50.0%   inference 66.7%
+[1, 1, 1, None, None]  metric  33.3%   inference 40.0%
+```
+
+At the key-candidate boundary, 120 rows with one duplicate and one null made
+inference write `min: 99.17` while the metric reported 99.16. Both halves now
+exclude nulls, and parameterized coverage keeps them equal across six shapes.
+
+The earlier verified-clean note in this entry generalized from
+`[1, 2, 3, None]`, one case where the two happened to coincide; its correction
+now sits directly above this finding. Empty and all-null inputs remain below
+inference's key-candidate threshold, while the metric itself now returns
+`None` rather than claiming 100% uniqueness without values.
+
+**Tests: 12 added.** Five fail against the pre-fix uniqueness implementation;
+the additional empty-denominator guard fails against the former metric
+behavior, and the existing inference suite remains green.
 
 ### 🔴 `testing/assertions.py` — 211 LOC — the assertions plugin authors are told to use
 
@@ -11537,12 +11596,19 @@ it happens to run first. The tests and this entry are committed separately.
 
 **verified_clean:**
 
-- **The local and remote readers agree** on every shape I could construct — a
-  list of primitives becomes a `value` column, a bare object is wrapped, an
-  empty list and a JSON `null` both return an empty frame. Their branch
-  structures differ (`if/else` versus a chain of `elif`) but the outcomes match,
-  which is worth knowing because two near-duplicate functions is exactly where
-  they would not.
+- **The local and remote readers agree**, re-verified differentially after
+  finding 381 showed how easily a single example hides a mismatch. Both readers
+  were run over **15 constructed shapes** — list of dicts, single dict, list of
+  primitives, list of strings, empty list, empty dict, `null`, scalar int,
+  scalar string, bool, list of lists, nested dicts, ragged dicts, list
+  containing null, list of empty dicts — comparing columns, height and
+  exception type. Thirteen are identical. The two that differ do so only in
+  exception *subtype*: a bare scalar raises `DataIngestError` locally and
+  `RemoteSourceError` remotely, and `RemoteSourceError` subclasses
+  `DataIngestError`, so any caller catching the base catches both. That is
+  deliberate — the remote type carries the S3/credential hints. Their branch
+  structures differ (`if/else` versus a chain of `elif`), which is exactly where
+  two near-duplicate functions would be expected to diverge, and they do not.
 - **The remote reader's error hints are earned** — `FileNotFoundError` becomes a
   `RemoteSourceError` naming S3 credentials, and the timeout/401/connection
   branches key off the actual exception text rather than guessing.
@@ -11704,107 +11770,3 @@ twice. Teeth: **6 of 12 fail** at HEAD.
   schema for core's canonical missing-column validation and apply selection only
   there. Format-specific tests prevent either loader from silently reintroducing
   its own early projection.
-
-### ⚠️ `profile/insights.py` — 48 LOC — warnings derived from a column profile
-
-Two defects, both the same shape: a numerator and a denominator drawn from
-different populations, so nulls silently suppressed the warning.
-
-**Finding 379 — MEDIUM — the constant-column check could only ever fire on a
-column with no nulls.** `distinct_count` is `series.n_unique()`, and polars
-counts null as one of the distinct values, so `distinct_count == 1` was false for
-every column that had any. Five 5s and ninety-five nulls:
-
-```
-constant_with_nulls   total=100 null=95 distinct=2
-  warnings: ['High null percentage: 95.0%']
-```
-
-Every value present in that column is identical, which is exactly the observation
-a profiler exists to make, and the `col.null_count < col.total_count` guard
-alongside it shows the null case was thought about — just not in the count. Now
-compares distinct values among the non-nulls.
-
-**Finding 380 — MEDIUM — the zero percentage divided a non-null numerator by a
-total-row denominator.** `zeros` is computed in `analyzers/numeric.py` over
-`clean`, the null-stripped series; `zero_pct` divided by `col.total_count`. Ten
-zeros and ninety nulls scored 10%, under the 50% threshold, and said nothing:
-
-```
-mostly_null_zeros     total=100 null=90 zeros=10
-  before: (no zero warning)
-  after:  'High zero percentage: 100.0%'
-```
-
-This is the most recurrent defect shape in this codebase — a percentage over a
-denominator that does not match its numerator — and it has now appeared in the
-metrics, the generator, the history baseline and here.
-
-**Tests: 9 added** (13 in `tests/profile/test_insights.py`). Seven are guards:
-a varied column, two-values-plus-nulls, an all-null column that must *not* be
-called constant, a minority of zeros, and an all-null numeric column that must
-not divide by zero. Teeth: **2 of 9 fail** at HEAD — a fix that simply warned
-more often would fail the other seven.
-
-**verified_clean, and one thing recorded rather than changed:**
-
-- **The unique-key check is correct as written.** It requires `null_count == 0`,
-  so comparing `distinct_count` (which includes the null stratum) to
-  `total_count` is sound in the only branch that reaches it.
-- **The empty-table short-circuit is right** — no rows means no column-level
-  conclusion is available, and it says so once rather than per column.
-- **Recorded, not fixed:** the skew check is wrapped in `if stats.mean != 0`, so
-  a distribution with mean 0 and a distant median is never assessed. Avoiding the
-  division is correct; skipping the check in silence is the same shape as the two
-  findings above. Choosing a skew measure that behaves near zero is a judgement
-  about what the profiler should say, not an audit fix.
-
-### 🔴 `infer/uniqueness.py` — 13 LOC — the uniqueness ratio behind key inference
-
-**Finding 381 — MEDIUM — inference and the metric measured different quantities,
-so a generated config could fail on the data it was generated from.** Found by
-sweeping every `* 100` in `src/` rather than by reading this file, after the same
-denominator mismatch turned up a fourth time (findings 379/380).
-
-`analyze_uniqueness` was `series.n_unique() / len(series)`.
-`column_uniqueness_percentage` decrements the null stratum out of `n_unique()`
-and divides by the **non-null** count. The two coincide whenever every value is
-distinct, which is why nothing caught it:
-
-```
-[1, 1, None]           metric  50.0%   inference 66.7%
-[1, 1, 1, None, None]  metric  33.3%   inference 40.0%
-[1, 2, 3, None]        metric 100.0%   inference 100.0%   <- the case I checked
-```
-
-`infer/generator.py:149` treats a column as a key candidate above `0.99` and
-writes `column_uniqueness_percentage: {min: ratio * 100}`, so the mismatch lands
-exactly at that boundary. A search over plausible shapes found it: **120 rows,
-one duplicate, one null** — inference scores `0.9917` and writes `min: 99.17`,
-the metric reports `99.16`, and `quivra infer` has produced a config its own
-input fails.
-
-Both halves now exclude nulls, so the two agree by construction rather than by
-coincidence, and a parametrised test asserts that across six shapes.
-
-**A correction to my own earlier work.** Finding 365's `verified_clean` claimed
-*"inference and the metric also agree on counting nulls as distinct
-(`[1,2,3,None]` → 1.0 and 100.0), so an inferred uniqueness threshold validates
-the data it came from."* That generalised from the single example where they
-coincide. The claim is withdrawn and annotated in place. A false `verified_clean`
-is worse than no entry: it tells the next reader the ground has been checked.
-
-**Tests: 11 added.** Teeth: **5 of 11** fail at HEAD, and all 45 existing
-`tests/infer/` tests pass unchanged.
-
-**verified_clean:**
-
-- **The empty and all-null cases stay safe.** `analyze_uniqueness` returns `0.0`
-  for both, which keeps them below the `0.99` key-candidate branch. That matters
-  because the *metric* reports `100.0` for an all-null column — so if inference
-  ever proposed a uniqueness threshold for one, it would be a gate over nothing.
-  Recorded as an observation about the metric rather than changed here.
-- **The sweep that found this covers the rest.** Every `* 100` in `src/quivra`
-  was examined; the remaining ones are durations, percentile conversions,
-  contract SLA renderings and `diff/stats.py`, whose ratio is guarded by
-  `if count1 > 0`.

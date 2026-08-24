@@ -1,7 +1,7 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class HistoricalRun(BaseModel):
@@ -13,6 +13,18 @@ class HistoricalRun(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
     status: str  # success, failure, partial
     duration_ms: int | None = None
+
+    @field_validator("timestamp")
+    @classmethod
+    def normalize_timestamp_to_utc(cls, value: datetime) -> datetime:
+        """Keep persisted ISO timestamps lexically sortable by instant.
+
+        Naive timestamps were historically accepted, so interpret them as UTC
+        instead of rejecting existing callers. Aware values are converted.
+        """
+        if value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc)
 
 
 class HistoricalMetricResult(BaseModel):

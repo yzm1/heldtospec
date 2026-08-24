@@ -106,16 +106,15 @@ class ColumnUniquenessPercentage:
         # FIXED: Use collect_schema()
         col_names = df.collect_schema().names()
         if not col_names:
-            return MetricResult(
-                value=100.0
-            )  # Treat empty schema as 100% unique (no duplicates)
+            return MetricResult(value=None)
         col_name = col_names[0]
         try:
             collected_col = df.select(pl.col(col_name)).collect().to_series()
             non_null_count = collected_col.drop_nulls().len()
             if non_null_count == 0:
-                # If no non-null values, consider it 100% unique (no non-unique non-nulls found)
-                return MetricResult(value=100.0)
+                # A percentage over no values is undefined. Reporting 100%
+                # would let a `min: 100` quality gate pass on no evidence.
+                return MetricResult(value=None)
 
             unique_count = collected_col.n_unique()
             # Adjust unique count if null was present (n_unique includes null as one unique value)
@@ -137,14 +136,14 @@ class ColumnUniquenessPercentage:
         # Logic:
         # count() returns count of non-null values.
         # drop_nulls().n_unique() returns count of unique non-null values.
-        # If count() == 0, return 100.0 (consistent with __call__).
+        # If count() == 0, return null (consistent with __call__).
 
         count_non_null = pl.col(col).count()
         n_unique_non_null = pl.col(col).drop_nulls().n_unique()
 
         return (
             pl.when(count_non_null == 0)
-            .then(100.0)
+            .then(pl.lit(None, dtype=pl.Float64))
             .otherwise(
                 (n_unique_non_null.cast(pl.Float64) / count_non_null.cast(pl.Float64))
                 * 100.0

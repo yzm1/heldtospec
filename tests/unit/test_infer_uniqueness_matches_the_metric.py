@@ -89,7 +89,10 @@ class TestEdgeCases:
         assert analyze_uniqueness(pl.Series("c", [None, None], dtype=pl.Int64)) == 0.0
 
     def test_an_all_null_column_is_not_treated_as_a_key_candidate(self):
-        """`infer/generator.py` only writes a uniqueness threshold above 0.99,
-        so returning 0.0 keeps an empty column out of that branch - which is
-        what stops the metric's own 100.0 for such a column mattering here."""
+        """No data cannot support a uniqueness threshold."""
         assert analyze_uniqueness(pl.Series("c", [None] * 5, dtype=pl.Int64)) <= 0.99
+
+    def test_the_metric_does_not_report_perfection_without_values(
+        self, uniqueness_metric
+    ):
+        assert _metric(uniqueness_metric, [None, None]) is None

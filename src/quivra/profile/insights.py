@@ -45,10 +45,16 @@ def _analyze_column(col: ColumnProfile) -> None:
         stats = col.numeric_stats
 
         # Skew check (simple mean vs median)
-        if stats.mean != 0:
-            skew = abs(stats.mean - stats.median) / abs(stats.mean)
-            if skew > 1.0:
-                col.warnings.append("Highly skewed distribution (mean vs median)")
+        mean_median_gap = abs(stats.mean - stats.median)
+        if stats.mean == 0:
+            # A zero mean is not evidence of symmetry: one large negative
+            # value can cancel a majority clustered above zero.  The old
+            # division guard skipped that case entirely.
+            highly_skewed = mean_median_gap > 0
+        else:
+            highly_skewed = mean_median_gap / abs(stats.mean) > 1.0
+        if highly_skewed:
+            col.warnings.append("Highly skewed distribution (mean vs median)")
 
         # Zeros
         # `zeros` is counted over the *non-null* series (see

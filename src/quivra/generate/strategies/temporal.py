@@ -1,8 +1,8 @@
 import random
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from quivra.generate.models import ColumnSpec, DataType
+from quivra.generate.models import ColumnSpec, DataType, DistributionType
 from quivra.generate.strategies import draw_unique, warn_unsupported
 
 
@@ -12,9 +12,25 @@ class TemporalGenerator:
         self.rng = random.Random(seed)
 
     def generate(self, count: int) -> list[Any]:
-        # This generator implements no distributions at all, so anything other
-        # than uniform was silently ignored.
-        warn_unsupported(self.spec, set(), "temporal")
+        allowed = self.spec.allowed_values
+        warn_unsupported(
+            self.spec,
+            {DistributionType.CATEGORICAL} if allowed else set(),
+            "temporal",
+            handles_allowed_values=bool(allowed),
+        )
+
+        if allowed:
+            values = [self._coerce_allowed(value) for value in allowed]
+            if self.spec.unique:
+                if count > len(values):
+                    raise ValueError(
+                        f"Column '{self.spec.name}' is unique, but {count} rows "
+                        f"were requested from {len(values)} allowed values"
+                    )
+                return self.rng.sample(values, k=count)
+            weights = self.spec.distribution_params.get("weights")
+            return self.rng.choices(values, weights=weights, k=count)
 
         now = datetime.now()
         min_val = self._resolve_bound(
@@ -74,3 +90,17 @@ class TemporalGenerator:
                 f"Column '{self.spec.name}': {field} {value!r} is not an ISO "
                 f"date or datetime ({exc})"
             ) from exc
+
+    def _coerce_allowed(self, value: Any) -> date | datetime:
+        if isinstance(value, datetime):
+            parsed = value
+        elif isinstance(value, date):
+            parsed = datetime.combine(value, time.min)
+        elif isinstance(value, str):
+            parsed = self._parse(value, "allowed_values entry")
+        else:
+            raise TypeError(
+                f"Column '{self.spec.name}': allowed_values entries must be ISO "
+                f"date/datetime strings or date objects, got {type(value).__name__}"
+            )
+        return parsed.date() if self.spec.data_type == DataType.DATE else parsed

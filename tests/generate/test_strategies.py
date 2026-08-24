@@ -275,19 +275,28 @@ class TestUnimplementedOptionsAreNotSilent:
             _values(data_type=DataType.DATE, distribution=DistributionType.SEQUENCE)
         assert "temporal generator does not implement" in caplog.text
 
-    def test_allowed_values_on_a_temporal_column_warns(self, caplog):
-        """Was a boolean column. The boolean strategy now *implements*
-        allowed_values - it is how the planner recognises a boolean column at
-        all - so warning about it there was noise. The temporal strategy still
-        does not implement it, so that is where the warning belongs."""
+    def test_allowed_values_on_a_temporal_column_are_honoured(self, caplog):
         from quivra.generate.models import DataType
 
         with caplog.at_level("WARNING"):
-            _values(
+            values = _values(
+                rows=20,
                 data_type=DataType.DATE,
                 allowed_values=["2024-01-01", "2024-01-02"],
             )
-        assert "allowed_values" in caplog.text
+        assert {value.isoformat() for value in values} <= {"2024-01-01", "2024-01-02"}
+        assert "allowed_values" not in caplog.text
+
+    def test_unique_temporal_allowed_values_are_sampled_without_replacement(self):
+        from quivra.generate.models import DataType
+
+        values = _values(
+            rows=2,
+            data_type=DataType.DATETIME,
+            allowed_values=["2024-01-01T01:00:00", "2024-01-02T02:00:00"],
+            unique=True,
+        )
+        assert len(set(values)) == 2
 
     def test_the_default_uniform_distribution_is_silent(self, caplog):
         """The warning must not fire for every ordinary column."""

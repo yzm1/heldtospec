@@ -52,6 +52,24 @@ def test_insights_numeric():
     assert "Constant column (single value)" in profile.columns["constant_num"].warnings
 
 
+def test_zero_mean_does_not_hide_a_different_median():
+    profile = profile_table(pl.DataFrame({"skewed": [-6, 1, 1, 1, 1, 1, 1]}))
+
+    assert (
+        "Highly skewed distribution (mean vs median)"
+        in profile.columns["skewed"].warnings
+    )
+
+
+def test_zero_mean_and_median_is_not_called_skewed():
+    profile = profile_table(pl.DataFrame({"balanced": [-1, 0, 1]}))
+
+    assert (
+        "Highly skewed distribution (mean vs median)"
+        not in profile.columns["balanced"].warnings
+    )
+
+
 # --- both checks were defeated by nulls, in the same way ---------------------
 #
 # `zeros` is counted over the *non-null* series (analyzers/numeric.py works on
