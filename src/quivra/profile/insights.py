@@ -21,9 +21,17 @@ def _analyze_column(col: ColumnProfile) -> None:
     if col.null_pct == 100:
         col.warnings.append("Column is completely empty")
 
+    non_null = col.total_count - col.null_count
+
     # Constant check
     if col.distinct_count is not None:
-        if col.distinct_count == 1 and col.null_count < col.total_count:
+        # `distinct_count` is `series.n_unique()`, and polars counts null as one
+        # of the distinct values. Comparing it to 1 therefore only ever caught
+        # columns with no nulls at all: five 5s and ninety-five nulls scored
+        # distinct=2 and went unflagged, though every value present in it is
+        # identical - which is exactly what a profiler is for.
+        distinct_non_null = col.distinct_count - (1 if col.null_count else 0)
+        if distinct_non_null == 1 and non_null:
             col.warnings.append("Constant column (single value)")
         if (
             col.distinct_count == col.total_count
@@ -43,6 +51,11 @@ def _analyze_column(col: ColumnProfile) -> None:
                 col.warnings.append("Highly skewed distribution (mean vs median)")
 
         # Zeros
-        zero_pct = (stats.zeros / col.total_count * 100) if col.total_count > 0 else 0
+        # `zeros` is counted over the *non-null* series (see
+        # `analyzers/numeric.py`, which works on `clean`), so dividing by
+        # `total_count` mixed two populations. A column of ten zeros and ninety
+        # nulls scored 10% and stayed silent, though every value it holds is
+        # zero.
+        zero_pct = (stats.zeros / non_null * 100) if non_null > 0 else 0
         if zero_pct > 50:
             col.warnings.append(f"High zero percentage: {zero_pct:.1f}%")

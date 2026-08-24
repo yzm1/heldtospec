@@ -105,7 +105,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 248 |
 | Current paths with an inline rescan marker | 248 of 248 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 378 |
+| Numbered findings recorded chronologically | 380 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -11683,3 +11683,57 @@ twice. Teeth: **6 of 12 fail** at HEAD.
   schema for core's canonical missing-column validation and apply selection only
   there. Format-specific tests prevent either loader from silently reintroducing
   its own early projection.
+
+### ⚠️ `profile/insights.py` — 48 LOC — warnings derived from a column profile
+
+Two defects, both the same shape: a numerator and a denominator drawn from
+different populations, so nulls silently suppressed the warning.
+
+**Finding 379 — MEDIUM — the constant-column check could only ever fire on a
+column with no nulls.** `distinct_count` is `series.n_unique()`, and polars
+counts null as one of the distinct values, so `distinct_count == 1` was false for
+every column that had any. Five 5s and ninety-five nulls:
+
+```
+constant_with_nulls   total=100 null=95 distinct=2
+  warnings: ['High null percentage: 95.0%']
+```
+
+Every value present in that column is identical, which is exactly the observation
+a profiler exists to make, and the `col.null_count < col.total_count` guard
+alongside it shows the null case was thought about — just not in the count. Now
+compares distinct values among the non-nulls.
+
+**Finding 380 — MEDIUM — the zero percentage divided a non-null numerator by a
+total-row denominator.** `zeros` is computed in `analyzers/numeric.py` over
+`clean`, the null-stripped series; `zero_pct` divided by `col.total_count`. Ten
+zeros and ninety nulls scored 10%, under the 50% threshold, and said nothing:
+
+```
+mostly_null_zeros     total=100 null=90 zeros=10
+  before: (no zero warning)
+  after:  'High zero percentage: 100.0%'
+```
+
+This is the most recurrent defect shape in this codebase — a percentage over a
+denominator that does not match its numerator — and it has now appeared in the
+metrics, the generator, the history baseline and here.
+
+**Tests: 9 added** (13 in `tests/profile/test_insights.py`). Seven are guards:
+a varied column, two-values-plus-nulls, an all-null column that must *not* be
+called constant, a minority of zeros, and an all-null numeric column that must
+not divide by zero. Teeth: **2 of 9 fail** at HEAD — a fix that simply warned
+more often would fail the other seven.
+
+**verified_clean, and one thing recorded rather than changed:**
+
+- **The unique-key check is correct as written.** It requires `null_count == 0`,
+  so comparing `distinct_count` (which includes the null stratum) to
+  `total_count` is sound in the only branch that reaches it.
+- **The empty-table short-circuit is right** — no rows means no column-level
+  conclusion is available, and it says so once rather than per column.
+- **Recorded, not fixed:** the skew check is wrapped in `if stats.mean != 0`, so
+  a distribution with mean 0 and a distant median is never assessed. Avoiding the
+  division is correct; skipping the check in silence is the same shape as the two
+  findings above. Choosing a skew measure that behaves near zero is a judgement
+  about what the profiler should say, not an audit fix.

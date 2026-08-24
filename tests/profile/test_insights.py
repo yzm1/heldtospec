@@ -50,3 +50,75 @@ def test_insights_numeric():
     # 3/4 = 75% zeros
     assert "High zero percentage: 75.0%" in profile.columns["zeros"].warnings
     assert "Constant column (single value)" in profile.columns["constant_num"].warnings
+
+
+# --- both checks were defeated by nulls, in the same way ---------------------
+#
+# `zeros` is counted over the *non-null* series (analyzers/numeric.py works on
+# `clean`) while the percentage divided by `total_count`, and `distinct_count`
+# is `n_unique()`, which counts null as one of the distinct values:
+#
+#   mostly_null_zeros    -> ['High null percentage: 90.0%']
+#   constant_with_nulls  -> ['High null percentage: 95.0%']
+#
+# Every value present in the first is zero and every value present in the second
+# is identical - exactly what a profiler exists to surface.
+
+
+class TestNullsDoNotHideAConstantColumn:
+    @staticmethod
+    def _warnings(values):
+        import polars as pl
+
+        from quivra.profile.core import profile_table
+
+        profile = profile_table(pl.DataFrame({"c": values}))
+        return profile.columns["c"].warnings
+
+    def test_a_constant_column_padded_with_nulls_is_flagged(self):
+        assert "Constant column (single value)" in self._warnings([5] * 5 + [None] * 95)
+
+    def test_a_constant_column_without_nulls_is_still_flagged(self):
+        assert "Constant column (single value)" in self._warnings([7] * 100)
+
+    def test_a_varied_column_is_not_flagged(self):
+        """The guard: subtracting the null stratum must not flag everything."""
+        assert "Constant column (single value)" not in self._warnings(
+            [float(i % 7) for i in range(100)]
+        )
+
+    def test_two_values_plus_nulls_is_not_constant(self):
+        assert "Constant column (single value)" not in self._warnings(
+            [1] * 5 + [2] * 5 + [None] * 90
+        )
+
+    def test_an_all_null_column_is_not_called_constant(self):
+        """It has no values at all, so "single value" would be a lie."""
+        warnings = self._warnings([None] * 50)
+        assert "Constant column (single value)" not in warnings
+        assert "Column is completely empty" in warnings
+
+
+class TestTheZeroPercentageUsesTheSamePopulationAsItsNumerator:
+    @staticmethod
+    def _warnings(values):
+        import polars as pl
+
+        from quivra.profile.core import profile_table
+
+        return profile_table(pl.DataFrame({"c": values})).columns["c"].warnings
+
+    def test_all_present_values_zero_is_reported_as_one_hundred_percent(self):
+        found = [w for w in self._warnings([0.0] * 10 + [None] * 90) if "zero" in w]
+        assert found == ["High zero percentage: 100.0%"], found
+
+    def test_a_column_with_no_nulls_is_unchanged(self):
+        found = [w for w in self._warnings([0.0] * 60 + [1.0] * 40) if "zero" in w]
+        assert found == ["High zero percentage: 60.0%"], found
+
+    def test_a_minority_of_zeros_is_still_silent(self):
+        """The guard against warning on every column that contains a zero."""
+        assert not [w for w in self._warnings([0.0] * 10 + [1.0] * 90) if "zero" in w]
+
+    def test_an_all_null_numeric_column_does_not_divide_by_zero(self):
+        assert not [w for w in self._warnings([None] * 20) if "zero" in w]
