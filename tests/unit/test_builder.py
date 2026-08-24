@@ -1,3 +1,5 @@
+import ast
+import inspect
 from unittest.mock import MagicMock, patch
 
 from quivra.builder.steps.datasource import prompt_dataset, prompt_file_spec
@@ -60,3 +62,16 @@ def test_prompt_dataset_success(mock_questionary, tmp_path):
     assert result.name == "my_dataset"
     assert len(result.files) == 1
     assert result.files[0].alias == "f1"
+
+
+def test_retry_prompts_use_loops_instead_of_recursive_calls():
+    for function in (prompt_file_spec, prompt_dataset):
+        tree = ast.parse(inspect.getsource(function))
+        recursive_calls = [
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == function.__name__
+        ]
+        assert recursive_calls == []

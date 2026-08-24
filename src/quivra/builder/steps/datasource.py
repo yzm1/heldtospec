@@ -11,33 +11,37 @@ from ..utils.prompts import safe_print
 
 def prompt_file_spec(existing_aliases: list[str]) -> FileSource | None:
     """Interactively prompts for FileSource details."""
-    path_prompt = questionary.path("Enter path to data file:")
-    path_str = path_prompt.ask()  # Ask first
-    if path_str is None:
-        return None  # Handle cancellation
+    while True:
+        path_prompt = questionary.path("Enter path to data file:")
+        path_str = path_prompt.ask()
+        if path_str is None:
+            return None
 
-    path = Path(path_str)
-    if not path.is_file():
-        print_result = questionary.print(f"File not found: {path_str}", style="fg:red")
-        safe_print(print_result)
-        return prompt_file_spec(existing_aliases)  # Retry
+        path = Path(path_str)
+        if not path.is_file():
+            print_result = questionary.print(
+                f"File not found: {path_str}", style="fg:red"
+            )
+            safe_print(print_result)
+            continue
 
-    default_alias = path.stem.replace(" ", "_").replace("-", "_")
-    alias_prompt = questionary.text(
-        f"Enter alias for this file (default: '{default_alias}'):",
-        default=default_alias,
-    )
-    alias = alias_prompt.ask()
-    if alias is None:
-        return None  # Handle cancellation
-    if not alias:
-        alias = default_alias
-    if alias in existing_aliases:
-        print_result = questionary.print(
-            f"Alias '{alias}' already used. Choose another.", style="fg:red"
+        default_alias = path.stem.replace(" ", "_").replace("-", "_")
+        alias_prompt = questionary.text(
+            f"Enter alias for this file (default: '{default_alias}'):",
+            default=default_alias,
         )
-        safe_print(print_result)
-        return prompt_file_spec(existing_aliases)
+        alias = alias_prompt.ask()
+        if alias is None:
+            return None
+        if not alias:
+            alias = default_alias
+        if alias in existing_aliases:
+            print_result = questionary.print(
+                f"Alias '{alias}' already used. Choose another.", style="fg:red"
+            )
+            safe_print(print_result)
+            continue
+        break
 
     available_cols = inspect_file_schema(path_str)
     if not available_cols:
@@ -195,16 +199,18 @@ def prompt_file_spec(existing_aliases: list[str]) -> FileSource | None:
 
 def prompt_dataset(existing_dataset_names: list[str]) -> DataSourceDefinition | None:
     """Interactively prompts for DataSourceDefinition details (name, files, joins)."""
-    text_prompt = questionary.text("Enter dataset name:")
-    name = text_prompt.ask()
-    if name is None:
-        return None
-    if name in existing_dataset_names:
-        print_result = questionary.print(
-            f"Dataset name '{name}' already exists.", style="fg:red"
-        )
-        safe_print(print_result)
-        return prompt_dataset(existing_dataset_names)
+    while True:
+        text_prompt = questionary.text("Enter dataset name:")
+        name = text_prompt.ask()
+        if name is None:
+            return None
+        if name in existing_dataset_names:
+            print_result = questionary.print(
+                f"Dataset name '{name}' already exists.", style="fg:red"
+            )
+            safe_print(print_result)
+            continue
+        break
 
     files: list[FileSource] = []
     file_aliases_in_ds: list[str] = []
