@@ -74,20 +74,6 @@ from .errors import (
 )
 from .metric_result import MetricResult
 from .registry import register
-
-# Internal resources - available but not part of public API
-from .resources import (
-    CleanupPriority,
-    CleanupRegistry,
-    ManagedDataFrame,
-    ManagedDBConnection,
-    ManagedFileHandle,
-    ManagedResource,
-    ManagedTempDir,
-    ManagedTempFile,
-    cleanup_registry,
-    ensure_cleanup,
-)
 from .scopes.strategies import register_scope
 
 # Public API exports - these are the stable, documented entry points

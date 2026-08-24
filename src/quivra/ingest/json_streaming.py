@@ -26,7 +26,8 @@ from __future__ import annotations
 
 import os
 import pathlib
-from typing import TYPE_CHECKING, Iterator, Protocol
+from importlib.util import find_spec
+from typing import TYPE_CHECKING, Any, Iterator, Protocol
 
 import polars as pl
 
@@ -169,8 +170,9 @@ def stream_json_to_lazyframe(
     logger.debug(f"Using ijson backend: {_IJSON_BACKEND}")
 
     frames: list[pl.LazyFrame] = []
-    batch: list[dict] = []
+    batch: list[dict[str, Any]] = []
     item_count = 0
+    seen_keys: set[str] = set()
 
     try:
         with ManagedFileHandle(str(p), "rb") as f:
@@ -179,8 +181,8 @@ def stream_json_to_lazyframe(
                     # Wrap primitives or lists in a dict
                     obj = {"value": obj}
 
-                # Prune keys if columns specified
                 if columns:
+                    seen_keys.update(obj)
                     obj = {k: obj.get(k) for k in columns}
 
                 batch.append(obj)
@@ -204,6 +206,21 @@ def stream_json_to_lazyframe(
         raise DataIngestError(
             f"Error streaming JSON from {path} (prefix: '{json_prefix}'): {e}"
         ) from e
+
+    if columns:
+        never_seen = sorted(set(columns) - seen_keys)
+        if never_seen and item_count:
+            # The non-streaming reader does `df.select(columns)`, which raises
+            # `unable to find column "extra"` for a column no record carries.
+            # Pruning with `obj.get(k)` instead invented a column of nulls, so
+            # the same `cols:` typo errored on a small file and silently
+            # produced an all-null column on a large one - a metric on which
+            # then reports 100% null rather than a mistake. Erroring is the
+            # safer of the two, so streaming matches the reader it replaces.
+            raise DataIngestError(
+                f"Column(s) {never_seen} requested from {path} but present in "
+                f"none of its {item_count} records. Found: {sorted(seen_keys)}"
+            )
 
     if not frames:
         logger.warning(f"No items found at prefix '{json_prefix}' in {path}")
@@ -256,12 +273,10 @@ def stream_json_remote(
             "ijson is required for streaming JSON. Install with: pip install quivra[streaming]"
         )
 
-    try:
-        import fsspec
-    except ImportError as e:
+    if find_spec("fsspec") is None:
         raise DataIngestError(
             "fsspec is required for remote streaming. Install with: pip install fsspec"
-        ) from e
+        )
 
     if batch_size is None:
         batch_size = BATCH_SIZE
@@ -271,8 +286,9 @@ def stream_json_remote(
         logger.debug(f"Pruning columns: {columns}")
 
     frames: list[pl.LazyFrame] = []
-    batch: list[dict] = []
+    batch: list[dict[str, Any]] = []
     item_count = 0
+    seen_keys: set[str] = set()
 
     try:
         with ManagedFsspecFile(url, "rb") as f:
@@ -281,6 +297,7 @@ def stream_json_remote(
                     obj = {"value": obj}
 
                 if columns:
+                    seen_keys.update(obj)
                     obj = {k: obj.get(k) for k in columns}
 
                 if len(batch) >= batch_size:
@@ -294,6 +311,21 @@ def stream_json_remote(
         raise DataIngestError(
             f"Error streaming remote JSON from {url} (prefix: '{json_prefix}'): {e}"
         ) from e
+
+    if columns:
+        never_seen = sorted(set(columns) - seen_keys)
+        if never_seen and item_count:
+            # The non-streaming reader does `df.select(columns)`, which raises
+            # `unable to find column "extra"` for a column no record carries.
+            # Pruning with `obj.get(k)` instead invented a column of nulls, so
+            # the same `cols:` typo errored on a small file and silently
+            # produced an all-null column on a large one - a metric on which
+            # then reports 100% null rather than a mistake. Erroring is the
+            # safer of the two, so streaming matches the reader it replaces.
+            raise DataIngestError(
+                f"Column(s) {never_seen} requested from {url} but present in "
+                f"none of its {item_count} records. Found: {sorted(seen_keys)}"
+            )
 
     if not frames:
         logger.warning(f"No items found at prefix '{json_prefix}' in {url}")

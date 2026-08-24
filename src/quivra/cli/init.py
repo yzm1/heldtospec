@@ -9,7 +9,6 @@ a new validation configuration file interactively.
 from __future__ import annotations
 
 import argparse
-import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -22,7 +21,7 @@ if TYPE_CHECKING:
 try:
     from rich.console import Console
     from rich.panel import Panel
-    from rich.prompt import Confirm, IntPrompt, Prompt
+    from rich.prompt import Confirm, Prompt
     from rich.syntax import Syntax
 
     HAS_RICH = True
