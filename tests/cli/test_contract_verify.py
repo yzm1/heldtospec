@@ -1,6 +1,5 @@
 from unittest.mock import MagicMock, patch
 
-
 from quivra.cli.contract import verify_contract
 from quivra.errors import ConfigError, ExitCode
 

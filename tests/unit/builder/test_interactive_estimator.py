@@ -1,6 +1,5 @@
 from unittest.mock import MagicMock, patch
 
-
 from quivra.builder.steps.analysistask import prompt_estimator
 from quivra.config import AnalysisTask, DataSourceDefinition, RootConfig
 

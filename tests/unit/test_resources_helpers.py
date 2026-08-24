@@ -1,7 +1,6 @@
 import os
 from unittest.mock import MagicMock
 
-
 from quivra.resources import (
     ManagedDBConnection,
     ManagedFileHandle,

@@ -3,7 +3,6 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
-
 # from .validation.models import ThresholdViolation
 # To avoid ImportErrors until refactoring, typing usage only or import from evaluator
 # However, evaluator imports might accept circular if inside methods, but this is top level.

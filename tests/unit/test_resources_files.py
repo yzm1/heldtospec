@@ -1,6 +1,5 @@
 import os
 
-
 from quivra.resources import ManagedTempDir, ManagedTempFile, cleanup_registry
 
 

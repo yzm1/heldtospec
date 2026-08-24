@@ -48,7 +48,6 @@ Note:
 from pathlib import Path
 from typing import Any, Callable, TypeVar, cast
 
-
 from .api import ValidationResult as _ValidationResult
 from .api import validate as _validate
 from .api import validate_config as _validate_config

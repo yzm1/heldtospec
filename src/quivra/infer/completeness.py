@@ -1,7 +1,6 @@
 import polars as pl
 
 
-
 def analyze_completeness(series: pl.Series) -> tuple[float, bool]:
     """
     Analyzes nullity of a series.

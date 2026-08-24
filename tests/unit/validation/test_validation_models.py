@@ -1,7 +1,6 @@
 from dataclasses import asdict
 from datetime import datetime
 
-
 from quivra.validation import (
     MetricValidationResult,
     ValidationErrorCode,

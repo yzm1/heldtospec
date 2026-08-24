@@ -18,7 +18,6 @@ import subprocess
 import sys
 import textwrap
 
-
 SECRET = "hunter2"
 TOKEN = "abc123"
 

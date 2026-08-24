@@ -1,6 +1,5 @@
 from unittest.mock import Mock
 
-
 from quivra.resources import (
     CleanupPriority,
     CleanupRegistry,
