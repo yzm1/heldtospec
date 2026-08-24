@@ -8,7 +8,7 @@ import pytest
 
 from quivra.config import FileSource
 from quivra.ingest import load_source
-from quivra.ingest.loaders import read_csv
+from quivra.ingest.csv import read_csv
 from quivra.schema_cache import SchemaCache
 
 
@@ -26,10 +26,13 @@ def test_schema_cache_lifecycle(temp_cache_dir, tmp_path):
     # Create a SchemaCache instance using temp dir
     cache = SchemaCache(cache_dir=temp_cache_dir)
 
-    # Patch the global SCHEMA_CACHE in ingest and loaders
+    # Patch the global SCHEMA_CACHE where it is read. `loaders.py` used to hold
+    # a shadowed `read_csv` that lost the registration race to `ingest/csv.py`;
+    # with it removed, the CSV loader that actually runs reads SCHEMA_CACHE from
+    # `ingest.csv`.
     with (
         patch("quivra.ingest.core.SCHEMA_CACHE", cache),
-        patch("quivra.ingest.loaders.SCHEMA_CACHE", cache),
+        patch("quivra.ingest.csv.SCHEMA_CACHE", cache),
     ):
         fs = FileSource(alias="test", path=str(csv_path))
 
