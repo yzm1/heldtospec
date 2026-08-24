@@ -1,8 +1,14 @@
 name: CI
 
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -60,7 +66,9 @@ jobs:
           pip install ruff
 
       - name: Run Ruff
-        run: ruff check src/ tests/
+        run: |
+          ruff check .
+          ruff format --check .
 
   boundary:
     name: API Boundary
@@ -111,7 +119,7 @@ jobs:
           pip install mypy
 
       - name: Run Mypy
-        run: mypy src/quivra --ignore-missing-imports
+        run: mypy src/quivra
 
   coverage:
     name: Coverage
@@ -133,7 +141,7 @@ jobs:
 
       - name: Run tests with coverage
         run: |
-          pytest tests/ --cov=src/quivra --cov-report=xml --cov-report=term-missing
+          pytest tests/ --cov=src/quivra --cov-report=xml --cov-report=term-missing --cov-fail-under=80
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4
@@ -141,3 +149,121 @@ jobs:
           files: ./coverage.xml
           fail_ci_if_error: false
           verbose: true
+
+  docs:
+    name: Documentation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install documentation dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[docs]"
+
+      - name: Build documentation strictly
+        run: mkdocs build --strict
+
+  package:
+    name: Build and smoke-test distributions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Build distributions
+        run: |
+          python -m pip install --upgrade pip
+          pip install build twine
+          python -m build
+          twine check dist/*
+
+      - name: Test the wheel in a clean environment
+        run: |
+          python -m venv /tmp/quivra-wheel-smoke
+          /tmp/quivra-wheel-smoke/bin/pip install dist/*.whl
+          /tmp/quivra-wheel-smoke/bin/quivra --version
+          /tmp/quivra-wheel-smoke/bin/python -c "import quivra; print(quivra.__version__)"
+
+  extensions:
+    name: Extension ${{ matrix.package }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [quivra-llm, quivra-ml, quivra-stats]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install extension and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e . pytest build twine
+          pip install -e "packages/${{ matrix.package }}"
+
+      - name: Test extension
+        run: pytest -q "packages/${{ matrix.package }}/tests"
+
+      - name: Validate extension distribution
+        run: |
+          python -m build "packages/${{ matrix.package }}"
+          twine check "packages/${{ matrix.package }}/dist/"*
+
+  security:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Audit runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e . pip-audit
+          pip-audit
+
+  benchmark:
+    name: Performance regression
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: "pip"
+
+      - name: Install benchmark dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[memory]"
+
+      - name: Run benchmark gate
+        run: |
+          python benchmarks/ci_runner.py --output benchmark_results.json
+          python benchmarks/check_regression.py --current benchmark_results.json --baseline benchmark_baseline.json --tolerance-percent 35
+
+      - name: Upload benchmark report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-results
+          path: benchmark_results.json
