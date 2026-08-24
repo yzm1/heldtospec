@@ -173,3 +173,124 @@ def test_stratified_sampling_requires_a_real_column(sample_lf):
                 stratify_col="missing",
             )
         ).sample(sample_lf)
+
+
+# --- `auto` was `head`, and `seed: null` depended on laziness -----------------
+
+
+class TestAutoIsNotImplemented:
+    """`auto` is offered by the CLI (`--sample-strategy auto`) and listed in
+    docs/CLI.md beside head/tail/random/stratified. It fell through to `head`
+    and produced byte-identical output, so nothing could tell them apart."""
+
+    @staticmethod
+    def _frame():
+        import polars as pl
+
+        return pl.DataFrame({"id": list(range(20))})
+
+    def _take(self, strategy):
+        from quivra.sampling.models import SamplingConfig
+        from quivra.sampling.sampler import DataSampler
+
+        return (
+            DataSampler(SamplingConfig(strategy=strategy, size=5))
+            .sample(self._frame())["id"]
+            .to_list()
+        )
+
+    def test_it_still_returns_the_head(self):
+        """Documenting the behaviour, not endorsing it."""
+        from quivra.sampling.models import SamplingStrategy
+
+        assert self._take(SamplingStrategy.AUTO) == self._take(SamplingStrategy.HEAD)
+
+    def test_but_it_says_so(self, caplog):
+        from quivra.sampling.models import SamplingStrategy
+
+        with caplog.at_level("WARNING"):
+            self._take(SamplingStrategy.AUTO)
+        assert "'auto' is not implemented" in caplog.text
+
+    def test_head_itself_is_silent(self, caplog):
+        """The warning must not fire for an ordinary strategy."""
+        from quivra.sampling.models import SamplingStrategy
+
+        with caplog.at_level("WARNING"):
+            self._take(SamplingStrategy.HEAD)
+        assert "not implemented" not in caplog.text
+
+
+class TestSeedNoneMeansRandomOnBothPaths:
+    """`SamplingConfig.seed` defaults to 42, so `seed=None` is only ever an
+    explicit request for a genuinely random sample. The lazy random path
+    substituted 42 and the stratified path did too, so whether a config
+    reproduced depended on whether the source happened to be lazy:
+
+        seed=None, lazy  -> 1 distinct result over 3 runs
+        seed=None, eager -> 3 distinct results over 3 runs
+    """
+
+    @staticmethod
+    def _distinct(strategy, seed, lazy, runs=4, **kw):
+        import polars as pl
+
+        from quivra.sampling.models import SamplingConfig
+        from quivra.sampling.sampler import DataSampler
+
+        df = pl.DataFrame({"id": list(range(20)), "g": ["a"] * 10 + ["b"] * 10})
+        seen = set()
+        for _ in range(runs):
+            sampler = DataSampler(
+                SamplingConfig(strategy=strategy, size=6, seed=seed, **kw)
+            )
+            out = sampler.sample(df.lazy() if lazy else df)
+            frame = out.collect() if lazy else out
+            seen.add(tuple(sorted(frame["id"].to_list())))
+        return len(seen)
+
+    def test_random_lazy_with_no_seed_is_random(self):
+        from quivra.sampling.models import SamplingStrategy
+
+        assert self._distinct(SamplingStrategy.RANDOM, None, lazy=True) > 1
+
+    def test_random_eager_with_no_seed_is_random(self):
+        from quivra.sampling.models import SamplingStrategy
+
+        assert self._distinct(SamplingStrategy.RANDOM, None, lazy=False) > 1
+
+    def test_stratified_with_no_seed_is_random(self):
+        from quivra.sampling.models import SamplingStrategy
+
+        assert (
+            self._distinct(
+                SamplingStrategy.STRATIFIED, None, lazy=False, stratify_col="g"
+            )
+            > 1
+        )
+
+    def test_random_lazy_with_a_seed_still_reproduces(self):
+        """The guard: making seed=None random must not break seeded runs."""
+        from quivra.sampling.models import SamplingStrategy
+
+        assert self._distinct(SamplingStrategy.RANDOM, 7, lazy=True) == 1
+
+    def test_random_eager_with_a_seed_still_reproduces(self):
+        from quivra.sampling.models import SamplingStrategy
+
+        assert self._distinct(SamplingStrategy.RANDOM, 7, lazy=False) == 1
+
+    def test_stratified_with_a_seed_still_reproduces(self):
+        from quivra.sampling.models import SamplingStrategy
+
+        assert (
+            self._distinct(SamplingStrategy.STRATIFIED, 7, lazy=False, stratify_col="g")
+            == 1
+        )
+
+    def test_the_default_seed_reproduces(self):
+        """`seed` defaults to 42, so the common case is deterministic."""
+        from quivra.sampling.models import SamplingConfig, SamplingStrategy
+
+        assert SamplingConfig().seed == 42
+        assert self._distinct(SamplingStrategy.RANDOM, 42, lazy=True) == 1

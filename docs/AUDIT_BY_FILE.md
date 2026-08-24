@@ -100,8 +100,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 220 of 249 |
-| Findings open | 369 (357 fixed, 15 recorded) — 325-333 and 351-369 from this depth-first pass; 334-350 from the concurrent rescan |
+| Audited so far | 221 of 249 |
+| Findings open | 371 (359 fixed, 15 recorded) — 325-333 and 351-371 from this depth-first pass; 334-350 from the concurrent rescan |
 | Codex rescan coverage | 249 of 249 tracked Python files |
 | Codex findings | 20 (20 fixed) |
 
@@ -11335,3 +11335,62 @@ reachable today only by importing it directly.
   reached with a zero, which is what I first suspected.
 - **The semaphore is released in a `finally`**, so a raising body cannot leak a
   permit.
+
+### ⚠️ `sampling/sampler.py` — 155 LOC — head/tail/random/stratified/auto
+
+The exact-random and largest-remainder stratified work here is the concurrent
+rescan's findings 340–341 and is sound. Two gaps remained.
+
+**Finding 370 — LOW — the `auto` strategy is byte-identical to `head`, and
+nothing said so.** It is a real user-facing choice — `--sample-strategy auto` in
+the CLI, listed in `docs/CLI.md` beside head/tail/random/stratified — and the
+implementation falls off the end of the branch chain into `return df.head(size)`:
+
+```
+head: [0, 1, 2, 3, 4]
+auto: [0, 1, 2, 3, 4]      identical: True
+```
+
+Exactly the shape `generate/strategies/warn_unsupported` exists to prevent, whose
+docstring puts it best: *"no test could tell the two apart, and a config asking
+for skew got a flat distribution with nothing said."* Rather than invent a
+heuristic for what "auto" ought to choose, `auto` now warns that it is not
+implemented and names the strategies that are. The behaviour is unchanged, which
+is why the test asserting `auto == head` documents rather than endorses it.
+
+**Finding 371 — LOW — `seed: null` was honoured on one code path and silently
+replaced by 42 on two others.** `SamplingConfig.seed` defaults to `42`, so `None`
+is only ever an explicit request for a genuinely random sample. The eager path
+passed it through to polars; the lazy random path and the stratified path both
+substituted 42:
+
+```
+seed=None, lazy  -> 1 distinct result over 3 runs   (deterministic)
+seed=None, eager -> 3 distinct results over 3 runs  (random)
+```
+
+So whether a config reproduced depended on whether the source happened to arrive
+as a `LazyFrame` — an implementation detail the user does not control. Both paths
+now draw a real seed when none is given. Seeded runs are unaffected, which the
+guards check: `seed=7` still yields one distinct result across four runs on lazy,
+eager and stratified, and `SamplingConfig().seed == 42` so the common case stays
+deterministic.
+
+**Tests: 10 added** (23 in `tests/unit/sampling/test_sampling_core.py`). Teeth:
+**3 of 10 fail** at HEAD — the `auto` warning and the two paths that ignored
+`seed=None`. The eager seed case passes either way because it was already
+correct, and the four reproducibility guards pass either way by design.
+
+**verified_clean:**
+
+- **The random lazy path is exact.** Hash-ordering row indices and taking `head`
+  returns precisely `size` rows; the earlier probability filter with a 10% buffer
+  could return zero (its own comment records `20 rows, size=1, seed=1`).
+- **Temporary column names cannot collide** — `_quivra_sample_index` and
+  `_quivra_sample_hash` are extended with `_` until they are free, and both are
+  dropped afterwards.
+- **The stratified allocation is right**: largest-remainder over exact quotas
+  returns exactly `size` rows, `partition_by(maintain_order=True)` keeps null as
+  a real stratum, and each group gets a distinct derived seed.
+- **`enabled`, `size >= height` and `size == 0` are all handled** before any
+  sampling work happens.

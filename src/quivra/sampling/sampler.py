@@ -1,4 +1,5 @@
 import logging
+import secrets
 from typing import overload
 
 import polars as pl
@@ -84,7 +85,16 @@ class DataSampler:
                 while hash_col in existing or hash_col == index_col:
                     hash_col += "_"
 
-                hash_seed = (seed if seed is not None else 42) % (2**64)
+                # `seed=None` is the caller asking for a genuinely random
+                # sample - `SamplingConfig.seed` defaults to 42, so None is only
+                # ever explicit. Substituting 42 here made the lazy path
+                # deterministic while the eager path below stayed random, so the
+                # same config reproduced or did not depending on whether the
+                # source happened to be lazy:
+                #
+                #   seed=None, lazy  -> 1 distinct result over 3 runs
+                #   seed=None, eager -> 3 distinct results over 3 runs
+                hash_seed = secrets.randbits(64) if seed is None else seed % (2**64)
                 return (
                     df.with_row_index(index_col)
                     .with_columns(
@@ -138,7 +148,10 @@ class DataSampler:
                 quotas[i] += 1
 
             sampled_groups = []
-            base_seed = seed if seed is not None else 42
+            # Same reasoning as the random path: an explicit `seed=None` asks
+            # for a genuinely random sample, and 42 is already the model default
+            # for the reproducible case.
+            base_seed = secrets.randbits(32) if seed is None else seed
             for i, (group, quota) in enumerate(zip(groups, quotas, strict=True)):
                 if quota:
                     sampled_groups.append(
@@ -151,5 +164,16 @@ class DataSampler:
                     )
             return pl.concat(sampled_groups) if sampled_groups else df.head(0)
 
-        # AUTO or Fallback
+        # AUTO is offered by the CLI (`--sample-strategy auto`) and listed in
+        # docs/CLI.md alongside head/tail/random/stratified, but nothing
+        # implements it - it fell through to `head` and produced byte-identical
+        # output, so no test and no user could tell the two apart. Saying so is
+        # what `generate/strategies/warn_unsupported` does for the same shape of
+        # gap, rather than inventing a heuristic here.
+        if strategy == SamplingStrategy.AUTO:
+            logger.warning(
+                "Sampling strategy 'auto' is not implemented; using 'head'. "
+                "Choose 'random' or 'stratified' explicitly if you need a "
+                "representative sample."
+            )
         return df.head(size)
