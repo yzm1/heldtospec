@@ -12,7 +12,7 @@ import os
 import pstats
 import sys
 import time
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import Executor, ProcessPoolExecutor
 from pathlib import Path
 
 from rich.console import Console
@@ -134,7 +134,7 @@ def main() -> None:
         profiler = cProfile.Profile()
         profiler.enable()
 
-        def dump_profile_stats():
+        def dump_profile_stats() -> None:
             profiler.disable()
             timestamp = int(time.time())
             prof_file = f"quivra_profile_{timestamp}.prof"
@@ -412,8 +412,10 @@ def main() -> None:
         # Defaulting both to PLAN level for now to ensure metrics are checked,
         # as validate_config used to check metrics too.
 
-        executor = DryRunExecutor(final_config, DryRunConfig(level=dry_run_level))
-        plan = executor.create_plan()
+        dry_run_executor = DryRunExecutor(
+            final_config, DryRunConfig(level=dry_run_level)
+        )
+        plan = dry_run_executor.create_plan()
 
         if args.plan and args.format == "markdown":
             print_execution_plan(plan)
@@ -439,19 +441,19 @@ def main() -> None:
         )
 
         if args.format in ["json", "yaml", "junit"]:
-            formatter: ValidationFormatter
+            plan_formatter: ValidationFormatter
             if args.format == "json":
-                formatter = JsonFormatter()
+                plan_formatter = JsonFormatter()
             elif args.format == "yaml":
-                formatter = YamlFormatter()
+                plan_formatter = YamlFormatter()
             elif args.format == "junit":
-                formatter = JunitFormatter()
+                plan_formatter = JunitFormatter()
 
             if args.out:
                 with open(args.out, "w") as f:
-                    formatter.write(result, f)
+                    plan_formatter.write(result, f)
             else:
-                formatter.write(result, sys.stdout)
+                plan_formatter.write(result, sys.stdout)
         elif args.format == "markdown":
             # For markdown/console output, we print issues if there are any
             # and we haven't already seen logs (DryRunExecutor parts might not log everything)
@@ -500,7 +502,7 @@ def main() -> None:
         if args.timeout:
             timeout_ctx = TimeoutContext(seconds=args.timeout)
 
-        executor = None
+        pool_executor: Executor | None = None
         use_parallel = args.parallel or (args.workers > 1)
         if use_parallel:
             workers = args.workers
@@ -531,7 +533,7 @@ def main() -> None:
             # Use ProcessPoolExecutor for true parallelism of Python metrics
             # Note: Polars releases GIL, so ThreadPool is also effective for data ops,
             # but ProcessPool ensures isolation for custom metric code.
-            executor = ProcessPoolExecutor(max_workers=workers)
+            pool_executor = ProcessPoolExecutor(max_workers=workers)
             logger.info(f"Running with {workers} parallel workers (ProcessPool).")
 
         health_server = None
@@ -597,7 +599,7 @@ def main() -> None:
                     degradation_mode=args.degradation_mode,
                     cancellation_token=sig_handler.token,
                     timeout_ctx=timeout_ctx,
-                    executor=executor,
+                    executor=pool_executor,
                     retry_policy=retry_policy,
                     sampling_config=sampling_config,
                     explain=getattr(args, "explain", False),
@@ -644,17 +646,17 @@ def main() -> None:
                                 exit_code,
                                 config=final_config,
                             )
-                            formatter: ValidationFormatter
+                            result_formatter: ValidationFormatter
                             if args.format == "junit":
-                                formatter = JunitFormatter()
+                                result_formatter = JunitFormatter()
                             else:
-                                formatter = YamlFormatter()
+                                result_formatter = YamlFormatter()
 
                             if args.out:
                                 with open(args.out, "w") as f:
-                                    formatter.write(val_result, f)
+                                    result_formatter.write(val_result, f)
                             else:
-                                formatter.write(val_result, sys.stdout)
+                                result_formatter.write(val_result, sys.stdout)
                         else:
                             output_format = OutputFormat(args.format)
                             output_results(results_df, output_format, args.out)
@@ -754,8 +756,8 @@ def main() -> None:
                 sys.exit(ExitCode.UNEXPECTED_ERROR)
             finally:
                 # Cleanup scope exits here, ensuring all registered resources are cleaned
-                if executor:
-                    executor.shutdown(wait=False, cancel_futures=True)
+                if pool_executor:
+                    pool_executor.shutdown(wait=False, cancel_futures=True)
                 if health_server:
                     health_server.stop()
 

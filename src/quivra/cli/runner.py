@@ -327,6 +327,8 @@ def run_pipeline(
                         val = record.get("value")
                         try:
                             # If value is numeric string or number
+                            if val is None:
+                                raise TypeError("metric value is missing")
                             if hasattr(val, "item"):
                                 val = val.item()
                             val_f = float(val)
@@ -445,11 +447,12 @@ def run_pipeline(
 
                     if isinstance(val, (int, float)) and not isinstance(val, bool):
                         val_float = float(val)
-                    elif hasattr(val, "item"):  # numpy types
+                    elif val is not None and hasattr(val, "item"):  # numpy types
+                        native_value = val.item()
                         try:
-                            val_float = float(val.item())
+                            val_float = float(native_value)
                         except (ValueError, TypeError):
-                            val_str = str(val.item())
+                            val_str = str(native_value)
                     else:
                         val_str = str(val)
 

@@ -1,10 +1,12 @@
+from __future__ import annotations
+
 import argparse
 import json
 import logging
 import statistics
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, NoReturn, Optional
 
 from quivra.anomaly.baseline import BaselineStore
 from quivra.anomaly.detectors import get_detector
@@ -19,8 +21,11 @@ from quivra.errors import ExitCode
 
 logger = logging.getLogger(__name__)
 
+if TYPE_CHECKING:
+    from argparse import Namespace
 
-def learn_baselines(args) -> int:
+
+def learn_baselines(args: Namespace) -> int:
     """Learn baselines from historical run data. Returns an exit code.
 
     This returned None while `main.py` called `sys.exit(0)`, so "no history to
@@ -104,7 +109,9 @@ def learn_baselines(args) -> int:
         # Quartiles
         sorted_vals = sorted(values)
 
-        def quantile(p, n=n, sorted_vals=sorted_vals):
+        def quantile(
+            p: float, n: int = n, sorted_vals: list[float] = sorted_vals
+        ) -> float:
             idx = (n - 1) * p
             i = int(idx)
             rem = idx - i
@@ -166,7 +173,7 @@ def learn_baselines(args) -> int:
     return ExitCode.SUCCESS
 
 
-def show_status(args) -> int:
+def show_status(args: Namespace) -> int:
     """Show status of learned baselines. Returns an exit code."""
     store = BaselineStore()
     baselines = store.list_baselines()
@@ -198,7 +205,7 @@ def show_status(args) -> int:
     return ExitCode.SUCCESS
 
 
-def run_detection(args):
+def run_detection(args: Namespace) -> NoReturn:
     """Run anomaly detection on current results."""
     # Import here to avoid circular dependency
     from quivra.cli.main import run_pipeline
@@ -345,7 +352,7 @@ def run_detection(args):
         sys.exit(0)
 
 
-def register_watch_commands(subparsers):
+def register_watch_commands(subparsers: argparse._SubParsersAction) -> None:
     """Register watch subcommands."""
     watch_parser = subparsers.add_parser("watch", help="Anomaly detection commands")
     watch_subparsers = watch_parser.add_subparsers(
