@@ -47,6 +47,64 @@ class MetricCategory(str, Enum):
     OTHER = "other"
 
 
+_BUILTIN_CATEGORY_BY_MODULE: tuple[tuple[str, MetricCategory], ...] = (
+    ("quivra.metrics.cross_table.keys", MetricCategory.UNIQUENESS),
+    ("quivra.metrics.cross_table", MetricCategory.CONSISTENCY),
+    ("quivra.metrics.validity", MetricCategory.VALIDITY),
+    ("quivra.metrics.network", MetricCategory.NETWORK),
+    ("quivra.metrics.basic_stats", MetricCategory.BASIC_STATS),
+    ("quivra.metrics.stats", MetricCategory.BASIC_STATS),
+    ("quivra.metrics.completeness", MetricCategory.COMPLETENESS),
+    ("quivra.metrics.table_checks", MetricCategory.COMPLETENESS),
+    ("quivra.metrics.correlation", MetricCategory.CORRELATION),
+    ("quivra.metrics.consistency_checks", MetricCategory.CONSISTENCY),
+    ("quivra.metrics.stability_checks", MetricCategory.CONSISTENCY),
+    ("quivra.metrics.temporal", MetricCategory.CONSISTENCY),
+    ("quivra.metrics.schema_checks", MetricCategory.VALIDITY),
+    ("quivra.metrics.string_checks", MetricCategory.VALIDITY),
+)
+
+_BUILTIN_CATEGORY_BY_NAME: dict[str, MetricCategory] = {
+    "row_count": MetricCategory.COMPLETENESS,
+    "row_count_range": MetricCategory.COMPLETENESS,
+    "column_null_percentage": MetricCategory.COMPLETENESS,
+    "column_existence": MetricCategory.COMPLETENESS,
+    "data_exists_in_slice": MetricCategory.COMPLETENESS,
+    "column_cardinality": MetricCategory.UNIQUENESS,
+    "column_uniqueness_percentage": MetricCategory.UNIQUENESS,
+    "duplicate_row_count": MetricCategory.UNIQUENESS,
+    "composite_key_unique": MetricCategory.UNIQUENESS,
+    "join_key_uniqueness": MetricCategory.UNIQUENESS,
+    "primary_key_valid": MetricCategory.UNIQUENESS,
+    "unique_key_check": MetricCategory.UNIQUENESS,
+    "column_order_check": MetricCategory.VALIDITY,
+    "freshness_check": MetricCategory.CONSISTENCY,
+    "partition_balance": MetricCategory.CONSISTENCY,
+}
+
+
+def _resolve_category(
+    target: Any, metric_name: str, category: str | MetricCategory
+) -> str | MetricCategory:
+    """Classify core metrics while leaving plugin defaults explicitly open.
+
+    Third-party metrics that omit ``category=`` remain ``other``. Core metrics
+    have a stable module taxonomy, so showing 80 nearly useless ``other`` rows
+    in ``plugins list`` discards information Quivra already owns.
+    """
+    if category != MetricCategory.OTHER:
+        return category
+
+    if inferred := _BUILTIN_CATEGORY_BY_NAME.get(metric_name):
+        return inferred
+
+    module = getattr(target, "__module__", "")
+    for prefix, inferred in _BUILTIN_CATEGORY_BY_MODULE:
+        if module == prefix or module.startswith(prefix + "."):
+            return inferred
+    return category
+
+
 @dataclass
 class MetricMetadata:
     """Metadata for a registered metric.
@@ -285,7 +343,9 @@ def register(
     Args:
         cls_or_fn: The metric class or function to register (when used without parentheses)
         description: Optional explicit description for the metric
-        category: Metric category (use MetricCategory enum or string, default: MetricCategory.OTHER)
+        category: Metric category. Unspecified core metrics are classified by
+            their built-in module; external metrics default to
+            ``MetricCategory.OTHER``.
         capabilities: Set of ScopeCapability requirements for the metric
         returns: Type description of the metric's return value (default: "MetricResult")
         parameters: Optional parameter schema for parameterized metrics.
@@ -368,13 +428,15 @@ def register(
                 set(final_capabilities) if final_capabilities else set()
             )
 
+        final_category = _resolve_category(target, metric_name, category)
+
         if metric_name in _REGISTRY:
             existing_metadata = _REGISTRY[metric_name]
             # Check if metadata matches (ignoring the callable itself which changes on reload)
             # This prevents warning spam during tests/reloads while still catching actual conflicts
             if (
                 existing_metadata.description == metric_description
-                and existing_metadata.category == category
+                and existing_metadata.category == final_category
                 and existing_metadata.capabilities == final_capabilities
                 and existing_metadata.returns == returns
                 and existing_metadata.parameters == parameters
@@ -404,7 +466,7 @@ def register(
             callable=wrapped_callable,
             name=metric_name,
             description=metric_description,
-            category=category,
+            category=final_category,
             capabilities=final_capabilities,
             returns=returns,
             parameters=parameters,
@@ -413,7 +475,7 @@ def register(
         logger.debug(
             "Registered metric: '%s' [category=%s] with description: '%s'",
             metric_name,
-            category,
+            final_category,
             metric_description,
         )
 
