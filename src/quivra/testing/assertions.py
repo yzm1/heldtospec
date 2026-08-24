@@ -5,6 +5,8 @@ from typing import Any
 from quivra.api import ValidationResult
 from quivra.metric_result import MetricResult
 
+_EXPECTED_VALUE_UNSET = object()
+
 
 def _error_rows(result: "ValidationResult") -> list[dict[str, Any]]:
     """The error records in a result, which are not the same as its violations.
@@ -37,7 +39,7 @@ def _error_rows(result: "ValidationResult") -> list[dict[str, Any]]:
 
 def assert_metric_result(
     result: MetricResult,
-    expected_value: Any = None,
+    expected_value: Any = _EXPECTED_VALUE_UNSET,
     expect_error: bool = False,
     expect_details: bool = False,
 ) -> None:
@@ -49,7 +51,8 @@ def assert_metric_result(
     result : MetricResult
         The metric result to check.
     expected_value : Any, optional
-        Expected metric value. If provided, asserts value matches.
+        Expected metric value. If provided (including ``None``), asserts value
+        matches.
     expect_error : bool, default=False
         Whether an error is expected. If True, asserts result.error is not None.
     expect_details : bool, default=False
@@ -70,7 +73,7 @@ def assert_metric_result(
         f"Expected MetricResult, got {type(result)}"
     )
 
-    if expected_value is not None:
+    if expected_value is not _EXPECTED_VALUE_UNSET:
         assert result.value == expected_value, (
             f"Expected value {expected_value}, got {result.value}"
         )

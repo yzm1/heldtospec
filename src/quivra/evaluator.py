@@ -775,6 +775,27 @@ def run_analysis_task(
             has_metric_errors = True
         all_task_results.append(result)
 
+    if not all_task_results:
+        # A task that evaluated no metric is not a successful validation. This
+        # covers empty inputs, filters that select no columns, scopes that yield
+        # no slices, and tasks with no configured checks. Returning success in
+        # any of those cases makes an automation gate fail open.
+        all_task_results.append(
+            {
+                "task_name": task_config.name,
+                "scope": task_config.scope,
+                "column": None,
+                "metric": "EVALUATOR_SETUP_ERROR",
+                "value": "Task produced no metric records",
+                "error": "Task produced no metric records",
+            }
+        )
+        has_metric_errors = True
+        logger.error(
+            "AnalysisTask '%s' produced no metric records; failing closed.",
+            task_config.name,
+        )
+
     logger.info(
         f"AnalysisTask '{task_config.name}' evaluation finished. Generated {len(all_task_results)} result records."
     )

@@ -47,7 +47,7 @@ class RetryPolicy:
             self.initial_delay * (self.backoff_factor ** (attempt - 1)), self.max_delay
         )
         if self.jitter:
-            delay = delay * (0.5 + random.random())
+            delay = min(delay * (0.5 + random.random()), self.max_delay)
         return delay
 
 

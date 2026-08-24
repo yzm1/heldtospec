@@ -31,8 +31,20 @@ def clear_registry_fixture():
     yield
     registry._REGISTRY.clear()
     registry._REGISTRY.update(saved_registry)
-    sys.modules.clear()
-    sys.modules.update(original_modules)
+    # Restore only modules this test module owns. Clearing all of sys.modules
+    # unloads native extensions such as NumPy, which CPython cannot safely load
+    # a second time in the same process.
+    owned_prefixes = (
+        "quivra.metrics",
+        "my_loader_test_plugin",
+        "direct_load_pkg_v2",
+    )
+    for name in list(sys.modules):
+        if name.startswith(owned_prefixes) and name not in original_modules:
+            sys.modules.pop(name, None)
+    for name, module in original_modules.items():
+        if name.startswith(owned_prefixes):
+            sys.modules[name] = module
 
 
 @pytest.fixture
@@ -128,6 +140,21 @@ def test_discover_and_load_all_metrics_full_flow(
     assert "core_metric_loader_test_v2" in registered
     assert "plugin_metric_loader_test_v2" in registered
     assert len(registered) >= 2
+
+
+def test_discovery_restores_metrics_from_cached_builtin_modules():
+    """Clearing the registry must not make cached imports undiscoverable."""
+    import quivra.metrics  # noqa: F401 - populate the import cache first
+
+    registry.clear_registry()
+    assert "quivra.metrics.basic_stats" in sys.modules
+    assert registry.get_all_metrics() == {}
+
+    discover_and_load_all_metrics()
+
+    registered = registry.get_all_metrics()
+    assert "row_count" in registered
+    assert len(registered) >= 80
 
 
 def test_load_metrics_from_package_or_module_direct(tmp_path, monkeypatch, caplog):

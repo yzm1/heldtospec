@@ -4,7 +4,25 @@ import polars as pl
 import pytest
 
 from quivra.config import AnalysisTask
+from quivra.errors import ConfigError
 from quivra.scopes.strategies import WindowedScope, WindowedScopeOptions
+
+
+def test_windowed_strategy_rejects_a_non_temporal_timestamp_column():
+    frame = pl.LazyFrame({"event_time": ["2026-01-01"], "value": [1]})
+    task = AnalysisTask(
+        name="invalid_window",
+        data_source_name="ds",
+        scope="windowed",
+        scope_options={"timestamp_col": "event_time", "window_size": "1d"},
+    )
+    options = WindowedScopeOptions(timestamp_col="event_time", window_size="1d")
+
+    with pytest.raises(
+        ConfigError,
+        match="timestamp_col 'event_time' must be Date or Datetime, got String",
+    ):
+        list(WindowedScope().generate_slices(frame, task, options))
 
 
 def test_windowed_strategy_generation():

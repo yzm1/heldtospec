@@ -519,8 +519,8 @@ def test_run_analysis_task_empty_lazyframe(caplog, registry_cleanup):
     with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
         results, exit_code, _ = run_analysis_task(task, empty_lf, iterator())
 
-    assert len(results) == 0
-    assert exit_code == ExitCode.SUCCESS
+    assert [result["metric"] for result in results] == ["EVALUATOR_SETUP_ERROR"]
+    assert exit_code == ExitCode.METRIC_ERROR
     assert any(
         "Skipping empty data slice" in record.message for record in caplog.records
     )
@@ -551,8 +551,8 @@ def test_run_analysis_task_empty_predictor_target(caplog, registry_cleanup):
     with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
         results, exit_code, _ = run_analysis_task(task, empty_X, iterator())
 
-    assert len(results) == 0
-    assert exit_code == ExitCode.SUCCESS
+    assert [result["metric"] for result in results] == ["EVALUATOR_SETUP_ERROR"]
+    assert exit_code == ExitCode.METRIC_ERROR
     assert any(
         "Skipping empty data slice" in record.message for record in caplog.records
     )
@@ -577,8 +577,8 @@ def test_run_analysis_task_empty_predictor_target_modern_scope(
             iter([((empty_x, empty_y), {"target_column": "target"})]),
         )
 
-    assert results == []
-    assert exit_code == ExitCode.SUCCESS
+    assert [result["metric"] for result in results] == ["EVALUATOR_SETUP_ERROR"]
+    assert exit_code == ExitCode.METRIC_ERROR
     assert any(
         "Skipping empty data slice" in record.message for record in caplog.records
     )
@@ -741,8 +741,8 @@ def test_run_analysis_task_no_slices(caplog, registry_cleanup):
     with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
         results, exit_code, _ = run_analysis_task(task, lf, iterator())
 
-    assert len(results) == 0
-    assert exit_code == ExitCode.SUCCESS
+    assert [result["metric"] for result in results] == ["EVALUATOR_SETUP_ERROR"]
+    assert exit_code == ExitCode.METRIC_ERROR
     assert any("yielded no data slices" in record.message for record in caplog.records)
 
 

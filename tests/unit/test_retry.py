@@ -95,6 +95,18 @@ def test_exponential_backoff(monkeypatch):
     mock_sleep.assert_has_calls([call(10.0), call(20.0)])
 
 
+def test_jitter_never_exceeds_the_configured_maximum(monkeypatch):
+    monkeypatch.setattr("quivra.retry.random.random", lambda: 0.999)
+    policy = RetryPolicy(
+        initial_delay=60.0,
+        max_delay=60.0,
+        backoff_factor=2.0,
+        jitter=True,
+    )
+
+    assert policy.get_delay(3) == 60.0
+
+
 # --- Cancellation and timeout must never be retried ------------------------
 
 

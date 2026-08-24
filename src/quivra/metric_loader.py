@@ -14,6 +14,16 @@ from .config import RootConfig
 from .log import logger
 
 
+def _has_registered_metrics(package_or_module: str) -> bool:
+    """Whether the live registry contains a metric defined by this import."""
+    prefix = package_or_module + "."
+    return any(
+        metadata.callable.__module__ == package_or_module
+        or metadata.callable.__module__.startswith(prefix)
+        for metadata in registry.get_all_metadata().values()
+    )
+
+
 def _load_metrics_from_package_or_module(
     name_to_load: str, package_path_override: Iterable[str] | None = None
 ) -> None:
@@ -25,6 +35,10 @@ def _load_metrics_from_package_or_module(
     """
     logger.debug("Attempting to load metrics from package/module: '%s'", name_to_load)
     try:
+        cached_modules = set(sys.modules)
+        restore_cached_registration = (
+            name_to_load in cached_modules and not _has_registered_metrics(name_to_load)
+        )
         imported_object = importlib.import_module(name_to_load)
         logger.debug("Successfully imported '%s'.", name_to_load)
 
@@ -32,6 +46,12 @@ def _load_metrics_from_package_or_module(
         path_to_walk = package_path_override
         if path_to_walk is None:  # If no override, get path from imported object
             if not hasattr(imported_object, "__path__"):
+                if restore_cached_registration and name_to_load in sys.modules:
+                    # Importing a cached module is a no-op. If its registrations
+                    # were cleared (common in test isolation and supported by
+                    # the public clear_registry helper), execute that module's
+                    # decorators again instead of reporting a false success.
+                    importlib.reload(imported_object)
                 logger.debug(
                     "'%s' is a module, not a package. Assuming metrics registered on its import.",
                     name_to_load,
@@ -72,7 +92,13 @@ def _load_metrics_from_package_or_module(
                     "Attempting import to register metrics from module: %s",
                     module_info.name,
                 )
-                if module_info.name in sys.modules:
+                if module_info.name in cached_modules and restore_cached_registration:
+                    logger.debug(
+                        "Reloading cached module %s to restore its registrations",
+                        module_info.name,
+                    )
+                    importlib.reload(sys.modules[module_info.name])
+                elif module_info.name in sys.modules:
                     # Module already imported — skip reload to avoid expensive
                     # re-execution of module-level code (e.g. numpy, polars).
                     # Metrics registered by @register decorators persist in

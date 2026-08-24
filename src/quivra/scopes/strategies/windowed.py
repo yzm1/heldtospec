@@ -56,11 +56,15 @@ class WindowedScope(Scope):
             raise ScopeError("Internal: options type mismatch")
 
         ts_col = opts.timestamp_col
+        timestamp_dtype = df.collect_schema()[ts_col]
+        if timestamp_dtype != pl.Date and not isinstance(timestamp_dtype, pl.Datetime):
+            raise ConfigError(
+                f"Task '{task.name}', windowed: timestamp_col '{ts_col}' must "
+                f"be Date or Datetime, got {timestamp_dtype}."
+            )
 
         # 1. Get min/max timestamp
         try:
-            # We need to cast to datetime if it's not?
-            # Assuming it is temporal or compatible.
             bounds = df.select(
                 pl.col(ts_col).min().alias("min"), pl.col(ts_col).max().alias("max")
             ).collect()

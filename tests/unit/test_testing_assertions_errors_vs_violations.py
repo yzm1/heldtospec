@@ -160,3 +160,8 @@ class TestMetricResultsAreUnaffected:
     def test_an_unsupported_type_is_refused(self):
         with pytest.raises(TypeError, match="Unsupported result type"):
             assert_no_errors(object())
+
+    def test_a_none_metric_value_can_be_asserted(self):
+        from quivra.testing.assertions import assert_metric_result
+
+        assert_metric_result(MetricResult(value=None), expected_value=None)
