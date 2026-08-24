@@ -49,6 +49,7 @@ Here's a complete custom metric in 5 lines:
 from quivra.registry import register
 import polars as pl
 
+
 @register
 def row_density(df: pl.LazyFrame) -> float:
     """Calculate ratio of rows to columns."""
@@ -84,6 +85,7 @@ Quivra supports two metric patterns: **class-based** and **function-based**.
 from quivra.registry import register
 import polars as pl
 
+
 @register
 def column_entropy(df: pl.LazyFrame) -> float | None:
     """Calculate Shannon entropy of a column."""
@@ -91,19 +93,19 @@ def column_entropy(df: pl.LazyFrame) -> float | None:
     col_names = schema.names()
     if not col_names:
         return None
-    
+
     col_name = col_names[0]
     values = df.select(col_name).collect().to_series()
-    
+
     # Calculate probability distribution
     value_counts = values.value_counts()
     probabilities = value_counts.select(pl.col("count") / values.len())
-    
+
     # Shannon entropy: -sum(p * log2(p))
     entropy = probabilities.select(
         (-pl.col("count") * pl.col("count").log()).sum()
     ).item()
-    
+
     return entropy if entropy is not None else 0.0
 ```
 
@@ -125,40 +127,43 @@ from quivra.registry import register
 import polars as pl
 from quivra.log import logger
 
+
 @register
 class RevenueValidation:
     """Validate transaction revenue against business rules."""
-    
+
     name = "revenue_validation"  # Explicit name (optional, defaults to class name)
-    
+
     # Class-level configuration
     MIN_REVENUE = 0.01
     MAX_REVENUE = 100000.0
-    
+
     def __call__(self, df: pl.LazyFrame) -> dict[str, float]:
         """Check percentage of valid transactions."""
-        
+
         schema = df.collect_schema()
         if "revenue" not in schema.names():
             logger.warning(f"Column 'revenue' not found. Returning default.")
-            return {
-                "valid_percentage": 0.0,
-                "below_min": 100.0,
-                "above_max": 0.0
-            }
-        
-        stats = df.select([
-            pl.col("revenue").is_not_null().sum().alias("total_count"),
-            ((pl.col("revenue") >= self.MIN_REVENUE) & 
-             (pl.col("revenue") <= self.MAX_REVENUE)).sum().alias("valid_count"),
-            (pl.col("revenue") < self.MIN_REVENUE).sum().alias("below_min_count"),
-            (pl.col("revenue") > self.MAX_REVENUE).sum().alias("above_max_count"),
-        ]).collect()
-        
+            return {"valid_percentage": 0.0, "below_min": 100.0, "above_max": 0.0}
+
+        stats = df.select(
+            [
+                pl.col("revenue").is_not_null().sum().alias("total_count"),
+                (
+                    (pl.col("revenue") >= self.MIN_REVENUE)
+                    & (pl.col("revenue") <= self.MAX_REVENUE)
+                )
+                .sum()
+                .alias("valid_count"),
+                (pl.col("revenue") < self.MIN_REVENUE).sum().alias("below_min_count"),
+                (pl.col("revenue") > self.MAX_REVENUE).sum().alias("above_max_count"),
+            ]
+        ).collect()
+
         total = stats.item(0, "total_count")
         if total == 0:
             return {"valid_percentage": 100.0, "below_min": 0.0, "above_max": 0.0}
-        
+
         return {
             "valid_percentage": (stats.item(0, "valid_count") / total) * 100,
             "below_min": (stats.item(0, "below_min_count") / total) * 100,
@@ -185,34 +190,37 @@ Parameterized metrics accept configuration via `parameters`, enabling flexible, 
 from quivra.registry import register
 import polars as pl
 
+
 @register(
     description="Check if values exceed a threshold",
     parameters={
         "threshold": {
             "type": float,
             "required": True,
-            "description": "Minimum value threshold"
+            "description": "Minimum value threshold",
         }
-    }
+    },
 )
 def threshold_check(df: pl.LazyFrame, threshold: float) -> float:
     """Calculate percentage of values above threshold."""
-    
+
     schema = df.collect_schema()
     col_name = schema.names()[0]
-    
+
     if not schema[col_name].is_numeric():
         return 0.0
-    
-    stats = df.select([
-        pl.col(col_name).is_not_null().sum().alias("total"),
-        (pl.col(col_name) > threshold).sum().alias("above_threshold"),
-    ]).collect()
-    
+
+    stats = df.select(
+        [
+            pl.col(col_name).is_not_null().sum().alias("total"),
+            (pl.col(col_name) > threshold).sum().alias("above_threshold"),
+        ]
+    ).collect()
+
     total = stats.item(0, "total")
     if total == 0:
         return 100.0
-    
+
     above = stats.item(0, "above_threshold")
     return (above / total) * 100.0
 ```
@@ -253,48 +261,48 @@ not a list of column names.
         "min_value": {
             "type": float,
             "required": True,
-            "description": "Inclusive minimum"
+            "description": "Inclusive minimum",
         },
         "max_value": {
             "type": float,
             "required": True,
-            "description": "Inclusive maximum"
+            "description": "Inclusive maximum",
         },
         "strict": {
             "type": bool,
             "required": False,
             "default": True,
-            "description": "If True, return 0 for non-numeric columns"
-        }
-    }
+            "description": "If True, return 0 for non-numeric columns",
+        },
+    },
 )
 def bounded_range_check(
-    df: pl.LazyFrame, 
-    min_value: float, 
-    max_value: float,
-    strict: bool = True
+    df: pl.LazyFrame, min_value: float, max_value: float, strict: bool = True
 ) -> float | None:
     """Check percentage of values in [min_value, max_value]."""
-    
+
     schema = df.collect_schema()
     col_name = schema.names()[0]
-    
+
     if not schema[col_name].is_numeric():
         return 0.0 if strict else None
-    
+
     if min_value > max_value:
         raise ValueError(f"min_value ({min_value}) > max_value ({max_value})")
-    
-    stats = df.select([
-        pl.col(col_name).is_not_null().sum().alias("total"),
-        ((pl.col(col_name) >= min_value) & 
-         (pl.col(col_name) <= max_value)).sum().alias("in_range"),
-    ]).collect()
-    
+
+    stats = df.select(
+        [
+            pl.col(col_name).is_not_null().sum().alias("total"),
+            ((pl.col(col_name) >= min_value) & (pl.col(col_name) <= max_value))
+            .sum()
+            .alias("in_range"),
+        ]
+    ).collect()
+
     total = stats.item(0, "total")
     if total == 0:
         return 100.0
-    
+
     in_range = stats.item(0, "in_range")
     return (in_range / total) * 100.0
 ```
@@ -333,27 +341,24 @@ parameters = {
         "columns": {
             "type": list,
             "required": True,
-            "description": "List of column names to check"
+            "description": "List of column names to check",
         },
         "allow_nulls": {
             "type": bool,
             "required": False,
             "default": False,
-            "description": "Whether to allow null values"
+            "description": "Whether to allow null values",
         },
         "max_violations": {
             "type": int,
             "required": False,
             "default": 0,
-            "description": "Maximum number of violations allowed"
-        }
+            "description": "Maximum number of violations allowed",
+        },
     }
 )
 def multi_column_validation(
-    df: pl.LazyFrame,
-    columns: list,
-    allow_nulls: bool = False,
-    max_violations: int = 0
+    df: pl.LazyFrame, columns: list, allow_nulls: bool = False, max_violations: int = 0
 ) -> dict:
     """Validate multiple columns against constraints."""
     # Implementation here
@@ -372,35 +377,35 @@ Return dictionaries when a metric computes multiple related values:
 @register
 def distribution_stats(df: pl.LazyFrame) -> dict[str, float | None]:
     """Calculate distribution statistics for a column."""
-    
+
     schema = df.collect_schema()
     col_name = schema.names()[0]
-    
+
     if not schema[col_name].is_numeric():
-        return {
-            "mean": None,
-            "median": None,
-            "skewness": None,
-            "kurtosis": None
-        }
-    
+        return {"mean": None, "median": None, "skewness": None, "kurtosis": None}
+
     collected = df.select(col_name).collect().to_series()
-    
+
     # Calculate moments
     mean_val = collected.mean()
     median_val = collected.median()
-    
+
     # Skewness and kurtosis require custom calculations
     # (simplified example)
     centered = collected - mean_val
     std = collected.std()
-    
+
     if std == 0:
-        return {"mean": mean_val, "median": median_val, "skewness": 0.0, "kurtosis": 0.0}
-    
-    skewness = (centered ** 3).mean() / (std ** 3)
-    kurtosis = (centered ** 4).mean() / (std ** 4) - 3
-    
+        return {
+            "mean": mean_val,
+            "median": median_val,
+            "skewness": 0.0,
+            "kurtosis": 0.0,
+        }
+
+    skewness = (centered**3).mean() / (std**3)
+    kurtosis = (centered**4).mean() / (std**4) - 3
+
     return {
         "mean": float(mean_val) if mean_val is not None else None,
         "median": float(median_val) if median_val is not None else None,
@@ -444,49 +449,47 @@ from quivra.registry import register
 from quivra.capabilities import ScopeCapability
 import polars as pl
 
+
 @register
 class SequentialDriftDetector:
     """Detect drift in sequential data (requires ordering)."""
-    
+
     name = "sequential_drift"
     requires_capabilities: set[ScopeCapability] = {
         ScopeCapability.ACCEPTS_DATASOURCE_ORDERING,
-        ScopeCapability.ITERATES_OVER_COLUMNS
+        ScopeCapability.ITERATES_OVER_COLUMNS,
     }
-    
+
     def __call__(self, df: pl.LazyFrame) -> dict[str, float | None]:
         """Calculate drift metrics for ordered data."""
-        
+
         schema = df.collect_schema()
         col_name = schema.names()[0]
-        
+
         if not schema[col_name].is_numeric():
             return {"drift": None, "trend": None}
-        
+
         values = df.select(col_name).collect().to_series().drop_nulls()
-        
+
         if len(values) < 2:
             return {"drift": 0.0, "trend": 0.0}
-        
+
         # Drift: difference between first and last
         drift = abs(float(values[-1]) - float(values[0]))
-        
+
         # Trend: linear regression slope (simplified)
         x = pl.Series("x", range(len(values)))
         y = values.cast(pl.Float64)
-        
+
         # Simple linear fit
         x_mean = x.mean()
         y_mean = y.mean()
         numerator = ((x - x_mean) * (y - y_mean)).sum()
         denominator = ((x - x_mean) ** 2).sum()
-        
+
         trend = float(numerator / denominator) if denominator != 0 else 0.0
-        
-        return {
-            "drift": drift,
-            "trend": trend
-        }
+
+        return {"drift": drift, "trend": trend}
 ```
 
 **Usage:** Config validation accepts this metric only with scopes that provide
@@ -655,9 +658,11 @@ validate:
     # `results` is a Polars DataFrame with one row per (task, metric, column).
     assert result.passed
     assert result.exit_code == 0
-    row = result.results.filter(pl.col("metric") == "threshold_check").row(0, named=True)
+    row = result.results.filter(pl.col("metric") == "threshold_check").row(
+        0, named=True
+    )
     assert row["column"] == "score"
-    assert row["value"] == 60.0     # 3 of 5 values are above 0.8
+    assert row["value"] == 60.0  # 3 of 5 values are above 0.8
     assert result.violations == []
 ```
 
@@ -723,38 +728,38 @@ project package first.
         "sla_ms": {
             "type": float,
             "required": True,
-            "description": "SLA threshold in milliseconds"
+            "description": "SLA threshold in milliseconds",
         },
         "percentile": {
             "type": int,
             "required": False,
             "default": 95,
-            "description": "Percentile to check (e.g., 95 for P95)"
-        }
-    }
+            "description": "Percentile to check (e.g., 95 for P95)",
+        },
+    },
 )
 def sla_compliance(df: pl.LazyFrame, sla_ms: float, percentile: int = 95) -> dict:
     """Check SLA compliance for response times."""
-    
+
     schema = df.collect_schema()
     if "response_time_ms" not in schema.names():
         return {"compliance_pct": None, "p_value": None, "violations": None}
-    
+
     col = df.select("response_time_ms").collect().to_series()
-    
+
     # Calculate percentile value
     p_value = col.quantile(percentile / 100.0)
-    
+
     # Check compliance
     below_sla = (col <= sla_ms).sum()
     total = col.len()
-    
+
     compliance_pct = (below_sla / total) * 100 if total > 0 else 100.0
-    
+
     return {
         "compliance_pct": compliance_pct,
         "p_value": float(p_value),
-        "violations": total - below_sla
+        "violations": total - below_sla,
     }
 ```
 
@@ -765,59 +770,55 @@ def sla_compliance(df: pl.LazyFrame, sla_ms: float, percentile: int = 95) -> dic
 ```python
 from datetime import datetime, timedelta
 
+
 @register(
     description="Check if data is fresh (within max_age)",
     parameters={
         "max_age_hours": {
             "type": int,
             "required": True,
-            "description": "Maximum age in hours"
+            "description": "Maximum age in hours",
         },
         "timestamp_column": {
             "type": str,
             "required": False,
             "default": "timestamp",
-            "description": "Name of timestamp column"
-        }
-    }
+            "description": "Name of timestamp column",
+        },
+    },
 )
 def data_freshness_check(
-    df: pl.LazyFrame,
-    max_age_hours: int,
-    timestamp_column: str = "timestamp"
+    df: pl.LazyFrame, max_age_hours: int, timestamp_column: str = "timestamp"
 ) -> dict:
     """Check percentage of records within freshness threshold."""
-    
+
     schema = df.collect_schema()
     if timestamp_column not in schema.names():
         return {"fresh_pct": None, "oldest_age_hours": None}
-    
+
     now = datetime.now()
     threshold = now - timedelta(hours=max_age_hours)
-    
+
     data = df.select(timestamp_column).collect()
     timestamps = data[timestamp_column]
-    
+
     # Convert to datetime if needed
     if not timestamps.dtype.is_temporal():
         timestamps = pl.Series(
             [datetime.fromisoformat(str(t)) for t in timestamps if t is not None]
         )
-    
+
     # Check freshness
     fresh_count = (timestamps >= threshold).sum()
     total = timestamps.len()
-    
+
     fresh_pct = (fresh_count / total) * 100 if total > 0 else 100.0
-    
+
     # Find oldest record
     oldest = timestamps.min()
     oldest_age_hours = (now - oldest).total_seconds() / 3600 if oldest else 0
-    
-    return {
-        "fresh_pct": fresh_pct,
-        "oldest_age_hours": oldest_age_hours
-    }
+
+    return {"fresh_pct": fresh_pct, "oldest_age_hours": oldest_age_hours}
 ```
 
 ---
@@ -832,41 +833,41 @@ def data_freshness_check(
             "type": float,
             "required": False,
             "default": 1.5,
-            "description": "IQR multiplier for outlier detection"
+            "description": "IQR multiplier for outlier detection",
         }
-    }
+    },
 )
 def iqr_anomaly_detection(df: pl.LazyFrame, iqr_multiplier: float = 1.5) -> dict:
     """Detect anomalies using Interquartile Range method."""
-    
+
     schema = df.collect_schema()
     col_name = schema.names()[0]
-    
+
     if not schema[col_name].is_numeric():
         return {"anomaly_pct": None, "anomaly_count": 0}
-    
+
     values = df.select(col_name).collect().to_series()
-    
+
     # Calculate quartiles
     q1 = values.quantile(0.25)
     q3 = values.quantile(0.75)
     iqr = q3 - q1
-    
+
     # Define bounds
     lower_bound = q1 - (iqr_multiplier * iqr)
     upper_bound = q3 + (iqr_multiplier * iqr)
-    
+
     # Count anomalies
     anomalies = ((values < lower_bound) | (values > upper_bound)).sum()
     total = values.len()
-    
+
     anomaly_pct = (anomalies / total) * 100 if total > 0 else 0.0
-    
+
     return {
         "anomaly_pct": anomaly_pct,
         "anomaly_count": int(anomalies),
         "lower_bound": float(lower_bound),
-        "upper_bound": float(upper_bound)
+        "upper_bound": float(upper_bound),
     }
 ```
 
@@ -885,6 +886,7 @@ Polars' lazy evaluation is the foundation of Quivra's performance. Avoid unneces
 def bad_metric(df: pl.LazyFrame) -> float:
     collected = df.collect()  # Forces full materialization
     return collected.height
+
 
 # ✅ GOOD: Defers collection until the final moment
 def good_metric(df: pl.LazyFrame) -> float:
@@ -907,17 +909,17 @@ def good_metric(df: pl.LazyFrame) -> float:
 # ❌ BAD: Multiple unnecessary collections
 def wasteful_metric(df: pl.LazyFrame) -> dict:
     schema = df.collect().schema  # ❌ Collected for schema
-    count = df.collect().height   # ❌ Collected again
+    count = df.collect().height  # ❌ Collected again
     mean = df.collect()["value"].mean()  # ❌ Third collection!
     return {"count": count, "mean": mean}
+
 
 # ✅ GOOD: Single collection at the end
 def efficient_metric(df: pl.LazyFrame) -> dict:
     schema = df.collect_schema()  # ✅ No collection needed
-    result = df.select([
-        pl.len().alias("count"),
-        pl.col("value").mean().alias("mean")
-    ]).collect()  # ✅ Single collection
+    result = df.select(
+        [pl.len().alias("count"), pl.col("value").mean().alias("mean")]
+    ).collect()  # ✅ Single collection
     return result.to_dicts()[0]
 ```
 
@@ -1001,18 +1003,19 @@ Use Quivra's logger for debugging:
 ```python
 from quivra.log import logger
 
+
 @register
 def debug_metric(df: pl.LazyFrame) -> float:
     """Example with debugging logs."""
-    
+
     logger.debug("debug_metric: Starting execution")
-    
+
     schema = df.collect_schema()
     logger.debug(f"debug_metric: Schema = {schema}")
-    
+
     result = df.select(pl.len()).collect().item()
     logger.info(f"debug_metric: Row count = {result}")
-    
+
     return float(result)
 ```
 
@@ -1026,15 +1029,16 @@ Use type hints for better IDE support and documentation:
 from typing import Optional
 import polars as pl
 
+
 @register
 def typed_metric(df: pl.LazyFrame) -> Optional[float]:
     """Fully typed metric function."""
     schema: pl.Schema = df.collect_schema()
     col_names: list[str] = schema.names()
-    
+
     if not col_names:
         return None
-    
+
     result: Optional[float] = df.select(pl.len()).collect().item()
     return float(result) if result is not None else None
 ```
@@ -1053,27 +1057,27 @@ Write clear docstrings:
             "type": float,
             "required": False,
             "default": 3.0,
-            "description": "Z-score threshold (typically 2-3)"
+            "description": "Z-score threshold (typically 2-3)",
         }
-    }
+    },
 )
 def z_score_outliers(df: pl.LazyFrame, threshold: float = 3.0) -> dict:
     """Detect outliers using Z-score method.
-    
+
     Args:
         df: LazyFrame containing single numeric column
         threshold: Z-score threshold (values beyond ±threshold are outliers)
-    
+
     Returns:
         Dictionary with:
             - outlier_pct: Percentage of outliers
             - outlier_count: Number of outliers
             - mean: Column mean
             - stddev: Column standard deviation
-    
+
     Raises:
         ValueError: If threshold is negative
-    
+
     Examples:
         >>> df = pl.LazyFrame({"values": [1, 2, 3, 100]})
         >>> result = z_score_outliers(df, threshold=2.0)
@@ -1082,7 +1086,7 @@ def z_score_outliers(df: pl.LazyFrame, threshold: float = 3.0) -> dict:
     """
     if threshold < 0:
         raise ValueError(f"threshold must be non-negative, got {threshold}")
-    
+
     # Implementation...
 ```
 
@@ -1103,8 +1107,7 @@ def register(
     capabilities: set | None = None,
     returns: str = "MetricResult",
     parameters: dict[str, dict[str, Any]] | None = None,
-) -> Callable:
-    ...
+) -> Callable: ...
 ```
 
 **Parameters:**
@@ -1127,27 +1130,29 @@ Use the `MetricCategory` enum for standardized categorization:
 from quivra.registry import MetricCategory
 
 # Available categories:
-MetricCategory.BASIC_STATS     # Statistical measures (mean, median, std, min, max)
-MetricCategory.COMPLETENESS    # Data presence checks (null %, row counts)
-MetricCategory.VALIDITY        # Data format validation (range, enum, regex)
-MetricCategory.CONSISTENCY     # Cross-record consistency (stability, anomalies)
-MetricCategory.UNIQUENESS      # Uniqueness and cardinality metrics
-MetricCategory.CORRELATION     # Correlation analysis (Pearson r)
-MetricCategory.QUALITY         # LLM/ML quality assessment
-MetricCategory.NETWORK         # Network/URL validation
-MetricCategory.OTHER           # Miscellaneous (default)
+MetricCategory.BASIC_STATS  # Statistical measures (mean, median, std, min, max)
+MetricCategory.COMPLETENESS  # Data presence checks (null %, row counts)
+MetricCategory.VALIDITY  # Data format validation (range, enum, regex)
+MetricCategory.CONSISTENCY  # Cross-record consistency (stability, anomalies)
+MetricCategory.UNIQUENESS  # Uniqueness and cardinality metrics
+MetricCategory.CORRELATION  # Correlation analysis (Pearson r)
+MetricCategory.QUALITY  # LLM/ML quality assessment
+MetricCategory.NETWORK  # Network/URL validation
+MetricCategory.OTHER  # Miscellaneous (default)
 ```
 
 **Example usage:**
 ```python
 from quivra.registry import register, MetricCategory
 
+
 @register(
     category=MetricCategory.COMPLETENESS,
-    description="Percentage of null values in a column"
+    description="Percentage of null values in a column",
 )
 class ColumnNullPercentage:
     name = "column_null_percentage"
+
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
         # Implementation
         pass
@@ -1160,6 +1165,7 @@ class ColumnNullPercentage:
 **Non-parameterized (MetricResult):**
 ```python
 from quivra.metric_result import MetricResult
+
 
 def metric_name(df: pl.LazyFrame) -> MetricResult:
     return MetricResult(value=42.5)
@@ -1191,10 +1197,10 @@ Always prefer returning `MetricResult` for new metrics:
 from quivra.metric_result import MetricResult
 
 MetricResult(
-    value=85.0,                      # Primary metric value (required)
-    details={"min": 10, "max": 100}, # Additional information (optional)
-    error="Error message",           # Error details if failed (optional)
-    metadata={"time_ms": 123}        # Execution metadata (optional)
+    value=85.0,  # Primary metric value (required)
+    details={"min": 10, "max": 100},  # Additional information (optional)
+    error="Error message",  # Error details if failed (optional)
+    metadata={"time_ms": 123},  # Execution metadata (optional)
 )
 ```
 

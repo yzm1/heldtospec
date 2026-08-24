@@ -435,11 +435,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ```python
 # src/quivra/ingest.py - Add to _LOADERS dict
 
+
 @functools.lru_cache(maxsize=_CACHE_SIZE)
 def _read_parquet(path_str: str) -> pl.LazyFrame:
     """Reads a Parquet file lazily using Polars scan_parquet."""
     logger.debug(f"Reading Parquet: {path_str}")
     return pl.scan_parquet(path_str)
+
 
 _LOADERS = {
     ".csv": _read_csv,
@@ -476,11 +478,22 @@ def test_load_parquet_file(tmp_path):
 ```python
 # src/quivra/ingest.py
 
-_REMOTE_SCHEMES = ("s3://", "http://", "https://", "gs://", "gcs://", "az://", "abfs://", "abfss://")
+_REMOTE_SCHEMES = (
+    "s3://",
+    "http://",
+    "https://",
+    "gs://",
+    "gcs://",
+    "az://",
+    "abfs://",
+    "abfss://",
+)
+
 
 def _is_remote_path(path: str) -> bool:
     """Check if path is a remote URL."""
     return path.startswith(_REMOTE_SCHEMES)
+
 
 def _get_extension(path: str) -> str:
     """Extract file extension, handling query params in URLs."""
@@ -488,21 +501,24 @@ def _get_extension(path: str) -> str:
     clean_path = path.split("?")[0].split("#")[0]
     return pathlib.Path(clean_path).suffix.lower()
 
+
 def load_file(fs: FileSource) -> pl.LazyFrame:
     """Load a file from local path or remote URL."""
     path_str = fs.path
-    
+
     if not path_str:
         raise ConfigError(f"FileSource '{fs.alias}' has no path specified")
-    
+
     ext = _get_extension(path_str)
-    
+
     # Route to appropriate loader
     if ext in (".parquet", ".pq", ".parq"):
         try:
             lf = pl.scan_parquet(path_str)
         except Exception as e:
-            raise DataIngestError(f"Failed to read Parquet from '{path_str}': {e}") from e
+            raise DataIngestError(
+                f"Failed to read Parquet from '{path_str}': {e}"
+            ) from e
     elif ext == ".csv":
         try:
             lf = pl.scan_csv(path_str, infer_schema_length=1000)
@@ -514,7 +530,9 @@ def load_file(fs: FileSource) -> pl.LazyFrame:
             try:
                 lf = pl.read_json(path_str).lazy()
             except Exception as e:
-                raise DataIngestError(f"Failed to read JSON from '{path_str}': {e}") from e
+                raise DataIngestError(
+                    f"Failed to read JSON from '{path_str}': {e}"
+                ) from e
         else:
             # Local JSON uses existing path
             lf = _read_json_base(path_str).lazy()
@@ -523,10 +541,10 @@ def load_file(fs: FileSource) -> pl.LazyFrame:
             f"Unsupported file extension '{ext}' for '{path_str}'. "
             f"Supported: .csv, .json, .parquet, .pq"
         )
-    
+
     # Apply column selection, rename, row_query, etc. (existing logic)
     # ...
-    
+
     return lf
 ```
 
@@ -635,22 +653,24 @@ import os
 import re
 from ..errors import ConfigError
 
-_ENV_VAR_PATTERN = re.compile(r'\$\{([^}]+)\}|\$([A-Za-z_][A-Za-z0-9_]*)')
+_ENV_VAR_PATTERN = re.compile(r"\$\{([^}]+)\}|\$([A-Za-z_][A-Za-z0-9_]*)")
+
 
 def substitute_env_vars(value: str, strict: bool = True) -> str:
     """
     Replace ${VAR} or $VAR with environment variable values.
-    
+
     Args:
         value: String potentially containing env var references
         strict: If True, raise on missing vars. If False, leave unreplaced.
-    
+
     Returns:
         String with env vars substituted
-    
+
     Raises:
         ConfigError: If strict=True and env var is not set
     """
+
     def replacer(match: re.Match) -> str:
         var_name = match.group(1) or match.group(2)
         env_value = os.environ.get(var_name)
@@ -662,8 +682,9 @@ def substitute_env_vars(value: str, strict: bool = True) -> str:
                 )
             return match.group(0)  # Leave unreplaced
         return env_value
-    
+
     return _ENV_VAR_PATTERN.sub(replacer, value)
+
 
 def substitute_in_config(data: dict) -> dict:
     """Recursively substitute env vars in all string values."""
@@ -692,7 +713,8 @@ data_sources:
 def test_env_var_substitution(monkeypatch):
     monkeypatch.setenv("MY_PATH", "/data/test")
     assert substitute_env_vars("${MY_PATH}/file.csv") == "/data/test/file.csv"
-    
+
+
 def test_env_var_missing_strict():
     with pytest.raises(ConfigError, match="MISSING_VAR"):
         substitute_env_vars("${MISSING_VAR}/file.csv", strict=True)
@@ -722,6 +744,7 @@ quivra -c config.yaml                 # Normal run (existing behavior)
 ```python
 # src/quivra/cli/commands.py
 
+
 def cmd_validate(config_paths: list[Path]) -> int:
     """Validate configuration without executing metrics."""
     try:
@@ -729,33 +752,33 @@ def cmd_validate(config_paths: list[Path]) -> int:
     except ConfigError as e:
         print_error(e)
         return 1
-    
+
     errors: list[ValidationError] = []
     warnings: list[str] = []
-    
+
     # Validate each data source
     for ds in config.data_sources:
         ds_errors, ds_warnings = validate_data_source(ds)
         errors.extend(ds_errors)
         warnings.extend(ds_warnings)
-    
+
     # Validate each analysis task
     for task in config.analysis_tasks:
         task_errors, task_warnings = validate_analysis_task(task, config.data_sources)
         errors.extend(task_errors)
         warnings.extend(task_warnings)
-    
+
     # Output results
     if warnings:
         for w in warnings:
             console.print(f"[yellow]⚠ {w}[/yellow]")
-    
+
     if errors:
         console.print(f"\n[red]✗ Validation failed with {len(errors)} error(s)[/red]\n")
         for e in errors:
             print_validation_error(e)
         return 1
-    
+
     console.print(f"[green]✓ Configuration is valid[/green]")
     console.print(f"  Data sources: {len(config.data_sources)}")
     console.print(f"  Analysis tasks: {len(config.analysis_tasks)}")
@@ -801,33 +824,39 @@ from rich.panel import Panel
 
 console = Console()
 
+
 @dataclass
 class QuivraUserError:
     """User-facing error with context."""
+
     title: str
     message: str
     location: str | None = None
     suggestion: str | None = None
     available_options: list[str] | None = None
 
+
 def print_error(error: QuivraUserError):
     """Print a formatted error panel."""
     lines = [error.message]
-    
+
     if error.location:
         lines.append(f"\n[dim]Location: {error.location}[/dim]")
-    
+
     if error.suggestion:
         lines.append(f"\n[cyan]Did you mean: {error.suggestion}?[/cyan]")
-    
+
     if error.available_options and len(error.available_options) <= 10:
         lines.append(f"\n[dim]Available: {', '.join(error.available_options)}[/dim]")
-    
-    console.print(Panel(
-        "\n".join(lines),
-        title=f"[red]{error.title}[/red]",
-        border_style="red",
-    ))
+
+    console.print(
+        Panel(
+            "\n".join(lines),
+            title=f"[red]{error.title}[/red]",
+            border_style="red",
+        )
+    )
+
 
 def suggest_similar(typo: str, options: list[str], n: int = 3) -> str | None:
     """Find similar options for typo correction."""
@@ -854,41 +883,40 @@ from enum import Enum
 import polars as pl
 from tabulate import tabulate
 
+
 class OutputFormat(str, Enum):
     MARKDOWN = "markdown"
     JSON = "json"
     CSV = "csv"
     PARQUET = "parquet"
 
+
 def output_results(
-    results: pl.DataFrame, 
-    format: OutputFormat, 
-    output_path: str | None = None
+    results: pl.DataFrame, format: OutputFormat, output_path: str | None = None
 ) -> None:
     """Write results in the specified format."""
-    
+
     if format == OutputFormat.MARKDOWN:
-        print(tabulate(
-            results.to_pandas(), 
-            headers="keys", 
-            tablefmt="pipe",
-            showindex=False
-        ))
-    
+        print(
+            tabulate(
+                results.to_pandas(), headers="keys", tablefmt="pipe", showindex=False
+            )
+        )
+
     elif format == OutputFormat.JSON:
         json_str = results.write_json(row_oriented=True)
         if output_path:
             Path(output_path).write_text(json_str)
         else:
             print(json_str)
-    
+
     elif format == OutputFormat.CSV:
         csv_str = results.write_csv()
         if output_path:
             Path(output_path).write_text(csv_str)
         else:
             print(csv_str)
-    
+
     elif format == OutputFormat.PARQUET:
         if not output_path:
             raise ConfigError(
@@ -913,6 +941,7 @@ def output_results(
 **Implementation**:
 ```python
 # src/quivra/errors.py
+
 
 class ExitCode:
     SUCCESS = 0
@@ -1074,6 +1103,7 @@ Total: 18 metrics (12 built-in, 6 custom)
 @register
 class ColumnNullPercentage:
     name = "column_null_percentage"
+
     def __call__(self, df): ...
 ```
 
@@ -1087,8 +1117,8 @@ class ColumnNullPercentage:
     parameters=None,  # No parameters for this metric
 )
 class ColumnNullPercentage:
-    def __call__(self, df: pl.LazyFrame) -> float:
-        ...
+    def __call__(self, df: pl.LazyFrame) -> float: ...
+
 
 @register(
     category="validity",
@@ -1096,16 +1126,19 @@ class ColumnNullPercentage:
     returns="float",
     parameters={
         "pattern": {"type": "str", "required": True, "description": "Regex pattern"},
-        "ignore_nulls": {"type": "bool", "default": True, "description": "Exclude nulls"},
+        "ignore_nulls": {
+            "type": "bool",
+            "default": True,
+            "description": "Exclude nulls",
+        },
     },
 )
 class ColumnRegexMatch:
     def __init__(self, pattern: str, ignore_nulls: bool = True):
         self.pattern = pattern
         self.ignore_nulls = ignore_nulls
-    
-    def __call__(self, df: pl.LazyFrame) -> float:
-        ...
+
+    def __call__(self, df: pl.LazyFrame) -> float: ...
 ```
 
 **Decorator Implementation**:
@@ -1115,9 +1148,11 @@ class ColumnRegexMatch:
 from dataclasses import dataclass
 from typing import Any
 
+
 @dataclass
 class MetricMetadata:
     """Metadata about a registered metric."""
+
     name: str
     category: str
     description: str
@@ -1126,7 +1161,9 @@ class MetricMetadata:
     requires_capabilities: set[ViewCapability]
     callable: Callable
 
+
 _REGISTRY: dict[str, MetricMetadata] = {}
+
 
 def register(
     cls_or_fn=None,
@@ -1139,21 +1176,24 @@ def register(
 ):
     """
     Decorator to register a metric class or function.
-    
+
     Can be used with or without arguments:
         @register
         class MyMetric: ...
-        
+
         @register(category="validity", description="...")
         class MyMetric: ...
     """
+
     def decorator(cls_or_fn_inner):
         # Determine metric name
-        metric_name = name or getattr(cls_or_fn_inner, "name", None) or cls_or_fn_inner.__name__
-        
+        metric_name = (
+            name or getattr(cls_or_fn_inner, "name", None) or cls_or_fn_inner.__name__
+        )
+
         # Get or infer capabilities
         caps = getattr(cls_or_fn_inner, "requires_capabilities", set())
-        
+
         # Create metadata
         metadata = MetricMetadata(
             name=metric_name,
@@ -1164,15 +1204,15 @@ def register(
             requires_capabilities=caps,
             callable=cls_or_fn_inner,
         )
-        
+
         if metric_name in _REGISTRY:
             logger.warning(f"Re-registering metric '{metric_name}'")
-        
+
         _REGISTRY[metric_name] = metadata
-        
+
         # Return wrapped callable
         return _wrap_metric(cls_or_fn_inner, metric_name)
-    
+
     # Handle @register vs @register(...)
     if cls_or_fn is not None:
         return decorator(cls_or_fn)
@@ -1210,14 +1250,18 @@ analysis_tasks:
 ```python
 # src/quivra/config.py
 
+
 class MetricSpec(BaseModel):
     """Specification for a parameterized metric."""
+
     name: str
     params: dict[str, Any] = Field(default_factory=dict)
+
 
 class ColumnMetricRule(BaseModel):
     cols: list[str]
     metrics: list[str | MetricSpec]  # Allow both simple and parameterized
+
 
 # Helper to normalize
 def normalize_metric_spec(spec: str | MetricSpec | dict) -> MetricSpec:
@@ -1232,10 +1276,11 @@ def normalize_metric_spec(spec: str | MetricSpec | dict) -> MetricSpec:
 ```python
 # src/quivra/evaluator.py
 
+
 def get_metric_callable(spec: MetricSpec) -> Callable:
     """Get a callable metric, instantiated with params if needed."""
     metadata = registry.get_metadata(spec.name)
-    
+
     if spec.params:
         # Metric needs instantiation with parameters
         metric_class = metadata.callable
@@ -1277,6 +1322,7 @@ import polars as pl
 from quivra.registry import register
 from quivra.capabilities import ViewCapability
 
+
 @register(
     category="validity",
     description="Percentage of string values matching a regex pattern.",
@@ -1288,33 +1334,33 @@ from quivra.capabilities import ViewCapability
 )
 class ColumnRegexMatch:
     requires_capabilities = {ViewCapability.ITERATES_OVER_COLUMNS}
-    
+
     def __init__(self, pattern: str, ignore_nulls: bool = True):
         self.pattern = re.compile(pattern)
         self.ignore_nulls = ignore_nulls
-    
+
     def __call__(self, df: pl.LazyFrame) -> float | None:
         schema = df.collect_schema()
         if not schema.names():
             return None
-        
+
         col_name = schema.names()[0]
-        
+
         # Collect the column
         series = df.select(pl.col(col_name)).collect().to_series()
-        
+
         if self.ignore_nulls:
             series = series.drop_nulls()
-        
+
         if len(series) == 0:
             return 100.0  # No values to check = 100% match
-        
+
         # Check each value against pattern
         matches = series.map_elements(
             lambda x: bool(self.pattern.fullmatch(str(x))) if x is not None else False,
             return_dtype=pl.Boolean,
         )
-        
+
         return (matches.sum() / len(series)) * 100.0
 ```
 
@@ -1331,34 +1377,35 @@ from dataclasses import dataclass, field
 from typing import Any
 import json
 
+
 @dataclass
 class MetricResult:
     """Standardized container for metric output."""
-    
+
     # Primary scalar value (for thresholds, comparisons)
     value: int | float | bool | None
-    
+
     # Additional structured data (serialized to JSON in output)
     details: dict[str, Any] = field(default_factory=dict)
-    
+
     # Error message if metric failed gracefully
     error: str | None = None
-    
+
     # Metric execution metadata
     metadata: dict[str, Any] = field(default_factory=dict)
-    
+
     def to_output_row(self) -> dict[str, Any]:
         """Convert to dict for DataFrame row."""
         row = {"value": self.value}
-        
+
         if self.details:
             row["details"] = json.dumps(self.details)
-        
+
         if self.error:
             row["error"] = self.error
-        
+
         return row
-    
+
     @classmethod
     def from_legacy(cls, raw_value: Any) -> "MetricResult":
         """Wrap a legacy metric return value."""
@@ -1376,6 +1423,7 @@ class MetricResult:
             return cls(value=raw_value)
         # String or other → store as detail
         return cls(value=None, details={"raw": str(raw_value)})
+
 
 # In evaluator.py, wrap all metric outputs:
 def execute_metric(metric_fn, data) -> MetricResult:
@@ -1449,6 +1497,7 @@ strategy_options:
 ```python
 # src/quivra/view_strategies.py
 
+
 def resolve_columns(
     available: list[str],
     include: list[str] | None = None,
@@ -1457,7 +1506,7 @@ def resolve_columns(
 ) -> list[str]:
     """Resolve column filters to explicit column list."""
     result = available.copy()
-    
+
     # Apply include filter
     if include:
         included = set()
@@ -1468,14 +1517,14 @@ def resolve_columns(
                 if pattern in available:
                     included.add(pattern)
         result = [c for c in available if c in included]
-    
+
     # Apply range filter
     if column_range:
         start, end = column_range.split(",", 1)
         start_idx = available.index(start.strip())
         end_idx = available.index(end.strip())
         result = [c for c in result if start_idx <= available.index(c) <= end_idx]
-    
+
     # Apply exclude filter
     if exclude:
         for pattern in exclude:
@@ -1483,12 +1532,13 @@ def resolve_columns(
                 result = [c for c in result if not re.fullmatch(pattern, c)]
             else:
                 result = [c for c in result if c != pattern]
-    
+
     return result
+
 
 def _is_regex(pattern: str) -> bool:
     """Heuristic: contains regex metacharacters."""
-    return bool(re.search(r'[\^$*+?{}\[\]\\|()]', pattern))
+    return bool(re.search(r"[\^$*+?{}\[\]\\|()]", pattern))
 ```
 
 ### 4.3 Strategy Aliases
@@ -1527,17 +1577,22 @@ STRATEGY_ALIASES = {
     "correlation": "predictor_target_correlation",
 }
 
+
 def get_view_strategy_instance(name: str) -> ViewStrategy:
     """Get strategy instance, resolving aliases."""
     resolved = STRATEGY_ALIASES.get(name, name)
-    
+
     # Emit deprecation warning for old names
-    if name in ("slice_column_iterative", "grouped_column_iterative", "slice_aggregate"):
+    if name in (
+        "slice_column_iterative",
+        "grouped_column_iterative",
+        "slice_aggregate",
+    ):
         logger.warning(
             f"View strategy '{name}' is deprecated. "
             f"Use '{resolved}' or an alias instead."
         )
-    
+
     return _STRATEGIES[resolved]
 ```
 
@@ -1721,123 +1776,128 @@ from typing import Optional
 import yaml
 
 from ..config import (
-    RootConfig, DataSourceDefinition, FileSource, 
-    AnalysisTask, ColumnMetricRule
+    RootConfig,
+    DataSourceDefinition,
+    FileSource,
+    AnalysisTask,
+    ColumnMetricRule,
 )
 from ..registry import list_metrics
 
+
 def run_interactive_builder(output_path: Optional[str] = None) -> None:
     """Guide user through creating a Quivra config interactively."""
-    
+
     console = Console()
     console.print("\n🏹 [bold]Quivra Config Builder[/bold]\n")
-    
+
     # Step 1: Data Sources
     console.print("[bold cyan]Step 1: Data Sources[/bold cyan]")
     data_sources = []
-    
+
     while True:
         ds_name = questionary.text(
-            "Data source name:",
-            instruction="(e.g., 'users', 'orders')"
+            "Data source name:", instruction="(e.g., 'users', 'orders')"
         ).ask()
-        
+
         if not ds_name:
             break
-            
+
         files = []
         console.print(f"  Adding files to '{ds_name}':")
-        
+
         while True:
             file_path = questionary.path(
                 "  File path (Enter to finish):",
                 only_directories=False,
             ).ask()
-            
+
             if not file_path:
                 break
-            
+
             path = Path(file_path)
             default_alias = path.stem
             alias = questionary.text(
-                f"    Alias for {path.name}:",
-                default=default_alias
+                f"    Alias for {path.name}:", default=default_alias
             ).ask()
-            
+
             files.append(FileSource(alias=alias, path=str(path)))
-        
+
         if files:
             data_sources.append(DataSourceDefinition(name=ds_name, files=files))
-            console.print(f"  ✓ Added data source '{ds_name}' with {len(files)} file(s)")
-        
+            console.print(
+                f"  ✓ Added data source '{ds_name}' with {len(files)} file(s)"
+            )
+
         if not questionary.confirm("Add another data source?", default=False).ask():
             break
-    
+
     if not data_sources:
         console.print("[red]No data sources added. Exiting.[/red]")
         return
-    
+
     # Step 2: Analysis Tasks
     console.print("\n[bold cyan]Step 2: Analysis Tasks[/bold cyan]")
     analysis_tasks = []
-    
+
     available_metrics = list_metrics()
     metric_names = [m.name for m in available_metrics]
-    
+
     while True:
         task_name = questionary.text(
-            "Analysis task name:",
-            instruction="(e.g., 'null_check', 'completeness')"
+            "Analysis task name:", instruction="(e.g., 'null_check', 'completeness')"
         ).ask()
-        
+
         if not task_name:
             break
-        
+
         dataset = questionary.select(
-            "  Which data source?",
-            choices=[ds.name for ds in data_sources]
+            "  Which data source?", choices=[ds.name for ds in data_sources]
         ).ask()
-        
+
         view = questionary.select(
             "  View strategy:",
             choices=[
                 {"name": "columns - Per-column metrics", "value": "columns"},
                 {"name": "grouped - Grouped by column", "value": "grouped"},
                 {"name": "aggregate - Whole-slice metrics", "value": "aggregate"},
-            ]
+            ],
         ).ask()
-        
+
         metrics = questionary.checkbox(
             "  Select metrics:",
             choices=metric_names[:15],  # Show first 15
         ).ask()
-        
-        analysis_tasks.append(AnalysisTask(
-            name=task_name,
-            data_source_name=dataset,
-            data_view_strategy=view,
-            default_metrics=metrics,
-        ))
-        
+
+        analysis_tasks.append(
+            AnalysisTask(
+                name=task_name,
+                data_source_name=dataset,
+                data_view_strategy=view,
+                default_metrics=metrics,
+            )
+        )
+
         console.print(f"  ✓ Added task '{task_name}'")
-        
+
         if not questionary.confirm("Add another task?", default=False).ask():
             break
-    
+
     # Step 3: Output
     config = RootConfig(data_sources=data_sources, analysis_tasks=analysis_tasks)
-    
+
     if not output_path:
         output_path = questionary.text(
-            "\nSave config to:",
-            default="quivra_config.yaml"
+            "\nSave config to:", default="quivra_config.yaml"
         ).ask()
-    
-    config_dict = config.model_dump(by_alias=True, exclude_none=True, exclude_defaults=True)
-    
+
+    config_dict = config.model_dump(
+        by_alias=True, exclude_none=True, exclude_defaults=True
+    )
+
     with open(output_path, "w") as f:
         yaml.dump(config_dict, f, default_flow_style=False, sort_keys=False)
-    
+
     console.print(f"\n[green]✓ Config saved to {output_path}[/green]")
     console.print(f"\nRun with: [bold]quivra -c {output_path}[/bold]")
 ```
@@ -1919,23 +1979,24 @@ import pytest
 from quivra.config.loader import substitute_env_vars
 from quivra.errors import ConfigError
 
+
 class TestEnvVarSubstitution:
     def test_basic_substitution(self, monkeypatch):
         monkeypatch.setenv("MY_PATH", "/data")
         assert substitute_env_vars("${MY_PATH}/file.csv") == "/data/file.csv"
-    
+
     def test_dollar_sign_syntax(self, monkeypatch):
         monkeypatch.setenv("BUCKET", "my-bucket")
         assert substitute_env_vars("s3://$BUCKET/data") == "s3://my-bucket/data"
-    
+
     def test_missing_var_strict_raises(self):
         with pytest.raises(ConfigError, match="MISSING_VAR"):
             substitute_env_vars("${MISSING_VAR}/file", strict=True)
-    
+
     def test_missing_var_non_strict_passthrough(self):
         result = substitute_env_vars("${MISSING_VAR}/file", strict=False)
         assert result == "${MISSING_VAR}/file"
-    
+
     def test_multiple_vars(self, monkeypatch):
         monkeypatch.setenv("A", "first")
         monkeypatch.setenv("B", "second")
@@ -1950,12 +2011,13 @@ import subprocess
 import json
 from pathlib import Path
 
+
 def test_basic_pipeline_json_output(tmp_path):
     """Full pipeline with JSON output."""
     # Create test data
     data_file = tmp_path / "data.csv"
     data_file.write_text("id,value\n1,10\n2,\n3,30")
-    
+
     # Create config
     config_file = tmp_path / "config.yaml"
     config_file.write_text(f"""
@@ -1970,17 +2032,18 @@ analysis_tasks:
     view: columns
     default_metrics: [column_null_percentage]
 """)
-    
+
     # Run quivra
     result = subprocess.run(
         ["quivra", "-c", str(config_file), "--format", "json"],
-        capture_output=True, text=True
+        capture_output=True,
+        text=True,
     )
-    
+
     assert result.returncode == 0
     output = json.loads(result.stdout)
     assert len(output) == 2  # Two columns: id, value
-    
+
     # Find the null percentage for 'value' column
     value_result = next(r for r in output if r["column"] == "value")
     assert value_result["metric"] == "column_null_percentage"
@@ -1991,7 +2054,7 @@ def test_threshold_violation_exit_code(tmp_path):
     """Threshold violation returns exit code 3."""
     data_file = tmp_path / "data.csv"
     data_file.write_text("id,value\n1,\n2,\n3,")  # All null
-    
+
     config_file = tmp_path / "config.yaml"
     config_file.write_text(f"""
 data_sources:
@@ -2008,12 +2071,11 @@ analysis_tasks:
       column_null_percentage:
         max: 50
 """)
-    
+
     result = subprocess.run(
-        ["quivra", "-c", str(config_file)],
-        capture_output=True, text=True
+        ["quivra", "-c", str(config_file)], capture_output=True, text=True
     )
-    
+
     assert result.returncode == 3  # Threshold violation
     assert "threshold" in result.stderr.lower() or "violation" in result.stderr.lower()
 ```
@@ -2028,6 +2090,7 @@ import math
 
 from quivra.metrics.basic_stats import ColumnMean, ColumnNullPercentage
 
+
 class TestColumnMeanProperties:
     @given(st.lists(st.floats(allow_nan=False, allow_infinity=False), min_size=1))
     def test_mean_matches_polars(self, values):
@@ -2035,18 +2098,18 @@ class TestColumnMeanProperties:
         df = pl.DataFrame({"col": values}).lazy()
         result = ColumnMean()(df)
         expected = pl.DataFrame({"col": values})["col"].mean()
-        
+
         if expected is None:
             assert result is None
         else:
             assert abs(result - expected) < 1e-10
-    
+
     @given(st.lists(st.none() | st.floats(allow_nan=False), min_size=1))
     def test_null_percentage_bounds(self, values):
         """Null percentage should always be between 0 and 100."""
         df = pl.DataFrame({"col": values}).lazy()
         result = ColumnNullPercentage()(df)
-        
+
         assert result is not None
         assert 0.0 <= result <= 100.0
 ```
@@ -2087,27 +2150,28 @@ import polars as pl
 from quivra.ingest import load_file
 from quivra.config import FileSource
 
+
 def bench_csv_load(rows: int, cols: int = 10) -> dict:
     """Benchmark CSV loading at various sizes."""
     with tempfile.TemporaryDirectory() as tmpdir:
         path = Path(tmpdir) / f"bench_{rows}x{cols}.csv"
-        
+
         # Generate test data
         data = {f"col_{i}": range(rows) for i in range(cols)}
         pl.DataFrame(data).write_csv(path)
         file_size_mb = path.stat().st_size / (1024 * 1024)
-        
+
         # Time the load
         start = time.perf_counter()
         lf = load_file(FileSource(alias="bench", path=str(path)))
         schema = lf.collect_schema()  # Force schema inference
         schema_time = time.perf_counter() - start
-        
+
         # Time full collection
         start = time.perf_counter()
         _ = lf.collect()
         collect_time = time.perf_counter() - start
-        
+
         return {
             "rows": rows,
             "cols": cols,
@@ -2117,10 +2181,11 @@ def bench_csv_load(rows: int, cols: int = 10) -> dict:
             "rows_per_sec": int(rows / collect_time),
         }
 
+
 if __name__ == "__main__":
     print("Quivra CSV Loading Benchmarks")
     print("=" * 60)
-    
+
     for rows in [10_000, 100_000, 1_000_000, 10_000_000]:
         result = bench_csv_load(rows)
         print(
@@ -2162,6 +2227,7 @@ from functools import lru_cache
 # Configurable cache size (default 32 files)
 _CACHE_SIZE = int(os.environ.get("QUIVRA_FILE_CACHE_SIZE", "32"))
 
+
 @lru_cache(maxsize=_CACHE_SIZE)
 def _read_csv_cached(path_str: str) -> pl.LazyFrame:
     """Read CSV with bounded cache."""
@@ -2172,6 +2238,7 @@ def _read_csv_cached(path_str: str) -> pl.LazyFrame:
 
 ```python
 # src/quivra/ingest/__init__.py
+
 
 def clear_file_cache():
     """Clear all cached file reads. Call between independent pipeline runs."""
@@ -2196,6 +2263,7 @@ def bad_metric(df: pl.LazyFrame) -> float:
     collected = df.collect()  # Materializes entire dataset
     return collected["col"].mean()
 
+
 # ✅ GOOD: Stay lazy as long as possible
 def good_metric(df: pl.LazyFrame) -> float:
     result = df.select(pl.col("col").mean()).collect()
@@ -2209,32 +2277,31 @@ For pipelines with millions of result rows (rare but possible):
 ```python
 # src/quivra/cli/output.py
 
+
 def stream_results_to_parquet(
-    results_generator: Iterator[dict], 
-    output_path: str,
-    batch_size: int = 10_000
+    results_generator: Iterator[dict], output_path: str, batch_size: int = 10_000
 ):
     """Stream results to Parquet without loading all into memory."""
     batch = []
     writer = None
-    
+
     for result in results_generator:
         batch.append(result)
-        
+
         if len(batch) >= batch_size:
             df = pl.DataFrame(batch)
             if writer is None:
                 writer = pl.ParquetWriter(output_path, df.schema)
             writer.write(df)
             batch = []
-    
+
     # Write remaining
     if batch:
         df = pl.DataFrame(batch)
         if writer is None:
             writer = pl.ParquetWriter(output_path, df.schema)
         writer.write(df)
-    
+
     if writer:
         writer.close()
 ```
