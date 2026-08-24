@@ -82,7 +82,7 @@ A comprehensive overview of all features available in Quivra v0.3.0.
 | **Table-Wide** | `table` | Run metrics on the entire table | Row count, duplicate detection |
 | **Column Range** | `column_range` | Run metrics on a subset of columns | Targeted analysis |
 | **Correlation** | `correlation` | Analyze predictor relationships with a target | Pearson correlation |
-| **Row-Level** | `each_row` | Evaluate conditions per row | Row-level validation rules |
+| **Row-Level** | `each_row` | Evaluate a compatible row expression across the selected table | Row-level validation rules |
 | **Sampled** | `sampled` | Evaluate a configured sample | Large-dataset spot checks |
 | **Partitioned** | `partitioned` | Evaluate partitions independently | Partition health checks |
 | **Windowed** | `windowed` | Evaluate ordered rolling windows | Time-window monitoring |

@@ -17,8 +17,9 @@ quivra -c config.yaml --store-results --db-path artifacts/history.db
 ```
 
 The database stores one `runs` row per invocation and one `metric_results` row
-per emitted metric. Non-numeric values are retained as strings; only numeric
-values participate in baseline comparison.
+per successfully evaluated metric. Execution-error records are represented by
+the run status instead of being stored as metric values. Non-numeric values are
+retained as strings; only numeric values participate in baseline comparison.
 
 ## Report against previous runs
 
