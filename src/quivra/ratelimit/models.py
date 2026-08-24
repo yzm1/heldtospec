@@ -104,31 +104,31 @@ class RateLimitStats(BaseModel):
     """
 
     total_requests: int = Field(
-        0,
+        default=0,
         description="Total number of requests made",
         ge=0,
     )
 
     throttled_count: int = Field(
-        0,
+        default=0,
         description="Number of times requests were throttled",
         ge=0,
     )
 
     retry_count: int = Field(
-        0,
+        default=0,
         description="Number of retry attempts due to rate limits",
         ge=0,
     )
 
     avg_wait_time_ms: float = Field(
-        0.0,
+        default=0.0,
         description="Average wait time in milliseconds",
         ge=0,
     )
 
     max_wait_time_ms: float = Field(
-        0.0,
+        default=0.0,
         description="Maximum wait time in milliseconds",
         ge=0,
     )
