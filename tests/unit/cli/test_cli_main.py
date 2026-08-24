@@ -300,12 +300,17 @@ def test_run_pipeline_success(tmp_path, isolated_registry):
     cfg = RootConfig(data_sources=[ds_def], analysis_tasks=[task])
 
     # Run pipeline
-    results_df, exit_code, violations = run_pipeline(cfg)
+    progress_updates = []
+    results_df, exit_code, violations = run_pipeline(
+        cfg,
+        on_progress=lambda current, total: progress_updates.append((current, total)),
+    )
 
     assert exit_code == ExitCode.SUCCESS
     assert not results_df.is_empty()
     assert results_df.height == 1
     assert results_df["metric"][0] == "m1"
+    assert progress_updates == [(1, -1)]
 
 
 # --- _print_available_metrics tests ---

@@ -3820,19 +3820,18 @@ that escaping mangles normal output.
 
 **Codex rescan — `src/quivra/cli/progress_adapter.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
-**Finding 110 — LOW: a working feature that nothing connects.**
+**Finding 110 — LOW (fixed): a working feature that nothing connected.**
 
 `evaluator.py` calls `on_progress(current, total)` at two points, and this
-module exists to render those calls — but no CLI flag, and no call site,
-connects them. There is no `--progress`, and `grep` finds no reference to
-`RichProgressAdapter` outside this file. So quivra shows no progress on a long
-run despite both halves of the machinery existing.
+module exists to render those calls, but no CLI flag or call site connected
+them. Quivra therefore showed no progress on a long run despite both halves of
+the machinery existing.
 
-**Not deleted, unlike the other dead code in this audit.** `cli/formatting.py`
-(Finding 84) and `format_metric_list` (Finding 103) were *broken* duplicates of
-live functions; this is coherent, correct code for a feature that simply is
-not wired. Deleting it would destroy usable work. So it is recorded, and its
-behaviour verified so that wiring it is a small job:
+**Codex follow-up (fixed):** `--progress` now connects the adapter through
+`run_pipeline` and `PipelineExecutor` to the evaluator callback. Rich renders
+to stderr, preserving machine-readable stdout, and `--quiet` suppresses it.
+The library callback remains optional, so existing API callers are unchanged.
+The adapter's behavior remains covered:
 
 - a known total renders and reaches 100%
 - an unknown total (`-1`, which is what `evaluator.py` actually passes when
@@ -3841,8 +3840,8 @@ behaviour verified so that wiring it is a small job:
 - `SimpleProgressPrinter` honours `print_every` and reports an unknown total
   as a plain count
 
-A test asserts the *absence* of wiring, with a message telling whoever adds a
-`--progress` flag to update it rather than delete it.
+A parser regression test covers the flag, and an execution-level test verifies
+that a slice update reaches a callback supplied to `run_pipeline`.
 
 **Finding 111 — LOW: the description would have broken on a filename.**
 

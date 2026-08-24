@@ -12,6 +12,7 @@ from ..health import HealthStatus
 from ..history import HistoricalMetricResult, HistoricalRun, ResultStore
 from ..log import logger
 from ..pipeline_executor import PipelineExecutor
+from ..progress import ProgressCallback
 from ..results import DegradationMode, ExecutionStatus
 from ..retry import RetryPolicy
 from ..sampling import SamplingConfig
@@ -69,6 +70,7 @@ def run_pipeline(
     compare_to_baseline: bool = False,
     baseline_runs: int = 5,
     baseline_tolerance: float | None = None,
+    on_progress: ProgressCallback | None = None,
 ) -> tuple[pl.DataFrame, ExitCode, list[ThresholdViolation]]:
     """
     Orchestrates the data pipeline execution.
@@ -92,6 +94,7 @@ def run_pipeline(
         baseline_runs: Number of past runs to use for baseline calculation.
         baseline_tolerance: Percentage deviation from the baseline that fails
             the run. None (the default) reports without enforcing.
+        on_progress: Optional callback receiving completed and total slice counts.
 
     Returns:
         A tuple of (results_dataframe, exit_code, violations).
@@ -205,6 +208,7 @@ def run_pipeline(
         executor=executor,
         retry_policy=retry_policy,
         sampling_config=sampling_config,
+        on_progress=on_progress,
     )
 
     # Compatibility mapping

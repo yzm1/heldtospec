@@ -16,6 +16,7 @@ from concurrent.futures import Executor, ProcessPoolExecutor
 from pathlib import Path
 
 from rich.console import Console
+from rich.progress import Progress
 
 from .. import __version__
 from ..api import ValidationResult
@@ -61,6 +62,7 @@ from .log import configure_logging
 from .output import OutputFormat, output_results
 from .parser import create_parser
 from .profile import handle_profile_command
+from .progress_adapter import RichProgressAdapter
 from .runner import run_pipeline
 from .signals import SignalHandler
 
@@ -597,27 +599,41 @@ def main() -> None:
                         f"Data sampling enabled: {strategy.value} ({args.sample_size} rows)"
                     )
 
-                results_df, exit_code, violations = run_pipeline(
-                    final_config,
-                    validate_only=args.validate_only,
-                    stream_output_path=args.stream,
-                    degradation_mode=args.degradation_mode,
-                    cancellation_token=sig_handler.token,
-                    timeout_ctx=timeout_ctx,
-                    executor=pool_executor,
-                    retry_policy=retry_policy,
-                    sampling_config=sampling_config,
-                    explain=getattr(args, "explain", False),
-                    explain_optimized=getattr(args, "explain_optimized", False),
-                    streaming=getattr(args, "streaming", False),
-                    profile_timing=getattr(args, "profile_timing", False),
-                    batch_metrics=not getattr(args, "no_batch_metrics", False),
-                    store_results=getattr(args, "store_results", False),
-                    db_path=getattr(args, "db_path", ".quivra/history.db"),
-                    compare_to_baseline=getattr(args, "compare_to_baseline", False),
-                    baseline_runs=getattr(args, "baseline_runs", 5),
-                    baseline_tolerance=getattr(args, "baseline_tolerance", None),
-                )
+                progress = None
+                progress_callback = None
+                if getattr(args, "progress", False) and not args.quiet:
+                    progress = Progress(console=Console(stderr=True))
+                    progress.start()
+                    progress_callback = RichProgressAdapter(
+                        progress, "Evaluating slices"
+                    ).callback
+
+                try:
+                    results_df, exit_code, violations = run_pipeline(
+                        final_config,
+                        validate_only=args.validate_only,
+                        stream_output_path=args.stream,
+                        degradation_mode=args.degradation_mode,
+                        cancellation_token=sig_handler.token,
+                        timeout_ctx=timeout_ctx,
+                        executor=pool_executor,
+                        retry_policy=retry_policy,
+                        sampling_config=sampling_config,
+                        explain=getattr(args, "explain", False),
+                        explain_optimized=getattr(args, "explain_optimized", False),
+                        streaming=getattr(args, "streaming", False),
+                        profile_timing=getattr(args, "profile_timing", False),
+                        batch_metrics=not getattr(args, "no_batch_metrics", False),
+                        store_results=getattr(args, "store_results", False),
+                        db_path=getattr(args, "db_path", ".quivra/history.db"),
+                        compare_to_baseline=getattr(args, "compare_to_baseline", False),
+                        baseline_runs=getattr(args, "baseline_runs", 5),
+                        baseline_tolerance=getattr(args, "baseline_tolerance", None),
+                        on_progress=progress_callback,
+                    )
+                finally:
+                    if progress is not None:
+                        progress.stop()
                 if args.validate_only:
                     if exit_code == ExitCode.SUCCESS:
                         logger.info("Pipeline validation successful.")

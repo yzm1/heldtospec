@@ -18,6 +18,7 @@ from .evaluator import (
 )
 from .hooks import HookManager
 from .log import logger
+from .progress import ProgressCallback
 from .resilience import ResilientExecutor
 from .resources import get_current_memory_usage
 from .results import DegradationMode, ExecutionStatus, RunResult, TaskResult
@@ -105,6 +106,7 @@ class PipelineExecutor:
         executor: Executor | None = None,
         retry_policy: RetryPolicy | None = None,
         sampling_config: SamplingConfig | None = None,
+        on_progress: ProgressCallback | None = None,
     ) -> RunResult:
         start_time = time.time()
 
@@ -254,6 +256,7 @@ class PipelineExecutor:
                     cancellation_token,
                     timeout_ctx,
                     executor,
+                    on_progress,
                 )
                 tasks_results.append(task_result)
 
@@ -378,6 +381,7 @@ class PipelineExecutor:
         cancellation_token: CancellationToken | None,
         timeout_ctx: TimeoutContext | None,
         executor: Executor | None,
+        on_progress: ProgressCallback | None,
     ) -> TaskResult:
         dataset = data_sources_cache[task_config.data_source_name]
         start = time.time()
@@ -403,6 +407,7 @@ class PipelineExecutor:
                 cancellation_token=cancellation_token,
                 timeout_ctx=timeout_ctx,
                 executor=executor,
+                on_progress=on_progress,
                 streaming=self.streaming,  # Propagate streaming flag
                 batch_metrics=self.batch_metrics,
             )

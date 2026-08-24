@@ -1,10 +1,8 @@
-"""The Rich progress adapter, and the fact that nothing wires it up.
+"""The Rich progress adapter and its CLI pipeline integration.
 
 `evaluator.py` calls `on_progress(current, total)` and this module exists to
-render those calls, but no CLI flag or call site connects them - so quivra
-shows no progress on a long run despite both halves existing. The adapter
-itself works, which these tests establish, so wiring it is a small job rather
-than a rewrite.
+render those calls. The `--progress` flag wires that callback through the CLI
+runner and pipeline executor without mixing progress output into stdout.
 
 The description is rendered by Rich as markup, and the obvious description for
 this adapter is a filename::
@@ -95,16 +93,7 @@ class TestSimpleProgressPrinter:
         assert "3 items processed" in buf.getvalue()
 
 
-def test_nothing_wires_the_adapter_to_the_pipeline():
-    """Documents the gap rather than asserting it is fine.
+def test_progress_flag_is_available():
+    from quivra.cli.parser import create_parser
 
-    If a --progress flag is ever added, this test should be updated to assert
-    the wiring instead of its absence.
-    """
-    import inspect
-
-    from quivra.cli import main as main_mod
-
-    assert "RichProgressAdapter" not in inspect.getsource(main_mod), (
-        "the adapter is wired up now - update this test to assert the wiring"
-    )
+    assert create_parser().parse_args(["--progress"]).progress is True

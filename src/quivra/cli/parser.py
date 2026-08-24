@@ -210,6 +210,11 @@ def create_parser() -> argparse.ArgumentParser:
         help="Output detailed timing information per task and data source.",
     )
     exec_group.add_argument(
+        "--progress",
+        action="store_true",
+        help="Display slice-evaluation progress on stderr (disabled by --quiet).",
+    )
+    exec_group.add_argument(
         "--no-batch-metrics",
         action="store_true",
         help="Disable metric computation batching (vertical fusion) optimization.",

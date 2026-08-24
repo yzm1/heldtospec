@@ -40,6 +40,7 @@ their own options; use `quivra <command> --help` for those.
 | `--polars-threads <n>` | Set `POLARS_MAX_THREADS` before execution. |
 | `--streaming` | Request Polars streaming execution where supported. |
 | `--profile-timing` | Include task and source timing details. |
+| `--progress` | Display slice-evaluation progress on stderr. Suppressed by `--quiet`. |
 | `--no-batch-metrics` | Disable metric batching/vertical fusion. |
 
 ### Data Sampling
