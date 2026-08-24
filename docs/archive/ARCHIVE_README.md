@@ -13,7 +13,7 @@ These documents served as planning artifacts during active development. They are
 
 Most features described in these plans have been implemented. See the main documentation for current features:
 - [FEATURES.md](../FEATURES.md) - Current feature list
-- [TASK_TRACKER.md](../TASK_TRACKER.md) - Implementation status
+- [CONFIG_REFERENCE.md](../CONFIG_REFERENCE.md) - Current configuration contract
 - [ADR/](../ADR/) - Architecture decisions
 
 ## Contents

@@ -757,7 +757,9 @@ scope_options:
 #### each_row
 
 `each_row` accepts the shared `columns` / `exclude_columns` filters and passes
-the resulting table to compatible row-oriented metrics once.
+the resulting table to compatible row-oriented metrics once. The metric itself
+evaluates its expression across rows; Quivra does not invoke the metric once per
+physical row.
 
 #### sampled
 
@@ -769,6 +771,8 @@ scope_options:
   with_replacement: false
 ```
 
+The sampled frame is evaluated once with the task's table-level `checks`.
+
 #### partitioned
 
 ```yaml
@@ -776,6 +780,9 @@ scope: partitioned
 scope_options:
   partition_by: region
 ```
+
+Each distinct `partition_by` value produces one aggregate slice, and the task's
+table-level `checks` run once per slice.
 
 #### windowed
 

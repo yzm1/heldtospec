@@ -157,7 +157,19 @@ Use members of `ScopeCapability` only:
 | `ACCEPTS_COLUMN_RANGE_SLICING` | A horizontal column range is supported |
 
 Quivra compares a metric's required capabilities with this set before running
-the task.
+the task. The same set selects the evaluator for a third-party scope, in this
+order:
+
+| Capability | Evaluator behavior |
+|---|---|
+| `PROVIDES_PREDICTOR_TARGET_PAIR` | Pass the `(predictors, target)` pair to each configured table-level metric |
+| `ITERATES_OVER_COLUMNS` | Apply configured column metrics to each column in every yielded slice |
+| `PROVIDES_AGGREGATE_SLICE` or `PROVIDES_FULL_DATASOURCE` | Apply configured table-level metrics once to every yielded slice |
+
+A custom scope must declare at least one of those data-shape capabilities.
+Transformation capabilities such as grouping and ordering do not select an
+evaluator by themselves. Built-in scopes use explicit dispatch so their public
+behavior remains stable even if their capability sets evolve.
 
 ## Test the scope
 
