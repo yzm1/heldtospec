@@ -314,8 +314,10 @@ def load_source(
                             schema=schema_for_norm,
                         )
                         keys_df = pl.DataFrame({join_key_col: all_join_keys})
+                        # `horizontal_extend` names the unequal-height behavior
+                        # that Polars historically supplied for `horizontal`.
                         normalized_df_with_key = pl.concat(
-                            [keys_df, normalized_df_eager], how="horizontal"
+                            [keys_df, normalized_df_eager], how="horizontal_extend"
                         )
                         lf = lf.drop(original_cols_to_drop_after_norm)
                         lf = lf.join(

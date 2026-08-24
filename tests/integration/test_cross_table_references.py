@@ -120,12 +120,12 @@ def test_cross_count(
     references: dict[str, pl.LazyFrame] | None = None
 ) -> dict:
     '''Test metric that counts rows and references.'''
-    row_count = df.select(pl.count()).collect().item()
+    row_count = df.select(pl.len()).collect().item()
 
     ref_info = {}
     if references:
         for alias, ref_df in references.items():
-            ref_count = ref_df.select(pl.count()).collect().item()
+            ref_count = ref_df.select(pl.len()).collect().item()
             ref_info[alias] = ref_count
 
     return {

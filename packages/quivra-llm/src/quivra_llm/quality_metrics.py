@@ -45,7 +45,7 @@ def response_completeness(
     """
     result = df.select(
         [
-            pl.count().alias("total"),
+            pl.len().alias("total"),
             (pl.col(column).str.len_chars() >= min_length).sum().alias("complete"),
         ]
     ).collect()
@@ -82,7 +82,7 @@ def json_validity(
 
     result = df.select(
         [
-            pl.count().alias("total"),
+            pl.len().alias("total"),
             pl.col(column)
             .map_elements(is_valid_json, return_dtype=pl.Boolean)
             .sum()

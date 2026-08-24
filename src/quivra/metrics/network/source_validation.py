@@ -207,7 +207,9 @@ class ResearchSourceUrlValidity:
         try:
             # Attempt to explode. If it's not a list col, this might be an issue.
             processed_sources = (
-                sources_lf.explode(url_col_name)
+                # Empty lists historically produce a null row; retain that
+                # behavior explicitly before filtering null URLs below.
+                sources_lf.explode(url_col_name, empty_as_null=True)
                 .filter(pl.col(url_col_name).is_not_null())
                 .collect()
             )

@@ -267,7 +267,11 @@ def _apply_data_path(lf: pl.LazyFrame, data_path: str) -> pl.LazyFrame:
             logger.debug(
                 f"Exploding list of structs in column '{final_col_name}' from data_path."
             )
-            lf_exploded = lf_result.explode(final_col_name)
+            # Preserve Polars' pre-2.0 empty-list behavior explicitly.  We
+            # remove the resulting null rows immediately below, so changing
+            # this default would be both noisy now and semantically risky on
+            # a future Polars upgrade.
+            lf_exploded = lf_result.explode(final_col_name, empty_as_null=True)
             # Drop nulls that resulted from empty lists (Polars explode behavior)
             lf_exploded = lf_exploded.drop_nulls(subset=[final_col_name])
 

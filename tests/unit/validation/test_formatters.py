@@ -1,7 +1,7 @@
 import io
 import json
 import xml.etree.ElementTree as ET
-from datetime import datetime
+from datetime import datetime, timezone
 
 import pytest
 import yaml
@@ -22,7 +22,7 @@ from quivra.validation import (
 def sample_result():
     return ValidationResult(
         validation_id="test-id-123",
-        timestamp=datetime.utcnow(),
+        timestamp=datetime.now(timezone.utc),
         summary=ValidationSummary(
             status="failed",
             total_metrics=2,

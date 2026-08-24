@@ -180,6 +180,7 @@ class TestTheMetricDoesNotTouchTheNetworkByDefault:
             assert "allow_network" in result.error
         finally:
             server.shutdown()
+            server.server_close()
 
     def test_the_error_says_how_to_enable_it(self):
         server, port, hits = self._server()
@@ -188,6 +189,7 @@ class TestTheMetricDoesNotTouchTheNetworkByDefault:
             assert "allow_network: true" in error
         finally:
             server.shutdown()
+            server.server_close()
 
     def test_a_private_address_is_refused_even_with_allow_network(self):
         """The SSRF guard: loopback, link-local and private ranges."""
@@ -198,6 +200,7 @@ class TestTheMetricDoesNotTouchTheNetworkByDefault:
             assert result.details["skipped_count"] == 3
         finally:
             server.shutdown()
+            server.server_close()
 
     def test_allow_private_hosts_opens_it_deliberately(self):
         server, port, hits = self._server()
@@ -210,6 +213,7 @@ class TestTheMetricDoesNotTouchTheNetworkByDefault:
             assert result.value == 100.0
         finally:
             server.shutdown()
+            server.server_close()
 
     def test_the_number_of_requests_is_capped(self):
         server, port, hits = self._server()
@@ -224,6 +228,7 @@ class TestTheMetricDoesNotTouchTheNetworkByDefault:
             assert result.details["truncated"] is True
         finally:
             server.shutdown()
+            server.server_close()
 
     def test_the_cap_is_configurable_and_not_silent(self):
         server, port, hits = self._server()
@@ -239,6 +244,7 @@ class TestTheMetricDoesNotTouchTheNetworkByDefault:
             assert result.details["total_count"] == 20
         finally:
             server.shutdown()
+            server.server_close()
 
     def test_a_short_column_is_not_marked_truncated(self):
         """The case that must stay quiet."""
@@ -251,6 +257,7 @@ class TestTheMetricDoesNotTouchTheNetworkByDefault:
             assert result.details["total_count"] == 3
         finally:
             server.shutdown()
+            server.server_close()
 
     def test_redirects_are_not_followed(self):
         """One public URL could otherwise forward the request inside."""

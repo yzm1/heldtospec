@@ -19,7 +19,7 @@ their actionable findings were fixed; their history remains available in Git.
 inventoried the then-current 249 tracked Python files under `src/quivra`, parsed
 every file with the Python AST, ran the static gates and full test suite, and
 manually re-read each file. One inert helper was subsequently deleted, leaving
-248 tracked files (41,913 lines). Every current path still has an inline
+248 tracked files (41,934 lines). Every current path still has an inline
 **Codex rescan** marker; the deleted helper retains a historical marker so its
 removal is auditable. Findings and follow-ups are recorded beside affected files
 rather than in a detached appendix.
@@ -29,7 +29,7 @@ collection failed because `tests/integration/test_remote_sources.py` imported
 four modules through `src.quivra`, which is not an installed package path. The
 test now imports the public `quivra` package and is included in the full run.
 
-- **Inventory:** 248 tracked Python files under `src/quivra`, 41,913 LOC. The
+- **Inventory:** 248 tracked Python files under `src/quivra`, 41,934 LOC. The
   earlier 255/35,459 and 249/41,022 figures were snapshots taken with different
   path globs and are not current inventory claims.
 - **Order:** alphabetical by path — deterministic, so the audit is resumable
@@ -5965,6 +5965,12 @@ wrappers whose errors name the file (`Error reading Avro file '<path>': ...`).
 
 **Codex rescan — `src/quivra/ingest/core.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
+**Codex follow-up (fixed):** JSON-column normalization relied on Polars'
+deprecated `how="horizontal"` unequal-height behavior. It now requests
+`horizontal_extend` explicitly, preserving the current result across the
+Polars 2.0 boundary and keeping deprecation warnings from turning a successful
+normalization into the logged-and-dropped error path.
+
 **Finding 182 — HIGH — a column that no longer exists silenced the tool meant
 to notice.** `cols` is an explicit request, and the loader honoured whatever
 part of it happened to exist:
@@ -6131,6 +6137,11 @@ test proves the object is closed immediately after the read.
 ### ⚠️ `ingest/utils.py` — 288 LOC — path navigation and shared helpers
 
 **Codex rescan — `src/quivra/ingest/utils.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex follow-up (fixed):** nested-list navigation relied on the implicit
+`explode` empty-list behavior that Polars 2.0 will reverse. The call now sets
+`empty_as_null=True`; the following `drop_nulls` therefore keeps the existing
+contract deliberately instead of inheriting a dependency default.
 
 **Finding 186 — HIGH — a typo'd `data_path` checked the wrong data and passed.**
 `_apply_data_path` returned the original, un-navigated frame whenever the path
@@ -7131,6 +7142,11 @@ costs startup time" hypothesis is not raised again.
 ### ⚠️ `metrics/network/source_validation.py` — 185 LOC — URL and citation checks
 
 **Codex rescan — `src/quivra/metrics/network/source_validation.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex follow-up (fixed):** URL-list expansion had the same implicit Polars
+`explode` default. It now sets `empty_as_null=True` before filtering null URLs.
+Warning-as-error tests also close every local HTTP server socket after
+shutdown, so the security tests no longer hide resource leaks.
 
 **Finding 213 — HIGH (security) — the only metric that opens a network
 connection did so by default, to addresses taken from the file being
