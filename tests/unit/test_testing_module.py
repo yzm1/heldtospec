@@ -9,8 +9,6 @@ from quivra.testing import (
     assert_dataframe_equals,
     assert_metric_result,
     assert_no_errors,
-    assert_validation_failed,
-    assert_validation_passed,
     create_sample_dataframe,
     create_temp_config,
     create_temp_csv,

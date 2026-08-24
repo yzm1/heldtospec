@@ -49,7 +49,6 @@ def create_sample_dataframe(
     ... )
     """
     import random
-    import string
     from datetime import date, timedelta
 
     random.seed(seed)

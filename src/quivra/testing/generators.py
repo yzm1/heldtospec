@@ -2,8 +2,8 @@
 
 import random
 import string
-from datetime import date, datetime, timedelta
-from typing import Any, Literal
+from datetime import date, timedelta
+from typing import Literal
 
 import polars as pl
 

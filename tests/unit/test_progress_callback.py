@@ -1,8 +1,6 @@
 # tests/unit/test_progress_callback.py
 """Unit tests for progress callback types."""
 
-import pytest
-
 from quivra.progress import (
     DetailedProgressCallback,
     NullProgressCallback,

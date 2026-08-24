@@ -8,8 +8,7 @@ compatibility (signal-based timeouts only work on Unix and in the main thread).
 
 import threading
 import time
-from contextlib import contextmanager
-from typing import Any, Callable, Generator, Optional
+from typing import Any
 
 from ..errors import QuivraError
 

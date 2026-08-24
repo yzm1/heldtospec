@@ -1,5 +1,4 @@
 # src/quivra/scopes/strategies/sampled.py
-import logging
 from typing import Any, Iterator
 
 import polars as pl
