@@ -42,9 +42,9 @@ quivra -c config.yaml \
 ```
 
 An absolute deviation greater than 15% adds a threshold violation and exits
-with code 3. A metric without prior numeric values is skipped. When a prior
-baseline is exactly zero, the reported percentage change is `0`; use an
-ordinary metric threshold when zero-to-nonzero transitions must fail.
+with code 3. A metric without prior numeric values is skipped. A zero baseline
+followed by another zero is a 0% change; a zero-to-nonzero transition is an
+infinite relative change and therefore exceeds every finite tolerance.
 
 ## Common scheduled-run pattern
 

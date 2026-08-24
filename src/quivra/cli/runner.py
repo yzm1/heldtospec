@@ -343,9 +343,14 @@ def run_pipeline(
                             val_f = float(val)
 
                             delta = val_f - avg_baseline
-                            pct_change = (
-                                (delta / avg_baseline) * 100 if avg_baseline != 0 else 0
-                            )
+                            if avg_baseline == 0:
+                                # A zero-to-nonzero transition is the largest
+                                # possible relative change, not no change. The
+                                # old fallback reported 0%, so even a zero
+                                # tolerance could not catch it.
+                                pct_change = 0.0 if val_f == 0 else float("inf")
+                            else:
+                                pct_change = (delta / avg_baseline) * 100
 
                             log_msg = f"Metric {m_name} ({t_name}"
                             if col:

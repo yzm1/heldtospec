@@ -16,6 +16,7 @@ being fixed:
     `status='success'`.
 """
 
+import math
 import sqlite3
 
 import polars as pl
@@ -233,6 +234,25 @@ class TestBaselineEnforcement:
         )
         assert exit_code == ExitCode.SUCCESS
         assert violations == []
+
+    def test_zero_to_nonzero_is_enforced_as_infinite_change(self, tmp_path):
+        db = tmp_path / "zero-baseline.db"
+        run_pipeline(
+            _config(_csv(tmp_path, 0, "zero.csv")),
+            store_results=True,
+            db_path=str(db),
+        )
+
+        _, exit_code, violations = run_pipeline(
+            _config(_csv(tmp_path, 1, "nonzero.csv")),
+            compare_to_baseline=True,
+            baseline_tolerance=10,
+            db_path=str(db),
+        )
+
+        assert exit_code == ExitCode.THRESHOLD_VIOLATION
+        assert len(violations) == 1
+        assert math.isinf(violations[0].value)
 
 
 class TestTheFlagHelpMatchesTheBehaviour:
