@@ -3,8 +3,6 @@ import importlib
 import logging
 import sys
 from importlib.metadata import EntryPoint  # Corrected import
-from pathlib import Path
-from unittest import mock
 
 import pytest
 

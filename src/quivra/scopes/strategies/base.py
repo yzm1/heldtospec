@@ -1,8 +1,7 @@
 # src/quivra/scopes/strategies/base.py
-import logging
 import re
 from abc import ABC, abstractmethod
-from typing import Any, Iterator, Set
+from typing import Any, Iterator
 
 import polars as pl
 from pydantic import ValidationError as PydanticValidationError

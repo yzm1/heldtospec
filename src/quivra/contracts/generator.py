@@ -1,6 +1,5 @@
-from typing import Any, Dict
 
-from quivra.infer import ColumnProfile, InferenceStrategy, InferredSchema
+from quivra.infer import InferredSchema
 
 from .models import (
     ColumnConstraint,

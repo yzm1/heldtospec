@@ -1,7 +1,6 @@
 from datetime import date, datetime
 
 import polars as pl
-import pytest
 
 from quivra.profile.analyzers.boolean import analyze_boolean
 from quivra.profile.analyzers.numeric import analyze_numeric

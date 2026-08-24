@@ -1,9 +1,8 @@
 from unittest.mock import MagicMock, patch
 
-import pytest
 
 from quivra.builder.steps.analysistask import prompt_estimator
-from quivra.config import AnalysisTask, DataSourceDefinition, RootConfig, ThresholdRule
+from quivra.config import AnalysisTask, DataSourceDefinition, RootConfig
 
 
 @patch("quivra.builder.steps.metrics.questionary")

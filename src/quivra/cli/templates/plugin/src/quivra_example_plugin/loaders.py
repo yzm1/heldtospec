@@ -8,7 +8,6 @@ Loader functions must:
 - Return a polars.LazyFrame
 """
 
-from pathlib import Path
 
 import polars as pl
 

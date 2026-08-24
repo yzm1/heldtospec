@@ -1,5 +1,4 @@
 import polars as pl
-import pytest
 
 from quivra.metrics.basic_stats import ColumnMaxLength, ColumnMinLength, ColumnSum
 

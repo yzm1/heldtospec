@@ -1,9 +1,7 @@
 """Unit tests for referential_integrity metric."""
 
 import polars as pl
-import pytest
 
-from quivra.metric_result import MetricResult
 from quivra.metrics.cross_table import (
     foreign_key_null_rate,
     lookup_coverage,

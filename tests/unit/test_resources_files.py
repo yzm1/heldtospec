@@ -1,6 +1,5 @@
 import os
 
-import pytest
 
 from quivra.resources import ManagedTempDir, ManagedTempFile, cleanup_registry
 

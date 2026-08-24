@@ -1,10 +1,9 @@
 from unittest.mock import Mock, call
 
 import polars as pl
-import pytest
 
 from quivra.config import AnalysisTask, DataSourceDefinition, FileSource
-from quivra.evaluator import run_analysis_task, yield_analysis_task_results
+from quivra.evaluator import run_analysis_task
 from quivra.ingest.core import load_source
 
 

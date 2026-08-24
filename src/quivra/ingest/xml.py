@@ -1,7 +1,6 @@
 from functools import lru_cache
 from typing import Any
 
-import fsspec
 import polars as pl
 
 from ..errors import DataIngestError

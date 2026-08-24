@@ -1,7 +1,6 @@
 """Tests for volume_anomaly metric."""
 
 import polars as pl
-import pytest
 
 from quivra.metrics.stability_checks import volume_anomaly
 

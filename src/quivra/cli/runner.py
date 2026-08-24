@@ -17,7 +17,6 @@ from ..retry import RetryPolicy
 from ..sampling import SamplingConfig
 from ..scopes.strategies import get_scope
 from ..timeout import NullTimeoutContext, TimeoutContext
-from ..validation.converter import convert_to_report
 from ..validation.thresholds import ThresholdViolation
 from .introspection import validate_metric_capabilities
 from .output import results_to_dataframe

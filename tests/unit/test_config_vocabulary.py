@@ -1,6 +1,5 @@
-import pytest
 
-from quivra.config.models import AnalysisTask, RootConfig
+from quivra.config.models import RootConfig
 
 
 def test_new_vocabulary_sources():

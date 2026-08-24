@@ -1,5 +1,4 @@
 import polars as pl
-import pytest
 
 from quivra.profile.core import profile_table
 

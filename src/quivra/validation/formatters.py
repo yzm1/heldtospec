@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 from dataclasses import asdict, is_dataclass
 from datetime import datetime
 from enum import Enum
-from typing import IO, Any, Dict
+from typing import IO, Any
 
 import yaml
 

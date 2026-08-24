@@ -1,7 +1,7 @@
 # tests/e2e/test_remote_sources.py
 
 import json
-from unittest.mock import MagicMock, mock_open, patch
+from unittest.mock import MagicMock, patch
 
 import polars as pl
 import pytest

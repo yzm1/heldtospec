@@ -1,6 +1,4 @@
-from typing import Any
 
-import fsspec
 import polars as pl
 import yaml
 

@@ -1,7 +1,6 @@
 """Helper utilities for plugin testing."""
 
 from typing import Any, Callable
-from unittest.mock import Mock
 
 import polars as pl
 

@@ -4,7 +4,7 @@ import polars as pl
 import pytest
 
 from quivra.config import AnalysisTask, DataSourceDefinition
-from quivra.errors import ConfigError, DataIngestError
+from quivra.errors import DataIngestError
 from quivra.registry import MetricMetadata
 from quivra.validator import validate_analysis_task, validate_data_source
 

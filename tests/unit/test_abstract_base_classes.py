@@ -114,8 +114,6 @@ class TestNoAbstractBaseClassIsUnimplemented:
 
     def test_the_migrate_package_still_imports(self):
         """Deleting a module must not break the package around it."""
-        import quivra.migrate
-        import quivra.migrate.gx
         from quivra.migrate.gx.parser import GXParser
 
         assert GXParser is not None

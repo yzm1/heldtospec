@@ -4,7 +4,6 @@ Property-based tests for metrics using Hypothesis.
 
 import math
 import statistics
-from typing import List, Optional, Union
 
 import polars as pl
 import pytest

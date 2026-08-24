@@ -6,7 +6,6 @@ from pydantic import Field
 
 from ...capabilities import ScopeCapability
 from ...config import AnalysisTask, BaseScopeOptions
-from ...errors import ScopeError
 from ...log import logger
 from .base import Scope
 from .registry import register_scope

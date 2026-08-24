@@ -1,10 +1,7 @@
-import functools
 import os
-import sys
 from collections.abc import Callable
 from functools import lru_cache
 from importlib.metadata import entry_points
-from typing import Any, Dict, List, Optional
 
 import polars as pl
 

@@ -1,5 +1,4 @@
 import polars as pl
-import pytest
 
 from quivra.diff.schema import compare_schemas
 from quivra.diff.stats import compare_stats

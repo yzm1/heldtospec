@@ -1,6 +1,4 @@
-import os
 
-import fsspec
 import pytest
 
 from quivra.resources import ManagedFsspecFile, cleanup_registry

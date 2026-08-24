@@ -1,6 +1,5 @@
 import polars as pl
 
-from .strategy import InferenceStrategy
 
 
 def analyze_completeness(series: pl.Series) -> tuple[float, bool]:

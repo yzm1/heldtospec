@@ -4,7 +4,6 @@ import os
 import platform
 import sys
 from pathlib import Path
-from typing import Any, List, Tuple
 
 from rich.console import Console
 from rich.panel import Panel

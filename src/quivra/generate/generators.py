@@ -1,6 +1,6 @@
 import random
 import zlib
-from typing import Any, Dict, List, Protocol
+from typing import Any, Protocol
 
 import polars as pl
 

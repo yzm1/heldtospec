@@ -14,11 +14,11 @@ Example usage:
         process_data(df, on_progress=adapter.callback)
 """
 
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 from rich.markup import escape
 
-from ..progress import ProgressCallback, ProgressInfo
+from ..progress import ProgressCallback
 
 if TYPE_CHECKING:
     from rich.progress import Progress, TaskID

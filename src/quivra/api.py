@@ -20,9 +20,7 @@ from typing import Any, ClassVar, Iterable, Mapping
 import polars as pl
 
 from .config import RootConfig
-from .errors import ConfigError, ExitCode, QuivraError
-from .evaluator import check_thresholds
-from .log import logger
+from .errors import ConfigError, ExitCode
 from .metric_loader import discover_and_load_all_metrics
 from .metric_result import json_safe
 

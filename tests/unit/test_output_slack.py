@@ -1,7 +1,6 @@
 """Unit tests for Slack webhook output plugin."""
 
-import json
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import Mock, patch
 
 import polars as pl
 import pytest

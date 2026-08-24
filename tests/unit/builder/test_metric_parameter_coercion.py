@@ -19,7 +19,6 @@ import pytest
 
 from quivra import registry
 from quivra.builder.steps import metrics as metrics_step
-from quivra.errors import ConfigError
 from quivra.metric_result import MetricResult
 from quivra.validator import validate_metric_parameters
 

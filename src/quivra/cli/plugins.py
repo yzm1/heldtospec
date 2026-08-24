@@ -7,8 +7,7 @@ This module provides commands to list and inspect registered plugins including:
 """
 
 import argparse
-import sys
-from importlib.metadata import EntryPoint, distributions, entry_points
+from importlib.metadata import EntryPoint, entry_points
 from typing import Any
 
 from rich.console import Console
@@ -18,7 +17,6 @@ from rich.text import Text
 from ..errors import ExitCode
 from ..ingest.loaders import list_supported_extensions
 from ..ingest.loaders import load_plugins as load_loader_plugins
-from ..log import logger
 from ..metric_loader import discover_and_load_all_metrics
 from ..output.registry import OutputRegistry
 from ..registry import get_all_metadata

@@ -1,11 +1,10 @@
-from datetime import datetime
 
 import polars as pl
 import pytest
 
 from quivra.infer.engine import SchemaInferer
 from quivra.infer.strategy import InferenceStrategy
-from quivra.infer.types import ColumnProfile, InferredSchema
+from quivra.infer.types import InferredSchema
 
 
 @pytest.fixture

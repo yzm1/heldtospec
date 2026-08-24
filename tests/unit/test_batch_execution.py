@@ -10,7 +10,6 @@ from quivra.evaluator import (
     _evaluate_batched_metrics,
     _evaluate_iterative_column_metrics,
 )
-from quivra.registry import register
 
 
 class TestBatchExecution:

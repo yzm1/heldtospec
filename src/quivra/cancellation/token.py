@@ -7,7 +7,7 @@ long-running operations to be gracefully cancelled.
 
 import contextlib
 import threading
-from typing import Callable, List
+from typing import Callable
 
 # Re-exported, not redefined. This module used to declare its own
 # `OperationCancelledError(Exception)` alongside the one in `errors.py`, so

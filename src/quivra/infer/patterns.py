@@ -1,6 +1,5 @@
 """Pattern detection logic for schema inference."""
 
-from typing import Optional
 
 import polars as pl
 

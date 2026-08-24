@@ -1,5 +1,4 @@
 # src/quivra/scopes/strategies/windowed.py
-import logging
 from typing import Any, Iterator
 
 import polars as pl

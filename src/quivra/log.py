@@ -22,7 +22,7 @@ import time
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Generator, Optional
+from typing import Any, Generator
 
 # --- Configuration ---
 DEFAULT_LOG_LEVEL = "INFO"

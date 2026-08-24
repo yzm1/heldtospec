@@ -1,5 +1,4 @@
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 import polars as pl
 import pytest
@@ -7,7 +6,6 @@ import pytest
 from quivra.config import DataSourceDefinition, FileSource, JoinRule
 from quivra.config.models import DegradationPolicy
 from quivra.dag import build_dataset
-from quivra.errors import DataJoinError
 
 
 def test_build_dataset_sequential_fail_strict(tmp_path):

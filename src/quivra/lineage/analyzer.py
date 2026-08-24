@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 
-from quivra.lineage.models import EdgeType, LineageGraph, Node, NodeType
+from quivra.lineage.models import LineageGraph, Node, NodeType
 
 
 class ValidationIssue(BaseModel):

@@ -1,7 +1,6 @@
 import sqlite3
 
 import polars as pl
-import pytest
 
 from quivra.config import FileSource
 from quivra.ingest.core import load_source

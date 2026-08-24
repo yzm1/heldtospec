@@ -1,5 +1,4 @@
 from datetime import date, datetime, timezone
-from typing import Union
 
 import polars as pl
 

@@ -1,7 +1,6 @@
 """Tests for Jupyter notebook HTML representations (_repr_html_ methods)."""
 
 import polars as pl
-import pytest
 
 from quivra.api import ValidationResult
 from quivra.evaluator import ThresholdViolation

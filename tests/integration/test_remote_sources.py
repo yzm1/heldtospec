@@ -4,7 +4,7 @@ Integration tests for remote data source loading (HTTP, HTTPS, S3, etc.).
 Uses pytest-mock to mock HTTP requests and fsspec operations.
 """
 
-from unittest.mock import MagicMock, Mock, mock_open, patch
+from unittest.mock import MagicMock
 
 import polars as pl
 import pytest

@@ -4,7 +4,7 @@ import logging
 import polars as pl
 import pytest
 
-from quivra.config import AnalysisTask, ColumnMetricRule, MetricSpec, ThresholdRule
+from quivra.config import AnalysisTask, ColumnMetricRule, ThresholdRule
 from quivra.errors import ExitCode
 from quivra.evaluator import (
     _evaluate_iterative_column_metrics,
@@ -17,7 +17,6 @@ from quivra.evaluator import (
 from quivra.execution.runner import execute_metric
 from quivra.log import logger as quivra_logger  # Import the logger instance
 from quivra.validation.thresholds import (
-    ThresholdViolation,
     _coerce_numeric_value,
     check_thresholds,
 )

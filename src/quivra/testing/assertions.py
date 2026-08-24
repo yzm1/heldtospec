@@ -212,7 +212,6 @@ def assert_dataframe_equals(
     AssertionError
         If DataFrames are not equal.
     """
-    import polars as pl
     from polars.testing import assert_frame_equal
 
     # Collect if LazyFrame

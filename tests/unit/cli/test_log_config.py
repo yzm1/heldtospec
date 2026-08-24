@@ -3,7 +3,6 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-import quivra.cli.log
 from quivra.cli.log import LOGGER_NAME, configure_logging
 
 

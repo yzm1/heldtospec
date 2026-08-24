@@ -48,7 +48,6 @@ Note:
 from pathlib import Path
 from typing import Any, Callable, TypeVar, cast
 
-import polars as pl
 
 from .api import ValidationResult as _ValidationResult
 from .api import validate as _validate

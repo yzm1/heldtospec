@@ -1,6 +1,5 @@
 """Slack webhook output plugin for sending validation results to Slack channels."""
 
-import json
 import logging
 from datetime import datetime, timezone
 from typing import Any

@@ -4,7 +4,6 @@ import json
 import tempfile
 from pathlib import Path
 
-import polars as pl
 import pytest
 
 from quivra.cli.output import OutputFormat, output_results, results_to_dataframe

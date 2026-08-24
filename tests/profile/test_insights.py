@@ -1,7 +1,6 @@
 import polars as pl
 
 from quivra.profile.core import profile_table
-from quivra.profile.insights import generate_insights
 
 
 def test_insights_empty_table():

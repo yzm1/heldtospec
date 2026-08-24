@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from ..config import RootConfig
-from ..config.models import AnalysisTask, ColumnMetricRule, ParameterizedMetric
+from ..config.models import AnalysisTask, ParameterizedMetric
 from ..log import logger
 
 if TYPE_CHECKING:

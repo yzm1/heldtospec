@@ -1,10 +1,9 @@
 import polars as pl
-import pytest
 
 from quivra.infer.completeness import analyze_completeness
 from quivra.infer.dtype_mapper import map_polars_dtype
 from quivra.infer.enums import analyze_categorical
-from quivra.infer.ranges import analyze_numeric_range, analyze_string_length
+from quivra.infer.ranges import analyze_numeric_range
 
 
 def test_analyze_completeness():

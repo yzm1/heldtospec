@@ -1,6 +1,6 @@
 # src/quivra/contracts/models.py
 
-from typing import Any, Dict, List, Literal, Optional, Union
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 

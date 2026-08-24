@@ -1,4 +1,3 @@
-import polars as pl
 import pytest
 
 from quivra.config.models import (

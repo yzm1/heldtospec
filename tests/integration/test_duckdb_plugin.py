@@ -1,10 +1,9 @@
-import os
 
 import duckdb
 import polars as pl
 import pytest
 
-from quivra.config import DatabaseSource, FileSource, JoinRule
+from quivra.config import DatabaseSource, FileSource
 from quivra.ingest import load_source
 
 

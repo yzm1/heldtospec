@@ -1,9 +1,8 @@
 import html as _html
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Optional
+from typing import Any
 
-import polars as pl
 
 # from .validation.models import ThresholdViolation
 # To avoid ImportErrors until refactoring, typing usage only or import from evaluator
@@ -11,7 +10,6 @@ import polars as pl
 # For now, let's redefine it or move it.
 # Actually, let's try importing from evaluator if it works.
 from .evaluator import ThresholdViolation
-from .metric_result import MetricResult
 
 
 class ExecutionStatus(str, Enum):

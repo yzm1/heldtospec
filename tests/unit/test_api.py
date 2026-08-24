@@ -1,14 +1,11 @@
 # tests/unit/test_api.py
 """Tests for the Quivra Python API."""
 
-import tempfile
-from pathlib import Path
 
 import polars as pl
 import pytest
 
 from quivra import ValidationResult, validate, validate_config
-from quivra.config import RootConfig
 from quivra.errors import ConfigError
 
 

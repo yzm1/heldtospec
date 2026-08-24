@@ -1,11 +1,8 @@
-import shutil
-from pathlib import Path
 
 import pytest
 import yaml
 
 from quivra.cli.migrate import migrate_config
-from quivra.config.versioning import CURRENT_CONFIG_VERSION, SchemaVersion
 
 
 @pytest.fixture

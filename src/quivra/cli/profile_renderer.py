@@ -12,7 +12,6 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
-from rich.tree import Tree
 
 from quivra.metric_result import json_safe
 from quivra.profile.models import ColumnProfile, TableProfile

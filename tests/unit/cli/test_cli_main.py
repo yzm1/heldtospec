@@ -1,5 +1,4 @@
 import argparse
-import sys
 from unittest.mock import MagicMock, patch
 
 import polars as pl
@@ -12,7 +11,7 @@ from quivra.cli.introspection import (
 from quivra.cli.main import main
 from quivra.cli.runner import run_pipeline
 from quivra.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
-from quivra.errors import ConfigError, ExitCode, QuivraError
+from quivra.errors import ConfigError, ExitCode
 
 # --- load_configs_from_paths tests ---
 

@@ -1,5 +1,4 @@
 import polars as pl
-import pytest
 
 from quivra.infer.patterns import detect_common_pattern
 

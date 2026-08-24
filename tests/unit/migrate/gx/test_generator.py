@@ -1,4 +1,3 @@
-import pytest
 
 from quivra.migrate.gx.generator import MigrationResult, generate_config
 from quivra.migrate.gx.parser import GXExpectation, GXSuite

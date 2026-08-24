@@ -1,10 +1,7 @@
-from datetime import datetime
 from typing import Any
 
-import polars as pl
 
-from .strategy import InferenceStrategy
-from .types import ColumnProfile, InferredSchema
+from .types import InferredSchema
 
 
 def _normalise_check(check: Any) -> Any:

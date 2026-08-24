@@ -2,7 +2,6 @@
 """Tests for referential integrity metrics."""
 
 import polars as pl
-import pytest
 
 from quivra.metrics.cross_table import (
     composite_key_unique,

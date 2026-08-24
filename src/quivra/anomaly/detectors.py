@@ -1,4 +1,3 @@
-import math
 import statistics
 from abc import ABC, abstractmethod
 from typing import Literal

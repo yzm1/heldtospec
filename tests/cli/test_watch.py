@@ -1,6 +1,5 @@
 import json
 import shutil
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 from quivra.anomaly.baseline import BaselineStore
 from quivra.anomaly.models import Baseline, BaselineStats, MetricIdentity
-from quivra.cli.watch import learn_baselines, run_detection, show_status
+from quivra.cli.watch import learn_baselines, run_detection
 
 
 class TestWatchCLI(unittest.TestCase):

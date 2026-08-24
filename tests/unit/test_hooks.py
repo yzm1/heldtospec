@@ -5,7 +5,6 @@ import pytest
 from quivra.config import AnalysisTask, DataSourceDefinition, RootConfig
 from quivra.hooks.base import PipelineHook
 from quivra.pipeline_executor import PipelineExecutor
-from quivra.results import ExecutionStatus
 
 
 class MockHook(PipelineHook):

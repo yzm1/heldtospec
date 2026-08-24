@@ -1,4 +1,3 @@
-import pathlib
 from typing import ClassVar, cast
 
 import polars as pl
@@ -6,7 +5,7 @@ import polars as pl
 from ..config import DatabaseSource, FileSource
 from ..errors import ConfigError, RemoteSourceError
 from ..log import logger
-from .base import DataSourceDefinition, DataSourcePlugin
+from .base import DataSourceDefinition
 from .db import _read_database
 from .json import _read_json_base, _read_json_remote
 from .json_streaming import (

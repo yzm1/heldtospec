@@ -1,7 +1,5 @@
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import pytest
 
 from quivra.cli.contract import verify_contract
 from quivra.errors import ConfigError, ExitCode

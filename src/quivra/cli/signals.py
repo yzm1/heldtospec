@@ -18,7 +18,7 @@ Example usage:
 import signal
 import sys
 from types import FrameType
-from typing import Any, Callable, Optional
+from typing import Any
 
 from ..cancellation import CancellationToken
 from ..log import logger

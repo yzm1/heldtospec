@@ -2,7 +2,7 @@ import sys
 import time
 from concurrent.futures import Executor
 from contextlib import nullcontext
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 
 import polars as pl
 from rich.console import Console
@@ -11,9 +11,8 @@ from rich.table import Table
 from .cancellation import CancellationToken
 from .config import AnalysisTask, RootConfig
 from .dag import build_dataset
-from .errors import ConfigError, ExitCode, QuivraError
+from .errors import ExitCode
 from .evaluator import (
-    ThresholdViolation,
     is_error_record,
     run_analysis_task,
 )

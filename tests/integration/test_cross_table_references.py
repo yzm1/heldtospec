@@ -7,7 +7,6 @@ import polars as pl
 import pytest
 
 from quivra.cli.main import load_configs_from_paths, run_pipeline
-from quivra.config import RootConfig
 from quivra.metric_loader import discover_and_load_all_metrics
 
 

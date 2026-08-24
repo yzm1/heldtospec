@@ -2,8 +2,6 @@
 """Unit tests for CLI SignalHandler."""
 
 import signal
-import sys
-from unittest.mock import MagicMock, patch
 
 import pytest
 

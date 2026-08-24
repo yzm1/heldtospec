@@ -1,18 +1,15 @@
-import logging
 import os
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from quivra.config import AnalysisTask, DataSourceDefinition, RootConfig
-from quivra.errors import ConfigError, QuivraError
+from quivra.errors import QuivraError
 from quivra.pipeline_executor import PipelineExecutor
 from quivra.results import (
     DegradationMode,
     ExecutionStatus,
-    MetricResult,
     RunResult,
-    TaskResult,
 )
 
 

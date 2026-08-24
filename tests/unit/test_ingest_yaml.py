@@ -1,4 +1,3 @@
-from unittest.mock import mock_open, patch
 
 import polars as pl
 import pytest

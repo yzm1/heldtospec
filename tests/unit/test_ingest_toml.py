@@ -1,3 +1,4 @@
+import importlib.util
 import sys
 
 import polars as pl
@@ -9,9 +10,7 @@ from quivra.ingest.toml import read_toml
 
 # Skip tests if tomli is not installed on Python < 3.11
 if sys.version_info < (3, 11):
-    try:
-        import tomli
-    except ImportError:
+    if importlib.util.find_spec("tomli") is None:
         pytest.skip("tomli not installed", allow_module_level=True)
 
 

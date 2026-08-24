@@ -8,7 +8,6 @@ import argparse
 import os
 import sys
 from pathlib import Path
-from typing import Optional
 
 # Bash completion script
 BASH_COMPLETION = """# bash completion for quivra

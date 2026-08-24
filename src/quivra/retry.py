@@ -1,9 +1,8 @@
-import logging
 import random
 import time
 from dataclasses import dataclass, field
 from functools import wraps
-from typing import Any, Callable, ParamSpec, TypeVar
+from typing import Callable, ParamSpec, TypeVar
 
 from .errors import OperationCancelledError, TimeoutExpiredError
 from .log import logger

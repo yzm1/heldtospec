@@ -1,9 +1,6 @@
 """Tests for ijson streaming JSON loader."""
 
 import json
-import os
-import tempfile
-from pathlib import Path
 from unittest.mock import patch
 
 import polars as pl
@@ -12,7 +9,6 @@ import pytest
 from quivra.config import FileSource
 from quivra.ingest.json_streaming import (
     BATCH_SIZE,
-    STREAMING_THRESHOLD_BYTES,
     get_ijson_backend,
     infer_json_prefix,
     is_streaming_available,

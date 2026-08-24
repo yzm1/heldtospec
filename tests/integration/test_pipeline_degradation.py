@@ -1,7 +1,5 @@
-from pathlib import Path
 
 import pytest
-import yaml
 
 from quivra.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
 from quivra.metric_loader import discover_and_load_all_metrics

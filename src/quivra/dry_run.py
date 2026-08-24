@@ -4,13 +4,13 @@ Dry-run execution capabilities for Quivra.
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import TYPE_CHECKING, Any, List, Optional
+from typing import TYPE_CHECKING, Any
 
 from .config import RootConfig
 from .errors import ConfigError
 
 if TYPE_CHECKING:
-    from .validation.models import ValidationIssue
+    pass
 
 
 class DryRunLevel(str, Enum):

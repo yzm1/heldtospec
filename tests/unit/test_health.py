@@ -1,9 +1,7 @@
 """Unit tests for the health check module."""
 
-import threading
 import time
 from http.client import HTTPConnection
-from unittest.mock import MagicMock, patch
 
 import pytest
 

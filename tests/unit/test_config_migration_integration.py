@@ -5,7 +5,6 @@ import pytest
 import yaml
 
 from quivra.cli.main import load_configs_from_paths
-from quivra.config import RootConfig
 from quivra.config.versioning import ConfigMigrator, SchemaVersion
 
 

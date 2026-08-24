@@ -2,7 +2,6 @@ import pytest
 from pydantic import ValidationError
 
 from quivra.config import AnalysisTask
-from quivra.errors import ConfigError
 from quivra.scopes.strategies import (
     ColumnGlobalScope,
     GroupedColumnIterativeScope,

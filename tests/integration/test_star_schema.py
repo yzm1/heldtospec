@@ -5,7 +5,6 @@ Tests multi-table referential integrity in a retail data warehouse scenario.
 """
 
 import sys
-import tempfile
 from pathlib import Path
 
 import polars as pl

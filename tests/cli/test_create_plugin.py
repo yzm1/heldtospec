@@ -329,7 +329,6 @@ class TestTheLinksAPluginDeveloperFollows:
     def test_case_insensitivity_is_why_a_naive_check_is_not_enough(self):
         """Guard: if this filesystem were case-sensitive the tests below would
         be trivially true, so say which situation we are in."""
-        from pathlib import Path
 
         listing_has_it = "PLUGINS.md" in self._docs_names()
         assert not listing_has_it, "docs/PLUGINS.md now exists - revisit these tests"

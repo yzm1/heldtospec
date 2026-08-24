@@ -11,7 +11,6 @@ inside `config/loader.py` and naming neither the argument nor a file::
   character by character and the first character produced that same error.
 """
 
-from pathlib import Path
 
 import pytest
 

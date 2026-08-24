@@ -8,7 +8,6 @@ from quivra.config.models import (
 )
 from quivra.lineage.analyzer import ImpactAnalyzer
 from quivra.lineage.builder import LineageBuilder
-from quivra.lineage.models import NodeType
 
 
 @pytest.fixture

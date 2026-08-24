@@ -1,7 +1,6 @@
 import os
-from unittest.mock import MagicMock, Mock
+from unittest.mock import MagicMock
 
-import pytest
 
 from quivra.resources import (
     ManagedDBConnection,

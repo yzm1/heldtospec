@@ -1,7 +1,6 @@
 import polars as pl
 import pytest
 
-from quivra.metric_result import MetricResult
 from quivra.metrics.cross_table import (
     cardinality_match,
     cardinality_violations,

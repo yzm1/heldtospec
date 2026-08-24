@@ -1,4 +1,3 @@
-from typing import Dict, List
 
 from quivra.lineage.models import EdgeType, LineageGraph, NodeType
 

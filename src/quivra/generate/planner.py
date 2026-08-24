@@ -1,7 +1,6 @@
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from quivra.config.models import (
-    AnalysisTask,
     ParameterizedMetric,
     RootConfig,
     ThresholdRule,

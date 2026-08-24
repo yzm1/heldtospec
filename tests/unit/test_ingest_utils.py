@@ -1,4 +1,3 @@
-import pytest
 
 from quivra.ingest.utils import analyze_protocol_error, detect_protocol
 

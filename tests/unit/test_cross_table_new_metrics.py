@@ -1,7 +1,6 @@
 """Tests for join_key_uniqueness and cardinality_ratio metrics."""
 
 import polars as pl
-import pytest
 
 from quivra.metrics.cross_table import cardinality_ratio, join_key_uniqueness
 

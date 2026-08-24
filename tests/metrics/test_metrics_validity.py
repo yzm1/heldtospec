@@ -3,7 +3,6 @@ from datetime import date, datetime, timedelta, timezone
 import polars as pl
 import pytest
 
-from quivra.metric_result import MetricResult
 from quivra.metrics.validity_checks import (
     AllowedValues,
     ForbiddenValues,

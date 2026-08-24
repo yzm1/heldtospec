@@ -2,7 +2,7 @@ import difflib
 import inspect
 import logging
 import time
-from typing import Any, Callable, Dict, Optional, Tuple, Union
+from typing import Any, Callable
 
 import polars as pl
 

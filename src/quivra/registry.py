@@ -3,8 +3,7 @@
 from dataclasses import dataclass
 from enum import Enum
 from functools import wraps
-from typing import Any, Callable, Dict, Optional, TypeVar, cast, overload
-from typing import List as TypingList
+from typing import Any, Callable, TypeVar, cast, overload
 
 from .capabilities import ScopeCapability
 from .errors import (

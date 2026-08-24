@@ -4,7 +4,6 @@ import logging
 from pathlib import Path
 from typing import Any, Literal
 
-import polars as pl
 import requests
 from rich.console import Console
 from rich.table import Table

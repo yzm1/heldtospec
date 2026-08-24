@@ -1,7 +1,6 @@
 from concurrent.futures import Executor
 from unittest.mock import MagicMock, patch
 
-import pytest
 
 from quivra.config import RootConfig
 from quivra.pipeline_executor import PipelineExecutor

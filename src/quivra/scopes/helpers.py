@@ -1,4 +1,3 @@
-import re
 from collections.abc import Iterator
 from typing import Any, overload
 

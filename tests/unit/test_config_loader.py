@@ -1,11 +1,8 @@
 # tests/unit/test_config_loader.py
 
-import os
-from pathlib import Path
 
 import pytest
 
-from quivra.config import RootConfig
 from quivra.config.loader import ConfigLoader
 from quivra.errors import ConfigError
 

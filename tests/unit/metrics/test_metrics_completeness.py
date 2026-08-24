@@ -6,7 +6,6 @@ import sys
 import polars as pl
 import pytest
 
-import quivra
 
 # Add src to path to allow imports
 sys.path.append(
@@ -16,7 +15,6 @@ sys.path.append(
 # Explicitly import quivra.metrics to ensure registration
 from quivra.config import RootConfig
 from quivra.metric_loader import discover_and_load_all_metrics
-from quivra.metrics import completeness
 from quivra.registry import metric
 
 

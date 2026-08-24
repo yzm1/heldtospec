@@ -1,5 +1,5 @@
 import concurrent.futures
-from typing import Any, Callable, Generic, Iterable, Iterator, List, Optional, TypeVar
+from typing import Callable, Iterable, Iterator, TypeVar
 
 from .config.models import DegradationPolicy
 from .log import logger

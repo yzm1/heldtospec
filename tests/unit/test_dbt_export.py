@@ -309,7 +309,6 @@ class TestSourceFilter:
     `analysis_tasks` / `data_source_name`, so --source always raised."""
 
     def test_filtering_by_a_real_source_works(self, sample_config):
-        from quivra.cli.dbt import export_dbt_command
 
         assert sample_config.analysis_tasks[0].data_source_name == "test_source"
 

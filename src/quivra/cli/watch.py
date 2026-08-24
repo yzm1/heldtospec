@@ -6,7 +6,7 @@ import logging
 import statistics
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, List, NoReturn, Optional
+from typing import TYPE_CHECKING, Any, NoReturn
 
 from quivra.anomaly.baseline import BaselineStore
 from quivra.anomaly.detectors import get_detector

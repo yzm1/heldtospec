@@ -4,7 +4,6 @@ Memory configuration models.
 Defines Pydantic models for configuring memory limits and monitoring behavior.
 """
 
-from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 

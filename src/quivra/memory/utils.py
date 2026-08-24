@@ -6,7 +6,6 @@ and verifying available memory before operations.
 """
 
 import logging
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 
