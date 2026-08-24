@@ -4,7 +4,7 @@ A minimal example demonstrating how to create a Quivra plugin package.
 
 **Target Quivra series:** 0.3.x
 
-> **📖 Documentation:** See [docs/PLUGIN_API_VERSIONING.md](../../docs/PLUGIN_API_VERSIONING.md) for versioning strategy
+> **📖 Documentation:** See the [Quivra plugin compatibility guide](https://github.com/yzm1/quivra/blob/main/docs/PLUGIN_API_VERSIONING.md) for the versioning strategy.
 
 ## Overview
 
