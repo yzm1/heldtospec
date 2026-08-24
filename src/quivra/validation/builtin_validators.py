@@ -10,6 +10,7 @@ This module provides standard validators that are automatically registered:
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from .validators import ValidationOutcome
@@ -21,7 +22,15 @@ def _coerce_numeric(value: Any) -> float | None:
         return None
 
     if isinstance(value, bool):
-        return None
+        # `thresholds._coerce_numeric_value` maps a boolean to 1.0/0.0, and its
+        # comment says why: "A boolean metric is the natural way to write 'did
+        # this go wrong', and `max: 0` is the natural gate for it... every such
+        # threshold was silently skipped - `volume_anomaly` could detect the
+        # anomaly, return True, and the run still exited 0." That was finding
+        # 200, fixed for thresholds only. This path still returned None, so
+        # `MaxValidator(max_value=0).validate("m", True)` came back *skipped*.
+        # The two gate paths must not disagree about what a boolean means.
+        return 1.0 if value else 0.0
 
     if isinstance(value, (int, float)):
         return float(value)
@@ -36,6 +45,28 @@ def _coerce_numeric(value: Any) -> float | None:
             return None
 
     return None
+
+
+def _check_bound(name: str, value: Any) -> float:
+    """Reject a bound that makes the gate impossible to satisfy or to fail.
+
+    `EqualsValidator` already refused a non-finite `tolerance` (finding 349);
+    the same mistake in a *bound* went unchecked, and NaN is the dangerous one -
+    every comparison against it is False, so the gate can never pass and says
+    nothing about why:
+
+        MinValidator(min_value=nan)  -> outcomes for 0/1/50/1e9: ['failed']
+        MaxValidator(max_value=nan)  -> outcomes for 0/1/50/1e9: ['failed']
+
+    Infinity is refused for the reason it is refused there: a bound every value
+    satisfies, or that none does, is not a check. `RangeValidator` and
+    `ThresholdRuleValidator` already spell "no bound" as `None`.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a number, got {value!r}")
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite number, got {value}")
+    return float(value)
 
 
 class MinValidator:
@@ -53,7 +84,7 @@ class MinValidator:
         Args:
             min_value: Minimum allowed value (inclusive)
         """
-        self.min_value = min_value
+        self.min_value = _check_bound("min_value", min_value)
 
     @property
     def name(self) -> str:
@@ -108,7 +139,7 @@ class MaxValidator:
         Args:
             max_value: Maximum allowed value (inclusive)
         """
-        self.max_value = max_value
+        self.max_value = _check_bound("max_value", max_value)
 
     @property
     def name(self) -> str:
@@ -171,8 +202,21 @@ class RangeValidator:
         if min_value is None and max_value is None:
             raise ValueError("At least one of min_value or max_value must be specified")
 
-        self.min_value = min_value
-        self.max_value = max_value
+        self.min_value = (
+            None if min_value is None else _check_bound("min_value", min_value)
+        )
+        self.max_value = (
+            None if max_value is None else _check_bound("max_value", max_value)
+        )
+        if (
+            self.min_value is not None
+            and self.max_value is not None
+            and self.min_value > self.max_value
+        ):
+            raise ValueError(
+                f"min_value ({self.min_value}) is greater than max_value "
+                f"({self.max_value}), so no value can satisfy this range"
+            )
 
     @property
     def name(self) -> str:
@@ -250,6 +294,10 @@ class EqualsValidator:
             expected: Expected value
             tolerance: Allowed deviation from expected (default 0 = exact match)
         """
+        if not math.isfinite(tolerance) or tolerance < 0:
+            raise ValueError(
+                f"tolerance must be a finite non-negative number, got {tolerance}"
+            )
         self.expected = expected
         self.tolerance = tolerance
 
@@ -325,9 +373,13 @@ class ThresholdRuleValidator:
             max_value: Maximum allowed value (inclusive)
             eq_value: Exact value required (checked first if set)
         """
-        self.min_value = min_value
-        self.max_value = max_value
-        self.eq_value = eq_value
+        self.min_value = (
+            None if min_value is None else _check_bound("min_value", min_value)
+        )
+        self.max_value = (
+            None if max_value is None else _check_bound("max_value", max_value)
+        )
+        self.eq_value = None if eq_value is None else _check_bound("eq_value", eq_value)
 
     @classmethod
     def from_rule(cls, rule: ThresholdRule) -> ThresholdRuleValidator:

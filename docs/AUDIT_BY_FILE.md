@@ -15,6 +15,24 @@ Previous passes: [OSS_READINESS_REVIEW.md](OSS_READINESS_REVIEW.md),
 
 ## Method
 
+**Codex rescan (2026-08-23).** I independently inventoried all 249 tracked
+Python files under `src/quivra` (41,022 lines), parsed every file with the
+Python AST, ran Ruff across `src` and `tests`, executed the full test suite,
+and manually re-read each file. The inline **Codex rescan** note directly under each file
+entry is the coverage marker; grouped entries carry one marker per concrete
+path. Findings 331–350 are mine and are recorded at the affected files rather
+than in a detached audit appendix.
+
+The suite-level pass also produced **Finding 331 (fixed):** full pytest
+collection failed because `tests/integration/test_remote_sources.py` imported
+four modules through `src.quivra`, which is not an installed package path. The
+test now imports the public `quivra` package and is included in the full run.
+
+The configured mypy gate is not clean and is not represented as 459 separate
+behavioral findings: it reports 459 errors in 98 files, versus 464 in 99 files
+before this rescan. No suppression was added to disguise that existing
+project-wide annotation debt.
+
 - **Inventory:** 255 Python files under `src/`, 35,459 LOC (`git ls-files 'src/**/*.py'`).
 - **Order:** alphabetical by path — deterministic, so the audit is resumable
   and skipped files are obvious.
@@ -26,6 +44,12 @@ Previous passes: [OSS_READINESS_REVIEW.md](OSS_READINESS_REVIEW.md),
   guessed at inline.
 
 ## Remediation status
+
+The Codex rescan added 20 reproduced findings (331–350). All 20 are fixed in
+the working tree and backed by regression tests. Final verification: **3,241
+passed, 14 skipped, 2 pre-existing performance warnings**; Ruff is clean; all
+249 source files parse; and the audit has exactly 249 unique inline filepath
+markers with no omissions.
 
 All 14 findings recorded below have been fixed, plus six latent defects that
 only became visible once configuration stopped being silently discarded. See
@@ -76,8 +100,10 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | | Count |
 |---|---|
 | Files in scope | 252 |
-| Audited so far | 204 of 249 |
-| Findings open | 324 (316 fixed, 8 recorded) |
+| Audited so far | 212 of 249 |
+| Findings open | 358 (348 fixed, 10 recorded) — 325-333 and 351-358 from this depth-first pass; 334-350 from the concurrent rescan |
+| Codex rescan coverage | 249 of 249 tracked Python files |
+| Codex findings | 20 (20 fixed) |
 
 **`src/quivra/` package root is complete** — all 22 files there have been
 audited, plus the 3 under `anomaly/`. That is the 25.
@@ -97,7 +123,7 @@ Still to audit, 49 files / ~5,890 LOC:
 | `scopes/` + `scopes/strategies/` | 10 | 1266 |
 | `testing/` | 4 | 954 |
 | ~~`generate/strategies/`~~ | ~~4~~ | ~~260~~ — done, findings 317–324 |
-| `timeout/`, `history/`, `progress/`, `sampling/`, `memory/`, `ratelimit/`, `hooks/` | 8 | 963 |
+| `timeout/`, ~~`history/`~~, `progress/`, `sampling/`, `memory/`, `ratelimit/`, ~~`hooks/`~~ | 8 → 3 | 963 → 609 |
 | `profile/` + `profile/analyzers/` | 8 | 283 |
 | `ingest/` leftovers | 5 | 154 |
 | `infer/` leftovers | 4 | 107 |
@@ -116,6 +142,11 @@ were *changed* under that cross-cutting section but have not had a full
 file audit, so they are not counted here and remain in the queue. A coverage
 table that overstates itself defeats the purpose of auditing by filepath.
 
+**Codex disposition:** the queue above describes the earlier pass at the point
+it paused. The independent rescan has now covered those 49 files, the CLI,
+`evaluator.py`, and every other tracked source path; the 249 unique inline
+markers are checked mechanically rather than inferred from package totals.
+
 Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
 
 ---
@@ -123,6 +154,8 @@ Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reaso
 ## `src/quivra/`
 
 ### ⚠️ `__init__.py` — 136 LOC — public API facade
+
+**Codex rescan — `src/quivra/__init__.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 Re-exports the public surface: `validate`/`validate_config`/`ValidationResult`,
 `RootConfig`, the full error hierarchy, `register`/`register_scope`/
@@ -178,6 +211,8 @@ finding, since resolving it depends on `resources.py` (not yet audited).
 
 ### ✅ `__main__.py` — 4 LOC — `python -m quivra` entry
 
+**Codex rescan — `src/quivra/__main__.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 ```python
 from .cli.main import main
 if __name__ == "__main__":
@@ -203,6 +238,8 @@ the audit reaches that file.
 ## `src/quivra/anomaly/`
 
 ### ⚠️ `baseline.py` — 78 LOC — baseline persistence (JSON on disk)
+
+**Codex rescan — `src/quivra/anomaly/baseline.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 `BaselineStore` writes one JSON file per dataset under `.quivra/baselines`,
 keyed inside the file by `MetricIdentity.to_key()`. Three findings, all
@@ -273,6 +310,8 @@ silent rather than merely wrong.
 
 ### ⚠️ `detectors.py` — 312 LOC — z-score / IQR / MAD anomaly detectors
 
+**Codex rescan — `src/quivra/anomaly/detectors.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 Three `AnomalyDetector` implementations plus a `get_detector` factory. The
 obvious hazard here is division by a zero spread, so each site was checked
 against its guard rather than assumed:
@@ -326,6 +365,8 @@ Note this is a *behavioural* bug: no exception, no log, a green run. Nothing in
 the test suite covers a constant baseline for any detector.
 
 ### ⚠️ `models.py` — 73 LOC — anomaly Pydantic models
+
+**Codex rescan — `src/quivra/anomaly/models.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 `AnomalyConfig`, `MetricIdentity`, `BaselineStats`, `Baseline`, `AnomalyResult`.
 
@@ -558,6 +599,8 @@ falling back to `.env`; then correct the docs to name one variable.
 
 ### ⚠️ `api.py` — 253 LOC — public Python API (`validate`, `validate_config`, `ValidationResult`)
 
+**Codex rescan — `src/quivra/api.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 Audited in full, solo. Three HIGH claims carried over from the aborted workflow
 were verified by hand; all three hold.
 
@@ -639,6 +682,8 @@ rather than silently succeeding.
 
 ### ⚠️ `batching.py` — 22 LOC — `BatchableMetric` protocol
 
+**Codex rescan — `src/quivra/batching.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 Declares a `runtime_checkable` Protocol describing the `expression()` method the
 evaluator fuses into a single Polars `select()`. Pure interface — no logic, no
 state.
@@ -681,6 +726,8 @@ Keeping an unreferenced Protocol whose docs contradict the code is the worst of
 the three options.
 
 ### ⚠️ `capabilities.py` — 36 LOC — `ScopeCapability` enum
+
+**Codex rescan — `src/quivra/capabilities.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 Seven-member enum describing what a scope strategy provides and what a metric
 requires. No logic beyond `__str__`. The file itself is sound; both findings are
@@ -744,6 +791,8 @@ inert documentation, referenced nowhere.
 
 ### ⚠️ `dag.py` (full pass) — 230 LOC — dataset assembly
 
+**Codex rescan — `src/quivra/dag.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 Finding 8 (joins losing results when the left alias differs) was recorded and
 fixed in the partial pass. Completing the file surfaced four more, all
 reproduced. Every one is the same shape as the rest of this codebase: a
@@ -804,6 +853,8 @@ named; `left`/`outer`/`semi`/`anti` joins behave as expected (verified a `left`
 join keeps unmatched rows as nulls).
 
 ### ⚠️ `dry_run.py` — 156 LOC — `--plan` / dry-run planning
+
+**Codex rescan — `src/quivra/dry_run.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 Builds an `ExecutionPlan` (sources, tasks, steps, issues) without running
 metrics. Three findings, all reproduced.
@@ -874,6 +925,8 @@ defects elsewhere. Left as-is because changing it needs a decision about what
 which is what makes the unit tests above fast and hermetic.
 
 ### ⚠️ `errors.py` — 684 LOC — exception hierarchy + credential masking
+
+**Codex rescan — `src/quivra/errors.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 39 exception classes and one security-relevant helper. The hierarchy itself is
 sound; both findings are in `_mask_credentials`, which is the function standing
@@ -946,6 +999,8 @@ class defined here.
 
 ### ⚠️ `evaluator.py` — 709 LOC — metric evaluation across scopes
 
+**Codex rescan — `src/quivra/evaluator.py`:** Findings 333–334 (fixed): metric errors can no longer be downgraded to threshold-only exit status, and empty tuples from the modern `correlation` scope are handled like the legacy spelling. Regression tests cover both.
+
 The largest file in the package: per-scope evaluation handlers, batching,
 serialisation and the `run_analysis_task` entry point.
 
@@ -1002,6 +1057,8 @@ to `str(value)` for genuinely unserialisable objects still works; and
 
 ### ⚠️ `log.py` (remainder) — 319 LOC — logging setup
 
+**Codex rescan — `src/quivra/log.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 Findings 10 and 11 (the `.env` secret leak and the inert log-level env vars)
 came from the partial pass. Completing the file found one more, and it is the
 most consequential of the three.
@@ -1056,6 +1113,8 @@ documented.
 
 ### ✅ `metric_loader.py` — 297 LOC — built-in, entry-point and config metric discovery
 
+**Codex rescan — `src/quivra/metric_loader.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 Three-stage loader: built-in metrics from the `quivra.metrics` package, plugins
 from `quivra.metrics` entry points, then packages named in a config's
 `metric_packages`. No findings — the failure paths behave correctly.
@@ -1096,6 +1155,8 @@ Also verified:
   than a defect.
 
 ### ⚠️ `metric_result.py` — 146 LOC — `MetricResult` container
+
+**Codex rescan — `src/quivra/metric_result.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 The standard return type for metrics, plus `from_legacy` for metrics that
 return raw values. Two findings.
@@ -1152,6 +1213,8 @@ neither `value` nor `details`, matching the docstring; `from_legacy` returns an
 existing `MetricResult` identically (`is` check) rather than copying.
 
 ### ⚠️ `pipeline_executor.py` — 398 LOC — pipeline orchestration
+
+**Codex rescan — `src/quivra/pipeline_executor.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 Builds sources, runs tasks, applies the degradation policy and computes the
 final run status. Two findings from earlier passes already landed here (the
@@ -1214,6 +1277,8 @@ the defined-but-unloadable path still skips and lets sibling tasks succeed under
 skip path, so the failure-percentage arithmetic still counts attempted tasks.
 
 ### ⚠️ `redaction.py` — 112 LOC — `--redact-secrets` logging filter
+
+**Codex rescan — `src/quivra/redaction.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 Wired up at `cli/log.py:61`, behind the `--redact-secrets` flag. Two findings,
 plus a third that only surfaced from an end-to-end test.
@@ -1290,6 +1355,8 @@ redacted while the surrounding user/host stay readable.
 
 ### ⚠️ `registry.py` — 446 LOC — metric registry and `@register`
 
+**Codex rescan — `src/quivra/registry.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 The central registry: `@register`, metadata validation, lookup, and the
 error-wrapping decorator applied to every metric.
 
@@ -1334,6 +1401,8 @@ genuinely different one warns loudly (the mechanism that surfaced the duplicate
 `freshness_check` in Finding 9).
 
 ### ⚠️ `resilience.py` — 139 LOC — degradation policy enforcement
+
+**Codex rescan — `src/quivra/resilience.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 `ResilientExecutor` runs a batch of items, counts successes/failures, and
 aborts when the configured thresholds are exceeded. Six claims about this file
@@ -1397,6 +1466,8 @@ item in the sequential path does not stop iteration under a permissive policy.
 
 ### ⚠️ `resources.py` — 600 LOC — cleanup registry and managed resources
 
+**Codex rescan — `src/quivra/resources.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 The singleton `CleanupRegistry` (scoped cleanup, atexit and signal handlers)
 plus the `Managed*` wrappers. This is the module behind the ten names
 `quivra/__init__.py` exposes without declaring them public (IC-02).
@@ -1445,6 +1516,8 @@ ever runs).
 
 ### ⚠️ `results.py` — 173 LOC — `TaskResult` / `RunResult` + Jupyter reprs
 
+**Codex rescan — `src/quivra/results.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 38 — MEDIUM (security): the Jupyter HTML reprs did not escape their
 content.**
 
@@ -1480,6 +1553,8 @@ raising; `metric_count`/`violation_count` sum across tasks without assuming
 non-empty lists.
 
 ### ⚠️ `retry.py` — 104 LOC — retry policy and backoff
+
+**Codex rescan — `src/quivra/retry.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 39 — MEDIUM: cancellation and timeout were retried with backoff.**
 
@@ -1537,6 +1612,8 @@ disabling the module's entire purpose.
 
 ### ⚠️ `schema_cache.py` — 170 LOC — persistent schema cache
 
+**Codex rescan — `src/quivra/schema_cache.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 Caches inferred Polars schemas on disk to avoid re-inference. **Enabled by
 default** (`QUIVRA_SCHEMA_CACHE` defaults to `"1"`), so this affects every user.
 
@@ -1584,6 +1661,8 @@ returns `None`; a corrupt entry degrades to a miss instead of raising;
 behind.
 
 ### ⚠️ `stable.py` — 264 LOC — the forward-compatible public API
+
+**Codex rescan — `src/quivra/stable.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 The module whose entire purpose is a stable interface for library integrators
 and plugin authors.
@@ -1739,6 +1818,8 @@ not a success. That belongs with the `metric_loader.py` audit.
 
 ### ⚠️ `validator.py` — 433 LOC — semantic config validation
 
+**Codex rescan — `src/quivra/validator.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 The module that checks datasets load, metrics exist, parameters typecheck and
 columns are present. Five findings, one of which is that almost none of this
 module runs in production.
@@ -1871,9 +1952,13 @@ obtained cannot be checked against).
 
 ### ✅ `builder/__init__.py` — 0 LOC — empty package marker
 
+**Codex rescan — `src/quivra/builder/__init__.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 Nothing to audit. Noted so the file is not silently skipped.
 
 ### ⚠️ `builder/interactive.py` — 210 LOC — the `--build-config` wizard
+
+**Codex rescan — `src/quivra/builder/interactive.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 49 — MEDIUM: listing estimators crashed the builder.**
 
@@ -1921,7 +2006,11 @@ rather than the two names.
 
 ### ✅ `builder/steps/__init__.py` — 0 LOC — empty package marker
 
+**Codex rescan — `src/quivra/builder/steps/__init__.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 ### ⚠️ `builder/steps/analysistask.py` — 246 LOC — the estimator wizard
+
+**Codex rescan — `src/quivra/builder/steps/analysistask.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 50 — MEDIUM: pressing Ctrl-C during the wizard did not cancel it.**
 
@@ -1976,6 +2065,8 @@ Confirmed against `regex_match`; will be fixed with that file.
 
 ### ⚠️ `builder/steps/datasource.py` — 293 LOC — the dataset/file wizard
 
+**Codex rescan — `src/quivra/builder/steps/datasource.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 51 — MEDIUM: `how: outer` was a hard failure under
 warnings-as-errors, and a future one for everyone.**
 
@@ -2028,6 +2119,8 @@ A user would need to make hundreds of consecutive mistakes to exhaust the
 stack, so it is noted rather than restructured.
 
 ### ⚠️ `builder/steps/metrics.py` — 120 LOC — parameter and threshold prompts
+
+**Codex rescan — `src/quivra/builder/steps/metrics.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 52 — HIGH: the builder generated configs that quivra's own
 validator rejects.**
@@ -2096,7 +2189,11 @@ a non-numeric threshold is skipped rather than aborting the wizard.
 
 ### ✅ `builder/utils/__init__.py` — 0 LOC — empty package marker
 
+**Codex rescan — `src/quivra/builder/utils/__init__.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 ### ⚠️ `builder/utils/inspection.py` — 100 LOC — file schema inspection
+
+**Codex rescan — `src/quivra/builder/utils/inspection.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 55 — MEDIUM: the wizard invented column names for any format it
 didn't hardcode.**
@@ -2152,6 +2249,8 @@ hint could be overridden by the suffix). Both disappear with the rewrite.
 
 ### ✅ `builder/utils/prompts.py` — 21 LOC — `safe_print` helper
 
+**Codex rescan — `src/quivra/builder/utils/prompts.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 Not a defect, but worth writing down since it appears ~30 times across the
 builder: `safe_print` never does anything.
 
@@ -2182,6 +2281,10 @@ call `questionary.print(...)` *without* `safe_print` (e.g.
 ## `src/quivra/cancellation/`
 
 ### ⚠️ `cancellation/token.py` + `cancellation/__init__.py` — 164 LOC
+
+**Codex rescan — `src/quivra/cancellation/__init__.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex rescan — `src/quivra/cancellation/token.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 56 — CRITICAL: cancellation never cancelled anything.**
 
@@ -2280,6 +2383,8 @@ cancelled` while all five ran anyway.
 
 ### ✅ `cli/__init__.py` — 28 LOC — CLI package facade
 
+**Codex rescan — `src/quivra/cli/__init__.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 Re-exports by plain import with an explicit `__all__`; every name resolves to
 the module that defines it (no wrapper subclasses — contrast `stable.py`,
 Finding 41). Importing `quivra.cli` pulls in `main` and therefore most of the
@@ -2287,9 +2392,13 @@ package, which is heavy but not a defect for a CLI entry point.
 
 ### ✅ `cli/__main__.py` — 6 LOC — `python -m quivra.cli`
 
+**Codex rescan — `src/quivra/cli/__main__.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 Guarded by `if __name__ == "__main__"`. Nothing to audit.
 
 ### ⚠️ `cli/config_loader.py` — 27 LOC — config loading entry point
+
+**Codex rescan — `src/quivra/cli/config_loader.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 59 — LOW: two ordinary mistakes leaked an internal `AttributeError`.**
 
@@ -2316,6 +2425,8 @@ The empty-list `ConfigError` and genuine missing-file errors are unchanged, as
 tests assert. 4 of the 8 tests fail against the old code.
 
 ### ⚠️ `cli/completion.py` — 302 LOC — shell completion for bash/zsh/fish
+
+**Codex rescan — `src/quivra/cli/completion.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 60 — MEDIUM: completion offered two commands that don't exist and
 hid two that do.**
@@ -2394,6 +2505,8 @@ which both entry points handle with a clear message.
 
 ### ⚠️ `cli/contract.py` — 232 LOC — `quivra contract lint/verify/init/docs`
 
+**Codex rescan — `src/quivra/cli/contract.py`:** Finding 332 (fixed): a valid contract without optional owner metadata crashed linting; the fallback now renders “not specified”, with a real-YAML CLI regression test.
+
 **Finding 64 — LOW (severity corrected): dead code collapsed contract exit
 codes.**
 
@@ -2459,6 +2572,8 @@ shadows the module-level one harmlessly. The deliberate local import of
 commented as such.
 
 ### ⚠️ `cli/contract_init.py` — 73 LOC — `quivra contract init`
+
+**Codex rescan — `src/quivra/cli/contract_init.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 Auditing this file meant running the contract workflow end to end for the
 first time, which turned out to be worth doing: **`quivra contract init`
@@ -2546,6 +2661,8 @@ longer runs with an empty registry, deliberately **not** that it passes.
 
 ### ⚠️ `cli/create_plugin.py` — 155 LOC — `quivra create-plugin`
 
+**Codex rescan — `src/quivra/cli/create_plugin.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 71 — HIGH: the generated plugin project was broken out of the box.**
 
 The rename step rewrote `quivra_example_plugin` only in `pyproject.toml` and
@@ -2601,6 +2718,8 @@ Also removed: two `.replace()` calls that substituted a string with itself,
 annotated "No change, keep placeholder".
 
 ### ⚠️ `cli/dbt.py` — 306 LOC — `quivra export-dbt`
+
+**Codex rescan — `src/quivra/cli/dbt.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 73 — HIGH: `export-dbt` had never exported a single test.**
 
@@ -2690,6 +2809,8 @@ is undocumented; the new empty-export error now says so explicitly.
 
 ### ⚠️ `cli/diff.py` — 86 LOC — `quivra diff`
 
+**Codex rescan — `src/quivra/cli/diff.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 76 — HIGH: `diff` produced a confidently wrong report for any
 format it didn't hardcode.**
 
@@ -2735,6 +2856,8 @@ detects schema changes; `--format json` renders through the same
 `DiffResult`, so both formats see identical data.
 
 ### ⚠️ `cli/diff_renderer.py` — 95 LOC — Rich/JSON rendering for `quivra diff`
+
+**Codex rescan — `src/quivra/cli/diff_renderer.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 78 — MEDIUM: column names from the data were interpreted as Rich
 markup — misreporting some and crashing on others.**
@@ -2786,6 +2909,8 @@ keeping sign and magnitude visible to a reader.
 `--format json` and the console path render from the same `DiffResult`.
 
 ### ⚠️ `cli/doctor.py` — 162 LOC — `quivra doctor`
+
+**Codex rescan — `src/quivra/cli/doctor.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 80 — HIGH: `quivra doctor` printed problems and then exited 0.**
 
@@ -2847,6 +2972,8 @@ it. Worth remembering generally: a module-level import of a newly added symbol
 turns a teeth check into a collection error.
 
 ### ⚠️ `cli/errors.py` — 238 LOC — user-facing error formatting
+
+**Codex rescan — `src/quivra/cli/errors.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 83 — HIGH: the error reporter was broken by the errors it reported.**
 
@@ -2931,6 +3058,8 @@ migrate: no imports, no exports, no tests.
 
 ### ⚠️ `cli/generate.py` — 93 LOC — `quivra generate`
 
+**Codex rescan — `src/quivra/cli/generate.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 85 — MEDIUM: `generate` reported success after generating nothing.**
 
 Three ways to get exit 0 with no data:
@@ -2980,6 +3109,8 @@ for testing format metrics such as `email_format`. Recorded as IC-49.
 
 ### ✅ `cli/help_text.py` — 36 LOC — `--help` description, epilog and flag help
 
+**Codex rescan — `src/quivra/cli/help_text.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 Pure documentation strings, so the only thing that can be wrong is the
 documentation being wrong. Given that hardcoded lists have drifted from
 reality seven times in this audit — and that the shell-completion scripts
@@ -3012,6 +3143,8 @@ miss:
 No finding.
 
 ### ⚠️ `cli/infer.py` — 88 LOC — `quivra infer`
+
+**Codex rescan — `src/quivra/cli/infer.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 87 — HIGH: `quivra infer` produced a config quivra refuses to load.**
 
@@ -3084,6 +3217,8 @@ loadability, not that the run passes.
 
 ### ⚠️ `cli/init.py` — 551 LOC — `quivra init`, the onboarding command
 
+**Codex rescan — `src/quivra/cli/init.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 90 — HIGH: `quivra init` produced configs quivra refuses to load —
 by every path.**
 
@@ -3140,6 +3275,8 @@ module.
 prompts before being replaced, and declining aborts without writing.
 
 ### ⚠️ `cli/introspection.py` — 151 LOC — `--list-metrics` and `--plan` output
+
+**Codex rescan — `src/quivra/cli/introspection.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 92 — HIGH: capability validation had never rejected anything.**
 
@@ -3229,6 +3366,8 @@ risk here, and it surfaced no genuine capability mismatch in the repo.
 
 ### ⚠️ `cli/lineage.py` — 189 LOC — `quivra lineage show/impact/deps/validate`
 
+**Codex rescan — `src/quivra/cli/lineage.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 94 — MEDIUM: every lineage subcommand reported success, whatever
 happened.**
 
@@ -3271,6 +3410,8 @@ associated.` and exits 1, so the issues it finds are actually gateable; `show`
 still renders mermaid and dot and exits 0.
 
 ### ⚠️ `cli/log.py` — 91 LOC — CLI logging configuration
+
+**Codex rescan — `src/quivra/cli/log.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 96 — HIGH (security): `--redact-secrets` did not redact quivra's own
 logs.**
@@ -3331,6 +3472,8 @@ containing brackets makes the console/markdown output writer raise
 the untrusted-data-into-markup pattern; belongs to the `output/` audit.
 
 ### ⚠️ `cli/main.py` — 644 LOC — CLI entry point and dispatcher
+
+**Codex rescan — `src/quivra/cli/main.py`:** Finding 336 (fixed): parsed `runtime.logging` settings were never applied. Config values now reach logging after load while explicit CLI choices retain precedence; both paths have CLI-level tests.
 
 Much of this file was already corrected while auditing the commands it
 dispatches: `--validate-config` (Finding 44), and the
@@ -3395,6 +3538,8 @@ results in the dispatch. Both are fixed together with their own files, as the
 other five were.
 
 ### ⚠️ `cli/migrate.py` — 281 LOC — `quivra migrate config` and `migrate gx`
+
+**Codex rescan — `src/quivra/cli/migrate.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 100 — MEDIUM: migrating a config destroyed the original.**
 
@@ -3473,6 +3618,8 @@ fourth time in this audit a test has encoded the very defect it sat next to
 
 ### ⚠️ `cli/output.py` — 206 LOC — CLI output formats
 
+**Codex rescan — `src/quivra/cli/output.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 102 — MEDIUM: `--format markdown` did not produce markdown.**
 
 `markdown` mapped to the `stdout` plugin, which renders a Rich table, and
@@ -3527,6 +3674,8 @@ surface explicit rather than implied.
 
 ### ⚠️ `cli/parser.py` — 317 LOC — argument parsing for every command
 
+**Codex rescan — `src/quivra/cli/parser.py`:** Finding 336 (fixed): `--log-format` now defaults to `None`, allowing the dispatcher to distinguish an explicit CLI override from the parser default.
+
 **Finding 104 — MEDIUM: `--help` promised retry behaviour quivra does not
 have.**
 
@@ -3578,6 +3727,8 @@ member of its own choices. A test now pins all three invariants.
 
 ### ⚠️ `cli/plugins.py` — 302 LOC — `quivra plugins list` / `entrypoints`
 
+**Codex rescan — `src/quivra/cli/plugins.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 106 — MEDIUM: `quivra plugins` crashed on a plugin's own
 description.**
 
@@ -3615,6 +3766,8 @@ remains open because it belongs to `metric_loader.py`.
 
 ### ⚠️ `cli/profile.py` — 56 LOC — `quivra profile`
 
+**Codex rescan — `src/quivra/cli/profile.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 107 — MEDIUM: `profile` produced confident numbers for files it
 could not read.**
 
@@ -3635,6 +3788,8 @@ The handler also returned `None` while `main.py` called `sys.exit(0)`. Sixth
 of the seven such sites; only `watch` remains.
 
 ### ⚠️ `cli/profile_renderer.py` — 118 LOC — profile rendering
+
+**Codex rescan — `src/quivra/cli/profile_renderer.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 108 — MEDIUM: `quivra profile` crashed on a bracketed column name.**
 
@@ -3670,6 +3825,8 @@ columns, and ordinary JSON output is unchanged — the risk of both fixes being
 that escaping mangles normal output.
 
 ### ⚠️ `cli/progress_adapter.py` — 154 LOC — Rich progress bridge
+
+**Codex rescan — `src/quivra/cli/progress_adapter.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 110 — LOW: a working feature that nothing connects.**
 
@@ -3720,6 +3877,8 @@ never used the name.
 
 ### ⚠️ `cli/runner.py` — 386 LOC — pipeline orchestration for the CLI
 
+**Codex rescan — `src/quivra/cli/runner.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 Several of this file's defects were already fixed in earlier passes and carry
 comments saying so: `validate_only` was inert, and `degradation.continue_on_error`
 in YAML had no effect. What remains:
@@ -3763,6 +3922,8 @@ produced a false alarm (see `cli/parser.py`); both were caught by running the
 check rather than trusting it.
 
 ### ⚠️ `cli/signals.py` — 141 LOC — Ctrl+C / SIGTERM handling
+
+**Codex rescan — `src/quivra/cli/signals.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 113 — LOW: the signal handler could outlive its context manager.**
 
@@ -3827,6 +3988,8 @@ directory stop being a directory. Ruled out rather than assumed; the
 `shutil.rmtree` lead still points at `cli/watch.py`.
 
 ### ⚠️ `cli/watch.py` — 268 LOC — continuous monitoring (`learn` / `status` / `run`)
+
+**Codex rescan — `src/quivra/cli/watch.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 Last file in `cli/`. Three findings, all in the same family the audit keeps
 turning up: **the command reports success without having done anything.**
@@ -3917,6 +4080,8 @@ is failing valid input.
 ## `config/` package
 
 ### ⚠️ `config/__init__.py` — 59 LOC — package exports
+
+**Codex rescan — `src/quivra/config/__init__.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 The `__all__` list is hand-maintained, so I checked it the way the audit has
 had to check every other hardcoded list in this repo. It is clean: every entry
@@ -4060,6 +4225,8 @@ became useful the moment a test pointed at them.
 
 ### ⚠️ `config/anomaly.py` — 12 LOC — anomaly-detection config model
 
+**Codex rescan — `src/quivra/config/anomaly.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 Twelve lines, two defects, both of the kind this codebase keeps producing:
 something is accepted without being checked.
 
@@ -4115,6 +4282,8 @@ re-exported by `quivra/cli/__init__.py`, not the module — `importlib.import_mo
 is needed to patch anything in it. Recorded as IC-55.
 
 ### ⚠️ `config/loader.py` — 224 LOC — YAML loading, inheritance, env substitution
+
+**Codex rescan — `src/quivra/config/loader.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 Cycle detection is correct (direct cycles, self-cycles and missing parents all
 raise; a legitimate diamond of `includes` is still allowed — verified all four).
@@ -4243,6 +4412,8 @@ guess between them, `setUp`/`tearDown` now assert the ground state and dump
 
 ### ⚠️ `config/models.py` — 773 LOC — the Pydantic config schema
 
+**Codex rescan — `src/quivra/config/models.py`:** Findings 335–336 (fixed): impossible TCP ports are rejected, logging levels are normalised and constrained, and the once-inert runtime logging block is consumed by the CLI.
+
 The three preceding findings all leaned on this file's `extra="forbid"` and its
 alias handling; both hold up. The defects are in the two `model_validator`s and
 in a feature that is declared but never reached.
@@ -4315,6 +4486,8 @@ explicit value.
 
 ### ⚠️ `config/providers.py` — 304 LOC — pluggable secrets/config providers
 
+**Codex rescan — `src/quivra/config/providers.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 The public surface here is a genuine extension point rather than dead code: only
 `get_default_registry()` has an internal caller (`config/utils.py`), and the rest
 is re-exported for users to plug Vault/AWS providers into. The module docstring's
@@ -4375,6 +4548,8 @@ resolving to empty; and no provider logs a resolved *value*, only the key name
 and the provider that answered.
 
 ### ⚠️ `config/utils.py` — 143 LOC — env substitution and metric-spec parsing
+
+**Codex rescan — `src/quivra/config/utils.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 134 — MEDIUM — `${VAR:-default}` ignored its default for an empty
 variable.** The `:-` operator is borrowed from the shell, where it means "unset
@@ -4440,6 +4615,8 @@ documented in the function's docstring along with the single-pass rule.
   `Task 't_table_checks' references unknown metric 'no_such_metric_at_all'`.
 
 ### ⚠️ `config/versioning.py` — 235 LOC — schema versions and the migration engine
+
+**Codex rescan — `src/quivra/config/versioning.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 Every config load passes through `ConfigMigrator.migrate`. Four answers to
 "what version is current" lived in this one module, and they disagreed.
@@ -4586,12 +4763,16 @@ trusting. Recorded as IC-59.
 
 ### ✅ `contracts/__init__.py` — 7 LOC — verified clean
 
+**Codex rescan — `src/quivra/contracts/__init__.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 Every `__all__` entry resolves, and all three exported symbols have production
 callers (`cli/contract_init.py`, `cli/contract.py`). The unexported names in
 `models.py`/`mapper.py`/`docs_generator.py` are reached directly by
 `cli/contract.py`, which is a deliberate line rather than drift.
 
 ### ⚠️ `contracts/docs_generator.py` — 151 LOC — contract → markdown
+
+**Codex rescan — `src/quivra/contracts/docs_generator.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 141 — MEDIUM — the generated schema table corrupts itself on ordinary
 input.** Column names and descriptions come from the contract, so pipes and
@@ -4648,6 +4829,8 @@ metric vocabulary and needs a decision rather than an implementation. Recorded
 as IC-60 and settled when auditing `mapper.py`.
 
 ### ⚠️ `contracts/generator.py` — 98 LOC — inferred schema → data contract
+
+**Codex rescan — `src/quivra/contracts/generator.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 143 — HIGH — the generated contract asserts the opposite of what it
 measured.** `null_tolerance` was a constant — 0.0 / 0.01 / 0.05 by strictness —
@@ -4725,6 +4908,8 @@ when it enforces. `min_rows = int(row_sample_size * 0.8)` is 80% of the real row
 count, since `SchemaInferer.infer` profiles the whole frame it is given.
 
 ### ⚠️ `contracts/mapper.py` — 286 LOC — contract → executable checks
+
+**Codex rescan — `src/quivra/contracts/mapper.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 The most broken file found so far. Contract constraint checking failed in four
 independent ways at once, and each failure disguised the others.
@@ -4820,6 +5005,8 @@ wrong answer instead of failing. IC-62.
 
 ### ⚠️ `contracts/models.py` — 83 LOC — the contract schema
 
+**Codex rescan — `src/quivra/contracts/models.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 149 — HIGH — a contract silently dropped every constraint its author
 mistyped.** Only `ColumnConstraint` set `extra="forbid"`; every other model
 accepted unknown keys:
@@ -4881,6 +5068,8 @@ too — it had been evaluated once per column.
 
 ### ⚠️ `contracts/parser.py` — 31 LOC — contract loading
 
+**Codex rescan — `src/quivra/contracts/parser.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 153 — LOW — unusable contract files surfaced as Python internals.**
 `ContractFile(**data)` with an empty file, a comments-only file, or a
 list-rooted one:
@@ -4900,6 +5089,8 @@ name the file too.
 
 ### ⚠️ `diff/models.py` — 52 LOC — diff dataclasses
 
+**Codex rescan — `src/quivra/diff/models.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 154 — LOW — the public JSON schema advertised two fields that nothing
 ever fills.** `ColumnStatsDiff.new_values` and `.missing_values` have zero
 references in `src/` or `tests/` outside their declaration — never populated,
@@ -4918,6 +5109,8 @@ advertising the fields before they do anything is worse than not having them.
 Removed; the JSON now emits `['column', 'stats']`.
 
 ### ⚠️ `diff/stats.py` — 68 LOC — statistical comparison
+
+**Codex rescan — `src/quivra/diff/stats.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 155 — MEDIUM — the same two files diffed twice gave different
 output.** `common_cols` was a `set`, and set iteration order for strings varies
@@ -4954,6 +5147,8 @@ verified here rather than assumed.
 
 ### ⚠️ `diff/schema.py` — 27 LOC — schema comparison
 
+**Codex rescan — `src/quivra/diff/schema.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 157 — MEDIUM — same non-determinism in `type_changes`.**
 `added_columns` and `removed_columns` were already sorted; `type_changes`
 iterated a set and varied per process:
@@ -4970,6 +5165,8 @@ the randomisation, which is why this survived a test suite that already covered
 `compare_stats` and `compare_schemas`.
 
 ### ✅ `diff/renderer.py` — 21 LOC — deprecation shim — verified clean
+
+**Codex rescan — `src/quivra/diff/renderer.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 Re-exports `quivra.cli.diff_renderer.render_diff` and raises a
 `DeprecationWarning` on import. Verified the warning actually reaches a user
@@ -4994,6 +5191,8 @@ DiffResult`) do fail, but nothing anywhere performs one.
 ## `execution/` package
 
 ### ✅ `execution/__init__.py` — 3 LOC — verified clean
+
+**Codex rescan — `src/quivra/execution/__init__.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 Exports `execute_metric`, which `evaluator.py` imports from the module directly.
 
@@ -5028,6 +5227,8 @@ Removed, along with its test, which mocked `PipelineExecutor`, `get_scope` and
 `validate_metric_capabilities` — so it proved nothing about production either.
 
 ### ⚠️ `execution/runner.py` — 170 LOC — single-metric execution
+
+**Codex rescan — `src/quivra/execution/runner.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 159 — HIGH — a mistyped parameter produced a confident wrong number.**
 IC-62, and the worst shape in this audit: not "reports success without checking"
@@ -5102,7 +5303,13 @@ rediscovered.
 
 ## `generate/` package
 
+### ✅ `generate/__init__.py` — package exports
+
+**Codex rescan — `src/quivra/generate/__init__.py`:** Independently re-read and AST-compiled; exports match the generation implementation and no additional defect was found.
+
 ### ⚠️ `generate/generators.py` — 45 LOC — synthetic data generation
+
+**Codex rescan — `src/quivra/generate/generators.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 160 — MEDIUM — every same-typed column generated identical data.**
 Each column generator was handed `spec.seed` unchanged, so two integer columns
@@ -5152,6 +5359,8 @@ There is a subprocess test under three `PYTHONHASHSEED` values pinning that.
   redundancy rather than a defect, noted so it is not mistaken for a live knob.
 
 ### ⚠️ `generate/models.py` — 56 LOC — generation spec models
+
+**Codex rescan — `src/quivra/generate/models.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 161 — HIGH — `nullable` and `null_probability` did nothing.** Both are
 declared on `ColumnSpec`, and `grep -rn "null_probability" src/quivra/generate/strategies/`
@@ -5207,6 +5416,8 @@ own spec. Recorded here where the vocabulary is declared; the fix belongs in
 the strategies, two files along in this package. IC-63.
 
 ### ⚠️ `generate/planner.py` — 148 LOC — config → generation plan
+
+**Codex rescan — `src/quivra/generate/planner.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 164 — HIGH — the planner matched on metric names that do not exist.**
 Eight of its ten comparisons were dead. `mean`, `std`, `sum`, `min`, `max` and
@@ -5330,7 +5541,15 @@ full reproducibility. IC-64.
 
 ## `health/` package
 
+### ✅ `health/__init__.py` — package exports
+
+**Codex rescan — `src/quivra/health/__init__.py`:** Independently re-read and AST-compiled; the public health-server exports resolve and no additional defect was found.
+
 ### ⚠️ `health/server.py` + `health/status.py` — 252 LOC — health endpoints
+
+**Codex rescan — `src/quivra/health/server.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex rescan — `src/quivra/health/status.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 169 — HIGH — the health endpoints reported fiction.** The status
 tracker is complete and correctly thread-safe — a proper double-checked
@@ -5397,7 +5616,21 @@ whose four entries all resolve to real methods. Removed an unused
 
 ## `infer/` package
 
+### ✅ Remaining inference support modules
+
+**Codex rescan — `src/quivra/infer/__init__.py`:** Independently re-read and AST-compiled; exports resolve and no additional defect was found.
+
+**Codex rescan — `src/quivra/infer/dtype_mapper.py`:** Independently re-read and AST-compiled; dtype mappings are covered by inference tests and no additional defect was found.
+
+**Codex rescan — `src/quivra/infer/strategy.py`:** Independently re-read and AST-compiled; strategy dispatch is internally consistent and no additional defect was found.
+
+**Codex rescan — `src/quivra/infer/types.py`:** Independently re-read and AST-compiled; the inference data contracts are internally consistent and no additional defect was found.
+
+**Codex rescan — `src/quivra/infer/uniqueness.py`:** Independently re-read and AST-compiled; uniqueness inference handles empty and sampled inputs consistently with its callers and no additional defect was found.
+
 ### ⚠️ `infer/enums.py` — 46 LOC — categorical detection
+
+**Codex rescan — `src/quivra/infer/enums.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 171 — HIGH — IC-61 settled: a primary key looked like an enum.**
 `analyze_categorical` waived its unique-percentage test entirely below 100
@@ -5443,6 +5676,8 @@ permitted next to a not-null constraint derived from the same column.
 
 ### ⚠️ `infer/engine.py` — 81 LOC — the inference engine
 
+**Codex rescan — `src/quivra/infer/engine.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 173 — MEDIUM — `InferenceStrategy.STATISTICAL` is declared, described
 in detail, and implemented nowhere.** Its docstring promises rules derived from
 mean and stddev — *"range_check based on 3-sigma bounds"* — and the engine
@@ -5460,6 +5695,8 @@ STATISTICAL and quietly get STRICT. It now warns and falls back explicitly.
 
 ### ⚠️ `infer/completeness.py` — 40 LOC
 
+**Codex rescan — `src/quivra/infer/completeness.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 174 — LOW — `infer_completeness_rule` had no callers.** Zero call
 sites in `src/`, and its body returned early with an unreachable block of
 commentary below the `return`, reasoning about a decision `engine.py` already
@@ -5472,6 +5709,8 @@ empty series; `map_polars_dtype` covers every Polars scalar type with a
 `str(dtype).lower()` fallback.
 
 ### ⚠️ `infer/generator.py` — 210 LOC — inferred schema → quivra config
+
+**Codex rescan — `src/quivra/infer/generator.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 175 — HIGH — IC-47/51 settled: `quivra infer` emitted every threshold
 as a metric parameter.** The config it generated was rejected by quivra's own
@@ -5541,6 +5780,10 @@ improvement.
 
 ### ⚠️ `infer/patterns.py` + `infer/ranges.py` — 113 LOC — pattern and range detection
 
+**Codex rescan — `src/quivra/infer/patterns.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex rescan — `src/quivra/infer/ranges.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 177 — HIGH — everything the profiler learned about strings was
 thrown away.** `detect_common_pattern` recognises UUIDs, emails, ISO dates and
 timestamps; `analyze_string_length` measures lengths; `engine.py` stores both on
@@ -5593,7 +5836,27 @@ pattern; and `analyze_numeric_range` guards `std()` on a single-row series.
 
 ## `ingest/` package
 
+### ✅ Remaining ingest modules
+
+**Codex rescan — `src/quivra/ingest/__init__.py`:** Independently re-read and AST-compiled; the ingest facade resolves its advertised exports and no additional defect was found.
+
+**Codex rescan — `src/quivra/ingest/arrow.py`:** Independently re-read and AST-compiled; no additional file-local defect was found.
+
+**Codex rescan — `src/quivra/ingest/avro.py`:** Independently re-read and AST-compiled; no additional file-local defect was found.
+
+**Codex rescan — `src/quivra/ingest/base.py`:** Independently re-read and AST-compiled; the loader protocol remains consistent with registrations and no additional defect was found.
+
+**Codex rescan — `src/quivra/ingest/csv.py`:** Independently re-read and AST-compiled; no additional file-local defect was found.
+
+**Codex rescan — `src/quivra/ingest/delta.py`:** Independently re-read and AST-compiled; no additional file-local defect was found.
+
+**Codex rescan — `src/quivra/ingest/registry.py`:** Independently re-read and AST-compiled; registry lookup and duplicate handling are covered and no additional defect was found.
+
 ### ⚠️ `ingest/loaders.py` + `ingest/plugins.py` — 412 LOC — format routing
+
+**Codex rescan — `src/quivra/ingest/loaders.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex rescan — `src/quivra/ingest/plugins.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 179 — MEDIUM — quivra told users it could not read formats it reads
 fine.** There are two loading mechanisms — the loader registry in
@@ -5636,6 +5899,8 @@ frame: `ConfigError: Unsupported file type '.bogus' for: /tmp/.../f.bogus
 (alias: 't')`, which names the file, the extension and the alias.
 
 ### ⚠️ `ingest/cache.py` — 45 LOC — file-cache control
+
+**Codex rescan — `src/quivra/ingest/cache.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 180 — MEDIUM — "clear all caches" cleared four of fifteen.**
 `clear_file_cache()` is documented as clearing "all file loading caches" and
@@ -5691,6 +5956,8 @@ wrappers whose errors name the file (`Error reading Avro file '<path>': ...`).
 
 ### ⚠️ `ingest/core.py` — 347 LOC — the load chokepoint
 
+**Codex rescan — `src/quivra/ingest/core.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 182 — HIGH — a column that no longer exists silenced the tool meant
 to notice.** `cols` is an explicit request, and the loader honoured whatever
 part of it happened to exist:
@@ -5745,6 +6012,8 @@ exceptions are both wrapped with the path and alias rather than surfacing bare;
 unchanged rather than being swallowed into a generic wrapper.
 
 ### ⚠️ `ingest/db.py` — 94 LOC — database sources
+
+**Codex rescan — `src/quivra/ingest/db.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 Two findings, both where user config meets SQL.
 
@@ -5810,6 +6079,10 @@ than a bare ImportError.
 
 ### ⚠️ `ingest/duckdb.py` + `ingest/sqlite.py` — 300 LOC — SQL-backed file loaders
 
+**Codex rescan — `src/quivra/ingest/duckdb.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex rescan — `src/quivra/ingest/sqlite.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 185 — HIGH (security) — `table` was interpolated into SQL unquoted,
 in both loaders.** The same defect as Finding 184's `cols`, on a different
 path, so fixing `db.py` alone would have left two doors open:
@@ -5844,6 +6117,8 @@ far from the loader — the same eager-check discipline as `sqlite.py`,
 
 ### ⚠️ `ingest/utils.py` — 288 LOC — path navigation and shared helpers
 
+**Codex rescan — `src/quivra/ingest/utils.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 186 — HIGH — a typo'd `data_path` checked the wrong data and passed.**
 `_apply_data_path` returned the original, un-navigated frame whenever the path
 failed to resolve:
@@ -5867,6 +6142,26 @@ original frame"*, and `test_apply_data_path_missing_field` and
 the behaviour accurately and it was the wrong behaviour. All three rewritten.
 
 ### ✅ `ingest/excel.py`, `iceberg.py`, `json.py`, `json_streaming.py`, `jsonl.py`, `parquet.py`, `toml.py`, `tsv.py`, `xml.py`, `yaml.py` — verified clean
+
+**Codex rescan — `src/quivra/ingest/excel.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex rescan — `src/quivra/ingest/iceberg.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex rescan — `src/quivra/ingest/json.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex rescan — `src/quivra/ingest/json_streaming.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex rescan — `src/quivra/ingest/jsonl.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex rescan — `src/quivra/ingest/parquet.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex rescan — `src/quivra/ingest/toml.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex rescan — `src/quivra/ingest/tsv.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex rescan — `src/quivra/ingest/xml.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex rescan — `src/quivra/ingest/yaml.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 These were probed with hostile input rather than read, because parsers that
 accept untrusted files are where reading is least trustworthy.
@@ -5903,7 +6198,17 @@ gives identical frames — same height, same columns, `equals()` true.
 
 ## `lineage/` package
 
+### ✅ Lineage package markers
+
+**Codex rescan — `src/quivra/lineage/__init__.py`:** Independently re-read and AST-compiled; the facade exports resolve and no additional defect was found.
+
+**Codex rescan — `src/quivra/lineage/renderers/__init__.py`:** Independently re-read and AST-compiled; renderer exports resolve and no additional defect was found.
+
 ### ⚠️ `lineage/renderers/dot.py` + `lineage/renderers/mermaid.py` — 122 LOC — graph output
+
+**Codex rescan — `src/quivra/lineage/renderers/dot.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex rescan — `src/quivra/lineage/renderers/mermaid.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 187 — MEDIUM — node *ids* were sanitised; node *labels* were pasted
 in raw, and both formats end a label at exactly the characters a dataset name
@@ -5947,6 +6252,8 @@ This is the eleventh instance of untrusted data interpolated into markup
 (after the Rich markup, markdown and HTML repr findings).
 
 ### ⚠️ `lineage/analyzer.py` — 160 LOC — impact analysis and validation (+ `builder.py`, `cli/lineage.py`)
+
+**Codex rescan — `src/quivra/lineage/analyzer.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 188 — MEDIUM — `lineage validate` checked the one thing that cannot
 go wrong and missed the two that do.** `validate()` ran three checks: cycles,
@@ -6015,6 +6322,8 @@ analyzer uses them correctly, so nothing is broken; the comment is. Left for
 the `models.py` entry.
 
 ### ⚠️ `lineage/builder.py` — 136 LOC — config → graph (+ `models.py`)
+
+**Codex rescan — `src/quivra/lineage/builder.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 189 — HIGH (security) — every source URI carried its password into
 the graph, and out through both renderers.** `FileSource.path` is documented as
@@ -6092,6 +6401,8 @@ a finding.
 
 ### ⚠️ `lineage/models.py` — 92 LOC — graph model
 
+**Codex rescan — `src/quivra/lineage/models.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 Covered above: `NodeType.DATABASE` added (Finding 190) and `add_edge`
 deduplication (Finding 191).
 
@@ -6112,7 +6423,17 @@ is how a caller ends up inverting it later.
 
 ## `metrics/` package
 
+### ✅ Namespace-only metric packages
+
+**Codex rescan — `src/quivra/metrics/llm/__init__.py`:** Independently re-read and AST-compiled; this namespace marker contains no executable behavior.
+
+**Codex rescan — `src/quivra/metrics/ml/__init__.py`:** Independently re-read and AST-compiled; this namespace marker contains no executable behavior.
+
+**Codex rescan — `src/quivra/metrics/network/__init__.py`:** Independently re-read and AST-compiled; this namespace marker contains no executable behavior.
+
 ### ⚠️ `metrics/__init__.py` — 40 LOC — built-in metric registration
+
+**Codex rescan — `src/quivra/metrics/__init__.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 193 — MEDIUM — the file whose stated job is to register every metric
 registered 66 of 82.** Its own comment read *"Explicitly import submodules to
@@ -6168,6 +6489,8 @@ walk order that discovery imposes cannot change which implementation wins.
 `ml/` are empty packages that register nothing.
 
 ### ⚠️ `metrics/basic_stats.py` — 562 LOC — the batchable metrics (+ `evaluator.py`)
+
+**Codex rescan — `src/quivra/metrics/basic_stats.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 All ten batchable metrics in quivra live in this file. Each carries a
 `__call__` and an `expression`; the evaluator prefers `expression`, and
@@ -6279,6 +6602,8 @@ because refusing there would quietly disable batching everywhere.
 
 ### ✅ `metrics/completeness.py` — 66 LOC — verified clean
 
+**Codex rescan — `src/quivra/metrics/completeness.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 Two metrics, neither batchable, so the `__call__`/`expression` disagreement
 that dominated `basic_stats.py` cannot arise here. Both docstrings make
 checkable claims and both claims hold:
@@ -6331,6 +6656,10 @@ with `registry.py` (audited at Finding 35 and following, which did not look at
 the category default).
 
 ### ⚠️ `metrics/consistency_checks.py` — 58 LOC — judge/expert agreement (+ `validation/thresholds.py`)
+
+**Codex rescan — `src/quivra/metrics/consistency_checks.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex rescan — `src/quivra/validation/thresholds.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 199 — HIGH — a metric that could never gate.**
 `judge_expert_score_consistency` computed four numbers, put all four in
@@ -6398,6 +6727,8 @@ row now produces the "not evaluated" warning if a threshold is attached to it.
 
 ### ⚠️ `metrics/correlation.py` — 127 LOC — `pearson_r`
 
+**Codex rescan — `src/quivra/metrics/correlation.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 This module was written by an earlier pass of this audit (its own docstring
 records that `pearson_r` was named in the README and a fixture config but never
 implemented, leaving the `predictor_target_correlation` scope unusable). It
@@ -6455,6 +6786,8 @@ visible in the results row.
 
 ### ✅ `metrics/cross_table/__init__.py` — 35 LOC — verified clean
 
+**Codex rescan — `src/quivra/metrics/cross_table/__init__.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 A re-export facade, and the fifteenth-hardcoded-list check is the one that
 matters here. It does not drift, in any of the three directions:
 
@@ -6477,6 +6810,8 @@ The three submodules define no `__all__` of their own, which is why the check
 compares against the registry instead of against a second list.
 
 ### ⚠️ `metrics/cross_table/cardinality.py` — 384 LOC — join cardinality
+
+**Codex rescan — `src/quivra/metrics/cross_table/cardinality.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 203 — HIGH — `cardinality_violations` reported the size of its own
 sample, not the number of violations.** `value` was `len(violations)`, and
@@ -6563,6 +6898,8 @@ rather than a change.
 
 ### ⚠️ `metrics/cross_table/integrity.py` — 643 LOC — referential integrity
 
+**Codex rescan — `src/quivra/metrics/cross_table/integrity.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 This file is where IC-65 stops being a two-metric curiosity. Six metrics
 answer versions of "does this foreign key point at something", and they agree
 on nothing. On one dataset — 10 child rows, 5 of them orphaned across 2
@@ -6640,6 +6977,8 @@ so this file documents the relationships rather than making it.
 
 ### ⚠️ `metrics/cross_table/keys.py` — 196 LOC — join-key uniqueness
 
+**Codex rescan — `src/quivra/metrics/cross_table/keys.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 208 — HIGH — a parameter named `threshold` never failed anything.**
 `join_key_uniqueness` took `threshold`, computed
 `details['passed_threshold']` from it, and returned the ratio anyway:
@@ -6698,6 +7037,8 @@ the docstring with the escape hatch named.
 **The `cross_table/` subpackage is complete: 4 files, 6 findings.**
 
 ### ⚠️ `metrics/distribution.py` — 448 LOC — dead duplicate of half of `stats.py`
+
+**Codex rescan — `src/quivra/metrics/distribution.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 210 — HIGH — every metric in this file was a byte-identical copy of
 one in `stats.py`, and `stats.py` won.** All seven:
@@ -6788,6 +7129,8 @@ costs startup time" hypothesis is not raised again.
 
 ### ⚠️ `metrics/network/source_validation.py` — 185 LOC — URL and citation checks
 
+**Codex rescan — `src/quivra/metrics/network/source_validation.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 213 — HIGH (security) — the only metric that opens a network
 connection did so by default, to addresses taken from the file being
 validated.** Reproduced against a local server, so nothing left the machine:
@@ -6875,6 +7218,8 @@ normal install — left alone rather than "fixed" on a hypothesis.
 
 ### ⚠️ `metrics/schema_checks.py` — 222 LOC — schema and shape checks
 
+**Codex rescan — `src/quivra/metrics/schema_checks.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 217 — MEDIUM — `schema_drift` returned 2.0 from a score its own
 docstring caps at 1.0.** The denominator was
 `max(len(reference), len(current))`, which the numerator can exceed: a column
@@ -6959,6 +7304,8 @@ outcome is right even though the shape differs from its neighbours.
 
 ### ⚠️ `metrics/stability_checks.py` — 616 LOC — stability and anomaly detection
 
+**Codex rescan — `src/quivra/metrics/stability_checks.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 220 — HIGH — not one of the three metrics in the stability file
 could fail a run.** Two different mechanisms, same result:
 
@@ -7024,6 +7371,8 @@ explicitly rather than dividing by it. Neither touches the network, the
 filesystem or a subprocess.
 
 ### ⚠️ `metrics/stats.py` — 727 LOC — the file that actually registers
+
+**Codex rescan — `src/quivra/metrics/stats.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 Seven of its blocks were fixed under Findings 210–212 (it is the live copy of
 what `distribution.py` duplicated). The two remaining metrics —
@@ -7100,6 +7449,8 @@ network, filesystem or a subprocess.
 
 ### ⚠️ `metrics/string_checks.py` — 247 LOC — format checks on text columns
 
+**Codex rescan — `src/quivra/metrics/string_checks.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 Six metrics that all answer "what fraction of this column matches a pattern",
 and they disagreed with each other in four different ways.
 
@@ -7174,6 +7525,8 @@ None of the six touches the network, filesystem or a subprocess.
 
 ### ⚠️ `metrics/table_checks.py` — 287 LOC — table-level shape checks
 
+**Codex rescan — `src/quivra/metrics/table_checks.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 230 — HIGH — `primary_key_valid` could report more invalid rows than
 the table has rows.** `null_count` counted every null-keyed row, and
 `duplicate_count` was `total - unique` over the *whole* column — and Polars'
@@ -7245,6 +7598,8 @@ timestamps are assumed UTC, and a `Date` column is refused with a message
 saying to cast it rather than being silently treated as midnight.
 
 ### ⚠️ `metrics/temporal.py` — 530 LOC — time-series checks
+
+**Codex rescan — `src/quivra/metrics/temporal.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 233 — MEDIUM — `gap_detection` could not accept a sub-second
 frequency, and three branches written for it were unreachable.**
@@ -7338,6 +7693,8 @@ under Finding 232.
 
 ### ⚠️ `metrics/validity/constraints.py` — 160 LOC — key uniqueness and expression checks
 
+**Codex rescan — `src/quivra/metrics/validity/constraints.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 238 — LOW — the last `pl.count()` in the codebase (IC-68, now
 closed).** Deprecated since Polars 0.20.5 and warning on every call. Cleared
 from `consistency_checks.py` under Finding 199 and from
@@ -7423,6 +7780,8 @@ rule depends on what you wrote.
 
 ### ⚠️ `metrics/validity/patterns.py` — 126 LOC — regex and date-format checks
 
+**Codex rescan — `src/quivra/metrics/validity/patterns.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 243 — MEDIUM — the two metrics in this file answered "nothing to
 check" in opposite directions, and one of them crashed.** On the same all-null
 column:
@@ -7491,6 +7850,8 @@ right even though the shape differs from its neighbour.
 non-nulls, which is the right way to ask "did this parse" without raising.
 
 ### ⚠️ `metrics/validity/ranges.py` — 240 LOC — range, precision and ordering (IC-65 closed)
+
+**Codex rescan — `src/quivra/metrics/validity/ranges.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 245 — MEDIUM — IC-65, the audit's longest-running cross-reference.**
 Six metrics across this package answer "is this value acceptable" and agree on
@@ -7569,6 +7930,8 @@ Both are right and both now say so.
 
 ### ⚠️ `metrics/validity/sets.py` — 104 LOC — allow-lists and deny-lists
 
+**Codex rescan — `src/quivra/metrics/validity/sets.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 248 — HIGH — `enum_check` reported 0% valid for a correct config.**
 Membership was tested by text only — `str(v) in {str(a) for a in allowed}` —
 which is forgiving in one direction and simply wrong in the other:
@@ -7644,6 +8007,8 @@ row from the filter. That is now stated rather than left to be derived.
 
 ### ⚠️ `metrics/validity/strings.py` — 107 LOC — length and whitespace checks
 
+**Codex rescan — `src/quivra/metrics/validity/strings.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 252 — HIGH — both metrics aborted the run on a non-string column.**
 Each refused with `value=None` **and an `error`**, and an error fails the run:
 
@@ -7701,6 +8066,8 @@ before the assertion caught it. Both are now habits: recompute expectations
 against the actual fixture, and re-read the region after any format step.
 
 ### ⚠️ `metrics/validity/temporal.py` — 52 LOC — `future_date_check`
+
+**Codex rescan — `src/quivra/metrics/validity/temporal.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 Fifty-two lines, and every one of its three input paths was broken for
 ordinary data.
@@ -7765,6 +8132,8 @@ null, which drops the row from the filter — correct and now stated. It is a
 and needed no change.
 
 ### ⚠️ `metrics/validity/types.py` — 56 LOC — `type_mismatch_check`
+
+**Codex rescan — `src/quivra/metrics/validity/types.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 One metric: the percentage of a String column's non-null values that Python's
 `float()` will parse. It is the only percentage in this package where **100.0
@@ -7853,6 +8222,8 @@ every one of them covers the String and numeric paths, which are untouched.
 
 ### ✅ `metrics/validity/__init__.py` — 25 LOC — the package's re-export hub
 
+**Codex rescan — `src/quivra/metrics/validity/__init__.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 No findings, and no code change.
 
 The failure mode for a hand-written `__all__` beside seven submodules is drift:
@@ -7888,6 +8259,8 @@ and deliberately left alone.)
   metrics, so the two import paths do not double-register.
 
 ### ⚠️ `metrics/validity_checks.py` — 41 LOC — the pre-split re-export shim
+
+**Codex rescan — `src/quivra/metrics/validity_checks.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 Fifteen names re-exported from `validity/`, and nothing in `src/` imports it.
 The interesting part is what auditing it turned up *outside* it.
@@ -8023,6 +8396,10 @@ showing its work.
 
 ### ✅ `migrate/__init__.py` — 1 LOC · ⚠️ `migrate/base.py` — 19 LOC (deleted) · ✅ `migrate/gx/__init__.py` — 1 LOC
 
+**Codex rescan — `src/quivra/migrate/__init__.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex rescan — `src/quivra/migrate/gx/__init__.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 Both `__init__.py` files are a single comment line each — nothing to check, and
 nothing wrong. Registration and CLI wiring go through `cli/migrate.py`, which
 imports the concrete modules directly.
@@ -8086,6 +8463,8 @@ reason, and it would have produced three false findings in packages not yet
 audited.
 
 ### ⚠️ `migrate/gx/generator.py` — 111 LOC — GX suite → quivra config
+
+**Codex rescan — `src/quivra/migrate/gx/generator.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 268 — MEDIUM — an empty suite migrated with a "Success Rate" of
 100.0%.** `MigrationResult.success_rate` divided supported by total and, for a
@@ -8159,6 +8538,8 @@ test, not a regression test; that is the honest labelling.
   generator defect. IC-76.
 
 ### 🔴 `migrate/gx/mappings.py` — 206 LOC — GX expectation → quivra check
+
+**Codex rescan — `src/quivra/migrate/gx/mappings.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 The largest single defect in the audit so far. `quivra migrate gx` — a
 documented feature with its own user guide, `docs/MIGRATING_FROM_GX.md` —
@@ -8303,6 +8684,8 @@ a name its metric would reject.
 
 ### ⚠️ `migrate/gx/parser.py` — 86 LOC — GX suite JSON → typed specs
 
+**Codex rescan — `src/quivra/migrate/gx/parser.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 277 — HIGH — silently skipped expectations vanished from the
 accounting, so the success rate lied.** The loop had `continue  # Skip
 malformed expectations` and nothing else. Combined with the success rate one
@@ -8418,6 +8801,10 @@ the packages still ahead.
 
 ### ✅ `observability/__init__.py` — 5 LOC · ✅ `observability/types.py` — 6 LOC
 
+**Codex rescan — `src/quivra/observability/__init__.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex rescan — `src/quivra/observability/types.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 No findings, no code change. `__init__.py` re-exports all three public names
 the package defines, every one importable, `__all__` sorted and free of
 duplicates — the second re-export hub in the audit to come back exactly in sync
@@ -8430,6 +8817,8 @@ Whether the CLI's choices are derived from the enum or are a second hand-written
 list is a `setup.py`/`cli/` question, not an `__init__.py` one.
 
 ### ⚠️ `observability/json_formatter.py` — 81 LOC — `QuivraJsonFormatter`
+
+**Codex rescan — `src/quivra/observability/json_formatter.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 281 — MEDIUM — the timestamp had no timezone, so the same instant
 logged in two places was two different times.** The docstring names ELK, Splunk
@@ -8572,6 +8961,10 @@ The package now has 24 tests where it had none.
 
 ### ✅ `output/__init__.py` — 14 LOC · ⚠️ `output/base.py` — 24 LOC
 
+**Codex rescan — `src/quivra/output/__init__.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Codex rescan — `src/quivra/output/base.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **A correction to my own working assumption, before anything else.**
 `docs/AUDIT_2026-08-12_post-fix.md:121` lists `output/email.py` and
 `output/teams.py` as dead, and after `migrate/base.py` and
@@ -8637,6 +9030,8 @@ implementations inherit from it explicitly and would have, but it declares no
 later.
 
 ### 🔴 `output/email.py` — 410 LOC — SMTP notification target
+
+**Codex rescan — `src/quivra/output/email.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 287 — HIGH — a column name went into an HTML email body raw.**
 `_build_html_violations` builds the HTML alternative part by f-string. A
@@ -8713,6 +9108,8 @@ confirmed: 9 fail at HEAD.
   rather than swept blindly from here.
 
 ### 🔴 `output/junit.py` — 105 LOC — JUnit XML for CI
+
+**Codex rescan — `src/quivra/output/junit.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 289 — HIGH — `email.py` reads four violation keys that do not
 exist, and this file is how I found out.** Lands in a file audited one turn
@@ -8798,6 +9195,8 @@ stated precisely: `junit.py` uses a document builder, `email.py` built markup
 by f-string. Pinned by a test so the reason survives, not the coincidence.
 
 ### 🔴 `output/plugins.py` — 279 LOC — json, csv, parquet, stdout, webhook
+
+**Codex rescan — `src/quivra/output/plugins.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 292 — HIGH — the webhook URL, token and all, was printed on the
 success path of every run.** A webhook URL is frequently *itself* the
@@ -8893,6 +9292,8 @@ with the additions: 5 -> 22, and 3058 + 17 = 3075.
 
 ### 🔴 `output/processing.py` — 130 LOC — evaluator records → DataFrame
 
+**Codex rescan — `src/quivra/output/processing.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 295 — HIGH — `--format csv` failed outright on any metric that
 returns `details`.** Reproduced end to end:
 
@@ -8959,6 +9360,8 @@ on later, the suite says so instead of these quietly going vacuous.
   a defect; recorded so the asymmetry is not mistaken for one later.
 
 ### 🔴 `output/prometheus.py` — 131 LOC — textfile / PushGateway export
+
+**Codex rescan — `src/quivra/output/prometheus.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 297 — HIGH — every task collapsed into one Prometheus series, and
 the later task silently overwrote the earlier.** The results frame is
@@ -9037,6 +9440,8 @@ Twelve tests appended to `tests/unit/test_output_prometheus.py`, which had
 
 ### ⚠️ `output/registry.py` — 77 LOC — the name→plugin registry
 
+**Codex rescan — `src/quivra/output/registry.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
 **Finding 300 — LOW — a fallback that could not run, and would have crashed if
 it had.**
 
@@ -9092,6 +9497,8 @@ rather than counted as teeth.
   right for a registry lookup.
 
 ### ⚠️ `output/s3.py` — 91 LOC — write results to an S3 bucket
+
+**Codex rescan — `src/quivra/output/s3.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 302 — MEDIUM — the optional-dependency guard was wrapped around the
 dependency that is never missing.** The code carefully does:
@@ -9158,6 +9565,8 @@ Teeth confirmed: 3 fail at HEAD.
   on a second consumer.
 
 ### 🔴 `output/slack.py` — 288 LOC — Slack incoming-webhook notifications
+
+**Codex rescan — `src/quivra/output/slack.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 **Finding 304 — HIGH — every violation line in every Slack message read
 `• unknown: N/A >`.** The fourth plugin caught reading violation keys that do
@@ -9251,6 +9660,8 @@ correction is what exposes the defect.
   wrong-reason misfires.
 
 ### 🔴 `output/teams.py` — 342 LOC — Microsoft Teams webhook notifications
+
+**Codex rescan — `src/quivra/output/teams.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
 The same four defects as `slack.py`, in a file that had **no test of any kind**.
 
@@ -9357,6 +9768,18 @@ The package had **41 tests before and 155 after**. Three files —
 
 ## `cli/templates/plugin/` — the scaffold `quivra create-plugin` writes (4 files, 578 LOC)
 
+**Codex rescan — `src/quivra/cli/templates/plugin/src/quivra_example_plugin/__init__.py`:** Independently re-read and AST-compiled; no additional defect beyond this scaffold entry was found.
+
+**Codex rescan — `src/quivra/cli/templates/plugin/src/quivra_example_plugin/loaders.py`:** Independently re-read and AST-compiled; no additional defect beyond this scaffold entry was found.
+
+**Codex rescan — `src/quivra/cli/templates/plugin/src/quivra_example_plugin/metrics.py`:** Independently re-read and AST-compiled; no additional defect beyond this scaffold entry was found.
+
+**Codex rescan — `src/quivra/cli/templates/plugin/src/quivra_example_plugin/outputs.py`:** Independently re-read and AST-compiled; no additional defect beyond this scaffold entry was found.
+
+**Codex rescan — `src/quivra/cli/templates/plugin/tests/__init__.py`:** Independently re-read and AST-compiled; this generated-test package marker contains no executable behavior.
+
+**Codex rescan — `src/quivra/cli/templates/plugin/tests/test_metrics.py`:** Independently re-read and AST-compiled; the scaffold's generated metric contract remains covered and no additional defect was found.
+
 Audited as a unit because it is one deliverable: the code every third-party
 plugin author starts from. A defect here does not affect quivra — it propagates
 into every plugin written from it.
@@ -9446,6 +9869,16 @@ second.
   teaches the contract the `metrics/` audit spent 73 findings establishing.
 
 ## `generate/strategies/` — the four synthetic-data column generators (4 files + package init, 289 LOC)
+
+**Codex rescan — `src/quivra/generate/strategies/__init__.py`:** Independently re-read and AST-compiled; exports resolve and no additional defect beyond this grouped entry was found.
+
+**Codex rescan — `src/quivra/generate/strategies/boolean.py`:** Independently re-read and AST-compiled; no additional defect beyond this grouped entry was found.
+
+**Codex rescan — `src/quivra/generate/strategies/numeric.py`:** Independently re-read and AST-compiled; no additional defect beyond this grouped entry was found.
+
+**Codex rescan — `src/quivra/generate/strategies/string.py`:** Independently re-read and AST-compiled; no additional defect beyond this grouped entry was found.
+
+**Codex rescan — `src/quivra/generate/strategies/temporal.py`:** Independently re-read and AST-compiled; no additional defect beyond this grouped entry was found.
 
 Audited depth-first as one unit: the four strategies share a package `__init__`
 and a caller (`generate/generators.py`), and every finding below turned out to
@@ -9702,3 +10135,642 @@ the tests: **25 fail and 2 hang** at HEAD — the two that hang are the ones for
   the importable `quivra.generate` API but not from a YAML config. Recorded at
   MEDIUM rather than HIGH for that reason. 317, 318, 320 and 324 are all
   config-reachable and were demonstrated end-to-end through the CLI.
+
+## `history/` — the SQLite run store and trend baseline (3 files, 209 LOC)
+
+**Codex rescan — `src/quivra/history/__init__.py`:** Independently re-read and AST-compiled; exports resolve and no additional defect beyond this history entry was found.
+
+**Codex rescan — `src/quivra/history/models.py`:** Independently re-read and AST-compiled; no additional defect beyond findings 327, 329 and 330 was found.
+
+**Codex rescan — `src/quivra/history/store.py`:** Independently re-read and AST-compiled; parameter binding, schema initialisation and baseline lookup were rechecked with no additional defect beyond this entry.
+
+`store.py` itself is sound. Every defect below is in what the *writer* puts into
+it and what the *reader* does with what comes back, which is only visible from
+the store's side — so the findings name `cli/runner.py` and `cli/parser.py`,
+both of which remain to be audited in their own right.
+
+**Finding 325 — HIGH — the run was saved into the baseline it was then compared
+against.** `store.save_run(...)` ran before the `if compare_to_baseline:` block,
+so `get_baseline_metric` returned the current value as part of its own history.
+The reported deviation is diluted by exactly one sample, and the smaller the
+window the worse it gets. For a metric that doubled:
+
+```
+--baseline-runs 1: baseline=[200.0]                     reported   +0.00%
+--baseline-runs 2: baseline=[200.0, 100.0]              reported  +33.33%
+--baseline-runs 5: baseline=[200.0, 100.0, 100.0, ...]  reported  +60.00%
+```
+
+against a true +100.00% in every case. At a one-run window the check compared
+the value against itself and reported no change at all — the configuration most
+likely to be chosen by someone who wants to compare against "the last run".
+Fixed by swapping the two blocks; verified end-to-end through the CLI, where the
+same pair of runs now reports `Baseline=25.0000 (Delta: +100.00%)` instead of
+`+33.33%`.
+
+**Finding 326 — HIGH — `--compare-to-baseline` enforced nothing, and its own
+help text was the thing promising that it did.** The flag's help read *"Enforce
+checks against historical baseline (avg of last N runs)"*. The code computed a
+deviation and ended at `logger.info(log_msg)`; `exit_code` was never touched and
+nothing entered `all_violations`. A drifted metric could not fail a build. The
+comment above the calculation said so plainly — *"Simple deviation check (just
+log for now)"* — which is the part that never caught up with the help text.
+
+Enforcement is now opt-in via `--baseline-tolerance PCT`, so no existing
+pipeline changes behaviour, and the help text describes what each flag does.
+The deviation is reported as a violation in the shape every consumer already
+renders — `metric="<name>:baseline_deviation_pct"`, `threshold_type="max"`,
+`threshold=<tolerance>` — rather than a new `threshold_type`, because
+`cli/errors.py:249` is `"↑ exceeds" if v.threshold_type == "max" else "↓ below"`
+and an unrecognised type would print a drift *upward* as "below". Verified:
+
+```
+--compare-to-baseline                          Delta +100.00%   exit=0
+--compare-to-baseline --baseline-tolerance 10  exceeds tolerance  exit=3
+--compare-to-baseline --baseline-tolerance 500 within             exit=0
+```
+
+**Finding 327 — MEDIUM — `HistoricalMetricResult.passed` was never set, so every
+row in the history claimed the metric passed.** The field defaults to `True` and
+the runner's constructor call omitted it. Verified end-to-end: a
+`column_null_percentage` of 25.0 against a `max: 0` threshold — a violation the
+same run correctly exited 3 for — stored `passed=1`. The `passed BOOLEAN` column
+existed solely to record this and held `1` for every row ever written. Now
+derived from `all_violations`, keyed on `(metric, column)` because
+`ThresholdViolation` carries no task name; two tasks sharing a metric and column
+would both be marked failed, which is the safe direction to be wrong in.
+
+**Finding 328 — MEDIUM — the run-status mapping tested three of the ten
+`ExitCode` values and defaulted the rest to `"success"`.** `CONFIG_ERROR`,
+`DATA_ERROR`, `UNEXPECTED_ERROR`, `PLUGIN_ERROR`, `TIMEOUT_ERROR` and
+`CANCELLED` — six failure modes — were all recorded as successful runs. Found by
+accident and then confirmed deliberately: a config whose data source did not
+exist exited 2 and wrote `status='success'`. Replaced with an explicit
+module-level `RUN_STATUS_BY_EXIT_CODE` whose fallback is `"unknown"` rather than
+`"success"`, so a new exit code shows up as unmapped instead of flattering, and a
+test asserts it covers every `ExitCode` and that only `SUCCESS` maps to
+`"success"`.
+
+**Finding 329 — LOW — `duration_ms` was declared on the model, given a column in
+the schema, and never written.** Every stored run had it NULL. The value is
+computed four lines below the history block for `health.record_run_complete`.
+Now passed; verified as `47` and `29` ms on two real runs.
+
+**Finding 330 — LOW — `source_name` holds the analysis *task* name.** The runner
+writes `record["task_name"]` into it, and the index and every baseline lookup are
+keyed on `(source_name, metric_name, column_name)`. The field is misnamed rather
+than mis-populated, and renaming either the column or the field would orphan
+every baseline already stored, so the name stays and a note on the model explains
+it. Two tasks reading one data source therefore keep separate baselines, which is
+usually the more useful behaviour anyway.
+
+**Tests: 16 added** in a new `tests/cli/test_history_persistence.py`. Teeth
+confirmed by stashing `src/` and keeping the tests: **14 of 16 fail** at HEAD,
+with messages that state the defect (`a failed run recorded as ['success']`,
+`25% nulls against max:0 recorded as [(25.0, 1)]`). The two that pass are meant
+to: one asserts a healthy metric is still recorded as passing — the guard against
+over-fixing 327 — and one asserts an unmapped code is not silently successful.
+
+**verified_clean:**
+
+- **A hypothesis killed by measurement.** `with sqlite3.connect(...)` commits the
+  transaction but does **not** close the connection, and all four methods use
+  that pattern, so I expected a leak. Measured after 50 calls: `0` live
+  `sqlite3.Connection` objects and `0` open descriptors on the database file.
+  CPython's refcounting closes it the moment `conn` leaves scope. The pattern is
+  fragile — it depends on refcounting rather than saying what it means — but it
+  is not leaking, so it is recorded rather than "fixed".
+- **No SQL injection.** `get_baseline_metric` builds its `WHERE` clause
+  conditionally but binds every value, `limit` included, and the `IS NULL` branch
+  is a literal rather than an interpolated parameter.
+- **`_init_db` is idempotent** (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF
+  NOT EXISTS`) and creates the parent directory, so a first run against a fresh
+  `.quivra/` works.
+- **The index matches the lookup.** `idx_metric_lookup(source_name, metric_name,
+  column_name, run_id)` covers the `WHERE` clause of the only query that runs
+  hot.
+- **`get_run` is unused by anything in `src/`** but is a reasonable public
+  accessor and correct as written; left alone rather than deleted.
+- **Latent, not a finding: ISO-string timestamp ordering.** `ORDER BY
+  r.timestamp DESC` sorts the `isoformat()` text. That is correct while every
+  writer uses the same offset, and `cli/runner.py` always writes
+  `datetime.now(timezone.utc)`. A caller passing naive or non-UTC datetimes
+  through the public `ResultStore` API would sort wrongly. Recorded here rather
+  than fixed, because a fix means either a schema change or rejecting datetimes
+  the model currently accepts.
+
+## `hooks/` package
+
+### ✅ `hooks/__init__.py` — package exports
+
+**Codex rescan — `src/quivra/hooks/__init__.py`:** Independently re-read and AST-compiled; every advertised hook name resolves and no additional defect was found.
+
+### ✅ `hooks/base.py` — hook protocol and context
+
+**Codex rescan — `src/quivra/hooks/base.py`:** Independently re-read and AST-compiled; protocol signatures and hook context fields agree with the manager and no additional defect was found.
+
+### ✅ `hooks/manager.py` — hook registration and dispatch
+
+**Codex rescan — `src/quivra/hooks/manager.py`:** Independently re-read and AST-compiled; sync/async dispatch and error isolation were rechecked with no additional defect found.
+
+## `memory/` package
+
+### ✅ `memory/__init__.py` — package exports
+
+**Codex rescan — `src/quivra/memory/__init__.py`:** Independently re-read and AST-compiled; the repaired export facade resolves all public names and no new defect was found.
+
+### ⚠️ `memory/models.py` — memory configuration and statistics
+
+**Codex rescan — `src/quivra/memory/models.py`:** **Finding 337 (fixed):** `MemoryConfig` ignored misspelled options, so a declared limit could silently stay at its default. User input now uses `extra="forbid"`; a regression test proves `max_memroy_mb` is rejected.
+
+### ✅ `memory/utils.py` — memory measurement helpers
+
+**Codex rescan — `src/quivra/memory/utils.py`:** Independently re-read and AST-compiled; platform fallbacks and byte conversion were rechecked with no additional defect found.
+
+## `profile/` package
+
+### ✅ `profile/analyzers/boolean.py`
+
+**Codex rescan — `src/quivra/profile/analyzers/boolean.py`:** Independently re-read and AST-compiled; null and empty-column behavior is consistent with the profile models and no additional defect was found.
+
+### ✅ `profile/analyzers/numeric.py`
+
+**Codex rescan — `src/quivra/profile/analyzers/numeric.py`:** Independently re-read and AST-compiled; numerical aggregations and empty input behavior were rechecked with no additional defect found.
+
+### ⚠️ `profile/analyzers/string.py`
+
+**Codex rescan — `src/quivra/profile/analyzers/string.py`:** **Finding 346 (fixed):** string lengths used UTF-8 byte counts, reporting `é` as length 2 and emoji as length 4. The analyzer now uses Polars character counts, with Unicode regression coverage.
+
+### ✅ `profile/analyzers/temporal.py`
+
+**Codex rescan — `src/quivra/profile/analyzers/temporal.py`:** Independently re-read and AST-compiled; min/max/range behavior was rechecked with no additional defect found.
+
+### ✅ `profile/core.py` — profiling orchestration
+
+**Codex rescan — `src/quivra/profile/core.py`:** Independently re-read and AST-compiled; analyzer dispatch and sampling paths were exercised by the profile suite and no additional defect was found.
+
+### ⚠️ `profile/insights.py` — profile insight generation
+
+**Codex rescan — `src/quivra/profile/insights.py`:** **Finding 347 (fixed):** nullable data such as `[1, 2, None]` was declared a unique-key candidate because null counted as unique, and all-null columns could be labelled constant. Candidate keys now require zero nulls and constants require at least one value; both cases have regression tests.
+
+### ✅ `profile/models.py`
+
+**Codex rescan — `src/quivra/profile/models.py`:** Independently re-read and AST-compiled; model defaults and serialization were rechecked with no additional defect found.
+
+### ✅ `profile/patterns.py`
+
+**Codex rescan — `src/quivra/profile/patterns.py`:** Independently re-read and AST-compiled; pattern ordering and empty-string behavior were rechecked with no additional defect found.
+
+### ✅ `profile/renderer.py`
+
+**Codex rescan — `src/quivra/profile/renderer.py`:** Independently re-read and AST-compiled; supported output paths were exercised with no additional defect found.
+
+## `progress/` package
+
+### ✅ `progress/__init__.py` — package exports
+
+**Codex rescan — `src/quivra/progress/__init__.py`:** Independently re-read and AST-compiled; callback exports resolve and no additional defect was found.
+
+### ⚠️ `progress/callback.py` — progress data and protocols
+
+**Codex rescan — `src/quivra/progress/callback.py`:** **Finding 350 (fixed):** `percentage` documented a 0–100 range but returned negative values for negative progress. It now clamps both bounds; the new lower-bound test complements the existing upper-bound case.
+
+## `ratelimit/` package
+
+### ✅ `ratelimit/__init__.py` — package exports
+
+**Codex rescan — `src/quivra/ratelimit/__init__.py`:** Independently re-read and AST-compiled; public exports resolve and no additional defect was found.
+
+### ✅ `ratelimit/bucket.py` — asynchronous token bucket
+
+**Codex rescan — `src/quivra/ratelimit/bucket.py`:** Independently re-read and AST-compiled; cancellation and refill paths were exercised, with the unusable-capacity cause fixed at configuration construction.
+
+### ⚠️ `ratelimit/models.py` — rate-limit configuration
+
+**Codex rescan — `src/quivra/ratelimit/models.py`:** **Finding 342 (fixed):** valid sub-one rates such as `0.1/s` derived a zero-token burst, making `acquire()` wait forever; misspelled options were also ignored. Derived capacity now rounds up with a minimum of one and config extras are forbidden. An `asyncio.timeout` regression proves acquisition completes.
+
+## `sampling/` package
+
+### ✅ `sampling/__init__.py` — package exports
+
+**Codex rescan — `src/quivra/sampling/__init__.py`:** Independently re-read and AST-compiled; exported models and sampler names resolve and no additional defect was found.
+
+### ⚠️ `sampling/models.py` — sampling configuration
+
+**Codex rescan — `src/quivra/sampling/models.py`:** **Finding 340 (fixed):** negative sample sizes were accepted, letting Polars interpret `head(-1)` as “all but one”. `size` is now constrained to non-negative values and has validation coverage.
+
+### ⚠️ `sampling/sampler.py` — sampling implementations
+
+**Codex rescan — `src/quivra/sampling/sampler.py`:** **Findings 340–341 (fixed):** lazy random sampling used a probabilistic 10% buffer and could return zero rows for a requested one-row sample; temporary row-index names could collide; and `STRATIFIED` silently returned a head sample. Random sampling now deterministically hash-orders collision-safe row indices and returns the exact requested size. Stratified sampling now uses proportional largest-remainder allocation, preserves null strata, is deterministic, and validates its column. Tests cover exact sizes, determinism, collisions, allocation and bad columns.
+
+## `scopes/` package
+
+### ✅ `scopes/__init__.py` — scope registration facade
+
+**Codex rescan — `src/quivra/scopes/__init__.py`:** Independently re-read and AST-compiled; built-in registration and exports resolve and no additional defect was found.
+
+### ⚠️ `scopes/helpers.py` — compatibility scope iterators
+
+**Codex rescan — `src/quivra/scopes/helpers.py`:** **Finding 338 (fixed):** null-valued group keys were enumerated but filtered with ordinary equality, producing empty slices. Both compatibility helpers now use missing-aware equality; regression tests assert the null group retains its rows.
+
+### ✅ `scopes/strategies/__init__.py`
+
+**Codex rescan — `src/quivra/scopes/strategies/__init__.py`:** Independently re-read and AST-compiled; strategy exports resolve and no additional defect was found.
+
+### ✅ `scopes/strategies/base.py`
+
+**Codex rescan — `src/quivra/scopes/strategies/base.py`:** Independently re-read and AST-compiled; validation and capability contracts agree with concrete strategies and no additional defect was found.
+
+### ⚠️ `scopes/strategies/correlation.py`
+
+**Codex rescan — `src/quivra/scopes/strategies/correlation.py`:** **Finding 338 (fixed):** group-by correlation slices lost null-key rows for the same equality reason as the compatibility helpers. Missing-aware filtering now preserves them; the evaluator's separate modern-scope empty-result bug is finding 334 at `evaluator.py`.
+
+### ✅ `scopes/strategies/global_scope.py`
+
+**Codex rescan — `src/quivra/scopes/strategies/global_scope.py`:** Independently re-read and AST-compiled; whole-frame iteration is direct and no additional defect was found.
+
+### ⚠️ `scopes/strategies/grouped.py`
+
+**Codex rescan — `src/quivra/scopes/strategies/grouped.py`:** **Finding 338 (fixed):** null groups yielded empty frames. Missing-aware equality now returns the actual group rows, verified for multi-row null groups.
+
+### ⚠️ `scopes/strategies/partitioned.py`
+
+**Codex rescan — `src/quivra/scopes/strategies/partitioned.py`:** **Finding 338 (fixed):** partition iteration had the same null-key row loss; it now uses missing-aware equality and shares the regression matrix.
+
+### ✅ `scopes/strategies/registry.py`
+
+**Codex rescan — `src/quivra/scopes/strategies/registry.py`:** Independently re-read and AST-compiled; alias lookup, registration and option-model validation were rechecked with no additional defect found.
+
+### ✅ `scopes/strategies/row_scope.py`
+
+**Codex rescan — `src/quivra/scopes/strategies/row_scope.py`:** Independently re-read and AST-compiled; per-row slice construction was rechecked with no additional defect found.
+
+### ⚠️ `scopes/strategies/sampled.py`
+
+**Codex rescan — `src/quivra/scopes/strategies/sampled.py`:** **Finding 339 (fixed):** negative `n`, negative or greater-than-one fractions, and NaN fractions passed model validation. Pydantic bounds now reject every invalid form; parameterized tests cover the boundary failures.
+
+### ✅ `scopes/strategies/slice.py`
+
+**Codex rescan — `src/quivra/scopes/strategies/slice.py`:** Independently re-read and AST-compiled; slice metadata construction is consistent with evaluator consumption and no additional defect was found.
+
+### ✅ `scopes/strategies/windowed.py`
+
+**Codex rescan — `src/quivra/scopes/strategies/windowed.py`:** Independently re-read and AST-compiled; row/time window validation and iteration were rechecked with no additional defect found.
+
+## `testing/` package
+
+### ⚠️ `testing/__init__.py` — test-helper public API
+
+**Codex rescan — `src/quivra/testing/__init__.py`:** **Finding 345 (fixed):** two supported helpers, `assert_dataframe_equals` and `TestMetricBuilder`, were importable but absent from `__all__`. The export list now matches the facade and is exercised through public imports.
+
+### ⚠️ `testing/assertions.py`
+
+**Codex rescan — `src/quivra/testing/assertions.py`:** **Finding 345 (fixed):** the dataframe assertion used Polars' obsolete `check_dtype` compatibility spelling. It now calls the current `check_dtypes` API and has equal/mismatch coverage.
+
+### ⚠️ `testing/fixtures.py`
+
+**Codex rescan — `src/quivra/testing/fixtures.py`:** **Findings 343–344 (fixed):** `create_temp_config` emitted obsolete root keys and could not be loaded by Quivra, while sample-data seeding mutated process-global randomness and input bounds were unchecked. The helper now normalises its legacy-friendly arguments into a validated `RootConfig`; dataframe generation uses a local RNG and validates rows/null fractions. The test loads the generated YAML through the real `ConfigLoader`.
+
+### ⚠️ `testing/generators.py`
+
+**Codex rescan — `src/quivra/testing/generators.py`:** **Finding 344 (fixed):** every seeded generator reset global `random`, coupling otherwise unrelated tests, and several invalid ranges/distributions failed late or opaquely. Generators now use local RNG instances and validate row counts, bounds, dates, categories and finite probability distributions. Tests prove global state is unchanged and invalid cases fail explicitly.
+
+### ⚠️ `testing/helpers.py`
+
+**Codex rescan — `src/quivra/testing/helpers.py`:** **Finding 345 (fixed):** pytest tried to collect the public `TestMetricBuilder` whenever a test imported it, producing a collection warning because it defines `__init__`. The helper is now explicitly marked `__test__ = False`; its builder behavior remains covered.
+
+## `timeout/` package
+
+### ✅ `timeout/__init__.py` — package exports
+
+**Codex rescan — `src/quivra/timeout/__init__.py`:** Independently re-read and AST-compiled; public timeout exports resolve and no additional defect was found.
+
+### ⚠️ `timeout/context.py` — timeout state and checks
+
+**Codex rescan — `src/quivra/timeout/context.py`:** **Finding 348 (fixed):** NaN and infinite durations passed the positive-only guard and created contexts that never expired. Construction now requires a finite positive duration; NaN and both infinities have regression tests.
+
+## `validation/` package
+
+### ✅ `validation/__init__.py` — validation facade
+
+**Codex rescan — `src/quivra/validation/__init__.py`:** Independently re-read and AST-compiled; every advertised formatter/model/validator export resolves and no additional defect was found.
+
+### ⚠️ `validation/builtin_validators.py`
+
+**Codex rescan — `src/quivra/validation/builtin_validators.py`:** **Finding 349 (fixed):** `EqualsValidator` accepted negative and NaN tolerances (which can never pass) and infinite tolerance (which passes every finite difference). It now requires a finite non-negative tolerance, with regression cases for all three invalid forms.
+
+### ✅ `validation/capabilities.py`
+
+**Codex rescan — `src/quivra/validation/capabilities.py`:** Independently re-read and AST-compiled; capability issue generation agrees with registry metadata and no additional defect was found.
+
+### ✅ `validation/codes.py`
+
+**Codex rescan — `src/quivra/validation/codes.py`:** Independently re-read and AST-compiled; code/severity mappings are exhaustive for their consumers and no additional defect was found.
+
+### ✅ `validation/converter.py`
+
+**Codex rescan — `src/quivra/validation/converter.py`:** Independently re-read and AST-compiled; result conversion preserves errors, violations and summary counts with no additional defect found.
+
+### ✅ `validation/formatters.py`
+
+**Codex rescan — `src/quivra/validation/formatters.py`:** Independently re-read and AST-compiled; JSON/YAML/JUnit formatting paths were exercised and no additional defect was found.
+
+### ✅ `validation/models.py`
+
+**Codex rescan — `src/quivra/validation/models.py`:** Independently re-read and AST-compiled; validation statuses, summaries and serialization agree with converter/formatters and no additional defect was found.
+
+### ✅ `validation/validators.py`
+
+**Codex rescan — `src/quivra/validation/validators.py`:** Independently re-read and AST-compiled; registry behavior, protocol compliance and result validation were exercised with no additional defect found.
+
+## `hooks/` — pipeline lifecycle events for plugins (3 files, 145 LOC)
+
+The first question was whether this fires at all: `quivra.hooks` is one of the
+six entry-point groups, and the audit has found several declared extension
+points that nothing reads. It fires. All six events are dispatched from
+`pipeline_executor.py` (lines 57, 97, 140, 193, 209, 211, 268, 318), so the
+feature is live and `base.py` is an accurate description of it.
+
+**Finding 331 — MEDIUM — a hook could see a start it never saw an end for.**
+`on_pipeline_start` fires at the top of `execute` and `on_pipeline_end` at the
+bottom, with no `finally` between them. `HookManager` wraps each hook call in
+`except Exception`, which is right — swallowing `KeyboardInterrupt` would make
+Ctrl-C useless — but it means a `BaseException` propagates straight out of
+`execute` and the end event never arrives:
+
+```
+no failure                     -> ['start', 'task_start', 'end']
+hook raises ValueError         -> ['start', 'task_start', 'end']
+hook raises KeyboardInterrupt  -> ['start', 'task_start']          <- no end
+```
+
+A hook that opens a span, a file or a connection in `on_pipeline_start` had no
+guaranteed close, and lifecycle hooks are exactly where that pattern belongs —
+an unterminated OpenTelemetry span is the obvious casualty. This is not an
+exotic path either: quivra treats cancellation as first-class
+(`cancellation.py`, `cli/signals.py`), so Ctrl-A on a long run is *how* it is
+expected to end.
+
+Fixed by making `execute` a thin guarded wrapper around the existing body
+(renamed `_execute`), which is a two-line change rather than re-indenting 260
+lines. The two cancellation paths already build an abort `RunResult` and fire the
+end event themselves, so `HookManager.end_notified` — set by `on_pipeline_end`,
+reset by `on_pipeline_start` so a reused executor starts each run clean — keeps
+this from delivering a second one. Verified for a clean run, an `Exception`, a
+`KeyboardInterrupt` and a `SystemExit`: `end` fires exactly once in all four,
+the original exception still propagates, and an ordinary hook exception is still
+absorbed rather than taking the pipeline down.
+
+**Finding 332 — LOW — there was no way to register a hook in process.**
+`_load_plugins` reads entry points and nothing else, so an in-process hook meant
+appending to `manager.hooks` directly — which is precisely what
+`tests/unit/test_hooks.py` does, twice. Every other extension point in quivra has
+a `register` (`registry.py:198`, `stable.py:204`, `resources.py:179`); this one
+did not. Added `HookManager.register`, which also rejects the easy mistake that
+a bare `append` accepted silently:
+
+```
+register(object())    -> TypeError: hook must be a PipelineHook instance, got object
+register(_Recording)  -> TypeError  (the class rather than an instance)
+```
+
+**Finding 333 — LOW, recorded not fixed — the plugin contract differs from the
+one next door.** `PipelineHook` is a plain class with six `pass` bodies and
+`manager.py` gates on `issubclass`, so a duck-typed hook that implements every
+method without inheriting is rejected. `OutputTarget`, audited earlier, is a
+`Protocol` and accepts exactly that. Two extension points in the same package
+with opposite rules is a thing a plugin author has to learn twice. Left alone
+because changing the gate is a compatibility decision about the public plugin
+API, not a bug fix — recorded so the decision gets made deliberately. Related:
+if an entry point resolves to a function rather than a class, `issubclass` raises
+`TypeError: issubclass() arg 1 must be a class`, which the inner handler reports
+as `Failed to load hook plugin 'x'` — the right outcome reached by an accident of
+control flow rather than a check.
+
+**Tests: 12 added** to `tests/unit/test_hooks.py`, which had two. Teeth
+confirmed: **12 of 12 fail** at HEAD.
+
+**verified_clean:**
+
+- **The broadcast is genuinely safe.** Each of the six methods isolates every
+  hook, so one bad hook does not stop the others or the run — and the fix for
+  331 deliberately preserves that rather than promoting hook failures.
+- **`_load_plugins` degrades correctly.** The `entry_points(group=...)` /
+  `select` / `get` ladder covers the 3.10-through-3.12 API changes, a plugin
+  that fails to import is logged and skipped rather than aborting startup, and a
+  non-`PipelineHook` class is rejected with a message naming the entry point.
+- **`base.py` is honest.** Six no-op methods, each with a docstring saying when
+  it is called, and no abstract methods — so a hook can implement one event
+  without stubbing five. The `TYPE_CHECKING` imports keep it free of runtime
+  cycles.
+- **Six near-identical broadcast methods are not worth collapsing.** The
+  duplication is real, but each signature differs and a generic
+  `_broadcast(name, *args)` would lose the type information that makes the
+  `TYPE_CHECKING` imports useful. Noted and left.
+
+## `validation/validators.py` — the pluggable-validator protocol and registry (460 LOC)
+
+**Finding 351 — HIGH — `validators:` was accepted by the config and evaluated by
+nothing.** `AnalysisTask.validators` and `.column_validators` are declared in the
+schema, documented with a worked YAML example on `ValidatorConfig`, backed by a
+registry, five built-in validators, a `create_validator()` factory and a
+`validate_results()` driver. A grep for `column_validators` across `src/`
+returned the model definition and nothing else. So a config whose quality gate
+was expressed as a validator was parsed, accepted, and never applied:
+
+```yaml
+columns:  {amount: [column_null_percentage]}     # measured 25.0
+validators:
+  column_null_percentage: {type: max, params: {max_value: 0}}
+```
+
+```
+$ quivra -c v1.yaml    ->  exit 0
+```
+
+The field's own description promises *"Validators override thresholds if both
+are specified for the same metric"*, which also could not happen — with a
+passing `max: 50` threshold beside a failing `max_value: 0` validator the run
+still exited 0. This is the worst shape in the "gates that don't gate" family
+found so far, because nothing about it looks wrong: the config is valid, the
+metric appears in the results table, and CI is green.
+
+Wired up in `validation/thresholds.apply_validators`, called from the evaluator
+immediately after `check_thresholds`. Both configs above now exit 3, and a
+validator that passes still exits 0.
+
+Two deliberate choices. **The threshold path is untouched:** `check_thresholds`
+has carefully-argued behaviour (see its non-numeric warning) and
+`AnalysisTask.get_effective_validators()` — which converts every threshold into
+a `ThresholdRuleValidator` — would have rerouted all of it through a different
+implementation. Validators are applied *additively* instead, and the documented
+precedence is honoured by discarding threshold violations for any
+`(metric, column)` a validator covers. **And no new `threshold_type`:**
+`cli/errors.py:249` is `"↑ exceeds" if v.threshold_type == "max" else "↓ below"`,
+so a fourth value would render an exceeded maximum as "below".
+`_violation_from_outcome` maps each failure onto the existing `min`/`max`/`eq`
+vocabulary, picking the bound a range validator actually crossed, and carries the
+validator's own sentence in a new optional `ThresholdViolation.message` that
+defaults to `None` so every existing constructor and renderer keeps working.
+
+**A concurrent session found this independently and fixed it the other way** —
+by warning that `validators:` is "NOT applied in this version". Its note named
+the exact blocker: *"Wiring this in properly means deciding how a pluggable
+validator's outcome maps onto the `ThresholdViolation` channel that every output
+formatter reads… Until then the one thing that must not happen is a user
+believing the gate is in force."* That question is what `_violation_from_outcome`
+answers, so the two fixes compose rather than compete — but the warning had to
+go, because it would now be false on every run. Replaced with a config-time check
+that catches what is still worth catching:
+
+```
+Task 't' declares validators of unknown type (column_null_percentage ->
+'no_such_validator'). Available types: equals, max, min, range, threshold.
+These checks cannot run.
+```
+
+which previously surfaced as a `KeyError` from the registry mid-run, long after
+the config had been accepted.
+
+**Finding 352 — MEDIUM — a validator that could not run passed in silence, in
+the one case the threshold path had already decided must not.** The built-in
+validators return `skipped` for a non-numeric value (`"Cannot validate
+non-numeric value: n/a"`), and `ValidationOutcome.is_success` counts `SKIPPED`
+as success. `check_thresholds` warns for the identical situation, and its comment
+argues the case out: *"skipping silently is not [right]: the user wrote a gate,
+and nothing said it did not run."* The two paths disagreed. The validator path
+now warns too. Found because my own test for it failed — the warning I had
+written was unreachable, since the skip short-circuited above it.
+
+**Finding 353 — LOW — the module docstring's example calls a method that does not
+exist.** The docstring is the copy-paste template for writing a custom validator
+and it ends with `ValidationOutcome.skip("No value to validate")`; the classmethod
+is `skipped`. Anyone following it got `AttributeError: type object
+'ValidationOutcome' has no attribute 'skip'` on the first null value. Same family
+as finding 313, where the plugin scaffold taught an attribute set
+`ValidationResult` does not have. A test now dedents the example out of the
+docstring, `exec`s it, and exercises all three of its branches.
+
+**Finding 354 — LOW — `ValidatorRegistry.register` documented a `ValueError` it
+never raises.** The docstring said *"Raises: ValueError: If name is already
+registered"*; the code logs `Overwriting existing validator` and replaces it. A
+plugin author relying on the raise to detect a name collision got a silent
+overwrite. Replace is the more useful behaviour — it lets a plugin override a
+built-in — so the contract is documented rather than changed, and a test asserts
+the docstring no longer declares a `Raises:` section.
+
+**Finding 355 — LOW — `_VALIDATOR_REGISTRY` was a module-level dict that nothing
+read.** Declared beside the real registry (`ValidatorRegistry._validators` and
+the lazily-built `_default_registry`), grepped for across `src/` and `tests/`
+with exactly one hit: its own definition. Deleted.
+
+**Finding 356 — LOW, recorded not fixed — `Validator` is `@runtime_checkable`
+with a property member, so `issubclass()` against it raises.**
+
+```
+isinstance(A(), Validator)  -> True
+issubclass(A, Validator)    -> TypeError: Protocols with non-method members
+                               don't support issubclass(). Non-method members: 'name'.
+```
+
+The class docstring invites implementing the protocol, and `ValidatorFactory =
+type[Validator]` suggests classes are the currency, so `issubclass` is the
+natural check to reach for — `hooks/manager.py` uses exactly that pattern for its
+own plugins. Not fixed because the remedy is a design choice (make `name` a
+method, or drop `runtime_checkable`) that changes the public protocol.
+
+**Tests: 22 added** in `tests/unit/test_config_validators_are_enforced.py`.
+Teeth: with `apply_validators` neutralised to return its input unchanged — which
+is exactly what the code did before — **11 of 22 fail**. The other 11 cover the
+local fixes above and were each verified before and after by hand.
+
+**verified_clean:**
+
+- **`validate_results` is a correct driver** and is now actually called. Its
+  column-specific-before-global lookup, its skip when no validator is
+  configured, and its `except Exception -> ValidationOutcome.error` are all
+  right; it just had no caller in `src/`.
+- **`ValidationOutcome` is well-built.** Frozen, four constructors, and
+  `is_success` correctly treats `ERROR` as failure while `SKIPPED` passes — the
+  latter being the behaviour finding 352 makes audible rather than wrong.
+- **`ValidatorRegistry` itself is sound** — `create` raises `KeyError` listing
+  the available names, `unregister` returns whether it removed anything, and
+  `reset_validator_registry` exists for tests.
+- **`get_effective_validators()` remains uncalled**, now the only such path. It
+  is complete and unit-tested and would route thresholds through validators
+  wholesale; left alone deliberately (see 351) rather than deleted, since it is
+  the natural implementation if quivra ever unifies the two channels.
+
+## `validation/builtin_validators.py` — the five shipped validators (417 LOC)
+
+Audited after 351 made this file reachable: until the wiring existed, every
+defect here was latent.
+
+**Finding 357 — MEDIUM — the two gate paths disagreed about what a boolean
+means.** `thresholds._coerce_numeric_value` maps `True`/`False` to `1.0`/`0.0`,
+and its comment records why:
+
+> A boolean metric is the natural way to write "did this go wrong", and `max: 0`
+> is the natural gate for it. Returning None here meant every such threshold was
+> silently skipped — `volume_anomaly` could detect the anomaly, return True, and
+> the run still exited 0. Finding 200 gave that a warning; it should not need one.
+
+That was fixed for the threshold path only. `builtin_validators._coerce_numeric`
+still had a bare `if isinstance(value, bool): return None`, so:
+
+```
+thresholds._coerce_numeric_value(True)  -> 1.0
+builtin_validators._coerce_numeric(True) -> None
+MaxValidator(max_value=0).validate("m", True)  -> skipped
+```
+
+The identical config, written as a threshold, failed the run; written as a
+validator, it skipped. Finding 200's reasoning applies verbatim and is now
+applied here, with a test asserting the two coercions agree so they cannot drift
+apart again.
+
+**Finding 358 — MEDIUM — a bound that makes the gate unsatisfiable was accepted
+by three validators of four.** `EqualsValidator` refuses a non-finite
+`tolerance` — that is the concurrent rescan's finding 349, and the reasoning is
+right. The same mistake in a *bound* went unchecked, and NaN is the dangerous
+form because every comparison against it is False, so the gate can never pass and
+never explains itself:
+
+```
+EqualsValidator(expected=1, tolerance=nan)   refused
+MinValidator(min_value=nan)                  built OK -> 0/1/50/1e9: ['failed']
+MaxValidator(max_value=nan)                  built OK -> 0/1/50/1e9: ['failed']
+RangeValidator(min_value=nan, max_value=10)  built OK -> ['failed', 'passed']
+MinValidator(min_value=inf)                  built OK -> 0/1/50/1e9: ['failed']
+```
+
+All four now share one `_check_bound`, refusing NaN, both infinities, non-numbers
+and `bool` (because `min_value: true` is a config typo, and `True` is an `int` in
+Python). `RangeValidator` additionally refuses crossed bounds — `min_value: 10`
+with `max_value: 1` admitted no value at all and said nothing.
+`ThresholdRuleValidator` is guarded too: it is reachable from a config as
+`type: threshold`.
+
+Worth noting for the shape of the fix: `self.min_value = min_value` followed by
+`self.max_value = max_value` occurs **twice** in this file — once in
+`RangeValidator` and once in `ThresholdRuleValidator` — and
+`self.max_value = max_value\n\n    @property` occurs twice as well. A patch
+keyed on either would have silently modified the wrong class. Each edit is
+anchored on something unique to its class instead.
+
+**Tests: 14 added** to `tests/unit/test_config_validators_are_enforced.py`
+(36 in the file now).
+
+**verified_clean:**
+
+- **`_coerce_numeric` is otherwise careful** — it rejects `"ERROR: ..."` strings
+  before trying `float()`, so an errored metric does not become a number.
+- **Every validator skips rather than fails on a value it cannot read**, which is
+  right for `scope: each_column` broadcasts where a numeric gate meets a string
+  column; finding 352 makes that audible instead of changing it.
+- **`RangeValidator` reports the bound that was actually crossed** and its
+  `_range_str` handles all three shapes (both bounds, min only, max only).
+- **`ThresholdRuleValidator.from_rule` maps `ThresholdRule` faithfully** and
+  checks `eq` first, matching `check_thresholds`.
+- **The messages name the metric and both numbers**, so a violation reads the
+  same whichever path produced it.

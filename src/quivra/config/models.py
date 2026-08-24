@@ -389,31 +389,52 @@ class AnalysisTask(BaseModel):
 
     @model_validator(mode="after")
     def _warn_validators_are_not_applied(self) -> "AnalysisTask":
-        """Say so out loud: `validators:` is accepted but never evaluated.
+        """Refuse a `validators:` block naming a type the registry cannot build.
 
-        `get_effective_validators()` below is complete and unit-tested, and is
-        called by nothing outside those tests. The evaluator applies
-        `task.thresholds` / `task.column_thresholds` directly and never consults
-        validators, so a declared gate passes in silence. The same check, one
-        written as a threshold and one as a validator::
+        This warned that `validators:` was accepted but never evaluated, which
+        was true and worth saying: the same check written two ways gave
 
             hand-written validator -> violations = 0  exit = 0  passed = True
             hand-written threshold -> violations = 1  exit = 3  passed = False
 
-        Wiring this in properly means deciding how a pluggable validator's
-        outcome maps onto the `ThresholdViolation` channel that every output
-        formatter reads - a change to the evaluator, not to this model. Until
-        then the one thing that must not happen is a user believing the gate is
-        in force.
+        The open question it named - how a pluggable validator's outcome maps
+        onto the `ThresholdViolation` channel every output formatter reads - is
+        answered in `validation.thresholds._violation_from_outcome`, which
+        reuses the three `threshold_type` values those formatters already
+        understand rather than inventing a fourth. The evaluator now calls
+        `apply_validators`, so the block *is* enforced and the old warning would
+        be false.
+
+        What is still worth catching here is a validator naming a type that does
+        not exist: it used to surface as a `KeyError` from the registry in the
+        middle of a run, long after the config was accepted.
         """
-        if self.validators or self.column_validators:
+        from ..validation.validators import get_default_validator_registry
+
+        declared: list[tuple[str, str]] = [
+            (metric, config.type) for metric, config in (self.validators or {}).items()
+        ]
+        declared += [
+            (f"{column}.{metric}", config.type)
+            for column, by_metric in (self.column_validators or {}).items()
+            for metric, config in by_metric.items()
+        ]
+        if not declared:
+            return self
+
+        registry = get_default_validator_registry()
+        unknown = [
+            (where, kind) for where, kind in declared if registry.get(kind) is None
+        ]
+        if unknown:
+            available = ", ".join(registry.list_validators()) or "none"
+            details = "; ".join(f"{where} -> '{kind}'" for where, kind in unknown)
             logger.warning(
-                "Task '%s' declares `validators:` - these are NOT applied in "
-                "this version. The config is accepted and validated, but the "
-                "evaluator only enforces `thresholds:` / `column_thresholds:`, "
-                "so this check cannot fail the run. Express it as a threshold "
-                "if you need it enforced.",
+                "Task '%s' declares validators of unknown type (%s). Available "
+                "types: %s. These checks cannot run.",
                 self.name,
+                details,
+                available,
             )
         return self
 

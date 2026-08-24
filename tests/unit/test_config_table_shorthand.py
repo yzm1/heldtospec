@@ -139,11 +139,14 @@ validate:
 
 
 class TestValidatorsAreNotSilent:
-    def test_declaring_validators_warns_that_they_do_nothing(
-        self, tmp_path, csv, caplog
-    ):
-        """`validators:` is accepted, unit-tested via get_effective_validators,
-        and consulted by no production code - so the gate passes in silence."""
+    """This class asserted that `validators:` warned and did nothing, marked
+    "Documenting the current behaviour, not endorsing it: see the audit note on
+    wiring validators into the evaluator." That wiring is now in place
+    (`validation.thresholds.apply_validators`, finding 351), so the assertions
+    are updated to the behaviour the note was waiting for. The three-row CSV
+    fails a `min_value: 100` gate on `row_count`."""
+
+    def test_declaring_validators_now_enforces_them(self, tmp_path, csv):
         import quivra
 
         cfg = _config(
@@ -151,10 +154,36 @@ class TestValidatorsAreNotSilent:
             csv,
             "    validators:\n      row_count: {type: min, params: {min_value: 100}}\n",
         )
-        with caplog.at_level("WARNING"):
-            result = quivra.validate(cfg)
+        result = quivra.validate(cfg)
 
-        assert "NOT applied" in caplog.text
-        # Documenting the current behaviour, not endorsing it: see the audit
-        # note on wiring validators into the evaluator.
-        assert len(result.violations) == 0
+        assert len(result.violations) == 1, (
+            "a declared validator gate did not fail a run it should fail"
+        )
+        violation = result.violations[0]
+        assert violation["metric"] == "row_count"
+        assert violation["threshold_type"] == "min"
+        assert violation["threshold"] == 100
+
+    def test_a_satisfied_validator_leaves_the_run_clean(self, tmp_path, csv):
+        import quivra
+
+        cfg = _config(
+            tmp_path,
+            csv,
+            "    validators:\n      row_count: {type: min, params: {min_value: 1}}\n",
+        )
+        assert quivra.validate(cfg).violations == []
+
+    def test_nothing_claims_validators_are_unapplied_any_more(
+        self, tmp_path, csv, caplog
+    ):
+        import quivra
+
+        cfg = _config(
+            tmp_path,
+            csv,
+            "    validators:\n      row_count: {type: min, params: {min_value: 1}}\n",
+        )
+        with caplog.at_level("WARNING"):
+            quivra.validate(cfg)
+        assert "NOT applied" not in caplog.text

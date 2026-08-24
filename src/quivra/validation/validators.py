@@ -28,7 +28,7 @@ Example:
             context: dict[str, Any],
         ) -> ValidationOutcome:
             if value is None:
-                return ValidationOutcome.skip("No value to validate")
+                return ValidationOutcome.skipped("No value to validate")
 
             tolerance = abs(self.baseline * self.tolerance_pct / 100)
             if abs(value - self.baseline) <= tolerance:
@@ -182,9 +182,6 @@ class Validator(Protocol):
 # Type alias for validator factory functions
 ValidatorFactory = type[Validator]
 
-# Global validator registry
-_VALIDATOR_REGISTRY: dict[str, ValidatorFactory] = {}
-
 
 class ValidatorRegistry:
     """Registry for validator factories.
@@ -207,12 +204,16 @@ class ValidatorRegistry:
     def register(self, name: str, validator_class: ValidatorFactory) -> None:
         """Register a validator class.
 
+        Re-registering a name **replaces** the previous validator and logs a
+        warning. This docstring used to promise `Raises: ValueError: If name is
+        already registered`, which never happened - a plugin author relying on
+        that to detect a name collision got a silent overwrite instead. Replace
+        is the useful behaviour (it lets a plugin override a built-in), so the
+        contract is documented rather than changed.
+
         Args:
             name: Unique name for the validator
             validator_class: Validator class (factory)
-
-        Raises:
-            ValueError: If name is already registered
         """
         if name in self._validators:
             logger.warning("Overwriting existing validator: %s", name)

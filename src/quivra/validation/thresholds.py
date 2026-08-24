@@ -12,6 +12,10 @@ class ThresholdViolation:
     value: float
     threshold_type: str  # "min" | "max" | "eq"
     threshold: float
+    #: Why the check failed, when a bound alone does not say it. Only pluggable
+    #: validators set this; every renderer that predates it keeps working
+    #: because it defaults to None and is read with `getattr`.
+    message: str | None = None
 
 
 def _coerce_numeric_value(value: Any) -> float | None:
@@ -138,3 +142,168 @@ def check_thresholds(
             )
 
     return violations
+
+
+def _violation_from_outcome(
+    metric_name: str,
+    column_name: str | None,
+    value: float,
+    validator: Any,
+    outcome: Any,
+) -> ThresholdViolation:
+    """Describe a validator failure in the shape every renderer already reads.
+
+    `cli/errors.py` renders a violation as `"↑ exceeds" if threshold_type ==
+    "max" else "↓ below"`, so inventing a new `threshold_type` would print an
+    exceeded maximum as "below". The three existing values are enough for every
+    built-in validator; anything else keeps the validator's own name and relies
+    on `message` to carry the reason.
+    """
+    for attr, kind in (("max_value", "max"), ("min_value", "min"), ("eq_value", "eq")):
+        bound = getattr(validator, attr, None)
+        if bound is None:
+            continue
+        # A range validator carries both bounds; report the one that was passed.
+        if kind == "max" and value <= bound:
+            continue
+        if kind == "min" and value >= bound:
+            continue
+        return ThresholdViolation(
+            metric=metric_name,
+            column=column_name,
+            value=value,
+            threshold_type=kind,
+            threshold=float(bound),
+            message=outcome.message,
+        )
+    return ThresholdViolation(
+        metric=metric_name,
+        column=column_name,
+        value=value,
+        threshold_type=getattr(validator, "name", "validator"),
+        threshold=value,
+        message=outcome.message,
+    )
+
+
+def apply_validators(
+    results: list[dict[str, Any]],
+    validators: dict[str, Any] | None,
+    column_validators: dict[str, dict[str, Any]] | None,
+    threshold_violations: list[ThresholdViolation],
+) -> list[ThresholdViolation]:
+    """Run the `validators:` block of a task and merge it with its thresholds.
+
+    `AnalysisTask.validators` and `.column_validators` were declared in the
+    config schema, documented with a YAML example, given a registry, five
+    built-in implementations, a `create_validator()` factory and a
+    `validate_results()` driver - and then read by nothing. A grep for
+    `column_validators` over `src/` returned only the model definition. So a
+    config whose quality gate was expressed as a validator was parsed, accepted,
+    and never evaluated:
+
+        columns:  {amount: [column_null_percentage]}     # value 25.0
+        validators:
+          column_null_percentage: {type: max, params: {max_value: 0}}
+
+        $ quivra -c v1.yaml   ->  exit 0
+
+    The field's own description promises "Validators override thresholds if both
+    are specified for the same metric", which also could not happen; with a
+    passing `max: 50` threshold beside a failing `max_value: 0` validator the
+    run still exited 0.
+
+    Returns the threshold violations that survive the override, plus one
+    violation per failing validator.
+    """
+    if not validators and not column_validators:
+        return threshold_violations
+
+    from .validators import ValidationStatus, validate_results
+
+    built: dict[str, Any] = {}
+    built_columns: dict[str, dict[str, Any]] = {}
+    for metric_name, config in (validators or {}).items():
+        try:
+            built[metric_name] = config.create_validator()
+        except Exception as exc:
+            logger.error(
+                "Validator for metric '%s' could not be created and did not run: %s",
+                metric_name,
+                exc,
+            )
+    for column_name, by_metric in (column_validators or {}).items():
+        for metric_name, config in by_metric.items():
+            try:
+                built_columns.setdefault(column_name, {})[metric_name] = (
+                    config.create_validator()
+                )
+            except Exception as exc:
+                logger.error(
+                    "Validator for column '%s' metric '%s' could not be created "
+                    "and did not run: %s",
+                    column_name,
+                    metric_name,
+                    exc,
+                )
+
+    if not built and not built_columns:
+        return threshold_violations
+
+    # Whatever a validator covers, its verdict replaces the threshold's.
+    covered = {(metric_name, None) for metric_name in built} | {
+        (metric_name, column_name)
+        for column_name, by_metric in built_columns.items()
+        for metric_name in by_metric
+    }
+
+    def overridden(violation: ThresholdViolation) -> bool:
+        return (violation.metric, violation.column) in covered or (
+            violation.metric,
+            None,
+        ) in covered
+
+    merged = [v for v in threshold_violations if not overridden(v)]
+
+    for row, outcome in validate_results(results, built, built_columns):
+        metric_name = row.get("metric")
+        column_name = row.get("column")
+        if not isinstance(column_name, str):
+            column_name = None
+
+        # A skip is `is_success`, so it would otherwise pass in silence - and
+        # the built-in validators skip whenever the value is not a number
+        # ("Cannot validate non-numeric value: n/a"). `check_thresholds` argues
+        # this case out at length for the threshold path and warns; the two
+        # paths should not disagree about it.
+        if outcome.status is ValidationStatus.SKIPPED:
+            logger.warning(
+                "Validator on metric '%s'%s was not evaluated: %s",
+                metric_name,
+                f" for column '{column_name}'" if column_name else "",
+                outcome.message or "the validator skipped it",
+            )
+            continue
+        if outcome.is_success:
+            continue
+
+        numeric_value = _coerce_numeric_value(row.get("value"))
+        if numeric_value is None:
+            logger.warning(
+                "Validator on metric '%s'%s failed but its value %r is not a "
+                "number, so it cannot be reported as a violation.",
+                metric_name,
+                f" for column '{column_name}'" if column_name else "",
+                row.get("value"),
+            )
+            continue
+        validator = built_columns.get(column_name or "", {}).get(
+            metric_name
+        ) or built.get(metric_name)
+        merged.append(
+            _violation_from_outcome(
+                str(metric_name), column_name, numeric_value, validator, outcome
+            )
+        )
+
+    return merged

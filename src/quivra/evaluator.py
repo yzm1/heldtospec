@@ -11,7 +11,11 @@ from typing import Any
 import polars as pl
 
 from quivra.execution.runner import execute_metric
-from quivra.validation.thresholds import ThresholdViolation, check_thresholds
+from quivra.validation.thresholds import (
+    ThresholdViolation,
+    apply_validators,
+    check_thresholds,
+)
 
 from .cancellation import CancellationToken
 from .config import AnalysisTask, ColumnMetricRule, MetricSpec
@@ -730,6 +734,14 @@ def run_analysis_task(
 
     violations = check_thresholds(
         all_task_results, task_config.thresholds, task_config.column_thresholds
+    )
+    # The `validators:` block was parsed and never evaluated - see
+    # `validation.thresholds.apply_validators`.
+    violations = apply_validators(
+        all_task_results,
+        task_config.validators,
+        task_config.column_validators,
+        violations,
     )
     if violations:
         exit_code = ExitCode.THRESHOLD_VIOLATION
