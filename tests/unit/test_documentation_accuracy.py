@@ -10,6 +10,7 @@ import sys
 import textwrap
 from pathlib import Path
 
+import pytest
 import yaml
 
 from quivra.cli.parser import create_parser
@@ -125,6 +126,41 @@ def test_config_reference_complete_example_matches_schema() -> None:
     for task in config.analysis_tasks:
         scope = get_scope(task.scope)
         scope._parse_and_validate_options_structure(task.scope_options, task.name)
+
+
+def test_getting_started_walkthrough_matches_runtime(tmp_path: Path) -> None:
+    """Run the guide's first CSV and YAML blocks and pin its nine results."""
+    text = (REPO_ROOT / "docs" / "GETTING_STARTED.md").read_text(encoding="utf-8")
+    csv_match = re.search(r"```csv\n(.*?)```", text, flags=re.DOTALL)
+    yaml_match = re.search(r"```yaml\n(.*?)```", text, flags=re.DOTALL)
+    assert csv_match is not None
+    assert yaml_match is not None
+
+    (tmp_path / "data.csv").write_text(csv_match.group(1), encoding="utf-8")
+    (tmp_path / "config.yaml").write_text(yaml_match.group(1), encoding="utf-8")
+
+    completed = subprocess.run(
+        [sys.executable, "-m", "quivra", "-c", "config.yaml", "--format", "json"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    rows = json.loads(completed.stdout)
+    observed = {(row["metric"], row["column"]): row["value"] for row in rows}
+
+    assert len(rows) == 9
+    assert observed == {
+        ("row_count", "id"): 4.0,
+        ("column_null_percentage", "id"): 0.0,
+        ("column_mean", "id"): 2.5,
+        ("row_count", "name"): 4.0,
+        ("column_null_percentage", "name"): 0.0,
+        ("column_mean", "name"): None,
+        ("row_count", "score"): 4.0,
+        ("column_null_percentage", "score"): 25.0,
+        ("column_mean", "score"): pytest.approx(91.33333333333333),
+    }
 
 
 def test_checked_in_json_schema_matches_root_config() -> None:
