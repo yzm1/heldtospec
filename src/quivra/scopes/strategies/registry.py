@@ -1,7 +1,7 @@
 # src/quivra/scopes/strategies/registry.py
 import logging
 from importlib import metadata
-from typing import Callable, Type
+from typing import Callable
 
 from ...errors import ConfigError
 from .base import Scope
@@ -44,17 +44,7 @@ def _load_plugins() -> None:
     if _PLUGINS_LOADED:
         return
 
-    # Use select() for Python 3.10+ compatibility or standard fallback
-    try:
-        eps = metadata.entry_points(group=ENTRY_POINT_GROUP)
-    except TypeError:
-        # Fallback for older importlib_metadata or Python < 3.10
-        all_eps = metadata.entry_points()
-        if hasattr(all_eps, "select"):
-            eps = all_eps.select(group=ENTRY_POINT_GROUP)
-        else:
-            # Python 3.8/3.9 stdlib behavior
-            eps = all_eps.get(ENTRY_POINT_GROUP, [])
+    eps = metadata.entry_points(group=ENTRY_POINT_GROUP)
 
     for ep in eps:
         try:

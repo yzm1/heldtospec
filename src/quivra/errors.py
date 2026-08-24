@@ -15,13 +15,14 @@ Exception classes are organized into functional categories:
 
 from __future__ import annotations
 
+from enum import IntEnum
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from pathlib import Path
 
 
-class ExitCode:
+class ExitCode(IntEnum):
     """Exit codes for the CLI following semantic conventions."""
 
     SUCCESS = 0  # All checks passed

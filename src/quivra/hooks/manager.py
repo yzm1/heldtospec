@@ -20,7 +20,7 @@ class HookManager:
     Safely broadcasts events to all registered hooks.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.hooks: list[PipelineHook] = []
         #: Whether `on_pipeline_end` has fired for the run in progress. Read by
         #: `PipelineExecutor.execute` so an abnormal exit can deliver the end
@@ -47,15 +47,7 @@ class HookManager:
     def _load_plugins(self) -> None:
         """Load hooks from entry points."""
         try:
-            # Use select() for Python 3.10+ or fallback
-            try:
-                eps = metadata.entry_points(group=ENTRY_POINT_GROUP)
-            except TypeError:
-                all_eps = metadata.entry_points()
-                if hasattr(all_eps, "select"):
-                    eps = all_eps.select(group=ENTRY_POINT_GROUP)
-                else:
-                    eps = all_eps.get(ENTRY_POINT_GROUP, [])
+            eps = metadata.entry_points(group=ENTRY_POINT_GROUP)
 
             for ep in eps:
                 try:

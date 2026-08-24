@@ -8,7 +8,7 @@ This module provides commands to list and inspect registered plugins including:
 
 import argparse
 import sys
-from importlib.metadata import distributions, entry_points
+from importlib.metadata import EntryPoint, distributions, entry_points
 from typing import Any
 
 from rich.console import Console
@@ -191,15 +191,9 @@ def list_entry_points() -> int:
     return 0
 
 
-def _get_entry_points(group: str) -> list[Any]:
-    """Get entry points for a group, compatible with Python 3.10+."""
-    try:
-        eps = entry_points(group=group)
-        return list(eps)
-    except TypeError:
-        # Fallback for older API
-        all_eps = entry_points()
-        return list(all_eps.get(group, []))
+def _get_entry_points(group: str) -> list[EntryPoint]:
+    """Get entry points for a group on the supported Python versions."""
+    return list(entry_points(group=group))
 
 
 def _format_params(params: dict[str, dict[str, Any]]) -> str:

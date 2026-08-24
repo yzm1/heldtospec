@@ -232,11 +232,9 @@ def discover_and_load_all_metrics(
     logger.debug("Discovering metrics from entry points 'quivra.metrics'...")
     try:
         eps = importlib_entry_points()
-        discovered_eps_group: list[Any] = []
-        if hasattr(eps, "select"):
-            discovered_eps_group = eps.select(group="quivra.metrics")
-        elif isinstance(eps, dict) and "quivra.metrics" in eps:
-            discovered_eps_group = eps.get("quivra.metrics", [])
+        discovered_eps_group: list[EntryPoint] = list(
+            eps.select(group="quivra.metrics")
+        )
 
         if discovered_eps_group:
             for entry_point in discovered_eps_group:
