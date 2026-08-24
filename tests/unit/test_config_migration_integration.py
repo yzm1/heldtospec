@@ -221,7 +221,7 @@ validate:
 def test_the_api_versioning_doc_example_loads(tmp_path):
     """docs/API_VERSIONING.md ships a config; it must parse."""
     doc = Path("docs/API_VERSIONING.md").read_text(encoding="utf-8")
-    start = doc.index('version: "0.2"')
+    start = doc.index('version: "v0.2"')
     block = doc[start : doc.index("```", start)]
 
     data = tmp_path / "data.csv"

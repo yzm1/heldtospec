@@ -1,0 +1,14 @@
+# Invalid config: scope registry keys cannot be empty.
+
+datasets:
+  - name: empty_scope_dataset
+    files:
+      - alias: data
+        path: tests/data/sample_basic.csv
+
+estimators:
+  - name: empty_scope_task
+    dataset: empty_scope_dataset
+    scope: ""
+    default_metrics:
+      - row_count

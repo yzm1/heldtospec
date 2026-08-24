@@ -17,8 +17,8 @@ configs/
     ├── bad_metric.yaml          # Uses unregistered metric name
     ├── bad_join.yaml            # Invalid join column reference
     ├── malformed_yaml.yaml      # Syntax errors (indentation, missing colons)
-    ├── missing_required.yaml    # Missing required fields (name, dataset, view)
-    └── bad_view_strategy.yaml   # Invalid view strategy name
+    ├── missing_required.yaml    # Missing required fields (name, dataset, scope)
+    └── empty_scope.yaml         # Empty scope registry key
 ```
 
 ## Valid Configuration Patterns
@@ -69,7 +69,7 @@ Multi-source data integration:
 
 ### Schema Validation Errors
 - **missing_required.yaml**: Missing `name` or `dataset` field
-- **bad_view_strategy.yaml**: Invalid `view: invalid_strategy_name`
+- **empty_scope.yaml**: Empty `scope` registry key
 - Expected error: Pydantic validation error
 
 ## Usage in Tests
@@ -92,7 +92,7 @@ def test_invalid_bad_metric():
     # Loading only parses and merges. An unknown metric is a *validation*
     # error, not a load error - `load_configs_from_paths` accepts this file
     # without complaint. Only the schema-level breakages
-    # (malformed_yaml, missing_required, bad_view_strategy) raise ConfigError
+    # (malformed_yaml, missing_required, empty_scope) raise ConfigError
     # at load time.
     discover_and_load_all_metrics()
     config = load_configs_from_paths([FIXTURES / "invalid" / "bad_metric.yaml"])

@@ -1,7 +1,5 @@
 # tests/unit/test_config.py
-import pytest
 import yaml
-from pydantic import ValidationError
 
 from quivra.config import (
     AnalysisTask,
@@ -49,20 +47,16 @@ def test_analysistask_with_scope_options():
     assert task.scope_options["id_col"] == "user_id"
 
 
-def test_analysistask_invalid_view_name():
-    with pytest.raises(ValidationError) as excinfo:
-        AnalysisTask(
-            name="task_invalid_view",
-            data_source_name="ds1",
-            scope="non_existent_view_strategy",
-            scope_options={},
-            default_metrics=[],
-            column_metrics=[],
-        )
-    error_str = str(excinfo.value)
-    assert "scope" in error_str
-    assert "Input should be" in error_str
-    assert "input_value='non_existent_view_strategy'" in error_str
+def test_analysistask_accepts_custom_scope_name():
+    task = AnalysisTask(
+        name="task_custom_scope",
+        data_source_name="ds1",
+        scope="third_party_scope",
+        scope_options={},
+        default_metrics=[],
+        column_metrics=[],
+    )
+    assert task.scope == "third_party_scope"
 
 
 # --- FileSource Tests ---

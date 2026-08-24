@@ -102,7 +102,10 @@ class TestTheCliChoicesComeFromTheEnum:
             and "--log-format" in (a.option_strings or [])
         )
         assert list(action.choices) == [member.value for member in LogFormat]
-        assert action.default == LogFormat.TEXT.value
+        # The raw parser default is deliberately deferred so runtime.logging
+        # can supply the format. cli.main resolves this to TEXT when neither
+        # the CLI nor config explicitly chooses one.
+        assert action.default is None
 
     def test_the_json_branch_is_selected_by_the_enum_value(self):
         """`log_format == LogFormat.JSON.value`, not a bare literal."""
