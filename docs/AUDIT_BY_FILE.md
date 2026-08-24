@@ -19,7 +19,7 @@ their actionable findings were fixed; their history remains available in Git.
 inventoried the then-current 249 tracked Python files under `src/quivra`, parsed
 every file with the Python AST, ran the static gates and full test suite, and
 manually re-read each file. One inert helper was subsequently deleted, leaving
-248 tracked files (41,897 lines). Every current path still has an inline
+248 tracked files (41,900 lines). Every current path still has an inline
 **Codex rescan** marker; the deleted helper retains a historical marker so its
 removal is auditable. Findings and follow-ups are recorded beside affected files
 rather than in a detached appendix.
@@ -29,7 +29,7 @@ collection failed because `tests/integration/test_remote_sources.py` imported
 four modules through `src.quivra`, which is not an installed package path. The
 test now imports the public `quivra` package and is included in the full run.
 
-- **Inventory:** 248 tracked Python files under `src/quivra`, 41,897 LOC. The
+- **Inventory:** 248 tracked Python files under `src/quivra`, 41,900 LOC. The
   earlier 255/35,459 and 249/41,022 figures were snapshots taken with different
   path globs and are not current inventory claims.
 - **Order:** alphabetical by path — deterministic, so the audit is resumable
