@@ -11,6 +11,7 @@ from .core import load_source
 from .loaders import get_loader, list_supported_extensions, register_loader
 from .plugins import (
     DatabasePlugin,
+    DuckDBFilePlugin,
     GenericFilePlugin,
     JsonPlugin,
     SqliteFilePlugin,
@@ -33,6 +34,7 @@ __all__ = [
     "registry",
     "register_source",
     "DatabasePlugin",
+    "DuckDBFilePlugin",
     "GenericFilePlugin",
     "JsonPlugin",
     "SqliteFilePlugin",

@@ -105,7 +105,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 248 |
 | Current paths with an inline rescan marker | 248 of 248 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 396 |
+| Numbered findings recorded chronologically | 397 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -5961,6 +5961,17 @@ pattern; and `analyze_numeric_range` guards `std()` on a single-row series.
 **The `infer/` package is complete: 11 files, 8 findings.**
 
 ## `ingest/` package
+Files covered by this entry: `ingest/__init__.py`, `ingest/arrow.py`,
+`ingest/avro.py`, `ingest/base.py`, `ingest/cache.py`, `ingest/core.py`,
+`ingest/csv.py`, `ingest/db.py`, `ingest/delta.py`, `ingest/duckdb.py`,
+`ingest/excel.py`, `ingest/iceberg.py`, `ingest/json.py`,
+`ingest/json_streaming.py`, `ingest/jsonl.py`, `ingest/loaders.py`,
+`ingest/parquet.py`, `ingest/plugins.py`, `ingest/registry.py`,
+`ingest/sqlite.py`, `ingest/toml.py`, `ingest/tsv.py`, `ingest/utils.py`,
+`ingest/xml.py`, `ingest/yaml.py` — every tracked file in the package.
+The eight that carried no finding of their own (`arrow`, `avro`, `base`,
+`delta`, `parquet`, `registry`, `toml`, and `__init__` before finding 397) were
+read in full; what was checked in each is recorded under finding 397.
 
 ### ✅ Remaining ingest modules
 
@@ -9916,6 +9927,13 @@ The package had **41 tests before and 155 after**. Three files —
 `email.py`, `teams.py` and the JSON log formatter's neighbour — had none at all.
 
 ## `cli/templates/plugin/` — the scaffold `quivra create-plugin` writes (4 files, 578 LOC)
+Files covered by this entry:
+`cli/templates/plugin/src/quivra_example_plugin/__init__.py`,
+`cli/templates/plugin/src/quivra_example_plugin/loaders.py`,
+`cli/templates/plugin/src/quivra_example_plugin/metrics.py`,
+`cli/templates/plugin/src/quivra_example_plugin/outputs.py`,
+`cli/templates/plugin/tests/__init__.py`,
+`cli/templates/plugin/tests/test_metrics.py`.
 
 **Codex rescan — `src/quivra/cli/templates/plugin/src/quivra_example_plugin/__init__.py`:** Independently re-read and AST-compiled; no additional defect beyond this scaffold entry was found.
 
@@ -10018,6 +10036,9 @@ second.
   teaches the contract the `metrics/` audit spent 73 findings establishing.
 
 ## `generate/strategies/` — the four synthetic-data column generators (4 files + package init, 289 LOC)
+Files covered by this entry: `generate/strategies/__init__.py`,
+`generate/strategies/boolean.py`, `generate/strategies/numeric.py`,
+`generate/strategies/string.py`, `generate/strategies/temporal.py`.
 
 **Codex rescan — `src/quivra/generate/strategies/__init__.py`:** Independently re-read and AST-compiled; exports resolve and no additional defect beyond this grouped entry was found.
 
@@ -10293,6 +10314,10 @@ the tests: **25 fail and 2 hang** at HEAD — the two that hang are the ones for
   config-reachable and were demonstrated end-to-end through the CLI.
 
 ## `history/` — the SQLite run store and trend baseline (3 files, 209 LOC)
+Files covered by this entry: `history/__init__.py`, `history/models.py`,
+`history/store.py` — the last read in full and found sound; the defects below
+are in what the writer puts into it and what the reader does with what comes
+back.
 
 **Codex rescan — `src/quivra/history/__init__.py`:** Independently re-read and AST-compiled; exports resolve and no additional defect beyond this history entry was found.
 
@@ -11978,3 +12003,91 @@ still return a `LazyFrame`. Teeth: **4 of 10** fail at HEAD.
   these raise `ImportError`; both are defensible and the divergence is cosmetic,
   so it is recorded rather than unified.
 - **`lru_cache` keyed on the path** matches every other loader in the package.
+
+
+**Finding 397 — LOW — one data-source plugin of eight was never re-exported, so
+the documented import path raised `ImportError` for it alone.** `plugins.py`
+declares eight plugin classes; `ingest/__init__.py` imported and listed seven.
+`DuckDBFilePlugin` was the omission. Measured:
+
+```
+defined in plugins.py : DatabasePlugin DuckDBFilePlugin GenericFilePlugin
+                        JsonPlugin SqliteFilePlugin TomlPlugin XmlPlugin YamlPlugin
+exported by __init__  : DatabasePlugin _________________ GenericFilePlugin
+                        JsonPlugin SqliteFilePlugin TomlPlugin XmlPlugin YamlPlugin
+
+from quivra.ingest import DuckDBFilePlugin
+-> ImportError: cannot import name 'DuckDBFilePlugin' from 'quivra.ingest'
+```
+
+**Blast radius is genuinely small, and saying so is part of the finding.** The
+class is registered by the `@register_source` decorator when `plugins.py` is
+imported, so DuckDB files still load through `load_source`; only the public
+import path was missing, and nothing in the repo, tests, or docs referenced it.
+This is the sibling-divergence family at its mildest — seven of eight carrying a
+line the eighth did not — and it is recorded at LOW rather than dressed up.
+
+**Tests: 2 added, both with teeth (2 of 2 fail at HEAD).** The point of interest
+is not the one-line fix but how the test is written: the expected set is
+**re-derived** from `plugins.py` by structural inspection (a class implementing
+`can_handle`/`load`) rather than spelled out. A hard-coded list would have
+codified today's eight names and let a ninth plugin repeat the omission in
+silence — which is exactly how this one survived. The second test asserts the
+reverse direction, that every name in `__all__` actually resolves, since a
+listed-but-absent name breaks `from quivra.ingest import *` outright.
+
+This is the same discipline as `test_observability_json_formatter.py`'s handling
+of `RESERVED_ATTRS`, and the one the `verified_clean` self-audit argued for:
+where a claim can drift, pair it with a test that re-derives it, so it fails on
+its own instead of describing a moment.
+
+**verified_clean — read in full this pass, no defect found:**
+
+- **`registry.py` — the LIFO override order is correct, and correct by more than
+  luck.** `get_plugin` iterates `reversed(self._plugins)` so later registrations
+  win, and `discover_plugins()` appends entry-point plugins after the built-ins,
+  which is what makes third-party plugins able to override built-ins as
+  `docs/CUSTOM_DATA_SOURCES.md` promises. `GenericFilePlugin` — whose
+  `can_handle` returns true for any extension with a registered loader, and which
+  would therefore shadow every specialised plugin if it were checked first — is
+  declared first in `plugins.py` and so is checked **last**. Verified at runtime:
+  registration order is `GenericFilePlugin, DatabasePlugin, JsonPlugin, YamlPlugin,
+  XmlPlugin, SqliteFilePlugin, DuckDBFilePlugin, TomlPlugin`. The fallback lands
+  at the end of the reversed scan where it belongs. Worth noting the coupling is
+  positional and undocumented: moving that class down the file would silently
+  break format dispatch. Recorded, not changed — no defect exists today.
+- **`base.py` is a Protocol plus a union alias, both sound.** One naming hazard
+  found and dismissed as not-a-defect: `quivra.ingest.DataSourceDefinition` is
+  `FileSource | DatabaseSource` (a `types.UnionType`, **not callable**) while
+  `quivra.config.DataSourceDefinition` is a Pydantic model for a *named dataset*.
+  Two different types, one name. I checked the four call sites that construct one
+  — `benchmarks/bench_sampling.py:70` and `bench_batching.py:65` among them — and
+  every one imports the config model, correctly. The collision is a readability
+  trap, not a bug, and the docs only ever use the ingest name as an annotation.
+- **`parquet.py`, `arrow.py`, `avro.py`, `toml.py`** — each a single
+  `@register_loader` + `lru_cache(CACHE_SIZE)` reader. Checked specifically for
+  the two defects that hit their siblings this pass: none prunes columns before
+  `core.py` sees the schema (the cache-poisoning family, findings 377/378 —
+  `arrow.py` carries an explicit comment saying why it must not), and neither
+  `avro` nor `toml` needs the eager-existence check of finding 395 because
+  `pl.read_avro` and `ManagedFsspecFile` both open the file immediately rather
+  than deferring to `.collect()`.
+- **`delta.py`** — the eager-existence check that finding 395 copied into
+  `iceberg.py`, including its object-store reasoning. Sound where it stands.
+
+
+## Empty package `__init__.py` files — named so coverage is checkable
+
+Files covered by this entry: `lineage/__init__.py`,
+`lineage/renderers/__init__.py`, `metrics/llm/__init__.py`,
+`metrics/ml/__init__.py`, `metrics/network/__init__.py`.
+
+All five are **zero bytes** — package markers with no code, no re-exports, and
+no `__all__`. Verified by `wc -l` rather than assumed, because an `__init__.py`
+is exactly where a re-export list hides, and finding 397 is what happens when
+one is wrong. Nothing to audit in them; they are listed here so the coverage
+check counts them as read rather than as gaps.
+
+Note that these packages are populated by decorator side effect at import of
+their submodules, not by their `__init__.py` — the same mechanism that made
+`DuckDBFilePlugin` work while being unimportable in finding 397.
