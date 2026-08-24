@@ -102,7 +102,14 @@ def _write_markdown(results: pl.DataFrame, output_path: str | Path | None) -> No
     # a format changes the rendering and nothing else. The tests for both
     # behaviours already existed and caught this when the markdown path first
     # bypassed them.
-    desired_order = ["task_name", "metric", "column", "value", "passed"]
+    desired_order = [
+        "task_name",
+        "dataset",
+        "metric",
+        "column",
+        "value",
+        "passed",
+    ]
     ordered = [c for c in desired_order if c in results.columns]
     ordered += [c for c in results.columns if c not in ordered]
     results = results.select(ordered)

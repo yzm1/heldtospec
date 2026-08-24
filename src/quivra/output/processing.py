@@ -24,7 +24,7 @@ def results_to_dataframe(results: list[dict[str, Any]]) -> pl.DataFrame:
             - other metadata fields
 
     Returns:
-        DataFrame with columns: task_name, metric, column, value, and
+        DataFrame with columns: task_name, dataset, metric, column, value, and
         optionally details, error, plus any metadata fields.
 
     Examples:
@@ -98,7 +98,7 @@ def results_to_dataframe(results: list[dict[str, Any]]) -> pl.DataFrame:
     df = pl.DataFrame(processed_rows)
 
     # Ensure proper column ordering if all columns exist
-    desired_order = ["task_name", "metric", "column", "value"]
+    desired_order = ["task_name", "dataset", "metric", "column", "value"]
     optional_cols = ["details", "error"]
 
     # Build final column order

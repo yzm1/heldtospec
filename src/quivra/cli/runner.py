@@ -7,7 +7,7 @@ import polars as pl
 from ..cancellation import CancellationToken
 from ..config import RootConfig
 from ..errors import ConfigError, ExitCode
-from ..evaluator import ThresholdViolation, is_error_record
+from ..evaluator import is_error_record
 from ..health import HealthStatus
 from ..history import HistoricalMetricResult, HistoricalRun, ResultStore
 from ..log import logger
@@ -18,6 +18,7 @@ from ..sampling import SamplingConfig
 from ..scopes.strategies import get_scope
 from ..timeout import NullTimeoutContext, TimeoutContext
 from ..validation.converter import convert_to_report
+from ..validation.thresholds import ThresholdViolation
 from .introspection import validate_metric_capabilities
 from .output import results_to_dataframe
 
@@ -218,14 +219,20 @@ def run_pipeline(
     # Flatten results
     all_records = []
     all_violations = []
+    task_sources = {task.name: task.data_source_name for task in original_tasks}
 
     for task in result.tasks:
-        # Inject task name into records for DataFrame
+        # Inject stable run identity into every record. ``watch learn`` and
+        # ``watch run`` key baselines by dataset/task/metric/column, but the
+        # pipeline previously emitted only the latter three. As a result,
+        # Quivra's own ``--format json`` files could not be consumed by its
+        # documented anomaly workflow.
         logger.info(
             f"Processing task {task.task_name} with {len(task.records)} records"
         )
         for record in task.records:
             record["task_name"] = task.task_name
+            record["dataset"] = task_sources.get(task.task_name)
         all_records.extend(task.records)
         all_violations.extend(task.violations)
 
@@ -233,6 +240,7 @@ def run_pipeline(
             all_records.append(
                 {
                     "task_name": task.task_name,
+                    "dataset": task_sources.get(task.task_name),
                     "metric": "DATASOURCE_ERROR",
                     "value": task.error,
                     "column": None,
@@ -245,6 +253,7 @@ def run_pipeline(
         all_records.append(
             {
                 "task_name": t_name,
+                "dataset": task_sources.get(t_name),
                 "metric": "TASK_CONFIG_ERROR",
                 "value": err_msg,
                 "column": None,
