@@ -469,3 +469,53 @@ validate:
             f"{column} was planned unique and generated "
             f"{df[column].n_unique()} distinct values over {df.height} rows"
         )
+
+
+class TestEveryGenerateModelForbidsUnknownFields:
+    """The audit entry for `generate/models.py` asserted that `extra="forbid"`
+    was set on every model there. That was true, and nothing re-derived it - so
+    a model added later without the setting would silently start accepting
+    typos, which is the failure `extra="forbid"` exists to prevent.
+
+    Stated as a property rather than a list, following the pattern
+    `test_observability_json_formatter.py` uses for `RESERVED_ATTRS`: measure
+    the real thing each run instead of pinning a number that ages.
+    """
+
+    @staticmethod
+    def _models():
+        import inspect
+
+        from pydantic import BaseModel
+
+        from quivra.generate import models
+
+        return [
+            (name, obj)
+            for name, obj in vars(models).items()
+            if inspect.isclass(obj)
+            and issubclass(obj, BaseModel)
+            and obj.__module__ == models.__name__
+        ]
+
+    def test_there_is_at_least_one_model_to_check(self):
+        """Guards against the property passing vacuously."""
+        assert self._models()
+
+    def test_none_of_them_accept_unknown_fields(self):
+        lax = [
+            name
+            for name, obj in self._models()
+            if obj.model_config.get("extra") != "forbid"
+        ]
+        assert not lax, f"models in generate/models.py accepting unknown fields: {lax}"
+
+    def test_a_typo_is_actually_rejected(self):
+        """The property, exercised: `extra="forbid"` must reject, not warn."""
+        import pytest as _pytest
+        from pydantic import ValidationError
+
+        from quivra.generate.models import ColumnSpec, DataType
+
+        with _pytest.raises(ValidationError):
+            ColumnSpec(name="c", data_type=DataType.STRING, nulable=True)

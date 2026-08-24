@@ -10157,8 +10157,13 @@ the tests: **25 fail and 2 hang** at HEAD — the two that hang are the ones for
   comment in the package and it correctly predicted the shape of finding 319 —
   the defect was that the branch it was written to guard had a sibling.
 - **`models.py` bounds what it can.** `null_probability` and `row_count`
-  (`ge=0`) are properly constrained, `extra="forbid"` is set on all four models,
-  and the note on `GenerationPlan.seed` being recorded-but-unread is correct.
+  (`ge=0`) are properly constrained, `extra="forbid"` is set on all **three**
+  models — `ColumnSpec`, `TableSpec`, `GenerationPlan`; this entry originally
+  said four, having counted `DataType`/`DistributionType`, which are enums — and
+  the note on `GenerationPlan.seed` being recorded-but-unread is correct. The
+  claim is now a property test rather than a count: `test_planner.py` enumerates
+  every `BaseModel` in that module each run, so a fourth added without the
+  setting fails rather than quietly accepting typos.
 - **`_apply_nulls` is right.** Applied once in the caller rather than four times
   in the strategies, and its refusal to punch nulls into a `unique` column is
   the correct reading of two settings that contradict each other.
@@ -11419,9 +11424,14 @@ reachable today only by importing it directly.
 - **Holding `_lock` across `await asyncio.sleep(delay)` is deliberate, not a
   bug** — it makes waiters queue rather than all wake and race for the same
   token, and the total rate is still `requests_per_second`.
-- **`burst_size` and `requests_per_second` are bounded by pydantic** (`gt=0`), so
-  the `burst_size or requests_per_second or 0` fallback in `__init__` cannot be
-  reached with a zero, which is what I first suspected.
+- **`burst_size` and `requests_per_second` are bounded by pydantic** (`gt=0`) —
+  exercised, not just read: `0`, `-1` and `-0.5` are all rejected. So the
+  `burst_size or requests_per_second or 0` fallback cannot be reached *with a
+  zero*, which is what I first suspected. It is reachable when both are simply
+  unset, since the defaults are `None`: capacity becomes `0.0`, and
+  `_wait_for_token` returns immediately because the rate is `None`, which is the
+  right behaviour for an unconfigured limiter. The original wording ("cannot be
+  reached") was imprecise about which input reaches it.
 - **The semaphore is released in a `finally`**, so a raising body cannot leak a
   permit.
 
