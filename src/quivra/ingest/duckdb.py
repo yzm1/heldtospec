@@ -6,6 +6,7 @@ Loads data from DuckDB database files (.duckdb, .db) into Polars LazyFrames.
 import os
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 import polars as pl
 
@@ -179,7 +180,7 @@ def read_duckdb(
         ) from e
 
 
-def register_db_loader_with_detection():
+def register_db_loader_with_detection() -> None:
     """
     Register .db extension with auto-detection logic.
 
@@ -192,7 +193,7 @@ def register_db_loader_with_detection():
     from .loaders import _LOADER_REGISTRY
 
     @lru_cache(maxsize=CACHE_SIZE)
-    def read_db_auto_detect(path: str, **kwargs) -> pl.LazyFrame:
+    def read_db_auto_detect(path: str, **kwargs: Any) -> pl.LazyFrame:
         """Auto-detect .db file type and delegate to appropriate loader."""
         if _is_duckdb_file(path):
             return read_duckdb(path, **kwargs)

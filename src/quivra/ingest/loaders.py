@@ -4,7 +4,7 @@ import sys
 from collections.abc import Callable
 from functools import lru_cache
 from importlib.metadata import entry_points
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 import polars as pl
 
@@ -15,8 +15,10 @@ from ..schema_cache import SCHEMA_CACHE
 # Set to 0 to disable caching entirely
 CACHE_SIZE = int(os.environ.get("QUIVRA_FILE_CACHE_SIZE", "32"))
 
-# Type definition for a loader function: takes a path string and optional columns, returns a LazyFrame
-LoaderFn = Callable[[str, tuple[str, ...] | None], pl.LazyFrame]
+# Loader extensions all accept a path, but format-specific options differ
+# (`columns`, `xpath`, `table`, `query`, ...). The registry guarantees the
+# return type; each plugin is responsible for validating its own parameters.
+LoaderFn = Callable[..., pl.LazyFrame]
 
 _LOADER_REGISTRY: dict[str, LoaderFn] = {}
 _PLUGINS_LOADED = False

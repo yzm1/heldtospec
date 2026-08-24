@@ -154,11 +154,13 @@ dev = [
     "hypothesis",
     "ruff",
     "mypy",
+    "types-PyYAML",
+    "types-tabulate",
     "tox",
     "build",       # Needed by tests/unit/test_package_contents.py (sdist/wheel build checks)
     "twine>=5",    # Validate wheel and sdist metadata before release
     "fastavro",    # Needed by tests/unit/test_ingest_avro.py to author .avro fixtures
-    "quivra[db,excel,xml,delta,iceberg,duckdb,cloud,observability,memory,streaming]",
+    "quivra[db,excel,xml,delta,iceberg,duckdb,cloud,observability,memory,streaming,stats]",
     "quivra[docs]",
 ]
 

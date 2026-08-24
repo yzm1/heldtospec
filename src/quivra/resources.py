@@ -8,7 +8,7 @@ import threading
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import IntEnum
-from typing import Any, Callable, Dict, Generator, List, Optional, Union
+from typing import Any, Callable, Dict, Generator, List, Optional, TypeVar, Union
 
 import fsspec
 
@@ -95,7 +95,6 @@ class CleanupRegistry:
     _instance: "CleanupRegistry | None" = None
     _lock = threading.RLock()
     _initialized: bool
-    _scopes: list[dict[str, CleanupEntry]]
     _is_cleaning: bool
     _signal_handlers_installed: bool
 
@@ -333,6 +332,9 @@ def ensure_cleanup(func: Callable[..., Any]) -> Callable[..., Any]:
     return wrapper
 
 
+ManagedResourceT = TypeVar("ManagedResourceT", bound="ManagedResource")
+
+
 class ManagedResource(ABC):
     """
     Base class for resources that need guaranteed cleanup.
@@ -382,7 +384,7 @@ class ManagedResource(ABC):
         finally:
             self._unregister()
 
-    def __enter__(self) -> "ManagedResource":
+    def __enter__(self: ManagedResourceT) -> ManagedResourceT:
         return self
 
     def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
