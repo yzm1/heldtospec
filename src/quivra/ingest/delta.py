@@ -1,5 +1,6 @@
 import os
 from functools import lru_cache
+from urllib.parse import urlparse
 
 import polars as pl
 
@@ -32,7 +33,14 @@ def read_delta(path: str) -> pl.LazyFrame:
     # here (and outside this function's try/except) on the first .collect().
     # Check eagerly so callers get a DataIngestError right away, matching the
     # other loaders (see sqlite.py, duckdb.py, json_streaming.py).
-    if not os.path.exists(path):
+    # Local paths can be checked eagerly. Object-store URIs must be passed to
+    # Polars/deltalake because ``os.path.exists("s3://...")`` is always false.
+    # Their configured filesystem backend performs the authoritative remote
+    # existence and credential check.
+    parsed = urlparse(path)
+    is_local = parsed.scheme in {"", "file"} or len(parsed.scheme) == 1
+    local_path = parsed.path if parsed.scheme == "file" else path
+    if is_local and not os.path.exists(local_path):
         raise DataIngestError(f"Delta table not found at path: '{path}'")
 
     try:

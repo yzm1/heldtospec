@@ -131,33 +131,12 @@ memory = [
     "psutil>=5.9.0",
 ]
 
-# === Cloud Data Warehouse Connectors ===
-# gsheets: Google Sheets integration for reading/writing spreadsheets
-# Enables reading data from Google Sheets as a data source
-gsheets = [
-    "gspread>=5.12.0",
-    "google-auth>=2.25.0",
-]
-
-# snowflake: Snowflake data warehouse connector
-# Enables direct queries to Snowflake as a data source
-snowflake = [
-    "snowflake-connector-python>=3.6.0",
-]
-
-# bigquery: Google BigQuery connector
-# Enables direct queries to BigQuery as a data source
-bigquery = [
-    "google-cloud-bigquery>=3.14.0",
-    "db-dtypes>=1.2.0",  # Required for BigQuery data types
-]
-
 # === Convenience Extras ===
 # all: Install every optional feature implemented by the core distribution.
 # ML and LLM metrics are separate source packages under packages/ and are
 # installed explicitly; including their unpublished distribution names here
 # made `pip install -e ".[all]"` fail in a source checkout.
-all = ["quivra[db]", "quivra[excel]", "quivra[xml]", "quivra[delta]", "quivra[iceberg]", "quivra[duckdb]", "quivra[streaming]", "quivra[stats]", "quivra[s3]", "quivra[gcs]", "quivra[azure]", "quivra[cloud]", "quivra[observability]", "quivra[memory]", "quivra[gsheets]", "quivra[snowflake]", "quivra[bigquery]"]
+all = ["quivra[db]", "quivra[excel]", "quivra[xml]", "quivra[delta]", "quivra[iceberg]", "quivra[duckdb]", "quivra[streaming]", "quivra[stats]", "quivra[s3]", "quivra[gcs]", "quivra[azure]", "quivra[cloud]", "quivra[observability]", "quivra[memory]"]
 # docs: Documentation building with MkDocs Material
 docs = [
     "mkdocs>=1.5.0",
@@ -177,8 +156,9 @@ dev = [
     "mypy",
     "tox",
     "build",       # Needed by tests/unit/test_package_contents.py (sdist/wheel build checks)
+    "twine>=5",    # Validate wheel and sdist metadata before release
     "fastavro",    # Needed by tests/unit/test_ingest_avro.py to author .avro fixtures
-    "quivra[db,excel,xml,delta,iceberg,duckdb,s3,gcs,azure,observability,memory,gsheets,snowflake,bigquery,streaming]",
+    "quivra[db,excel,xml,delta,iceberg,duckdb,cloud,observability,memory,streaming]",
     "quivra[docs]",
 ]
 

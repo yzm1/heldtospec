@@ -1,123 +1,95 @@
 # Contributing to Quivra
 
-Thanks for your interest in contributing!
+Thanks for helping improve Quivra. Changes should preserve the public API,
+configuration schema, CLI behavior, and plugin contracts unless the change is
+an intentional, documented compatibility break.
 
-## Quickstart (Dev Setup)
+## Development setup
 
-### 1) Clone + create a virtual environment
+Quivra supports Python 3.10 through 3.14. Create an isolated environment and
+install the full development extra:
 
 ```bash
-git clone <repo-url>
+git clone https://github.com/yzm1/quivra.git
 cd quivra
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install -U pip
-```
-
-### 2) Install dependencies
-
-```bash
+python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 ```
 
-If `.[dev]` is not available in your environment, install editable + test deps:
+The development extra includes the test, lint, type-check, documentation, and
+artifact-build dependencies plus the optional backends exercised by the suite.
+
+## Required checks
+
+Run the checks relevant to a change while developing. Before opening a pull
+request, run the complete local gate:
 
 ```bash
-python -m pip install -e .
-python -m pip install pytest
+python -m ruff check .
+python -m ruff format --check .
+python -m mypy src/
+python -m pytest tests/
+python tools/check_todos.py
+python -m mkdocs build --strict
+python -m build
+python -m twine check dist/*
 ```
 
-### 3) Run tests
+Use `ruff format .` and `ruff check --fix .` for mechanical formatting and safe
+lint fixes. Review automated changes before committing them.
 
-```bash
-pytest
-```
+### Tox
 
-### 4) Multi-version testing with tox
+`tox.ini` exposes the supported interpreter matrix and the same focused quality
+environments:
 
-Quivra uses [tox](https://tox.wiki/) for testing across multiple Python versions and running various quality checks.
-
-**List available environments:**
 ```bash
 tox list
+tox -e py312
+tox -e py312 -- tests/unit/test_config.py
+tox -e lint
+tox -e type
 ```
 
-**Run tests on a specific Python version:**
-```bash
-tox -e py312      # Test on Python 3.12
-tox -e py310      # Test on Python 3.10
-```
+A bare `tox` runs Python 3.10–3.14 followed by the type and lint environments.
+Only interpreters installed on the machine can run locally; CI supplies the
+complete supported matrix.
 
-**Run all default test environments:**
-```bash
-tox  # Runs py310, py311, py312, py313, py314, type, lint
-```
-
-**Run quality checks:**
-```bash
-tox -e lint       # Run ruff linting and formatting checks
-tox -e type       # Run mypy type checks
-```
-
-**Run smoke test (requires TestPyPI upload):**
-```bash
-tox -e smoke-testpypi  # Install from TestPyPI and verify basic functionality
-```
-
-**Run a subset of tests:**
-```bash
-tox -e py312 -- tests/unit/           # Only unit tests
-tox -e py312 -- tests/unit/test_config.py  # Specific file
-tox -e py312 -- -k "test_basic"       # Tests matching pattern
-```
-
-**Clean tox environments:**
-```bash
-tox clean         # Remove virtual environments
-tox clean -e py312  # Remove specific environment
-```
-
-**Best Practices:**
-- Run `tox -e lint` before committing to catch style issues
-- Run `tox -e py312` (or your Python version) to verify your changes work
-- Full `tox` run is recommended before opening a PR
-- CI runs full tox suite on all PRs
-
-### 5) Run the CLI locally
+## Running the CLI from a checkout
 
 ```bash
-# show help
-python -m quivra.cli.main --help
-
-# run with config
-python -m quivra.cli.main -c examples/basic_config.yaml
+python -m quivra --help
+python -m quivra -c examples/ex_basic.yaml
+python -m quivra -c examples/ex_basic.yaml --validate-config
 ```
 
-## Project Layout
+## Repository layout
 
-- `src/quivra/`: core library + CLI implementation
-- `src/metrics/`: built-in metrics
-- `tests/`: unit/integration/metrics tests
-- `docs/`: project documentation
+- `src/quivra/`: core package, CLI, built-in metrics, scopes, and integrations
+- `packages/`: optional `quivra-ml`, `quivra-llm`, and `quivra-stats` packages
+- `tests/`: unit, integration, end-to-end, property, and feature tests
+- `examples/`: executable configurations and extension examples
+- `docs/`: published guides, API reference, and architecture decisions
+- `benchmarks/`: reproducible performance workloads and regression tooling
 
-## Making Changes
+## Change expectations
 
-### Branch + PR
+- Keep a pull request focused on one coherent change.
+- Add regression coverage for behavior changes and bug fixes.
+- Update examples and documentation in the same change as a public interface.
+- Regenerate `docs/quivra-config-schema.json` when `RootConfig` changes; the
+  documentation-accuracy test enforces an exact match.
+- Regenerate the Boundver lock only for an intentional public-boundary change,
+  and explain the compatibility impact in the pull request.
+- Do not weaken or skip a failing quality gate to make a change pass.
 
-- Create a feature branch from `main`
-- Keep PRs focused (one logical change)
-- Add tests for behavior changes
+See the [development guide](docs/DEVELOPMENT.md) for architecture and extension
+details and the [quality standard](docs/QUALITY_STANDARD.md) for release
+invariants.
 
-### Style
+## Reporting bugs and security issues
 
-- Prefer clear, explicit code over cleverness
-- Keep public APIs stable unless the change is intentional
-- Avoid adding new dependencies unless they’re well-justified
-
-## Reporting Bugs
-
-Please use the GitHub issue templates.
-
-## Security Issues
-
-Please **do not** open public issues for vulnerabilities. See [SECURITY.md](SECURITY.md).
+Use the GitHub issue templates for ordinary defects. Do not open a public issue
+for a vulnerability; follow [SECURITY.md](SECURITY.md) instead.

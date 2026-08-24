@@ -18,7 +18,7 @@ or pipeline hooks without modifying Quivra itself.
 Inspect the active environment with:
 
 ```bash
-quivra plugins
+quivra plugins list
 quivra plugins list --verbose
 quivra plugins list --metrics
 quivra plugins list --loaders
@@ -87,10 +87,11 @@ An output class supplies `write(result, config)`. Its entry-point name is the
 ```python
 from typing import Any
 
+from quivra import ValidationResult
 from quivra.output import OutputTarget
 
 class ArchiveOutput(OutputTarget):
-    def write(self, result: Any, config: dict[str, Any]) -> None:
+    def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
         result.results.write_parquet(config["path"])
 ```
 

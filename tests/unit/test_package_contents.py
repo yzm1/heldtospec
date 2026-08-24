@@ -235,6 +235,10 @@ class TestTheAllExtraIsComplete:
         assert "quivra-ml" not in declared
         assert "quivra-llm" not in declared
 
+    def test_extras_do_not_advertise_unimplemented_warehouse_connectors(self):
+        extras = self._extras()
+        assert {"gsheets", "snowflake", "bigquery"}.isdisjoint(extras)
+
     def test_scipy_is_declared_somewhere(self):
         """`ks_test` is a registered metric that needs SciPy, and SciPy was in
         no dependency list at all - so the metric was advertised by

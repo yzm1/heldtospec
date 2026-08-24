@@ -117,7 +117,7 @@ The current built-in registry contains:
 | `email` | SMTP email | `smtp_host`, `from_address`, `to_addresses` |
 | `prometheus` | textfile or Pushgateway | `file_path` or `push_gateway` |
 
-Run `quivra plugins --outputs` to inspect output types available in the current
+Run `quivra plugins list --outputs` to inspect output types available in the current
 environment, including third-party entry points.
 
 ### Local files

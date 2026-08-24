@@ -62,7 +62,8 @@ quivra -c config.yaml
 ### 📦 Multiple Data Sources
 
 - **Local Files**: CSV, TSV, Parquet, JSON, JSONL, Excel (xlsx/xls), XML
-- **Databases**: PostgreSQL, MySQL, SQLite, DuckDB via ConnectorX
+- **Databases**: PostgreSQL and MySQL via ConnectorX; SQLite and DuckDB files
+  through dedicated loaders
 - **Cloud Storage**: S3, GCS, Azure Blob (via fsspec)
 - **Data Lakehouses**: Delta Lake and Apache Iceberg
 - **Custom**: Implement your own data source connectors

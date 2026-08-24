@@ -31,11 +31,14 @@ pip install -e .
 pip install -e packages/quivra-ml
 ```
 
-**LLM Metrics (OpenAI, etc.):**
+**LLM Metrics (core heuristics):**
 ```bash
 pip install -e .
 pip install -e packages/quivra-llm
 ```
+
+Install `pip install -e "packages/quivra-llm[openai]"` as well when using the
+optional OpenAI provider utilities.
 
 ### Shell Completion (Optional)
 

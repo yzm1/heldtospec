@@ -7,6 +7,7 @@ import json
 import re
 import subprocess
 import sys
+import textwrap
 from pathlib import Path
 
 import yaml
@@ -19,7 +20,11 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def _current_markdown_files() -> list[Path]:
-    files = [REPO_ROOT / "README.md"]
+    files = [
+        REPO_ROOT / "README.md",
+        REPO_ROOT / "CONTRIBUTING.md",
+        REPO_ROOT / "benchmarks" / "README.md",
+    ]
     for root in ("docs", "examples", "packages"):
         files.extend((REPO_ROOT / root).rglob("*.md"))
 
@@ -131,10 +136,14 @@ def test_checked_in_json_schema_matches_root_config() -> None:
 def test_current_docs_do_not_use_retired_cli_spellings() -> None:
     retired = re.compile(
         r"\bquivra\s+(?:run|validate|build)\b"
+        r"|\bquivra(?:\s+-v{1,3})\s+run\b"
+        r"|\bpython\s+-m\s+quivra\.cli(?:\.main)?\b"
         r"|\bquivra\s+config\s+migrate\b"
         r"|\bquivra\s+migrate\s+from-gx\b"
         r"|\bquivra\s+dbt\s+export\b"
-        r"|--validate-only\b"
+        r"|^\s*quivra\s+plugins(?:\s+--[^\s]+)?\s*$"
+        r"|--validate-only\b",
+        flags=re.MULTILINE,
     )
     matches = []
     for path in _current_markdown_files():
@@ -144,6 +153,43 @@ def test_current_docs_do_not_use_retired_cli_spellings() -> None:
             if retired.search(line):
                 matches.append(f"{path.relative_to(REPO_ROOT)}:{line_number}: {line}")
     assert not matches
+
+
+def test_current_python_fences_are_syntactically_valid() -> None:
+    failures = []
+    pattern = re.compile(r"```(?:python|py)\n(.*?)```", flags=re.DOTALL)
+    for path in _current_markdown_files():
+        text = path.read_text(encoding="utf-8")
+        for index, match in enumerate(pattern.finditer(text), start=1):
+            try:
+                compile(
+                    textwrap.dedent(match.group(1)),
+                    f"{path.relative_to(REPO_ROOT)} Python block {index}",
+                    "exec",
+                )
+            except SyntaxError as exc:
+                failures.append(
+                    f"{path.relative_to(REPO_ROOT)}:block {index}: {exc.msg}"
+                )
+    assert not failures
+
+
+def test_current_relative_markdown_links_resolve() -> None:
+    missing = []
+    pattern = re.compile(r"(?<!!)\[[^]]+\]\(([^)]+)\)")
+    for path in _current_markdown_files():
+        text = path.read_text(encoding="utf-8")
+        for match in pattern.finditer(text):
+            raw_target = match.group(1).strip().split()[0].strip("<>")
+            if raw_target.startswith(("http://", "https://", "mailto:", "#")):
+                continue
+            target = raw_target.split("#", 1)[0]
+            if not target:
+                continue
+            if not (path.parent / target).resolve().exists():
+                line = text.count("\n", 0, match.start()) + 1
+                missing.append(f"{path.relative_to(REPO_ROOT)}:{line}: {raw_target}")
+    assert not missing
 
 
 def test_current_docs_do_not_advertise_removed_configuration_hooks() -> None:

@@ -315,7 +315,7 @@ checks:
 
 The `parameters` dictionary defines parameter specifications:
 
-```python
+```text
 parameters = {
     "param_name": {
         "type": <type>,         # Required: str, int, float, bool, list, dict
@@ -934,26 +934,28 @@ See [PERFORMANCE.md](PERFORMANCE.md) for measurement and optimization guidance.
 #### Common Mistakes
 
 ```python
-# ❌ Collecting to check if dataframe is empty
-if df.collect().is_empty():
-    return None
+def compare_lazy_patterns(df):
+    # ❌ Collecting to check if dataframe is empty
+    if df.collect().is_empty():
+        return None
 
-# ✅ Use select + collect (much faster)
-if df.select(pl.len()).collect().item() == 0:
-    return None
+    # ✅ Use select + collect (much faster)
+    if df.select(pl.len()).collect().item() == 0:
+        return None
 
-# ❌ Collecting to get column names
-cols = df.collect().columns
+    # ❌ Collecting to get column names
+    cols = df.collect().columns
 
-# ✅ Use collect_schema (instant)
-cols = df.collect_schema().names()
+    # ✅ Use collect_schema (instant)
+    cols = df.collect_schema().names()
 
-# ❌ Collecting to filter then process
-filtered = df.collect().filter(pl.col("x") > 0)
-result = filtered.lazy().select(pl.mean("y")).collect()
+    # ❌ Collecting to filter then process
+    filtered = df.collect().filter(pl.col("x") > 0)
+    result = filtered.lazy().select(pl.mean("y")).collect()
 
-# ✅ Keep it lazy throughout
-result = df.filter(pl.col("x") > 0).select(pl.mean("y")).collect()
+    # ✅ Keep it lazy throughout
+    result = df.filter(pl.col("x") > 0).select(pl.mean("y")).collect()
+    return cols, result
 ```
 
 ---
@@ -1101,7 +1103,8 @@ def register(
     capabilities: set | None = None,
     returns: str = "MetricResult",
     parameters: dict[str, dict[str, Any]] | None = None,
-) -> Callable
+) -> Callable:
+    ...
 ```
 
 **Parameters:**
@@ -1174,7 +1177,6 @@ def metric_name(
     df: pl.LazyFrame,
     param1: type1,
     param2: type2 = default,
-    ...
 ) -> MetricResult:
     return MetricResult(value=result)
 ```
@@ -1200,7 +1202,7 @@ MetricResult(
 
 ### Parameter Schema Format
 
-```python
+```text
 {
     "param_name": {
         "type": <Python type>,      # str, int, float, bool, list, dict

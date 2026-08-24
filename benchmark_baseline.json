@@ -1,0 +1,76 @@
+{
+  "schema_version": "1.0",
+  "metadata": {
+    "python": "3.13.5",
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.36",
+    "polars": "1.43.2",
+    "quivra": "0.3.0",
+    "warmups": 1
+  },
+  "results": [
+    {
+      "name": "ingest_csv_10000",
+      "unit": "seconds",
+      "value": 0.02875601600680966,
+      "direction": "lower",
+      "sample": "median",
+      "iterations": 5
+    },
+    {
+      "name": "ingest_csv_10000_memory",
+      "unit": "MiB",
+      "value": 0.015293121337890625,
+      "direction": "lower",
+      "sample": "median_peak",
+      "iterations": 5
+    },
+    {
+      "name": "ingest_csv_100000",
+      "unit": "seconds",
+      "value": 0.06260601199755911,
+      "direction": "lower",
+      "sample": "median",
+      "iterations": 5
+    },
+    {
+      "name": "ingest_csv_100000_memory",
+      "unit": "MiB",
+      "value": 0.014885902404785156,
+      "direction": "lower",
+      "sample": "median_peak",
+      "iterations": 5
+    },
+    {
+      "name": "ingest_parquet_10000",
+      "unit": "seconds",
+      "value": 0.012078822997864336,
+      "direction": "lower",
+      "sample": "median",
+      "iterations": 5
+    },
+    {
+      "name": "ingest_parquet_10000_memory",
+      "unit": "MiB",
+      "value": 0.004973411560058594,
+      "direction": "lower",
+      "sample": "median_peak",
+      "iterations": 5
+    },
+    {
+      "name": "ingest_parquet_100000",
+      "unit": "seconds",
+      "value": 0.02326123799139168,
+      "direction": "lower",
+      "sample": "median",
+      "iterations": 5
+    },
+    {
+      "name": "ingest_parquet_100000_memory",
+      "unit": "MiB",
+      "value": 0.004974365234375,
+      "direction": "lower",
+      "sample": "median_peak",
+      "iterations": 5
+    }
+  ]
+}

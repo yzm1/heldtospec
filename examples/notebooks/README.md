@@ -110,6 +110,6 @@ for v in result.violations:
 
 ## See Also
 
-- [Getting Started Guide](../GETTING_STARTED.md)
-- [Library Usage](../LIBRARY_USAGE.md)
-- [Metrics Reference](../METRICS.md)
+- [Getting Started Guide](../../docs/GETTING_STARTED.md)
+- [Library Usage](../../docs/LIBRARY_USAGE.md)
+- [Metrics Reference](../../docs/METRICS.md)

@@ -44,11 +44,15 @@ A comprehensive overview of all features available in Quivra v0.3.0.
 | JSONL/NDJSON | `.jsonl`, `.ndjson` | ✅ Current | Line-delimited JSON |
 | Parquet | `.parquet` | ✅ Current | Lazy Polars scan |
 | Arrow/Feather | `.arrow`, `.feather` | ✅ Current | Apache Arrow format |
+| Avro | `.avro` | ✅ Current | Eager Polars/PyArrow read |
 | Excel | `.xlsx`, `.xls` | ✅ Current | Requires `quivra[excel]` |
 | XML | `.xml` | ✅ Current | Requires `quivra[xml]` |
 | YAML | `.yaml`, `.yml` | ✅ Current | Structured data files |
 | TOML | `.toml` | ✅ Current | Structured data files |
 | SQLite | `.sqlite`, `.db`, `.sqlite3` | ✅ Current | Standard-library fallback; `quivra[db]` enables ConnectorX |
+| DuckDB | `.duckdb`, `.db` | ✅ Current | Requires `quivra[duckdb]`; `.db` is auto-detected |
+| Delta Lake | `.delta` table directory | ✅ Current | Requires `quivra[delta]` |
+| Apache Iceberg | `.iceberg` metadata/table | ✅ Current | Requires `quivra[iceberg]` |
 
 ### Remote Sources
 
@@ -165,7 +169,7 @@ include:
 ## CLI Interface
 
 ```bash
-quivra [OPTIONS] -c CONFIG_FILE [CONFIG_FILE ...]
+quivra [OPTIONS] -c CONFIG_FILE [-c OVERRIDE_FILE ...]
 ```
 
 ### Main Commands
@@ -238,6 +242,8 @@ Custom output targets are supported:
 ### Custom Metrics
 
 ```python
+import polars as pl
+
 from quivra.registry import register
 
 @register
@@ -251,7 +257,7 @@ def my_metric(lf: pl.LazyFrame) -> float:
 ```python
 from quivra.ingest import register_loader
 
-@register_loader(".custom")
+@register_loader([".custom"])
 def load_custom(path: str) -> pl.LazyFrame:
     # Custom loading logic
     return pl.scan_csv(path)
@@ -260,10 +266,13 @@ def load_custom(path: str) -> pl.LazyFrame:
 ### Custom Output Plugins
 
 ```python
+from typing import Any
+
+from quivra import ValidationResult
 from quivra.output import OutputTarget
 
 class MyOutput(OutputTarget):
-    def write(self, results, config):
+    def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
         # Custom output logic
         pass
 ```

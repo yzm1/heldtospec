@@ -246,12 +246,15 @@ HTTP/HTTPS).
 - **JSON Lines**: `.jsonl`, `.ndjson` - Newline Delimited JSON. Loaded lazily (streaming). Efficient for large datasets. Does not support `data_path`.
 - **Parquet**: `.parquet`, `.pq`, `.parq` - columnar format (recommended for large datasets)
 - **Arrow**: `.arrow`, `.feather`, `.ipc` - Arrow IPC format
+- **Avro**: `.avro` - loaded eagerly through Polars/PyArrow
 - **Excel**: `.xlsx`, `.xls` - Microsoft Excel. Requires `quivra[excel]`.
 - **YAML**: `.yaml`, `.yml` - YAML file. Loaded eagerly. Supports `data_path`.
 - **TOML**: `.toml` - TOML file. Loaded eagerly. Supports `data_path`.
 - **XML**: `.xml` - XML file. Loaded eagerly. Supports `xpath` for element selection. Requires `quivra[xml]`.
 - **SQLite**: `.db`, `.sqlite`, `.sqlite3` - SQLite database file. Supports `table` or `query`. Uses `connectorx` if available (install `quivra[db]`), falls back to `sqlite3`.
 - **DuckDB**: `.duckdb`, `.db` - DuckDB OLAP database. Supports `table` or `query`. Requires `quivra[duckdb]`. For `.db` files, auto-detects SQLite vs DuckDB format.
+- **Delta Lake**: `.delta` table directory - lazy scan. Requires `quivra[delta]`.
+- **Apache Iceberg**: `.iceberg` metadata file or table directory - lazy scan. Requires `quivra[iceberg]`.
 
 > **Important:** JSON, YAML, and TOML are first-class data sources in Quivra.
 > Once loaded into a DataFrame, metric behavior depends on the resulting

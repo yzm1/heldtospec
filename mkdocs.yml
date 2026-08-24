@@ -149,24 +149,34 @@ nav:
   - Getting Started:
       - Quick Start: GETTING_STARTED.md
       - Configuration Basics: CONFIG_REFERENCE.md
+      - Schema Inference: SCHEMA_INFERENCE.md
       - Examples: examples.md
 
   - User Guide:
       - Features: FEATURES.md
       - Metrics Library: METRICS.md
       - Custom Metrics: CUSTOM_METRICS.md
+      - Custom Scopes: CUSTOM_SCOPES.md
       - Custom Data Sources: CUSTOM_DATA_SOURCES.md
       - Custom Outputs: CUSTOM_OUTPUTS.md
       - Contracts & SLOs: CONTRACTS.md
+      - Test Data Generation: TEST_DATA.md
       - Diff Analysis: DIFF.md
       - Lineage Tracking: LINEAGE.md
       - Profiling: PROFILING.md
+      - History & Baselines: HISTORY_FEATURE.md
+      - Anomaly Detection: ANOMALY_DETECTION.md
       - CLI Reference: CLI.md
 
   - Advanced:
       - Performance Optimization: PERFORMANCE.md
       - Library Usage: LIBRARY_USAGE.md
+      - Orchestrator Integration: ORCHESTRATORS.md
       - Plugin System: plugins.md
+      - Plugin Compatibility: PLUGIN_API_VERSIONING.md
+      - API Versioning: API_VERSIONING.md
+      - Storage Protocols: STORAGE_PROTOCOLS.md
+      - Environment Variables: ENV_REFERENCE.md
       - Deployment: DEPLOYMENT.md
       - Debugging: DEBUGGING.md
       - Security: SECURITY.md

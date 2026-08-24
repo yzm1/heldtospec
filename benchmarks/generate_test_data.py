@@ -13,7 +13,6 @@ def _build_frame(rows: int, seed: int) -> pl.DataFrame:
     # Keep it simple + representative: ids, groups, numeric cols, and text.
     id_str = pl.col("id").cast(pl.Utf8).str.zfill(6)
 
-    # Debugging expressions
     e1 = (pl.col("id") % 10).cast(pl.Utf8).alias("group")
     e2 = ((pl.col("id") * 37 + seed) % 101).cast(pl.Int64).alias("value1")
     e3 = ((pl.col("id") * 53 + seed) % 211).cast(pl.Int64).alias("value2")
@@ -24,8 +23,6 @@ def _build_frame(rows: int, seed: int) -> pl.DataFrame:
         .alias("name")
     )
     e5 = (pl.lit("text_") + id_str).alias("text")
-
-    print(f"Types: {type(e1)}, {type(e2)}, {type(e3)}, {type(e4)}, {type(e5)}")
 
     return pl.DataFrame({"id": pl.arange(0, rows, eager=True)}).with_columns(
         [e1, e2, e3, e4, e5]

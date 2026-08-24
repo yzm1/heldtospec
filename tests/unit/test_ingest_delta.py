@@ -1,6 +1,7 @@
 import shutil
 import sys
 import tempfile
+from unittest.mock import patch
 
 import polars as pl
 import pytest
@@ -20,7 +21,10 @@ def delta_table():
         shutil.rmtree(tmp_dir)
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="Delta tables use Unix-style paths on Windows - known deltalake limitation")
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="Delta tables use Unix-style paths on Windows - known deltalake limitation",
+)
 def test_read_delta(delta_table):
     lf = read_delta(delta_table)
     assert isinstance(lf, pl.LazyFrame)
@@ -29,7 +33,25 @@ def test_read_delta(delta_table):
     assert df["id"][0] == 1
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="Delta tables use Unix-style paths on Windows - known deltalake limitation")
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="Delta tables use Unix-style paths on Windows - known deltalake limitation",
+)
 def test_read_delta_not_found():
     with pytest.raises(DataIngestError):
         read_delta("non_existent.delta")
+
+
+def test_remote_delta_uri_is_not_rejected_by_a_local_exists_check():
+    expected = pl.LazyFrame({"id": [1]})
+    read_delta.cache_clear()
+
+    with (
+        patch("quivra.ingest.delta.os.path.exists") as exists,
+        patch("quivra.ingest.delta.pl.scan_delta", return_value=expected) as scan,
+    ):
+        actual = read_delta("s3://bucket/table.delta")
+
+    exists.assert_not_called()
+    scan.assert_called_once_with("s3://bucket/table.delta")
+    assert actual is expected

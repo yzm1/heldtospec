@@ -240,6 +240,10 @@ validate:
 | `table` | Apply metrics to the full table, or an optional selected column range | None |
 | `column_range` | Apply metrics to each column in a specified range | `column_range` |
 | `correlation` | Analyze predictor-target relationships | `predictor_cols`, `target_cols` |
+| `each_row` | Evaluate compatible row-oriented metrics | None |
+| `sampled` | Evaluate a deterministic row sample | `n` or `fraction` |
+| `partitioned` | Evaluate each value partition independently | `partition_by` |
+| `windowed` | Evaluate ordered time windows | `timestamp_col`, `window_size` |
 
 ---
 

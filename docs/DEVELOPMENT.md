@@ -1,243 +1,164 @@
 # Development Guide
 
-This guide covers setting up a development environment for contributing to Quivra.
+This guide describes the repository layout and the normal implementation
+workflow. The root
+[contributor guide](https://github.com/yzm1/quivra/blob/main/CONTRIBUTING.md)
+is the source of truth for setup and required checks.
 
-## Prerequisites
+## Setup
 
-- **Python 3.10+** (3.12 recommended)
-- **Git** for version control
-- **Make** (optional, for convenience targets)
-
-## Quick Setup
+Quivra supports Python 3.10 through 3.14; Python 3.12 is the default for local
+tooling jobs.
 
 ```bash
-# Clone the repository
-git clone https://github.com/yzm1/quivra.git
-cd quivra
-
-# Create and activate a virtual environment
 python -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-
-# Install in editable mode with dev dependencies
-pip install -e ".[dev]"
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
 ```
 
-## Development Workflow
-
-### Running Tests
+## Common commands
 
 ```bash
-# Run all tests
-pytest
+# Tests
+python -m pytest tests/
+python -m pytest tests/unit/test_config.py
+python -m pytest -k "test_metric"
+python -m pytest tests/ --cov=src/quivra --cov-report=term-missing
 
-# Run tests with coverage
-pytest --cov=src/quivra --cov-report=term-missing
+# Static checks
+python -m ruff check .
+python -m ruff format --check .
+python -m mypy src/
 
-# Run specific test file
-pytest tests/unit/test_config.py
-
-# Run tests matching a pattern
-pytest -k "test_metric"
-
-# Run with verbose output
-pytest -v
+# Documentation and package artifacts
+python -m mkdocs build --strict
+python -m build
+python -m twine check dist/*
 ```
 
-### Linting and Formatting
+The Makefile provides equivalent convenience targets: `make install-dev`,
+`make test`, `make lint`, `make format`, `make typecheck`, and `make check`.
 
-```bash
-# Check code style (ruff)
-ruff check src/ tests/
+## Repository structure
 
-# Auto-fix linting issues
-ruff check --fix src/ tests/
-
-# Format code
-ruff format src/ tests/
-
-# Type checking (mypy)
-mypy src/quivra/
-```
-
-### Using the Makefile
-
-If you have Make installed:
-
-```bash
-make install-dev  # Install with dev dependencies
-make test         # Run tests
-make lint         # Run linting
-make format       # Format code
-make check        # Run all checks (lint + type + test)
-```
-
-## Project Structure
-
-```
+```text
 quivra/
-├── src/
-│   ├── quivra/          # Main package
-│   │   ├── cli/         # CLI commands and utilities
-│   │   ├── builder/     # Interactive config builder
-│   │   ├── validation/  # Validation result models
-│   │   └── ...
-│   └── metrics/         # Built-in metrics
-│       ├── ml/          # ML-based metrics (optional)
-│       ├── llm/         # LLM-based metrics (optional)
-│       └── ...
-├── tests/
-│   ├── unit/            # Unit tests
-│   ├── integration/     # Integration tests
-│   └── data/            # Test data files
-├── docs/                # Documentation
-└── examples/            # Example configs and data
+├── src/quivra/             # Core distribution
+│   ├── cli/                # Root parser and subcommands
+│   ├── config/             # Strict Pydantic configuration model
+│   ├── ingest/             # File/database loaders and source plugins
+│   ├── metrics/            # Built-in core metrics
+│   ├── output/             # Output targets
+│   ├── scopes/             # Data slicing strategies
+│   └── validation/         # Configuration diagnostics
+├── packages/               # Optional ML, LLM, and statistics distributions
+├── tests/                  # Unit, integration, e2e, property, and feature tests
+├── examples/               # Executable configs and extension examples
+├── docs/                   # Guides, API reference, and ADRs
+└── benchmarks/             # Performance workloads and regression tools
 ```
 
-## Key Concepts
+## Runtime architecture
 
-### Metrics
+The supported high-level lifecycle is:
 
-Metrics are functions that analyze data and return results. Register custom metrics:
+```text
+resolve config → validate → build execution plan → execute
+               → ValidationResult → outputs/history/hooks
+```
+
+`quivra.ValidationResult` is the public runtime boundary. The similarly named
+model under `quivra.validation.models` is an internal configuration-diagnostic
+report and must not be exposed by the CLI, library API, or output plugins. See
+the [quality standard](QUALITY_STANDARD.md) and
+[ADR-0031](ADR/0031-best-in-class-quality-architecture.md).
+
+## Metrics
+
+Metrics receive a Polars `LazyFrame` and return a scalar or `MetricResult`.
+Threshold pass/fail state is computed by the evaluator, not by the metric.
 
 ```python
-from quivra import register, MetricResult
+import polars as pl
 
-@register("my_custom_metric")
-def my_metric(df, column=None, **kwargs) -> MetricResult:
-    value = df.height
-    return MetricResult(value=value, passed=value > 0)
+from quivra import MetricResult, register
+
+@register(description="Count rows in the current slice")
+def custom_row_count(frame: pl.LazyFrame) -> MetricResult:
+    count = frame.select(pl.len()).collect().item()
+    return MetricResult(value=count)
 ```
 
-### View Strategies (Scopes)
+Add built-in metrics under `src/quivra/metrics/`, tests under `tests/metrics/`
+or `tests/unit/metrics/`, and the registry-backed inventory in
+[`METRICS.md`](METRICS.md). External bundles use the `quivra.metrics` entry
+point; see [Custom Metrics](CUSTOM_METRICS.md).
 
-View strategies determine how data is sliced for metric evaluation:
+## Scopes
 
-- `global` - Entire dataset as one slice
-- `column_global` - Each column individually
-- `grouped` - Rows grouped by specified columns
-- `row_iterative` - Each row individually
+Scopes determine how a dataset is sliced before metric evaluation. The
+canonical configuration names are:
 
-### Configuration
+- `each_column`
+- `per_group`
+- `table`
+- `column_range`
+- `correlation`
+- `each_row`
+- `sampled`
+- `partitioned`
+- `windowed`
 
-Configs are YAML files defining data sources and analysis tasks. See [CONFIG_REFERENCE.md](CONFIG_REFERENCE.md) for full schema.
+Legacy aliases remain accepted for compatibility but should not appear in new
+examples. Scope implementations live under `src/quivra/scopes/strategies/`;
+external scopes use the `quivra.scopes` entry point. See
+[Custom Scopes](CUSTOM_SCOPES.md).
 
-## Running the CLI During Development
+## Running the CLI
+
+Pipeline execution is the root command; there is no `run` subcommand.
 
 ```bash
-# Run from source
-python -m quivra.cli run examples/basic_config.yaml
-
-# Or use the installed entry point
-quivra -c examples/basic_config.yaml
-
-# With debug output
-quivra -v run examples/basic_config.yaml
-
-# Maximum verbosity
-quivra -vvv run examples/basic_config.yaml
+python -m quivra -c examples/ex_basic.yaml
+python -m quivra -v -c examples/ex_basic.yaml
+python -m quivra -vvv -c examples/ex_basic.yaml
+python -m quivra -c examples/ex_basic.yaml --validate-config
 ```
 
-## Adding a New Metric
+Use `python -m quivra --help` and `python -m quivra <subcommand> --help` for
+the live parser reference.
 
-1. Create a file in `src/quivra/metrics/` (e.g., `my_metrics.py`)
-2. Use the `@register` decorator
-3. Add tests in `tests/metrics/`
-4. Document in `docs/METRICS.md`
+## Test placement
 
-Example:
+- Put isolated behavior tests in `tests/unit/`.
+- Put component-boundary tests in `tests/integration/`.
+- Put installed-package and real CLI workflows in `tests/e2e/`.
+- Put Hypothesis invariants in `tests/property/`.
+- Prefer the real public model over partial stand-ins at public boundaries.
+- Never skip a test because the implementation is difficult; fix the behavior
+  or track a deliberately deferred external dependency explicitly.
 
-```python
-# src/quivra/metrics/my_metrics.py
-from quivra import register, MetricResult
+## Public compatibility
 
-@register(description="Age of the newest timestamp in hours")
-def data_freshness(df, timestamp_column: str, **kwargs):
-    """Return the age of the newest timestamp for use with a max threshold."""
-    import polars as pl
-    from datetime import datetime
-
-    latest = df.select(pl.col(timestamp_column).max()).collect().item()
-    if latest is None:
-        return MetricResult(value=None, error="No timestamps found")
-
-    age_hours = (datetime.now(tz=latest.tzinfo) - latest).total_seconds() / 3600
-    return MetricResult(
-        value=age_hours,
-        details={"latest": latest.isoformat()},
-    )
-```
-
-## Testing Guidelines
-
-- Place unit tests in `tests/unit/`
-- Place integration tests in `tests/integration/`
-- Use fixtures from `tests/conftest.py`
-- Name test files `test_*.py`
-- Name test functions `test_*`
-
-### Common Test Fixtures
-
-```python
-def test_with_sample_data(sample_csv_df):
-    """sample_csv_df provides a standard test DataFrame."""
-    assert sample_csv_df.height > 0
-
-def test_with_temp_config(temp_config_file):
-    """temp_config_file is a factory for creating temp configs."""
-    path = temp_config_file("test.yaml", "data_sources: []")
-    assert path.exists()
-```
-
-## Debugging
-
-### Enable Debug Logging
+Public exports are locked by Boundver. Run:
 
 ```bash
-quivra -v run config.yaml      # DEBUG level for quivra
-quivra -vv run config.yaml     # DEBUG level for all libraries
-quivra -vvv run config.yaml    # Full tracebacks with locals
+boundver validate-config
+boundver verify --source working-tree --facets boundary
 ```
 
-### Common Issues
+For an intentional API change, update the compatibility documentation and
+regenerate the lock using the instruction in `.github/workflows/ci.yml`.
 
-1. **Import errors**: Ensure `pip install -e .` was run
-2. **Test failures**: Check if sample data files exist
-3. **Type errors**: Run `mypy src/quivra/` to see type issues
+## Release verification
 
-## Contributing
+Before tagging a release:
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/my-feature`)
-3. Make changes with tests
-4. Run `make check` (or manually: lint + test)
-5. Commit with descriptive messages
-6. Push and create a Pull Request
-
-### Commit Message Format
-
-```
-type: short description
-
-- Bullet points for details
-- Reference issue numbers with #123
-```
-
-Types: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`
-
-## Release Process
-
-1. Update version in `pyproject.toml`
-2. Update `CHANGELOG.md`
-3. Build and inspect the distributions: `python -m build` and
-   `python -m twine check dist/*`
-4. Publish the distributions with the repository owner's configured package
-   index credentials
-5. Create and push the matching tag: `git tag v0.x.0` followed by
-   `git push origin v0.x.0`
-
-## Getting Help
-
-- Check existing [issues](https://github.com/yzm1/quivra/issues)
-- Review the [documentation overview](index.md)
-- Run `quivra --help` for CLI reference
+1. Run the required checks in `CONTRIBUTING.md` on a clean tree.
+2. Verify the config schema and public-boundary tests.
+3. Build both wheel and sdist with `python -m build`.
+4. Run `python -m twine check dist/*` and install each artifact into a fresh
+   environment for an import and CLI smoke test.
+5. Update `CHANGELOG.md`, then create the tag that matches the version in
+   `pyproject.toml`.

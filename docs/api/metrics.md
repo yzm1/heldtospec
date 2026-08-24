@@ -69,13 +69,13 @@ from quivra import MetricResult, register
     description="Count rows where column value is even",
 )
 def even_count(df: pl.LazyFrame) -> MetricResult:
-    \"\"\"Count even numbers in a column.
+    """Count even numbers in a column.
     
     Args:
         df: LazyFrame with one numeric column.
     Returns:
         MetricResult with even count.
-    \"\"\"
+    """
     col_name = df.collect_schema().names()[0]
     count = df.filter(pl.col(col_name) % 2 == 0).select(pl.len()).collect().item()
     return MetricResult(value=count)
