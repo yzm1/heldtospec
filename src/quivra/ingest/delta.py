@@ -1,5 +1,6 @@
 import os
 from functools import lru_cache
+from types import ModuleType
 from urllib.parse import urlparse
 
 import polars as pl
@@ -8,6 +9,7 @@ from ..errors import DataIngestError
 from .cache import CACHE_SIZE
 from .loaders import register_loader
 
+deltalake: ModuleType | None
 try:
     import deltalake
 except ImportError:

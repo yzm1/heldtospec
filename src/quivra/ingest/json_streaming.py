@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import os
 import pathlib
-from typing import TYPE_CHECKING, Iterator
+from typing import TYPE_CHECKING, Iterator, Protocol
 
 import polars as pl
 
@@ -36,6 +36,13 @@ from ..resources import ManagedFileHandle, ManagedFsspecFile
 
 if TYPE_CHECKING:
     from typing import Any
+
+
+class _BinaryReader(Protocol):
+    """The small file-like surface consumed by ijson."""
+
+    def read(self, *args: Any, **kwargs: Any) -> Any: ...
+
 
 # Default threshold: 100MB
 STREAMING_THRESHOLD_BYTES = int(
@@ -96,10 +103,10 @@ def should_use_streaming(path: str, json_prefix: str | None = None) -> bool:
 
 
 def _iter_json_items(
-    file_obj,
+    file_obj: _BinaryReader,
     prefix: str,
     use_float: bool = True,
-) -> Iterator[dict]:
+) -> Iterator[dict[str, Any]]:
     """Iterate over JSON items at the given prefix.
 
     Args:

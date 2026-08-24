@@ -1,5 +1,5 @@
 import importlib.metadata
-from typing import List, Optional
+from typing import TypeVar
 
 from ..log import logger
 from .base import DataSourceDefinition, DataSourcePlugin
@@ -74,8 +74,10 @@ class DataSourceRegistry:
 # Global registry instance
 registry = DataSourceRegistry()
 
+_PluginClass = TypeVar("_PluginClass", bound=type[DataSourcePlugin])
 
-def register_source(plugin_cls):
+
+def register_source(plugin_cls: _PluginClass) -> _PluginClass:
     """Decorator to register a data source plugin class."""
     registry.register(plugin_cls())
     return plugin_cls

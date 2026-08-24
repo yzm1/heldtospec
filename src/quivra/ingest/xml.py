@@ -1,5 +1,5 @@
 from functools import lru_cache
-from typing import Any, Dict, List, Union
+from typing import Any
 
 import fsspec
 import polars as pl
@@ -30,8 +30,8 @@ def _element_to_dict(elem: Any) -> dict[str, Any] | str:
         # No, because we might be in a list of elements where some have attrs/children and some don't.
         # Consistency is key. Let's use a special key for text if there are other fields.
         if not d and len(elem) == 0:
-            return text.strip()
-        d["_text"] = text.strip()
+            return str(text).strip()
+        d["_text"] = str(text).strip()
 
     # Handle children
     children = list(elem)

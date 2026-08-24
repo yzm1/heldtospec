@@ -1,4 +1,5 @@
 from functools import lru_cache
+from types import ModuleType
 
 import polars as pl
 
@@ -6,6 +7,7 @@ from ..errors import DataIngestError
 from .cache import CACHE_SIZE
 from .loaders import register_loader
 
+pyiceberg: ModuleType | None
 try:
     import pyiceberg
 except ImportError:

@@ -1,4 +1,5 @@
 import logging
+from typing import overload
 
 import polars as pl
 
@@ -12,6 +13,12 @@ class DataSampler:
 
     def __init__(self, config: SamplingConfig):
         self.config = config
+
+    @overload
+    def sample(self, df: pl.LazyFrame) -> pl.LazyFrame: ...
+
+    @overload
+    def sample(self, df: pl.DataFrame) -> pl.DataFrame: ...
 
     def sample(self, df: pl.LazyFrame | pl.DataFrame) -> pl.LazyFrame | pl.DataFrame:
         """

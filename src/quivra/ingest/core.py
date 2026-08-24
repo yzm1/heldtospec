@@ -132,7 +132,7 @@ def load_source(
         else:
             raise ConfigError(f"Unknown source type: {type(source)}")
 
-    def _do_load():
+    def _do_load() -> pl.LazyFrame:
         # Inner function to wrap with retry logic
         if cancellation_token:
             cancellation_token.raise_if_cancelled()
