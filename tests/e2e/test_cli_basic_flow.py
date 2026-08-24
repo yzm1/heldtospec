@@ -190,6 +190,15 @@ def test_validate_only_mode(basic_config_file):
     assert len(result.stdout) < 500 or "validat" in result.stdout.lower()
 
 
+def test_plan_default_renders_execution_plan(basic_config_file):
+    """The documented default ``--plan`` invocation must print its plan."""
+    result = run_quivra_cli("-c", str(basic_config_file), "--plan")
+
+    assert result.returncode == 0, f"Planning failed: {result.stderr}"
+    assert "Execution Plan" in result.stdout
+    assert "basic_checks" in result.stdout
+
+
 def test_list_metrics():
     """Test --list-metrics command."""
     result = run_quivra_cli("--list-metrics")

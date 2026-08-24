@@ -32,7 +32,7 @@ class ValidationResult:
     """Result of running Quivra validation.
 
     Attributes:
-        passed: True if all thresholds passed (no violations)
+        passed: True only when the pipeline exit code is success
         results: Polars DataFrame with all metric results
         violations: List of threshold violation dictionaries
         exit_code: Exit code (0 = success, non-zero = issues)

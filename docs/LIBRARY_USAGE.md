@@ -51,7 +51,7 @@ import quivra
 
 config = quivra.RootConfig.model_validate(
     {
-        "version": "0.2",
+        "version": "v0.2",
         "sources": [
             {
                 "name": "customers",

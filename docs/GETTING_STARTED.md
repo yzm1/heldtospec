@@ -112,14 +112,19 @@ quivra -c config.yaml
 
 | task_name     | metric                   | value  | ...
 |---------------|--------------------------|--------|...
-| basic_quality | row_count                | 4      | ...
+| basic_quality | row_count                | 4      | ... (for 'id')
 | basic_quality | column_null_percentage   | 0.0    | ... (for 'id')
-| basic_quality | column_null_percentage   | 0.0    | ... (for 'name')
-| basic_quality | column_null_percentage   | 25.0   | ... (for 'score')
 | basic_quality | column_mean              | 2.5    | ... (for 'id')
+| basic_quality | row_count                | 4      | ... (for 'name')
+| basic_quality | column_null_percentage   | 0.0    | ... (for 'name')
 | basic_quality | column_mean              | None   | ... (for 'name')
+| basic_quality | row_count                | 4      | ... (for 'score')
+| basic_quality | column_null_percentage   | 25.0   | ... (for 'score')
 | basic_quality | column_mean              | 91.33  | ... (for 'score')
 ```
+
+An `each_column` task runs every listed check for every selected column, so
+table-shaped checks such as `row_count` repeat once per column in this scope.
 
 **Congratulations!** You've run your first data quality pipeline.
 

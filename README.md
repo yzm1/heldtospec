@@ -57,8 +57,9 @@ validate:
 quivra -c my_config.yaml
 ```
 
-The default table contains the task name, metric, column, value, and pass/fail
-state for each emitted metric result.
+The default table contains the task name, metric, column, value, scope, and
+duration for each emitted metric result. The process exit code and any
+threshold violations express the overall pass/fail decision.
 
 For more details, see [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
 

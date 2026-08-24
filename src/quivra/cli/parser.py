@@ -227,7 +227,7 @@ def create_parser() -> argparse.ArgumentParser:
         "-q",
         "--quiet",
         action="store_true",
-        help="Supress output unless error occurs",
+        help="Suppress output unless an error occurs.",
     )
     logger_group.add_argument(
         "--log-level",

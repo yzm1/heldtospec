@@ -417,7 +417,12 @@ def main() -> None:
         )
         plan = dry_run_executor.create_plan()
 
-        if args.plan and args.format == "markdown":
+        # The default output format is ``table``. Restricting this to
+        # ``markdown`` made the documented ``quivra -c config.yaml --plan``
+        # command exit successfully without printing the plan. Structured
+        # formats are handled by the formatter block below; both human-facing
+        # formats use the Rich plan renderer.
+        if args.plan and args.format in ("table", "markdown"):
             print_execution_plan(plan)
 
         # Create ValidationResult for formatters/exit code
