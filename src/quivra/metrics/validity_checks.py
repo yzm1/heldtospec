@@ -12,7 +12,8 @@ It is *not* what registers these metrics: ``metric_loader`` discovers them
 by walking ``validity/`` with ``pkgutil``, so importing this module twice,
 or not at all, leaves the registry identical.
 
-No deprecation warning is emitted - see IC-73 for that decision.
+No deprecation warning is emitted because the API docs and supported imports
+still use this compatibility path.
 """
 
 from .validity import (

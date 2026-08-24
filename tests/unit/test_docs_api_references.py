@@ -161,8 +161,7 @@ class TestTheValidityChecksShim:
         assert set(shim.__all__) == set(package.__all__)
 
     def test_the_shim_carries_no_unused_imports(self):
-        """Five dead `typing` imports survived the 807-line split. F401 is
-        globally ignored (see IC-73), so ruff would not have said so."""
+        """Five dead imports survived while F401 was globally ignored."""
         import ast
 
         source = Path(quivra_shim_path()).read_text(encoding="utf-8")

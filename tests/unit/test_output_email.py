@@ -137,8 +137,7 @@ class TestExceptionTextIsMasked:
         assert "****" in messages, messages
 
     def test_the_masker_is_actually_called_by_this_module(self):
-        """It was imported and unused - which the globally-disabled F401 rule
-        (IC-73) meant nothing reported."""
+        """It was imported but unused before the F401 gate was enabled."""
         from pathlib import Path
 
         import quivra.output.email as email_module

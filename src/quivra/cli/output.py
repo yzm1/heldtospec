@@ -12,10 +12,8 @@ from ..api import ValidationResult
 from ..errors import ConfigError
 
 # Re-exported, not unused: cli/runner.py and the output tests import
-# `results_to_dataframe` from this module. F401 is disabled repo-wide, so an
-# import here can be a deliberate part of the module's surface - the same trap
-# IC-05 flagged for registration side effects. Removing it broke five test
-# modules at collection time.
+# `results_to_dataframe` from this module. Listing it in ``__all__`` makes that
+# public surface explicit to both readers and the F401 gate.
 from ..output.processing import results_to_dataframe
 
 __all__ = ["OutputFormat", "output_results", "results_to_dataframe"]
