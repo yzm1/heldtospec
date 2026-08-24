@@ -104,7 +104,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 248 |
 | Current paths with an inline rescan marker | 248 of 248 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 376 |
+| Numbered findings recorded chronologically | 378 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -11583,3 +11583,85 @@ fail** at HEAD.
   columns — narrow, but it is a bare-except in signature clothing.
 - **The eager readers validate `cols:` at core** and produce identical messages
   across formats, now including the lazy ones.
+
+### 🔴 `ingest/loaders.py` — the extension registry · `ingest/duckdb.py` · `ingest/sqlite.py`
+
+**Finding 377 — MEDIUM — `register_loader` replaced entries silently, and four
+extensions were claimed twice.** The decorator is
+`_LOADER_REGISTRY[clean_ext] = func` with no check, so which loader serves an
+extension depends entirely on import order. An AST scan found `.csv`, `.parquet`,
+`.pq` and `.parq` each registered twice — once by their dedicated module and once
+by a shadowed copy in `loaders.py`:
+
+```
+.csv:     ['csv.py:read_csv', 'loaders.py:read_csv']
+.parquet: ['loaders.py:read_parquet', 'parquet.py:read_parquet']
+```
+
+The dedicated modules win today, which is fortunate: the `loaders.py` copies
+still prune columns before core reads the schema, so an import-order change would
+have silently reintroduced the cache poisoning of finding 375. Nothing imports
+them — only `register_loader` is imported from that module — so they were dead
+weight carrying a live bug. Removed, and `register_loader` now announces a
+replacement, as `HookManager.register` and `ValidatorRegistry.register` already
+do.
+
+**Finding 378 — HIGH — every DuckDB `.db` file was handed to the SQLite reader,
+and the detector meant to prevent that could not detect.** Two bugs that hid each
+other, and the warning added for 377 found the first on its **first run**:
+
+```
+Loader for '.db' is being replaced:
+  duckdb.register_db_loader_with_detection.<locals>.read_db_auto_detect
+  -> sqlite.read_sqlite
+```
+
+`duckdb.py` registers `.db` with magic-byte detection — its own comment says
+*"conflicts with SQLite, so we use detection"* — and `sqlite.py` declares
+`@register_loader([".db", ".sqlite", ".sqlite3"])`, is imported second, and
+replaces it. The arbitrator was discarded.
+
+Chasing that exposed the second: `_is_duckdb_file` tested
+`header.startswith(b"DUCK")`, but DuckDB writes an 8-byte checksum before its
+magic. A database created by duckdb 1.5.5 begins
+
+```
+b"\x06\xd7o'\xc2\xda\xb3\xb9DUCK@\x00\x00\x00..."
+                          ^^^^ offset 8
+```
+
+so the check never matched and every DuckDB file raised *"Unknown database file
+format: … Expected DuckDB or SQLite"* — advice that is wrong about the file in
+front of it. The two defects masked each other perfectly: the detector was never
+called, so nothing revealed that it could not detect.
+
+Both fixed. `.db` now belongs solely to the auto-detector, which delegates to
+`read_sqlite` for SQLite files, and detection reads offset 8 (still accepting
+offset 0 for another layout). Verified end to end:
+
+```
+detection: real_duck.db is duckdb -> True     load -> [{'id': 1, 'name': 'alice'}]
+detection: real_lite.db is duckdb -> False    load -> [{'id': 2, 'name': 'bob'}]
+```
+
+**Tests: 12 added** in `tests/unit/test_ingest_loader_registration.py`, including
+a pin on the offset-8 layout the fix depends on, a guard that SQLite `.db` files
+still load through the detector, and a static check that no extension is claimed
+twice. Teeth: **6 of 12 fail** at HEAD.
+
+**verified_clean:**
+
+- **A diagnostic earning its keep.** The duplicate-registration warning was added
+  as a consistency fix and immediately found a defect that an AST scan could not:
+  `.db` is registered dynamically inside a function, not by a module-level
+  decorator, so static analysis missed it entirely.
+- **The remaining `loaders.py` loaders are sound** and the entry-point plugin
+  path (`load_plugins`) guards against a plugin failing to import.
+- **`read_toml` and `read_avro` are correct and minimal** — TOML's root is always
+  a table, so a single-row frame is the honest representation, and the docstring
+  says where `data_path` takes over.
+- **Codex follow-up (fixed):** `read_excel` and `read_arrow` no longer pre-select
+  requested columns. Like the TSV and JSONL loaders, they now preserve the full
+  schema for core's canonical missing-column validation and apply selection only
+  there. Format-specific tests prevent either loader from silently reintroducing
+  its own early projection.

@@ -30,7 +30,13 @@ def _get_sqlite_query(
     return base_query
 
 
-@register_loader([".db", ".sqlite", ".sqlite3"])
+# `.db` is deliberately absent: it is ambiguous between SQLite and DuckDB, and
+# `duckdb.register_db_loader_with_detection` claims it so the two can be told
+# apart by magic bytes, delegating here for SQLite files. Registering it in both
+# places made the winner depend on import order - sqlite.py is imported second,
+# so it silently replaced the detector and every DuckDB `.db` file was handed to
+# the SQLite reader.
+@register_loader([".sqlite", ".sqlite3"])
 @lru_cache(maxsize=CACHE_SIZE)
 def read_sqlite(
     path: str,

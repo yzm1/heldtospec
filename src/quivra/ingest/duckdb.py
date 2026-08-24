@@ -31,10 +31,19 @@ def _is_duckdb_file(path: str) -> bool:
     """
     try:
         with ManagedFileHandle(path, "rb") as f:
-            header = f.read(16)
+            header = f.read(16)  # 8-byte checksum + 4-byte magic, with room to spare
 
-        # DuckDB magic number
-        if header.startswith(b"DUCK"):
+        # DuckDB writes an 8-byte checksum before its magic, so "DUCK" begins
+        # at offset 8 - not at the start of the file. A real database created
+        # by duckdb 1.5.5 begins:
+        #
+        #   b"\x06\xd7o'\xc2\xda\xb3\xb9DUCK@\x00\x00\x00..."
+        #                             ^^^^ offset 8
+        #
+        # so `header.startswith(b"DUCK")` never matched and every DuckDB file
+        # was reported "Unknown database file format". Offset 0 is still
+        # accepted in case a future or older layout puts it there.
+        if header[8:12] == b"DUCK" or header.startswith(b"DUCK"):
             return True
         # SQLite magic number
         if header.startswith(b"SQLite format 3"):
