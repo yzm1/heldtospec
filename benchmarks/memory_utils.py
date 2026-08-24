@@ -1,10 +1,12 @@
 """Memory tracking utilities for benchmarks.
 
 This module provides cross-platform memory reporting for benchmark output.
-Uses tracemalloc for peak memory and psutil for process memory (if available).
+Uses sampled process RSS when psutil is available so native allocations from
+Polars/Arrow are included, with tracemalloc as a portable fallback.
 """
 
 import sys
+import threading
 import tracemalloc
 from dataclasses import dataclass
 from typing import Any, Callable, TypeVar
@@ -17,7 +19,7 @@ class MemoryStats:
     """Memory statistics from a benchmark run."""
 
     peak_memory_mb: float
-    """Peak memory usage during execution (MB) via tracemalloc."""
+    """Peak resident memory during execution (MiB), including native code."""
 
     current_memory_mb: float | None
     """Current process memory (MB) via psutil, None if unavailable."""
@@ -41,7 +43,7 @@ def get_process_memory_mb() -> float | None:
         import psutil
 
         process = psutil.Process()
-        return process.memory_info().rss / (1024 * 1024)
+        return float(process.memory_info().rss) / (1024 * 1024)
     except ImportError:
         return None
     except Exception:
@@ -66,19 +68,11 @@ def measure_memory(
         result, mem = measure_memory(expensive_function, arg1, arg2)
         print(f"Result: {result}, Memory: {mem}")
     """
-    # Start tracemalloc for peak tracking
-    tracemalloc.start()
-
-    try:
+    with MemoryTracker() as tracker:
         result = func(*args, **kwargs)
-    finally:
-        current, peak = tracemalloc.get_traced_memory()
-        tracemalloc.stop()
-
-    peak_mb = peak / (1024 * 1024)
-    current_mb = get_process_memory_mb()
-
-    return result, MemoryStats(peak_memory_mb=peak_mb, current_memory_mb=current_mb)
+    if tracker.stats is None:  # pragma: no cover - context manager invariant
+        raise RuntimeError("memory tracker did not produce statistics")
+    return result, tracker.stats
 
 
 class MemoryTracker:
@@ -95,17 +89,43 @@ class MemoryTracker:
 
     def __init__(self) -> None:
         self.stats: MemoryStats | None = None
+        self._stop = threading.Event()
+        self._sampler: threading.Thread | None = None
+        self._peak_rss_mb: float | None = None
 
     def __enter__(self) -> "MemoryTracker":
         tracemalloc.start()
+        try:
+            import psutil
+
+            process = psutil.Process()
+            self._peak_rss_mb = process.memory_info().rss / (1024 * 1024)
+
+            def sample_rss() -> None:
+                while not self._stop.is_set():
+                    try:
+                        rss = process.memory_info().rss / (1024 * 1024)
+                        self._peak_rss_mb = max(self._peak_rss_mb or 0.0, rss)
+                    except (psutil.NoSuchProcess, psutil.AccessDenied):
+                        return
+                    self._stop.wait(0.005)
+
+            self._sampler = threading.Thread(target=sample_rss, daemon=True)
+            self._sampler.start()
+        except ImportError:
+            pass
         return self
 
     def __exit__(self, *args: Any) -> None:
-        current, peak = tracemalloc.get_traced_memory()
+        self._stop.set()
+        if self._sampler is not None:
+            self._sampler.join(timeout=1)
+        _current, peak = tracemalloc.get_traced_memory()
         tracemalloc.stop()
 
-        peak_mb = peak / (1024 * 1024)
+        traced_peak_mb = peak / (1024 * 1024)
         current_mb = get_process_memory_mb()
+        peak_mb = self._peak_rss_mb or traced_peak_mb
 
         self.stats = MemoryStats(peak_memory_mb=peak_mb, current_memory_mb=current_mb)
 

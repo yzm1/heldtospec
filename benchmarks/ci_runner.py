@@ -7,13 +7,13 @@ import argparse
 import json
 import platform
 import statistics
+import subprocess
 import sys
 import time
 from importlib.metadata import version
 from pathlib import Path
 
 from generate_test_data import _build_frame, _write
-from memory_utils import MemoryTracker
 
 from quivra.config import FileSource
 from quivra.ingest import load_source
@@ -47,23 +47,66 @@ def bench_load(
     iterations: int,
     warmups: int,
 ) -> tuple[float, float]:
-    """Return median duration and median traced peak memory."""
+    """Return median duration and median peak RSS from isolated workers.
+
+    Polars allocates most frame memory in native code, outside Python's
+    ``tracemalloc``. Running each sample in a fresh child process lets the
+    parent observe the complete resident set and prevents allocations retained
+    by one iteration from flattering the next.
+    """
     for _ in range(warmups):
-        _collect(file_path, expected_rows)
+        _run_isolated(file_path, expected_rows)
 
     durations: list[float] = []
     peak_memory: list[float] = []
     for _ in range(iterations):
-        with MemoryTracker() as tracker:
-            started = time.perf_counter()
-            _collect(file_path, expected_rows)
-            durations.append(time.perf_counter() - started)
-
-        if tracker.stats is None:
-            raise RuntimeError("Memory tracker did not produce statistics")
-        peak_memory.append(tracker.stats.peak_memory_mb)
+        duration, peak_rss = _run_isolated(file_path, expected_rows)
+        durations.append(duration)
+        peak_memory.append(peak_rss)
 
     return statistics.median(durations), statistics.median(peak_memory)
+
+
+def _run_isolated(file_path: Path, expected_rows: int) -> tuple[float, float]:
+    """Run one workload in a child and return wall time plus peak RSS MiB."""
+    try:
+        import psutil
+    except ImportError as exc:  # pragma: no cover - CI installs the memory extra
+        raise RuntimeError("benchmark memory tracking requires psutil") from exc
+
+    command = [
+        sys.executable,
+        str(Path(__file__).resolve()),
+        "--worker-file",
+        str(file_path),
+        "--worker-rows",
+        str(expected_rows),
+    ]
+    started = time.perf_counter()
+    process = subprocess.Popen(
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    observed = psutil.Process(process.pid)
+    peak_rss = 0
+    while process.poll() is None:
+        try:
+            peak_rss = max(peak_rss, observed.memory_info().rss)
+            for child in observed.children(recursive=True):
+                peak_rss = max(peak_rss, child.memory_info().rss)
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            pass
+        time.sleep(0.005)
+    stdout, stderr = process.communicate()
+    duration = time.perf_counter() - started
+    if process.returncode != 0:
+        raise RuntimeError(
+            f"benchmark worker failed with exit {process.returncode}: "
+            f"{stderr.strip() or stdout.strip()}"
+        )
+    return duration, peak_rss / (1024 * 1024)
 
 
 def _positive_int(value: str) -> int:
@@ -99,11 +142,18 @@ def create_parser() -> argparse.ArgumentParser:
         default=1,
         help="Untimed warm-up iterations per workload (default: 1)",
     )
+    parser.add_argument("--worker-file", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--worker-rows", type=_positive_int, help=argparse.SUPPRESS)
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = create_parser().parse_args(argv)
+    if args.worker_file is not None or args.worker_rows is not None:
+        if args.worker_file is None or args.worker_rows is None:
+            raise SystemExit("--worker-file and --worker-rows must be used together")
+        _collect(args.worker_file, args.worker_rows)
+        return 0
     if args.warmups < 0:
         raise SystemExit("--warmups cannot be negative")
 
