@@ -19,7 +19,7 @@ their actionable findings were fixed; their history remains available in Git.
 inventoried the then-current 249 tracked Python files under `src/quivra`, parsed
 every file with the Python AST, ran the static gates and full test suite, and
 manually re-read each file. One inert helper was subsequently deleted, leaving
-248 tracked files (42,007 lines). Every current path still has an inline
+248 tracked files (42,498 lines). Every current path still has an inline
 **Codex rescan** marker; the deleted helper retains a historical marker so its
 removal is auditable. Findings and follow-ups are recorded beside affected files
 rather than in a detached appendix.
@@ -29,7 +29,7 @@ collection failed because `tests/integration/test_remote_sources.py` imported
 four modules through `src.quivra`, which is not an installed package path. The
 test now imports the public `quivra` package and is included in the full run.
 
-- **Inventory:** 248 tracked Python files under `src/quivra`, 42,007 LOC. The
+- **Inventory:** 248 tracked Python files under `src/quivra`, 42,498 LOC. The
   earlier 255/35,459 and 249/41,022 figures were snapshots taken with different
   path globs and are not current inventory claims.
 - **Order:** alphabetical by path — deterministic, so the audit is resumable
@@ -44,8 +44,8 @@ test now imports the public `quivra` package and is included in the full run.
 ## Remediation status
 
 The Codex rescan added 20 reproduced findings (331–350); all were fixed and
-backed by regression tests. Follow-up passes continued the same rule: repair a
-reproduction before describing current behavior. Historical “fails at HEAD”
+backed by regression tests. Follow-up passes continued the same rule through
+Finding 394: repair a reproduction before describing current behavior. Historical “fails at HEAD”
 language below refers to the pre-fix checkpoint used to prove a regression
 test’s teeth, not the current checkout.
 
@@ -105,7 +105,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 248 |
 | Current paths with an inline rescan marker | 248 of 248 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 381 |
+| Numbered findings recorded chronologically | 395 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -597,6 +597,15 @@ falling back to `.env`; then correct the docs to name one variable.
 
 **Codex rescan — `src/quivra/api.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
+**Finding 382 — HIGH (fixed): the canonical public result did not contain the
+contract its consumers need.** It had no semantic status, run/config identity,
+normalized record status, task outcomes, or action outcomes. `ValidationResult`
+is now the versioned 2.0 envelope with deterministic config identity, ordered
+canonical records, task/action outcomes, UTC run identity, JSON-safe values,
+and a tuple-iteration compatibility bridge. Tests exercise every required key,
+numeric threshold matching after DataFrame coercion, and credential redaction
+in action failures.
+
 **Codex follow-up (fixed):** the CLI/output path constructed a second
 `ValidationResult` and hard-coded it as passing after the API had already
 computed the canonical result. Conversion now happens once; CLI rendering,
@@ -1011,6 +1020,12 @@ class defined here.
 
 **Codex rescan — `src/quivra/evaluator.py`:** Findings 333–334 (fixed): metric errors can no longer be downgraded to threshold-only exit status, and empty tuples from the modern `correlation` scope are handled like the legacy spelling. Regression tests cover both.
 
+**Finding 388 — HIGH (fixed):** parallel evaluation appended futures in
+completion order, so identical inputs could serialize differently depending on
+scheduler timing. Futures are still submitted concurrently but consumed in
+submission order. A reverse-completion regression proves concurrency no longer
+changes record order.
+
 The largest file in the package: per-scope evaluation handlers, batching,
 serialisation and the `run_analysis_task` entry point.
 
@@ -1226,6 +1241,13 @@ existing `MetricResult` identically (`is` check) rather than copying.
 
 **Codex rescan — `src/quivra/pipeline_executor.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
+**Finding 391 — HIGH (fixed):** the executor fired terminal hooks before the
+public result existed. Terminal dispatch can now be deferred to the runner; a
+direct low-level executor call adapts its terminal state to
+`ValidationResult`, while abnormal `BaseException` paths still send one public
+failure result before propagating. Tests cover direct and production paths and
+prove the runner passes the identical returned instance.
+
 Builds sources, runs tasks, applies the degradation policy and computes the
 final run status. Two findings from earlier passes already landed here (the
 duplicate `DATASOURCE_ERROR` row, and threshold violations being counted as
@@ -1285,6 +1307,12 @@ skip path, so the failure-percentage arithmetic still counts attempted tasks.
 ### ⚠️ `redaction.py` — 112 LOC — `--redact-secrets` logging filter
 
 **Codex rescan — `src/quivra/redaction.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Finding 392 — HIGH (security, fixed):** the redactor was usable only as a
+logging filter, so action failures serialized into the public result could
+retain credentials even while the log hid them. The shared `redact_text`
+primitive now backs both the filter and `ValidationResult.record_action`; a
+credential-bearing URL regression proves the serialized envelope is clean.
 
 Wired up at `cli/log.py:61`, behind the `--redact-secrets` flag. Two findings,
 plus a third that only surfaced from an end-to-end test.
@@ -1409,6 +1437,11 @@ genuinely different one warns loudly (the mechanism that surfaced the duplicate
 ### ⚠️ `resilience.py` — 139 LOC — degradation policy enforcement
 
 **Codex rescan — `src/quivra/resilience.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Finding 393 — HIGH (fixed):** resilient parallel mapping returned scheduler
+completion order rather than input order, independently reproducing the
+evaluator's nondeterminism. It now waits on futures in submission order without
+serializing their execution; reverse-completion coverage pins the result.
 
 `ResilientExecutor` runs a batch of items, counts successes/failures, and
 aborts when the configured thresholds are exceeded. Six claims about this file
@@ -1668,6 +1701,11 @@ behind.
 ### ⚠️ `stable.py` — 264 LOC — the forward-compatible public API
 
 **Codex rescan — `src/quivra/stable.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Finding 394 — MEDIUM (fixed):** the stable API guarantee listed only the old,
+thin result attributes. It now explicitly locks status, canonical records,
+config identity, task/action outcomes, schema version, and `record_action`
+alongside the existing DataFrame and serialization surface.
 
 The module whose entire purpose is a stable interface for library integrators
 and plugin authors.
@@ -2521,6 +2559,11 @@ which both entry points handle with a clear message.
 ### ⚠️ `cli/contract.py` — 232 LOC — `quivra contract lint/verify/init/docs`
 
 **Codex rescan — `src/quivra/cli/contract.py`:** Finding 332 (fixed): a valid contract without optional owner metadata crashed linting; the fallback now renders “not specified”, with a real-YAML CLI regression test.
+
+**Finding 383 — MEDIUM (fixed):** contract verification still unpacked the
+runner's legacy structural tuple. It now consumes the canonical result and
+derives the semantic `ExitCode` from its typed `exit_code`, keeping strict mypy
+green as the public boundary evolved.
 
 **Finding 64 — LOW (severity corrected): dead code collapsed contract exit
 codes.**
@@ -3482,6 +3525,13 @@ parser. The output audit carries the end-to-end regression (`Finding 293`).
 
 **Codex rescan — `src/quivra/cli/main.py`:** Finding 336 (fixed): parsed `runtime.logging` settings were never applied. Config values now reach logging after load while explicit CLI choices retain precedence; both paths have CLI-level tests.
 
+**Finding 384 — HIGH (fixed): CLI consumers did not share one result or expose
+post-run effects.** The dispatcher rebuilt the public result after execution,
+so configured outputs observed a different object and identity. It now reuses
+the runner's exact `ValidationResult`; direct and configured output successes,
+unknown types, malformed entries, and write failures append secret-free action
+outcomes without changing already-computed metric truth.
+
 **Codex follow-up (fixed):** the documented `--plan` flag produced no output
 at default verbosity because it logged only at `INFO`. Planning now renders an
 explicit summary independently of log verbosity, with a CLI regression test
@@ -3630,6 +3680,12 @@ fourth time in this audit a test has encoded the very defect it sat next to
 
 **Codex rescan — `src/quivra/cli/output.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
 
+**Finding 385 — MEDIUM (fixed):** requested file/stdout effects were invisible
+after execution. `output_results` now records success or failure on the exact
+`ValidationResult` it receives and marks explicitly requested CLI output as
+required. A regression test proves object identity and the complete action
+shape.
+
 **Codex follow-up (fixed):** `output_results` accepts the canonical
 `ValidationResult` directly; the compatibility DataFrame path is isolated and
 no production caller manufactures a passing wrapper after execution
@@ -3690,6 +3746,12 @@ surface explicit rather than implied.
 ### ⚠️ `cli/parser.py` — 317 LOC — argument parsing for every command
 
 **Codex rescan — `src/quivra/cli/parser.py`:** Finding 336 (fixed): `--log-format` now defaults to `None`, allowing the dispatcher to distinguish an explicit CLI override from the parser default.
+
+**Finding 386 — HIGH (security, fixed):** redaction was opt-in even though the
+quality contract requires safe defaults. The parser now enables it by default,
+retains `--redact-secrets`, and adds the explicit
+`--no-redact-secrets` escape hatch for controlled debugging. Parser and live
+documentation tests pin both states.
 
 **Finding 104 — MEDIUM: `--help` promised retry behaviour quivra does not
 have.**
@@ -3890,6 +3952,17 @@ never used the name.
 ### ⚠️ `cli/runner.py` — 386 LOC — pipeline orchestration for the CLI
 
 **Codex rescan — `src/quivra/cli/runner.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+
+**Finding 387 — CRITICAL (fixed): runner semantics diverged by consumer and
+could still fail open.** Library execution with no tasks returned green;
+history generated a second run/config identity from pre-canonical rows;
+streaming returned an empty DataFrame despite writing real records; and
+terminal hooks received the executor-domain object. The runner now creates one
+canonical result after baseline comparison, fails zero-work runs closed,
+persists its exact identity and normalized statuses, preserves full returned
+records in streaming mode, records history/stream actions, and gives terminal
+hooks the same object. History, stream, empty-work, and identity regressions
+cover the complete path.
 
 **Codex follow-up (fixed):** capability filtering temporarily replaced
 `cfg.analysis_tasks` and restored it only on the ordinary return path. Hooks
@@ -10344,9 +10417,20 @@ over-fixing 327 — and one asserts an unmapped code is not silently successful.
 
 **Codex rescan — `src/quivra/hooks/base.py`:** Independently re-read and AST-compiled; protocol signatures and hook context fields agree with the manager and no additional defect was found.
 
+**Finding 389 — HIGH (fixed):** the public hook signature promised the
+execution-domain `RunResult`, contradicting the one-result boundary used by
+outputs and callers. `on_pipeline_end` is now typed and documented to receive
+the canonical `ValidationResult` exactly once.
+
 ### ✅ `hooks/manager.py` — hook registration and dispatch
 
 **Codex rescan — `src/quivra/hooks/manager.py`:** Independently re-read and AST-compiled; sync/async dispatch and error isolation were rechecked with no additional defect found.
+
+**Finding 390 — HIGH (fixed):** the hook manager's terminal dispatcher also
+encoded `RunResult`, making the plugin boundary incompatible with documented
+outputs and library code. Its terminal method now accepts
+`ValidationResult`; focused lifecycle coverage proves terminal delivery still
+occurs once on clean runs, ordinary exceptions, interrupts, and reuse.
 
 ## `memory/` package
 
@@ -11830,3 +11914,51 @@ twice. Teeth: **6 of 12 fail** at HEAD.
   schema for core's canonical missing-column validation and apply selection only
   there. Format-specific tests prevent either loader from silently reintroducing
   its own early projection.
+
+### ⚠️ `ingest/iceberg.py` — 34 LOC — Iceberg tables via pyiceberg
+
+**Finding 395 — LOW — a missing Iceberg table escaped the loader's error
+handling.** `pl.scan_iceberg()` builds a lazy plan and does not touch the
+filesystem until collected, so the failure surfaced far from here and outside the
+`try/except` that exists to turn it into a `DataIngestError`. Measured:
+
+```
+pl.scan_iceberg("/nonexistent/table")  -> LazyFrame, no error
+.collect()                             -> FileNotFoundError: Failed to open
+                                          local file '.../metadata/...'
+```
+
+`delta.py` already checks eagerly for precisely this reason — its comment names
+the same sibling loaders (`sqlite.py`, `duckdb.py`, `json_streaming.py`) — and
+`iceberg.py` did not. The sibling-divergence family again: two loaders of the
+same shape, one carrying the fix. Findings 375/376 and 377/378 surfaced the same
+way.
+
+The check is copied from `delta.py` including its object-store reasoning: local
+paths are verified here, `s3://`-style URIs are left to the configured backend,
+because `os.path.exists("s3://...")` is always false and an eager check would
+reject every remote table.
+
+**A limit on this finding, stated rather than glossed.** `pyiceberg` is an
+optional extra and is **not installed in this environment**, so `read_iceberg`
+raises `ImportError` before reaching the scan and I could not reproduce the
+original failure end to end. What is measured is `pl.scan_iceberg`'s laziness
+(directly, above) and the new check's behaviour (by substituting the module
+guard). The finding rests on that plus `delta.py`'s documented rationale, not on
+a full reproduction — weaker footing than the other ingest findings, and the
+tests say so in their fixture.
+
+**Tests: 10 added.** Two pin the premise — that `scan_iceberg` defers — because
+the fix is only needed while that holds. Four are guards: three object-store
+schemes that must not be rejected locally, a Windows drive letter (`len(scheme)
+== 1`, or `urlparse` reads `C:` as a scheme), and an existing directory that must
+still return a `LazyFrame`. Teeth: **4 of 10** fail at HEAD.
+
+**verified_clean:**
+
+- **The optional-dependency guard is correct** and names the extra
+  (`quivra[iceberg]`), matching the pattern in `delta.py` and `xml.py`. Worth
+  noting that `excel.py` raises `DataIngestError` for the same situation while
+  these raise `ImportError`; both are defensible and the divergence is cosmetic,
+  so it is recorded rather than unified.
+- **`lru_cache` keyed on the path** matches every other loader in the package.
