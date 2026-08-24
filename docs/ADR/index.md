@@ -72,4 +72,4 @@ What becomes easier or more difficult?
 ## See Also
 
 - [Development Guide](../DEVELOPMENT.md) - Contributing to Quivra
-- [Project Roadmap](../archive/ROADMAP_v1.md) - Historical planning document
+- [Historical project roadmap](https://github.com/yzm1/quivra/blob/main/docs/archive/ROADMAP_v1.md)
