@@ -140,9 +140,9 @@ class CsvOutput(OutputTarget):
                 console.print(_ok(f"Results written to {display_path}"))
             else:
                 # Use sink_csv for better memory management (streaming write)
-                if isinstance(df, pl.DataFrame):
-                    df = df.lazy()
-                df.sink_csv(p, include_header=include_header, separator=separator)
+                df.lazy().sink_csv(
+                    p, include_header=include_header, separator=separator
+                )
                 console.print(_ok(f"Results written to {output_path}"))
         else:
             print(df.write_csv(include_header=include_header, separator=separator))
@@ -185,10 +185,7 @@ class ParquetOutput(OutputTarget):
             kwargs["row_group_size"] = row_group_size
 
         # Use sink_parquet for better memory management (streaming write)
-        if isinstance(df, pl.DataFrame):
-            df = df.lazy()
-
-        df.sink_parquet(p, **kwargs)
+        df.lazy().sink_parquet(p, **kwargs)
         console.print(
             _ok(f"Results written to {output_path} (compression: {compression})")
         )

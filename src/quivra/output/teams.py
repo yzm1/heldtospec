@@ -119,15 +119,15 @@ class TeamsOutput(OutputTarget):
 
         return webhook_url
 
-    def _should_notify(self, result: Any, config: dict[str, Any]) -> bool:
+    def _should_notify(self, result: ValidationResult, config: dict[str, Any]) -> bool:
         """Determine if notification should be sent based on config and result."""
         notify_on_success = config.get("notify_on_success", True)
         notify_on_failure = config.get("notify_on_failure", True)
 
         if result.passed:
-            return notify_on_success
+            return bool(notify_on_success)
         else:
-            return notify_on_failure
+            return bool(notify_on_failure)
 
     def _build_message(self, result: Any, config: dict[str, Any]) -> dict[str, Any]:
         """Build Teams Adaptive Card message from validation results."""
@@ -240,7 +240,7 @@ class TeamsOutput(OutputTarget):
         elif result.config:
             config_name = "config.yaml"
 
-        facts = [
+        facts: list[dict[str, Any]] = [
             {
                 "type": "FactSet",
                 "facts": [

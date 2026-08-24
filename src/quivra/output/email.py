@@ -129,15 +129,15 @@ class EmailOutput(OutputTarget):
             "cc_addresses": config.get("cc_addresses", []),
         }
 
-    def _should_notify(self, result: Any, config: dict[str, Any]) -> bool:
+    def _should_notify(self, result: ValidationResult, config: dict[str, Any]) -> bool:
         """Determine if notification should be sent based on config and result."""
         notify_on_success = config.get("notify_on_success", True)
         notify_on_failure = config.get("notify_on_failure", True)
 
         if result.passed:
-            return notify_on_success
+            return bool(notify_on_success)
         else:
-            return notify_on_failure
+            return bool(notify_on_failure)
 
     def _build_message(
         self, result: Any, config: dict[str, Any], smtp_config: dict[str, Any]
@@ -398,6 +398,7 @@ class EmailOutput(OutputTarget):
             )
 
             # Connect to SMTP server
+            smtp: smtplib.SMTP | smtplib.SMTP_SSL
             if smtp_config["use_ssl"]:
                 # SSL connection (port 465)
                 smtp = smtplib.SMTP_SSL(
