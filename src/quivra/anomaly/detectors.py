@@ -1,9 +1,11 @@
 import math
 import statistics
 from abc import ABC, abstractmethod
-from typing import List, Optional, Tuple
+from typing import Literal
 
 from .models import AnomalyConfig, AnomalyResult, Baseline, BaselineStats
+
+Severity = Literal["info", "low", "medium", "high"]
 
 
 class AnomalyDetector(ABC):
@@ -106,7 +108,7 @@ class ZScoreDetector(AnomalyDetector):
         threshold = self._get_threshold(config.sensitivity)
         is_anomaly = abs(z_score) > threshold
 
-        severity = "low"
+        severity: Severity = "low"
         if abs(z_score) > threshold * 1.5:
             severity = "medium"
         if abs(z_score) > threshold * 2.0:
@@ -153,7 +155,7 @@ class IQRDetector(AnomalyDetector):
         sorted_vals = sorted(values)
 
         # Simple quantile calculation
-        def quantile(p):
+        def quantile(p: float) -> float:
             idx = (n - 1) * p
             i = int(idx)
             rem = idx - i
@@ -179,7 +181,7 @@ class IQRDetector(AnomalyDetector):
         self, value: float, baseline: Baseline, config: AnomalyConfig
     ) -> AnomalyResult:
         stats = baseline.stats
-        if stats.q1 is None or stats.q3 is None:
+        if stats.q1 is None or stats.q3 is None or stats.median is None:
             return AnomalyResult(
                 identity=baseline.identity,
                 is_anomaly=False,
@@ -205,7 +207,7 @@ class IQRDetector(AnomalyDetector):
         else:
             score = (value - stats.median) / iqr
 
-        severity = "low"
+        severity: Severity = "low"
         if is_anomaly:
             dist = min(abs(value - lower_bound), abs(value - upper_bound))
             if iqr > 0:
@@ -301,7 +303,7 @@ class MADDetector(AnomalyDetector):
 
         is_anomaly = score > threshold
 
-        severity = "low"
+        severity: Severity = "low"
         if score > threshold * 1.5:
             severity = "medium"
         if score > threshold * 2.0:

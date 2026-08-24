@@ -30,7 +30,7 @@ class BaselineStore:
         stem = f"{safe_name}-{digest}" if safe_name else digest
         return self.storage_path / f"{stem}.json"
 
-    def save(self, baseline: Baseline):
+    def save(self, baseline: Baseline) -> None:
         """Save a baseline to disk."""
         dataset = baseline.identity.dataset
         file_path = self._get_file_path(dataset)
