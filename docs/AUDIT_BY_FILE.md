@@ -19,7 +19,7 @@ their actionable findings were fixed; their history remains available in Git.
 inventoried the then-current 249 tracked Python files under `src/quivra`, parsed
 every file with the Python AST, ran the static gates and full test suite, and
 manually re-read each file. One inert helper was subsequently deleted, leaving
-248 tracked files (41,999 lines). Every current path still has an inline
+248 tracked files (42,007 lines). Every current path still has an inline
 **Codex rescan** marker; the deleted helper retains a historical marker so its
 removal is auditable. Findings and follow-ups are recorded beside affected files
 rather than in a detached appendix.
@@ -29,7 +29,7 @@ collection failed because `tests/integration/test_remote_sources.py` imported
 four modules through `src.quivra`, which is not an installed package path. The
 test now imports the public `quivra` package and is included in the full run.
 
-- **Inventory:** 248 tracked Python files under `src/quivra`, 41,999 LOC. The
+- **Inventory:** 248 tracked Python files under `src/quivra`, 42,007 LOC. The
   earlier 255/35,459 and 249/41,022 figures were snapshots taken with different
   path globs and are not current inventory claims.
 - **Order:** alphabetical by path — deterministic, so the audit is resumable
@@ -111,6 +111,28 @@ An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
 one of those paths. The table above is computed from the current Git index and
 unique inline markers rather than inferred from package-completion prose.
+
+### Self-audit of `verified_clean` claims (2026-08-24)
+
+Finding 381 withdrew a `verified_clean` entry that generalised from one
+confirming example. Treating that as a failure mode rather than a one-off, I
+extracted all **101** such claims and filtered for the same shape — a general
+statement ("agree", "always", "cannot", "identical") resting on a cited example.
+Eight matched, and all eight were re-checked:
+
+| outcome | count | claims |
+|---|---|---|
+| false, withdrawn | 1 | 365 — inference and the metric "agree on counting nulls" |
+| true but anecdotal | 1 | 374 — the JSON readers "agree on every shape I could construct", re-tested differentially over 15 shapes |
+| imprecise, corrected | 2 | `extra="forbid"` on "all four models" (three); the ratelimit fallback "cannot be reached" (not with a *zero*) |
+| sound, re-verified | 4 | `RESERVED_ATTRS`, the `observability` extra, `col_names[0]` across 10 sites, the gzip naming divergence |
+
+One in eight was actually wrong. The durable form, which
+`test_observability_json_formatter.py` already used and two entries have now
+copied, is to pair the measurement with a test that **re-derives** it: a set
+difference against a live `LogRecord`, or an enumeration of every model in a
+module. A claim written that way fails on its own when the ground shifts,
+instead of describing a moment that has passed.
 
 Legend: ✅ no issues found · ⚠️ finding recorded · ⏭️ deferred (reason given)
 
@@ -8245,10 +8267,16 @@ every one of them covers the String and numeric paths, which are untouched.
 - **An over-reach talked out of.** `col_names[0]` means a multi-column slice
   silently answers about the first column, and swapping the column order flips
   the answer (`0.0` → `100.0` on the same data) — the Finding 235 shape. But
-  every single-column metric in this package does the same thing
-  (`patterns.py`, `ranges.py` ×4, `sets.py` ×3, `temporal.py`), so fixing it
+  every single-column metric in this package does the same thing, so fixing it
   in this one file would make the package *less* consistent, not more. Raised
   as IC-72 against the package instead.
+
+  Re-verified exhaustively rather than by enumeration (see the self-audit note
+  under Coverage): an AST scan of `metrics/validity/` finds **10 functions
+  taking `col_names[0]` and none handling it any other way** — `patterns.py` ×1,
+  `ranges.py` ×4, `sets.py` ×3, `temporal.py` ×1, `types.py` ×1. The
+  hand-written list here originally missed `types.py:type_mismatch_check`, which
+  makes the case for a package-level fix slightly stronger, not weaker.
 
 ### ✅ `metrics/validity/__init__.py` — 25 LOC — the package's re-export hub
 
