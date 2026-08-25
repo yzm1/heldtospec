@@ -13546,3 +13546,42 @@ I am leaving all three revisions visible rather than rewriting the entry into
 its final form. Each was driven by new evidence, and the sequence — a plausible
 diagnosis, narrowed twice, then withdrawn — is more useful to a reader than a
 confident conclusion that hides how much of the first version was wrong.
+
+---
+
+**The withdrawal above was wrong, and this is the fourth and last revision.**
+`a34c749 fix: dispatch metrics by declared input shape` landed minutes after it
+and fixed exactly this. It adds `MetricInputMode` to `capabilities.py`,
+annotates fourteen metric modules with the shape of input each metric expects,
+and dispatches on that in both the evaluator and the planner. `row_count` under
+`scope: each_column` now emits **one** record with `column=None`, where it
+previously emitted one per column:
+
+```
+before   checks=[row_count]  -> 2 rows, columns=['a', 'b']
+after    checks=[row_count]  -> 1 row,  columns=[None]
+```
+
+**Where my reasoning failed is worth naming precisely.** I established three
+true things: the fan-out is not in the aggregate evaluator, `windowed` is
+column-iterating by design, and every metric declares `capabilities=set()` so
+nothing distinguishes table metrics from column metrics. The first two were
+genuine corrections. The third I turned into "there is no mechanism being
+bypassed, only one that does not exist" — and treated that as grounds for
+withdrawal.
+
+That is the error. *The mechanism not existing is the defect*, not a reason
+there isn't one. I had already written the correct diagnosis — "the fix belongs
+in metric/scope capability matching" — and then argued myself out of it on the
+grounds that implementing it across eighty-three metrics was too large to be an
+audit fix. Cost of repair is not evidence about whether something is broken. A
+finding I am not going to fix should be recorded as open and unfixed, which is
+what findings 399 and 412 do; it should not be downgraded until it disappears.
+
+The consistency argument was also weaker than it looked. That `each_column`
+behaved the same way made it *broader*, not benign — the same duplicate
+counting applied to every column-iterating scope, which is precisely why the fix
+had to touch fourteen modules.
+
+**Status: real, and fixed by `a34c749`.** Recorded at MEDIUM as originally
+judged.
