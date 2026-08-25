@@ -20,7 +20,7 @@ inventoried the then-current 249 tracked Python files under `src/quivra`, parsed
 every file with the Python AST, ran the static gates and full test suite, and
 manually re-read each file. One inert helper was subsequently deleted, leaving
 248 paths at that checkpoint. Four runtime files were subsequently added and
-reviewed, bringing the current inventory to 252 tracked files (45,007 lines).
+reviewed, bringing the current inventory to 252 tracked files (45,027 lines).
 Every current path has an inline **Codex rescan** marker; the deleted helper
 retains a historical marker so its removal is auditable. Findings and
 follow-ups are recorded beside affected files rather than in a detached
@@ -31,9 +31,13 @@ collection failed because `tests/integration/test_remote_sources.py` imported
 four modules through `src.quivra`, which is not an installed package path. The
 test now imports the public `quivra` package and is included in the full run.
 
-- **Inventory:** 252 tracked Python files under `src/quivra`, 45,007 LOC. The
+- **Inventory:** 252 tracked Python files under `src/quivra`, 45,027 LOC. The
   earlier 255/35,459 and 249/41,022 figures were snapshots taken with different
-  path globs and are not current inventory claims.
+  path globs and are not current inventory claims. The LOC figure is counted
+  from **HEAD**, so syncing it *before* committing a source change records the
+  pre-change number and the gate fails on the next run. Sync it last: commit the
+  source, then recompute and commit the document. Twice in this session I did it
+  the other way round.
 - **Order:** alphabetical by path — deterministic, so the audit is resumable
   and skipped files are obvious.
 - **Depth-first:** each file is finished — read, claims verified by running
