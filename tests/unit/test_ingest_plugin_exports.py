@@ -46,5 +46,12 @@ def test_every_plugin_is_exported_from_the_package() -> None:
 def test_every_exported_plugin_name_actually_resolves() -> None:
     """`__all__` entries must be importable - a listed-but-absent name is worse
     than an omission, because `from quivra.ingest import *` then raises."""
-    for name in _defined_plugins():
+    defined = _defined_plugins()
+    # Without this, a broken detector returning nothing would make the loop
+    # below iterate zero times and the test pass having checked nothing. The
+    # sibling test happens to guard the same premise, but a test that is only
+    # meaningful because of another test is one edit away from being hollow.
+    assert len(defined) >= 8, f"the plugin detector found only {sorted(defined)}"
+
+    for name in defined:
         assert getattr(ingest, name, None) is getattr(plugins, name)

@@ -12865,6 +12865,36 @@ is no LLM, no API key, and no legitimate reason for it to error on a plain
 string column. Verified: it returns `error=None`. The skip is now
 `assert result.error is None`.
 
+**A second sweep, for vacuity rather than emptiness — no finding.** Three more
+ways a test can pass without testing were checked across all 280 files:
+
+- **Duplicate test names within a module or class.** Python's later definition
+  silently replaces the earlier one, so the first never runs and no output says
+  so. **None found.**
+- **Tests whose only assertions sit inside a `for` loop.** 62 exist; an empty
+  iterable makes them pass having checked nothing. Narrowing to loops over a
+  *computed* iterable (a literal tuple cannot be empty) leaves 22, and of those
+  the majority are "assert no bad thing exists" checks — `test_no_unmarked_md5_or_sha1`,
+  `test_no_check_passes_column_as_a_metric_parameter`, `test_removed_commands_are_not_offered`
+  — where an empty loop is the passing answer, not a vacuous one.
+- **The remaining "every X does Y" cases**, where an empty X really would prove
+  nothing, are guarded — but by a *sibling* test rather than by themselves.
+  `test_output_registration_is_complete.py` asserts `len(found) >= 5` in a
+  different test; `test_contracts_mapper.py` carries eight such guards;
+  `test_completion.py` and `test_engine.py` each carry their own. Sampled four
+  independently and the pattern held every time. The suite is more carefully
+  maintained than the raw count suggests, so this is recorded as clean rather
+  than written up as a finding.
+
+**One of my own tests was in that list, and it is the one I changed.**
+`test_every_exported_plugin_name_actually_resolves` (finding 397) looped over
+`_defined_plugins()` with no guard, so a broken detector returning nothing would
+have made it pass silently. Its sibling happened to guard the same premise — the
+same arrangement I had just judged acceptable elsewhere — but a test that is
+only meaningful because of another test is one edit away from being hollow, and
+I would rather hold my own work to the stricter line than rely on an argument I
+would not want used on me. It now asserts `len(defined) >= 8` directly.
+
 **Tests: 2 invariants added, both with teeth** (554 assertions across the tree,
 2 failing when the stub is restored). One rejects any collected test whose body
 is only a docstring and/or `pass`; the other rejects an unconditional
