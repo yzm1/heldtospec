@@ -394,7 +394,7 @@ parameters = {
             "default": 0,
             "description": "Maximum number of violations allowed",
         },
-    }
+    },
 )
 def multi_column_validation(
     df: pl.LazyFrame, columns: list, allow_nulls: bool = False, max_violations: int = 0

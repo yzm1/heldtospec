@@ -286,9 +286,9 @@ def _extract_score(text: str, scale: int = 10) -> float | None:
 
     # Explicit forms: the responder named a score, so take it at its word.
     for pattern in (
-        r"(?:score|rating):\s*(\d+\.?\d*)",   # "score: 7", "rating: 8.5"
-        r"(\d+\.?\d*)\s*/\s*\d+",            # "7/10", "8.5/10"
-        r"^(\d+\.?\d*)",                       # a leading number
+        r"(?:score|rating):\s*(\d+\.?\d*)",  # "score: 7", "rating: 8.5"
+        r"(\d+\.?\d*)\s*/\s*\d+",  # "7/10", "8.5/10"
+        r"^(\d+\.?\d*)",  # a leading number
     ):
         match = re.search(pattern, text)
         if match:
