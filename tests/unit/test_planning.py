@@ -1,0 +1,239 @@
+from dataclasses import FrozenInstanceError
+from unittest.mock import patch
+
+import polars as pl
+import pytest
+
+from quivra.actions import ResultAction
+from quivra.cancellation import CancellationToken, OperationCancelledError
+from quivra.cli.runner import run_pipeline
+from quivra.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
+from quivra.errors import ConfigError, ExitCode
+from quivra.metric_loader import discover_and_load_all_metrics
+from quivra.planning import build_execution_plan
+from quivra.registry import MetricMetadata
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _metrics_are_loaded():
+    discover_and_load_all_metrics()
+
+
+def _config(task: AnalysisTask | None = None) -> RootConfig:
+    return RootConfig(
+        data_sources=[
+            DataSourceDefinition(
+                name="orders",
+                files=[FileSource(alias="input", path="unused.csv")],
+            )
+        ],
+        analysis_tasks=[
+            task
+            or AnalysisTask(
+                name="quality",
+                dataset="orders",
+                scope="each_column",
+                columns={"amount": ["column_null_percentage"]},
+            )
+        ],
+    )
+
+
+def _source_builder(*args, **kwargs):
+    return pl.DataFrame(
+        {"id": [1, 2], "amount": [10.0, None], "region": ["a", "b"]}
+    ).lazy()
+
+
+def _plan(config: RootConfig, **kwargs):
+    return build_execution_plan(
+        config,
+        degradation_mode="strict",
+        source_builder=_source_builder,
+        **kwargs,
+    )
+
+
+def test_plan_is_immutable_and_materializes_isolated_configs():
+    config = _config()
+    plan = _plan(config)
+
+    with pytest.raises(FrozenInstanceError):
+        plan.plan_id = "changed"  # type: ignore[misc]
+    with pytest.raises(TypeError):
+        plan.source_frames()["other"] = (pl.DataFrame().lazy(), 0.0)  # type: ignore[index]
+
+    first = plan.materialize_config()
+    second = plan.materialize_config()
+    first.analysis_tasks.clear()
+
+    assert first is not config
+    assert len(second.analysis_tasks) == 1
+    assert len(config.analysis_tasks) == 1
+
+
+def test_plan_resolves_schema_columns_metrics_scope_and_plugins():
+    plan = _plan(_config())
+
+    assert plan.sources[0].schema == (
+        ("id", "Int64"),
+        ("amount", "Float64"),
+        ("region", "String"),
+    )
+    task = plan.tasks[0]
+    assert task.columns == ("id", "amount", "region")
+    assert task.scope.group == "quivra.scopes"
+    assert task.metrics[0].name == "column_null_percentage"
+    assert task.metrics[0].columns == ("amount",)
+    assert task.metrics[0].plugin.version != "unknown"
+
+
+def test_same_inputs_produce_the_same_plan_identity():
+    config = _config()
+    assert _plan(config).plan_id == _plan(config).plan_id
+
+
+def test_parameterized_metric_occurrences_keep_their_own_columns():
+    task = AnalysisTask(
+        name="parameterized",
+        dataset="orders",
+        scope="each_column",
+        columns={
+            "amount": [{"name": "regex_match", "parameters": {"pattern": "^[0-9]+$"}}],
+            "region": [{"name": "regex_match", "parameters": {"pattern": "^[a-z]+$"}}],
+        },
+    )
+
+    metrics = _plan(_config(task)).tasks[0].metrics
+
+    assert [metric.columns for metric in metrics] == [("amount",), ("region",)]
+
+
+def test_static_metric_errors_fail_before_any_source_is_built():
+    task = AnalysisTask(
+        name="bad",
+        dataset="orders",
+        scope="table",
+        checks=["definitely_not_a_metric"],
+    )
+    source_calls = 0
+
+    def source_builder(*args, **kwargs):
+        nonlocal source_calls
+        source_calls += 1
+        return pl.DataFrame({"a": [1]}).lazy()
+
+    with pytest.raises(ConfigError, match="definitely_not_a_metric"):
+        build_execution_plan(
+            _config(task),
+            degradation_mode="strict",
+            source_builder=source_builder,
+        )
+
+    assert source_calls == 0
+
+
+def test_missing_metric_parameter_fails_preflight():
+    task = AnalysisTask(
+        name="bad",
+        dataset="orders",
+        scope="each_column",
+        checks=["regex_match"],
+    )
+    with pytest.raises(ConfigError, match="missing required parameter.*pattern"):
+        _plan(_config(task), inspect_sources=False)
+
+
+def test_unmatched_column_rule_fails_instead_of_becoming_dead_config():
+    task = AnalysisTask(
+        name="bad-column",
+        dataset="orders",
+        scope="each_column",
+        columns={"ammount": ["column_null_percentage"]},
+    )
+    with pytest.raises(ConfigError, match="ammount.*matches no resolved column"):
+        _plan(_config(task))
+
+
+def test_threshold_for_unexecuted_metric_fails_preflight():
+    task = AnalysisTask(
+        name="bad-threshold",
+        dataset="orders",
+        scope="table",
+        checks=["row_count"],
+        thresholds={"column_mean": {"max": 10}},
+    )
+    with pytest.raises(ConfigError, match="will not execute.*column_mean"):
+        _plan(_config(task))
+
+
+def test_output_identity_and_resource_policy_are_pinned():
+    action = ResultAction("output:test", lambda result: None)
+    plan = _plan(_config(), output_actions=(action,), streaming=True)
+
+    assert plan.outputs[0].name == "output:test"
+    assert plan.resource_policy.streaming is True
+    assert plan.resource_policy.degradation_mode == "strict"
+
+
+def test_output_identity_uses_the_resolved_target_not_its_adapter():
+    class OutputTarget:
+        pass
+
+    action = ResultAction(
+        "configured_output:test",
+        lambda result: None,
+        implementation=OutputTarget,
+    )
+
+    output = _plan(_config(), output_actions=(action,)).outputs[0]
+
+    assert output.implementation.endswith("OutputTarget")
+    assert output.implementation_ref is OutputTarget
+
+
+def test_runtime_consumes_the_planned_source_graph_without_reloading():
+    config = _config(
+        AnalysisTask(
+            name="quality",
+            dataset="orders",
+            scope="table",
+            checks=["row_count"],
+        )
+    )
+    with (
+        patch("quivra.planning.build_dataset", side_effect=_source_builder) as planned,
+        patch(
+            "quivra.pipeline_executor.build_dataset",
+            side_effect=AssertionError("executor reloaded a planned source"),
+        ),
+    ):
+        result = run_pipeline(config)
+
+    assert planned.call_count == 1
+    assert result.exit_code == ExitCode.SUCCESS
+    assert result.metadata["plan_id"]
+
+
+def test_planning_honors_cancellation_before_source_work():
+    token = CancellationToken()
+    token.cancel()
+
+    with pytest.raises(OperationCancelledError):
+        _plan(_config(), cancellation_token=token)
+
+
+def test_plan_rejects_a_metric_registry_change_before_execution():
+    plan = _plan(_config())
+    original = plan.tasks[0].metrics[0].plugin
+
+    def replacement(frame):
+        return 0.0
+
+    changed = MetricMetadata(
+        callable=replacement,
+        name=original.name,
+    )
+    with patch("quivra.planning.get_metric_metadata", return_value=changed):
+        with pytest.raises(ConfigError, match="implementation changed after planning"):
+            plan.verify_implementations()

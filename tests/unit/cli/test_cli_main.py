@@ -313,7 +313,7 @@ def test_run_pipeline_success(tmp_path, isolated_registry):
     assert progress_updates == [(1, -1)]
 
 
-def test_run_pipeline_with_a_task_but_no_checks_fails_closed(tmp_path):
+def test_run_pipeline_with_a_task_but_no_checks_fails_preflight(tmp_path):
     csv_path = tmp_path / "input.csv"
     csv_path.write_text("col1\n1\n")
     cfg = RootConfig(
@@ -325,12 +325,8 @@ def test_run_pipeline_with_a_task_but_no_checks_fails_closed(tmp_path):
         analysis_tasks=[AnalysisTask(name="t1", dataset="ds1", scope="table")],
     )
 
-    result = run_pipeline(cfg)
-
-    assert result.exit_code == ExitCode.METRIC_ERROR
-    assert result.passed is False
-    assert result.records[0]["metric"] == "EVALUATOR_SETUP_ERROR"
-    assert result.records[0]["status"] == "error"
+    with pytest.raises(ConfigError, match="defines no metric checks"):
+        run_pipeline(cfg)
 
 
 # --- _print_available_metrics tests ---

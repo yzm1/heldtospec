@@ -324,9 +324,13 @@ def test_runner_terminal_hook_receives_the_exact_public_result_instance():
     )
 
     action_results = []
+    plan = MagicMock()
+    plan.plan_id = "test-plan"
+    plan.materialize_config.return_value = cfg.model_copy(deep=True)
+    plan.source_frames.return_value = {}
     with (
         patch("quivra.cli.runner.PipelineExecutor", return_value=pipeline_executor),
-        patch("quivra.cli.runner.get_scope", return_value=None),
+        patch("quivra.cli.runner.build_execution_plan", return_value=plan),
     ):
         result = run_pipeline(
             cfg,

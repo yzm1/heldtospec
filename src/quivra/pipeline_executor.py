@@ -1,5 +1,6 @@
 import sys
 import time
+from collections.abc import Mapping
 from concurrent.futures import Executor
 from contextlib import nullcontext
 from typing import Any, Callable
@@ -202,6 +203,7 @@ class PipelineExecutor:
         retry_policy: RetryPolicy | None = None,
         sampling_config: SamplingConfig | None = None,
         on_progress: ProgressCallback | None = None,
+        planned_sources: Mapping[str, tuple[pl.LazyFrame, float]] | None = None,
     ) -> RunResult:
         start_time = time.time()
 
@@ -234,15 +236,23 @@ class PipelineExecutor:
 
             start_ds = time.time()
             try:
-                lf = build_dataset(
-                    ds_def,
-                    executor=executor,
-                    retry_policy=retry_policy,
-                    sampling_config=sampling_config,
-                    degradation_policy=policy,
-                )
+                if planned_sources is not None:
+                    try:
+                        lf, duration = planned_sources[ds_def.name]
+                    except KeyError as error:
+                        raise RuntimeError(
+                            f"Execution plan has no resolved source '{ds_def.name}'"
+                        ) from error
+                else:
+                    lf = build_dataset(
+                        ds_def,
+                        executor=executor,
+                        retry_policy=retry_policy,
+                        sampling_config=sampling_config,
+                        degradation_policy=policy,
+                    )
+                    duration = time.time() - start_ds
                 data_sources_cache[ds_def.name] = lf
-                duration = time.time() - start_ds
                 data_source_timings[ds_def.name] = duration
 
                 # Notify Data Source Loaded

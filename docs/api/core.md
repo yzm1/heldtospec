@@ -38,6 +38,10 @@ in `violations`, while task and external-effect state is available through
 orchestrators. `validation_exit_code` and `validation_status` preserve the
 data-quality decision when a failed required result action changes the overall
 `exit_code` and `status`.
+Successful runtime results also expose `metadata["plan_id"]`, a deterministic
+fingerprint of the resolved config, source schemas, implementation identities,
+and execution resource policy. Quivra builds and verifies this immutable plan
+before starting runtime hooks or computing metrics.
 Configuration and execution failures can raise a `QuivraError` subclass.
 
 ## Pipeline executor

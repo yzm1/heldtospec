@@ -92,7 +92,7 @@ See the [Configuration Reference](CONFIG_REFERENCE.md) for the complete model.
 | `validation_exit_code` | `int` | Data-quality exit code before result actions |
 | `config` | `RootConfig \| None` | Resolved configuration |
 | `config_identity` | `str \| None` | SHA-256 identity of the resolved configuration |
-| `metadata` | `dict[str, Any]` | Run identity, timing, and producer metadata |
+| `metadata` | `dict[str, Any]` | Run identity, timing, producer metadata, and deterministic `plan_id` |
 | `task_outcomes` | `list[dict]` | Ordered terminal outcome for each task |
 | `action_outcomes` | `list[dict]` | Outcomes for history, streaming, and output effects |
 

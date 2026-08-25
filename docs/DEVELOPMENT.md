@@ -75,6 +75,20 @@ API, or output plugins. See
 the [quality standard](QUALITY_STANDARD.md) and
 [ADR-0031](ADR/0031-best-in-class-quality-architecture.md).
 
+Before the first metric runs, `cli.runner.run_pipeline` calls
+`planning.build_execution_plan`. That boundary snapshots the caller's config,
+resolves source schemas, scopes, metric parameters and capabilities, column
+bindings, validators, outputs, and resource policy, and records the exact
+implementation identity behind every registry name. The resulting frozen plan
+owns the lazy source graphs used by execution; the executor does not load them
+a second time. It also verifies registry identities again after hook discovery
+and fails closed if a plugin changed between planning and execution.
+
+Every runtime result includes the deterministic plan fingerprint as
+`metadata["plan_id"]`. Add semantic checks to `planning.py`, not as late
+branches in the evaluator: an invalid plan must not emit a pipeline-start hook
+or compute partial work.
+
 ## Metrics
 
 Metrics receive a Polars `LazyFrame` and return a scalar or `MetricResult`.

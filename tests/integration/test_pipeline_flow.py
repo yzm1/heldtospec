@@ -1,6 +1,4 @@
 # tests/integration/test_pipeline_flow.py
-import re
-
 import polars as pl
 import pytest
 
@@ -262,17 +260,14 @@ analysis_tasks:
     # processes, so the same misconfiguration produced a different message on
     # every run.
     expected_regex = (
-        r"Task 'task_cap_mismatch': Metric 'integration_slice_sum' needs "
-        r"\['PROVIDES_AGGREGATE_SLICE'\], not fully provided by scope "
-        r"'column_global' \(provides \[.*?\]\)\. "
-        r"Missing: \['PROVIDES_AGGREGATE_SLICE'\]\."
+        r"Metric 'integration_slice_sum' needs capabilities "
+        r"\['PROVIDES_AGGREGATE_SLICE'\].*Missing: "
+        r"\['PROVIDES_AGGREGATE_SLICE'\].*scope 'column_global'"
     )
     with pytest.raises(ConfigError, match=expected_regex):
         run_pipeline(cfg, validate_only=True)  # Test validation first
 
-    # If not validate_only, it should still fail and produce an error result
-    results_df, exit_code, _ = run_pipeline(cfg, validate_only=False)
-    assert results_df.height == 1  # One error for the task setup
-    assert "TASK_CONFIG_ERROR" in results_df["metric"].to_list()
-    # Check that the error message in the 'value' column matches the expected pattern
-    assert re.search(expected_regex, results_df["value"].item(0))
+    # Normal execution uses the same fail-closed semantic plan; it cannot
+    # discard the invalid task and continue with a partial configuration.
+    with pytest.raises(ConfigError, match=expected_regex):
+        run_pipeline(cfg, validate_only=False)

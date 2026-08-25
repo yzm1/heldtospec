@@ -36,10 +36,13 @@ class ResultAction:
     failure_exit_code: ExitCode = ExitCode.DATA_ERROR
     details: Mapping[str, Any] = field(default_factory=dict)
     retry_policy: RetryPolicy | None = None
+    implementation: Any | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if not self.name.strip():
             raise ValueError("action name must be non-empty")
+        if self.implementation is None:
+            object.__setattr__(self, "implementation", self.callback)
         object.__setattr__(self, "details", MappingProxyType(dict(self.details)))
 
 
@@ -140,6 +143,7 @@ def configured_output_actions(
             ResultAction(
                 name=f"configured_output:{output_type}",
                 callback=write_output,
+                implementation=plugin_cls,
                 required=required,
                 failure_exit_code=ExitCode.PLUGIN_ERROR,
                 details={"type": output_type},

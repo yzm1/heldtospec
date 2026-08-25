@@ -14,20 +14,19 @@ from ..actions import (
 from ..api import ValidationResult
 from ..cancellation import CancellationToken
 from ..config import RootConfig
-from ..errors import ConfigError, ExitCode
+from ..errors import ExitCode
 from ..evaluator import is_error_record
 from ..health import HealthStatus
 from ..history import HistoricalMetricResult, HistoricalRun, ResultStore
 from ..log import logger
 from ..pipeline_executor import PipelineExecutor
+from ..planning import build_execution_plan
 from ..progress import ProgressCallback
 from ..results import DegradationMode, ExecutionStatus, TaskResult
 from ..retry import RetryPolicy
 from ..sampling import SamplingConfig
-from ..scopes.strategies import get_scope
 from ..timeout import NullTimeoutContext, TimeoutContext
 from ..validation.thresholds import ThresholdViolation
-from .introspection import validate_metric_capabilities
 from .output import results_to_dataframe
 
 #: How a run's exit code is recorded in the history database.
@@ -122,17 +121,9 @@ def run_pipeline(
         resolved_outputs if execute_configured_outputs and not validate_only else ()
     )
 
-    # The health endpoints existed and reported fiction: nothing anywhere
-    # called set_state / record_run_start / record_run_complete, so after a
-    # successful run `/ready` still answered 503 "Starting" and `/metrics`
-    # still reported run_count 0. A readiness probe pointed at quivra would
-    # never have passed. This is the one production entry point every run goes
-    # through, so it is where the status belongs.
-    health = HealthStatus()
-    health.record_run_start()
-    run_started_at = time.perf_counter()
-
-    logger.info("Initializing pipeline executor...")
+    if degradation_mode is None:
+        continue_on_error = getattr(cfg.degradation, "continue_on_error", False)
+        degradation_mode = "allow_partial" if continue_on_error else "strict"
 
     if not validate_only and not (cfg.analysis_tasks or cfg.document):
         # A runtime validation with no checks proves nothing. The CLI already
@@ -151,10 +142,6 @@ def run_pipeline(
                     "duration_ms": 0.0,
                 }
             ]
-        )
-        health.record_run_complete(
-            duration_ms=(time.perf_counter() - run_started_at) * 1000,
-            success=False,
         )
         public_result = ValidationResult.from_pipeline(
             df,
@@ -175,85 +162,30 @@ def run_pipeline(
         execute_result_actions(public_result, post_run_actions)
         return public_result
 
-    # 1. Validation Logic
-    # We still perform initial validation as before if requested
-
-    # ... (Keep existing validation logic, perhaps refactored later, but for now we reuse it or let executor fail)
-    # The existing code has explicit validation loops. The PipelineExecutor also does some checks.
-    # To minimize changes, we keep the validation logic here for `validate_only` path.
-    # But for execution, we switch to PipelineExecutor.
-
-    # Reuse existing logic for Data Source building validation and Task validation
-    # This block is quite long in original code, covering caching and manual loop.
-    # PipelineExecutor handles building sources and validation internally during execute().
-
-    # If validate_only is True, run the DryRunExecutor (Logic added in previous task) or fail fast.
-    if validate_only:
-        # Falls back to old validation logic or DryRun if called from main.
-        # But run_pipeline has "validate_only" param.
-        # Let's delegate to PipelineExecutor even for validation? No, PipelineExecutor executes.
-
-        # The current run_pipeline has a large block for validation.
-        # I will preserve it for now to avoid breaking `validate_only=True` callers if they rely on it without running.
-        pass
-
-    # ... Wait, the file content I read has mixed validation and building.
-    # Let's replace the execution part.
-
-    if validate_only:
-        # Simplified validation pass (legacy support until fully moved to DryRun everywhere)
-        # Or just return early if we don't want to refactor everything now.
-        pass
-
-    # --- EXECUTION PHASE ---
-
-    # Legacy Validation: Ensure metric capabilities match strategy capabilities
-    validation_failures = {}
-    original_tasks = list(cfg.analysis_tasks)
-    valid_tasks = []
-    for task_config in original_tasks:
-        try:
-            scope_cls = get_scope(task_config.scope)
-            # scope_cls is a class (subclass of Scope)
-            if scope_cls:
-                validate_metric_capabilities(
-                    task_config, scope_cls.provides_capabilities
-                )
-            valid_tasks.append(task_config)
-        except ConfigError as e:
-            if validate_only:
-                raise
-            validation_failures[task_config.name] = str(e)
-            logger.error(f"Task '{task_config.name}' configuration error: {e}")
-        except Exception as e:
-            logger.warning(
-                f"Could not validate capabilities for task {task_config.name}: {e}"
-            )
-            valid_tasks.append(task_config)
-
-    # Build an isolated execution config instead of temporarily rewriting the
-    # caller's RootConfig. The old mutate/restore sequence leaked the filtered
-    # task list to hooks during execution and left the caller modified if the
-    # executor raised before the restore line.
-    execution_cfg = cfg.model_copy(
-        update={"analysis_tasks": valid_tasks},
-        deep=True,
+    run_started_at = time.perf_counter()
+    plan = build_execution_plan(
+        cfg,
+        output_actions=post_run_actions,
+        degradation_mode=degradation_mode,
+        executor=executor,
+        retry_policy=retry_policy,
+        sampling_config=sampling_config,
+        streaming=streaming,
+        batch_metrics=batch_metrics,
+        inspect_sources=not validate_only,
+        cancellation_token=cancellation_token,
+        timeout_ctx=timeout_ctx,
     )
+    execution_cfg = plan.materialize_config()
+    original_tasks = list(execution_cfg.analysis_tasks)
 
-    # `validate_only` means "check the config, don't compute metrics". Both
-    # branches that claimed to handle it above were bare `pass`, so the flag was
-    # documented but inert: callers (including quivra.validate_config) executed
-    # the entire pipeline and then judged the *config* by the *data's* exit code.
     if validate_only:
-        if validation_failures:
-            detail = "; ".join(f"{k}: {v}" for k, v in validation_failures.items())
-            raise ConfigError(f"Task configuration errors: {detail}")
         logger.info("Config validated successfully (no metrics executed).")
         return ValidationResult.from_pipeline(
             results_to_dataframe([]),
             ExitCode.SUCCESS,
-            config=cfg,
-            metadata={"config_only": True},
+            config=execution_cfg,
+            metadata={"config_only": True, "plan_id": plan.plan_id},
             task_outcomes=[
                 {
                     "name": task_name,
@@ -265,18 +197,17 @@ def run_pipeline(
                 }
                 for task_name in [
                     *(task.name for task in original_tasks),
-                    *(task.name for task in cfg.document),
+                    *(task.name for task in execution_cfg.document),
                 ]
             ],
         )
 
-    # Resolve the degradation policy. An explicit argument wins; otherwise the
-    # config's own policy decides. Previously this read only the argument, so
-    # `degradation.continue_on_error` in YAML had no effect whatsoever and a
-    # completely missing data file still produced exit code 0.
-    if degradation_mode is None:
-        continue_on_error = getattr(cfg.degradation, "continue_on_error", False)
-        degradation_mode = "allow_partial" if continue_on_error else "strict"
+    # Health begins only after a valid plan exists. Invalid configuration and
+    # unresolved plugins are preflight failures, not partially started runs.
+    health = HealthStatus()
+    health.record_run_start()
+
+    logger.info("Initializing pipeline executor from plan %s...", plan.plan_id)
 
     mode = DegradationMode(degradation_mode)
     pipeline_exec = PipelineExecutor(
@@ -288,6 +219,7 @@ def run_pipeline(
         batch_metrics=batch_metrics,
         defer_terminal_hooks=True,
     )
+    plan.verify_implementations()
 
     try:
         result = pipeline_exec.execute(
@@ -298,6 +230,7 @@ def run_pipeline(
             retry_policy=retry_policy,
             sampling_config=sampling_config,
             on_progress=on_progress,
+            planned_sources=plan.source_frames(),
         )
     except BaseException:
         health.record_run_complete(
@@ -318,7 +251,7 @@ def run_pipeline(
     all_records = []
     all_violations = []
     task_sources = {task.name: task.data_source_name for task in original_tasks}
-    task_sources.update({task.name: task.source for task in cfg.document})
+    task_sources.update({task.name: task.source for task in execution_cfg.document})
 
     for task in result.tasks:
         # Inject stable run identity into every record. ``watch learn`` and
@@ -356,24 +289,6 @@ def run_pipeline(
                     "scope": None,
                 }
             )
-
-    # Inject validation failures as error records
-    for t_name, err_msg in validation_failures.items():
-        all_records.append(
-            {
-                "task_name": t_name,
-                "dataset": task_sources.get(t_name),
-                "metric": "TASK_CONFIG_ERROR",
-                "value": err_msg,
-                "column": None,
-                "scope": None,
-            }
-        )
-        if exit_code == ExitCode.SUCCESS:
-            # If strictly configuration error preventing run, usually CONFIG_ERROR.
-            # But here we return results, so maybe METRIC_ERROR to indicate "Task Failed"?
-            # Let's use CONFIG_ERROR as it is strictly config.
-            exit_code = ExitCode.CONFIG_ERROR
 
     if result.global_errors and exit_code != ExitCode.PARTIAL_SUCCESS:
         # A data-source failure with surviving successful work is precisely the
@@ -414,7 +329,6 @@ def run_pipeline(
                 "duration_ms": 0.0,
             }
         )
-        validation_failures["__pipeline__"] = message
         df = results_to_dataframe(all_records)
         exit_code = ExitCode.CONFIG_ERROR
 
@@ -539,11 +453,11 @@ def run_pipeline(
         df,
         exit_code,
         all_violations,
-        cfg,
+        execution_cfg,
         result.tasks,
         run_started_at,
-        validation_failures=validation_failures,
     )
+    public_result.metadata["plan_id"] = plan.plan_id
 
     terminal_actions: list[ResultAction] = []
     if store_results:
@@ -615,8 +529,6 @@ def _build_public_result(
     config: RootConfig,
     tasks: list[TaskResult],
     started_at: float,
-    *,
-    validation_failures: dict[str, str] | None = None,
 ) -> ValidationResult:
     """Convert execution-domain state once, after metric truth is complete."""
     from .. import __version__
@@ -640,17 +552,6 @@ def _build_public_result(
         }
         for task in tasks
     ]
-    task_outcomes.extend(
-        {
-            "name": name,
-            "status": "config_error",
-            "record_count": 1,
-            "violation_count": 0,
-            "duration_seconds": 0.0,
-            "error": error,
-        }
-        for name, error in (validation_failures or {}).items()
-    )
     return ValidationResult.from_pipeline(
         frame,
         exit_code,
