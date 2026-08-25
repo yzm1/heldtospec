@@ -14105,6 +14105,36 @@ the golden set, it reports `{'newly accepted': [], 'no longer accepted':
 the validator accepts, so the error cannot advertise something it would refuse.
 
 
+**Two verifications this pass, neither producing a finding — recorded because
+"checked and clean" is a result.**
+
+*The schema-cache identity fix (`f3b6f7c`) does what it claims, and does not
+over-reach.* It widens the cached file identity from size and `mtime_ns` to
+include `ctime_ns`, `device` and `inode`, so a rewrite that preserves
+timestamps — a `cp -p` restore, or any archive extraction that sets mtime — no
+longer serves a stale schema. Tested rather than read: a same-size rewrite with
+`os.utime` restoring the original atime and mtime leaves size and mtime
+identical and `ctime_ns` different, and the cache correctly invalidates. The
+guard against over-fixing matters as much here, because a widened identity
+invites false invalidation: an unchanged file still hits the cache across
+repeated reads, after a `stat`, and after being read.
+
+*The record-versus-file resilience family from finding 431 is closed.* Searching
+every module that catches `json.JSONDecodeError` for an unguarded
+`model_validate` nearby returns `anomaly/baseline.py` alone, now fixed. The
+nearest analogue, `history/store.py`, builds a `HistoricalRun` in exactly one
+place and that is a single-row lookup, so a corrupt blob fails only the run that
+was asked for — no store-wide blast radius, and no finding rather than a
+manufactured one.
+
+**A note on the coverage metric itself, after 431.** "0 gaps" means every
+tracked path is *named* in these entries, which is weaker than it sounds:
+`anomaly/baseline.py` was named only by a Codex rescan marker, passed nothing,
+and held a real defect. A second check now runs alongside the first — how many
+files are named **only** inside a bulk "Files covered by this entry" list and
+never discussed anywhere else. That count is currently **0** across all 252
+tracked source files, which is the stronger claim of the two.
+
 **Finding 431 — MEDIUM (fixed): one damaged baseline record emptied the entire
 store.** `BaselineStore.list_baselines` already degrades well when a *file* is
 unreadable — it logs "Skipping unreadable baseline file" and continues, with a
