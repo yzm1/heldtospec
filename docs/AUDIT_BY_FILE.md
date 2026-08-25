@@ -14599,3 +14599,36 @@ exposes `.seconds` and `.operation` as attributes and formats a clean message,
 while the canonical one carries them in `details` and appends them to the text.
 Inheriting fixes the dispatch and changes nothing callers see. Verified end to
 end: a timeout now exits **8**, and a run inside its budget still exits **0**.
+
+
+### Cancellation is correct, which makes findings 438/439 specific rather than systemic
+
+Cancellation is the timeout's sibling: same `SignalHandler`, same cooperative
+polling, same exit-code table, and `ExitCode.CANCELLED` sits beside
+`ExitCode.TIMEOUT_ERROR` in the enum. Having found that `--timeout` neither
+fired nor reported the right code, the obvious hypothesis was that cancellation
+shared both defects. **It does not.**
+
+| Case | Exit | Correct |
+|---|---|---|
+| SIGINT mid-run | **9** (`CANCELLED`) | yes |
+| SIGINT twice | **130** | yes — `"Second signal SIGINT received. Forcing exit."` |
+| SIGINT with `--timeout 300` set | **9** | yes — cancellation, not timeout |
+
+The messaging is graceful too: `"Received interrupt, cancelling... (press Ctrl+C
+again to force quit)"` on the first signal, and the force-quit path honours the
+promise the message makes.
+
+**The third row is the one worth having checked.** With a timeout context active
+*and* an interrupt delivered, either could plausibly be reported, and the run
+picks the interrupt — the more specific cause, and the one the user actually
+asked for. That precedence is exactly where the exception-class confusion of
+finding 439 could have bitten a second time, since `OperationCancelledError`
+sits at the head of the same mapping table that failed to match
+`TimeoutExpiredError`. It matches correctly because there is only one
+`OperationCancelledError`.
+
+So the timeout defects were **two specific mistakes in one call site and one
+duplicated class**, not a pattern in the control-flow machinery. Recorded
+because "I checked the neighbour and it was fine" is the difference between a
+narrow finding and an assumed-wider one.
