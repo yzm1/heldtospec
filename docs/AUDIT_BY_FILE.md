@@ -105,7 +105,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 248 |
 | Current paths with an inline rescan marker | 248 of 248 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 410 |
+| Numbered findings recorded chronologically | 411 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -13107,3 +13107,55 @@ run that leaves no trace is worse than one that merely exits non-zero.
 Whether errors should propagate is a design decision. Whether a propagating
 error should also skip the outputs the user configured is a separate one, and
 worth deciding deliberately rather than inheriting.
+
+
+**Finding 411 — MEDIUM (recorded, not fixed): a table-level metric is fanned
+across every column under the `windowed` scope, so each window reports it once
+per column and every threshold violation is counted twice.** `row_count` answers
+a question about a table, not about a column. Under `scope: table` it behaves
+correctly — one record, `column=None`. Under `scope: windowed` it is emitted
+once per column of the frame:
+
+```
+scope=table     height=1   column=[None]
+
+scope=windowed  height=6   for 3 windows:
+  row_count  ts      1   window_start 00:00
+  row_count  amount  1   window_start 00:00
+  row_count  ts      1   window_start 02:00
+  ...
+```
+
+The values are identical because the metric never depended on the column; only
+the label differs, and the label is meaningless. With
+`thresholds: {row_count: {min: 5}}` the run reports **six** violations for three
+windows:
+
+```
+Threshold violation: row_count on ts: 1.0 min 5.0
+Threshold violation: row_count on amount: 1.0 min 5.0     <- same window
+```
+
+Double-counted failures with a column name attached to a metric that has no
+column. A wider frame makes it worse: the same window would report the same
+violation once per column.
+
+**How it surfaced is worth recording.** My own fixture in
+`test_scope_slice_meta_keys.py` paired `scope: windowed` with
+`columns={"amount": [...]}` — a combination the evaluator can never run, since
+it dispatches on capability and `windowed` provides `PROVIDES_FULL_DATASOURCE`
+rather than `ITERATES_OVER_COLUMNS`, landing in `_evaluate_slice_aggregate`
+which has no per-column path. Plan-time validation now rejects that pairing
+outright, correctly. Repairing my fixture to use an aggregate metric is what
+exposed the fan-out. The test's assertions were always about slice metadata, so
+the invalid pairing had gone unnoticed; its `df.height == 3` also conflated the
+window count with the record count, and now asserts
+`df["window_start"].n_unique() == 3`, which is what it was for.
+
+**Not fixed, deliberately.** The fan-out is in `_evaluate_slice_aggregate`,
+inside the area `572a3e4` and `5adb380` are actively reshaping, and changing how
+metrics map to columns there has a blast radius well beyond this defect. The fix
+is to emit a metric without `ITERATES_OVER_COLUMNS` requirements once per slice
+with `column=None`, as the `table` scope already does — recorded here with a
+reproduction so it can be done deliberately rather than as a side effect of a
+test repair.

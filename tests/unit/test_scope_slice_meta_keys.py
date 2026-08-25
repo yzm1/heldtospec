@@ -178,7 +178,16 @@ class TestTheWindowedScopeAppearsInTheResultsFrame:
                     dataset="d",
                     scope="windowed",
                     scope_options={"timestamp_col": "ts", "window_size": "2h"},
-                    columns={"amount": ["column_null_percentage"]},
+                    # An *aggregate* metric, because `windowed` provides
+                    # PROVIDES_FULL_DATASOURCE and not ITERATES_OVER_COLUMNS.
+                    # This fixture used to declare `columns={"amount": [...]}`,
+                    # a pairing the evaluator can never run: it dispatches on
+                    # capability, so a windowed task lands in
+                    # `_evaluate_slice_aggregate`, which has no per-column path.
+                    # The assertions below are about slice metadata rather than
+                    # about the metric, so the invalid pairing went unnoticed
+                    # until plan-time validation started rejecting it outright.
+                    checks=["row_count"],
                 )
             ],
         )
@@ -202,7 +211,11 @@ class TestTheWindowedScopeAppearsInTheResultsFrame:
         df, _, _ = run_pipeline(windowed_cfg)
         assert "window_start" in df.columns
         assert "window_end" in df.columns
-        assert df.height == 3
+        # Assert the window count, not the row count. `df.height == 3` happened
+        # to hold under the old fixture and conflates two things: how many
+        # windows the scope produced, which is what this test is about, and how
+        # many records each window emits, which is finding 411's problem.
+        assert df["window_start"].n_unique() == 3
 
 
 class TestDeclaredCapabilitiesMatchBehaviour:
