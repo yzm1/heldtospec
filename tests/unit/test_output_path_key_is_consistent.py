@@ -22,8 +22,8 @@ import inspect
 import polars as pl
 import pytest
 
-from quivra.output.registry import output_registry
 from quivra.api import ValidationResult
+from quivra.output.registry import output_registry
 
 pytest.importorskip("prometheus_client")
 
