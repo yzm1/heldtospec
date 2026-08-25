@@ -30,7 +30,9 @@ class PrometheusOutput(OutputTarget):
 
     Config options:
         push_gateway: URL of Prometheus PushGateway (e.g. "http://localhost:9091")
-        file_path: Path to write metrics file (e.g. "/var/lib/node_exporter/quivra.prom")
+        file_path: Path to write metrics file (e.g. "/var/lib/node_exporter/quivra.prom").
+            `path` is accepted as an alias, matching every other file-writing
+            output; `file_path` wins if both are given.
         job: Job name for PushGateway (default: "quivra_validation")
         metric_prefix: Prefix for metric names (default: "quivra")
         grouping_key: Dict of extra grouping keys for PushGateway (optional)
@@ -56,15 +58,33 @@ class PrometheusOutput(OutputTarget):
 
         # Configuration
         push_gateway = config.get("push_gateway")
-        file_path = config.get("file_path")
+        # `path` is accepted as an alias. Every other file-writing output
+        # bundled with quivra - json, csv, parquet, junit, s3 - spells this
+        # `path`, and this plugin alone spelled it `file_path`. `outputs` is a
+        # bare `list[dict[str, Any]]`, so nothing rejected the wrong key: a
+        # config saying `{type: prometheus, path: ...}` exited 0, wrote no file,
+        # and said so only in a WARNING among the INFO lines. In CI that reads
+        # as a passing run whose metrics export had quietly stopped.
+        file_path = config.get("file_path") or config.get("path")
+        if (
+            config.get("file_path")
+            and config.get("path")
+            and config["file_path"] != config["path"]
+        ):
+            logger.warning(
+                "Prometheus output has both 'file_path' (%s) and 'path' (%s); "
+                "using 'file_path'.",
+                config["file_path"],
+                config["path"],
+            )
         job = config.get("job", "quivra_validation")
         prefix = config.get("metric_prefix", "quivra")
         grouping_key = config.get("grouping_key", {})
 
         if not push_gateway and not file_path:
             logger.warning(
-                "Prometheus output configured but neither 'push_gateway' nor 'file_path' "
-                "was provided. Skipping export."
+                "Prometheus output configured but none of 'push_gateway', "
+                "'file_path' or 'path' was provided. Nothing was exported."
             )
             return
 

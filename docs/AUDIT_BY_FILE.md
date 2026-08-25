@@ -20,7 +20,7 @@ inventoried the then-current 249 tracked Python files under `src/quivra`, parsed
 every file with the Python AST, ran the static gates and full test suite, and
 manually re-read each file. One inert helper was subsequently deleted, leaving
 248 paths at that checkpoint. Four runtime files were subsequently added and
-reviewed, bringing the current inventory to 252 tracked files (44,998 lines).
+reviewed, bringing the current inventory to 252 tracked files (45,007 lines).
 Every current path has an inline **Codex rescan** marker; the deleted helper
 retains a historical marker so its removal is auditable. Findings and
 follow-ups are recorded beside affected files rather than in a detached
@@ -31,7 +31,7 @@ collection failed because `tests/integration/test_remote_sources.py` imported
 four modules through `src.quivra`, which is not an installed package path. The
 test now imports the public `quivra` package and is included in the full run.
 
-- **Inventory:** 252 tracked Python files under `src/quivra`, 44,998 LOC. The
+- **Inventory:** 252 tracked Python files under `src/quivra`, 45,007 LOC. The
   earlier 255/35,459 and 249/41,022 figures were snapshots taken with different
   path globs and are not current inventory claims.
 - **Order:** alphabetical by path — deterministic, so the audit is resumable
@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 442 |
+| Numbered findings recorded chronologically | 443 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -14801,3 +14801,50 @@ step description, issue and source name in the plan. The other guards against
 over-redaction — host, port, database and scheme must survive, or the step stops
 being worth printing. The second passes at the pre-fix state by construction;
 that is the point of it.
+
+
+**Finding 443 — MEDIUM (fixed): the prometheus output was the only one that did
+not spell its destination `path`, and nothing rejected the wrong key.**
+`outputs` is declared `list[dict[str, Any]]` — no model, no key validation, any
+spelling accepted. json, csv, parquet, junit and s3 all read `path`. Prometheus
+alone read `file_path`. So:
+
+```yaml
+outputs:
+  - {type: prometheus, path: /var/lib/node_exporter/quivra.prom}
+```
+
+exits 0, writes nothing, and says so only in a `WARNING` sitting among the INFO
+lines of a normal run. In CI that reads as a passing run whose metrics export
+had quietly stopped — the failure is invisible exactly where it matters, because
+nobody reads the log of a green build.
+
+**How it surfaced:** not by reading the plugin. I was extending finding 442's
+sweep from terminal surfaces to output *files*, writing one config that declared
+all five file-writing outputs at once and grepping each artefact for a planted
+password. Four files appeared; `r.prom` did not. The leak sweep came back clean
+— every output file was free of credentials — but the missing fifth file was the
+real find. Chasing why an unrelated check produced four artefacts instead of
+five is what exposed it.
+
+**Two things checked before filing, both of which could have made this a
+non-finding.** A `pathh` typo on a json output turns out to print to stdout,
+which is that plugin's documented no-path fallback and not a defect — so
+mis-keyed output config is not uniformly silent. And an unknown `type:` exits 1
+with a config error, so the type name *is* validated even though its options are
+not. The gap is narrower than "output config is unvalidated": it is one key
+name, in one plugin, where the fallback is silence.
+
+Fixed by accepting `path` as an alias, with `file_path` still authoritative and
+documented; if both are given and differ, `file_path` wins and the conflict is
+logged. The skip warning now names all three accepted keys and says "Nothing was
+exported" rather than "Skipping export", which reads as a deliberate choice.
+
+**Tests: 4 added, 2 with teeth.** One writes via `path` and asserts a file
+appears; one keeps the documented `file_path` working; one pins the
+both-keys-given precedence so it is a decision rather than dict ordering. The
+fourth is the guard against recurrence: it enumerates the output registry and
+fails any plugin whose source reads `file_path`, `output_path`, `destination` or
+`dest` without also reading `path`. Derived from the registry, not from a list I
+keep — a new output plugin that invents its own spelling fails it, which is the
+lesson of findings 413, 417 and 429 applied forward instead of after the fact.

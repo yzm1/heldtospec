@@ -138,7 +138,7 @@ The current built-in registry contains:
 | `slack` | Slack incoming webhook | HTTPS `webhook_url` |
 | `teams` | Microsoft Teams webhook | HTTPS `webhook_url` |
 | `email` | SMTP email | `smtp_host`, `from_address`, `to_addresses` |
-| `prometheus` | textfile or Pushgateway | `file_path` or `push_gateway` |
+| `prometheus` | textfile or Pushgateway | `file_path` (or `path`) or `push_gateway` |
 
 Run `quivra plugins list --outputs` to inspect output types available in the current
 environment, including third-party entry points.
@@ -257,6 +257,9 @@ outputs:
 
 Use `push_gateway` instead of `file_path` for a Pushgateway and optionally set
 `grouping_key`.
+
+`path` is accepted as an alias for `file_path`, so the same spelling works
+across every file-writing output. `file_path` wins if both are given.
 
 ## Failure behavior
 
