@@ -20,7 +20,7 @@ inventoried the then-current 249 tracked Python files under `src/quivra`, parsed
 every file with the Python AST, ran the static gates and full test suite, and
 manually re-read each file. One inert helper was subsequently deleted, leaving
 248 paths at that checkpoint. Four runtime files were subsequently added and
-reviewed, bringing the current inventory to 252 tracked files (44,798 lines).
+reviewed, bringing the current inventory to 252 tracked files (44,828 lines).
 Every current path has an inline **Codex rescan** marker; the deleted helper
 retains a historical marker so its removal is auditable. Findings and
 follow-ups are recorded beside affected files rather than in a detached
@@ -31,7 +31,7 @@ collection failed because `tests/integration/test_remote_sources.py` imported
 four modules through `src.quivra`, which is not an installed package path. The
 test now imports the public `quivra` package and is included in the full run.
 
-- **Inventory:** 252 tracked Python files under `src/quivra`, 44,798 LOC. The
+- **Inventory:** 252 tracked Python files under `src/quivra`, 44,828 LOC. The
   earlier 255/35,459 and 249/41,022 figures were snapshots taken with different
   path globs and are not current inventory claims.
 - **Order:** alphabetical by path — deterministic, so the audit is resumable
@@ -47,7 +47,7 @@ test now imports the public `quivra` package and is included in the full run.
 
 The Codex rescan added 20 reproduced findings (331–350); all were fixed and
 backed by regression tests. Follow-up passes continued the same rule through
-Finding 430: repair a reproduction before describing current behavior.
+Finding 431: repair a reproduction before describing current behavior.
 Historical “fails at HEAD” language below refers to the pre-fix checkpoint used
 to prove a regression test’s teeth, not the current checkout.
 
