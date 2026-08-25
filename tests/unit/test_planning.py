@@ -6,6 +6,7 @@ import pytest
 
 from quivra.actions import ResultAction
 from quivra.cancellation import CancellationToken, OperationCancelledError
+from quivra.capabilities import MetricInputMode
 from quivra.cli.runner import run_pipeline
 from quivra.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
 from quivra.errors import ConfigError, DataIngestError, ExitCode
@@ -316,6 +317,20 @@ def test_plan_rejects_a_metric_registry_change_before_execution():
     )
     with patch("quivra.planning.get_metric_metadata", return_value=changed):
         with pytest.raises(ConfigError, match="implementation changed after planning"):
+            plan.verify_implementations()
+
+
+def test_plan_rejects_a_metric_input_mode_change_before_execution():
+    plan = _plan(_config())
+    original = plan.tasks[0].metrics[0].plugin
+    changed = MetricMetadata(
+        callable=original.implementation_ref,
+        name=original.name,
+        input_mode=MetricInputMode.SLICE,
+    )
+
+    with patch("quivra.planning.get_metric_metadata", return_value=changed):
+        with pytest.raises(ConfigError, match="input mode changed after planning"):
             plan.verify_implementations()
 
 

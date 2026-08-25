@@ -180,14 +180,20 @@ class ExecutionPlan:
                 ),
             )
             for metric in task.metrics:
+                current_metadata = get_metric_metadata(metric.name)
                 _require_same_implementation(
                     metric.plugin,
                     _implementation_identity(
                         "quivra.metrics",
                         metric.name,
-                        get_metric_metadata(metric.name).callable,
+                        current_metadata.callable,
                     ),
                 )
+                if current_metadata.input_mode != metric.input_mode:
+                    raise ConfigError(
+                        f"Execution plan '{self.plan_id}' metric '{metric.name}' "
+                        "input mode changed after planning"
+                    )
 
         config_tasks = {
             task.name: task for task in self.materialize_config().analysis_tasks

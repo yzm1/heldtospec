@@ -42,21 +42,30 @@ plan resolves sources, scopes, metrics, parameters, columns, outputs, plugin
 versions, and resource policy before data computation. Execution never mutates
 the caller's `RootConfig` and never discovers a typo halfway through a run.
 
-### 3. Fail closed, report precisely
+### 3. Explicit metric input shapes
+
+Metric invocation shape is registry metadata, not an evaluator guess. A metric
+declares `column`, `slice`, or `predictor_target` input independently of the
+capabilities a scope provides. Planning rejects incompatible pairings. In a
+column-iterating scope, slice metrics execute once per yielded slice while
+column metrics execute once per selected column; aggregate metrics are never
+duplicated merely because a scope can also iterate columns.
+
+### 4. Fail closed, report precisely
 
 Unknown or unexecuted work is not success. Errors, skips, violations,
 cancellation, timeouts, partial results, and action failures are separate
 machine-readable states with deterministic exit precedence. Degradation may
 continue independent work but cannot erase the original failure.
 
-### 4. Pure core, effectful edge
+### 5. Pure core, effectful edge
 
 Loading and metric evaluation produce records. History, notifications, files,
 and remote outputs run afterward as actions over the canonical result. Each
 action has its own outcome and retry policy. An action cannot mutate metric
 truth, while a failed required action can affect the process exit policy.
 
-### 5. Mechanically enforced quality
+### 6. Mechanically enforced quality
 
 The Quality Standard's gates are release blockers. CI verifies the source,
 documentation, public boundary, extension packages, and built artifacts.

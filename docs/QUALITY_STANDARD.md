@@ -19,6 +19,8 @@ safe to automate, and inexpensive to operate. In practical terms:
 - secrets are redacted by default and external effects happen only after a
   complete result exists;
 - lazy and streaming execution preserve semantics, not just performance;
+- metric input shape is explicit, planned before execution, and never inferred
+  from a metric name;
 - configuration, CLI, plugin, output, and exit-code compatibility are explicit
   and mechanically checked.
 
@@ -113,7 +115,7 @@ All gates are blocking unless the table explicitly calls them scheduled.
 | Coverage | At least 90% line and 85% branch coverage for core runtime modules, 80% overall, and 95% changed-line coverage. Critical CLI/result/output/security paths have direct tests regardless of aggregate percentage. |
 | Compatibility | Config JSON Schema, CLI inventory, exit codes, documented imports, plugin scaffold, and `boundver` boundary lock all match the implementation. |
 | Packaging | Wheel and sdist build reproducibly, pass metadata checks, contain no caches/internal notes, install in a clean environment, and smoke-test on every supported Python version. Satellite packages run their own tests and artifact smoke checks. |
-| Documentation | Strict MkDocs build passes; every shipped YAML example loads; every CLI command and Python snippet used as a tutorial is executed in CI; generated inventories match their registries. |
+| Documentation | Strict MkDocs build passes; every shipped YAML example loads and passes semantic checks; standalone CLI commands parse; runnable Python tutorials execute; illustrative Python fragments compile and documented imports resolve; generated inventories match their registries. |
 | Security | Dependency audit and CodeQL pass; secrets are redacted by default; hostile names/values are tested at every renderer; release artifacts include an SBOM and provenance. |
 | Performance | A committed, machine-readable baseline is required. CI compares median wall time and peak RSS using metric-specific directionality; missing benchmarks or baselines fail rather than skip. Scheduled large-scale runs validate streaming memory bounds. |
 | Reliability | Cancellation, timeout, retry, degradation, output failure, cleanup, and signal paths have deterministic integration tests. Every start notification has exactly one terminal notification. |
