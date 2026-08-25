@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 424 |
+| Numbered findings recorded chronologically | 425 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -13614,7 +13614,8 @@ contract. The workflow is YAML-parseable, its satellite build and smoke phases
 are separate, and exact wheels now run each package's tests on every supported
 Python version. Each sdist also receives a clean-environment install smoke on
 Python 3.12. Finding 423 (fixed) additionally replaces the core-environment-only
-dependency scan with six strict, independently reported runtime graphs.
+dependency scan with six strict, independently reported runtime graphs on each
+of the five supported Python versions.
 
 **Codex rescan — `packages/quivra-llm/pyproject.toml`:** The unique
 `quivra_llm` metric entry point remains declared. Its supported-Python
@@ -13786,12 +13787,14 @@ without adding it to `all` a hard error, while development-only `dev` and
 `docs` groups are named explicitly in the evidence manifest rather than
 silently omitted.
 
-CI audits all six inputs with strict collection, accumulates failures so one
-bad graph does not suppress the remaining reports, and uploads the exact input
-requirements, provenance manifest, and JSON results even on failure. A live
-run on 2026-08-25 resolved all six graphs and found no known vulnerabilities.
-This is a current-resolution check, not a claim that every older version allowed
-by an open lower bound is vulnerability-free.
+CI audits all six inputs on Python 3.10–3.14 with strict collection, accumulates
+failures so one bad graph does not suppress the remaining reports, and uploads
+the exact input requirements, provenance manifest, and JSON results even on
+failure. The five matrix jobs also cover environment markers and interpreter-
+specific resolutions. A live Python 3.13 run on 2026-08-25 resolved all six
+graphs and found no known vulnerabilities. This is a current-resolution check,
+not a claim that every older version allowed by an open lower bound is
+vulnerability-free.
 
 
 ## Release identity workflow and changelog
@@ -13849,7 +13852,7 @@ test.
 Files covered by this entry: `.github/workflows/ci.yml`,
 `.github/workflows/codeql.yml`, `.github/workflows/nightly.yml`,
 `.github/workflows/release.yml`, `.github/dependabot.yml`, and
-`tests/unit/test_quality_workflows.py`.
+`tests/unit/test_quality_workflows.py`, plus `docs/QUALITY_STANDARD.md`.
 
 **Codex rescan — `.github/workflows/ci.yml`:** Every checkout, Python setup,
 artifact transfer, and Codecov action now resolves to a full commit SHA. The
@@ -13876,6 +13879,14 @@ pins and an automated update path.
 every `uses:` line across all workflow YAML files, reject anything other than a
 40-character lowercase commit SHA plus exact semantic-version comment, guard
 against vacuous discovery, and require the Dependabot ecosystem entry.
+
+**Codex rescan — `docs/QUALITY_STANDARD.md`:** The release-gate table now says
+exactly which dependency graphs are audited on every supported interpreter. Its
+CI topology now matches the parsed workflows: the same complete CI and
+satellite matrix runs on pull requests and main pushes, while nightly covers
+optional connectors, property campaigns, and streaming memory rather than a
+nonexistent pre-release dependency job. A workflow test compares these claims
+with the executable YAML.
 
 **Finding 421 — HIGH (fixed): all 50 external workflow actions executed through
 mutable tags or branches.** The CI, nightly, CodeQL, and release workflows used
@@ -13953,3 +13964,20 @@ it, rather than by parametrising over the filesystem directly. That distinction
 matters: parametrising over a directory scan starts passing quietly if the scan
 returns nothing, whereas this fails with the package named. Teeth: adding a
 fourth package reports `{'shipped but unchecked': ['quivra-planted']}`.
+
+**Finding 425 — MEDIUM (fixed): the accepted quality standard described a CI
+topology the repository did not execute.** It said pull requests ran the core
+gates and main pushes added satellite packages and supported-Python artifact
+installs. In fact, `.github/workflows/ci.yml` has no job-level event conditions:
+the entire satellite build and 15-cell extension smoke matrix runs for both
+events. The nightly paragraph also promised "dependency pre-release
+compatibility", but `.github/workflows/nightly.yml` contains no `--pre`
+installation or equivalent job.
+
+The standard now describes the implemented boundaries without turning absent
+work into a published guarantee. The security row also names the six current
+base/aggregate runtime dependency graphs across every supported interpreter
+instead of the ambiguous singular "Dependency audit". The regression test
+parses both workflow files, verifies that every CI job applies to both events,
+and couples the optional-connector, property, streaming-memory, and pre-release
+claims to their actual commands.

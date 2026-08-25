@@ -68,6 +68,47 @@ def test_dependabot_keeps_immutable_action_pins_current():
     assert "github-actions" in ecosystems
 
 
+def test_dependency_audit_covers_every_shipped_project_and_keeps_evidence():
+    workflow = _workflow("ci.yml")
+    job = workflow["jobs"]["security"]
+    commands = _run_text(job)
+    with (REPO_ROOT / "pyproject.toml").open("rb") as stream:
+        project = tomllib.load(stream)["project"]
+    supported = {
+        classifier.rsplit("::", 1)[1].strip()
+        for classifier in project["classifiers"]
+        if classifier.startswith("Programming Language :: Python :: 3.")
+    }
+    shipped_projects = {
+        str(path.parent.relative_to(REPO_ROOT))
+        for path in (REPO_ROOT / "packages").glob("*/pyproject.toml")
+    }
+
+    assert len(shipped_projects) >= 3, "satellite discovery passed vacuously"
+    assert set(job["strategy"]["matrix"]["python-version"]) == supported
+    assert job["strategy"]["fail-fast"] == "false"
+    assert "tools/export_dependency_audit_requirements.py" in commands
+    assert "dependency-audit/requirements" in commands
+    assert "dependency-audit/requirements/*.txt" in commands
+    assert "pip-audit" in commands
+    assert "--strict" in commands
+    assert "--format=json" in commands
+    assert "dependency-audit/reports/${label}.json" in commands
+    assert '--requirement "$requirements"' in commands
+    assert "|| status=1" in commands
+    assert 'exit "$status"' in commands
+
+    upload = next(
+        step for step in job["steps"] if _uses_action(step, "actions/upload-artifact")
+    )
+    assert upload["if"] == "always()"
+    assert upload["with"] == {
+        "name": "dependency-audit-evidence-${{ matrix.python-version }}",
+        "path": "dependency-audit/",
+        "if-no-files-found": "error",
+    }
+
+
 def test_artifact_smoke_matrix_matches_every_supported_python():
     with (REPO_ROOT / "pyproject.toml").open("rb") as stream:
         project = tomllib.load(stream)["project"]
@@ -236,6 +277,32 @@ def test_nightly_streaming_job_is_scheduled_and_blocking():
     assert "--upper-rows 8000000" in commands
     assert "--max-growth-mib 256" in commands
     assert "continue-on-error" not in str(job)
+
+
+def test_quality_standard_ci_topology_matches_workflows():
+    standard = (REPO_ROOT / "docs" / "QUALITY_STANDARD.md").read_text(encoding="utf-8")
+    topology = standard.split("## CI topology", 1)[1].split("## Change discipline", 1)[
+        0
+    ]
+    normalized_topology = " ".join(topology.split())
+    ci = _workflow("ci.yml")
+    nightly = _workflow("nightly.yml")
+    nightly_commands = "\n".join(_run_text(job) for job in nightly["jobs"].values())
+
+    assert {"push", "pull_request"} <= set(ci["on"])
+    assert all("if" not in job for job in ci["jobs"].values())
+    assert "Every pull request and push to `main`" in normalized_topology
+    assert "satellite builds" in normalized_topology
+    assert "every supported Python" in normalized_topology
+
+    claims_prerelease_audit = "dependency pre-release compatibility" in topology
+    implements_prerelease_audit = "--pre" in nightly_commands
+    assert claims_prerelease_audit == implements_prerelease_audit
+    assert "all optional connectors" in normalized_topology
+    assert ".[dev,all]" in nightly_commands
+    assert "property campaigns" in normalized_topology
+    assert "--hypothesis-show-statistics" in nightly_commands
+    assert "streaming-memory" in normalized_topology
 
 
 def test_pytest_warnings_are_errors_by_default():

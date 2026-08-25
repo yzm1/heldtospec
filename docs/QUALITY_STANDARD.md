@@ -116,7 +116,7 @@ All gates are blocking unless the table explicitly calls them scheduled.
 | Compatibility | Config JSON Schema, CLI inventory, exit codes, documented imports, plugin scaffold, and `boundver` boundary lock all match the implementation. |
 | Packaging | Wheel and sdist build reproducibly, pass metadata checks, contain no caches/internal notes, install in a clean environment, and smoke-test on every supported Python version. Satellite packages run their own tests and artifact smoke checks. |
 | Documentation | Strict MkDocs build passes; every shipped YAML example loads and passes semantic checks; standalone CLI commands parse; runnable Python tutorials execute; illustrative Python fragments compile and documented imports resolve; generated inventories match their registries. |
-| Security | Dependency audit and CodeQL pass; secrets are redacted by default; hostile names/values are tested at every renderer; release artifacts include an SBOM and provenance. |
+| Security | Strict dependency audits cover core and every satellite base graph plus each shipped `all` runtime-extra graph on every supported Python; CodeQL passes; secrets are redacted by default; hostile names/values are tested at every renderer; release artifacts include an SBOM and provenance. |
 | Performance | A committed, machine-readable baseline is required. CI compares median wall time and peak RSS using metric-specific directionality; missing benchmarks or baselines fail rather than skip. Scheduled large-scale runs validate streaming memory bounds. |
 | Reliability | Cancellation, timeout, retry, degradation, output failure, cleanup, and signal paths have deterministic integration tests. Every start notification has exactly one terminal notification. |
 | Release | Version, changelog, schema version, API boundary, artifacts, and release notes agree; the installed artifact—not the source tree—passes the smoke suite. |
@@ -129,13 +129,12 @@ an architecture change, not a way to make the percentage move.
 
 ## CI topology
 
-- **Pull request:** lint/format, typing, docs, schema/API compatibility, unit and
-  integration tests, coverage, package smoke, security scan, and the small
-  performance regression suite.
-- **Push to `main`:** the pull-request gates plus all satellite packages and
-  supported-Python artifact installs.
-- **Nightly:** large streaming datasets, optional connectors, mutation/property
-  campaigns, dependency pre-release compatibility, and memory regression runs.
+- **Every pull request and push to `main`:** lint/format, typing, docs,
+  schema/API compatibility, the full test matrix, coverage, reproducible core
+  and satellite builds, installed-artifact smoke tests on every supported
+  Python, strict dependency audits, and the small performance regression suite.
+- **Nightly:** the warning-clean suite with all optional connectors, expanded
+  property campaigns, and a large streaming-memory regression run.
 - **Release:** build once, verify and sign those exact artifacts, generate SBOM
   and provenance, then publish the already-verified files.
 
