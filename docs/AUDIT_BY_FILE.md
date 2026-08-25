@@ -105,7 +105,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 248 |
 | Current paths with an inline rescan marker | 248 of 248 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 406 |
+| Numbered findings recorded chronologically | 407 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -12799,3 +12799,85 @@ overriding the default, and unit/direction drift failing the comparison. The
 module also rejects `bool` as a number and handles a zero baseline explicitly
 in both directions. Its gap was coverage of the *baseline data*, not of the
 code — which is why finding 406 is a test and not a patch.
+
+
+## `tests/` — the suite itself (277 files, 3,032 collected tests)
+
+**The depth here is different from the other trees, and saying so matters.**
+`src/quivra`, `packages/`, `benchmarks/` and `tools/` were read file by file.
+277 test files were not; they were swept mechanically for the ways a test can
+pass without testing. That is a real limit on this entry, not a completed
+file-by-file pass, and it is recorded as such rather than counted alongside the
+others.
+
+**What the sweep checked, and what it found clean.** Parsing every file with the
+AST and counting only *collected* tests — module-level functions and direct
+methods of `Test*` classes, because a `test_*` helper nested inside a real test
+is not collected and counting it produces false positives — there are **no**
+tautological assertions (`assert True`, `assert 1 == 1`), **no** bare
+`mock.assert_called_once` attribute statements (which are no-ops), **no**
+`assert mock.called_once`-style reads of auto-created `MagicMock` attributes
+(always truthy), **no** non-strict `xfail`, and **no** `Test*` class carrying an
+`__init__`, which pytest silently declines to collect. For a suite this size
+that is a good result.
+
+Of 68 collected tests with no literal `assert`, the ones I sampled were sound:
+"does not raise" tests where the absence of an exception is the assertion, and
+tests calling helpers such as `_assert_strict_json` or
+`json.dumps(..., allow_nan=False)` that raise on failure. The heuristic cannot
+see through a helper, so that count is an upper bound and not a defect list.
+
+**Finding 407 — MEDIUM (fixed): three tests that were a name and nothing else,
+counted by every run as deferred coverage.** `tests/unit/test_ingest_helpers.py`
+was, in full:
+
+```python
+pytestmark = pytest.mark.skip(
+    reason="Skipping _apply_data_path unit tests - covered by integration"
+)
+
+def test_apply_data_path_simple():
+    pass
+```
+
+...and two more of the same. Every run printed
+`SKIPPED [3] tests/unit/test_ingest_helpers.py`, which reads as real coverage
+deliberately postponed. It was not. The bodies were empty, so unskipping them
+would have tested nothing, and the stated reason was wrong twice over: the tests
+are not fragile, and `_apply_data_path` is not covered by *integration* tests —
+it is covered by `tests/unit/test_ingest_data_path.py`, a sibling **unit** file
+carrying the same three names with working bodies plus a fourth case, eight
+tests passing. The file was a superseded stub nobody deleted. Removed.
+
+**Also fixed: a test that could not fail for the reason that mattered.**
+`test_research_source_hallucination_proxy_placeholder` opened with
+
+```python
+if result.error:
+    pytest.skip(f"Skipping LLM test: {result.error}")
+```
+
+so a broken metric reported *skipped* rather than failed. The guard also
+deferred to something that is not there: this metric runs a length-and-substring
+heuristic and says so itself, logging "is a placeholder heuristic, not an LLM
+check" — the correction made in core for the same family as finding 401. There
+is no LLM, no API key, and no legitimate reason for it to error on a plain
+string column. Verified: it returns `error=None`. The skip is now
+`assert result.error is None`.
+
+**Tests: 2 invariants added, both with teeth** (554 assertions across the tree,
+2 failing when the stub is restored). One rejects any collected test whose body
+is only a docstring and/or `pass`; the other rejects an unconditional
+module-level `pytest.mark.skip`. `skipif` and conditional `pytest.skip(...)` are
+untouched — those describe an environment, and the suite uses them correctly for
+`xmllint`, `tomli`, `bash` and pre-3.12 entry points.
+
+**My first version of that test had no teeth, and the reason is worth
+recording.** It enumerated files with `git ls-files`, so restoring the stub to
+disk after `git rm` left it untracked — and unchecked — while pytest would still
+collect and count it. A check narrower than the claim resting on it, which is
+the failure this audit has hit before. It now enumerates the filesystem, the way
+pytest does. That change also revealed that `git ls-files` is unreliable in this
+working tree: seven of my own committed test files do not appear in it, because
+commits made through a private `GIT_INDEX_FILE` leave the shared index stale.
+All seven are present in `HEAD`.

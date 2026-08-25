@@ -122,9 +122,16 @@ def test_research_source_hallucination_proxy_placeholder():
     )
     result = metric(df.select("citations"))
 
-    # Updated for MetricResult
-    if result.error:
-        pytest.skip(f"Skipping LLM test: {result.error}")
+    # This used to be `if result.error: pytest.skip("Skipping LLM test: ...")`,
+    # which made the test unable to fail for the one reason that matters: a
+    # broken metric returns an error, and the test would report "skipped".
+    #
+    # The guard also deferred to something that is not there. This metric runs
+    # a length-and-substring heuristic and says so itself - it logs "is a
+    # placeholder heuristic, not an LLM check" - so there is no LLM, no API
+    # key, and no legitimate reason for it to error on a plain string column.
+    # If it ever does, that is the bug this test exists to catch.
+    assert result.error is None, result.error
 
     assert result.details["count"] == 3
     assert result.details["plausible_count"] == 2
