@@ -128,18 +128,32 @@ class TestABadColsIsReportedByQuivraNotPolars:
         self, request, fixture, tmp_path, isolated_cache, caplog
     ):
         """A source-load failure never reaches `result.results`, so the message
-        is asserted where it is actually delivered."""
+        is asserted where it is actually delivered.
+
+        Since `572a3e4` moved validation ahead of execution, a bad `cols:` is a
+        preflight failure and propagates out of `quivra.validate()` rather than
+        being folded into a non-zero `exit_code`. Both properties this test
+        exists for survive that move - the run is not green, and the message
+        names the alias and the real column list - so they are asserted against
+        the raised error as well as the log.
+        """
         import quivra
+        from quivra.errors import QuivraError
 
         data = request.getfixturevalue(fixture)
         with caplog.at_level("ERROR"):
-            result = quivra.validate(
-                _config(tmp_path, data, "bad.yaml", ", cols: [id, nonexistent]", "id")
-            )
-        assert result.exit_code != 0
-        assert "requested column(s) not present" in caplog.text
-        assert "Available: id, name" in caplog.text
-        assert "unable to find column" not in caplog.text, (
+            with pytest.raises(QuivraError) as raised:
+                quivra.validate(
+                    _config(
+                        tmp_path, data, "bad.yaml", ", cols: [id, nonexistent]", "id"
+                    )
+                )
+
+        # The message must be quivra's, wherever it is delivered.
+        delivered = f"{raised.value}\n{caplog.text}"
+        assert "requested column(s) not present" in delivered
+        assert "Available: id, name" in delivered
+        assert "unable to find column" not in delivered, (
             "polars' own error pre-empted quivra's"
         )
 

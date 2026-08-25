@@ -13254,10 +13254,34 @@ has no loadable source at all, and that now escapes the planning loop. Before
 validation moved ahead of execution the same raise happened lazily, per task,
 where the executor could mark that task skipped and carry on.
 
-**Not fixed, deliberately.** The repair is not a `try`/`except`: it requires
-deciding how a source that failed to build is represented in the plan, so that
-`_plan_task` can bind dependent tasks as skipped while healthy tasks still plan
-and run. That is a structural decision inside a module its author landed in this
-session, and guessing at it would be worse than naming it. Recorded with the
-reproduction, the exact line, and the shape of the fix so it can be made
-deliberately.
+**Not fixed by me, deliberately.** The repair is not a `try`/`except`: it
+requires deciding how a source that failed to build is represented in the plan,
+so that `_plan_task` can bind dependent tasks as skipped while healthy tasks
+still plan and run. That is a structural decision inside a module its author
+landed in this session, and guessing at it would be worse than naming it. It was
+recorded with the reproduction, the exact line, and the shape of the fix.
+
+**Resolved by `623347a fix: preserve partial execution through planning`**, which
+landed after this entry and changed `planning.py` (+82 lines) — the module and
+loop named above — together with `pipeline_executor.py` and the JUnit and
+streaming tests. `e922b04 fix: preserve partial degradation semantics` covers
+the `dag.py` half. Re-verified afterwards rather than assumed: the manual
+reproduction now exits **6 (`PARTIAL_SUCCESS`)** on three consecutive runs, with
+`t_good` running and the `bad_ds` failure reported rather than aborting, and the
+whole affected area — `tests/integration/`, both ingest test files, and
+`test_history_persistence.py` — is **190 passed, 0 failed**.
+
+That also closes the observability loss recorded above: `623347a` touches
+`test_junit_ci_integration.py`, and the JUnit report is written again on a
+degraded run. Deciding *whether* a propagating error should skip configured
+outputs was the open question; it has been answered, so the note stands as
+history rather than as an outstanding concern.
+
+**A correction to how I nearly reported this.** On the next pass the test passed
+and my first instinct was that the finding had been wrong — a reproduction that
+stops reproducing usually means the observation was flawed, which is the failure
+this audit has hit before. Before amending anything I checked what had changed:
+`git log -1` on each file named in the finding pointed straight at two commits I
+had not seen. The finding was accurate and had been fixed. Checking the history
+before rewriting the record is what separated "I was wrong" from "someone fixed
+it", and those warrant opposite entries.
