@@ -41,7 +41,7 @@ def test_streaming_injection_iterative_column():
     """Test that streaming=True is injected into params for column metrics."""
     df = pl.LazyFrame({"col1": [1, 2, 3]})
     task = AnalysisTask(
-        name="test", dataset="ds", scope="each_column", default_metrics=["basic_stats"]
+        name="test", dataset="ds", scope="each_column", default_metrics=["column_mean"]
     )
     meta = {}
 
@@ -52,7 +52,9 @@ def test_streaming_injection_iterative_column():
         mock_exec.return_value = (MetricResult(value=3), 1.0)
         mock_get_funcs.return_value = [lambda x: x]
 
-        _evaluate_iterative_column_metrics(df, task, meta, streaming=True)
+        _evaluate_iterative_column_metrics(
+            df, task, meta, streaming=True, batch_metrics=False
+        )
 
         assert mock_exec.called
         # Check one of the calls

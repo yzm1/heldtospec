@@ -35,8 +35,8 @@ def test_apply_data_path_invalid():
     the un-navigated frame was handed back and every metric measured the wrong
     shape, while the run exited 0.
 
-        correct data_path  -> (0, {('row_count', 'id'): 3})
-        typo'd data_path   -> (0, {('row_count', 'results'): 1})
+        correct data_path  -> (0, {('column_cardinality', 'id'): 3})
+        typo'd data_path   -> (0, {('column_cardinality', 'results'): 1})
     """
     from quivra.errors import DataIngestError
 
@@ -64,8 +64,8 @@ def test_apply_data_path_empty_list():
 # `_apply_data_path` returned the original, un-navigated frame when the path
 # did not resolve. A typo silently changed what was being checked:
 #
-#     correct data_path  -> (0, {('row_count', 'id'): 3})
-#     typo'd data_path   -> (0, {('row_count', 'results'): 1})
+#     correct data_path  -> (0, {('column_cardinality', 'id'): 3})
+#     typo'd data_path   -> (0, {('column_cardinality', 'results'): 1})
 #
 # Three rows of items became one row of the raw wrapper, every metric measured
 # something else entirely, and the run still exited 0. The failure was logged
@@ -90,7 +90,7 @@ validate:
   - name: t
     dataset: s
     scope: each_column
-    checks: [row_count]
+    checks: [column_cardinality]
 """,
         encoding="utf-8",
     )
