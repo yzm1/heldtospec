@@ -12881,3 +12881,43 @@ pytest does. That change also revealed that `git ls-files` is unreliable in this
 working tree: seven of my own committed test files do not appear in it, because
 commits made through a private `GIT_INDEX_FILE` leave the shared index stale.
 All seven are present in `HEAD`.
+
+
+## `actions.py` — post-validation effects over the canonical result
+
+Files covered by this entry: `src/quivra/actions.py`.
+
+New since the `tests/` sweep began — it landed in `58dc0a0` — and read in full.
+**No finding.** Recorded with a caveat rather than a clean bill: the module is
+minutes old and its sibling test
+(`test_validation_result_has_no_metrics_or_summary_attribute`) is failing at the
+time of writing, so the contract it sits on may still move. What follows
+describes the code as it stands.
+
+**verified_clean:**
+
+- **The per-iteration closure capture is correct**, which is the defect this
+  shape usually carries. `write_output` binds `target=plugin_cls` and
+  `plugin_config=config` as keyword defaults rather than closing over the loop
+  variables, and `config` is a fresh `deepcopy` each iteration — so every action
+  writes to the plugin it was built for, not to the last one in the list.
+- **A required action that fails does change the exit code.** The generic
+  `except` branch records the failure without calling `promote_exit_code`, which
+  looked like the gate-that-does-not-gate family until I read `record_action`:
+  it promotes internally when `status == "failure" and required and
+  failure_exit_code is not None`. Checked rather than inferred from the call
+  site.
+- **`promote_exit_code` only ever escalates**, through `_exit_precedence`, so a
+  later low-severity outcome cannot mask an earlier failure. And it moves
+  `exit_code` while leaving `validation_exit_code` alone, so a failed delivery
+  cannot rewrite the data-quality verdict — the separation is deliberate and
+  documented in both methods.
+- **Cancellation and timeout re-raise after recording**, unlike ordinary action
+  failures which are logged and continue. That asymmetry is right: those two are
+  control-flow signals, not delivery failures, and swallowing them would let a
+  cancelled run carry on writing outputs.
+- **Output resolution happens before data computation.** A misspelled `type` or
+  an invalid retry policy raises `ConfigError` up front, listing the available
+  types, rather than failing after an expensive run — and unknown retry fields
+  are rejected explicitly instead of being silently dropped by `RetryPolicy`'s
+  constructor.
