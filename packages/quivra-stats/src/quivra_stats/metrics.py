@@ -2,12 +2,14 @@ import numpy as np
 import polars as pl
 from scipy import stats
 
+from quivra.capabilities import MetricInputMode
 from quivra.metric_result import MetricResult
 from quivra.registry import register
 
 
 @register(
     description="Calculate Population Stability Index (PSI) between two columns. Measures drift.",
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "actual": {
             "type": str,
@@ -148,6 +150,7 @@ class PopulationStabilityIndex:
 
 @register(
     description="Calculate Kolmogorov-Smirnov (KS) statistic between two columns. Measures distance between CDFs.",
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "actual": {"type": str, "required": True, "description": "Actual column"},
         "expected": {"type": str, "required": True, "description": "Reference column"},

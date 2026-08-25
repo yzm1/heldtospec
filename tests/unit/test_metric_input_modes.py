@@ -9,6 +9,11 @@ the same failed threshold was counted repeatedly.
 from __future__ import annotations
 
 import datetime as dt
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import polars as pl
 import pytest
@@ -18,7 +23,9 @@ from quivra.config import AnalysisTask, DataSourceDefinition, FileSource, RootCo
 from quivra.errors import ConfigError, ExitCode
 from quivra.metric_loader import discover_and_load_all_metrics
 from quivra.planning import build_execution_plan
-from quivra.registry import get_metric_metadata
+from quivra.registry import get_metric_metadata, register
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture
@@ -60,6 +67,64 @@ def test_builtin_input_modes_are_explicit():
         get_metric_metadata("column_null_percentage").input_mode
         is MetricInputMode.COLUMN
     )
+
+
+def test_registration_rejects_an_unknown_input_mode():
+    with pytest.raises(ConfigError, match="input_mode must be one of"):
+
+        @register(input_mode="row")
+        def impossible_mode(frame):
+            return frame
+
+
+@pytest.mark.parametrize(
+    ("package", "expected"),
+    [
+        (
+            "quivra_stats",
+            {"ks_test": "slice", "population_stability_index": "slice"},
+        ),
+        ("quivra_ml", {"linreg_r2": "predictor_target"}),
+        (
+            "quivra_llm",
+            {
+                "reasoning_quality_assessment_llm": "column",
+                "reasoning_consistency_heuristic": "slice",
+            },
+        ),
+    ],
+)
+def test_optional_package_metrics_declare_their_input_modes(package, expected):
+    package_source = REPO_ROOT / "packages" / package.replace("_", "-") / "src"
+    environment = os.environ.copy()
+    environment["PYTHONPATH"] = os.pathsep.join(
+        [str(package_source), environment.get("PYTHONPATH", "")]
+    )
+    code = f"""
+import json
+import quivra.metrics
+import {package}
+from quivra.registry import get_metric_metadata
+expected = {expected!r}
+print('__INPUT_MODES__' + json.dumps({{
+    name: get_metric_metadata(name).input_mode.value for name in expected
+}}))
+"""
+
+    completed = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=REPO_ROOT,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    payload = next(
+        line.removeprefix("__INPUT_MODES__")
+        for line in completed.stdout.splitlines()
+        if line.startswith("__INPUT_MODES__")
+    )
+    assert json.loads(payload) == expected
     assert (
         get_metric_metadata("pearson_r").input_mode is MetricInputMode.PREDICTOR_TARGET
     )

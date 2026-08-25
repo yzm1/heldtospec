@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import polars as pl
 
+from quivra.capabilities import MetricInputMode
 from quivra.metric_result import MetricResult
 from quivra.registry import register
 
 
-@register
+@register(input_mode=MetricInputMode.PREDICTOR_TARGET)
 class LinRegR2:
     name = "linreg_r2"
 

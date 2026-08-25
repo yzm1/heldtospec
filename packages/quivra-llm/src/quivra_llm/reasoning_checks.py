@@ -3,6 +3,7 @@ import re
 
 import polars as pl
 
+from quivra.capabilities import MetricInputMode
 from quivra.metric_result import MetricResult
 from quivra.registry import register
 
@@ -63,7 +64,7 @@ class ReasoningQualityAssessmentLLM:
         return MetricResult(value=avg_score, details={"count": count})
 
 
-@register
+@register(input_mode=MetricInputMode.SLICE)
 class ReasoningConsistencyHeuristic:
     # ... (attributes remain the same) ...
     name = "reasoning_consistency_heuristic"
