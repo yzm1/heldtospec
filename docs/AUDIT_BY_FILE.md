@@ -12204,7 +12204,7 @@ earlier in this audit. The extension copy still carried the pre-fix code:
 act_data = data[actual].drop_nulls()
 exp_data = data[expected].drop_nulls()
 
-if len(data) == 0:                      # the frame, not the series
+if len(data) == 0:  # the frame, not the series
     return MetricResult(value=None, error="Empty DF")
 ```
 
@@ -12825,6 +12825,7 @@ pytestmark = pytest.mark.skip(
     reason="Skipping _apply_data_path unit tests - covered by integration"
 )
 
+
 def test_apply_data_path_simple():
     pass
 ```
@@ -12956,7 +12957,7 @@ same class**. The prometheus one carries a single attribute where the real
 dataclass has eleven:
 
 ```python
-class MockValidationResult:          # test_output_prometheus.py
+class MockValidationResult:  # test_output_prometheus.py
     def __init__(self, data):
         self.results = pl.DataFrame(data)
 ```
@@ -13042,8 +13043,10 @@ catch.** `docs/LIBRARY_USAGE.md` gives this as the complete pattern:
 ```python
 try:
     result = quivra.validate("quivra.yaml")
-except quivra.ConfigError as exc: ...
-except quivra.QuivraError as exc: ...
+except quivra.ConfigError as exc:
+    ...
+except quivra.QuivraError as exc:
+    ...
 ```
 
 `ingest/core.py` raised the **builtin** `FileNotFoundError` at two sites, and
@@ -13689,6 +13692,23 @@ forces whoever added it to classify it. That is the failure mode that produced
 reports `{'newly slice': [], 'no longer slice': ['row_count']}` — the case the
 circular test missed. Adding an unclassified metric reports `registry has 84
 metrics, expected 83. Classify the new metric's input_mode in this file.`
+
+**Finding 419 — MEDIUM (fixed): the golden-set test was correct alone but
+order-dependent in the complete suite.** Its `_registry()` helper loaded the
+built-ins into the live process registry and copied everything already there.
+Three earlier tests deliberately register temporary metrics —
+`demo_scaled_count_for_test`, `probe_custom_metric_for_lineage`, and
+`test_cross_count` — without all using the cleanup fixture. A standalone run
+saw 83 reviewed metrics; the authoritative full-suite order saw 86 and failed
+all assertions derived from the registry. That made the new gate itself a
+source of nondeterminism.
+
+The helper now snapshots the live registry, clears it through the public test
+API, reconstructs the built-in registrations, copies that isolated result, and
+restores the original registry in a `finally` block. A fifth regression test
+registers a temporary SLICE metric first and proves it cannot enter the golden
+set. The contract therefore tests the shipped registry regardless of what ran
+before it, without mutating state observed by later tests.
 
 **Numbering note.** The commit that added these tests (`292d938`) calls this
 finding 416 in its message. That number was taken concurrently by the other

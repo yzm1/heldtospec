@@ -27,7 +27,7 @@ which is the failure mode that produced 411.
 
 from quivra.capabilities import MetricInputMode
 from quivra.metric_loader import discover_and_load_all_metrics
-from quivra.registry import _REGISTRY
+from quivra.registry import _REGISTRY, clear_registry, register
 
 # Every metric that consumes a whole slice. Adding a metric to the registry
 # fails the count assertion below; classify it here (or leave it COLUMN
@@ -81,8 +81,15 @@ REGISTERED_METRIC_COUNT = 83
 
 
 def _registry():
-    discover_and_load_all_metrics()
-    return dict(_REGISTRY)
+    """Return a fresh built-in registry without leaking global test state."""
+    original_registry = dict(_REGISTRY)
+    try:
+        clear_registry()
+        discover_and_load_all_metrics()
+        return dict(_REGISTRY)
+    finally:
+        clear_registry()
+        _REGISTRY.update(original_registry)
 
 
 def test_the_registry_size_is_pinned_so_additions_are_noticed():
@@ -107,7 +114,8 @@ def test_the_slice_metrics_are_exactly_the_reviewed_set():
 def test_the_predictor_target_metrics_are_exactly_the_reviewed_set():
     registry = _registry()
     actual = {
-        n for n, m in registry.items()
+        n
+        for n, m in registry.items()
         if m.input_mode is MetricInputMode.PREDICTOR_TARGET
     }
     assert actual == PREDICTOR_TARGET_METRICS
@@ -120,3 +128,14 @@ def test_everything_else_is_column_by_deliberate_default():
     column = {n for n, m in registry.items() if m.input_mode is MetricInputMode.COLUMN}
     assert column == set(registry) - SLICE_METRICS - PREDICTOR_TARGET_METRICS
     assert column, "no COLUMN metrics; the sets above have swallowed the registry"
+
+
+def test_temporary_registrations_cannot_pollute_the_golden_set(registry_cleanup):
+    """The contract must remain deterministic in the full test-suite order."""
+
+    @register(input_mode=MetricInputMode.SLICE)
+    def _temporary_slice_metric_for_registry_isolation(_data):
+        return 1.0
+
+    assert "_temporary_slice_metric_for_registry_isolation" in _REGISTRY
+    assert "_temporary_slice_metric_for_registry_isolation" not in _registry()
