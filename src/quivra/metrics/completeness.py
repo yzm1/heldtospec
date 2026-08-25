@@ -3,6 +3,7 @@
 
 import polars as pl
 
+from quivra.capabilities import MetricInputMode
 from quivra.log import logger
 from quivra.metric_result import MetricResult
 from quivra.registry import register
@@ -19,6 +20,7 @@ class DuplicateRowCount:
     """
 
     name = "duplicate_row_count"
+    input_mode = MetricInputMode.SLICE
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
         try:

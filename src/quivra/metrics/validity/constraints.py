@@ -1,5 +1,6 @@
 import polars as pl
 
+from quivra.capabilities import MetricInputMode
 from quivra.log import logger
 from quivra.metric_result import MetricResult
 from quivra.registry import MetricCategory, register
@@ -7,6 +8,7 @@ from quivra.registry import MetricCategory, register
 
 @register(
     description="Check uniqueness of specified key columns (primary key constraint)",
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "columns": {
             "type": list,
@@ -80,6 +82,7 @@ def unique_key_check(df: pl.LazyFrame, columns: list) -> MetricResult:
 @register(
     category=MetricCategory.VALIDITY,
     description="Evaluates a Polars expression on the DataFrame.",
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "expression": {
             "type": str,

@@ -15,6 +15,7 @@ import math
 
 import polars as pl
 
+from quivra.capabilities import MetricInputMode
 from quivra.metric_result import MetricResult
 from quivra.registry import MetricCategory, register
 
@@ -22,6 +23,7 @@ from quivra.registry import MetricCategory, register
 @register(
     description="Pearson correlation between each predictor column and the target",
     category=MetricCategory.CORRELATION,
+    input_mode=MetricInputMode.PREDICTOR_TARGET,
     parameters={
         "min_abs_correlation": {
             "type": float,

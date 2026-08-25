@@ -1,5 +1,6 @@
 import polars as pl
 
+from quivra.capabilities import MetricInputMode
 from quivra.metric_result import MetricResult
 from quivra.registry import register
 
@@ -125,6 +126,7 @@ class SchemaMatch:
     """
 
     name = "schema_match"
+    input_mode = MetricInputMode.SLICE
 
     def __call__(
         self, df: pl.LazyFrame, expected_schema: dict[str, str]
@@ -167,6 +169,7 @@ class ColumnExistence:
     """
 
     name = "column_existence"
+    input_mode = MetricInputMode.SLICE
 
     def __call__(self, df: pl.LazyFrame, required_columns: list[str]) -> MetricResult:
         schema = df.collect_schema()
@@ -192,6 +195,7 @@ class NoExtraColumns:
     """
 
     name = "no_extra_columns"
+    input_mode = MetricInputMode.SLICE
 
     def __call__(self, df: pl.LazyFrame, allowed_columns: list[str]) -> MetricResult:
         schema = df.collect_schema()
@@ -220,6 +224,7 @@ class RowCountRange:
     """
 
     name = "row_count_range"
+    input_mode = MetricInputMode.SLICE
 
     def __call__(
         self, df: pl.LazyFrame, min_rows: int | None = None, max_rows: int | None = None
@@ -239,7 +244,7 @@ class RowCountRange:
         return MetricResult(value=0, details={"actual_rows": count})
 
 
-@register
+@register(input_mode=MetricInputMode.SLICE)
 def schema_drift(df: pl.LazyFrame, reference_schema: dict[str, str]) -> MetricResult:
     """Detect schema drift by comparing current schema to a reference schema.
 

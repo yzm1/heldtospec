@@ -3,6 +3,7 @@
 
 import polars as pl
 
+from quivra.capabilities import MetricInputMode
 from quivra.errors import MetricError
 from quivra.log import logger  # Import logger
 from quivra.metric_result import MetricResult
@@ -34,6 +35,7 @@ class JudgeExpertScoreConsistency:
     """
 
     name = "judge_expert_score_consistency"
+    input_mode = MetricInputMode.SLICE
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
         required_cols = ["judge_score", "mean_expert_score"]

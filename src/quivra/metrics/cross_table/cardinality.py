@@ -1,5 +1,6 @@
 import polars as pl
 
+from quivra.capabilities import MetricInputMode
 from quivra.metric_result import MetricResult
 from quivra.registry import register
 
@@ -59,6 +60,7 @@ def _get_cardinality(
 
 @register(
     description="Detect the cardinality of a join relationship (1:1, N:1, 1:N, N:M)",
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "column": {
             "type": str,
@@ -122,6 +124,7 @@ def join_cardinality(
 
 @register(
     description="Verify that the join cardinality matches the expected type",
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "column": {"type": str, "required": True},
         "parent": {"type": str, "required": True},
@@ -176,6 +179,7 @@ def cardinality_match(
 
 @register(
     description="Identify keys that violate the expected cardinality constraint",
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "column": {"type": str, "required": True},
         "parent": {"type": str, "required": True},
@@ -275,6 +279,7 @@ def cardinality_violations(
 
 @register(
     description="Calculate the cardinality ratio (FK:PK) between child and parent tables",
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "column": {
             "type": str,

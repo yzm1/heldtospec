@@ -5,7 +5,7 @@ from enum import Enum
 from functools import wraps
 from typing import Any, Callable, TypeVar, cast, overload
 
-from .capabilities import ScopeCapability
+from .capabilities import MetricInputMode, ScopeCapability
 from .errors import (
     ConfigError,
     MetricError,
@@ -114,6 +114,7 @@ class MetricMetadata:
         description: Optional human-readable description
         category: Metric category (use MetricCategory enum values or string)
         capabilities: Set of ScopeCapability requirements for this metric
+        input_mode: Shape consumed by one invocation of the metric
         returns: Type description of the metric's return value (for documentation)
         parameters: Optional parameter schema for parameterized metrics.
                    Schema format: {"param_name": {"type": <type>, "required": bool, ...}}
@@ -124,6 +125,7 @@ class MetricMetadata:
     description: str | None = None
     category: str | MetricCategory = MetricCategory.OTHER
     capabilities: set[ScopeCapability] | None = None
+    input_mode: MetricInputMode = MetricInputMode.COLUMN
     returns: str = "MetricResult"
     parameters: dict[str, dict[str, Any]] | None = None
     can_batch: bool = False
@@ -261,6 +263,7 @@ def register(
     description: str | None = None,
     category: str | MetricCategory = MetricCategory.OTHER,
     capabilities: set[ScopeCapability] | None = None,
+    input_mode: MetricInputMode | str | None = None,
     returns: str = "MetricResult",
     parameters: dict[str, dict[str, Any]] | None = None,
 ) -> _RegisterTarget: ...
@@ -273,6 +276,7 @@ def register(
     description: str | None = None,
     category: str | MetricCategory = MetricCategory.OTHER,
     capabilities: set[ScopeCapability] | None = None,
+    input_mode: MetricInputMode | str | None = None,
     returns: str = "MetricResult",
     parameters: dict[str, dict[str, Any]] | None = None,
 ) -> Callable[[_RegisterTarget], _RegisterTarget]: ...
@@ -284,6 +288,7 @@ def register(
     description: str | None = None,
     category: str | MetricCategory = MetricCategory.OTHER,
     capabilities: set[ScopeCapability] | None = None,
+    input_mode: MetricInputMode | str | None = None,
     returns: str = "MetricResult",
     parameters: dict[str, dict[str, Any]] | None = None,
 ) -> Any:
@@ -346,6 +351,9 @@ def register(
             their built-in module; external metrics default to
             ``MetricCategory.OTHER``.
         capabilities: Set of ScopeCapability requirements for the metric
+        input_mode: Input shape for each invocation. Defaults to ``column``;
+            metrics that consume a complete slice or predictor/target pair
+            must declare that mode explicitly.
         returns: Type description of the metric's return value (default: "MetricResult")
         parameters: Optional parameter schema for parameterized metrics.
                    Format: {"param_name": {"type": <type>, "required": bool, ...}}
@@ -427,6 +435,32 @@ def register(
                 set(final_capabilities) if final_capabilities else set()
             )
 
+        configured_input_mode = input_mode
+        if configured_input_mode is None:
+            configured_input_mode = getattr(
+                metric_obj_instance_or_func,
+                "input_mode",
+                None,
+            )
+        if configured_input_mode is None:
+            if ScopeCapability.PROVIDES_PREDICTOR_TARGET_PAIR in final_capabilities:
+                configured_input_mode = MetricInputMode.PREDICTOR_TARGET
+            elif final_capabilities & {
+                ScopeCapability.PROVIDES_AGGREGATE_SLICE,
+                ScopeCapability.PROVIDES_FULL_DATASOURCE,
+            }:
+                configured_input_mode = MetricInputMode.SLICE
+            else:
+                configured_input_mode = MetricInputMode.COLUMN
+        try:
+            final_input_mode = MetricInputMode(configured_input_mode)
+        except ValueError as error:
+            choices = ", ".join(mode.value for mode in MetricInputMode)
+            raise ConfigError(
+                f"Metric '{metric_name}': input_mode must be one of {choices}; "
+                f"got {configured_input_mode!r}"
+            ) from error
+
         final_category = _resolve_category(target, metric_name, category)
 
         if metric_name in _REGISTRY:
@@ -437,6 +471,7 @@ def register(
                 existing_metadata.description == metric_description
                 and existing_metadata.category == final_category
                 and existing_metadata.capabilities == final_capabilities
+                and existing_metadata.input_mode == final_input_mode
                 and existing_metadata.returns == returns
                 and existing_metadata.parameters == parameters
             ):
@@ -467,6 +502,7 @@ def register(
             description=metric_description,
             category=final_category,
             capabilities=final_capabilities,
+            input_mode=final_input_mode,
             returns=returns,
             parameters=parameters,
             can_batch=can_batch,

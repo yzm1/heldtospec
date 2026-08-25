@@ -1,11 +1,13 @@
 import polars as pl
 
+from quivra.capabilities import MetricInputMode
 from quivra.metric_result import MetricResult
 from quivra.registry import register
 
 
 @register(
     description="Ratio (0-1) of child rows whose FK exists in the parent table",
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "column": {
             "type": str,
@@ -147,6 +149,7 @@ def referential_integrity(
 
 @register(
     description="Count of DISTINCT foreign key values missing from a literal parent list (legacy)",
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "fk_column": {
             "type": str,
@@ -247,6 +250,7 @@ def referential_integrity_legacy(
 
 @register(
     description="Percentage (0-100) of child rows whose FK is missing from a literal parent list",
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "fk_column": {
             "type": str,
@@ -348,6 +352,7 @@ def referential_integrity_percentage(
 
 @register(
     description="Count foreign key values that don't exist in parent table (orphan rows)",
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "column": {
             "type": str,
@@ -482,6 +487,7 @@ def orphan_count(
 
 @register(
     description="Return sample rows with orphan FK values for debugging (rows that fail referential integrity)",
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "column": {
             "type": str,
@@ -619,6 +625,7 @@ def orphan_rows(
 
 @register(
     description="Ratio (0-1) of parent table values that are referenced by the child table",
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "column": {
             "type": str,
@@ -761,6 +768,7 @@ def lookup_coverage(
 
 @register(
     description="Ratio (0-1) of foreign key column values that are NULL",
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "column": {
             "type": str,

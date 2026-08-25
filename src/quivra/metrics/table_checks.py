@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 
 import polars as pl
 
+from quivra.capabilities import MetricInputMode
 from quivra.log import logger
 from quivra.metric_result import MetricResult
 from quivra.registry import register
@@ -9,6 +10,7 @@ from quivra.registry import register
 
 @register(
     description="Check if columns appear in the expected order",
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "expected_columns": {
             "type": list,
@@ -128,6 +130,7 @@ class PrimaryKeyValid:
     """
 
     name = "primary_key_valid"
+    input_mode = MetricInputMode.SLICE
 
     def __call__(self, df: pl.LazyFrame, key_columns: list[str]) -> MetricResult:
         schema = df.collect_schema()
@@ -171,6 +174,7 @@ class PrimaryKeyValid:
 
 @register(
     description="Check if the data is fresh (most recent timestamp is within max_age_seconds)",
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "timestamp_col": {
             "type": str,
@@ -271,6 +275,7 @@ def freshness_check(
 
 @register(
     description="Check if partitions are roughly equal sized",
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "partition_cols": {
             "type": list,

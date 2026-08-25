@@ -5,9 +5,7 @@ from typing import Any
 import polars as pl
 from polars.exceptions import PolarsError
 
-from quivra.capabilities import (
-    ScopeCapability,
-)
+from quivra.capabilities import MetricInputMode, ScopeCapability
 from quivra.log import logger
 from quivra.metric_result import MetricResult
 from quivra.registry import register
@@ -468,6 +466,7 @@ class ValueAnomalyZScore:
 
 @register(
     description="Detect anomalous row counts by comparing against expected baselines",
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "expected_count": {
             "type": int,

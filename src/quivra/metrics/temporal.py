@@ -1,5 +1,6 @@
 import polars as pl
 
+from quivra.capabilities import MetricInputMode
 from quivra.log import logger
 from quivra.metric_result import MetricResult
 from quivra.registry import register
@@ -157,6 +158,7 @@ class DuplicateTimestamps:
     description=(
         "Count of rows where the start timestamp is later than the end timestamp"
     ),
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "start_column": {
             "type": str,
@@ -507,6 +509,7 @@ DEFAULT_MAX_AGE_HOURS = 24.0
 
 @register(
     description="Report dataset age in hours since the most recent timestamp",
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "max_age_hours": {
             "type": float,

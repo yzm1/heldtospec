@@ -1,11 +1,13 @@
 import polars as pl
 
+from quivra.capabilities import MetricInputMode
 from quivra.metric_result import MetricResult
 from quivra.registry import register
 
 
 @register(
     description="Check if a composite key (multiple columns) is unique across the dataset",
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "columns": {
             "type": list,
@@ -72,6 +74,7 @@ def composite_key_unique(
 
 @register(
     description="Check uniqueness of join key columns before joining - validates that keys suitable for joining are unique",
+    input_mode=MetricInputMode.SLICE,
     parameters={
         "columns": {
             "type": list,

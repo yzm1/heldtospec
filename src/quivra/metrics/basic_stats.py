@@ -4,6 +4,7 @@ from typing import Any
 
 import polars as pl
 
+from quivra.capabilities import MetricInputMode
 from quivra.log import logger
 from quivra.metric_result import MetricResult
 from quivra.registry import register
@@ -34,6 +35,7 @@ class DataExistsInSlice:
     """Checks if a DataFrame slice contains any data rows. Returns 1 if rows > 0, else 0."""
 
     name = "data_exists_in_slice"
+    input_mode = MetricInputMode.SLICE
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
         # Check if the schema itself is empty or if collecting 1 row yields nothing
@@ -49,6 +51,7 @@ class RowCount:
     """Counts the total number of rows in the DataFrame slice."""
 
     name = "row_count"
+    input_mode = MetricInputMode.SLICE
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
         # Optimization: Use select(pl.len()) to count rows without materializing full dataframe

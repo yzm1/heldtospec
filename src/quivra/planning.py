@@ -24,7 +24,7 @@ import polars as pl
 
 from .actions import ResultAction
 from .cancellation import CancellationToken
-from .capabilities import ScopeCapability
+from .capabilities import MetricInputMode, ScopeCapability
 from .config import AnalysisTask, FileSource, RootConfig
 from .config.utils import get_all_metrics_from_task, parse_metric_spec
 from .dag import build_dataset
@@ -92,6 +92,7 @@ class PlannedMetric:
     parameters_json: str
     columns: tuple[str, ...]
     capabilities: tuple[str, ...]
+    input_mode: MetricInputMode
     plugin: PluginIdentity
 
 
@@ -456,6 +457,13 @@ def _plan_task(
     for metric_name, parameters in metric_specs:
         metadata_for_metric = get_metric_metadata(metric_name)
         validate_metric_parameters(metric_name, parameters)
+        _validate_metric_input_mode(
+            task,
+            metric_name,
+            parameters,
+            metadata_for_metric.input_mode,
+            scope.provides_capabilities,
+        )
         _validate_metric_binding(
             task,
             metadata_for_metric.callable,
@@ -484,6 +492,7 @@ def _plan_task(
                         for capability in metadata_for_metric.capabilities or ()
                     )
                 ),
+                input_mode=metadata_for_metric.input_mode,
                 plugin=_implementation_identity(
                     "quivra.metrics", metric_name, metadata_for_metric.callable
                 ),
@@ -509,6 +518,47 @@ def _plan_task(
         validators=planned_validators,
         references=tuple(sorted(task.references.items())),
     )
+
+
+def _validate_metric_input_mode(
+    task: AnalysisTask,
+    metric_name: str,
+    parameters: Mapping[str, Any],
+    input_mode: MetricInputMode,
+    scope_capabilities: set[ScopeCapability],
+) -> None:
+    """Reject a metric/scope pairing whose invocation shape is ambiguous."""
+    if input_mode is MetricInputMode.COLUMN:
+        if ScopeCapability.ITERATES_OVER_COLUMNS not in scope_capabilities:
+            raise ConfigError(
+                f"Task '{task.name}' metric '{metric_name}' requires column input, "
+                f"but aggregate scope '{task.scope}' does not iterate columns"
+            )
+        return
+
+    if input_mode is MetricInputMode.PREDICTOR_TARGET:
+        if ScopeCapability.PROVIDES_PREDICTOR_TARGET_PAIR not in scope_capabilities:
+            raise ConfigError(
+                f"Task '{task.name}' metric '{metric_name}' requires "
+                f"predictor/target input, which scope '{task.scope}' does not provide"
+            )
+        return
+
+    if ScopeCapability.PROVIDES_PREDICTOR_TARGET_PAIR in scope_capabilities:
+        raise ConfigError(
+            f"Task '{task.name}' metric '{metric_name}' requires slice input, but "
+            f"scope '{task.scope}' yields predictor/target pairs"
+        )
+
+    if any(
+        _metric_spec_matches(spec, metric_name, parameters)
+        for rule in task.column_metrics
+        for spec in rule.metrics
+    ):
+        raise ConfigError(
+            f"Task '{task.name}' metric '{metric_name}' requires slice input and "
+            "cannot be used in a column-specific rule"
+        )
 
 
 def _plan_validators(

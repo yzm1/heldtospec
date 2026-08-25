@@ -221,8 +221,9 @@ analysis_tasks:
     cfg: RootConfig = load_configs_from_paths([cfg_path])
     results_df, exit_code, _ = run_pipeline(cfg)
 
-    # 5 error results (one per column) + 1 summary error row = 6 total
-    assert results_df.height == 6
+    # This metric requires the full datasource, so it runs once rather than
+    # being duplicated for every column. The task summary adds one error row.
+    assert results_df.height == 2
     assert results_df.filter(pl.col("metric") == "TASK_EXECUTION_ERROR").height == 1
     assert "DATASOURCE_ERROR" not in results_df["metric"].to_list()
     # Filter to just the metric error rows (exclude the summary error row)

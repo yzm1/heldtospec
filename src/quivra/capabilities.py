@@ -1,6 +1,21 @@
 from enum import Enum, auto
 
 
+class MetricInputMode(str, Enum):
+    """Shape a metric consumes each time it is evaluated.
+
+    Scope capabilities describe what a scope can produce.  Input mode answers
+    the separate dispatch question: whether a metric consumes one selected
+    column, the complete slice, or a predictor/target pair.  Keeping these
+    concepts separate lets one window contain both per-column checks and a
+    single aggregate check without duplicating the aggregate per column.
+    """
+
+    COLUMN = "column"
+    SLICE = "slice"
+    PREDICTOR_TARGET = "predictor_target"
+
+
 class ScopeCapability(Enum):
     """
     Defines the features or characteristics of the data slice that a

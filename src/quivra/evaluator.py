@@ -18,6 +18,7 @@ from quivra.validation.thresholds import (
 )
 
 from .cancellation import CancellationToken
+from .capabilities import MetricInputMode
 from .config import AnalysisTask, ColumnMetricRule, MetricSpec
 from .config.utils import parse_metric_spec
 from .errors import ExitCode
@@ -141,18 +142,36 @@ def _evaluate_slice_aggregate(
     streaming: bool = False,
     **kwargs: Any,
 ) -> list[dict[str, Any]]:
-    """Evaluates metrics for the 'slice_aggregate' strategy."""
+    """Evaluate configured slice metrics once for this slice."""
+    return _evaluate_metric_specs_on_slice(
+        slice_lf,
+        task_config,
+        meta_info,
+        task_config.default_metrics,
+        references=references,
+        streaming=streaming,
+    )
+
+
+def _evaluate_metric_specs_on_slice(
+    slice_lf: pl.LazyFrame,
+    task_config: AnalysisTask,
+    meta_info: dict[str, Any],
+    metric_specs: list[MetricSpec],
+    *,
+    references: dict[str, pl.LazyFrame] | None = None,
+    streaming: bool = False,
+) -> list[dict[str, Any]]:
+    """Evaluate the supplied metric specs exactly once on a complete slice."""
     results: list[dict[str, Any]] = []
-    if not task_config.default_metrics:
+    if not metric_specs:
         logger.warning(
             f"AnalysisTask '{task_config.name}' (slice_aggregate): No default_metrics defined. Skipping slice."
         )
         return results
 
     # Parse metrics into (name, params) tuples
-    metrics_with_params = [
-        parse_metric_spec(spec) for spec in task_config.default_metrics
-    ]
+    metrics_with_params = [parse_metric_spec(spec) for spec in metric_specs]
 
     for m_name, params in metrics_with_params:
         # Inject streaming param if enabled
@@ -170,7 +189,7 @@ def _evaluate_slice_aggregate(
         results.append(
             {
                 **meta_info,
-                "column": meta_info.get("column_range_applied", "N/A_SLICE_AGGREGATE"),
+                "column": meta_info.get("column_range_applied"),
                 "metric": m_name,
                 "duration_ms": round(duration_ms, 3),
                 **processed_result,
@@ -285,6 +304,26 @@ def _evaluate_iterative_column_metrics(  # Covers column_global, grouped_column_
 
     batch_items: list[tuple[str, str, dict[str, Any], pl.Expr, dict[str, Any]]] = []
 
+    # An iterative scope may carry both shapes. Slice metrics run once here;
+    # column metrics continue through the column loop below.
+    slice_specs = [
+        spec
+        for spec in task_config.default_metrics
+        if get_metric_metadata(parse_metric_spec(spec)[0]).input_mode
+        is MetricInputMode.SLICE
+    ]
+    if slice_specs:
+        results.extend(
+            _evaluate_metric_specs_on_slice(
+                slice_lf,
+                task_config,
+                meta_info,
+                slice_specs,
+                references=references,
+                streaming=streaming,
+            )
+        )
+
     for col_name in current_cols:
         # Returns list[tuple[str, dict]]
         metrics_with_params = _metrics_for_col(
@@ -297,6 +336,10 @@ def _evaluate_iterative_column_metrics(  # Covers column_global, grouped_column_
             continue
 
         for m_name, params in metrics_with_params:
+            if get_metric_metadata(m_name).input_mode is not MetricInputMode.COLUMN:
+                # Planning rejects a non-column metric in an explicit column
+                # rule. A slice metric from the default list has already run.
+                continue
             # Inject streaming param if enabled
             if streaming:
                 params = params.copy()
