@@ -6,15 +6,34 @@ time limits on operations. The implementation uses threading for cross-platform
 compatibility (signal-based timeouts only work on Unix and in the main thread).
 """
 
+import math
 import threading
 import time
 from typing import Any
 
 from ..errors import QuivraError
+from ..errors import TimeoutExpiredError as CanonicalTimeoutExpiredError
 
 
-class TimeoutExpiredError(QuivraError):
+class TimeoutExpiredError(CanonicalTimeoutExpiredError):
     """Raised when a timeout expires.
+
+    Subclasses `quivra.errors.TimeoutExpiredError` deliberately. This class used
+    to derive straight from `QuivraError`, so it was unrelated to the canonical
+    one beyond a shared base - and `cli/main.py`'s exit-code table matches the
+    canonical type. The `isinstance` test was always False, the mapping fell
+    through to its CONFIG_ERROR default, and an expired timeout reported
+    "Configuration Error" with exit 1 instead of ExitCode.TIMEOUT_ERROR (8).
+
+    Two classes with one name, where the wrong one silently wins - findings 399
+    and 400 in exception types rather than metric names.
+
+    Kept as a subclass rather than replaced by the canonical class, because the
+    two have genuinely different contracts: this one exposes `.seconds` and
+    `.operation` as attributes and formats a clean message, while the canonical
+    one carries them in `details` and appends them to the text. Six tests rely
+    on the former. Inheriting fixes the dispatch without changing what callers
+    see.
 
     Attributes:
         seconds: The timeout duration that was exceeded.
@@ -78,7 +97,14 @@ class TimeoutContext:
             ValueError: If seconds is not positive.
         """
         if seconds <= 0:
-            raise ValueError(f"Timeout must be positive, got {seconds}")
+            raise ValueError(f"Timeout must be a finite positive number, got {seconds}")
+        if not math.isfinite(seconds):
+            # NaN and the infinities all pass `seconds > 0` or fail it in ways
+            # that produce a nonsense deadline: `monotonic() + inf` never
+            # expires, and `+ nan` compares False against everything, so
+            # `is_expired` stays False forever - a timeout that silently does
+            # not time out.
+            raise ValueError(f"Timeout must be a finite positive number, got {seconds}")
 
         self.seconds = seconds
         self.operation = operation

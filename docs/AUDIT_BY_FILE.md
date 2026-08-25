@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 437 |
+| Numbered findings recorded chronologically | 439 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -14521,3 +14521,60 @@ matter.** Two hundred thousand rows across three columns, run four ways:
 Compared on exit code, status, violation count and every result row. The
 compound case matters most: streaming and parallelism interact, and a mode that
 is individually safe can still diverge when combined. It does not here.
+
+
+**Finding 438 — HIGH (fixed): `--timeout` did nothing at all.** A twelve-task run
+taking **22.9 seconds** completed normally under `--timeout 1`, exiting 0 with no
+mention of a timeout anywhere in the output.
+
+`TimeoutContext.__enter__` is what sets `_deadline`. `cli/main.py` *constructed*
+the context and never entered it, so `_deadline` stayed `None`, `is_expired`
+returned `False` forever, and the three `timeout_ctx.check()` calls the
+evaluator was faithfully making could never raise. Measured directly:
+
+```
+constructed, not entered   _deadline=None   is_expired=False   (after expiry)
+entered as a context manager                is_expired=True    check() raises
+```
+
+`timeout/__init__.py`'s own docstring shows the intended shape —
+`with timeout_ctx or NullTimeoutContext():` — so the call site had simply
+diverged from the documented usage. Fixed with an `ExitStack` that holds the
+context open for the run.
+
+**Getting there required rejecting two false readings of my own measurements.**
+First, `--timeout 1` on a 2.07s run looked like proof — until isolating startup
+showed the interpreter alone takes 2.17s, so the pipeline was finishing well
+inside the budget and exit 0 was *correct*. Second, `--timeout 0.5` on a 1.6s
+pipeline still passed, which looked conclusive until the cooperative design
+explained it: with a single task there is nowhere to poll between units of work.
+Only a twelve-task, 22.9-second run rules out both explanations. Two plausible
+reproductions that would each have been wrong.
+
+**Finding 439 — HIGH (fixed): even once the timeout fired, it reported the wrong
+exit code.** With the context entered, an expired run exited **1**
+(CONFIG_ERROR) and rendered "❌ Configuration Error — Check your configuration
+file". `ExitCode.TIMEOUT_ERROR` is 8, and `cli/main.py`'s mapping table contains
+`(TimeoutExpiredError, ExitCode.TIMEOUT_ERROR)`.
+
+The table was matching a **different class of the same name**:
+
+```
+quivra.errors.TimeoutExpiredError            <- what the exit-code table matches
+quivra.timeout.context.TimeoutExpiredError   <- what check() actually raises
+same class: False
+```
+
+Both subclass `QuivraError`, so the exception was caught; neither is a subclass
+of the other, so `isinstance` was False and the mapping fell through to its
+CONFIG_ERROR default. Two classes with one name, where the wrong one silently
+wins — findings 399 and 400 in exception types rather than metric names, and
+the reason a CI job could not distinguish "your config is broken" from "this
+took too long".
+
+**Fixed by subclassing rather than merging**, after trying the merge and
+watching six tests fail. The two contracts genuinely differ: the local class
+exposes `.seconds` and `.operation` as attributes and formats a clean message,
+while the canonical one carries them in `details` and appends them to the text.
+Inheriting fixes the dispatch and changes nothing callers see. Verified end to
+end: a timeout now exits **8**, and a run inside its budget still exits **0**.

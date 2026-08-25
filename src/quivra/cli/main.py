@@ -11,6 +11,7 @@ import multiprocessing
 import os
 import pstats
 import sys
+from contextlib import ExitStack
 import time
 from argparse import Namespace
 from concurrent.futures import Executor, ProcessPoolExecutor
@@ -602,10 +603,26 @@ def main() -> None:
 
     # Setup signal handling and timeout
     token = CancellationToken()
-    with SignalHandler(token) as sig_handler:
+    with SignalHandler(token) as sig_handler, ExitStack() as _timeout_stack:
         timeout_ctx = None
         if args.timeout:
-            timeout_ctx = TimeoutContext(seconds=args.timeout)
+            # Entered, not merely constructed. `TimeoutContext.__enter__` is
+            # what sets `_deadline`; without it `is_expired` reads
+            # `_deadline is None` and returns False forever, so `check()` never
+            # raises and `--timeout` did nothing at all.
+            #
+            # Measured before the fix: a twelve-task run taking 22.9s exited 0
+            # under `--timeout 1`, with no timeout mentioned anywhere in the
+            # output. The evaluator was calling `timeout_ctx.check()` at three
+            # points the whole time; the context it was checking had no
+            # deadline.
+            #
+            # `timeout/__init__.py`'s own docstring shows the intended shape,
+            # `with timeout_ctx or NullTimeoutContext():` - this is that, held
+            # open for the length of the run.
+            timeout_ctx = _timeout_stack.enter_context(
+                TimeoutContext(seconds=args.timeout)
+            )
 
         pool_executor: Executor | None = None
         use_parallel = args.parallel or (args.workers > 1)
