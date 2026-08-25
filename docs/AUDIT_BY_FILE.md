@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 433 |
+| Numbered findings recorded chronologically | 434 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -14275,3 +14275,52 @@ lists each one, and `MigrationResult.success_rate` returns `None` rather than
 100% for an empty suite — a docstring there records that reporting
 "Success Rate 100.0%" beside "Supported Expectations 0" was a previous defect.
 Nothing is dropped without being named.
+
+
+**Finding 434 — HIGH (fixed): `column_skewness` and `column_kurtosis` returned
+NaN as a success for any constant column, so every threshold on them passed
+silently.** Both guard their result with `if x is None`, which is the shape
+polars returns for an empty or all-null column. For a column with **no
+variance** — a single value, or every value the same — polars returns **NaN**,
+and the guard does not recognise it:
+
+```
+column_skewness   single     value=NaN   error=None
+column_skewness   constant   value=NaN   error=None
+column_kurtosis   single     value=NaN   error=None
+column_kurtosis   constant   value=NaN   error=None
+column_skewness   empty      value=None  error='Could not calculate skewness...'
+```
+
+A constant column is ordinary production data, not an edge case, and
+`column_skewness: {max: 2}` passed on every one of them: every comparison
+against NaN is False, so the gate never fires. The `None` branch was written for
+exactly this situation and simply did not know the shape polars actually
+returns. Fixed by extending each guard to `is None or math.isnan(...)`, which
+routes both into the error message that already existed.
+
+**This was found by property testing, and that is the point of the entry.**
+Every static sweep in this audit had passed over these two metrics. The case
+that exposes them — a column whose values are all equal — is one nobody had
+thought to write down, which is precisely what generative testing is for. A new
+property asserts the universal contract at the source: *no metric may return NaN
+with `error=None`*, the other half of the threshold-layer guard added for
+finding 399. It failed on its first execution.
+
+**And the first version of that property test found only one of the two.** Its
+filter selected metrics declaring no parameters at all, which silently excluded
+`column_kurtosis` — whose only parameter, `excess`, has a default and needs no
+configuration. One line of over-narrow filtering hid an identical defect in a
+sibling metric. The filter now selects metrics with no *required* parameters,
+taking the sweep from 36 metrics to 53, and catches both.
+
+**Teeth: 2 of 53.** Against the previous code the property fails naming both
+`column_skewness` and `column_kurtosis`; against the fix all 53 pass, and the
+existing 14 property tests still pass alongside.
+
+**One mistake worth recording.** My edit added `math.isnan` and asserted
+`"import math" in source` before writing — which matched a substring elsewhere
+in the file rather than a real import, so the module had no `math` and *every*
+call returned `name 'math' is not defined`. The verification caught it
+immediately because the healthy case broke too, which is the value of checking
+the guard alongside the defect rather than only the defect.

@@ -1,3 +1,4 @@
+import math
 import numpy as np
 import polars as pl
 
@@ -472,7 +473,17 @@ def column_skewness(df: pl.LazyFrame) -> MetricResult:
         # Polars has native skew() function
         skewness = df.select(pl.col(col_name).skew()).collect().item()
 
-        if skewness is None:
+        # Polars answers `None` for an empty or all-null column, but **NaN**
+        # when the input has no variance to be asymmetric about - a single
+        # value, or a constant column. Skewness is undefined in both cases, and
+        # a constant column is ordinary real data rather than an edge case.
+        #
+        # NaN must not be returned as a value: every threshold comparison
+        # against it is False, so `column_skewness: {max: 2}` passed silently on
+        # every constant column. That is finding 399's family, and the `None`
+        # branch below was already written for exactly this situation - it just
+        # did not recognise the shape polars actually returns.
+        if skewness is None or math.isnan(skewness):
             return MetricResult(
                 value=None, error="Could not calculate skewness (insufficient data?)"
             )
@@ -523,7 +534,10 @@ def column_kurtosis(df: pl.LazyFrame, excess: bool = True) -> MetricResult:
         # fisher parameter: True = excess kurtosis (normal=0), False = Pearson's (normal=3)
         kurtosis = df.select(pl.col(col_name).kurtosis(fisher=excess)).collect().item()
 
-        if kurtosis is None:
+        # Same as `column_skewness` above: polars returns NaN, not None, when
+        # the column has no variance. Returning that as a value makes every
+        # threshold on kurtosis pass silently.
+        if kurtosis is None or math.isnan(kurtosis):
             return MetricResult(
                 value=None, error="Could not calculate kurtosis (insufficient data?)"
             )
