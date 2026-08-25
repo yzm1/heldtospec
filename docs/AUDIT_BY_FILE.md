@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 431 |
+| Numbered findings recorded chronologically | 432 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -14172,3 +14172,39 @@ miniature: a hand-written stand-in tells you about your stand-in.
 **Tests: 4 added, 3 with teeth.** The fourth is a guard — an undamaged store
 must still return its data — because the obvious over-fix is to swallow errors
 broadly and return less than was asked for.
+
+
+**Finding 432 — LOW (fixed): the audit's own inventory gate measured the git
+index, so it failed while the document was correct.**
+`test_audit_inventory_matches_the_current_source_tree` counted lines with
+`git show :path` — the **index** — and compared that against the figure written
+in the Method section. Measured across the three things those numbers could mean:
+
+```
+index     44,726     <- what the gate compared against
+HEAD      44,828     <- what the document says
+worktree  44,897
+```
+
+The document was right. The gate was reading developer-local mutable state:
+anything staged makes it disagree, and in a shared checkout an index left behind
+by another session makes it disagree by a lot. It has now produced four
+unrelated failures in this session, each needing investigation to conclude that
+nothing was wrong.
+
+**A gate that cries wolf is worse than no gate**, because the next real drift
+gets the same shrug as the last four false ones. Counting from `HEAD` is
+deterministic, matches the tree the document is committed alongside, and is
+identical to the index in CI, where the checkout is clean.
+
+**I nearly did the wrong thing twice here.** The obvious move was to edit the
+document until the gate went green — which would have made it *wrong* by 102
+lines, since the gate was the thing that was off. The second was to refresh the
+shared index, which would have destroyed whatever the other session had staged;
+its `git diff --cached` showed 552 deletions against HEAD, which is what a stale
+index looks like, but "looks like" is not "is". Fixing the measurement was the
+only option that neither corrupted the document nor touched someone else's
+state.
+
+Teeth: with the fix in place, planting a wrong line count in the Method section
+still fails the gate, so it has not been weakened into agreement.

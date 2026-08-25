@@ -194,14 +194,23 @@ def test_audit_inventory_matches_the_current_source_tree() -> None:
         text=True,
     )
     tracked = {path for path in completed.stdout.splitlines() if path}
-    indexed = subprocess.run(
-        ["git", "show", *(f":{path}" for path in sorted(tracked))],
+    # Counted from HEAD rather than from the index (`git show :path`). The index
+    # is developer-local mutable state: anything staged - or, in a shared
+    # checkout, an index left behind by another session - makes this disagree
+    # with the committed tree the document describes. It did exactly that here,
+    # reporting 44,726 against a HEAD of 44,828 and a worktree of 44,897, so the
+    # gate failed while the document was correct.
+    #
+    # HEAD is deterministic, matches what the document is committed alongside,
+    # and is identical to the index in CI, where the checkout is clean.
+    committed = subprocess.run(
+        ["git", "show", *(f"HEAD:{path}" for path in sorted(tracked))],
         cwd=REPO_ROOT,
         check=True,
         capture_output=True,
         text=True,
     )
-    line_count = indexed.stdout.count("\n")
+    line_count = committed.stdout.count("\n")
 
     text = (REPO_ROOT / "docs" / "AUDIT_BY_FILE.md").read_text(encoding="utf-8")
     markers = set(re.findall(r"\*\*Codex rescan — `(src/quivra/[^`]+\.py)`:.*", text))
