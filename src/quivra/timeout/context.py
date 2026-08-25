@@ -11,7 +11,6 @@ import threading
 import time
 from typing import Any
 
-from ..errors import QuivraError
 from ..errors import TimeoutExpiredError as CanonicalTimeoutExpiredError
 
 

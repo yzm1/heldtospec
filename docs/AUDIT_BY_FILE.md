@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 441 |
+| Numbered findings recorded chronologically | 442 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -14717,8 +14717,9 @@ connection_uri: postgres://u:PWDLEAK123@h/db
 webhook_url: https://hooks.slack.com/services/T00/B00/XXXXSECRETTOKEN99
 ```
 
-Every other path masked the same values — the run log, `--plan`, and the
-`--store-results` history database were all checked and all clean. Only the
+Every other path masked the same values — the run log and the
+`--store-results` history database were checked and were clean. **The claim
+in this entry that `--plan` was also clean was wrong; see finding 442.** Only the
 command whose entire purpose is to print the configuration leaked it, which is
 the worst place for the gap to be: a user runs `--show-resolved` to paste output
 into a bug report.
@@ -14752,3 +14753,51 @@ and under `--redact-secrets`; one asserts the opt-out still works; one guards
 against over-redaction — the structure must remain readable and the URI host
 survives, so a wrong connection string is still diagnosable, with only the
 password masked.
+
+
+**Finding 442 — HIGH (fixed): `--plan` printed the database password too, and
+finding 441 wrongly recorded that it did not.** The plan table renders each load
+step as a sentence built in `dry_run.py`:
+
+```
+│ load_db │ load │ Load data source 'db' from                │
+│         │      │ DB:postgres://u:PWDLEAK123@nosuchhost.i…  │
+```
+
+The raw `connection_uri`, password and all. `--plan` is the command you run to
+understand what a config will do before running it, and the table is exactly the
+thing people paste into bug reports and PR descriptions.
+
+**I had checked `--plan` while investigating 441 and recorded it as clean.** It
+was not. The probe config I used at the time had its database source arranged so
+no load step for it was ever rendered, so the string I was grepping for could not
+have appeared whatever the code did — an absence of evidence I read as evidence
+of absence. Re-running the same check against a config where the DB source
+*does* produce a step took one command and showed the leak immediately. The
+correction is applied in 441's text rather than by rewriting it, so the wrong
+claim and its correction both stay on the record.
+
+**How it was found:** by turning 441 into an invariant instead of a fix. Rather
+than patching the one path, I swept every CLI surface that emits config-derived
+text — default run, `--dry-run`, `--plan`, `--explain`, `-vvv`, `--log-format
+json` — against one config carrying a database password *and* a Slack webhook
+token, and grepped each output for both secrets. Six surfaces, one leak. The
+sweep is what made the shallow earlier check visible; a second targeted look at
+`--plan` alone would probably have repeated the same mistake.
+
+Fixed at the source in `_plan_sources`, so every consumer of `PlanStep` is
+covered rather than just the Rich table. The host is deliberately preserved —
+`postgres://u:[REDACTED]@dbhost.internal:5432/analytics` — because a wrong
+hostname is the most common thing a plan gets read to diagnose.
+
+**Also hardened, not a defect:** `main.py` gated log redaction on
+`getattr(args, "redact_secrets", False)`. `parse_args` always sets that
+attribute, so the fallback is unreachable today and no leak was demonstrated —
+but a `False` default means the failure mode of omission is *unredacted logs*.
+Now `True`, with a comment saying why.
+
+**Tests: 2 added, 1 with teeth.** One asserts the password is absent from every
+step description, issue and source name in the plan. The other guards against
+over-redaction — host, port, database and scheme must survive, or the step stops
+being worth printing. The second passes at the pre-fix state by construction;
+that is the point of it.

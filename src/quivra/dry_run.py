@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from .config import RootConfig
 from .errors import ConfigError
+from .redaction import redact_text
 
 if TYPE_CHECKING:
     pass
@@ -105,7 +106,11 @@ class DryRunExecutor:
                 if hasattr(f, "path"):
                     paths.append(f.path)
                 elif hasattr(f, "connection_uri"):
-                    paths.append(f"DB:{f.connection_uri}")
+                    # The plan is printed to a terminal and pasted into bug
+                    # reports; a connection URI carries its password inline.
+                    # `redact_text` masks the password and keeps the host, so
+                    # the step stays diagnosable.
+                    paths.append(f"DB:{redact_text(f.connection_uri)}")
 
             desc = f"Load data source '{ds.name}'"
             if paths:

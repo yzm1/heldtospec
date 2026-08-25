@@ -11,17 +11,16 @@ import multiprocessing
 import os
 import pstats
 import sys
-from contextlib import ExitStack
 import time
 from argparse import Namespace
 from concurrent.futures import Executor, ProcessPoolExecutor
+from contextlib import ExitStack
 from pathlib import Path
 from typing import cast
 
 from rich.console import Console
 from rich.progress import Progress
 
-from ..redaction import redact_text
 from ..actions import (
     ResultAction,
     configured_output_actions,
@@ -43,6 +42,7 @@ from ..errors import (
 from ..health import HealthServer
 from ..log import logger
 from ..metric_loader import discover_and_load_all_metrics
+from ..redaction import redact_text
 from ..resources import cleanup_registry
 from ..retry import RetryPolicy
 from ..sampling import SamplingConfig, SamplingStrategy
@@ -208,7 +208,11 @@ def main() -> None:
     if completion_exit_code is not None:
         sys.exit(completion_exit_code)
 
-    redact = getattr(args, "redact_secrets", False)
+    # Fail closed. `parse_args` always sets this (BooleanOptionalAction,
+    # default=True) so the fallback is unreachable today, but a False
+    # default means any future caller building a Namespace by hand gets
+    # unredacted logs by omission.
+    redact = getattr(args, "redact_secrets", True)
 
     configure_logging(
         verbosity=args.verbose,
