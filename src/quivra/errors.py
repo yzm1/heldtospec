@@ -176,15 +176,29 @@ class DataIngestError(QuivraError):
         super().__init__(message, details=details, **kwargs)
 
 
-class FileNotFoundError_(DataIngestError):
-    """Raised when a data file cannot be found."""
+class FileNotFoundError_(DataIngestError, FileNotFoundError):
+    """Raised when a data file cannot be found.
 
-    def __init__(self, path: str | Path, **kwargs: Any) -> None:
-        super().__init__(
-            f"File not found: {path}",
-            source=path,
-            **kwargs,
-        )
+    Inherits from **both** hierarchies deliberately. `docs/LIBRARY_USAGE.md`
+    gives `except quivra.QuivraError` as the complete way to handle a run that
+    could not proceed, but `ingest/core.py` raised the builtin
+    `FileNotFoundError`, which is not one - so a caller following the documented
+    pattern exactly got an uncaught exception the moment a source path was
+    wrong.
+
+    That was inert while the runner caught broadly and turned the failure into a
+    result. Once validation moved ahead of execution and the error propagated
+    out of `quivra.validate()`, it stopped being inert.
+
+    Deriving from the builtin as well keeps every existing `except
+    FileNotFoundError` working - including `validator.py`'s - so this widens what
+    can be caught rather than moving it.
+
+    Takes a full message like its siblings rather than a bare path. It used to
+    format `f"File not found: {path}"` itself, which cannot carry the
+    did-you-mean suggestions the ingest layer builds; nothing referenced the
+    class, so the signature was free to change.
+    """
 
 
 class UnsupportedFormatError(DataIngestError):

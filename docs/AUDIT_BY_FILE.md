@@ -105,7 +105,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 248 |
 | Current paths with an inline rescan marker | 248 of 248 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 408 |
+| Numbered findings recorded chronologically | 410 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -13005,3 +13005,89 @@ against 14 spec'd ones, but the output plugins — the consumers where contract
 drift actually bites — use hand-written classes rather than permissive mocks, so
 a wrong attribute raises `AttributeError` instead of returning a truthy `Mock`.
 The failure mode here was drift, not silence.
+
+
+**Finding 409 — HIGH (fixed): the `table:` shorthand copied threshold and
+validator gates onto the generated task without removing them from the parent,
+so the parent declared rules for metrics it never computes.** The splitter's own
+docstring states the intended rule — "Thresholds and validators whose metric
+names appear in `table:` now travel with them. **Entries naming other metrics
+stay behind**" — and the code implements only the first half. Matching entries
+travel *and* stay. Measured, for
+
+```yaml
+checks: [column_null_percentage]
+table:  [row_count]
+validators: {row_count: {type: min, params: {min_value: 100}}}
+```
+
+```
+task 't'              metrics=[column_null_percentage]  validators={row_count: ...}
+task 't_table_checks' metrics=[row_count]               validators={row_count: ...}
+```
+
+The parent task carries a gate for `row_count`, which only the generated task
+computes.
+
+**This was inert for as long as an unmatched gate was ignored, and became fatal
+the moment it was not.** `572a3e4` moved validation ahead of execution, and the
+new planner rejects a task declaring rules for metrics it does not run — so the
+duplicate turned five passing tests into `ConfigError: Task 't' defines
+thresholds/validators for metrics that ...`. The new check is **right**; it
+found a real inconsistency that had been sitting there.
+
+Fixed by removing gates from the parent once they have travelled, with one
+deliberate exception: a metric named in both `checks:` and `table:` is computed
+by both tasks, so its gate belongs on both and is kept. All 10 tests in
+`test_config_table_shorthand.py` pass.
+
+**Finding 410 — HIGH (fixed): `quivra.validate()` raised a bare
+`FileNotFoundError`, which the documented error-handling contract cannot
+catch.** `docs/LIBRARY_USAGE.md` gives this as the complete pattern:
+
+```python
+try:
+    result = quivra.validate("quivra.yaml")
+except quivra.ConfigError as exc: ...
+except quivra.QuivraError as exc: ...
+```
+
+`ingest/core.py` raised the **builtin** `FileNotFoundError` at two sites, and
+`issubclass(FileNotFoundError, QuivraError)` is `False` — so a caller following
+the documentation exactly got an uncaught exception the moment a source path was
+wrong.
+
+**And the right class already existed, unused.** `errors.py` defines
+`FileNotFoundError_(DataIngestError)` with the docstring "Raised when a data
+file cannot be found", and nothing in `src/` or `tests/` referenced it. The
+export existed; the wiring did not — the same shape as finding 397.
+
+Like 409, this was masked while the runner caught broadly and turned failures
+into results, and surfaced when `572a3e4` let errors propagate out of
+`validate()`.
+
+Fixed by deriving `FileNotFoundError_` from **both** `DataIngestError` and the
+builtin `FileNotFoundError`, so `except QuivraError` and `except
+FileNotFoundError` both catch it — this widens what can be caught rather than
+moving it, and `validator.py`'s existing catch keeps working. Its signature now
+takes a full message like its siblings rather than a bare path, because the old
+one could not carry the did-you-mean suggestions the ingest layer builds; since
+nothing referenced the class, the signature was free to change. Verified:
+`isinstance(exc, QuivraError)` and `isinstance(exc, FileNotFoundError)` are both
+true and the suggestions survive.
+
+**Seven tests remain red, and they are a contract question rather than a bug —
+left for the author of the refactor.** `test_ingest_data_path.py`,
+`test_ingest_schema_cache_not_poisoned.py`, `test_history_persistence.py` and
+`test_scope_slice_meta_keys.py` all assert the *old* contract: that a bad
+`data_path`, a bad `cols`, or a missing file produces a **failed run** rather
+than an exception. After `572a3e4` these propagate. Whether that is the intended
+new library contract is a design decision belonging to the refactor's author,
+and rewriting seven tests to match a contract that may still be moving would
+bury the question rather than answer it.
+
+One consequence is worth surfacing explicitly, because it is a loss rather than
+a relocation: `test_a_failing_run_is_not_recorded_as_success` now fails with a
+missing history database. When ingest fails, **no run is recorded at all**, where
+previously the failure was written to history. A failed run that leaves no trace
+is worse than one that exits non-zero.

@@ -7,7 +7,7 @@ from polars.exceptions import PolarsError
 
 from ..cancellation import CancellationToken
 from ..config import DatabaseSource, FileSource
-from ..errors import ConfigError, DataIngestError
+from ..errors import ConfigError, DataIngestError, FileNotFoundError_
 from ..log import logger
 from ..progress import ProgressCallback
 from ..retry import RetryPolicy, execute_with_retry
@@ -108,14 +108,14 @@ def load_source(
                     error_msg += "\n\nDid you mean one of these?\n  " + "\n  ".join(
                         suggestions
                     )
-                raise FileNotFoundError(error_msg)
+                raise FileNotFoundError_(error_msg)
             extension = _get_extension(fs.path)
             table_directory = file_path.is_dir() and extension in {
                 ".delta",
                 ".iceberg",
             }
             if not file_path.is_file() and not table_directory:
-                raise FileNotFoundError(
+                raise FileNotFoundError_(
                     f"Path is not a file: {file_path} (alias: '{fs.alias}')"
                 )
         elif is_glob and not is_remote:

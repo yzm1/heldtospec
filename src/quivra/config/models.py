@@ -657,6 +657,16 @@ class RuntimeConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+
+def _metric_names(metrics: Any) -> set[str]:
+    """Names of the metrics in a task field, which may hold strings or models."""
+    if not metrics:
+        return set()
+    return {
+        metric if isinstance(metric, str) else getattr(metric, "name", "")
+        for metric in metrics
+    }
+
 class RootConfig(BaseModel):
     """
     Root configuration for Quivra.
@@ -780,6 +790,11 @@ class RootConfig(BaseModel):
                 for name, config in (task.validators or {}).items()
                 if name in table_metrics
             }
+            carried_thresholds = {
+                name: rule
+                for name, rule in task.thresholds.items()
+                if name in table_metrics
+            }
 
             new_tasks.append(
                 AnalysisTask(
@@ -787,15 +802,33 @@ class RootConfig(BaseModel):
                     data_source_name=task.data_source_name,
                     scope="table",
                     default_metrics=task.table,
-                    thresholds={
-                        name: rule
-                        for name, rule in task.thresholds.items()
-                        if name in table_metrics
-                    },
+                    thresholds=carried_thresholds,
                     validators=carried_validators or None,
                 )
             )
             existing_names.add(generated_name)
+
+            # A gate that travelled must not also stay behind. Copying without
+            # removing left the parent declaring a rule for a metric it does
+            # not compute:
+            #
+            #   checks: [column_null_percentage]   table: [row_count]
+            #   validators: {row_count: ...}
+            #     -> parent task 't' kept the row_count validator
+            #
+            # That was inert while unmatched gates were ignored, and became a
+            # hard `ConfigError` once validation moved ahead of execution and
+            # started rejecting rules naming metrics the task never runs.
+            #
+            # A metric named in both `checks:` and `table:` is computed by both
+            # tasks, so its gate belongs on both and is deliberately kept.
+            own_metrics = _metric_names(task.default_metrics) | _metric_names(
+                task.column_metrics
+            )
+            for name in set(carried_validators) - own_metrics:
+                task.validators.pop(name, None)
+            for name in set(carried_thresholds) - own_metrics:
+                task.thresholds.pop(name, None)
 
         self.analysis_tasks = new_tasks
         return self
