@@ -45,5 +45,7 @@ validate:
       population_stability_index: {max: 0.25}
 ```
 
-Installing the package registers both names through the `quivra.metrics`
-entry-point group.
+Current Quivra core releases register both configured metric names. This
+package retains the `KSTest` and `PopulationStabilityIndex` classes for direct
+import compatibility, but does not register duplicate implementations that
+would replace the maintained core metrics during discovery.

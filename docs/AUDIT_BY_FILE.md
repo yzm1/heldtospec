@@ -12136,7 +12136,7 @@ documented back-compat shim (`_DeprecatedResearchSourceUrlValidity`) that warns
 and forwards. Both cost more to check than to assert, which is the point.
 
 
-## `packages/` — the three companion distributions (16 source files, 1,579 LOC)
+## `packages/` — the three companion distributions (16 source files, 1,633 LOC)
 
 Files covered by this entry so far: `packages/quivra-stats/pyproject.toml`,
 `packages/quivra-stats/src/quivra_stats/__init__.py`,
@@ -12161,25 +12161,27 @@ Files covered by this entry so far: `packages/quivra-stats/pyproject.toml`,
 **A scope gap, stated plainly.** This audit's Method section declares its tree
 as `src/quivra`, and its inventory test enforces exactly that. But `packages/`
 is not test scaffolding — it is three separately-published distributions
-(`quivra-llm`, `quivra-ml`, `quivra-stats`, 16 source files, 1,579 LOC) that
-register into core through the `quivra.metrics` entry-point group and are built,
+(`quivra-llm`, `quivra-ml`, `quivra-stats`, 16 source files, 1,633 LOC).
+The ML and LLM packages register their unique metrics through the
+`quivra.metrics` entry-point group; the stats package retains direct-import
+compatibility classes without registering duplicates. All three are built,
 tested and `twine check`ed by the `extensions` matrix in `.github/workflows/ci.yml`.
 It ships. Before this entry it had **zero** mentions in this document. The
 248-file coverage claim was accurate for what it measured and silent about what
 it did not — which is the failure mode this audit keeps finding elsewhere, so
 it is recorded here rather than quietly widened.
 
-**Finding 399 — HIGH (fixed): `packages/quivra-stats` is a stale fork of two
-core metrics, and installing it replaces core's fixed implementations with the
-unfixed ones.** This is the finding; the NaN bug below is what the staleness
+**Finding 399 — HIGH (fixed): `packages/quivra-stats` was a stale fork of two
+core metrics, and installing it replaced core's fixed implementations with the
+unfixed copies.** This was the finding; the NaN bug below is what the staleness
 cost.
 
-`src/quivra/metrics/stats.py` already defines `ks_test` and
-`population_stability_index`. `packages/quivra-stats` defines two classes with
-**the same two `name` attributes**, and registers them through the
-`quivra.metrics` entry-point group. Metric discovery loads built-ins first and
-entry points second, and `register` lets the later one win, so the extension
-overwrites core. Measured:
+`src/quivra/metrics/stats.py` already defined `ks_test` and
+`population_stability_index`. `packages/quivra-stats` defined two classes with
+**the same two `name` attributes**, and registered them through the
+`quivra.metrics` entry-point group. Metric discovery loaded built-ins first and
+entry points second, and `register` let the later one win, so the extension
+overwrote core. Measured before the fix:
 
 ```
 after core discovery     ks_test -> quivra.metrics.stats
@@ -12243,11 +12245,14 @@ avoiding NaN.
 value is a real result rather than an absent one, and a test pins that so the
 fix cannot quietly widen into rejecting everything unusual.
 
-**Not fixed, because it is a maintainer decision:** whether
-`packages/quivra-stats` should exist at all now that core ships the same two
-metrics under the same names. Deduplicating means either deleting the
-distribution or renaming its metrics, and both are breaking changes for anyone
-who installed it. Recorded, not chosen.
+**Duplicate registration is now fixed without deleting the compatibility
+package.** The package no longer publishes a `quivra.metrics` entry point and
+its two compatibility classes no longer carry `@register`. Direct imports of
+`quivra_stats.KSTest` and `PopulationStabilityIndex` remain available, while
+configured `ks_test` and `population_stability_index` checks resolve to the
+maintained core implementations. A subprocess regression test records the
+registry origins before and after importing `quivra_stats`, so either decorator
+returning will fail CI.
 
 **A survey I ran, got wrong, and re-ran — recorded because the wrong version was
 convincing.** To decide whether the systemic fix was justified I swept the
@@ -12271,42 +12276,21 @@ checking why the two disagreed is what uncovered the duplicate-registration
 finding above. The lesson is the one this document keeps relearning: a passing
 observation is not a verified mechanism.
 
-**Tests: 45 added, 9 with teeth.** Nine in `tests/unit/` for the threshold layer
-(4 fail at HEAD), six in `packages/quivra-stats/tests/` for the null handling
-(3 fail at HEAD), and thirty for **parity with core** (2 fail at HEAD).
-
-The parity file is the one that matters for this finding. It does not restate
-what either implementation should return — it runs both across seven scenarios
-and asserts they agree, so the *next* divergence fails in CI instead of
-shipping. Against the stale fork it reports exactly the defect:
-
-```
-all_null_actual: core errored but this package succeeded
-quivra_stats.metrics.KSTest returned NaN as a success on all_null_actual
-```
-
-It also pins the premise the finding rests on — that both classes carry the
-same `name`, which is what makes one shadow the other — so if the duplication
-is ever resolved by renaming, the test says so rather than silently passing.
-
-Three of the remaining tests are guards rather than reproductions: infinity must
-still gate, partial nulls must not be refused, and ordinary values and the
-documented boolean path must be untouched. The package tests do run in CI — the
-`extensions` matrix in `.github/workflows/ci.yml` installs `quivra` and then
-each distribution, and runs pytest against its own `tests/` directory, which is
-also what makes the parity comparison possible there.
+**Current tests pin both layers of the resolution.** The extension suite covers
+the directly importable compatibility classes, including all-null and partial-
+null inputs. Core tests cover threshold handling for NaN and infinity. The
+registry-origin subprocess test proves that importing the package leaves both
+configured names owned by `quivra.metrics.stats`, which is the invariant that
+prevents a future copy from silently displacing core again.
 
 **verified_clean:**
 
 - **`quivra_stats/__init__.py` re-exports both metrics and both names resolve**,
   checked the way finding 397's test checks core's. The omission that finding
   was about does not exist here.
-- **The entry point `stats = "quivra_stats.metrics"` names a module, not a
-  package.** `_load_metrics_from_package_or_module` handles that case explicitly
-  — no `__path__`, so it imports the module and relies on the decorators firing
-  — and loading it by hand does register both metrics, which is how the
-  overwrite above was demonstrated. Stated as the mechanism, not inferred from
-  the names being present.
+- **The package has no `quivra.metrics` entry point.** Its public classes remain
+  available through `quivra_stats`, and installing it cannot insert either
+  duplicate into the registry.
 - **`maintainers@quivra.dev`** in the authors block is the same placeholder
   flagged earlier in this audit for the sibling distributions. Unchanged, and
   still a maintainer decision.
@@ -12380,12 +12364,11 @@ the answer, and a test covers exactly that. Fewer than two surviving rows now
 reports how many rows there were before the drop, which the old
 "Insufficient data" message could not say.
 
-**Not fixed, because it is a maintainer decision:** whether these distributions
-should ship metrics that core already ships. Three packages, three name
-collisions in two of them, and the resolution — delete, rename, or make core
-defer — is a breaking change either way. Recorded, not chosen. What is fixed is
-the part that is unambiguously wrong: a package installed to *add* capability
-must not silently remove one.
+**The collision pattern is resolved consistently.** `quivra-ml` keeps its
+directly importable `PearsonR` compatibility class without registering it, and
+`quivra-stats` now does the same for both duplicate classes. The packages keep
+their public Python imports; only unique extension metrics enter the registry,
+so installing an extension cannot replace core behavior.
 
 **Tests: 11 added, 7 with teeth.** They pin the cause, not just the symptom: one
 asserts the registered `pearson_r` still resolves to `quivra.metrics.correlation`,
@@ -13120,12 +13103,12 @@ error should also skip the outputs the user configured is a separate one, and
 worth deciding deliberately rather than inheriting.
 
 
-**Finding 411 — MEDIUM (recorded, not fixed): a table-level metric is fanned
-across every column under the `windowed` scope, so each window reports it once
-per column and every threshold violation is counted twice.** `row_count` answers
-a question about a table, not about a column. Under `scope: table` it behaves
-correctly — one record, `column=None`. Under `scope: windowed` it is emitted
-once per column of the frame:
+**Finding 411 — MEDIUM (fixed; chronology preserved below): a table-level metric
+was fanned across every column under the `windowed` scope, so each window
+reported it once per column and every threshold violation was counted twice.**
+`row_count` answers a question about a table, not about a column. Before the
+fix, under `scope: table` it behaved correctly — one record, `column=None` — but
+under `scope: windowed` it was emitted once per column of the frame:
 
 ```
 scope=table     height=1   column=[None]
@@ -13137,9 +13120,9 @@ scope=windowed  height=6   for 3 windows:
   ...
 ```
 
-The values are identical because the metric never depended on the column; only
-the label differs, and the label is meaningless. With
-`thresholds: {row_count: {min: 5}}` the run reports **six** violations for three
+The values were identical because the metric never depended on the column; only
+the label differed, and the label was meaningless. With
+`thresholds: {row_count: {min: 5}}` the run reported **six** violations for three
 windows:
 
 ```
@@ -13147,9 +13130,9 @@ Threshold violation: row_count on ts: 1.0 min 5.0
 Threshold violation: row_count on amount: 1.0 min 5.0     <- same window
 ```
 
-Double-counted failures with a column name attached to a metric that has no
-column. A wider frame makes it worse: the same window would report the same
-violation once per column.
+This produced double-counted failures with a column name attached to a metric
+that had no column input. A wider frame made it worse: the same window reported
+the same violation once per column.
 
 **How it surfaced — and a correction, because the explanation I gave here was
 wrong.** My own fixture in `test_scope_slice_meta_keys.py` paired
@@ -13172,13 +13155,11 @@ the invalid pairing had gone unnoticed; its `df.height == 3` also conflated the
 window count with the record count, and now asserts
 `df["window_start"].n_unique() == 3`, which is what it was for.
 
-**Not fixed, deliberately.** The fan-out is in `_evaluate_slice_aggregate`,
-inside the area `572a3e4` and `5adb380` are actively reshaping, and changing how
-metrics map to columns there has a blast radius well beyond this defect. The fix
-is to emit a metric without `ITERATES_OVER_COLUMNS` requirements once per slice
-with `column=None`, as the `table` scope already does — recorded here with a
-reproduction so it can be done deliberately rather than as a side effect of a
-test repair.
+**Original disposition, later superseded.** The fan-out was initially left in
+place because the evaluation paths were being reshaped concurrently. The later
+input-mode design fixed it directly: slice metrics now execute once per slice
+with `column=None`, and the regression coverage described below pins that
+behavior.
 
 
 ## `planning.py` and `plugin_contract.py` — plan-time validation and the plugin contract
@@ -13242,9 +13223,9 @@ else; what follows is what was checked rather than assumed.
   is over-strict; both surfaced defects that predate them.
 
 
-**Finding 412 — HIGH (recorded, not fixed): `degradation: {continue_on_error:
-true}` is now ignored for a dataset that fails to load entirely, and the data
-failure is presented as a configuration error.** This is separate from the
+**Finding 412 — HIGH (fixed; original reproduction below): `degradation:
+{continue_on_error: true}` was ignored for a dataset that failed to load
+entirely, and the data failure was presented as a configuration error.** This is separate from the
 raise-versus-report contract question, and more serious, because the user
 explicitly asked for degradation and did not get it.
 
@@ -13286,12 +13267,10 @@ has no loadable source at all, and that now escapes the planning loop. Before
 validation moved ahead of execution the same raise happened lazily, per task,
 where the executor could mark that task skipped and carry on.
 
-**Not fixed by me, deliberately.** The repair is not a `try`/`except`: it
-requires deciding how a source that failed to build is represented in the plan,
-so that `_plan_task` can bind dependent tasks as skipped while healthy tasks
-still plan and run. That is a structural decision inside a module its author
-landed in this session, and guessing at it would be worse than naming it. It was
-recorded with the reproduction, the exact line, and the shape of the fix.
+**Original disposition, later superseded.** The repair required representing a
+source build failure in the plan so dependent tasks could be skipped while
+healthy tasks still ran; it was not a local `try`/`except`. The resolution in
+the next paragraph implements that structure and closes the finding.
 
 **Resolved by `623347a fix: preserve partial execution through planning`**, which
 landed after this entry and changed `planning.py` (+82 lines) — the module and
@@ -13394,16 +13373,15 @@ session. **All eight held.**
 | The TODO hook is scoped to Python files | 405 | `types_or: [python]` |
 | `FileNotFoundError_` satisfies both exception hierarchies | 410 | `QuivraError` **and** builtin: both True |
 | The `table:` shorthand routes each gate to the task that computes it | 409 | parent `validators=[]`, generated `['row_count']` |
-| `quivra-stats` still shadows core's `ks_test` | 399 | still `quivra_stats.metrics` — the duplication is recorded as unfixed, and still is |
+| `quivra-stats` leaves core's statistical metrics registered | 399 | before and after package import: `quivra.metrics.stats` |
 | A failed **required** action promotes the exit code; a non-required one does not | `actions.py` | required → exit 7, `passed=False`; not required → exit 0 |
 | NaN fails document bounds while infinity stays comparable | 403 | NaN False, `inf >= 0` True, `42` in range True |
 
 Two are worth singling out. The `actions.py` claim was written when that module
 was hours old and its sibling test was failing, and it has survived two further
-commits to the file since. The `quivra-stats` row is a claim that something is
-still **wrong** — the shadowing recorded at finding 399 as a maintainer decision
-— and confirming it still reproduces matters as much as confirming a fix does,
-because a finding left open should not quietly stop being true either.
+commits to the file since. The `quivra-stats` row now verifies the repaired
+registry ownership on both sides of the compatibility-package import, rather
+than preserving an avoidable collision as an open design decision.
 
 
 ## `tools/check_coverage.py` — the release coverage gate
@@ -13421,8 +13399,8 @@ author's own test says why, in its name:
 `test_a_missing_core_file_is_an_invalid_report_not_zero_coverage`. Absent data
 is not a measurement.
 
-**Finding 414 — LOW (recorded and pinned by tests, not fixed): that principle
-stops one step short — absent data reads as *perfect* rather than as absent.**
+**Finding 414 — LOW (fixed; original reproduction below): that principle
+stopped one step short — absent data read as *perfect* rather than as absent.**
 `_percentage` returns `100.0` when the total is zero:
 
 ```python
@@ -13454,13 +13432,10 @@ working gates disguise that a third of the contract stopped being enforced. The
 all-zero case needs the core runtime files to be present but empty, which real
 source files are not.
 
-**Recorded and pinned rather than fixed.** The gate belongs to a release
-workflow its author landed minutes ago, and changing when it fails closed is
-their call: a file legitimately having no branches must keep scoring 100, so the
-fix has to distinguish that from the *aggregate* core set having statements but
-no branches. Three tests pinned the behaviour, one of them stating explicitly
-that it asserted current behaviour without endorsing it, and that it should be
-**inverted rather than deleted** if the gate changed.
+**Original disposition, later superseded.** Three tests first pinned the bad
+behavior so the repair could distinguish a file legitimately having no branches
+from an aggregate report that never measured branches. The next paragraph
+records the fail-closed implementation and the corresponding inverted tests.
 
 **Resolved by `a480920 test: fail closed on incomplete coverage reports`**, which
 landed minutes later — and the two hazard tests were inverted rather than
@@ -13599,7 +13574,8 @@ in metric/scope capability matching" — and then argued myself out of it on the
 grounds that implementing it across eighty-three metrics was too large to be an
 audit fix. Cost of repair is not evidence about whether something is broken. A
 finding I am not going to fix should be recorded as open and unfixed, which is
-what findings 399 and 412 do; it should not be downgraded until it disappears.
+what findings 399 and 412 did at that point in the chronology; it should not be
+downgraded until it disappears. Both were subsequently fixed.
 
 The consistency argument was also weaker than it looked. That `each_column`
 behaved the same way made it *broader*, not benign — the same duplicate

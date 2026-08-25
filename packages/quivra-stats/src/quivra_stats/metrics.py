@@ -2,33 +2,9 @@ import numpy as np
 import polars as pl
 from scipy import stats
 
-from quivra.capabilities import MetricInputMode
 from quivra.metric_result import MetricResult
-from quivra.registry import register
 
 
-@register(
-    description="Calculate Population Stability Index (PSI) between two columns. Measures drift.",
-    input_mode=MetricInputMode.SLICE,
-    parameters={
-        "actual": {
-            "type": str,
-            "required": True,
-            "description": "Column name for actual/current distribution",
-        },
-        "expected": {
-            "type": str,
-            "required": True,
-            "description": "Column name for expected/reference distribution",
-        },
-        "buckets": {
-            "type": int,
-            "required": False,
-            "default": 10,
-            "description": "Number of buckets for binning",
-        },
-    },
-)
 class PopulationStabilityIndex:
     """Calculates Population Stability Index (PSI) to measure distribution shift.
 
@@ -148,14 +124,6 @@ class PopulationStabilityIndex:
             return MetricResult(value=None, error=str(e))
 
 
-@register(
-    description="Calculate Kolmogorov-Smirnov (KS) statistic between two columns. Measures distance between CDFs.",
-    input_mode=MetricInputMode.SLICE,
-    parameters={
-        "actual": {"type": str, "required": True, "description": "Actual column"},
-        "expected": {"type": str, "required": True, "description": "Reference column"},
-    },
-)
 class KSTest:
     """Calculates Kolmogorov-Smirnov consistency test between two samples.
 

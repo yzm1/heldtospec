@@ -30,6 +30,3 @@ dev = [
     "pytest",
     "quivra", # Assume core is installed in dev environment
 ]
-
-[project.entry-points."quivra.metrics"]
-stats = "quivra_stats.metrics"

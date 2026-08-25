@@ -130,6 +130,54 @@ print('__INPUT_MODES__' + json.dumps({{
     )
 
 
+def test_stats_compatibility_package_does_not_shadow_core_metrics():
+    package_root = REPO_ROOT / "packages" / "quivra-stats"
+    package_config = (package_root / "pyproject.toml").read_text(encoding="utf-8")
+    assert '[project.entry-points."quivra.metrics"]' not in package_config
+
+    package_source = package_root / "src"
+    environment = os.environ.copy()
+    environment["PYTHONPATH"] = os.pathsep.join(
+        [str(package_source), environment.get("PYTHONPATH", "")]
+    )
+    code = """
+import json
+import quivra.metrics
+from quivra.registry import get_metric_metadata
+
+before = {
+    name: get_metric_metadata(name).callable.__module__
+    for name in ("ks_test", "population_stability_index")
+}
+import quivra_stats
+after = {
+    name: get_metric_metadata(name).callable.__module__
+    for name in ("ks_test", "population_stability_index")
+}
+print("__ORIGINS__" + json.dumps({"before": before, "after": after}))
+"""
+
+    completed = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=REPO_ROOT,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    payload = next(
+        line.removeprefix("__ORIGINS__")
+        for line in completed.stdout.splitlines()
+        if line.startswith("__ORIGINS__")
+    )
+    origins = json.loads(payload)
+    expected = {
+        "ks_test": "quivra.metrics.stats",
+        "population_stability_index": "quivra.metrics.stats",
+    }
+    assert origins == {"before": expected, "after": expected}
+
+
 def test_windowed_slice_metric_runs_once_per_window(window_source):
     from quivra.cli import run_pipeline
 
