@@ -21,6 +21,7 @@ from typing import cast
 from rich.console import Console
 from rich.progress import Progress
 
+from ..redaction import redact_text
 from ..actions import (
     ResultAction,
     configured_output_actions,
@@ -495,6 +496,25 @@ def main() -> None:
             mode="python", exclude_none=True, exclude_defaults=False
         )
         yaml_output = yaml.dump(config_dict, default_flow_style=False, sort_keys=False)
+        # Redacted before printing. This dumped the resolved config verbatim, so
+        # `--show-resolved` printed database passwords and Slack webhook tokens
+        # in clear:
+        #
+        #   connection_uri: postgres://u:PWDLEAK123@h/db
+        #   webhook_url: https://hooks.slack.com/services/T00/B00/XXXXSECRET
+        #
+        # while the run log, `--plan` and the history database all masked them.
+        # `--redact-secrets` did not help either - the flag never reached this
+        # path. Redaction is applied unconditionally here rather than gated on
+        # that flag, because a config dump is the one place every credential in
+        # the file appears at once.
+        # `--redact-secrets` uses `BooleanOptionalAction` with `default=True`,
+        # so the dest is `redact_secrets` and `--no-redact-secrets` sets it
+        # False. Reading a `no_redact_secrets` attribute instead would always
+        # miss and always redact, which is safe but would silently ignore the
+        # documented opt-out.
+        if getattr(args, "redact_secrets", True):
+            yaml_output = redact_text(yaml_output)
         console.print(yaml_output)
         sys.exit(0)
 

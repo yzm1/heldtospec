@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 440 |
+| Numbered findings recorded chronologically | 441 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -14706,3 +14706,49 @@ finding 395 covered, and both carry eager existence checks that catch the common
 case before the scan. With the fix above, their residual gap — a table that
 exists but is unreadable — now resolves inside `load_source`'s handler. No third
 site exists.
+
+
+**Finding 441 — HIGH (fixed): `--show-resolved` printed every credential in the
+config in clear, and `--redact-secrets` did not stop it.** The handler dumped
+the resolved `RootConfig` straight to YAML with no redactor in the path:
+
+```
+connection_uri: postgres://u:PWDLEAK123@h/db
+webhook_url: https://hooks.slack.com/services/T00/B00/XXXXSECRETTOKEN99
+```
+
+Every other path masked the same values — the run log, `--plan`, and the
+`--store-results` history database were all checked and all clean. Only the
+command whose entire purpose is to print the configuration leaked it, which is
+the worst place for the gap to be: a user runs `--show-resolved` to paste output
+into a bug report.
+
+**Two independent holes met here.** The dump called no redactor at all; and
+`webhook_url` was absent from the redacted key names, because
+`URI_PASSWORD_PATTERN` matches `user:pass@host` and an incoming-webhook URL
+carries its secret in the **path**. The Slack and Teams plugins each carry their
+own `_mask_webhook_url` precisely for that reason — slack.py's docstring says so
+— so a generic config dump reached neither protection. Fixed both: `webhook_url`,
+`webhook` and `connection_string` joined the key list, which helps every caller
+of `redact_text`, and the dump now redacts.
+
+**I nearly filed the wrong finding first.** Testing `redact_text` in isolation
+showed a Slack webhook passing through unredacted, which looked like the defect.
+Checking before writing it up found `_mask_webhook_url` in both plugins and a
+docstring explaining exactly why the generic redactor cannot cover path-borne
+secrets — so the *redactor* was behaving as designed. The real defect was the
+path that used neither, and it took probing four different outputs to find which
+one leaked.
+
+**And my own fix had a bug that only the opt-out test caught.** I gated
+redaction on `getattr(args, "no_redact_secrets", False)`. The flag is declared
+with `argparse.BooleanOptionalAction` and `default=True`, so the dest is
+`redact_secrets` — my attribute never existed, always read `False`, and always
+redacted. Safe, but it silently ignored the documented `--no-redact-secrets`
+escape hatch. A test that only checked "the secret is gone" would have passed.
+
+**Tests: 6 added, 5 with teeth.** Two assert the secrets are absent by default
+and under `--redact-secrets`; one asserts the opt-out still works; one guards
+against over-redaction — the structure must remain readable and the URI host
+survives, so a wrong connection string is still diagnosable, with only the
+password masked.

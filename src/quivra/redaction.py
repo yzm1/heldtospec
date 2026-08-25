@@ -43,7 +43,13 @@ KV_PASSWORD_PATTERN = re.compile(
 #: `aws_secret_access_key` by substring. `api_key`/`apikey`/`secret` were
 #: defined in KV_PASSWORD_PATTERN above but never reached DEFAULT_PATTERNS, so
 #: a user who explicitly asked for redaction still had them logged in clear.
-_KV_SECRET_KEYS = r"password|passwd|pwd|secret|token|api_key|apikey|access_key|accountkey|sharedaccesskey"
+#: `webhook_url` and `connection_string` are here because the *whole value* is
+#: the credential: a Slack or Teams incoming-webhook URL grants posting rights
+#: to whoever holds it, and the secret lives in the URL path rather than in a
+#: `user:pass@host` prefix, so `URI_PASSWORD_PATTERN` never matched it. The
+#: output plugins each carry a `_mask_webhook_url` for their own logging, but
+#: anything dumping a config generically - `--show-resolved` - reached neither.
+_KV_SECRET_KEYS = r"password|passwd|pwd|secret|token|api_key|apikey|access_key|accountkey|sharedaccesskey|webhook_url|webhook|connection_string"
 
 KV_SECRET_PATTERN = re.compile(
     rf"(?P<prefix>(?:{_KV_SECRET_KEYS})\s*[=:]\s*)(?P<secret>[^\s,;'\"]+)",
