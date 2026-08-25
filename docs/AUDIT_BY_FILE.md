@@ -47,7 +47,7 @@ test now imports the public `quivra` package and is included in the full run.
 
 The Codex rescan added 20 reproduced findings (331–350); all were fixed and
 backed by regression tests. Follow-up passes continued the same rule through
-Finding 428: repair a reproduction before describing current behavior.
+Finding 430: repair a reproduction before describing current behavior.
 Historical “fails at HEAD” language below refers to the pre-fix checkpoint used
 to prove a regression test’s teeth, not the current checkout.
 
@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 429 |
+| Numbered findings recorded chronologically | 430 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -13826,11 +13826,12 @@ vulnerability-free.
 Files covered by this entry: `.github/workflows/release.yml`, `CHANGELOG.md`,
 and `tests/unit/test_quality_workflows.py`.
 
-**Codex rescan — `.github/workflows/release.yml`:** Finding 418 (fixed) closes
-the gap between the accepted Quality Standard and the release job. The release
-now verifies the boundary lock at the candidate commit and compares the exact
-installed wheel's package version, CLI version, generated config schema, and
-result-envelope schema version with their authoritative repository sources.
+**Codex rescan — `.github/workflows/release.yml`:** Findings 418 and 430
+(fixed) close the gaps between the accepted Quality Standard and the release
+job. The release verifies the boundary lock at the candidate commit, compares
+the exact installed wheel's package version, CLI version, generated config
+schema, and result-envelope schema version with their authoritative repository
+sources, and attests only that wheel's resolved runtime closure.
 
 **Codex rescan — `CHANGELOG.md`:** An `Unreleased` section now records the
 notable architectural, reliability, packaging, documentation, and security
@@ -13839,7 +13840,8 @@ entry so release notes cannot silently remain a snapshot of January 2026.
 
 **Codex rescan — `tests/unit/test_quality_workflows.py`:** In addition to the
 satellite contract from Finding 416, this file now pins every release-identity
-comparison and the API-boundary command. The assertions inspect parsed workflow
+comparison, the API-boundary command, and the separation between the SBOM
+generator and the candidate runtime. The assertions inspect parsed workflow
 commands and package metadata, so removal of a gate or drift in supported
 Python versions fails locally before a release is attempted.
 
@@ -13869,6 +13871,26 @@ result-envelope version before comparing it with
 the boundary facet before the artifacts are built. The changelog now has a
 real `Unreleased` account of this development cycle, and its ordering is under
 test.
+
+**Finding 430 — HIGH (fixed): the attested SBOM described its generator as a
+shipped dependency.** The release step installed the candidate wheel and
+`cyclonedx-bom` into the same virtual environment, then inventoried that whole
+environment. The reproduced JSON contained 58 component entries, including
+`cyclonedx-bom`, `cyclonedx-python-lib`, `packageurl-python`, and
+`pip-requirements-parser`. Those packages are release tooling, not dependencies
+of Quivra, so attaching that document to the wheel made the provenance evidence
+materially inaccurate.
+
+The generator is now pinned and runs outside the already verified candidate
+environment, explicitly targeting its Python interpreter. After smoke
+verification the workflow removes `pip`, the last installer-only component,
+then emits a reproducible CycloneDX 1.6 document with the checked-in
+`pyproject.toml` defining `quivra` as a `library` root. The exact local
+reproduction produced 26 runtime components, no installer or generator
+packages, passed CycloneDX validation, and was byte-identical across two runs.
+A workflow regression pins the target interpreter, tool version, reproducible
+mode, root metadata, component type, and absence of the generator from the
+candidate install command.
 
 
 ## Workflow action dependency integrity

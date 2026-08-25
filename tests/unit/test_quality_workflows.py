@@ -258,6 +258,44 @@ def test_release_publishing_is_manual_protected_and_uses_verified_files():
     )
 
 
+def test_release_sbom_describes_the_candidate_environment_not_its_generator():
+    build = _workflow("release.yml")["jobs"]["build"]
+    step = next(
+        step
+        for step in build["steps"]
+        if step.get("name", "").endswith("CycloneDX SBOM")
+    )
+    commands = step["run"]
+    lines = commands.splitlines()
+
+    target = next(line for line in lines if "cyclonedx-py" in line)
+    assert 'environment "$RUNNER_TEMP/release-smoke/bin/python"' in target
+    assert 'python -m pip install "cyclonedx-bom==7.3.1"' in commands
+    assert "--output-reproducible" in commands
+    assert "--pyproject pyproject.toml" in commands
+    assert "--mc-type library" in commands
+    assert (
+        '"$RUNNER_TEMP/release-smoke/bin/python" -m pip uninstall --yes pip' in commands
+    )
+    assert "sbom-environment" not in commands
+    assert "non-runtime SBOM components" in commands
+    assert 'root["type"] == "library"' in commands
+    assert 'root["name"] == project["name"]' in commands
+    assert 'root["version"] == project["version"]' in commands
+
+    candidate_install = next(
+        line
+        for line in _run_text(build).splitlines()
+        if 'release-smoke/bin/pip" install dist/release/' in line
+    )
+    assert "cyclonedx-bom" not in candidate_install
+    assert all(
+        "cyclonedx-bom" not in line
+        for line in _run_text(build).splitlines()
+        if "release-smoke" in line
+    )
+
+
 def test_changelog_has_an_unreleased_section_ahead_of_the_current_version():
     with (REPO_ROOT / "pyproject.toml").open("rb") as stream:
         version = tomllib.load(stream)["project"]["version"]

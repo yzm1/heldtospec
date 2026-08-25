@@ -109,10 +109,41 @@ jobs:
 
       - name: Generate checksums and CycloneDX SBOM
         run: |
-          python -m pip install cyclonedx-bom
-          python -m venv "$RUNNER_TEMP/sbom-environment"
-          "$RUNNER_TEMP/sbom-environment/bin/pip" install dist/release/*.whl cyclonedx-bom
-          "$RUNNER_TEMP/sbom-environment/bin/cyclonedx-py" environment --output-format JSON --output-file dist/quivra.cdx.json
+          python -m pip install "cyclonedx-bom==7.3.1"
+          "$RUNNER_TEMP/release-smoke/bin/python" -m pip uninstall --yes pip
+          cyclonedx-py environment "$RUNNER_TEMP/release-smoke/bin/python" \
+            --output-reproducible \
+            --pyproject pyproject.toml \
+            --mc-type library \
+            --output-format JSON \
+            --output-file dist/quivra.cdx.json
+          python - <<'PY'
+          import json
+          import tomllib
+
+          with open("pyproject.toml", "rb") as stream:
+              project = tomllib.load(stream)["project"]
+          with open("dist/quivra.cdx.json", encoding="utf-8") as stream:
+              sbom = json.load(stream)
+
+          root = sbom["metadata"]["component"]
+          assert root["type"] == "library"
+          assert root["name"] == project["name"]
+          assert root["version"] == project["version"]
+
+          components = {item["name"] for item in sbom["components"]}
+          assert components, "candidate runtime SBOM has no dependency components"
+          generator_or_installer = {
+              "cyclonedx-bom",
+              "cyclonedx-python-lib",
+              "pip",
+              "pip-requirements-parser",
+              "setuptools",
+              "wheel",
+          }
+          unexpected = components & generator_or_installer
+          assert not unexpected, f"non-runtime SBOM components: {sorted(unexpected)}"
+          PY
           sha256sum dist/release/* > dist/SHA256SUMS
 
       - name: Attest distribution provenance
