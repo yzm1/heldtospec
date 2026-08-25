@@ -20,7 +20,7 @@ inventoried the then-current 249 tracked Python files under `src/quivra`, parsed
 every file with the Python AST, ran the static gates and full test suite, and
 manually re-read each file. One inert helper was subsequently deleted, leaving
 248 paths at that checkpoint. Four runtime files were subsequently added and
-reviewed, bringing the current inventory to 252 tracked files (44,705 lines).
+reviewed, bringing the current inventory to 252 tracked files (44,798 lines).
 Every current path has an inline **Codex rescan** marker; the deleted helper
 retains a historical marker so its removal is auditable. Findings and
 follow-ups are recorded beside affected files rather than in a detached
@@ -31,7 +31,7 @@ collection failed because `tests/integration/test_remote_sources.py` imported
 four modules through `src.quivra`, which is not an installed package path. The
 test now imports the public `quivra` package and is included in the full run.
 
-- **Inventory:** 252 tracked Python files under `src/quivra`, 44,705 LOC. The
+- **Inventory:** 252 tracked Python files under `src/quivra`, 44,798 LOC. The
   earlier 255/35,459 and 249/41,022 figures were snapshots taken with different
   path globs and are not current inventory claims.
 - **Order:** alphabetical by path — deterministic, so the audit is resumable
@@ -47,9 +47,9 @@ test now imports the public `quivra` package and is included in the full run.
 
 The Codex rescan added 20 reproduced findings (331–350); all were fixed and
 backed by regression tests. Follow-up passes continued the same rule through
-Finding 396: repair a reproduction before describing current behavior. Historical “fails at HEAD”
-language below refers to the pre-fix checkpoint used to prove a regression
-test’s teeth, not the current checkout.
+Finding 428: repair a reproduction before describing current behavior.
+Historical “fails at HEAD” language below refers to the pre-fix checkpoint used
+to prove a regression test’s teeth, not the current checkout.
 
 Live verification is intentionally owned by executable gates rather than a test
 count copied into prose: `ruff check .`, `ruff format --check .`,
@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 426 |
+| Numbered findings recorded chronologically | 428 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -1657,9 +1657,11 @@ disabling the module's entire purpose.
 `max_delay` is a hard ceiling. `test_jitter_never_exceeds_the_configured_maximum`
 pins the boundary.
 
-### ⚠️ `schema_cache.py` — 170 LOC — persistent schema cache
+### ⚠️ `schema_cache.py` — 205 LOC — persistent schema cache
 
-**Codex rescan — `src/quivra/schema_cache.py`:** Independently re-read and AST-compiled; no additional file-local defect beyond the findings already recorded in this entry.
+**Codex rescan — `src/quivra/schema_cache.py`:** Independently re-read,
+AST-compiled, and exercised with metadata-preserving rewrites and concurrent
+writers. Findings 427–428 were reproduced and fixed in this entry.
 
 Caches inferred Polars schemas on disk to avoid re-inference. **Enabled by
 default** (`QUIVRA_SCHEMA_CACHE` defaults to `"1"`), so this affects every user.
@@ -1687,23 +1689,45 @@ where mtime is preserved or coarse: `rsync -a`, `tar -p` and `cp -p` all
 preserve mtime, so restoring a different version of a same-size file hits it,
 as do filesystems with one-second mtime granularity.
 
-Fixed by keying on `st_mtime_ns` — an exact integer at nanosecond resolution
-rather than a float in seconds. That narrows the window enormously at zero
-cost. It cannot defeat a deliberate `touch -r`, and no cheap check can:
-verifying content means hashing the file, which defeats the purpose of caching
-a multi-GB file's schema in the first place. Entries written before this key
-existed lack `mtime_ns` and are treated as stale, so the migration is safe.
+The first fix keyed on `st_mtime_ns` — an exact integer at nanosecond resolution
+rather than a float in seconds. That closed coarse timestamp rounding, but not
+the metadata-preserving case described above. Finding 427 closes that remaining
+case without reading or hashing a multi-GB source file: validity now requires
+the exact path, size, nanosecond mtime and ctime, device, and inode to match.
+The ctime catches the reproduced in-place rewrite after its mtime is restored;
+device and inode catch a same-size atomic replacement whose mtime is preserved.
+This is a cheap filesystem-identity guard, not a claim of cryptographic content
+equivalence on every filesystem.
 
-Writes also now go through a temp file and atomic replace, matching the fix
-applied to `anomaly/baseline.py` (Finding 3) — an interrupted write previously
-left a truncated entry to be caught and discarded on every later read.
+Entries written before the complete identity existed lack one or more fields
+and are treated as stale, so the migration fails closed. Writes go through a
+unique sibling temp file, `fsync`, and atomic replace. An interrupted write
+therefore cannot expose a truncated entry, and concurrent writers no longer
+share one deterministic temp pathname.
 
 The obvious risk of this change is *disabling* the cache and silently
 regressing performance rather than correctness, so a test asserts an unmodified
 file is still a cache **hit** with a matching schema.
 
-**Verified clean:** a genuinely modified file invalidates; a missing file
-returns `None`; a corrupt entry degrades to a miss instead of raising;
+**Finding 427 — HIGH (fixed): the documented exact-mtime limitation still
+served a stale schema for changed content.** Rewriting an eight-byte CSV from
+integers to strings, then restoring its original `st_mtime_ns`, returned the
+cached integer schema. The regression now requires a miss for both that
+in-place rewrite and an atomic replacement with the same size and mtime. A
+legacy entry missing any part of the complete identity also misses.
+
+**Finding 428 — MEDIUM (fixed): concurrent saves raced over one fixed temp
+file.** Every writer used the same `<cache-key>.json.tmp` path. Two overlapping
+writes could interleave in that file, and after one renamed it the other could
+fail because the shared pathname no longer existed. Saves now use independent
+same-directory temp files. A barrier-based regression overlaps two writers and
+asserts that neither warns, the final cache entry round-trips, and no temp files
+remain.
+
+**Verified clean:** an unmodified file remains a cache hit; ordinary,
+same-size, exact-mtime, and metadata-preserving atomic changes invalidate; a
+missing file returns `None`; a corrupt or legacy entry degrades to a miss
+instead of raising; concurrent writers publish complete entries;
 `QUIVRA_SCHEMA_CACHE=0` disables both read and write; no `.tmp` files are left
 behind.
 
@@ -5401,23 +5425,23 @@ parameter to a metric that raises `TypeError` internally, so with the pre-flight
 check it never reached the metric body — the fixture masked the very thing the
 test is named for; it now calls cleanly.
 
-**A flaky gate test, fixed.** `test_same_size_rewrite_with_preserved_mtime_is_not_served`
-failed once during this file's verification and passed on every isolated re-run.
-It restored the mtime with float seconds and asserted the stale schema was not
-served — but converting `st_mtime_ns` to float seconds and back *usually* lands
-on a different nanosecond, and *sometimes* round-trips exactly, in which case the
-cache legitimately hits:
+**A flaky gate test exposed a remaining cache defect, now fixed.**
+`test_same_size_rewrite_with_preserved_mtime_is_not_served` failed once during
+this file's verification and passed on isolated re-runs. It restored the mtime
+with float seconds; converting `st_mtime_ns` to float seconds and back *usually*
+lands on a different nanosecond and *sometimes* round-trips exactly. The latter
+case was not a legitimate hit: it returned a stale schema for changed content.
+The original experiment was:
 
 ```
   float-seconds utime -> stale hit in 0/20 runs (non-deterministic)
-  exact-ns utime      -> stale hit in 20/20 runs (the documented limitation)
+  exact-ns utime      -> stale hit in 20/20 runs (the remaining defect)
 ```
 
-The test was mine, from an earlier session, and it asserted a guarantee the
-module docstring explicitly disclaims ("It cannot defeat a deliberate `touch -r`,
-and no cheap check can"). Split in two: one testing what the ns-resolution check
-does guarantee, one pinning the limitation so it is recorded rather than
-rediscovered.
+The earlier split accurately isolated the behavior but incorrectly preserved
+it as a known limitation. Finding 427 changes the exact-nanosecond case into an
+invalidation regression and adds the atomic-replacement variant. The cache now
+compares the source's full cheap filesystem identity rather than mtime alone.
 
 **The `execution/` package is complete: 3 files, 2 findings.**
 
