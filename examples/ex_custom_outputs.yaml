@@ -7,7 +7,7 @@
 # For demonstration, you can run:
 # python examples/custom_outputs/run_example.py
 
-version: 1
+version: "0.2"
 
 sources:
   - name: my_data

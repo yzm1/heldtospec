@@ -105,7 +105,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 248 |
 | Current paths with an inline rescan marker | 248 of 248 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 403 |
+| Numbered findings recorded chronologically | 405 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -12598,3 +12598,139 @@ document tests still pass unchanged.
   asymmetry with the other fields is deliberate and correct.
 - **`_is_number` excludes `bool`**, so `min: 0` against `true` fails rather than
   treating it as 1.
+
+
+## `examples/` — the code users copy (28 Python files, 37 configs)
+
+Outside the audit's declared `src/quivra` tree, like `packages/`, and included
+for the same reason: an example is a recommendation. A broken one propagates
+into every project that copies it.
+
+**Both halves were checked mechanically rather than by reading.** All 28 Python
+files compile; the 11 plugin-style modules import cleanly. Eight
+`orchestration/` modules fail to import for want of `airflow`, `dagster` and
+`prefect`, which are not installed here — that is the environment, not a defect,
+and it is recorded so the gap is visible rather than counted as a pass. Of 37
+YAML files, 35 load through the real loader; the two that do not are
+`examples/data/sample.yaml`, which is sample *data* that happens to be YAML, and
+`ex_slack_output.yaml`, which correctly refuses without `SLACK_WEBHOOK_URL`.
+
+**Finding 404 — LOW (fixed): one example declared a config version the tool does
+not support, and a duplicated scaffold had already drifted.** Two small things,
+both found by running the examples rather than reading them.
+
+`examples/ex_custom_outputs.yaml` declared `version: 1`, while
+`CURRENT_CONFIG_VERSION` is `SchemaVersion(0, 2)`. Loading it logged:
+
+```
+Config version v1.0 is newer than supported v0.2. Proceeding without
+migration (might fail).
+```
+
+The other two versioned examples both declare `"0.2"`. The file still loaded, so
+nothing failed — it simply taught every reader to write a version the loader
+warns about.
+
+Separately, `examples/plugin-template/` and `src/quivra/cli/templates/plugin/`
+are **two copies of the same eight-file scaffold**, and three of the eight had
+already diverged. Nothing in the tests or CI kept them in step.
+
+**Two hypotheses I formed here were wrong, and checking them is the only reason
+they are not in this document as findings.**
+
+- I expected the `examples/` copy to be the stale one still carrying the
+  `ValidationResult` bug that the CLI copy was fixed for earlier in this audit.
+  It is not: neither copy reads `.metrics` or `.summary`. The 36-line difference
+  in `outputs.py` is almost entirely the *comments* explaining why those
+  attributes do not exist, plus one variable rename. Real, but not a bug.
+- `create_plugin.py:101` says "In dev, it might be in examples/plugin-template",
+  which reads like a fallback that would scaffold from the examples copy — and
+  would make its repo-relative README link break in a user's new project. It is
+  a comment and nothing else; the function returns 1 when the packaged template
+  is missing. The next two lines say so ("But we copied it to
+  src/quivra/cli/templates/plugin"). A comment describing a path not taken.
+
+**So the divergence is a maintenance hazard, not an active bug**, and it is
+recorded at LOW as such. The two code files are now identical — the `examples/`
+copy takes the better-documented CLI versions, so a reader of `examples/` gets
+the note about `ValidationResult` that stops them reintroducing a fixed defect.
+
+**`README.md` is the one file that must differ, and the test says why.** The CLI
+copy is scaffolded out into a user's new project, where `../../docs/...` resolves
+to nothing, so it carries an absolute URL; the `examples/` copy stays in the repo
+and uses the relative path. Verified that the relative target exists. That
+exception is pinned by its own test rather than left as a blanket skip, so it
+cannot become cover for future drift.
+
+**Tests: 13 added, 3 with teeth.** The scaffold test is parametrised per file, so
+a future divergence names the file that drifted rather than reporting "the
+directories differ". The version test is parametrised per config and re-derives
+the expected value from `CURRENT_CONFIG_VERSION`, so bumping the schema does not
+silently strand the examples — the same discipline as finding 397's export test.
+It skips the 33 configs with no `version` key, which inherit or are fragments;
+that limit is stated rather than hidden.
+
+
+## `tools/` — the repository's own tooling (1 file)
+
+Files covered by this entry: `tools/check_todos.py`.
+
+**Finding 405 — MEDIUM (fixed): the documented TODO check scanned nothing and
+reported success.** `CONTRIBUTING.md` lists the commands a contributor should run
+locally:
+
+```
+python -m ruff check .
+python -m mypy src/
+python -m pytest tests/
+python tools/check_todos.py      <- every other line scans the whole tree
+```
+
+`main` iterated `argv[1:]`. With no arguments that is empty, so it found nothing
+and returned 0. Measured, with a real `# TODO` added to a tracked file:
+
+```
+python tools/check_todos.py                       -> exit 0   (documented)
+python tools/check_todos.py src/quivra/log.py     -> exit 1   (pre-commit)
+```
+
+A gate that reports success without looking — the family this audit keeps
+finding, and a particularly quiet instance, because the contributor sees a green
+check and reasonably concludes the tree is clean.
+
+**pre-commit was never affected**, which is why this survived: `.pre-commit-config.yaml`
+passes the changed files explicitly, so the hook works exactly as intended on
+every commit. Only the documented manual invocation was hollow. That split is
+worth noting as a pattern — a tool can be simultaneously correct in the path CI
+exercises and useless in the path humans are told to use.
+
+**Fixed** by defaulting to `git ls-files '*.py'` when no arguments are given —
+593 tracked files — so the documented command means what the surrounding block
+implies. If git is unavailable the tool now says so on stderr and returns 1,
+rather than reporting a clean tree it never looked at: the same failure it was
+just fixed for.
+
+**I verified the fix wrongly the first time and caught it.** My first check
+planted a TODO in a *new* file and saw exit 0, which looked like the fix had not
+worked. The file was untracked, so `git ls-files` correctly skipped it. Re-run
+against a tracked file, the command exits 1 and names the file and line. The
+tree is genuinely clean today, so the change turns nothing red.
+
+**Tests: 10 added, 2 with teeth.** One asserts the repository is currently free
+of TODO comments — if it ever fails, the hook is working and the TODO should go,
+not the test. The parametrised cases pin what the pattern deliberately does
+*not* match (lowercase `todo`, plural `TODOS`, and `TODO` inside a string with
+no comment marker), so a future widening of the regex has to be a decision
+rather than an accident.
+
+**verified_clean:**
+
+- **`types_or: [python]` in the pre-commit config is the right scope.** The
+  pattern only recognises `#` comments, which would silently miss `// TODO` or
+  `<!-- TODO -->`; restricting the hook to Python files means that gap cannot be
+  reached. Checked, because a comment-matcher that knows one syntax is usually a
+  bug waiting for the second file type.
+- **The pattern does not match its own definition** on line 7, so the tool does
+  not flag itself.
+- **Non-UTF8 and missing paths are skipped deliberately**, which is right for a
+  hook fed a list of changed files that may include deletions.
