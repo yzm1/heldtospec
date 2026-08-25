@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 420 |
+| Numbered findings recorded chronologically | 421 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -13785,3 +13785,53 @@ result-envelope version before comparing it with
 the boundary facet before the artifacts are built. The changelog now has a
 real `Unreleased` account of this development cycle, and its ordering is under
 test.
+
+
+## Workflow action dependency integrity
+
+Files covered by this entry: `.github/workflows/ci.yml`,
+`.github/workflows/codeql.yml`, `.github/workflows/nightly.yml`,
+`.github/workflows/release.yml`, `.github/dependabot.yml`, and
+`tests/unit/test_quality_workflows.py`.
+
+**Codex rescan — `.github/workflows/ci.yml`:** Every checkout, Python setup,
+artifact transfer, and Codecov action now resolves to a full commit SHA. The
+adjacent exact-version comments retain human reviewability without becoming
+the executable reference.
+
+**Codex rescan — `.github/workflows/codeql.yml`:** Checkout and both CodeQL
+phases use immutable commits from their named upstream releases.
+
+**Codex rescan — `.github/workflows/nightly.yml`:** Both scheduled jobs and the
+streaming-memory artifact upload use immutable action revisions.
+
+**Codex rescan — `.github/workflows/release.yml`:** The release path now pins
+checkout, Python setup, artifact upload/download, both provenance attestations,
+and PyPI trusted publishing. This is the highest-risk workflow because several
+steps receive OIDC or attestation authority.
+
+**Codex rescan — `.github/dependabot.yml`:** Weekly `github-actions` updates
+were already configured, so immutable pins do not require accepting stale
+dependencies. A workflow test now protects both halves of the policy: exact
+pins and an automated update path.
+
+**Codex rescan — `tests/unit/test_quality_workflows.py`:** Two tests enumerate
+every `uses:` line across all workflow YAML files, reject anything other than a
+40-character lowercase commit SHA plus exact semantic-version comment, guard
+against vacuous discovery, and require the Dependabot ecosystem entry.
+
+**Finding 421 — HIGH (fixed): all 50 external workflow actions executed through
+mutable tags or branches.** The CI, nightly, CodeQL, and release workflows used
+references such as `actions/checkout@v4`, `github/codeql-action/init@v3`, and
+`pypa/gh-action-pypi-publish@release/v1`. Those names are convenient update
+channels, but Git resolves them at run time; an upstream ref movement changes
+the code Quivra executes without changing this repository. The release case
+could receive PyPI OIDC credentials, and the attestation steps have explicit
+write authority, so reproducible source artifacts alone did not make the
+release process reproducible or supply-chain closed.
+
+The fix resolves each upstream release ref to its exact commit, records the
+corresponding patch version inline, and leaves weekly Dependabot action updates
+enabled. The executable invariant is discovery-based rather than a list of
+known vendors: adding any future external `uses:` line with a tag, branch,
+short hash, missing version comment, or uppercase hash fails locally.

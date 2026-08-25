@@ -1,5 +1,6 @@
 """CI topology must enforce the release promises, not merely describe them."""
 
+import re
 from pathlib import Path
 
 import yaml
@@ -21,6 +22,50 @@ def _run_text(job):
     return "\n".join(
         step.get("run", "") for step in job["steps"] if isinstance(step, dict)
     )
+
+
+def _uses_action(step, action):
+    return step.get("uses", "").partition("@")[0] == action
+
+
+def test_every_external_action_is_pinned_to_an_immutable_commit():
+    """A mutable release tag must never control CI or release execution."""
+    pinned_actions = set()
+    failures = []
+    reference_pattern = re.compile(
+        r"(?P<action>[^@\s]+)@(?P<sha>[0-9a-f]{40})\s+"
+        r"#\s+(?P<tag>v\d+\.\d+\.\d+)"
+    )
+
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        for line_number, line in enumerate(
+            path.read_text(encoding="utf-8").splitlines(), start=1
+        ):
+            if "uses:" not in line:
+                continue
+            reference = line.split("uses:", 1)[1].strip()
+            if reference.startswith("./"):
+                continue
+            match = reference_pattern.fullmatch(reference)
+            if match is None:
+                failures.append(f"{path.name}:{line_number}: {reference}")
+                continue
+            pinned_actions.add(match.group("action"))
+
+    assert not failures, (
+        "external actions must use a full 40-character commit SHA followed by "
+        f"an exact release comment: {failures}"
+    )
+    assert len(pinned_actions) >= 8, "action discovery passed vacuously"
+
+
+def test_dependabot_keeps_immutable_action_pins_current():
+    config = yaml.load(
+        (REPO_ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"),
+        Loader=yaml.BaseLoader,
+    )
+    ecosystems = {update["package-ecosystem"] for update in config["updates"]}
+    assert "github-actions" in ecosystems
 
 
 def test_artifact_smoke_matrix_matches_every_supported_python():
@@ -48,7 +93,7 @@ def test_ci_builds_once_then_consumers_download_exact_artifacts():
     assert "tools/normalize_distributions.py" in build_commands
     assert 'cmp "$artifact"' in build_commands
     assert any(
-        step.get("uses") == "actions/upload-artifact@v4"
+        _uses_action(step, "actions/upload-artifact")
         and step.get("with", {}).get("name") == "core-distributions"
         for step in package["steps"]
     )
@@ -57,7 +102,7 @@ def test_ci_builds_once_then_consumers_download_exact_artifacts():
         job = workflow["jobs"][name]
         assert job["needs"] == "package"
         assert any(
-            step.get("uses") == "actions/download-artifact@v4"
+            _uses_action(step, "actions/download-artifact")
             and step.get("with", {}).get("name") == "core-distributions"
             for step in job["steps"]
         )
@@ -67,7 +112,7 @@ def test_ci_builds_once_then_consumers_download_exact_artifacts():
     downloaded = {
         step.get("with", {}).get("name")
         for step in extension_smoke["steps"]
-        if step.get("uses") == "actions/download-artifact@v4"
+        if _uses_action(step, "actions/download-artifact")
     }
     assert downloaded == {
         "core-distributions",
@@ -146,7 +191,7 @@ def test_release_publishing_is_manual_protected_and_uses_verified_files():
     workflow = _workflow("release.yml")
     publish = workflow["jobs"]["publish"]
     build = workflow["jobs"]["build"]
-    build_actions = [step.get("uses") for step in build["steps"]]
+    build_actions = [step.get("uses", "").partition("@")[0] for step in build["steps"]]
     build_commands = _run_text(build)
 
     assert publish["needs"] == "build"
@@ -154,11 +199,11 @@ def test_release_publishing_is_manual_protected_and_uses_verified_files():
     assert "workflow_dispatch" in publish["if"]
     assert "inputs.publish" in publish["if"]
     assert any(
-        step.get("uses") == "pypa/gh-action-pypi-publish@release/v1"
+        _uses_action(step, "pypa/gh-action-pypi-publish")
         and step.get("with", {}).get("packages-dir") == "dist/"
         for step in publish["steps"]
     )
-    assert build_actions.count("actions/attest@v4") == 2
+    assert build_actions.count("actions/attest") == 2
     assert "cyclonedx-py" in build_commands
     assert "sha256sum" in build_commands
     assert "boundver==0.10.0" in build_commands
