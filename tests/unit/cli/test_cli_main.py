@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, patch
 import polars as pl
 import pytest
 
+from quivra.capabilities import MetricInputMode, ScopeCapability
 from quivra.cli.config_loader import load_configs_from_paths
 from quivra.cli.introspection import (
     validate_metric_capabilities as _validate_metric_capabilities,
@@ -12,6 +13,7 @@ from quivra.cli.main import main
 from quivra.cli.runner import run_pipeline
 from quivra.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
 from quivra.errors import ConfigError, ExitCode
+from quivra.registry import MetricMetadata
 
 # --- load_configs_from_paths tests ---
 
@@ -287,7 +289,7 @@ def test_main_no_config(mock_create_parser, mock_configure_logging, mock_cleanup
 def test_run_pipeline_success(tmp_path, isolated_registry):
     from quivra.metric_result import MetricResult
 
-    @isolated_registry.register()
+    @isolated_registry.register(input_mode=MetricInputMode.SLICE)
     def m1(df):
         return MetricResult(value=df.select(pl.len()).collect().item())
 
@@ -336,13 +338,14 @@ from quivra.cli.introspection import print_available_metrics as _print_available
 
 @patch("quivra.registry.get_all_metadata")
 def test_print_available_metrics(mock_get_all, capsys):
-    mock_metadata = MagicMock()
-    mock_metadata.description = "Test metric"
-    mock_metadata.parameters = {"p1": {"type": int, "default": 1}}
-
-    mock_cap = MagicMock()
-    mock_cap.name = "cap1"
-    mock_metadata.callable.requires_capabilities = {mock_cap}
+    mock_metadata = MetricMetadata(
+        callable=lambda: None,
+        name="m1",
+        description="Test metric",
+        parameters={"p1": {"type": int, "default": 1}},
+        capabilities={ScopeCapability.PROVIDES_AGGREGATE_SLICE},
+        input_mode=MetricInputMode.SLICE,
+    )
 
     mock_get_all.return_value = {"m1": mock_metadata}
 
@@ -352,7 +355,8 @@ def test_print_available_metrics(mock_get_all, capsys):
     assert "m1" in captured.out
     assert "Test metric" in captured.out
     assert "p1 (int, default=1)" in captured.out
-    assert "cap1" in captured.out
+    assert "PROVIDES_AGGREGATE_SLICE" in captured.out
+    assert "slice" in captured.out
 
 
 @patch("quivra.builder.interactive.run_interactive_builder")
