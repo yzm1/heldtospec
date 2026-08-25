@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import time
 from dataclasses import dataclass
@@ -165,6 +166,29 @@ def _is_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
+def _is_comparable_number(value: Any) -> bool:
+    """A number that `min`/`max` can actually order.
+
+    NaN is a float and passes `_is_number`, but every comparison against it is
+    False - so `value < check.min` and `value > check.max` both reported "no
+    failure" and a NaN sailed through both bounds:
+
+        {"score": NaN}  with  min: 0, max: 100   ->  check PASSED
+
+    JSON is the live route in, not a hypothetical one: `json.load` accepts the
+    bare tokens `NaN`, `Infinity` and `-Infinity` by default, and YAML accepts
+    `.nan`. Both reach here as floats.
+
+    Infinity is deliberately *not* excluded. It orders correctly - `inf > 100`
+    fails a `max` and `inf >= 0` satisfies a `min` - so it is a real value, not
+    an incomparable one.
+
+    `_is_number` is left alone so `type: number` still recognises NaN as a
+    float, which is what it is. Only the ordering comparisons need this.
+    """
+    return _is_number(value) and not math.isnan(value)
+
+
 def _matches_type(value: Any, expected: str) -> bool:
     predicates = {
         "string": lambda item: isinstance(item, str),
@@ -217,9 +241,13 @@ def _evaluate_check(document: Any, check: DocumentCheck) -> _CheckOutcome:
             failures.append(
                 f"expected type {check.type}, observed {type(value).__name__}"
             )
-        if check.min is not None and (not _is_number(value) or value < check.min):
+        if check.min is not None and (
+            not _is_comparable_number(value) or value < check.min
+        ):
             failures.append(f"expected number >= {check.min}, observed {value!r}")
-        if check.max is not None and (not _is_number(value) or value > check.max):
+        if check.max is not None and (
+            not _is_comparable_number(value) or value > check.max
+        ):
             failures.append(f"expected number <= {check.max}, observed {value!r}")
         if check.min_length is not None and (
             not isinstance(value, (str, list)) or len(value) < check.min_length

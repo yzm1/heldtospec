@@ -105,7 +105,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 248 |
 | Current paths with an inline rescan marker | 248 of 248 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 402 |
+| Numbered findings recorded chronologically | 403 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -12528,3 +12528,73 @@ finding 403.
 - **`gpt-4` as the default model and a hardcoded `text-embedding-3-small`**
   (carrying its own "or make configurable" comment) are dated but not defects;
   recorded as maintainer choices.
+
+
+## `document.py` — hierarchical JSON/YAML/TOML validation
+
+Files covered by this entry: `src/quivra/document.py`.
+
+New since this audit began — it landed in `a086587` while the `packages/` pass
+was running — so it had no entry here. Audited on the same terms as everything
+else.
+
+**Finding 403 — HIGH (fixed): a `NaN` in a document satisfied both `min` and
+`max`.** `_evaluate_check` guarded its bounds with
+
+```python
+if check.min is not None and (not _is_number(value) or value < check.min):
+```
+
+NaN is a float, so `_is_number` admits it, and every comparison against NaN is
+False — so neither bound recorded a failure:
+
+```
+{"score": NaN}   with   min: 0, max: 100   ->  check PASSED
+```
+
+The route in is live, not hypothetical: `json.load` accepts the bare tokens
+`NaN`, `Infinity` and `-Infinity` by default, and YAML accepts `.nan`. Both
+tests pin that premise, so if either parser ever stops accepting them the
+finding is retired by its own test rather than by assumption.
+
+**Why the fix from finding 399 did not already cover this.** That one hardened
+`_coerce_numeric_value` in `validation/thresholds.py`, and `document.py` never
+calls it — this module compares values itself and constructs
+`ThresholdViolation` directly. Two code paths, one defect, and hardening the
+first did nothing for the second. That is worth recording as a pattern in its
+own right: a systemic fix is only systemic across the callers that actually go
+through it, and new code is exactly what routes around it.
+
+**Infinity is deliberately left comparable**, as in finding 399: `inf > 100`
+fails a `max` and `inf >= 0` satisfies a `min`, so it is a real value rather
+than an absent one. Three tests guard that, and one more guards that
+`type: number` still recognises NaN as the float it is — only the ordering
+comparisons changed.
+
+**Tests: 12 added, 5 with teeth.** Including an end-to-end one, because the
+unit-level outcome and the task-level verdict are separate things and only the
+second is what a user sees: a NaN document now yields
+`ExecutionStatus.FAILURE`, a violation, and `value == 0.0`. The peer's own 17
+document tests still pass unchanged.
+
+**verified_clean — the rest of the module, read in full:**
+
+- **The JSONPath subset is deliberately narrow and says so.** Recursive
+  descent, filters, slices, unions and script expressions are rejected with a
+  named error rather than accepted with surprising semantics, and `[-1]` falls
+  out of that correctly: `selector.isdigit()` is False for a negative, so it
+  reports "unsupported bracket selector" instead of silently indexing from the
+  end. The index path therefore never needs a negative guard.
+- **`_matches_type` cannot raise `KeyError`.** Its dict lookup is unguarded,
+  which would be a defect if `check.type` were free text — it is a pydantic
+  `Literal` over exactly the six keys the dict defines, so an invalid value is
+  rejected at config load. Checked rather than assumed, because an unguarded
+  dispatch table is precisely the shape that usually is a bug.
+- **An uncompilable `matches` regex is rejected at config load**, not at
+  evaluation time, so it cannot escape mid-run as a bare `re.error`.
+- **`equals` is tested with `model_fields_set` rather than `is not None`**,
+  which is what makes `equals: null` a usable assertion — asserting a value *is*
+  null — instead of being silently indistinguishable from "not set". The
+  asymmetry with the other fields is deliberate and correct.
+- **`_is_number` excludes `bool`**, so `min: 0` against `true` fails rather than
+  treating it as 1.
