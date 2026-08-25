@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 439 |
+| Numbered findings recorded chronologically | 440 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -14632,3 +14632,51 @@ So the timeout defects were **two specific mistakes in one call site and one
 duplicated class**, not a pattern in the control-flow machinery. Recorded
 because "I checked the neighbour and it was fine" is the difference between a
 narrow finding and an assumed-wider one.
+
+
+**Finding 440 — HIGH (fixed): `--retry-attempts` retried an operation that cannot
+fail, so it did nothing for the remote sources it exists for.** `load_source`
+wrapped `_do_load` — which returns `plugin.load(source)` — in
+`execute_with_retry`. For a remote source that is `pl.scan_parquet("s3://...")`,
+which builds a lazy plan and touches no network. The actual I/O happened at
+`lf.collect_schema()` thirty lines further down, **outside** the retry.
+
+Measured against a nonexistent S3 bucket, before the fix:
+
+```
+max_attempts=1  ->  2.08s
+max_attempts=4  ->  1.60s      identical; no retry occurred
+```
+
+and after:
+
+```
+max_attempts=1  ->  2.21s
+max_attempts=4  ->  8.38s      four attempts with backoff
+```
+
+The parameter's own docstring says it is "mostly for remote sources" — the one
+case it could not help. Fixed by calling `collect_schema()` inside the retried
+body, so the retry covers the I/O rather than the plan. The raised error also
+became a `DataIngestError` instead of a bare `OSError`, because the failure now
+occurs inside the handler written for it.
+
+**Same shape as finding 395**, where `scan_iceberg` deferred a missing table
+past the `try/except` meant to catch it. Laziness moving work outside the
+construct that was supposed to guard it, twice, in the same layer.
+
+**How it was found is worth recording, because the first two measurements said
+"fine".** Probing the degradation modes showed `strict` and `allow_partial`
+behaving correctly, and a retry run logged
+`Retry policy enabled: RetryPolicy(max_attempts=3, ...)` — which reads like
+confirmation. Timing it is what disagreed: one attempt and four attempts took
+the same 1.93s. A locally-missing file explains part of that legitimately, since
+the eager existence check added in finding 410 rejects it before the retry
+block and retrying a file that is absent is pointless. Only re-running against a
+*remote* path, where that check is deliberately skipped, isolated the real
+defect.
+
+**Guarded against over-fixing.** `collect_schema()` is now called twice on the
+happy path — once inside `_do_load`, once at the original site. A 3-million-row
+local run takes **3.82s** against **3.80s** before, so polars resolves the
+cached schema rather than re-reading. 70 ingest and DAG tests pass unchanged.

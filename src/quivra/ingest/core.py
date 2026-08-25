@@ -136,10 +136,29 @@ def load_source(
             raise ConfigError(f"Unknown source type: {type(source)}")
 
     def _do_load() -> pl.LazyFrame:
-        # Inner function to wrap with retry logic
+        # Inner function to wrap with retry logic.
+        #
+        # `collect_schema()` is called *here*, inside the retried body, and not
+        # left to the caller. `plugin.load()` returns a LazyFrame - for a remote
+        # source `pl.scan_parquet("s3://...")` builds a plan and touches nothing
+        # - so retrying it retried an operation that cannot fail, while the
+        # actual network I/O happened at `lf.collect_schema()` further down,
+        # outside the retry.
+        #
+        # Measured before the fix, against a nonexistent S3 bucket:
+        #
+        #   max_attempts=1  ->  2.08s
+        #   max_attempts=4  ->  1.60s      (identical; no retries occurred)
+        #
+        # `--retry-attempts` therefore did nothing for exactly the case the
+        # parameter documents itself as being for ("mostly for remote sources").
+        # Same lazy-versus-eager shape as finding 395, where `scan_iceberg`
+        # deferred a missing table past the try/except meant to catch it.
         if cancellation_token:
             cancellation_token.raise_if_cancelled()
-        return plugin.load(source)
+        loaded = plugin.load(source)
+        loaded.collect_schema()  # force the I/O the retry is supposed to cover
+        return loaded
 
     try:
         # --- Initial Load via Plugin (with Retry) ---
