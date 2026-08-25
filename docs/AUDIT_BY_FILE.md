@@ -111,7 +111,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 443 |
+| Numbered findings recorded chronologically | 444 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -14852,3 +14852,42 @@ fails any plugin whose source reads `file_path`, `output_path`, `destination` or
 `dest` without also reading `path`. Derived from the registry, not from a list I
 keep — a new output plugin that invents its own spelling fails it, which is the
 lesson of findings 413, 417 and 429 applied forward instead of after the fact.
+
+
+**Finding 444 — MEDIUM (fixed): nothing tied a scope's declared capabilities to
+the evaluator it dispatches to, which is why finding 415 was possible.** Two
+independent facts exist about every bundled scope. `EVALUATION_HANDLERS` maps
+the scope's *name* to the function that will actually evaluate it. The scope
+class separately declares `provides_capabilities`, which is what
+`validate_metric_capabilities` checks a task's metrics against at config time.
+Nothing compared them.
+
+Finding 415 was the consequence: `windowed` dispatches to
+`_evaluate_iterative_column_metrics` — it genuinely iterates over columns — but
+did not declare `ITERATES_OVER_COLUMNS`. Every column metric used with
+`scope: windowed` was rejected during config validation for lacking a capability
+the run would in fact have provided. The declaration is the promise, the handler
+is the behaviour, and a promise checked only against itself is worth nothing.
+
+**No live defect: all 17 scopes currently agree.** 415's fix holds and the other
+sixteen were already correct. What was missing is the mechanism, and the
+mechanism not existing is itself the finding — the same call made when
+reinstating finding 411.
+
+**The teeth check is the evidence.** Re-introducing 415's exact defect — deleting
+that one line from `windowed.py` — fails the new guard on the `windowed`
+parameter. The pre-existing `test_capability_matching.py` passes straight
+through it, because it exercises `validate_metric_capabilities` only against
+synthetic scopes and metrics defined inside the test. It never looks at a real
+scope, so it could not have caught 415 and would not catch its recurrence.
+
+**Tests: 3 added, 2 with teeth.** One is parametrised over
+`EVALUATION_HANDLERS`, deriving the expectation from the handler map and
+comparing it to the declaration, so neither can drift alone. One asserts the
+scope registry and the handler map cover exactly the same 17 names — a bundled
+scope missing from the map falls silently through to the capability-based
+dispatch meant for third-party scopes, and a key naming no registered scope is
+dead config that reads as coverage; deleting the `windowed` entry fails it. The
+third guards the guard: an evaluator with no stated capability requirement fails
+rather than dropping every scope that uses it out of the check, which is the
+vacuity trap from finding 429 pre-empted rather than repeated.
