@@ -1,3 +1,4 @@
+import re
 import xml.dom.minidom
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -11,6 +12,28 @@ from .base import OutputTarget
 from .registry import register_output
 
 console = Console()
+
+
+
+# XML 1.0 permits only tab, newline and carriage return from the control range;
+# the rest cannot be represented at all, not even escaped.
+# `ElementTree.tostring` does not validate, so a control character in a column
+# name serialised cleanly and then broke the pretty-printer two lines later:
+#
+#   xml.parsers.expat.ExpatError: not well-formed (invalid token): line 1,
+#   column 116
+#
+# The whole JUnit report was lost, with an error naming a byte offset rather
+# than the column at fault - and a CI job whose failure report *is* that XML
+# then has nothing to read. Replacing the character keeps the report readable
+# and the offending name recognisable, which is what pytest's own JUnit writer
+# does for the same reason.
+_XML_ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def _xml_safe(text: str) -> str:
+    """Text XML 1.0 can carry, with illegal control characters made visible."""
+    return _XML_ILLEGAL.sub(lambda m: f"\\x{ord(m.group()):02x}", text)
 
 
 @register_output("junit")
@@ -68,12 +91,14 @@ class JunitOutput(OutputTarget):
                 name += f"[{column}]"
                 classname += f".{column}"
 
-            testcase = ET.Element("testcase", classname=classname, name=name)
+            testcase = ET.Element(
+                "testcase", classname=_xml_safe(classname), name=_xml_safe(name)
+            )
 
             # Check for errors in value (captured runtime errors)
             if isinstance(value, str) and value.startswith("ERROR:"):
                 errors_count += 1
-                error_elem = ET.Element("error", message=str(value))
+                error_elem = ET.Element("error", message=_xml_safe(str(value)))
                 testcase.append(error_elem)
             else:
                 # Check for violations
@@ -84,7 +109,7 @@ class JunitOutput(OutputTarget):
                     failures_count += 1
                     for v in row_violations:
                         msg = f"Value {v['value']} violated {v['threshold_type']} threshold {v['threshold']}"
-                        failure_elem = ET.Element("failure", message=msg)
+                        failure_elem = ET.Element("failure", message=_xml_safe(msg))
                         testcase.append(failure_elem)
 
             testsuite.append(testcase)

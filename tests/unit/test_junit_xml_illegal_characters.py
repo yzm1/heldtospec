@@ -1,0 +1,82 @@
+"""A control character in a column name must not destroy the JUnit report.
+
+XML 1.0 can carry only tab, newline and carriage return from the control range;
+the rest cannot be represented at all, not even escaped.
+`ElementTree.tostring` does not validate, so such a character serialised
+cleanly and then broke the pretty-printer two lines later:
+
+    xml.parsers.expat.ExpatError: not well-formed (invalid token):
+    line 1, column 116
+
+The report was lost entirely, and the error named a byte offset rather than the
+column at fault. A CI job whose failure report *is* that XML then has nothing to
+read - the same consequence recorded against the outputs skipped by a
+propagating error earlier in this audit.
+
+Found by sweeping the JUnit writer with hostile names rather than by reading it:
+`<script>`, `a & b`, quotes, apostrophes, `]]>` and an emoji all survive
+correctly; only the control characters did not.
+"""
+
+import xml.etree.ElementTree as ET
+
+import polars as pl
+import pytest
+
+import quivra.output  # noqa: F401 - registers the built-in outputs
+from quivra.api import ValidationResult
+from quivra.output.registry import output_registry
+
+# XML-illegal, and the two from the same range that are legal.
+ILLEGAL = [0x00, 0x01, 0x08, 0x0B, 0x0C, 0x1F, 0x7F]
+LEGAL = [0x09, 0x0A]
+
+
+def _write(tmp_path, column: str):
+    target = tmp_path / "report.xml"
+    result = ValidationResult(
+        passed=False,
+        results=pl.DataFrame(
+            {"task_name": ["t"], "metric": ["m"], "column": [column], "value": [1.0]}
+        ),
+        violations=[],
+        exit_code=1,
+    )
+    output_registry.get("junit")().write(result, {"path": str(target)})
+    return target
+
+
+@pytest.mark.parametrize("codepoint", ILLEGAL)
+def test_an_illegal_control_character_still_produces_parseable_xml(
+    tmp_path, codepoint
+):
+    target = _write(tmp_path, f"x{chr(codepoint)}y")
+    ET.parse(target)  # must not raise
+
+
+@pytest.mark.parametrize("codepoint", ILLEGAL)
+def test_the_offending_character_is_visible_rather_than_dropped(tmp_path, codepoint):
+    """Silently deleting it would hide which column is malformed, which is the
+    thing a reader most needs to know."""
+    target = _write(tmp_path, f"x{chr(codepoint)}y")
+    name = next(ET.parse(target).getroot().iter("testcase")).get("name")
+    assert f"\\x{codepoint:02x}" in name
+
+
+@pytest.mark.parametrize("codepoint", LEGAL)
+def test_legal_control_characters_are_left_alone(tmp_path, codepoint):
+    """Guard against over-escaping: tab and newline are valid XML content and
+    must survive unchanged."""
+    target = _write(tmp_path, f"x{chr(codepoint)}y")
+    name = next(ET.parse(target).getroot().iter("testcase")).get("name")
+    assert chr(codepoint) in name
+
+
+@pytest.mark.parametrize(
+    "hostile", ["<script>", "a & b", '"quoted"', "it's", "]]>", "emoji🙂", "café"]
+)
+def test_ordinary_hostile_names_were_already_safe(tmp_path, hostile):
+    """These pass without the fix too - pinned so a future change to the
+    escaping cannot quietly break what XML already handled."""
+    target = _write(tmp_path, hostile)
+    ET.parse(target)

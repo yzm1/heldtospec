@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 436 |
+| Numbered findings recorded chronologically | 437 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -14412,3 +14412,42 @@ call: the shim could import lazily via `__getattr__` so it never caches, or the
 identity test could assert equality of `__module__`/`__qualname__` rather than
 `is`. Choosing between them decides what the shim *promises*, which is a design
 question rather than a defect.
+
+
+**Finding 437 — MEDIUM (fixed): a control character in a column name destroyed
+the entire JUnit report.** XML 1.0 can carry only tab, newline and carriage
+return from the control range; the rest cannot be represented at all, not even
+escaped. `ElementTree.tostring` does not validate, so such a character
+serialised cleanly and then broke the pretty-printer two lines later:
+
+```
+xml.parsers.expat.ExpatError: not well-formed (invalid token): line 1, column 116
+```
+
+Every XML-illegal codepoint behaved identically — U+0000, U+0001, U+0008,
+U+000B, U+000C, U+001F, U+007F — while the legal ones wrote fine.
+
+**The outcome was safe; the diagnosis was not.** No invalid XML reached disk,
+which is the right instinct. But the run lost its report entirely and the error
+named a byte offset rather than the column at fault, so nobody would know what
+to change. A CI job whose failure report *is* that XML then has nothing to read
+— the same consequence recorded earlier in this audit against outputs skipped by
+a propagating error.
+
+**Fixed by replacing the character rather than deleting it.** `x\x00y` keeps the
+report parseable *and* keeps the offending name recognisable; silently dropping
+the byte would hide which column is malformed, which is the thing a reader most
+needs. This is what pytest's own JUnit writer does, for the same reason.
+
+**Found by sweeping rather than reading.** The writer was probed with eight
+hostile names — `<script>`, `a & b`, `"quoted"`, `it's`, `]]>`, an emoji, a tab,
+and a NUL. Seven were already handled correctly by XML escaping; only the
+control character was not. Reading the code would not have shown that, because
+the failure is two function calls away from where the string enters.
+
+**Tests: 21 added, 13 with teeth.** Three groups: illegal characters must still
+parse, the offending byte must remain *visible* in the name, and legal control
+characters must be left alone — the last a guard against over-escaping, since
+tab and newline are valid XML content. A fourth pins the seven hostile names
+that already worked, so a future change to the escaping cannot quietly break
+what XML handled all along.
