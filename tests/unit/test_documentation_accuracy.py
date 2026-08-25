@@ -141,9 +141,27 @@ print('__QUIVRA_METRICS__' + json.dumps(sorted(get_all_metadata())))
 
 def test_documented_metric_input_shapes_match_core_registry() -> None:
     """The dispatch guide must track every non-default metric input shape."""
-    import quivra.metrics  # noqa: F401
-    from quivra.capabilities import MetricInputMode
-    from quivra.registry import get_all_metadata
+    code = """
+import json
+import quivra.metrics
+from quivra.registry import get_all_metadata
+print('__QUIVRA_INPUTS__' + json.dumps({
+    name: item.input_mode.value for name, item in get_all_metadata().items()
+}))
+"""
+    completed = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=REPO_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    payload = next(
+        line.removeprefix("__QUIVRA_INPUTS__")
+        for line in completed.stdout.splitlines()
+        if line.startswith("__QUIVRA_INPUTS__")
+    )
+    input_modes = json.loads(payload)
 
     text = (REPO_ROOT / "docs" / "METRICS.md").read_text(encoding="utf-8")
     slice_section = text.split("- **Slice:**", 1)[1].split(
@@ -154,16 +172,13 @@ def test_documented_metric_input_shapes_match_core_registry() -> None:
         re.findall(r"- \*\*Predictor/target:\*\* `([^`]+)`", text)
     )
 
-    metadata = get_all_metadata()
     expected_slice = {
-        name
-        for name, item in metadata.items()
-        if item.input_mode is MetricInputMode.SLICE
+        name for name, input_mode in input_modes.items() if input_mode == "slice"
     }
     expected_predictor = {
         name
-        for name, item in metadata.items()
-        if item.input_mode is MetricInputMode.PREDICTOR_TARGET
+        for name, input_mode in input_modes.items()
+        if input_mode == "predictor_target"
     }
 
     assert documented_slice == expected_slice
