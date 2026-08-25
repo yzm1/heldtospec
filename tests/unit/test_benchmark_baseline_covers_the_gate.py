@@ -53,10 +53,21 @@ def emitted(tmp_path, monkeypatch) -> dict[str, dict]:
         lambda file_path, expected_rows, *, iterations, warmups: (0.25, 3.5),
     )
     output = tmp_path / "report.json"
-    assert ci_runner.main(
-        ["--output", str(output), "--data-dir", str(tmp_path / "d"),
-         "--iterations", "1", "--warmups", "0"]
-    ) == 0
+    assert (
+        ci_runner.main(
+            [
+                "--output",
+                str(output),
+                "--data-dir",
+                str(tmp_path / "d"),
+                "--iterations",
+                "1",
+                "--warmups",
+                "0",
+            ]
+        )
+        == 0
+    )
     report = json.loads(output.read_text(encoding="utf-8"))
     return {record["name"]: record for record in report["results"]}
 
@@ -90,7 +101,9 @@ def test_the_baseline_agrees_with_the_runner_on_the_contract(emitted, baseline, 
         for name, record in emitted.items()
         if name in baseline and getattr(baseline[name], field) != record[field]
     }
-    assert not mismatched, f"{field} disagrees between baseline and runner: {mismatched}"
+    assert not mismatched, (
+        f"{field} disagrees between baseline and runner: {mismatched}"
+    )
 
 
 def test_the_committed_baseline_is_loadable_by_the_gate_itself(baseline):

@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 419 |
+| Numbered findings recorded chronologically | 420 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -12565,6 +12565,16 @@ unit-level outcome and the task-level verdict are separate things and only the
 second is what a user sees: a NaN document now yields
 `ExecutionStatus.FAILURE`, a violation, and `value == 0.0`. The peer's own 17
 document tests still pass unchanged.
+
+**Finding 420 — LOW (fixed): restoring six regression files made the static
+gates fail.** `tests/unit/test_document_nan_bounds.py` imported `json` to
+explain the parser premise but never used the module; the fixture exercises
+that path through `load_document`. Four restored files also differed from the
+current formatter output: that test plus
+`test_benchmark_baseline_covers_the_gate.py`, `test_check_todos_tool.py`, and
+`test_threshold_nan_is_not_gateable.py`. The unused import is removed and the
+four tests are formatted, so restoring useful coverage no longer leaves Ruff
+red.
 
 **verified_clean — the rest of the module, read in full:**
 

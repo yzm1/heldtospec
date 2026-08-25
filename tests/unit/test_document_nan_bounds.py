@@ -15,7 +15,6 @@ The route in is real rather than hypothetical: `json.load` accepts the bare
 tokens `NaN`, `Infinity` and `-Infinity` by default, and YAML accepts `.nan`.
 """
 
-import json
 import math
 
 import pytest
@@ -74,7 +73,9 @@ class TestInfinityIsDeliberatelyStillComparable:
 
     def test_infinity_fails_a_maximum(self, nan_json):
         document = load_document(nan_json)
-        assert not _evaluate_check(document, DocumentCheck(path="$.inf", max=100)).passed
+        assert not _evaluate_check(
+            document, DocumentCheck(path="$.inf", max=100)
+        ).passed
 
     def test_negative_infinity_fails_a_minimum(self, nan_json):
         document = load_document(nan_json)
@@ -90,14 +91,17 @@ def test_ordinary_numbers_are_unaffected(nan_json):
 def test_type_number_still_recognises_nan_as_a_float(nan_json):
     """Deliberate: NaN *is* a float. Only the ordering comparisons changed."""
     document = load_document(nan_json)
-    assert _evaluate_check(document, DocumentCheck(path="$.score", type="number")).passed
+    assert _evaluate_check(
+        document, DocumentCheck(path="$.score", type="number")
+    ).passed
 
 
 def test_the_task_level_result_reports_the_failure(nan_json):
     """End to end: a NaN document must fail the task, not pass it silently."""
     result = validate_document(
         DocumentValidation(
-            name="t", source=nan_json,
+            name="t",
+            source=nan_json,
             checks=[DocumentCheck(path="$.score", min=0, max=100)],
         )
     )

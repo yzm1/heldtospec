@@ -43,9 +43,9 @@ def test_nan_never_counts_as_a_satisfied_bound(rule, caplog):
         violations = check_thresholds(_rows(NAN), {"drift": rule}, {})
 
     assert violations == []
-    assert any(
-        "was not evaluated" in record.message for record in caplog.records
-    ), "a rule was skipped with no warning - the silent-pass this test exists for"
+    assert any("was not evaluated" in record.message for record in caplog.records), (
+        "a rule was skipped with no warning - the silent-pass this test exists for"
+    )
 
 
 def test_the_warning_names_the_metric_and_the_rule(caplog):
@@ -60,13 +60,17 @@ def test_nan_is_rejected_however_it_is_spelled(value, caplog):
     """`_coerce_numeric_value` parses strings too, and `float("nan")` succeeds,
     so the string forms have to be caught on the same path."""
     with caplog.at_level(logging.WARNING, logger="quivra"):
-        assert check_thresholds(_rows(value), {"drift": ThresholdRule(max=0.1)}, {}) == []
+        assert (
+            check_thresholds(_rows(value), {"drift": ThresholdRule(max=0.1)}, {}) == []
+        )
 
 
 def test_infinity_still_gates():
     """Guard against over-fixing: inf is comparable and must stay comparable."""
     assert len(check_thresholds(_rows(INF), {"drift": ThresholdRule(max=0.1)}, {})) == 1
-    assert len(check_thresholds(_rows(-INF), {"drift": ThresholdRule(min=0.9)}, {})) == 1
+    assert (
+        len(check_thresholds(_rows(-INF), {"drift": ThresholdRule(min=0.9)}, {})) == 1
+    )
 
 
 def test_ordinary_values_are_unaffected():
