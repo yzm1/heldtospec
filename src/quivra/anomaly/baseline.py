@@ -99,7 +99,21 @@ class BaselineStore:
 
         key = identity.to_key()
         if key in data:
-            return Baseline.model_validate(data[key])
+            try:
+                return Baseline.model_validate(data[key])
+            except (TypeError, ValueError) as exc:
+                # Consistent with the unreadable-file path above, which returns
+                # None: a record we cannot parse is a baseline we do not have.
+                # Logged rather than swallowed, so it is not indistinguishable
+                # from never having been written.
+                logger.error(
+                    "Baseline record %r in %s is unreadable (%s); treating it "
+                    "as absent.",
+                    key,
+                    file_path,
+                    exc.__class__.__name__,
+                )
+                return None
 
         # Baselines written before canonical identity keys used a delimiter
         # join. Read those files during migration, but verify the embedded
@@ -131,8 +145,24 @@ class BaselineStore:
                         file_path,
                     )
                     continue
-                for _key, value in data.items():
-                    baseline = Baseline.model_validate(value)
+                for key, value in data.items():
+                    try:
+                        baseline = Baseline.model_validate(value)
+                    except (TypeError, ValueError) as exc:
+                        # One damaged record must not take the rest with it.
+                        # The unreadable-*file* path above logs and continues
+                        # for exactly this reason - "say so rather than
+                        # returning a silently short list" - but a malformed
+                        # record inside a readable file raised straight out of
+                        # `list_baselines`, which is worse than a short list:
+                        # it is no list at all, for every dataset in the store.
+                        logger.error(
+                            "Skipping unreadable baseline record %r in %s (%s).",
+                            key,
+                            file_path,
+                            exc.__class__.__name__,
+                        )
+                        continue
                     # Filter on identity, not just on which file it came from:
                     # relying on the filename alone leaked other datasets'
                     # baselines whenever two names shared a file.

@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 430 |
+| Numbered findings recorded chronologically | 431 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -230,6 +230,9 @@ of `cli/__init__.py`, not of this file. Recorded as IC-03 and to be settled when
 the audit reaches that file.
 
 ## `src/quivra/anomaly/`
+
+Files covered by this entry: `anomaly/baseline.py`, `anomaly/detectors.py`,
+`anomaly/models.py`.
 
 ### ⚠️ `baseline.py` — 78 LOC — baseline persistence (JSON on disk)
 
@@ -14100,3 +14103,42 @@ Teeth: with the derivation alone, dropping `duckdb` left everything green; with
 the golden set, it reports `{'newly accepted': [], 'no longer accepted':
 ['duckdb']}`. A third test pins that the rejection message offers every scheme
 the validator accepts, so the error cannot advertise something it would refuse.
+
+
+**Finding 431 — MEDIUM (fixed): one damaged baseline record emptied the entire
+store.** `BaselineStore.list_baselines` already degrades well when a *file* is
+unreadable — it logs "Skipping unreadable baseline file" and continues, with a
+comment giving the reason: *"Say so rather than returning a silently short
+list."*
+
+A malformed *record* inside a readable file got no such treatment.
+`Baseline.model_validate(value)` raised straight out of `list_baselines`, so one
+bad entry returned nothing at all — for **every** dataset in the store, not just
+the damaged one. That is strictly worse than the short list the file-level path
+was written to avoid. `load()` had the same gap, raising where its
+unreadable-file path returns `None`.
+
+Measured: a file holding one valid baseline and one malformed sibling raised
+`ValidationError: 3 validation errors for Baseline` out of `list_baselines()`.
+After the fix the damaged record is logged by key and skipped, and the good
+baseline is returned.
+
+**Found because a coverage check regressed, which is the part worth keeping.**
+`anomaly/baseline.py` was named in the document only by a *Codex rescan* marker,
+which my coverage detector deliberately excludes — so my own entries covered the
+`anomaly/` package without ever naming this file, exactly the gap I closed for
+`ingest/` and `history/` early in this audit and then failed to notice here. The
+detector reported it the moment the file list shifted. The entry above now names
+all three files in the package.
+
+**A mistake in the first version of the test, recorded because it nearly
+inverted the result.** I hand-wrote the JSON for the "good" baseline instead of
+building a real `Baseline`, guessed the schema wrong, and got zero baselines
+back — which looked like the fix had failed. `Baseline` nests a `BaselineStats`
+with ten fields and `MetricIdentity` with five; none of that is guessable. The
+fixtures now construct real models and `save()` them. This is finding 408 in
+miniature: a hand-written stand-in tells you about your stand-in.
+
+**Tests: 4 added, 3 with teeth.** The fourth is a guard — an undamaged store
+must still return its data — because the obvious over-fix is to swallow errors
+broadly and return less than was asked for.
