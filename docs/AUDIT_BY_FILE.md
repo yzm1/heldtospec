@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 434 |
+| Numbered findings recorded chronologically | 436 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -14324,3 +14324,80 @@ in the file rather than a real import, so the module had no `math` and *every*
 call returned `name 'math' is not defined`. The verification caught it
 immediately because the healthy case broke too, which is the value of checking
 the guard alongside the defect rather than only the defect.
+
+
+**Finding 435 — HIGH (fixed): four more metrics reported NaN as a success, and
+the fix is now central rather than per-metric.** Extending finding 434's sweep
+across every unconfigured metric and eight pathological column shapes found
+`column_stddev`, `column_mean`, `column_sum` and `column_median` all returning
+`MetricResult(value=nan, error=None)` for a column mixing `+inf` and `-inf`:
+
+```
+column_stddev   [inf, 1.0]        value=NaN   error=None
+column_mean     [inf, -inf]       value=NaN   error=None
+column_sum      [inf, -inf]       value=NaN   error=None
+column_median   [inf, -inf]       value=NaN   error=None
+```
+
+`inf - inf` is genuinely undefined, so NaN is the arithmetically honest answer —
+but it is the one answer no threshold can act on, and it is indistinguishable
+from a measurement to everything downstream.
+
+**Fixed at the wrapper, not in four more metrics.** `registry.py`'s
+`_catch_and_log_metric` now rejects any result carrying NaN with no error,
+converting it to a stated one. Patching each metric would have left the fifth;
+this covers all 83 and any third-party metric, which is where the next one will
+come from. Individual guards give better messages and are kept where they exist
+(`column_skewness`, `column_kurtosis` from 434). Infinity is deliberately
+untouched: `inf > 0.1` is True, so an infinite result orders correctly.
+
+**The measured effect, isolated rather than asserted.** Running the same subset
+with and without the guard:
+
+```
+without  12 failed, 3235 passed
+with      8 failed, 3239 passed
+```
+
+and the set difference is exactly the four silent-NaN properties. **The guard
+fixes four and causes none** — worth establishing, because eight failures
+remained in both runs and it would have been easy to assume an invasive change
+to the metric wrapper was responsible for some of them.
+
+**My own property test was under-powered, which is the more transferable
+lesson.** Its strategy generates infinities, but drawing exactly `+inf` *and*
+`-inf` into one short list is unlikely: **40 examples found none of the four;
+2000 examples found one.** A property test is only as good as the corners its
+strategy reaches. The strategy now samples a curated pool — constant columns,
+`[+inf, -inf]`, overflow pairs, signed zero — alongside the random draw, and
+catches all four at the default example count. Naming the corners that are
+already known to matter beats hoping the generator finds them.
+
+**Finding 436 — MEDIUM (recorded, not fixed): the `distribution.py` shim's
+identity assertion fails whenever anything clears the metric registry.**
+`test_it_is_the_same_object_stats_defines` asserts
+`distribution.column_skewness is stats.column_skewness`, pinning that the
+re-export shim hands back the same object. It holds on a clean interpreter and
+breaks after a registry clear:
+
+```
+before                              True
+after clear_registry + rediscover   False
+```
+
+The mechanism is in `metric_loader`: a module already in `sys.modules` whose
+metrics are absent from the registry is `importlib.reload`ed, deliberately, so
+that cleared registrations are restored. The reload rebinds `stats.py`'s
+functions while the shim still holds the originals, so `is` fails for all seven
+names.
+
+This is **not** caused by any change in this session — it reproduces with the
+tree at `HEAD`, and all seven fail in a run with my guard reverted. It is
+order-dependent: the tests pass alone and fail after whichever test clears the
+registry first, which is why it has surfaced now rather than earlier.
+
+Recorded rather than fixed because both plausible repairs are someone else's
+call: the shim could import lazily via `__getattr__` so it never caches, or the
+identity test could assert equality of `__module__`/`__qualname__` rather than
+`is`. Choosing between them decides what the shim *promises*, which is a design
+question rather than a defect.

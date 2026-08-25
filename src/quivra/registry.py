@@ -1,5 +1,6 @@
 # --- src/quivra/registry.py ---
 
+import math
 from dataclasses import dataclass
 from enum import Enum
 from functools import wraps
@@ -218,6 +219,48 @@ def _validate_parameters(schema: dict[str, dict[str, Any]], metric_name: str) ->
 _CONTROL_FLOW_ERRORS = (OperationCancelledError, TimeoutExpiredError)
 
 
+
+def _reject_silent_nan(result: Any, metric_name: str) -> Any:
+    """A metric may not answer NaN and call it a success.
+
+    NaN is the one float no threshold can act on: `nan < rule.min` and
+    `nan > rule.max` are both False, so a NaN satisfies every bound and the run
+    exits 0. It is also indistinguishable from a real measurement to anything
+    reading the results frame.
+
+    `validation/thresholds.py` refuses to compare NaN and warns that the rule
+    did not run (finding 399); this is the same contract enforced at the source,
+    so the value never enters the results frame in the first place.
+
+    Applied centrally rather than per metric because the defect kept recurring in
+    places no static sweep reached: `column_skewness` and `column_kurtosis` on a
+    constant column (finding 434), and `column_stddev`, `column_mean`,
+    `column_sum` and `column_median` on a column mixing `+inf` and `-inf`.
+    Individual guards give better messages and are kept where they exist; this
+    catches the ones nobody has thought of yet, including in third-party metrics.
+
+    Infinity is deliberately left alone. `inf > 0.1` is True, so an infinite
+    result orders correctly and is a real answer rather than an absent one.
+    """
+    value = getattr(result, "value", None)
+    if (
+        isinstance(value, float)
+        and math.isnan(value)
+        and getattr(result, "error", None) is None
+    ):
+        logger.warning(
+            "Metric '%s' returned NaN, which no threshold can evaluate; "
+            "reporting it as an error rather than as a value.",
+            metric_name,
+        )
+        result.value = None
+        result.error = (
+            f"{metric_name} produced an undefined result (NaN) - typically a "
+            "column with no variance, or one mixing +inf and -inf."
+        )
+    return result
+
+
 def _catch_and_log_metric(
     metric_callable: Callable[..., Any], metric_name_for_log: str
 ) -> Callable[..., Any]:
@@ -231,7 +274,7 @@ def _catch_and_log_metric(
             logger.debug("Executing metric '%s'", metric_name_for_log)
             result = metric_callable(*args, **kwargs)
             logger.debug("Metric '%s' Succeeded.", metric_name_for_log)
-            return result
+            return _reject_silent_nan(result, metric_name_for_log)
         except _CONTROL_FLOW_ERRORS:
             # Cancellation and timeout are control flow, not metric failures.
             # Both subclass Exception, so the blanket handler below converted

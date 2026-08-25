@@ -71,9 +71,34 @@ _values = st.one_of(
     st.integers(min_value=-10**6, max_value=10**6),
 )
 
+# Curated columns, sampled alongside the generated ones.
+#
+# Relying on generation alone to reach these is a bad bet: `[+inf, -inf]` makes
+# mean, sum, median and stddev all produce NaN, and drawing exactly those two
+# values into one short list happens rarely enough that 40 examples missed it
+# entirely and 2000 found it in one metric out of four. A property test is only
+# as good as the corners its strategy actually reaches, so the corners that are
+# already known to matter are named rather than hoped for.
+_PATHOLOGICAL = [
+    [],                                    # nothing to aggregate
+    [0.0],                                 # single value: no variance
+    [5.0, 5.0, 5.0],                       # constant: no variance (finding 434)
+    [None, None],                          # all null
+    [1.0, None, 3.0],                      # partial null
+    [float("inf"), float("-inf")],         # inf - inf is undefined
+    [float("inf"), 1.0],                   # mixed magnitude
+    [1e308, -1e308],                       # overflow on summation
+    [0.0, -0.0],                           # signed zero
+]
+
+_columns = st.one_of(
+    st.sampled_from(_PATHOLOGICAL),
+    st.lists(_values, min_size=0, max_size=6),
+)
+
 
 @pytest.mark.parametrize("metric_name", RUNNABLE)
-@given(column=st.lists(_values, min_size=0, max_size=6))
+@given(column=_columns)
 @settings(
     max_examples=40,
     deadline=None,
