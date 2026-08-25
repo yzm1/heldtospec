@@ -105,7 +105,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 248 |
 | Current paths with an inline rescan marker | 248 of 248 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 401 |
+| Numbered findings recorded chronologically | 402 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -12469,3 +12469,62 @@ returns `None` rather than a score.
 - **`ReasoningConsistencyHeuristic` is honestly named** — it says "heuristic",
   and it is one. It also validates that `score` and `reasoning` columns exist and
   returns an error result naming them rather than raising.
+
+
+**Finding 402 — MEDIUM (fixed): a dead `scale` parameter let ordinary prose
+become a judge score.** `_extract_score` in `quivra-llm/llm_judge.py` accepted
+`scale`, documented it as "Expected scale (default 10)", and never referenced it
+again — the name appears in the signature and the docstring and nowhere in the
+body. Its final pattern matches a number *anywhere* in the response, so with
+nothing bounding the result:
+
+```
+"Score: 7"                                      ->    7.0
+"In 2024 the response was rewritten entirely"   -> 2024.0
+```
+
+A judge score of 2024 out of 10 is not a near miss. It is a fabricated
+measurement, it carries no error, and it gates like any other number — the
+silent-success family that findings 399 and 400 also turned on.
+
+**The first fix I wrote was a wider bug than the one it fixed, and I caught it
+by checking the blast radius before committing.** Bounding *every* pattern to
+`0..scale` fixed the year and broke an existing test, which pointed at the real
+problem: `llm_judge` never exposes `scale` to callers, so everything reaching
+this helper uses the default of 10. Bounding the explicit forms would have
+turned every score from a 0-100 judge prompt into `None` — silently, since
+`None` reads to the threshold layer as "the rule did not run". The bound now
+applies **only** to the last, ambiguous pattern; `"Score: 85"` and a bare `"11"`
+are returned unchanged, because someone who names a number means it.
+
+**A limit stated rather than glossed.** The bound cannot catch an in-range
+number that is not a score:
+
+```
+"I cannot evaluate this because there are 3 missing fields"  -> 3.0
+```
+
+The match-anything pattern is inherently ambiguous, and it is kept because the
+package's own tests depend on it for `"I would rate this 7 out of 10"`. This
+narrows the failure; it does not remove it. A test asserts the ambiguity is
+still present *and* still documented, so whoever fixes it properly is prompted
+to delete both together.
+
+**Tests: 13 added, 5 with teeth.** They pin both halves of the decision — that
+prose is rejected, and that explicitly named scores above the default scale
+still survive — because the second half is what stops the fix from becoming
+finding 403.
+
+**verified_clean — the rest of `llm_judge.py` and the provider:**
+
+- **`OpenAIProvider` does not connect at import or construction.** The client is
+  lazily built on first use, the API key falls back to `OPENAI_API_KEY`, and a
+  missing `openai` package raises an `ImportError` naming the extra
+  (`quivra-llm[openai]`), matching the pattern core uses for scipy. None of the
+  two registered metrics touches it, so installing the package opens no
+  connections by itself.
+- **`llm_judge` raises a clear error for a missing template placeholder**,
+  naming the available keys rather than letting `KeyError` escape.
+- **`gpt-4` as the default model and a hardcoded `text-embedding-3-small`**
+  (carrying its own "or make configurable" comment) are dated but not defects;
+  recorded as maintainer choices.

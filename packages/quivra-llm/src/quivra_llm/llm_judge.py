@@ -245,10 +245,37 @@ def _extract_score(text: str, scale: int = 10) -> float | None:
 
     Args:
         text: LLM response text
-        scale: Expected scale (default 10)
+        scale: Upper bound of the expected scale (default 10). A number outside
+            ``0..scale`` is treated as *not a score* and `None` is returned.
 
     Returns:
-        Extracted score or None if not found
+        Extracted score in ``0..scale``, or None if no plausible score is found.
+
+    `scale` used to be accepted, documented, and then never referenced in the
+    body, so nothing bounded the result. Combined with the last pattern below -
+    which matches a number *anywhere* in the text - that turned ordinary prose
+    into a confident judgement::
+
+        "In 2024 the response was rewritten entirely"   -> 2024.0
+
+    A judge score of 2024 out of 10 is not a near miss; it is a fabricated
+    measurement, and it gates like any other number.
+
+    **The bound applies only to that last, ambiguous pattern.** An explicit
+    `"Score: 85"` is a deliberate answer and is returned unchanged, because
+    `llm_judge` never exposes `scale` to its callers - everything reaching here
+    uses the default of 10, and bounding the explicit forms would silently turn
+    every score from a 0-100 judge prompt into `None`. Narrowing the fix to the
+    guess is what keeps it from becoming a second bug.
+
+    **A limit worth stating rather than glossing.** The bound cannot catch an
+    in-range number that is not a score::
+
+        "I cannot evaluate this because there are 3 missing fields"  -> 3.0
+
+    The match-anything pattern is inherently ambiguous and is kept because the
+    package's own tests rely on it for `"I would rate this 7 out of 10"`.
+    Bounding it narrows the failure; it does not eliminate it.
     """
     import re
 
@@ -257,25 +284,23 @@ def _extract_score(text: str, scale: int = 10) -> float | None:
 
     text = str(text).lower().strip()
 
-    # Pattern: "score: 7", "rating: 8.5"
-    match = re.search(r"(?:score|rating):\s*(\d+\.?\d*)", text)
-    if match:
-        return float(match.group(1))
+    # Explicit forms: the responder named a score, so take it at its word.
+    for pattern in (
+        r"(?:score|rating):\s*(\d+\.?\d*)",   # "score: 7", "rating: 8.5"
+        r"(\d+\.?\d*)\s*/\s*\d+",            # "7/10", "8.5/10"
+        r"^(\d+\.?\d*)",                       # a leading number
+    ):
+        match = re.search(pattern, text)
+        if match:
+            return float(match.group(1))
 
-    # Pattern: "7/10", "8.5/10"
-    match = re.search(r"(\d+\.?\d*)\s*/\s*\d+", text)
-    if match:
-        return float(match.group(1))
-
-    # Pattern: just a number at start
-    match = re.search(r"^(\d+\.?\d*)", text)
-    if match:
-        return float(match.group(1))
-
-    # Pattern: number anywhere in text
+    # Last resort: any number in the prose. This one is a guess, so it has to
+    # be plausible on the declared scale before it is believed.
     match = re.search(r"(\d+\.?\d*)", text)
     if match:
-        return float(match.group(1))
+        value = float(match.group(1))
+        if 0 <= value <= scale:
+            return value
 
     return None
 
