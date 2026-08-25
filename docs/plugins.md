@@ -130,7 +130,7 @@ import polars as pl
 from quivra import register
 
 
-@register(description="Count rows")
+@register(description="Count rows", input_mode="slice")
 def custom_row_count(df: pl.LazyFrame) -> int:
     return df.select(pl.len()).collect().item()
 ```

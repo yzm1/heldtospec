@@ -76,7 +76,7 @@ their own options; use `quivra <command> --help` for those.
 
 | Option | Description |
 |--------|-------------|
-| `--list-metrics` | List all built-in and registered metrics. |
+| `--list-metrics` | List all built-in and registered metrics, including parameters, input shape, and capabilities. |
 | `--build-config [path]` | Launch the interactive config builder. |
 | `--migrate-config <path>` | Legacy spelling for `quivra migrate config <path>`. |
 | `--version` | Print the installed version. |

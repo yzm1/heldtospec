@@ -162,14 +162,19 @@ order:
 
 | Capability | Evaluator behavior |
 |---|---|
-| `PROVIDES_PREDICTOR_TARGET_PAIR` | Pass the `(predictors, target)` pair to each configured table-level metric |
-| `ITERATES_OVER_COLUMNS` | Apply configured column metrics to each column in every yielded slice |
-| `PROVIDES_AGGREGATE_SLICE` or `PROVIDES_FULL_DATASOURCE` | Apply configured table-level metrics once to every yielded slice |
+| `PROVIDES_PREDICTOR_TARGET_PAIR` | Pass the `(predictors, target)` pair to metrics declaring `predictor_target` input |
+| `ITERATES_OVER_COLUMNS` | Run `slice` checks once per yielded slice and `column` checks once per selected column |
+| `PROVIDES_AGGREGATE_SLICE` or `PROVIDES_FULL_DATASOURCE` | Apply configured `slice` metrics once to every yielded slice |
 
 A custom scope must declare at least one of those data-shape capabilities.
 Transformation capabilities such as grouping and ordering do not select an
 evaluator by themselves. Built-in scopes use explicit dispatch so their public
 behavior remains stable even if their capability sets evolve.
+
+Metric input mode is independent of scope capability. Custom metrics default to
+`column`; use `@register(input_mode="slice")` for a complete-frame metric or
+`@register(input_mode="predictor_target")` for correlation input. Quivra
+rejects a scope that cannot supply the declared shape.
 
 ## Test the scope
 

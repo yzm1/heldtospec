@@ -112,19 +112,19 @@ quivra -c config.yaml
 
 | task_name     | metric                   | value  | ...
 |---------------|--------------------------|--------|...
-| basic_quality | row_count                | 4      | ... (for 'id')
+| basic_quality | row_count                | 4      | ... (once for the slice)
 | basic_quality | column_null_percentage   | 0.0    | ... (for 'id')
 | basic_quality | column_mean              | 2.5    | ... (for 'id')
-| basic_quality | row_count                | 4      | ... (for 'name')
 | basic_quality | column_null_percentage   | 0.0    | ... (for 'name')
 | basic_quality | column_mean              | None   | ... (for 'name')
-| basic_quality | row_count                | 4      | ... (for 'score')
 | basic_quality | column_null_percentage   | 25.0   | ... (for 'score')
 | basic_quality | column_mean              | 91.33  | ... (for 'score')
 ```
 
-An `each_column` task runs every listed check for every selected column, so
-table-shaped checks such as `row_count` repeat once per column in this scope.
+Metric input shape controls dispatch. In this mixed `each_column` task,
+`row_count` consumes the complete slice once while the two column metrics run
+for each selected column. The aggregate record has `column: null` in structured
+output.
 
 **Congratulations!** You've run your first data quality pipeline.
 

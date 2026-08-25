@@ -100,7 +100,7 @@ import polars as pl
 from quivra import MetricResult, register
 
 
-@register(description="Count rows in the current slice")
+@register(description="Count rows in the current slice", input_mode="slice")
 def custom_row_count(frame: pl.LazyFrame) -> MetricResult:
     count = frame.select(pl.len()).collect().item()
     return MetricResult(value=count)

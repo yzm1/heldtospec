@@ -152,14 +152,12 @@ def print_available_metrics() -> None:
     table.add_column("Metric Name", style="cyan", no_wrap=True)
     table.add_column("Description", style="white")
     table.add_column("Parameters", style="yellow")
+    table.add_column("Input", style="green", no_wrap=True)
     table.add_column("Capabilities", style="dim")
 
     # Sort metrics by name
     for name in sorted(all_metadata.keys()):
         metadata = all_metadata[name]
-        metric_call = metadata.callable
-        orig_item = getattr(metric_call, "__wrapped__", metric_call)
-
         # Use description from metadata (already has fallback logic in register decorator)
         description = metadata.description
 
@@ -167,7 +165,7 @@ def print_available_metrics() -> None:
         params_str = _format_parameters(metadata.parameters)
 
         # Get required capabilities
-        req_caps = getattr(orig_item, "requires_capabilities", None)
+        req_caps = metadata.capabilities
         if req_caps and isinstance(req_caps, set):
             caps_str = ", ".join(sorted([str(c.name) for c in req_caps]))
         else:
@@ -176,7 +174,13 @@ def print_available_metrics() -> None:
         # `description` comes from `register(description=...)`, which is
         # public API - a plugin author writing "checks a[0] < b" crashed
         # `quivra --list-metrics` for everyone with a MarkupError.
-        table.add_row(Text(name), Text(str(description)), params_str, caps_str)
+        table.add_row(
+            Text(name),
+            Text(str(description)),
+            params_str,
+            metadata.input_mode.value,
+            caps_str,
+        )
 
     console.print(table)
     console.print(f"\n[dim]Total: {len(all_metadata)} metrics[/dim]\n")

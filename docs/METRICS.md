@@ -25,7 +25,28 @@ snake-case spelling.
 - **Non-parameterized:** Simple metrics that require no configuration
 - **Parameterized:** Metrics that accept parameters to customize behavior
 
-All metrics operate on Polars LazyFrames and handle missing values gracefully.
+Every metric has an input shape used during planning and dispatch:
+
+- **Column:** the default; one invocation receives one selected column.
+- **Slice:** one invocation receives the complete yielded slice. The registered
+  slice metrics are `cardinality_match`, `cardinality_ratio`,
+  `cardinality_violations`, `column_existence`, `column_order_check`,
+  `composite_key_unique`, `correlation_bounds`, `data_age_hours`,
+  `data_exists_in_slice`, `duplicate_row_count`, `expr_check`,
+  `foreign_key_null_rate`, `freshness_check`, `join_cardinality`,
+  `join_key_uniqueness`, `judge_expert_score_consistency`, `ks_test`,
+  `lookup_coverage`, `no_extra_columns`, `orphan_count`, `orphan_rows`,
+  `partition_balance`, `population_stability_index`, `primary_key_valid`,
+  `referential_integrity`, `referential_integrity_legacy`,
+  `referential_integrity_percentage`, `row_count`, `row_count_range`,
+  `schema_drift`, `schema_match`, `timestamp_ordering`, `unique_key_check`, and
+  `volume_anomaly`.
+- **Predictor/target:** `pearson_r` receives the pair emitted by the
+  `correlation` scope.
+
+`quivra --list-metrics` reports the input shape for installed core and plugin
+metrics. Null and empty-input semantics are metric-specific; consult the
+individual metric description before choosing a threshold.
 
 ---
 

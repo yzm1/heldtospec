@@ -5,6 +5,7 @@ This guide shows you how to create, test, and deploy custom metrics for Quivra. 
 ## Table of Contents
 
 - [Overview](#overview)
+- [Input Shapes](#input-shapes)
 - [Quick Start](#quick-start)
 - [Core Patterns](#core-patterns)
 - [Parameterized Metrics](#parameterized-metrics)
@@ -39,6 +40,43 @@ Built-in metrics cover common scenarios, but you may need:
 
 ---
 
+## Input Shapes
+
+Every metric declares the data shape consumed by one call:
+
+| `input_mode` | One invocation receives | Compatible use |
+|---|---|---|
+| `"column"` | A one-column `LazyFrame` | Default; column-iterating scopes and `column_metrics` rules |
+| `"slice"` | The complete slice yielded by the scope | Table, schema, row-count, cross-table, and multi-column checks |
+| `"predictor_target"` | A `(predictors, target)` pair | The `correlation` scope |
+
+An iterative scope can mix modes in `checks`: slice metrics run once per
+yielded slice and column metrics run once per selected column. A
+`column_metrics` rule accepts only column metrics. Planning rejects incompatible
+metric/scope combinations before execution.
+
+Declare non-column modes explicitly:
+
+```python
+import polars as pl
+
+from quivra.capabilities import MetricInputMode
+from quivra.registry import register
+
+
+@register(input_mode=MetricInputMode.SLICE)
+def my_table_metric(df: pl.LazyFrame) -> int:
+    return df.select(pl.len()).collect().item()
+```
+
+The strings `input_mode="slice"` and `input_mode="predictor_target"` are also
+accepted. For compatibility, a metric requiring
+`PROVIDES_AGGREGATE_SLICE`/`PROVIDES_FULL_DATASOURCE` or
+`PROVIDES_PREDICTOR_TARGET_PAIR` infers the corresponding input mode, but an
+explicit declaration is clearer.
+
+---
+
 ## Quick Start
 
 ### Minimal Example
@@ -50,7 +88,7 @@ from quivra.registry import register
 import polars as pl
 
 
-@register
+@register(input_mode="slice")
 def row_density(df: pl.LazyFrame) -> float:
     """Calculate ratio of rows to columns."""
     collected = df.collect()
@@ -337,6 +375,7 @@ parameters = {
 **Example with all options:**
 ```python
 @register(
+    input_mode="slice",
     parameters={
         "columns": {
             "type": list,
@@ -724,6 +763,7 @@ project package first.
 ```python
 @register(
     description="Check percentage of response times meeting SLA",
+    input_mode="slice",
     parameters={
         "sla_ms": {
             "type": float,
@@ -773,6 +813,7 @@ from datetime import datetime, timedelta
 
 @register(
     description="Check if data is fresh (within max_age)",
+    input_mode="slice",
     parameters={
         "max_age_hours": {
             "type": int,
@@ -1105,6 +1146,7 @@ def register(
     description: str | None = None,
     category: str | MetricCategory = MetricCategory.OTHER,
     capabilities: set | None = None,
+    input_mode: MetricInputMode | str | None = None,
     returns: str = "MetricResult",
     parameters: dict[str, dict[str, Any]] | None = None,
 ) -> Callable: ...
@@ -1115,6 +1157,7 @@ def register(
 - `description`: Human-readable metric description
 - `category`: Metric category (use `MetricCategory` enum or string, default: "other")
 - `capabilities`: Set of `ScopeCapability` requirements for the metric
+- `input_mode`: Per-call input shape: `column` (default), `slice`, or `predictor_target`
 - `returns`: Type description of return value (default: "MetricResult")
 - `parameters`: Parameter schema for parameterized metrics
 
@@ -1223,10 +1266,13 @@ MetricResult(
 
 ### Capabilities
 
-Import from `quivra.capabilities`:
+Input modes and scope capabilities are separate declarations. Import both from
+`quivra.capabilities` when needed:
 
 ```python
-from quivra.capabilities import ScopeCapability
+from quivra.capabilities import MetricInputMode, ScopeCapability
+
+input_mode = MetricInputMode.COLUMN
 
 requires_capabilities: set[ScopeCapability] = {
     ScopeCapability.ACCEPTS_DATASOURCE_GROUPING,

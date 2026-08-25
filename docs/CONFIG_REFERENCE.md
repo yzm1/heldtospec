@@ -623,21 +623,19 @@ The `references` field enables cross-table validation by mapping alias names to 
 validate:
   - name: validate_orders
     dataset: orders
-    scope: each_column
+    scope: table
     
     references:
       customers: customers_source  # alias: data_source_name
       products: products_source
       warehouses: warehouse_data
     
-    column_metrics:
-      - cols: [customer_id]
-        metrics:
-          - name: referential_integrity
-            parameters:
-              column: customer_id
-              parent: customers      # References the alias from 'references'
-              parent_column: id
+    checks:
+      - name: referential_integrity
+        parameters:
+          column: customer_id
+          parent: customers      # References the alias from 'references'
+          parent_column: id
 ```
 
 **How It Works:**
@@ -656,33 +654,26 @@ validate:
 **Example Use Cases:**
 
 ```yaml
-# Foreign key validation
-column_metrics:
-  - cols: [customer_id]
-    metrics:
-      - name: referential_integrity
-        parameters:
-          column: customer_id
-          parent: customers
-          parent_column: id
-          
-  - cols: [product_id]
-    metrics:
-      - name: orphan_count           # Count orphan FK values
-        parameters:
-          column: product_id
-          parent: products
-          parent_column: id
+# Table/slice checks select their source columns through parameters.
+checks:
+  - name: referential_integrity
+    parameters:
+      column: customer_id
+      parent: customers
+      parent_column: id
+
+  - name: orphan_count           # Count orphan FK values
+    parameters:
+      column: product_id
+      parent: products
+      parent_column: id
 
 # Lookup coverage (reverse FK check)
-column_metrics:
-  - cols: [warehouse_id]
-    metrics:
-      - name: lookup_coverage         # % of warehouses with orders
-        parameters:
-          column: warehouse_id
-          parent: warehouses
-          parent_column: id
+  - name: lookup_coverage         # % of warehouses with orders
+    parameters:
+      column: warehouse_id
+      parent: warehouses
+      parent_column: id
 ```
 
 **Available Cross-Table Metrics:**
@@ -701,6 +692,8 @@ column_metrics:
 - Each analysis task can define its own references
 - References use the data source's lazy frame (efficient, no duplication)
 - The `parent` parameter in metrics refers to the alias, not the data source name
+- Cross-table metrics consume the complete slice. Put them in `checks`, not in
+  `column_metrics`; their `column` parameter selects the foreign-key column.
 
 ---
 
@@ -848,7 +841,10 @@ checks:
   - row_count
 ```
 
-Metrics in `checks` are applied unless overridden by `column_metrics` for specific columns.
+Input shape controls how entries in `checks` run: slice metrics such as
+`row_count` run once per window, while column metrics run for every selected
+column unless a matching `column_metrics` rule replaces the defaults for that
+column. Only column metrics may appear inside `column_metrics`.
 
 #### Parameterized Metrics
 

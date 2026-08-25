@@ -18,6 +18,7 @@ import yaml
 
 from quivra.cli.parser import create_parser
 from quivra.config import RootConfig
+from quivra.errors import ConfigError
 from quivra.scopes import get_scope
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -51,6 +52,63 @@ def _accepted_adr_files() -> list[Path]:
     return accepted
 
 
+def _metric_input_shape_failures(config: RootConfig, label: str) -> list[str]:
+    """Return documented metric/scope pairings the planner would reject."""
+    import quivra.metrics  # noqa: F401
+    from quivra.capabilities import MetricInputMode, ScopeCapability
+    from quivra.config.utils import parse_metric_spec
+    from quivra.registry import get_all_metadata
+
+    metadata = get_all_metadata()
+    failures = []
+    for task in config.analysis_tasks:
+        try:
+            capabilities = get_scope(task.scope).provides_capabilities
+        except ConfigError:
+            # A documentation block may define a custom scope earlier in the
+            # tutorial without importing it into this test process.
+            continue
+        for spec in task.default_metrics:
+            name, _parameters = parse_metric_spec(spec)
+            if name not in metadata:
+                continue
+            mode = metadata[name].input_mode
+            if mode is MetricInputMode.COLUMN and (
+                ScopeCapability.ITERATES_OVER_COLUMNS not in capabilities
+            ):
+                failures.append(
+                    f"{label}: task {task.name!r} uses column metric {name!r} "
+                    f"with aggregate scope {task.scope!r}"
+                )
+            elif mode is MetricInputMode.PREDICTOR_TARGET and (
+                ScopeCapability.PROVIDES_PREDICTOR_TARGET_PAIR not in capabilities
+            ):
+                failures.append(
+                    f"{label}: task {task.name!r} uses predictor/target metric "
+                    f"{name!r} with scope {task.scope!r}"
+                )
+            elif mode is MetricInputMode.SLICE and (
+                ScopeCapability.PROVIDES_PREDICTOR_TARGET_PAIR in capabilities
+            ):
+                failures.append(
+                    f"{label}: task {task.name!r} uses slice metric {name!r} "
+                    f"with predictor/target scope {task.scope!r}"
+                )
+
+        for rule in task.column_metrics:
+            for spec in rule.metrics:
+                name, _parameters = parse_metric_spec(spec)
+                if (
+                    name in metadata
+                    and metadata[name].input_mode is not MetricInputMode.COLUMN
+                ):
+                    failures.append(
+                        f"{label}: task {task.name!r} puts non-column metric "
+                        f"{name!r} in a column_metrics rule"
+                    )
+    return failures
+
+
 def test_documented_metric_inventory_matches_core_registry() -> None:
     """The quick-reference table must track every registered core name."""
     code = """
@@ -79,6 +137,37 @@ print('__QUIVRA_METRICS__' + json.dumps(sorted(get_all_metadata())))
 
     assert documented == registered
     assert f"includes {len(registered)} registered core metric names" in text
+
+
+def test_documented_metric_input_shapes_match_core_registry() -> None:
+    """The dispatch guide must track every non-default metric input shape."""
+    import quivra.metrics  # noqa: F401
+    from quivra.capabilities import MetricInputMode
+    from quivra.registry import get_all_metadata
+
+    text = (REPO_ROOT / "docs" / "METRICS.md").read_text(encoding="utf-8")
+    slice_section = text.split("- **Slice:**", 1)[1].split(
+        "- **Predictor/target:**", 1
+    )[0]
+    documented_slice = set(re.findall(r"`([^`]+)`", slice_section))
+    documented_predictor = set(
+        re.findall(r"- \*\*Predictor/target:\*\* `([^`]+)`", text)
+    )
+
+    metadata = get_all_metadata()
+    expected_slice = {
+        name
+        for name, item in metadata.items()
+        if item.input_mode is MetricInputMode.SLICE
+    }
+    expected_predictor = {
+        name
+        for name, item in metadata.items()
+        if item.input_mode is MetricInputMode.PREDICTOR_TARGET
+    }
+
+    assert documented_slice == expected_slice
+    assert documented_predictor == expected_predictor
 
 
 def test_audit_inventory_matches_the_current_source_tree() -> None:
@@ -207,6 +296,7 @@ def test_current_documentation_commands_parse_with_the_real_cli() -> None:
 
 def test_example_configs_match_the_current_schema_and_scope_options() -> None:
     configs = []
+    failures = []
     for path in sorted((REPO_ROOT / "examples").rglob("*.yaml")):
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
@@ -217,11 +307,43 @@ def test_example_configs_match_the_current_schema_and_scope_options() -> None:
             continue
         configs.append(path)
         config = RootConfig.model_validate(data)
+        failures.extend(
+            _metric_input_shape_failures(config, str(path.relative_to(REPO_ROOT)))
+        )
         for task in config.analysis_tasks:
             scope = get_scope(task.scope)
             scope._parse_and_validate_options_structure(task.scope_options, task.name)
 
     assert len(configs) >= 30
+    assert not failures
+
+
+def test_current_full_config_blocks_use_compatible_metric_input_shapes() -> None:
+    failures = []
+    config_count = 0
+    for path in _current_markdown_files():
+        text = path.read_text(encoding="utf-8")
+        for index, match in enumerate(
+            re.finditer(r"```ya?ml\n(.*?)```", text, flags=re.DOTALL), start=1
+        ):
+            try:
+                data = yaml.safe_load(match.group(1))
+                config = RootConfig.model_validate(data)
+            except (yaml.YAMLError, ValueError):
+                # Most YAML fences are intentionally partial field examples.
+                continue
+            if not (config.analysis_tasks and config.data_sources):
+                continue
+            config_count += 1
+            failures.extend(
+                _metric_input_shape_failures(
+                    config,
+                    f"{path.relative_to(REPO_ROOT)}:YAML block {index}",
+                )
+            )
+
+    assert config_count >= 20
+    assert not failures
 
 
 def test_config_reference_complete_example_matches_schema() -> None:
@@ -333,7 +455,7 @@ def test_config_reference_lists_every_executable_model_field() -> None:
 
 
 def test_getting_started_walkthrough_matches_runtime(tmp_path: Path) -> None:
-    """Run the guide's first CSV and YAML blocks and pin its nine results."""
+    """Run the guide's first CSV and YAML blocks and pin its seven results."""
     text = (REPO_ROOT / "docs" / "GETTING_STARTED.md").read_text(encoding="utf-8")
     csv_match = re.search(r"```csv\n(.*?)```", text, flags=re.DOTALL)
     yaml_match = re.search(r"```yaml\n(.*?)```", text, flags=re.DOTALL)
@@ -353,15 +475,13 @@ def test_getting_started_walkthrough_matches_runtime(tmp_path: Path) -> None:
     rows = json.loads(completed.stdout)
     observed = {(row["metric"], row["column"]): row["value"] for row in rows}
 
-    assert len(rows) == 9
+    assert len(rows) == 7
     assert observed == {
-        ("row_count", "id"): 4.0,
+        ("row_count", None): 4.0,
         ("column_null_percentage", "id"): 0.0,
         ("column_mean", "id"): 2.5,
-        ("row_count", "name"): 4.0,
         ("column_null_percentage", "name"): 0.0,
         ("column_mean", "name"): None,
-        ("row_count", "score"): 4.0,
         ("column_null_percentage", "score"): 25.0,
         ("column_mean", "score"): pytest.approx(91.33333333333333),
     }

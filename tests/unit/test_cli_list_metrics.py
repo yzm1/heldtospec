@@ -88,6 +88,19 @@ def test_list_metrics_shows_capabilities():
     )
 
 
+def test_list_metrics_shows_metric_input_shapes():
+    result = subprocess.run(
+        [sys.executable, "-m", "quivra.cli", "--list-metrics"],
+        capture_output=True,
+        text=True,
+    )
+
+    output = result.stdout + result.stderr
+    assert "Input" in output
+    assert "slice" in output
+    assert "predictor_target" in output
+
+
 def test_list_metrics_no_config_required():
     """Test that --list-metrics works without config file."""
     # Should not require -c flag
