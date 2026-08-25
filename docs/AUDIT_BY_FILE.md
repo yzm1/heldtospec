@@ -13426,6 +13426,34 @@ source files are not.
 workflow its author landed minutes ago, and changing when it fails closed is
 their call: a file legitimately having no branches must keep scoring 100, so the
 fix has to distinguish that from the *aggregate* core set having statements but
-no branches. Three tests now pin the behaviour, one of them stating explicitly
-that it asserts the current behaviour without endorsing it, and that it should
-be **inverted rather than deleted** if the gate is changed.
+no branches. Three tests pinned the behaviour, one of them stating explicitly
+that it asserted current behaviour without endorsing it, and that it should be
+**inverted rather than deleted** if the gate changed.
+
+**Resolved by `a480920 test: fail closed on incomplete coverage reports`**, which
+landed minutes later — and the two hazard tests were inverted rather than
+deleted, exactly as asked:
+`test_absent_branch_data_reads_as_perfect_branch_coverage` became
+`test_a_report_without_branch_measurement_is_rejected`, and
+`test_a_report_measuring_nothing_passes_every_threshold` became
+`test_a_report_measuring_nothing_is_rejected`. The legitimate case,
+`test_a_file_with_no_branches_scores_full_branch_coverage`, was kept.
+
+**The fix is better than the one I would have proposed.** I was thinking in
+terms of inferring intent from the counts — treat an aggregate with statements
+but no branches as suspect. It instead reads coverage.py's own
+`meta.branch_coverage` flag, which distinguishes *"this code has no branches"*
+from *"branch coverage was never enabled"* at the source rather than by
+heuristic, and separately rejects a report measuring zero statements.
+Re-verified across three cases:
+
+```
+branch mode off, real line counts   -> exit 2  "not generated with branch coverage enabled"
+branch mode on, healthy numbers     -> exit 0  overall=92.50% core-line=95.00% core-branch=90.00%
+branch mode on, zero statements     -> exit 2  "report measures zero statements"
+```
+
+A note on that verification: my first measurement printed `exit=0` for all three,
+because the shell pipeline captured `tail`'s status rather than the tool's. The
+messages were visibly right, which is exactly the kind of near-miss that gets
+written down as a result. Re-measured without the pipe.
