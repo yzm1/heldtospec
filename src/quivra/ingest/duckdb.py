@@ -52,8 +52,7 @@ def _is_duckdb_file(path: str) -> bool:
         # Unknown format
         raise DataIngestError(
             f"Unknown database file format: {path}. "
-            "Expected DuckDB or SQLite. "
-            "Specify type explicitly in config: type: duckdb"
+            "Expected a valid DuckDB or SQLite database."
         )
     except OSError as e:
         raise DataIngestError(f"Cannot read database file {path}: {e}") from e
@@ -133,7 +132,7 @@ def read_duckdb(
     Notes:
         - Requires 'duckdb' package: pip install quivra[duckdb]
         - For .db files, auto-detection chooses between SQLite and DuckDB
-        - Use type: duckdb in config to skip auto-detection
+        - The unambiguous .duckdb extension routes directly to this loader
     """
     # Check file exists
     if not os.path.exists(path):

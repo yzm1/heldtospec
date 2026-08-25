@@ -5,7 +5,10 @@ Status: Accepted
 
 ## Context
 
-Quivra currently evaluates metrics sequentially. For a given column, if a user requests `mean`, `max`, `min`, `null_count`, the evaluator iterates through each metric spec, resolves the metric function, and executes it.
+At the time of this decision, Quivra evaluated metrics sequentially. For a
+given column, if a user requested `mean`, `max`, `min`, and `null_count`, the
+evaluator iterated through each metric spec, resolved the metric function, and
+executed it.
 
 Most basic metrics are implemented as:
 ```python
@@ -80,8 +83,16 @@ We will add `can_batch=True` metadata to the `MetricMetadata` in `registry.py` o
 ### Neutral
 - Existing custom metrics utilizing the `call(df)` interface will continue to work without modification.
 
-## Implementation Plan
-1.  Define `BatchableMetric` interface.
-2.  Update `basic_stats.py` metrics to implement it.
-3.  Implement batching logic in `evaluator.py`.
-4.  Benchmark results.
+## Implementation Status
+
+Implemented. `src/quivra/batching.py` defines the protocol, metric registration
+infers `can_batch` from a callable `expression` method, and
+`src/quivra/evaluator.py` executes compatible expressions together. Metrics
+without an expression continue sequentially. A failed batch is retried as
+individual metric executions so one incompatible expression does not hide the
+other results.
+
+Batching is enabled by default in both sequential and parallel execution. The
+CLI's `--no-batch-metrics` option disables it for diagnostics and custom-metric
+compatibility testing. The repository performance suite benchmarks batched and
+sequential execution.

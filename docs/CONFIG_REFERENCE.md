@@ -974,12 +974,20 @@ document:
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `name` | string | Yes | Unique identifier for this document validation task |
-| `source` | string | Yes | Path to the document file (JSON, YAML, TOML) |
-| `checks` | list[[DocumentCheck](#document-checks)] | Yes | List of validation checks to perform |
+| `source` | string | Yes | Path or supported fsspec URL to a JSON, YAML, or TOML document |
+| `checks` | list[[DocumentCheck](#document-checks)] | Yes | Non-empty list of validation checks to perform |
 
 ### Document Checks
 
 Each check validates a specific path within the document using JSONPath syntax.
+
+The supported selector subset is root (`$`), dotted keys
+(`$.data.items`), quoted bracket keys (`$['release-name']`), zero-based array
+indexes (`$.items[0]`), and wildcards (`$.items[*].id`). Recursive descent,
+filters, slices, unions, and script expressions are rejected explicitly.
+Each check must define at least one assertion. `exists: false` cannot be
+combined with a value assertion because no selected value would remain to
+test.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|

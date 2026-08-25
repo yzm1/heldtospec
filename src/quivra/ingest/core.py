@@ -109,7 +109,12 @@ def load_source(
                         suggestions
                     )
                 raise FileNotFoundError(error_msg)
-            if not file_path.is_file():
+            extension = _get_extension(fs.path)
+            table_directory = file_path.is_dir() and extension in {
+                ".delta",
+                ".iceberg",
+            }
+            if not file_path.is_file() and not table_directory:
                 raise FileNotFoundError(
                     f"Path is not a file: {file_path} (alias: '{fs.alias}')"
                 )

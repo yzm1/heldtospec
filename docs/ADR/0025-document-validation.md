@@ -1,130 +1,124 @@
 # ADR 0025: Document Validation for Non-Tabular Data
 
-**Status**: Accepted  
+**Status**: Accepted (implemented; aligned 2026-08-25)
 **Date**: 2026-01-10  
 **Deciders**: A2, A3  
-**Technical Story**: Support validation of configuration files (JSON, YAML, TOML) that don't represent tabular data
+**Technical Story**: Validate hierarchical JSON, YAML, and TOML documents
 
 ## Context
 
-Quivra was designed primarily for tabular data quality validation (CSV, Parquet, databases). However, users increasingly need to validate configuration files, API responses, and other semi-structured documents. These files may not be naturally tabular but still require schema validation, completeness checks, and structural integrity tests.
-
-Examples include:
-- Validating API configuration files (JSON/YAML)
-- Checking deployment manifests (Kubernetes YAML)
-- Validating application settings (TOML)
-- Testing API response structures
+Quivra's tabular engine is designed for rows and columns. Configuration files,
+API responses, manifests, and similar documents need assertions about nested
+paths, values, types, and lengths without first forcing the document into a
+DataFrame.
 
 ## Decision
 
-We will implement a dual-mode validation system:
+Keep tabular analysis under `validate:` and add explicit hierarchical tasks
+under `document:`. Mode selection is never inferred from a file's shape, so a
+JSON, YAML, or TOML source can still be used as a normal tabular source when
+that is what its configuration requests.
 
-### 1. Tabular Mode (Default)
-- Treats data as rows/columns (existing behavior)
-- Uses Polars for efficient processing
-- Applies metrics designed for tabular data
-
-### 2. Document Mode (New)
-- Treats data as hierarchical documents
-- Uses native Python structures (dict/list)
-- Applies schema validation and structural checks
-
-### Implementation Details
-
-**Config Model Extension**:
-```python
-class DocumentCheck(BaseModel):
-    """Check for non-tabular document validation"""
-
-    path: str  # JSONPath/XPath expression
-    type: str  # Expected type: "string", "number", "array", "object"
-    required: bool = True
-    pattern: str | None = None  # Regex for string values
-    min_value: float | None = None
-    max_value: float | None = None
-    allowed_values: list[str] | None = None
-
-
-class DocumentValidation(BaseModel):
-    """Document-level validation config"""
-
-    schema_version: str | None = None
-    checks: list[DocumentCheck] = []
-    allow_additional_properties: bool = True
+```yaml
+document:
+  - name: api_response_checks
+    source: data/api_response.json
+    checks:
+      - path: $.status
+        equals: success
+      - path: $.data.items
+        type: array
+        min_length: 1
 ```
 
-**Data Source Type**:
-- New optional field: `format: "document"` in source config
-- Automatically inferred for YAML/JSON/TOML if no tabular structure detected
-- Falls back to tabular mode if `data_path` is provided
+### Task and Check Model
 
-**Validation Approach**:
-1. Load document using appropriate parser (PyYAML, JSON stdlib, tomllib)
-2. Apply schema checks defined in `document_checks`
-3. Support JSONPath-style selectors for nested validation
-4. Report violations in standard Quivra format
+Each document task has a unique `name`, a `source`, and one or more checks.
+Every check has a `path` and at least one assertion:
 
-### File Format Support
+- `exists`
+- `equals`
+- `contains`
+- `matches`
+- `type`: `string`, `number`, `boolean`, `array`, `object`, or `null`
+- `min` / `max`
+- `min_length` / `max_length` for strings and arrays
 
-Documents validated by this mechanism:
-- JSON (`.json`)
-- YAML (`.yaml`, `.yml`)
-- TOML (`.toml`)
+Invalid regular expressions, reversed numeric or length bounds, assertion-free
+checks, and `exists: false` combined with value assertions are rejected during
+configuration validation.
 
-For XML, continue using the XML loader which already handles non-tabular data.
+### Selector Contract
+
+Quivra implements a deterministic JSONPath subset:
+
+- root: `$`
+- dotted keys: `$.user.email`
+- quoted bracket keys: `$['release-name']`
+- zero-based array indexes: `$.items[0]`
+- wildcards: `$.items[*].id`
+
+Recursive descent, filters, slices, unions, and script expressions are not
+supported. They produce an explicit configuration error instead of being
+partly interpreted.
+
+### Loading and Results
+
+JSON, YAML, and TOML are loaded through fsspec, so supported remote filesystem
+URLs use the same credential and transport setup as other Quivra sources.
+Unsupported or extensionless document paths are rejected.
+
+Each check produces a canonical `document_check` metric record with score
+`1.0` for pass or `0.0` for fail. Its details contain the selected value,
+assertions, and failure explanations. Failed assertions become ordinary
+threshold violations (`eq: 1.0`), so they use exit code 3 and flow through the
+same versioned `ValidationResult`, outputs, history, and terminal hooks as
+tabular checks. Loading or parsing failures remain execution errors.
+
+Document-only and mixed tabular/document configurations are both valid.
+Planning and validation-only commands include document paths and checks.
 
 ## Consequences
 
 ### Positive
-- Enables Quivra to validate configuration files and API responses
-- Leverages existing Polars infrastructure where possible
-- Maintains backward compatibility (tabular mode remains default)
-- Consistent error reporting across tabular and document modes
+
+- Hierarchical documents retain their natural data model.
+- Document and tabular checks share one result and exit-code contract.
+- The supported selector subset is small, testable, and safe to extend.
+- No new runtime dependency is required.
 
 ### Negative
-- Adds complexity to config model
-- Document mode can't leverage Polars optimizations
-- May confuse users about when to use which mode
-- Requires additional test coverage
 
-### Neutral
-- Increases Quivra's scope beyond pure data quality
-- Positions Quivra as a general validation framework
-- May overlap with tools like JSON Schema validators
+- The selector language is intentionally smaller than full JSONPath.
+- Document checks do not benefit from Polars query optimization.
+- A separate task block is required instead of automatic mode detection.
 
 ## Alternatives Considered
 
-### 1. External JSON Schema Validator Integration
-**Pros**: Mature ecosystem, well-defined standards  
-**Cons**: Adds external dependency, different config syntax, not unified with Quivra metrics
+### External JSON Schema Only
 
-**Decision**: Rejected - We want unified validation experience
+Rejected as the only interface. JSON Schema is valuable for complete schema
+contracts, but it would not cover YAML/TOML authoring ergonomics or Quivra's
+unified result flow without an adapter.
 
-### 2. Convert Documents to Tabular Format
-**Pros**: Reuses existing metrics  
-**Cons**: Awkward for nested structures, loses semantic meaning
+### Convert Every Document to a Table
 
-**Decision**: Rejected - Forces unnatural data model
+Rejected. Flattening nested data loses hierarchy and makes path assertions
+ambiguous.
 
-### 3. Separate quivra-document Package
-**Pros**: Clear separation of concerns  
-**Cons**: Fragments ecosystem, duplicate infrastructure
+### Infer Document Mode
 
-**Decision**: Rejected - Feature fits core use case
+Rejected. The same JSON or YAML shape may legitimately be treated as a table;
+configuration should make the choice explicit.
+
+## Verification
+
+The test suite covers all assertions, JSON/YAML/TOML parsing, root/dotted/
+bracket/index/wildcard selectors, rejected selector syntax, model validation,
+document-only success, canonical violations, and dry-run planning.
 
 ## Related ADRs
-- [0002: YAML Configuration](0002-yaml-configuration.md) - Config format
-- [0009: Unified Column Filtering](0009-unified-column-filtering.md) - Selection patterns
-- [0018: Schema Inference](0018-schema-inference.md) - Type detection
 
-## Implementation Status
-- [x] Config models extended (`ConfigMetadata`, `DocumentCheck`, `DocumentValidation`)
-- [ ] Document validation engine
-- [ ] JSONPath selector support
-- [ ] Integration tests
-- [ ] Documentation in CONFIG_REFERENCE.md
-
-## Notes
-This ADR documents the architectural decision. Actual implementation is tracked in the task tracker under Phase 13.7 (Document Validation).
-
-The document validation system is designed to complement, not replace, tabular validation. Users can mix both modes in a single config by using different sources.
+- [0002: YAML Configuration](0002-yaml-configuration.md)
+- [0018: Schema Inference](0018-schema-inference.md)
+- [0024: File Formats](0024-file-formats.md)

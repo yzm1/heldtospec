@@ -4,7 +4,7 @@ Date: 2026-01-04
 
 ## Status
 
-Accepted
+Accepted (implementation aligned 2026-08-24)
 
 ## Context
 
@@ -23,45 +23,45 @@ Implement extensible output targets using the plugin architecture (ADR-0015).
 ### Interface
 
 ```python
-from abc import ABC, abstractmethod
-from quivra import ValidationResults
+from typing import Any, Protocol
+
+from quivra import ValidationResult
 
 
-class OutputTarget(ABC):
-    """Base class for output plugins."""
-
-    @abstractmethod
-    def write(self, results: ValidationResults, config: dict) -> None:
-        """Write validation results to the target."""
-        pass
-
-    @property
-    @abstractmethod
-    def name(self) -> str:
-        """Unique identifier for this output type."""
-        pass
+class OutputTarget(Protocol):
+    def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
+        """Write one completed validation result to the target."""
+        ...
 ```
+
+The registration name is supplied by the decorator or the entry-point name;
+output classes do not need a `name` property.
 
 ### Registration
 
 ```python
-from quivra import register_output
+from typing import Any
+
+from quivra import ValidationResult
+from quivra.output import OutputTarget, register_output
 
 
 @register_output("datadog")
 class DatadogOutput(OutputTarget):
-    name = "datadog"
-
-    def write(self, results: ValidationResults, config: dict) -> None:
+    def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
         api_key = config["api_key"]
         tags = config.get("tags", [])
         # Push metrics to Datadog
 ```
 
+Installable plugins expose the class through the `quivra.outputs` entry-point
+group. Import-time decorator registration remains useful for in-process
+extensions.
+
 ### Config Usage
 
 ```yaml
-results:
+outputs:
   # Built-in outputs
   - type: json
     path: results/output.json
@@ -96,13 +96,20 @@ results:
 | `csv` | CSV file |
 | `parquet` | Parquet file |
 | `stdout` | Console output |
+| `junit` | JUnit XML file |
+| `webhook` | Generic HTTP POST or PUT |
+| `s3` | JSON or CSV object in S3 |
+| `slack` | Slack incoming webhook |
+| `teams` | Microsoft Teams incoming webhook |
+| `email` | SMTP email |
+| `prometheus` | Prometheus textfile or Pushgateway |
 
 ### Example Plugin Outputs
 
 | Type | Package | Description |
 |------|---------|-------------|
 | `datadog` | quivra-datadog | Datadog metrics/events |
-| `slack` | quivra-slack | Slack notifications |
+| `slack` | core | Slack notifications |
 | `pagerduty` | quivra-pagerduty | PagerDuty alerts |
 | `webhook` | core | Generic HTTP POST |
 | `bigquery` | quivra-bigquery | BigQuery table append |
@@ -129,3 +136,4 @@ results:
 
 - Task Tracker 11.1: Extensible Output Targets
 - ADR-0015: Plugin Architecture
+- [Current output-plugin guide](../CUSTOM_OUTPUTS.md)

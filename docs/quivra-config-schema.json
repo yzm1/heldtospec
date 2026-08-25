@@ -159,7 +159,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "Alias \u2192 data_source_name mapping for cross-table metrics. Metrics that accept a 'references' parameter can access these tables.",
+          "description": "Alias → data_source_name mapping for cross-table metrics. Metrics that accept a 'references' parameter can access these tables.",
           "title": "References",
           "type": "object"
         },
@@ -651,6 +651,14 @@
         "type": {
           "anyOf": [
             {
+              "enum": [
+                "string",
+                "number",
+                "boolean",
+                "array",
+                "object",
+                "null"
+              ],
               "type": "string"
             },
             {
@@ -690,6 +698,7 @@
         "min_length": {
           "anyOf": [
             {
+              "minimum": 0,
               "type": "integer"
             },
             {
@@ -703,6 +712,7 @@
         "max_length": {
           "anyOf": [
             {
+              "minimum": 0,
               "type": "integer"
             },
             {
@@ -730,7 +740,7 @@
           "type": "string"
         },
         "source": {
-          "description": "Path to the document file (JSON, YAML, TOML) or inline document reference.",
+          "description": "Path or fsspec URL to a JSON, YAML, or TOML document.",
           "title": "Source",
           "type": "string"
         },
@@ -739,13 +749,15 @@
           "items": {
             "$ref": "#/$defs/DocumentCheck"
           },
+          "minItems": 1,
           "title": "Checks",
           "type": "array"
         }
       },
       "required": [
         "name",
-        "source"
+        "source",
+        "checks"
       ],
       "title": "DocumentValidation",
       "type": "object"

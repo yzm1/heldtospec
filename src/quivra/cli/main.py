@@ -99,6 +99,17 @@ def _exit_code_for(error: QuivraError) -> int:
     return ExitCode.CONFIG_ERROR
 
 
+def _initialize_parallel_worker(config: RootConfig) -> None:
+    """Populate metric registries in a spawned process-pool worker.
+
+    Forking after Polars has initialized native worker threads can deadlock,
+    while spawned processes start with an empty Python metric registry. The
+    CLI therefore uses spawn and explicitly reproduces metric discovery,
+    including modules named by the resolved configuration, in every worker.
+    """
+    discover_and_load_all_metrics(current_config=config)
+
+
 def main() -> None:
     parser = create_parser()
     args = parser.parse_args()
@@ -304,7 +315,7 @@ def main() -> None:
             ),
         )
 
-    # A config that defines no analysis tasks checks nothing, and every path
+    # A config that defines no validation tasks checks nothing, and every path
     # below reported success for it:
     #
     #   $ quivra -c empty.yaml                       -> exit 0
@@ -321,11 +332,11 @@ def main() -> None:
     # There used to be an `if not ... and not ...: pass` here - the test was
     # written and then nothing was done with it.
     if args.config and not (getattr(args, "show_resolved", False) or args.list_metrics):
-        if not final_config.analysis_tasks:
+        if not (final_config.analysis_tasks or final_config.document):
             detail = (
-                "it defines data sources but no `validate:` tasks"
+                "it defines data sources but no `validate:` or `document:` tasks"
                 if final_config.data_sources
-                else "it defines no data sources and no `validate:` tasks"
+                else "it defines no `validate:` or `document:` tasks"
             )
             print_error(
                 format_config_error(
@@ -334,7 +345,7 @@ def main() -> None:
                         f"success without validating anything."
                     ),
                     config_path=str(args.config[0]),
-                    suggestion="Add a `validate:` section, or check for a truncated or mis-merged config.",
+                    suggestion="Add a `validate:` or `document:` section, or check for a truncated or mis-merged config.",
                 )
             )
             sys.exit(ExitCode.CONFIG_ERROR)
@@ -378,6 +389,7 @@ def main() -> None:
         )
         console.print(f"  Data sources: {len(final_config.data_sources)}")
         console.print(f"  Analysis tasks: {len(final_config.analysis_tasks)}")
+        console.print(f"  Document tasks: {len(final_config.document)}")
         console.print(
             "  [dim]Data files were not read; use --validate-only to check them.[/dim]"
         )
@@ -405,7 +417,11 @@ def main() -> None:
         sys.exit(0)
 
     if args.validate_only or args.plan:
-        if not final_config.data_sources and not final_config.analysis_tasks:
+        if not (
+            final_config.data_sources
+            or final_config.analysis_tasks
+            or final_config.document
+        ):
             pass
 
         dry_run_level = DryRunLevel.PLAN if args.plan else DryRunLevel.PLAN
@@ -535,7 +551,12 @@ def main() -> None:
             # Use ProcessPoolExecutor for true parallelism of Python metrics
             # Note: Polars releases GIL, so ThreadPool is also effective for data ops,
             # but ProcessPool ensures isolation for custom metric code.
-            pool_executor = ProcessPoolExecutor(max_workers=workers)
+            pool_executor = ProcessPoolExecutor(
+                max_workers=workers,
+                mp_context=multiprocessing.get_context("spawn"),
+                initializer=_initialize_parallel_worker,
+                initargs=(final_config,),
+            )
             logger.info(f"Running with {workers} parallel workers (ProcessPool).")
 
         health_server = None

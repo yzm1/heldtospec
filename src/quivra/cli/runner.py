@@ -115,7 +115,7 @@ def run_pipeline(
 
     logger.info("Initializing pipeline executor...")
 
-    if not validate_only and not cfg.analysis_tasks:
+    if not validate_only and not (cfg.analysis_tasks or cfg.document):
         # A runtime validation with no checks proves nothing. The CLI already
         # rejects this shape, but the library API reaches this function
         # directly and previously returned a green, zero-row result.
@@ -127,8 +127,8 @@ def run_pipeline(
                     "scope": None,
                     "column": None,
                     "metric": "TASK_CONFIG_ERROR",
-                    "value": "Configuration defines no analysis tasks",
-                    "error": "Configuration defines no analysis tasks",
+                    "value": "Configuration defines no validation tasks",
+                    "error": "Configuration defines no validation tasks",
                     "duration_ms": 0.0,
                 }
             ]
@@ -149,7 +149,7 @@ def run_pipeline(
                     "record_count": 1,
                     "violation_count": 0,
                     "duration_seconds": 0.0,
-                    "error": "Configuration defines no analysis tasks",
+                    "error": "Configuration defines no validation tasks",
                 }
             ],
         )
@@ -235,14 +235,17 @@ def run_pipeline(
             metadata={"config_only": True},
             task_outcomes=[
                 {
-                    "name": task.name,
+                    "name": task_name,
                     "status": "validated",
                     "record_count": 0,
                     "violation_count": 0,
                     "duration_seconds": 0.0,
                     "error": None,
                 }
-                for task in original_tasks
+                for task_name in [
+                    *(task.name for task in original_tasks),
+                    *(task.name for task in cfg.document),
+                ]
             ],
         )
 
@@ -287,6 +290,7 @@ def run_pipeline(
     all_records = []
     all_violations = []
     task_sources = {task.name: task.data_source_name for task in original_tasks}
+    task_sources.update({task.name: task.source for task in cfg.document})
 
     for task in result.tasks:
         # Inject stable run identity into every record. ``watch learn`` and
@@ -299,7 +303,7 @@ def run_pipeline(
         )
         for record in task.records:
             record["task_name"] = task.task_name
-            record["dataset"] = task_sources.get(task.task_name)
+            record["dataset"] = task_sources.get(task.task_name, record.get("dataset"))
         all_records.extend(task.records)
         all_violations.extend(task.violations)
 

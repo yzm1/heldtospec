@@ -12,6 +12,7 @@ from .api import ValidationResult
 from .cancellation import CancellationToken
 from .config import AnalysisTask, RootConfig
 from .dag import build_dataset
+from .document import validate_document
 from .errors import ExitCode
 from .evaluator import (
     is_error_record,
@@ -39,13 +40,15 @@ def _canonical_hook_result(cfg: RootConfig, result: RunResult) -> ValidationResu
     task_sources = {
         task.name: task.data_source_name for task in (cfg.analysis_tasks or [])
     }
+    document_tasks = getattr(cfg, "document", None) or []
+    task_sources.update({task.name: task.source for task in document_tasks})
     records: list[dict[str, Any]] = []
     violations: list[Any] = []
     for task in result.tasks:
         for raw_record in task.records:
             record = dict(raw_record)
             record["task_name"] = task.task_name
-            record["dataset"] = task_sources.get(task.task_name)
+            record["dataset"] = task_sources.get(task.task_name, record.get("dataset"))
             records.append(record)
         violations.extend(task.violations)
         has_metric_errors = any(is_error_record(record) for record in task.records)
@@ -425,6 +428,45 @@ class PipelineExecutor:
                 )
                 try:
                     res_exec.record_result(False, e, task_config.name)
+                except Exception:
+                    return RunResult(
+                        status=ExecutionStatus.FAILURE,
+                        tasks=tasks_results,
+                        global_errors=global_errors,
+                        start_time=start_time,
+                        end_time=time.time(),
+                    )
+
+        # 4. Run hierarchical document checks. These use the same TaskResult
+        # and violation contracts as tabular analysis, so output targets,
+        # history, hooks at pipeline end, and exit policy need no second result
+        # shape.
+        document_tasks = getattr(cfg, "document", None) or []
+        res_exec.total_count += len(document_tasks)
+        for document_task in document_tasks:
+            if cancellation_token:
+                cancellation_token.raise_if_cancelled()
+            if timeout_ctx:
+                timeout_ctx.check()
+
+            try:
+                task_result = validate_document(document_task)
+                tasks_results.append(task_result)
+                # A failed assertion is a validation outcome, exactly like a
+                # threshold violation: execution succeeded and strict
+                # degradation must not turn it into a metric/runtime error.
+                res_exec.record_result(True, task_result.error, document_task.name)
+            except Exception as exc:
+                logger.error("Document task '%s' failed: %s", document_task.name, exc)
+                tasks_results.append(
+                    TaskResult(
+                        task_name=document_task.name,
+                        status=ExecutionStatus.ERROR,
+                        error=str(exc),
+                    )
+                )
+                try:
+                    res_exec.record_result(False, exc, document_task.name)
                 except Exception:
                     return RunResult(
                         status=ExecutionStatus.FAILURE,

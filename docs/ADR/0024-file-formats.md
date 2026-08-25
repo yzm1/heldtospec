@@ -10,7 +10,7 @@ Quivra needs to ingest data from a variety of file formats. The Polars backend p
 
 ## Decision Drivers
 
-* **Zero-dependency core**: Keep the core package lightweight and fast to install
+* **Lean core**: Keep specialized format dependencies out of the base install
 * **Polars-first**: Leverage Polars' native format support wherever possible
 * **User convenience**: Support common formats without requiring users to install extras
 * **Ecosystem compatibility**: Support modern data lake formats (Delta, Iceberg) for enterprise use cases
@@ -29,28 +29,29 @@ Chosen option: **"Polars-aligned strategy with usage-based tiers"**, because it 
 
 ### Format Support Matrix
 
-| Format | Native | Optional Extra | Polars Support | Rationale |
-|--------|--------|----------------|----------------|-----------|
-| CSV | ✅ | - | Native | Universal standard |
-| JSON | ✅ | - | Native | Universal standard |
-| JSONL/NDJSON | ✅ | - | Native | Common streaming format |
-| Parquet | ✅ | - | Native | Modern standard, Polars-first |
-| Arrow IPC/Feather | ✅ | - | Native | Polars-native, zero-copy |
-| TSV | ✅ | - | Native (via CSV) | Common variant |
-| YAML | ✅ | - | PyYAML (already dep) | Config/reference data |
-| TOML | ✅ | - | stdlib (3.11+) | Config/reference data |
-| XML | ❌ | `quivra[xml]` | lxml | Specialized, legacy |
-| Excel (.xlsx, .xls) | ❌ | `quivra[excel]` | openpyxl/xlrd | Business users |
-| SQLite | ✅ | - | connectorx (already dep) | Embedded DB, common |
-| Delta Lake | ❌ | `quivra[delta]` | deltalake | Data lake format |
-| Iceberg | ❌ | `quivra[iceberg]` | pyiceberg | Data lake format |
-| Avro | ✅ | - | Native (fastavro) | Polars includes it |
-| ORC | ❌ | — | — | Not implemented |
-| Hudi | ❌ | — | — | Not implemented |
+| Format | Base install | Optional extra | Implementation | Status |
+|--------|--------------|----------------|----------------|--------|
+| CSV | ✅ | - | Polars lazy scan | Supported |
+| JSON | ✅ | `quivra[streaming]` for large JSON streaming | JSON/fsspec eager read; ijson for optional streaming | Supported |
+| JSONL/NDJSON | ✅ | - | Polars lazy scan | Supported |
+| Parquet | ✅ | - | Polars lazy scan | Supported |
+| Arrow IPC/Feather | ✅ | - | Polars lazy scan | Supported |
+| TSV | ✅ | - | Polars CSV reader | Supported |
+| YAML | ✅ | - | PyYAML/fsspec eager read | Supported |
+| TOML | ✅ | - | `tomllib`, or core `tomli` dependency on Python 3.10 | Supported |
+| XML | - | `quivra[xml]` | lxml | Supported with extra |
+| Excel (.xlsx, .xls) | - | `quivra[excel]` | Polars Excel reader | Supported with extra |
+| SQLite | ✅ | `quivra[db]` enables ConnectorX | `sqlite3` fallback | Supported |
+| DuckDB | - | `quivra[duckdb]` | DuckDB Python API | Supported with extra |
+| Delta Lake | - | `quivra[delta]` | Polars/deltalake lazy scan | Supported with extra |
+| Iceberg | - | `quivra[iceberg]` | Polars/PyIceberg lazy scan | Supported with extra |
+| Avro | ✅ | - | Polars/PyArrow eager read | Supported |
+| ORC | - | - | - | Not implemented |
+| Hudi | - | - | - | Not implemented |
 
 ### Positive Consequences
 
-* **Fast installation**: Core installs in seconds without compiling C extensions for specialized formats
+* **Focused installation**: Specialized format dependencies are installed only when needed
 * **Clear documentation**: Users know immediately which formats "just work" vs require extras
 * **Polars alignment**: We stay close to Polars' native capabilities, reducing maintenance burden
 * **Enterprise-ready**: Optional extras support data lake formats without bloating core
@@ -66,11 +67,12 @@ Chosen option: **"Polars-aligned strategy with usage-based tiers"**, because it 
 
 ### Format Detection
 
-File formats are detected using a combination of:
-1. **File extension**: `.csv`, `.json`, `.parquet`, etc.
-2. **MIME type**: For HTTP/S3 sources with ambiguous extensions
-3. **Magic bytes**: Fallback for extensionless files (Parquet, Arrow IPC)
-4. **Explicit config**: Users can override via `format: parquet` in YAML
+File formats are selected by the normalized path extension: `.csv`, `.json`,
+`.parquet`, and so on. A `.db` path is the one content-based exception: Quivra
+checks the database header to distinguish SQLite from DuckDB. The current
+`FileSource` schema has no MIME-type detection, general magic-byte fallback,
+or `format:` override, so extensionless paths are not accepted as file
+sources.
 
 ### Loader Registry
 
@@ -80,11 +82,15 @@ from quivra.ingest import register_loader
 
 
 @register_loader([".csv", ".tsv"])
-def load_csv(path: str, **kwargs) -> pl.DataFrame:
-    return pl.read_csv(path, **kwargs)
+def load_delimited(path: str) -> pl.LazyFrame:
+    return pl.scan_csv(path, separator="\t" if path.endswith(".tsv") else ",")
 ```
 
-Optional loaders (Excel, Delta, etc.) are registered lazily when the extra is installed.
+The registry guarantees a `LazyFrame` return. Format-specific loaders may
+accept additional keyword arguments such as `columns`, `xpath`, `table`, or
+`query`. Optional loaders are registered with the core; attempting to use one
+without its dependency produces an installation error naming the required
+extra.
 
 ### Error Handling
 

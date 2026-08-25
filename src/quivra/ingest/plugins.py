@@ -234,7 +234,21 @@ class SqliteFilePlugin:
     def can_handle(self, source: DataSourceDefinition) -> bool:
         if not isinstance(source, FileSource):
             return False
-        return _get_extension(source.path) in self.extensions
+        extension = _get_extension(source.path)
+        if extension in {".sqlite", ".sqlite3"}:
+            return True
+        if extension != ".db":
+            return False
+
+        # `.db` is shared by SQLite and DuckDB. The low-level loader registry
+        # already distinguishes them by header, but normal `load_source()`
+        # resolves a source plugin first. This plugin used to claim every
+        # `.db`, so the detector was bypassed and DuckDB files were sent to
+        # sqlite3/ConnectorX. DuckDBFilePlugin is checked first (LIFO registry
+        # order); only claim the SQLite case here.
+        from .duckdb import _is_duckdb_file
+
+        return not _is_duckdb_file(source.path)
 
     def load(self, source: DataSourceDefinition) -> pl.LazyFrame:
         from .sqlite import read_sqlite  # Lazy import
@@ -254,21 +268,15 @@ class DuckDBFilePlugin:
     def can_handle(self, source: DataSourceDefinition) -> bool:
         if not isinstance(source, FileSource):
             return False
-        # .duckdb is explicit. .db interacts with detection,
-        # but if we want to support table/query passing, we need to claim it here OR rely on generic detection
-        # Logic in registry checks plugins in reverse order.
-        # If we claim .db here, we might conflict with SQLite if we don't check magic bytes.
-        # BUT plugins don't check magic bytes in can_handle usually (it's sync and fast).
-        # DuckDB loader has magic byte detection for .db files since register_db_loader_with_detection delegates.
-        # So we should probably just handle .duckdb here to be safe and let GenericFilePlugin handle .db via detection loader?
-        # NO, GenericFilePlugin doesn't pass table/query.
-        # So we MUST handle .db here IF it is DuckDB. But we can't know without checking.
-        #
-        # Strategy: Handle .duckdb explicitly.
-        # For .db, we can't easily distinguish without reading file, which might be expensive for can_handle?
-        # Actually, reading 16 bytes is cheap.
-        # Let's import the detection logic.
-        return _get_extension(source.path) == ".duckdb"
+        extension = _get_extension(source.path)
+        if extension == ".duckdb":
+            return True
+        if extension != ".db":
+            return False
+
+        from .duckdb import _is_duckdb_file
+
+        return _is_duckdb_file(source.path)
 
     def load(self, source: DataSourceDefinition) -> pl.LazyFrame:
         from .duckdb import read_duckdb  # Lazy import

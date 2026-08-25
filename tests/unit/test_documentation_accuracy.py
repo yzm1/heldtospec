@@ -39,6 +39,15 @@ def _current_markdown_files() -> list[Path]:
     ]
 
 
+def _accepted_adr_files() -> list[Path]:
+    accepted = []
+    for path in sorted((REPO_ROOT / "docs" / "ADR").glob("*.md")):
+        header = "\n".join(path.read_text(encoding="utf-8").splitlines()[:15])
+        if re.search(r"\bStatus\b.*Accepted|^Accepted", header, flags=re.MULTILINE):
+            accepted.append(path)
+    return accepted
+
+
 def test_documented_metric_inventory_matches_core_registry() -> None:
     """The quick-reference table must track every registered core name."""
     code = """
@@ -229,6 +238,70 @@ def test_checked_in_json_schema_matches_root_config() -> None:
     schema_path = REPO_ROOT / "docs" / "quivra-config-schema.json"
     checked_in = json.loads(schema_path.read_text(encoding="utf-8"))
     assert checked_in == RootConfig.model_json_schema(by_alias=True)
+
+
+def test_accepted_adrs_do_not_publish_unfinished_or_retired_contracts() -> None:
+    retired = re.compile(
+        r"\bValidationResults\b"
+        r"|validate\(config_dict\)"
+        r"|validate\([^\n]*fail_fast=True"
+        r"|^\s*type:\s*duckdb\s*$"
+    )
+    failures = []
+    for path in _accepted_adr_files():
+        text = path.read_text(encoding="utf-8")
+        if "- [ ]" in text:
+            failures.append(f"{path.relative_to(REPO_ROOT)}: unchecked work item")
+        for line_number, line in enumerate(text.splitlines(), start=1):
+            if retired.search(line):
+                failures.append(f"{path.relative_to(REPO_ROOT)}:{line_number}: {line}")
+    assert not failures
+
+
+def test_accepted_adr_python_examples_are_syntactically_valid() -> None:
+    failures = []
+    pattern = re.compile(r"```(?:python|py)\n(.*?)```", flags=re.DOTALL)
+    for path in _accepted_adr_files():
+        for index, match in enumerate(
+            pattern.finditer(path.read_text(encoding="utf-8")), start=1
+        ):
+            try:
+                compile(
+                    textwrap.dedent(match.group(1)),
+                    f"{path.relative_to(REPO_ROOT)} Python block {index}",
+                    "exec",
+                )
+            except SyntaxError as exc:
+                failures.append(
+                    f"{path.relative_to(REPO_ROOT)}:block {index}: {exc.msg}"
+                )
+    assert not failures
+
+
+def test_output_plugin_adr_lists_every_builtin_output() -> None:
+    source_names = set()
+    decorator = re.compile(r'@register_output\(["\']([^"\']+)["\']\)')
+    for path in (REPO_ROOT / "src" / "quivra" / "output").glob("*.py"):
+        source_names.update(decorator.findall(path.read_text(encoding="utf-8")))
+
+    text = (REPO_ROOT / "docs" / "ADR" / "0020-output-target-plugins.md").read_text(
+        encoding="utf-8"
+    )
+    table = text.split("### Built-in Outputs", 1)[1].split("###", 1)[0]
+    documented = set(re.findall(r"^\| `([^`]+)` \|", table, flags=re.MULTILINE))
+    assert documented == source_names
+
+
+def test_config_reference_lists_every_supported_file_extension() -> None:
+    from quivra.ingest import list_supported_extensions
+
+    text = (REPO_ROOT / "docs" / "CONFIG_REFERENCE.md").read_text(encoding="utf-8")
+    missing = [
+        extension
+        for extension in list_supported_extensions()
+        if f"`{extension}`" not in text
+    ]
+    assert not missing
 
 
 def test_current_docs_do_not_use_retired_cli_spellings() -> None:

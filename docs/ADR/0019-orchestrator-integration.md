@@ -4,7 +4,7 @@ Date: 2026-01-04
 
 ## Status
 
-Accepted
+Accepted (amended 2026-08-24)
 
 ## Context
 
@@ -20,22 +20,39 @@ Data teams use workflow orchestrators (Airflow, Dagster, Prefect) to schedule an
 Quivra core provides a clean programmatic entry point:
 
 ```python
-from quivra import validate
+from pathlib import Path
 
-results = validate("config.yaml")  # Returns ValidationResults
-results = validate(config_dict)  # Also accepts dict
-results = validate(config_path, fail_fast=True)
+from quivra import RootConfig, validate
+
+
+result = validate(Path("config.yaml"))
+
+config = RootConfig.model_validate(config_mapping)
+result = validate(config)
 ```
 
-All orchestrator integrations call this API.
+`validate()` accepts a path string, `Path`, or validated `RootConfig`, and
+returns one `ValidationResult`. A raw mapping must first be validated with
+`RootConfig.model_validate()`. Runtime policy is configured in the Quivra
+configuration or by the orchestrator; `validate()` has no `fail_fast`
+argument.
 
-### Separate Packages per Orchestrator
+All orchestrator integrations call this API from a native Python task.
 
-| Package | Provides | Dependencies |
-|---------|----------|--------------|
-| `quivra-airflow` | `QuivraValidateOperator` | apache-airflow |
-| `quivra-dagster` | `quivra_resource`, `@quivra_asset` | dagster |
-| `quivra-prefect` | `@task` wrapper, `QuivraTask` | prefect |
+### No Orchestrator-specific Packages
+
+The original proposal called for separate `quivra-airflow`, `quivra-dagster`,
+and `quivra-prefect` distributions. That package split was not adopted. It
+would duplicate a small Python wrapper three times and create release and
+compatibility obligations without adding a capability unavailable through
+the public API.
+
+The supported integration is therefore:
+
+1. Install Quivra and the required source extras in the worker environment.
+2. Call `quivra.validate(...)` inside the orchestrator's native Python task.
+3. Fail or branch on `result.passed`, and persist only the result details the
+   workflow needs.
 
 ### Why Not Extensible Operators?
 
@@ -44,62 +61,47 @@ Operators are **not** user-extensible because:
 2. Users don't "extend" operators; they configure them
 3. The extension point is the config file and Python API
 
-### Example: Airflow
+### Example
 
 ```python
-from quivra_airflow import QuivraValidateOperator
+import quivra
 
-validate_orders = QuivraValidateOperator(
-    task_id="validate_orders",
-    config_path="/path/to/config.yaml",
-    fail_on_error=True,
-)
+
+def quality_gate() -> dict[str, int | bool]:
+    result = quivra.validate("config/orders.yaml")
+    if not result.passed:
+        raise ValueError(
+            f"Quivra failed with exit code {result.exit_code} and "
+            f"{len(result.violations)} violation(s)"
+        )
+    return {
+        "passed": result.passed,
+        "metric_count": len(result.results),
+        "violation_count": len(result.violations),
+    }
 ```
 
-### Example: Dagster
-
-```python
-from quivra_dagster import quivra_resource, quivra_asset
-
-
-@quivra_asset(config_path="orders.yaml")
-def validated_orders(context):
-    # Asset materializes after validation passes
-    return context.resources.quivra.results
-```
-
-### Example: Prefect
-
-```python
-from quivra_prefect import validate_task
-
-
-@flow
-def my_pipeline():
-    results = validate_task("config.yaml")
-    if not results.passed:
-        raise ValueError("Validation failed")
-```
+Airflow, Dagster, and Prefect examples using their native task abstractions are
+maintained in [Orchestrator Integration](../ORCHESTRATORS.md).
 
 ## Consequences
 
 ### Positive
 - Core stays orchestrator-agnostic
-- Each integration follows native patterns
-- Users install only what they need
-- Separate release cycles per orchestrator
+- Integrations follow each orchestrator's native task and retry patterns
+- No orchestrator dependencies or wrapper packages are required
+- The same versioned `ValidationResult` contract is used everywhere
 
 ### Negative
-- Multiple packages to maintain
-- Must track breaking changes in each orchestrator
-- Integration tests require orchestrator installations
+- Users write a small native task wrapper
+- Quivra cannot provide one cross-orchestrator operator configuration
 
 ### Mitigations
-- Pin orchestrator version ranges conservatively
-- Use orchestrator's official testing utilities
-- Document minimum supported versions
+- Maintain copyable examples for Airflow, Dagster, and Prefect
+- Keep the programmatic result contract stable and version its serialized form
 
 ## References
 
 - Task Tracker 11.2: Workflow Orchestrator Packages
 - ADR-0016: Package Split Strategy
+- [Current orchestrator guide](../ORCHESTRATORS.md)

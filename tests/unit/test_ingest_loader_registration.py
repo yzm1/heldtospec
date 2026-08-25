@@ -22,6 +22,9 @@ import sqlite3
 
 import pytest
 
+from quivra.config import FileSource
+from quivra.ingest.core import load_source
+
 
 @pytest.fixture
 def duck_db(tmp_path):
@@ -100,6 +103,22 @@ class TestTheDbExtensionResolvesToTheDetector:
         from quivra.ingest.loaders import get_loader
 
         rows = get_loader(".db")(str(sqlite_db), table="t").collect().to_dicts()
+        assert rows == [{"id": 2, "name": "bob"}]
+
+    def test_a_duckdb_file_loads_through_the_public_source_router(self, duck_db):
+        rows = (
+            load_source(FileSource(alias="duck", path=str(duck_db), table="t"))
+            .collect()
+            .to_dicts()
+        )
+        assert rows == [{"id": 1, "name": "alice"}]
+
+    def test_a_sqlite_file_loads_through_the_public_source_router(self, sqlite_db):
+        rows = (
+            load_source(FileSource(alias="sqlite", path=str(sqlite_db), table="t"))
+            .collect()
+            .to_dicts()
+        )
         assert rows == [{"id": 2, "name": "bob"}]
 
 

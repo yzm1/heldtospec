@@ -6,7 +6,9 @@ from unittest.mock import patch
 import polars as pl
 import pytest
 
+from quivra.config import FileSource
 from quivra.errors import DataIngestError
+from quivra.ingest.core import load_source
 from quivra.ingest.delta import read_delta
 
 
@@ -31,6 +33,22 @@ def test_read_delta(delta_table):
     df = lf.collect()
     assert df.shape == (3, 2)
     assert df["id"][0] == 1
+
+
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="Delta tables use Unix-style paths on Windows - known deltalake limitation",
+)
+def test_delta_table_directory_loads_through_file_source(delta_table):
+    result = load_source(
+        FileSource(alias="delta", path=delta_table, cols="All")
+    ).collect()
+
+    assert result.to_dicts() == [
+        {"id": 1, "val": "a"},
+        {"id": 2, "val": "b"},
+        {"id": 3, "val": "c"},
+    ]
 
 
 @pytest.mark.skipif(

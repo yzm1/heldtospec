@@ -7,6 +7,7 @@ YAML configuration files, including Data Sources, Analysis Tasks,
 and Metric definitions.
 """
 
+import re
 from typing import (  # Keep standard typing for Pydantic
     Any,
     Literal,
@@ -513,9 +514,11 @@ class DocumentCheck(BaseModel):
         default=None,
         description="Assert that the string value matches this regex pattern.",
     )
-    type: str | None = Field(
-        default=None,
-        description="Assert the value type: 'string', 'number', 'boolean', 'array', 'object', 'null'.",
+    type: Literal["string", "number", "boolean", "array", "object", "null"] | None = (
+        Field(
+            default=None,
+            description="Assert the value type: 'string', 'number', 'boolean', 'array', 'object', 'null'.",
+        )
     )
     min: float | None = Field(
         default=None,
@@ -527,12 +530,41 @@ class DocumentCheck(BaseModel):
     )
     min_length: int | None = Field(
         default=None,
+        ge=0,
         description="Assert string length or array length >= min_length.",
     )
     max_length: int | None = Field(
         default=None,
+        ge=0,
         description="Assert string length or array length <= max_length.",
     )
+
+    @field_validator("matches")
+    @classmethod
+    def _valid_regex(cls, value: str | None) -> str | None:
+        if value is not None:
+            try:
+                re.compile(value)
+            except re.error as exc:
+                raise ValueError(f"invalid regular expression: {exc}") from exc
+        return value
+
+    @model_validator(mode="after")
+    def _valid_assertions(self) -> "DocumentCheck":
+        assertions = self.model_fields_set - {"path"}
+        if not assertions:
+            raise ValueError("document check must define at least one assertion")
+        if self.exists is False and assertions != {"exists"}:
+            raise ValueError("exists: false cannot be combined with value assertions")
+        if self.min is not None and self.max is not None and self.min > self.max:
+            raise ValueError("min cannot be greater than max")
+        if (
+            self.min_length is not None
+            and self.max_length is not None
+            and self.min_length > self.max_length
+        ):
+            raise ValueError("min_length cannot be greater than max_length")
+        return self
 
     model_config = ConfigDict(extra="forbid")
 
@@ -560,10 +592,11 @@ class DocumentValidation(BaseModel):
     )
     source: str = Field(
         ...,
-        description="Path to the document file (JSON, YAML, TOML) or inline document reference.",
+        description="Path or fsspec URL to a JSON, YAML, or TOML document.",
     )
     checks: list[DocumentCheck] = Field(
-        default_factory=list,
+        ...,
+        min_length=1,
         description="List of checks to perform on the document.",
     )
 

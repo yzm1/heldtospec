@@ -1,6 +1,6 @@
 # ADR 001: Rename View Strategies to Scope
 
-**Status**: Accepted
+**Status**: Accepted (implemented; aligned 2026-08-25)
 **Date**: 2024-05-23
 **Author**: GitHub Copilot
 
@@ -25,9 +25,11 @@ This terminology is implementation-heavy ("strategy", "iterative", "global") rat
     - `table`: Replaces `slice_aggregate`. It implies metrics are calculated on the table (or slice) as a whole.
     - `correlation`: Replaces `predictor_target_correlation`.
 
-3.  **Consolidate Functionality**:
-    - `each_column` will support an optional `column_range` parameter, absorbing `slice_column_iterative`.
-    - `table` will support an optional `column_range` parameter (defaulting to all columns), absorbing `slice_aggregate` and generalizing it.
+3.  **Expose Range Slicing Explicitly**:
+    - `column_range` replaces `slice_column_iterative` and requires a
+      `scope_options.column_range` value.
+    - `table` replaces `slice_aggregate`; it accepts an optional
+      `scope_options.column_range` and otherwise uses all columns.
 
 ## Consequences
 
@@ -40,10 +42,11 @@ This terminology is implementation-heavy ("strategy", "iterative", "global") rat
 - Breaking change for existing configurations (though aliases will be provided).
 - Requires migration of existing configs.
 
-## Implementation Plan
+## Implementation Status
 
-1.  Update `ViewStrategy` subclasses to use new names (or map new names to them).
-2.  Update `AnalysisTask` model to accept `scope`.
-3.  Update `registry.py` or `strategies.py` to handle the new mapping.
-4.  Add `column_range` support to `ColumnGlobalStrategy` (renamed/aliased to `each_column`).
-5.  Update `SliceAggregateStrategy` (renamed/aliased to `table`) to handle missing `column_range` (default to all).
+Implemented. `AnalysisTask` serializes the field as `scope` and accepts `view`
+as a legacy input alias. The registry exposes `each_column`, `per_group`,
+`column_range`, `table`, and `correlation`, while retaining the original
+internal names and the short `columns`, `grouped`, and `aggregate` aliases for
+backward compatibility. Current public configuration uses the user-centric
+names.

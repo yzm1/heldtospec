@@ -84,6 +84,9 @@ class DryRunExecutor:
         if self.dry_config.level == DryRunLevel.PLAN:
             self._plan_tasks(plan)
 
+        if self.dry_config.level in (DryRunLevel.SOURCES, DryRunLevel.PLAN):
+            self._plan_documents(plan)
+
         return plan
 
     def _plan_sources(self, plan: ExecutionPlan) -> None:
@@ -185,3 +188,49 @@ class DryRunExecutor:
                                 suggestion="Check available metrics with `quivra list-metrics`",
                             )
                         )
+
+    def _plan_documents(self, plan: ExecutionPlan) -> None:
+        from .document import _parse_json_path, load_document
+        from .validation.models import ValidationErrorCode, ValidationIssue
+
+        for task in self.config.document:
+            plan.sources.append(task.source)
+            plan.tasks.append(task.name)
+            plan.metric_count += len(task.checks)
+            load_step = f"load_document_{task.name}"
+            plan.steps.append(
+                PlanStep(
+                    id=load_step,
+                    description=f"Load document '{task.source}'",
+                    type="load",
+                )
+            )
+            plan.steps.append(
+                PlanStep(
+                    id=f"compute_document_{task.name}",
+                    description=(
+                        f"Run document task '{task.name}' ({len(task.checks)} checks)"
+                    ),
+                    type="compute",
+                    depends_on=[load_step],
+                )
+            )
+
+            try:
+                for check in task.checks:
+                    _parse_json_path(check.path)
+                if self.dry_config.check_source_paths:
+                    load_document(task.source)
+            except Exception as exc:
+                plan.valid = False
+                plan.issues.append(
+                    ValidationIssue(
+                        code=ValidationErrorCode.CONFIG_INVALID,
+                        message=f"Document task '{task.name}' is invalid: {exc}",
+                        context={"task": task.name, "source": task.source},
+                        suggestion=(
+                            "Use a readable .json, .yaml, .yml, or .toml source "
+                            "and a supported path selector."
+                        ),
+                    )
+                )

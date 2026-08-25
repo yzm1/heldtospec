@@ -4,7 +4,7 @@ Date: 2026-01-04
 
 ## Status
 
-Accepted
+Accepted (amended 2026-08-24)
 
 ## Context
 
@@ -22,13 +22,14 @@ Split Quivra into multiple packages:
 
 | Package | Dependencies | Purpose |
 |---------|--------------|---------|
-| `quivra` (core) | polars, pydantic, pyyaml | Basic validation, all built-in metrics |
-| `quivra-ml` | quivra, scikit-learn, scipy | ML/feature store metrics |
-| `quivra-llm` | quivra, openai/anthropic (optional) | LLM/semantic metrics |
-| `quivra-stats` | quivra, scipy, statsmodels | Advanced statistical tests |
-| `quivra-airflow` | quivra, apache-airflow | Airflow operator |
-| `quivra-dagster` | quivra, dagster | Dagster integration |
-| `quivra-prefect` | quivra, prefect | Prefect integration |
+| `quivra` (core) | Polars, Pydantic, PyYAML, and small runtime utilities | Validation engine and built-in metrics; format/service dependencies are extras |
+| `quivra-ml` | Quivra, scikit-learn, Polars | ML and feature metrics |
+| `quivra-llm` | Quivra and Polars; provider/embedding dependencies are extras | LLM and semantic metrics |
+| `quivra-stats` | Quivra, SciPy, NumPy, Polars | Advanced statistical metrics |
+
+The originally proposed Airflow, Dagster, and Prefect distributions were not
+created. Orchestrators use the public Python API directly, as recorded in
+[ADR-0019](0019-orchestrator-integration.md).
 
 ### Package Structure
 
@@ -38,10 +39,7 @@ quivra/                    # Monorepo root
 ├── packages/
 │   ├── quivra-ml/
 │   ├── quivra-llm/
-│   ├── quivra-stats/
-│   ├── quivra-airflow/
-│   ├── quivra-dagster/
-│   └── quivra-prefect/
+│   └── quivra-stats/
 ```
 
 ### Installation
@@ -50,12 +48,17 @@ quivra/                    # Monorepo root
 # Basic usage
 pip install quivra
 
-# With ML metrics
-pip install quivra quivra-ml
+# With every core connector and optional service integration
+pip install 'quivra[all]'
 
-# Full stack
-pip install quivra[all]  # Meta-package with all optional deps
+# Repository extension packages during development
+pip install -e packages/quivra-ml
+pip install -e 'packages/quivra-llm[all]'
+pip install -e packages/quivra-stats
 ```
+
+`quivra[all]` covers optional features implemented by the core distribution;
+it does not install the three separate metric distributions.
 
 ### Plugin Discovery
 
@@ -64,7 +67,7 @@ Extension packages register their metrics via entry points (see ADR-0015). When 
 ## Consequences
 
 ### Positive
-- Core remains fast to install (~3 deps)
+- Specialized ML, LLM, and statistics stacks stay out of the core install
 - Users only pay for what they use
 - Clear separation of concerns
 - Each package can have its own release cycle
@@ -83,3 +86,4 @@ Extension packages register their metrics via entry points (see ADR-0015). When 
 
 - Task Tracker Phase 12: Package Splits
 - ADR-0015: Plugin Architecture
+- [Current plugin guide](../plugins.md)

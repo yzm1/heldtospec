@@ -4,141 +4,91 @@ Date: 2026-01-04
 
 ## Status
 
-Proposed
+Accepted (direction amended and implemented 2026-08-25)
 
 ## Context
 
-dbt (data build tool) is widely used for data transformations. dbt users need:
-1. Data quality checks beyond dbt's built-in tests
-2. Validation of model contracts (dbt 1.5+)
-3. Integration with existing dbt workflows
+Quivra and dbt overlap on a small set of column assertions. Teams that author
+checks in Quivra may need equivalent dbt tests in a model's `schema.yml`, but
+most Quivra metrics have no dbt analogue.
 
-Quivra can complement dbt by providing Polars-powered validation.
+The original proposal described importing dbt manifests and running Quivra as
+a dbt-project executor. That direction was not implemented and would couple
+Quivra to dbt artifact versions and warehouse resolution. The smaller,
+deterministic integration is export from a resolved Quivra configuration.
 
 ## Decision
 
-Implement dbt integration in three phases:
-
-### Phase 1: Contract Test Generation
-
-Generate Quivra configs from dbt model contracts:
+Provide a one-way `export-dbt` command:
 
 ```bash
-quivra dbt import --project-dir ./my_dbt_project --output quivra_config.yaml
+quivra export-dbt \
+  --config quivra.yaml \
+  --output schema.yml \
+  --dbt-version 2
 ```
 
-**dbt contract (schema.yml):**
-```yaml
-models:
-  - name: orders
-    config:
-      contract:
-        enforced: true
-    columns:
-      - name: order_id
-        data_type: int
-        constraints:
-          - type: not_null
-          - type: unique
-      - name: amount
-        data_type: decimal(10,2)
-        constraints:
-          - type: not_null
-```
+`--source <name>` limits the exported analysis tasks to one Quivra data source.
+Schema versions 1 and 2 are accepted.
 
-**Generated Quivra config:**
-```yaml
-datasets:
-  - name: orders
-    files:
-      - alias: orders
-        path: target/orders.parquet  # Or resolved from manifest
+### Mapping
 
-checks:
-  - name: orders_contract
-    dataset: orders
-    scope: each_column
-    default_metrics:
-      - type_check
-      - completeness
-    column_metrics:
-      - cols: [order_id]
-        metrics:
-          - uniqueness
-    thresholds:
-      completeness:
-        eq: 1.0
-      uniqueness:
-        eq: 1.0
-```
+Only column metrics under `column_metrics` are exportable. Current mappings
+are:
 
-### Phase 2: Manifest Parsing
+| Quivra metric | dbt test |
+|---|---|
+| `column_null_percentage` | `not_null` |
+| `column_uniqueness_percentage` | `unique` |
+| `unique_key_check` | `unique` |
+| `primary_key_valid` | `unique` |
+| `allowed_values` | `accepted_values` |
+| `enum_check` | `accepted_values` |
 
-Read `target/manifest.json` to:
-- Discover all models and their output paths
-- Extract column metadata
-- Resolve refs between models
+For accepted-value checks, Quivra's `allowed_values` parameter becomes dbt's
+`values` list. Percentage-based Quivra metrics map approximately to dbt's
+absolute assertions; a non-default Quivra threshold cannot be represented in
+the generated built-in dbt test.
 
-```python
-from quivra.dbt import parse_manifest
+Metrics without an equivalent are logged as unmapped and omitted. An export
+that produces no dbt models fails rather than writing an apparently successful
+empty schema.
 
-manifest = parse_manifest("target/manifest.json")
-for model in manifest.models:
-    print(f"{model.name}: {model.columns}")
-```
+### Boundary
 
-### Phase 3: CLI Integration
+Quivra does not currently:
 
-```bash
-# Validate all dbt models in a project
-quivra run --dbt-project ./my_dbt_project
+- parse `manifest.json` or `run_results.json`;
+- discover model storage paths from a dbt project;
+- run as a dbt adapter or dbt Cloud integration; or
+- provide `quivra dbt import` or `--dbt-project` commands.
 
-# Validate specific models
-quivra run --dbt-project . --models orders,customers
-
-# Run after dbt build
-dbt build && quivra run --dbt-project .
-```
-
-### What dbt Integration is NOT
-
-- **Not a dbt adapter**: Quivra doesn't run inside dbt
-- **Not a replacement for dbt tests**: Use both
-- **Not tied to dbt Cloud**: Works with dbt-core
-
-### Workflow
-
-```
-┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│  dbt build  │ ──> │   Quivra    │ ──> │  Results    │
-│             │     │  validate   │     │  (JSON/etc) │
-└─────────────┘     └─────────────┘     └─────────────┘
-       │                   │
-       └── manifest.json ──┘
-           run_results.json
-           target/*.parquet
-```
+dbt runs and Quivra runs remain separately scheduled. The generated YAML is a
+portability aid for the assertions both systems can express.
 
 ## Consequences
 
 ### Positive
-- Leverage dbt's existing metadata
-- Single source of truth for contracts
-- Familiar workflow for dbt users
-- Polars speed for large model outputs
+
+- No dbt runtime dependency or manifest compatibility matrix.
+- Generated YAML uses real registered Quivra metric names and valid dbt test
+  names.
+- Unmappable checks remain observable instead of silently disappearing.
 
 ### Negative
-- Dependency on dbt's manifest format (may change between versions)
-- Must keep up with dbt releases
-- Complex manifest parsing
 
-### Mitigations
-- Pin to specific dbt-core version ranges
-- Use dbt's official manifest schema
-- Fallback to manual config if parsing fails
+- The integration is one-way.
+- Table, distribution, temporal, cross-source, and non-default percentage
+  semantics do not round-trip to dbt built-ins.
+- Users must associate the exported model names with their dbt project.
+
+## Verification
+
+Tests cover schema versions 1 and 2, source filtering, every mapping,
+unmappable metrics, invalid configuration, empty exports, and successful CLI
+file creation.
 
 ## References
 
-- Task Tracker 10.5: dbt Integration
-- dbt contracts: https://docs.getdbt.com/docs/collaborate/govern/model-contracts
-- dbt manifest: https://docs.getdbt.com/reference/artifacts/manifest-json
+- [CLI reference](../CLI.md)
+- [dbt data tests](https://docs.getdbt.com/docs/build/data-tests)
