@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 416 |
+| Numbered findings recorded chronologically | 417 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -13646,3 +13646,62 @@ none, preserve both direct imports, and leave `ks_test` and
 import. Manifest classifiers, workflow versions, package names, plugin names,
 artifact downloads, and both install paths are cross-checked by the workflow
 test rather than repeated as unrelated literals.
+
+
+**Finding 417 — MEDIUM (fixed by tests): the input-mode contract that fixed 411
+is pinned for two metrics by name, and its default hides the next omission.**
+`a34c749` gave every metric a `MetricInputMode` and dispatches on it, which is
+the right fix. But `registry.py` declares
+`input_mode: MetricInputMode = MetricInputMode.COLUMN`, so a table-level metric
+registered without `input_mode=SLICE` is silently fanned across every column —
+finding 411 exactly, arriving with whichever metric is added next.
+`test_builtin_input_modes_are_explicit` checks `row_count` and
+`column_null_percentage`, and nothing else.
+
+**Two obvious tests do not close this, and both are recorded because I wrote the
+first one before noticing.**
+
+*The circular one.* My first attempt asserted that each metric's declared mode
+matches the records it emits — a SLICE metric emitting one record with no
+column, a COLUMN metric one per column — swept across the whole registry. It
+passes unconditionally. Dispatch is **driven by** the declared mode, so the two
+sides cannot disagree; mis-declaring `row_count` as COLUMN left it green. That
+is the defect this audit found in the reproducibility tests at finding 413 and
+in the plugin export list at 397: a property compared against itself.
+
+*The behavioural one.* Asking instead whether a COLUMN metric's value varies by
+column is not circular, but it is wrong too often to gate on. Over three
+deliberately heterogeneous columns — all-null, distinct integers, varied text —
+it flags five genuine COLUMN metrics (`column_uniqueness_percentage`,
+`duplicate_timestamps`, `encoding_check`, `type_mismatch_check`,
+`zero_variance_check`), because a column metric is entitled to return the same
+number twice. A 20% false-positive rate is not a gate.
+
+**So the fix is a golden set, and its limits are stated rather than glossed.**
+Four tests pin the SLICE set (34), the predictor/target set (1), the registry
+size (83), and that everything else is COLUMN by deliberate default. It cannot
+tell a right classification from a wrong one. What it can do is make an
+**unconsidered** one impossible: adding a metric fails the count assertion and
+forces whoever added it to classify it. That is the failure mode that produced
+411.
+
+**Teeth: 2 of 4, catching the two real mistakes.** Mis-declaring `row_count`
+reports `{'newly slice': [], 'no longer slice': ['row_count']}` — the case the
+circular test missed. Adding an unclassified metric reports `registry has 84
+metrics, expected 83. Classify the new metric's input_mode in this file.`
+
+**Numbering note.** The commit that added these tests (`292d938`) calls this
+finding 416 in its message. That number was taken concurrently by the other
+session for its own HIGH finding about the extension CI job; this entry is 417.
+The commit message is left as written rather than rewritten, and the discrepancy
+recorded here, because the document is the authority for numbering and editing
+shared history to hide a collision is worse than noting one.
+
+**Finding 399 is fixed, and its fix had a consequence worth following.**
+`packages/quivra-stats` no longer declares a
+`[project.entry-points."quivra.metrics"]` block, so it can no longer displace
+core's `ks_test` and `population_stability_index`, and
+`test_stats_compatibility_package_does_not_shadow_core_metrics` pins it. That
+removal then broke the blocking extension job in CI — recorded by the other
+session as its finding 416 — which is a fair reminder that removing a duplicate
+registration is not a self-contained change.
