@@ -57,3 +57,35 @@ def test_the_package_list_matches_what_is_actually_shipped():
         "shipped but unchecked": sorted(shipped - set(PACKAGES)),
         "listed but absent": sorted(set(PACKAGES) - shipped),
     }
+
+
+def _authors(name: str) -> list[dict]:
+    root = REPO_ROOT / "packages" / name
+    with (root / "pyproject.toml").open("rb") as stream:
+        return tomllib.load(stream)["project"].get("authors", [])
+
+
+@pytest.mark.parametrize("name", PACKAGES)
+def test_no_extension_ships_a_placeholder_contact_address(name):
+    """`quivra-stats` shipped `maintainers@quivra.dev` while its two siblings
+    carried no address at all. PyPI renders that field, so a placeholder is an
+    invitation to write somewhere nobody reads.
+
+    The check is for a *contact* that cannot be verified here rather than for
+    that one string: any address on a domain the project does not demonstrably
+    control is the same problem under a different spelling.
+    """
+    for author in _authors(name):
+        email = author.get("email", "")
+        assert not email.endswith("@quivra.dev"), (
+            f"{name} ships a placeholder contact address: {email}"
+        )
+
+
+def test_the_extensions_agree_on_author_metadata():
+    """Three packages had two conventions. Which one is right is a maintainer's
+    call; that they disagree is not, and nothing noticed for as long as nothing
+    looked."""
+    shapes = {name: sorted(a.get("name", "") for a in _authors(name)) for name in PACKAGES}
+    distinct = {tuple(v) for v in shapes.values()}
+    assert len(distinct) == 1, f"extension author metadata disagrees: {shapes}"

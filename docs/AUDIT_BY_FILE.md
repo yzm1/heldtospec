@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 432 |
+| Numbered findings recorded chronologically | 433 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -14208,3 +14208,36 @@ state.
 
 Teeth: with the fix in place, planting a wrong line count in the Method section
 still fails the gate, so it has not been weakened into agreement.
+
+
+**Three long-standing items from the start of this audit are now closed.**
+Re-checked rather than assumed:
+
+| Item | Then | Now |
+|---|---|---|
+| `mypy src/` | ~439 errors | **Success: no issues found in 252 source files**, and it is a CI gate |
+| `ruff check .` | — | **All checks passed** |
+| `boundver==0.10.0` | not installed | installed, and used by the release boundary gate |
+
+**Finding 433 — LOW (fixed): one of the three shipped distributions carried a
+placeholder contact address, and a different author convention from its
+siblings.** `quivra-llm` and `quivra-ml` both declare
+`{name = "Quivra Contributors"}`. `quivra-stats` alone declared
+`{name = "Quivra Team", email = "maintainers@quivra.dev"}` — a different name
+and an address on a domain nothing in the repository demonstrates control of.
+PyPI renders that field, so it is an invitation to write somewhere nobody reads.
+
+This was noted much earlier in the audit as "a maintainer decision" and left. It
+is worth separating two questions that were being answered as one. *Which*
+convention is right is indeed a maintainer's call. That the three packages
+**disagree** is not — two of three already agree, so aligning the third applies
+their choice rather than inventing one.
+
+**Fixed by matching the siblings, plus two invariants**, because the metadata
+tests checked SPDX licence and build backend and nothing about who ships the
+package: no extension may carry a `@quivra.dev` contact, and the three must
+agree on author metadata. The first is written against unverifiable *contacts*
+rather than that one literal string, since an address on any domain the project
+does not control is the same problem spelled differently.
+
+Teeth: both fail against the previous metadata, naming `quivra-stats`.
