@@ -11,9 +11,9 @@
       "boundary_status": "ok",
       "consumers": [],
       "fingerprints": {
-        "exact": "f634a2b88b8da610f67bbe5f1d8e3117f4b2190f796e7cf8724eb1e9f56e80a6",
+        "exact": "f7e212f6ae0076ab556357da8b43042821e7dd5aa2cc694bb3e1428e1044585a",
         "behavior": null,
-        "boundary": "c9700d6d1794ca106b9cef567f8f63277a6d5f5d8c86ebbf565b165cdb1cfe9c",
+        "boundary": "d003b23f412ba490bba0233ee735c1c30192bf3b37490d346a15acd6ed47c42c",
         "compat": null
       },
       "semver": {
@@ -30,9 +30,9 @@
       "boundary_status": "ok",
       "consumers": [],
       "fingerprints": {
-        "exact": "340e029233def0005f9317422e87666bc068ae4fd6f3c8665bf86bd44d4171f7",
+        "exact": "d6b2b5a4651a09be82ca43d87d00ba6cbe686eb8ad0634b36c9edf67f22ce298",
         "behavior": null,
-        "boundary": "85ef2b54a5c2a4c269de0b3b465cb315e11373f815eca7e5069c25d180f86c82",
+        "boundary": "8df62e56b0943a44231e330a8451a5c35c6d65a89481938360a373febeba54d0",
         "compat": null
       },
       "semver": {
@@ -49,7 +49,7 @@
       "boundary_status": "ok",
       "consumers": [],
       "fingerprints": {
-        "exact": "1560bd7b5f274794b8be8a1b67e52e68173642ff6ef65aff3741b124faabe78e",
+        "exact": "2b5ae85af4427137afac56451c74b9eea94e4e4ef325397c06c63c7f48c35ba4",
         "behavior": null,
         "boundary": "7a19735f6ca1980a8d80be91a46e8569b1f93a504f9d70bc10c398ca3681d73e",
         "compat": "bf2316229446c61e801947298ea567039ce23dc5406e82aef4cac1b6982c46af"
@@ -68,7 +68,7 @@
       "boundary_status": "ok",
       "consumers": [],
       "fingerprints": {
-        "exact": "fe2e866a1930206f662ef01d31d2a87031a46d64aba42e2550b943878b68c46b",
+        "exact": "f2610bfda773545c277ec096fd96d59b7fcbf1ae5489ea84d14ff925265782fe",
         "behavior": null,
         "boundary": "5cdc6b0a1fd67f64b3ced027a1f67ccbd815e159cb3f476059f54c1844deb0a6",
         "compat": "34a990407924c681db8401d2a54d2ab83831b75effa75c6ab364796b1054fdf4"
@@ -87,7 +87,7 @@
       "boundary_status": "ok",
       "consumers": [],
       "fingerprints": {
-        "exact": "b42fff3f6483e4963c93b602a085d80c65f2bc965ac73c5aae661bb7dbe22a57",
+        "exact": "a0471170796235c3c37ecfe9a5d736e06a4134129ee72e15dd89783a7f70f71d",
         "behavior": null,
         "boundary": "6043f077b8f5a0f10280b05112d271fe4a31c1ab2e1b5713c67d9459edc5dd96",
         "compat": "85d248aa948d7adde6746d839142567faec452b81ac0b27b23e4feee10dd1718"
@@ -107,10 +107,10 @@
         "quivra",
         "quivra-metrics"
       ],
-      "fingerprint": "9b13df6eb3a890726a871e8e16be827816e7af436c7d69273be1fe3449183b5e",
+      "fingerprint": "7308c3252c505b52d2fc6105ba0af47590cdd7006a37212521d933bd67d6c17f",
       "component_digests": {
-        "quivra": "c9700d6d1794ca106b9cef567f8f63277a6d5f5d8c86ebbf565b165cdb1cfe9c",
-        "quivra-metrics": "85ef2b54a5c2a4c269de0b3b465cb315e11373f815eca7e5069c25d180f86c82"
+        "quivra": "d003b23f412ba490bba0233ee735c1c30192bf3b37490d346a15acd6ed47c42c",
+        "quivra-metrics": "8df62e56b0943a44231e330a8451a5c35c6d65a89481938360a373febeba54d0"
       }
     },
     "satellites": {
@@ -138,11 +138,11 @@
         "quivra-ml",
         "quivra-stats"
       ],
-      "fingerprint": "9077a5fa9fcde428a1fe79c8ea35833ef2abfd86513f1315b6e485bbf401894c",
+      "fingerprint": "e217f716b1b9d8f5745d74165992cdb24c0075b6c44b773082ffd2bc7dfbe281",
       "component_digests": {
-        "quivra": "c9700d6d1794ca106b9cef567f8f63277a6d5f5d8c86ebbf565b165cdb1cfe9c",
+        "quivra": "d003b23f412ba490bba0233ee735c1c30192bf3b37490d346a15acd6ed47c42c",
         "quivra-llm": "7a19735f6ca1980a8d80be91a46e8569b1f93a504f9d70bc10c398ca3681d73e",
-        "quivra-metrics": "85ef2b54a5c2a4c269de0b3b465cb315e11373f815eca7e5069c25d180f86c82",
+        "quivra-metrics": "8df62e56b0943a44231e330a8451a5c35c6d65a89481938360a373febeba54d0",
         "quivra-ml": "5cdc6b0a1fd67f64b3ced027a1f67ccbd815e159cb3f476059f54c1844deb0a6",
         "quivra-stats": "6043f077b8f5a0f10280b05112d271fe4a31c1ab2e1b5713c67d9459edc5dd96"
       }
