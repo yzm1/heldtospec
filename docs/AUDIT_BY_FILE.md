@@ -14480,3 +14480,30 @@ preserves a NUL byte in metadata through SQLite and JSON intact — a case worth
 checking because `get_run` parses that blob without a guard, and a round-trip
 failure would have made finding 431's file-versus-record asymmetry live here
 too.
+
+
+### Parallel execution is deterministic — verified, no finding
+
+Parallelism is where result ordering, error propagation and exit codes usually
+diverge, and nothing in this audit had exercised it. The same config was run
+serially and with `--parallel --workers 4`, and the outputs compared field by
+field.
+
+| Compared | Serial | Parallel |
+|---|---|---|
+| exit code | 3 | 3 |
+| `passed` / `status` | `False` / `violation` | `False` / `violation` |
+| violations | 2 | 2, **identical content** |
+| result rows | 5 | 5, **identical after ignoring `duration_ms`** |
+
+A second config with only passing checks matched on all 8 rows. `duration_ms` is
+excluded deliberately — it is the one field that *should* differ between runs,
+and comparing it would have produced a false difference rather than a real one.
+
+**One thing this could not compare, stated rather than glossed.** A third task
+referencing a nonexistent column aborts at plan time in both modes with exit 1
+and no output file, so the *error* path could not be diffed through the written
+report. That the abort happens identically in both modes is itself the useful
+observation — plan validation runs before any parallelism is set up, so it
+cannot diverge — but it means the comparison above covers the violation path and
+the clean path, not the failure path.
