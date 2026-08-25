@@ -154,9 +154,9 @@ def test_cli_reference_lists_every_root_option_and_subcommand() -> None:
 def test_cli_reference_representative_commands_parse() -> None:
     """Every command advertised in the subcommand table must match argparse."""
     text = (REPO_ROOT / "docs" / "CLI.md").read_text(encoding="utf-8")
-    section = text.split("\n## Subcommands\n", 1)[1].split(
-        "\n## Output Formats\n", 1
-    )[0]
+    section = text.split("\n## Subcommands\n", 1)[1].split("\n## Output Formats\n", 1)[
+        0
+    ]
     commands = re.findall(
         r"^\| `[^`]+` \|.*?\| `quivra ([^`]+)` \|$", section, re.MULTILINE
     )
@@ -165,6 +165,44 @@ def test_cli_reference_representative_commands_parse() -> None:
     parser = create_parser()
     for command in commands:
         parser.parse_args(shlex.split(command))
+
+
+def test_current_documentation_commands_parse_with_the_real_cli() -> None:
+    """Keep standalone shell examples aligned with argparse, not just prose."""
+    parser = create_parser()
+    failures = []
+    command_count = 0
+
+    for path in _current_markdown_files():
+        for line_number, raw_line in enumerate(
+            path.read_text(encoding="utf-8").splitlines(), start=1
+        ):
+            command = raw_line.strip().removeprefix("$ ").strip()
+            if not command.startswith("quivra "):
+                continue
+            if command.endswith("\\") or "<Tab>" in command:
+                continue
+            if re.search(r"\[(?:command|options?)\]", command, flags=re.IGNORECASE):
+                continue
+
+            # Parse the Quivra invocation, not a following shell pipeline or
+            # redirection. shlex's comment handling also removes explanatory
+            # comments from README command examples without damaging quotes.
+            command = re.split(r"\s(?:\||>{1,2})\s", command, maxsplit=1)[0]
+            argv = shlex.split(command, comments=True)[1:]
+            command_count += 1
+            try:
+                parser.parse_args(argv)
+            except SystemExit as exc:
+                # argparse's version action exits successfully after printing;
+                # parse errors use a nonzero exit and remain failures.
+                if exc.code != 0:
+                    failures.append(
+                        f"{path.relative_to(REPO_ROOT)}:{line_number}: {command}"
+                    )
+
+    assert command_count >= 70
+    assert not failures
 
 
 def test_example_configs_match_the_current_schema_and_scope_options() -> None:
@@ -368,9 +406,7 @@ def test_feature_overview_extension_examples_execute() -> None:
 
 def test_custom_data_source_interface_example_executes() -> None:
     """The guide's advertised protocol must be a complete Python snippet."""
-    text = (REPO_ROOT / "docs" / "CUSTOM_DATA_SOURCES.md").read_text(
-        encoding="utf-8"
-    )
+    text = (REPO_ROOT / "docs" / "CUSTOM_DATA_SOURCES.md").read_text(encoding="utf-8")
     python_block = re.search(r"```python\n(.*?)```", text, flags=re.DOTALL)
     assert python_block is not None
 
@@ -409,9 +445,7 @@ def test_documented_quivra_imports_resolve() -> None:
                         )
                         continue
                     for imported in node.names:
-                        if imported.name != "*" and not hasattr(
-                            module, imported.name
-                        ):
+                        if imported.name != "*" and not hasattr(module, imported.name):
                             failures.append(
                                 f"{path.relative_to(REPO_ROOT)}:block {index}: "
                                 f"{node.module}.{imported.name} does not exist"
@@ -433,9 +467,7 @@ def test_documented_quivra_imports_resolve() -> None:
 
 def test_environment_reference_covers_direct_runtime_reads() -> None:
     """Environment variables read by shipped code must appear in the reference."""
-    pattern = re.compile(
-        r"os\.(?:getenv|environ\.get)\(\s*[\"']([A-Z][A-Z0-9_]+)[\"']"
-    )
+    pattern = re.compile(r"os\.(?:getenv|environ\.get)\(\s*[\"']([A-Z][A-Z0-9_]+)[\"']")
     runtime_variables = set()
     for path in sorted((REPO_ROOT / "src" / "quivra").rglob("*.py")):
         runtime_variables.update(pattern.findall(path.read_text(encoding="utf-8")))
@@ -452,9 +484,9 @@ def test_library_usage_result_attribute_table_matches_the_object() -> None:
     from quivra.api import ValidationResult
 
     text = (REPO_ROOT / "docs" / "LIBRARY_USAGE.md").read_text(encoding="utf-8")
-    section = text.split("`ValidationResult` has these public attributes:", 1)[
-        1
-    ].split("The serialized envelope", 1)[0]
+    section = text.split("`ValidationResult` has these public attributes:", 1)[1].split(
+        "The serialized envelope", 1
+    )[0]
     documented = set(re.findall(r"^\| `([^`]+)` \|", section, flags=re.MULTILINE))
     available = {field.name for field in dataclasses.fields(ValidationResult)} | {
         name
