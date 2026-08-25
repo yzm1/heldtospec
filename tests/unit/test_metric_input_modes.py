@@ -180,3 +180,40 @@ def test_planning_rejects_a_slice_metric_in_a_column_rule(window_source):
 
     with pytest.raises(ConfigError, match="slice input.*column-specific"):
         build_execution_plan(config, degradation_mode="strict")
+
+
+def test_planning_rejects_a_predictor_metric_on_a_column_scope(window_source):
+    config = _config(window_source, checks=["pearson_r"])
+    task = config.analysis_tasks[0]
+    task.scope = "each_column"
+    task.scope_options = {}
+
+    with pytest.raises(ConfigError, match="predictor/target input.*each_column"):
+        build_execution_plan(config, degradation_mode="strict")
+
+
+def test_planning_accepts_a_predictor_metric_on_a_predictor_scope(window_source):
+    config = _config(window_source, checks=["pearson_r"])
+    task = config.analysis_tasks[0]
+    task.scope = "predictor_target_correlation"
+    task.scope_options = {
+        "target_cols": ["amount"],
+        "predictor_cols": ["ts"],
+    }
+
+    plan = build_execution_plan(config, degradation_mode="strict")
+
+    assert plan.tasks[0].metrics[0].input_mode is MetricInputMode.PREDICTOR_TARGET
+
+
+def test_planning_rejects_a_slice_metric_on_a_predictor_scope(window_source):
+    config = _config(window_source, checks=["row_count"])
+    task = config.analysis_tasks[0]
+    task.scope = "predictor_target_correlation"
+    task.scope_options = {
+        "target_cols": ["amount"],
+        "predictor_cols": ["ts"],
+    }
+
+    with pytest.raises(ConfigError, match="slice input.*predictor/target pairs"):
+        build_execution_plan(config, degradation_mode="strict")
