@@ -3,7 +3,7 @@ import pytest
 
 from quivra.cli import run_pipeline
 from quivra.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
-from quivra.errors import ExitCode
+from quivra.errors import ConfigError, ExitCode
 from quivra.metric_loader import discover_and_load_all_metrics
 
 
@@ -64,8 +64,8 @@ def test_streaming_output(basic_config, tmp_path):
     assert df.filter(pl.col("metric") == "column_null_percentage").height == 2
 
 
-def test_streaming_with_error(tmp_path):
-    # Config with missing data source to trigger error
+def test_streaming_rejects_unknown_source_before_actions(tmp_path):
+    # An invalid source reference is a preflight configuration failure.
     cfg = RootConfig(
         data_sources=[],
         analysis_tasks=[
@@ -79,9 +79,8 @@ def test_streaming_with_error(tmp_path):
     )
 
     output_path = tmp_path / "stream_error.parquet"
-    results_df, exit_code, _ = run_pipeline(cfg, stream_output_path=output_path)
+    with pytest.raises(ConfigError, match="references unknown data source"):
+        run_pipeline(cfg, stream_output_path=output_path)
 
-    # Should still write errors to parquet
-    assert not results_df.is_empty()
-    assert output_path.exists()
-    pl.read_parquet(output_path)  # smoke-test: file is valid, readable Parquet
+    # Result actions run only after execution has produced a canonical result.
+    assert not output_path.exists()

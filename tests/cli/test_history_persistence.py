@@ -29,13 +29,13 @@ from quivra.errors import ExitCode
 from quivra.metric_loader import discover_and_load_all_metrics
 
 
-def _config(csv_path, *, threshold=None):
+def _config(csv_path, *, threshold=None, metric="column_null_percentage"):
     discover_and_load_all_metrics()
     task = AnalysisTask(
         name="t",
         dataset="ds",
         scope="each_column",
-        columns={"amount": ["column_null_percentage"]},
+        columns={"amount": [metric]},
     )
     if threshold is not None:
         task.column_thresholds = {
@@ -98,14 +98,48 @@ class TestTheRunStatusMapCoversEveryExitCode:
 
 class TestWhatARunRecords:
     def test_a_failing_run_is_not_recorded_as_success(self, tmp_path):
-        """A data source that does not exist exited 2 and stored 'success'."""
+        """A completed run with a metric error must be stored as a failure."""
+        from quivra import registry as registry_mod
+
         db = tmp_path / "h.db"
-        cfg = _config(tmp_path / "absent.csv")
-        _, exit_code, _ = run_pipeline(cfg, store_results=True, db_path=str(db))
+        discover_and_load_all_metrics()
+        saved_registry = registry_mod._REGISTRY.copy()
+
+        try:
+
+            @registry_mod.register()
+            def history_failure_metric(_df):
+                raise RuntimeError("deliberate history test failure")
+
+            cfg = _config(
+                _csv(tmp_path, 0),
+                metric="history_failure_metric",
+            )
+            _, exit_code, _ = run_pipeline(
+                cfg,
+                store_results=True,
+                db_path=str(db),
+            )
+        finally:
+            registry_mod._REGISTRY.clear()
+            registry_mod._REGISTRY.update(saved_registry)
 
         assert exit_code != ExitCode.SUCCESS
         statuses = [r[0] for r in _rows(db, "SELECT status FROM runs")]
         assert statuses == ["failure"], f"a failed run recorded as {statuses}"
+
+    def test_a_preflight_failure_does_not_run_history_actions(self, tmp_path):
+        """Actions run only after a complete canonical validation result exists."""
+        db = tmp_path / "h.db"
+
+        with pytest.raises(FileNotFoundError):
+            run_pipeline(
+                _config(tmp_path / "absent.csv"),
+                store_results=True,
+                db_path=str(db),
+            )
+
+        assert not db.exists()
 
     def test_the_duration_is_recorded(self, tmp_path):
         """The column existed, the field existed, nothing ever wrote it."""
