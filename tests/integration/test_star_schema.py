@@ -400,14 +400,12 @@ analysis_tasks:
     references:
       dim_customers: customers
 
-    column_metrics:
-      - cols: [customer_id]
-        metrics:
-          - name: referential_integrity
-            parameters:
-              column: customer_id
-              parent: dim_customers
-              parent_column: customer_id
+    checks:
+      - name: referential_integrity
+        parameters:
+          column: customer_id
+          parent: dim_customers
+          parent_column: customer_id
 
   - name: validate_product_fk
     dataset: facts
@@ -416,14 +414,12 @@ analysis_tasks:
     references:
       dim_products: products
 
-    column_metrics:
-      - cols: [product_id]
-        metrics:
-          - name: referential_integrity
-            parameters:
-              column: product_id
-              parent: dim_products
-              parent_column: product_id
+    checks:
+      - name: referential_integrity
+        parameters:
+          column: product_id
+          parent: dim_products
+          parent_column: product_id
 
   - name: validate_store_fk
     dataset: facts
@@ -432,14 +428,12 @@ analysis_tasks:
     references:
       dim_stores: stores
 
-    column_metrics:
-      - cols: [store_id]
-        metrics:
-          - name: referential_integrity
-            parameters:
-              column: store_id
-              parent: dim_stores
-              parent_column: store_id
+    checks:
+      - name: referential_integrity
+        parameters:
+          column: store_id
+          parent: dim_stores
+          parent_column: store_id
 
   - name: validate_date_fk
     dataset: facts
@@ -448,14 +442,12 @@ analysis_tasks:
     references:
       dim_dates: dates
 
-    column_metrics:
-      - cols: [date_id]
-        metrics:
-          - name: referential_integrity
-            parameters:
-              column: date_id
-              parent: dim_dates
-              parent_column: date_id
+    checks:
+      - name: referential_integrity
+        parameters:
+          column: date_id
+          parent: dim_dates
+          parent_column: date_id
 
   - name: validate_promo_fk
     dataset: facts
@@ -464,14 +456,12 @@ analysis_tasks:
     references:
       dim_promos: promotions
 
-    column_metrics:
-      - cols: [promo_id]
-        metrics:
-          - name: referential_integrity
-            parameters:
-              column: promo_id
-              parent: dim_promos
-              parent_column: promo_id
+    checks:
+      - name: referential_integrity
+        parameters:
+          column: promo_id
+          parent: dim_promos
+          parent_column: promo_id
 """
     config_path = tmp_path / "star_schema_config.yaml"
     config_path.write_text(config_yaml)
@@ -572,21 +562,19 @@ analysis_tasks:
     references:
       dim_customers: customers
 
-    column_metrics:
-      - cols: [customer_id]
-        metrics:
-          - name: orphan_count
-            parameters:
-              column: customer_id
-              parent: dim_customers
-              parent_column: customer_id
+    checks:
+      - name: orphan_count
+        parameters:
+          column: customer_id
+          parent: dim_customers
+          parent_column: customer_id
 
-          - name: orphan_rows
-            parameters:
-              column: customer_id
-              parent: dim_customers
-              parent_column: customer_id
-              sample_size: 10
+      - name: orphan_rows
+        parameters:
+          column: customer_id
+          parent: dim_customers
+          parent_column: customer_id
+          sample_size: 10
 
   - name: find_product_orphans
     dataset: facts
@@ -595,14 +583,12 @@ analysis_tasks:
     references:
       dim_products: products
 
-    column_metrics:
-      - cols: [product_id]
-        metrics:
-          - name: orphan_count
-            parameters:
-              column: product_id
-              parent: dim_products
-              parent_column: product_id
+    checks:
+      - name: orphan_count
+        parameters:
+          column: product_id
+          parent: dim_products
+          parent_column: product_id
 
   - name: find_store_orphans
     dataset: facts
@@ -611,14 +597,12 @@ analysis_tasks:
     references:
       dim_stores: stores
 
-    column_metrics:
-      - cols: [store_id]
-        metrics:
-          - name: orphan_count
-            parameters:
-              column: store_id
-              parent: dim_stores
-              parent_column: store_id
+    checks:
+      - name: orphan_count
+        parameters:
+          column: store_id
+          parent: dim_stores
+          parent_column: store_id
 """
     config_path = tmp_path / "orphan_config.yaml"
     config_path.write_text(config_yaml)
@@ -705,14 +689,12 @@ analysis_tasks:
     references:
       dim_customers: customers
 
-    column_metrics:
-      - cols: [customer_id]
-        metrics:
-          - name: lookup_coverage
-            parameters:
-              column: customer_id
-              parent: dim_customers
-              parent_column: customer_id
+    checks:
+      - name: lookup_coverage
+        parameters:
+          column: customer_id
+          parent: dim_customers
+          parent_column: customer_id
 
   - name: product_coverage
     dataset: facts
@@ -721,14 +703,12 @@ analysis_tasks:
     references:
       dim_products: products
 
-    column_metrics:
-      - cols: [product_id]
-        metrics:
-          - name: lookup_coverage
-            parameters:
-              column: product_id
-              parent: dim_products
-              parent_column: product_id
+    checks:
+      - name: lookup_coverage
+        parameters:
+          column: product_id
+          parent: dim_products
+          parent_column: product_id
 """
     config_path = tmp_path / "coverage_config.yaml"
     config_path.write_text(config_yaml)
@@ -812,64 +792,57 @@ analysis_tasks:
       dim_dates: dates
       dim_promos: promotions
 
-    column_metrics:
+    checks:
       # Customer FK metrics
-      - cols: [customer_id]
-        metrics:
-          - name: referential_integrity
-            parameters:
-              column: customer_id
-              parent: dim_customers
-              parent_column: customer_id
-          - name: orphan_count
-            parameters:
-              column: customer_id
-              parent: dim_customers
-              parent_column: customer_id
-          - name: lookup_coverage
-            parameters:
-              column: customer_id
-              parent: dim_customers
-              parent_column: customer_id
+      - name: referential_integrity
+        parameters:
+          column: customer_id
+          parent: dim_customers
+          parent_column: customer_id
+      - name: orphan_count
+        parameters:
+          column: customer_id
+          parent: dim_customers
+          parent_column: customer_id
+      - name: lookup_coverage
+        parameters:
+          column: customer_id
+          parent: dim_customers
+          parent_column: customer_id
 
       # Product FK metrics
-      - cols: [product_id]
-        metrics:
-          - name: referential_integrity
-            parameters:
-              column: product_id
-              parent: dim_products
-              parent_column: product_id
-          - name: orphan_count
-            parameters:
-              column: product_id
-              parent: dim_products
-              parent_column: product_id
+      - name: referential_integrity
+        parameters:
+          column: product_id
+          parent: dim_products
+          parent_column: product_id
+      - name: orphan_count
+        parameters:
+          column: product_id
+          parent: dim_products
+          parent_column: product_id
 
       # Store FK metrics
-      - cols: [store_id]
-        metrics:
-          - name: referential_integrity
-            parameters:
-              column: store_id
-              parent: dim_stores
-              parent_column: store_id
-          - name: orphan_count
-            parameters:
-              column: store_id
-              parent: dim_stores
-              parent_column: store_id
+      - name: referential_integrity
+        parameters:
+          column: store_id
+          parent: dim_stores
+          parent_column: store_id
+      - name: orphan_count
+        parameters:
+          column: store_id
+          parent: dim_stores
+          parent_column: store_id
 
       # Date FK - should be 100% valid
-      - cols: [date_id]
-        metrics:
-          - name: referential_integrity
-            parameters:
-              column: date_id
-              parent: dim_dates
-              parent_column: date_id
+      - name: referential_integrity
+        parameters:
+          column: date_id
+          parent: dim_dates
+          parent_column: date_id
 
       # Also track basic column metrics
+    column_metrics:
       - cols: [customer_id, product_id, store_id, date_id, promo_id]
         metrics:
           - column_null_percentage
@@ -932,16 +905,17 @@ analysis_tasks:
     references:
       dim_promos: promotions
 
+    checks:
+      # Standard FK validation - nulls should be ignored
+      - name: referential_integrity
+        parameters:
+          column: promo_id
+          parent: dim_promos
+          parent_column: promo_id
+
     column_metrics:
       - cols: [promo_id]
         metrics:
-          # Standard FK validation - nulls should be ignored
-          - name: referential_integrity
-            parameters:
-              column: promo_id
-              parent: dim_promos
-              parent_column: promo_id
-
           # Explicit null rate check using standard column metric
           - column_null_percentage
 """
