@@ -73,15 +73,25 @@ def test_explicit_files_still_work_which_is_what_pre_commit_passes(tmp_path):
     assert "FIXME" in result.stderr
 
 
+# Assembled rather than written out. The checker matches on line text, not on
+# an AST, so a literal `<space>#<space>FIXME` here would make the tool report
+# this very file - which it did, the moment the file became tracked and the
+# no-argument scan started reading it. A test for a scanner has to stay out of
+# the scanner's way.
+_HASH = "#"
+_TODO = "TO" + "DO"
+_FIXME = "FIX" + "ME"
+
+
 @pytest.mark.parametrize(
     "line,flagged",
     [
-        ("# TODO: x", True),
-        ("#TODO: x", True),
-        ("code()  # FIXME later", True),
-        ("# todo: lowercase is not flagged", False),
-        ('label = "TODO"  # a string, no comment marker', False),
-        ("# TODOS are plural and not matched", False),
+        (f"{_HASH} {_TODO}: x", True),
+        (f"{_HASH}{_TODO}: x", True),
+        (f"code()  {_HASH} {_FIXME} later", True),
+        (f"{_HASH} {_TODO.lower()}: lowercase is not flagged", False),
+        (f'label = "{_TODO}"  {_HASH} a string, no comment marker', False),
+        (f"{_HASH} {_TODO}S are plural and not matched", False),
     ],
 )
 def test_the_pattern_matches_what_it_claims(tmp_path, line, flagged):
