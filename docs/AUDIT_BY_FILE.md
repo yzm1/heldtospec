@@ -105,7 +105,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 248 |
 | Current paths with an inline rescan marker | 248 of 248 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 407 |
+| Numbered findings recorded chronologically | 408 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -12921,3 +12921,57 @@ describes the code as it stands.
   types, rather than failing after an expensive run — and unknown retry fields
   are rejected explicitly instead of being silently dropped by `RetryPolicy`'s
   constructor.
+
+
+**Finding 408 — LOW (no live defect; a latent gap closed by a test): every
+output plugin was tested against a hand-written stand-in, and never against a
+real `ValidationResult`.** Four output test modules each define their own
+`MockValidationResult` — `test_output_http.py`, `test_output_junit.py`,
+`test_output_slack.py`, `test_output_prometheus.py` — and they are **not the
+same class**. The prometheus one carries a single attribute where the real
+dataclass has eleven:
+
+```python
+class MockValidationResult:          # test_output_prometheus.py
+    def __init__(self, data):
+        self.results = pl.DataFrame(data)
+```
+
+Nothing checked any of the four against the real contract, so all four could
+drift from it independently and keep passing. That is the hand-maintained
+duplicate family again — the same shape as finding 397's export list and the
+frozen field set in `test_create_plugin.py` — and here it is duplicated four
+times over.
+
+**It is not hypothetical for this codebase.** The plugin scaffold shipped code
+reading `result.metrics` and `result.summary`, neither of which exists, with
+`hasattr` guards that turned the mistake into silence: `include_details: true`
+sent a payload of `passed` and a timestamp, and `format: detailed` wrote its
+header and nothing under it. A stand-in that accepts whatever it is asked for
+cannot catch that.
+
+**Verified first, then pinned.** Before writing anything I ran every locally
+runnable output against a real `ValidationResult`: `csv`, `json`, `junit`,
+`parquet`, `prometheus` and `stdout` all accept it and produce real content —
+the prometheus writer emits valid exposition format carrying the violation it
+was given. So there is **no live defect**; the gap was that nothing would have
+told us.
+
+**Tests: 12 added, 2 with teeth.** They use no mock for the result at all.
+Planting a `result.summary` read into the json writer makes two of them fail
+with `AttributeError: 'ValidationResult' object has no attribute 'summary'` —
+precisely the defect the scaffold shipped. Three details worth noting: file
+outputs are also asserted to write a **non-empty** file, because a silent no-op
+would satisfy "it accepted the result" and an empty section is exactly what the
+scaffold produced; the five outputs needing a network endpoint or credentials
+(`email`, `s3`, `slack`, `teams`, `webhook`) are named in a constant and
+skipped rather than quietly omitted; and a further test asserts that constant
+still matches the registry, so an output that stops needing credentials joins
+the sweep instead of staying excluded because nobody revisited the list.
+
+**verified_clean:** the wider mock sweep found the suite in better shape than
+the ratio suggests. There are 131 bare `Mock()`/`MagicMock()` constructions
+against 14 spec'd ones, but the output plugins — the consumers where contract
+drift actually bites — use hand-written classes rather than permissive mocks, so
+a wrong attribute raises `AttributeError` instead of returning a truthy `Mock`.
+The failure mode here was drift, not silence.
