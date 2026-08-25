@@ -105,7 +105,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 248 |
 | Current paths with an inline rescan marker | 248 of 248 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 411 |
+| Numbered findings recorded chronologically | 412 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -13208,3 +13208,56 @@ else; what follows is what was checked rather than assumed.
   `ITERATES_OVER_COLUMNS` found a fixture of mine declaring a pairing the
   evaluator dispatches away from entirely, and led to finding 411. Neither rule
   is over-strict; both surfaced defects that predate them.
+
+
+**Finding 412 — HIGH (recorded, not fixed): `degradation: {continue_on_error:
+true}` is now ignored for a dataset that fails to load entirely, and the data
+failure is presented as a configuration error.** This is separate from the
+raise-versus-report contract question, and more serious, because the user
+explicitly asked for degradation and did not get it.
+
+`tests/integration/test_unknown_dataset_reference.py` exists to hold a
+distinction drawn by an earlier fix, stated in its own module docstring:
+
+> a dataset that is DEFINED but failed to load is a degradation decision and may
+> legitimately be skipped; a dataset name that appears nowhere in the config is
+> a typo and is an error.
+
+Measured, with `continue_on_error: true` set explicitly and one healthy source
+alongside one missing file:
+
+```
+INFO     Building dataset: 'good_ds'
+INFO     Dataset 'good_ds' built successfully. Final schema (1 cols)
+INFO     Building dataset: 'bad_ds'
+ERROR    Dataset 'bad_ds': All sources failed to load.
+CRITICAL Quivra Error: Dataset 'bad_ds': All sources failed to load.
+╭─────────── ❌ Configuration Error ───────────╮
+exit 1, stdout empty
+```
+
+Expected `ExitCode.PARTIAL_SUCCESS` with `t_good` reported. `good_ds` builds
+**successfully** and then the run aborts anyway, so the healthy half of the
+config produces nothing.
+
+**Two distinct problems in that output.** The degradation policy is not honoured
+for a wholly-unloadable dataset; and a missing data file is rendered to the user
+under "❌ Configuration Error" with the advice "Check your configuration file",
+when the configuration is correct and a file is absent. The second would be
+misleading even if the first were intended.
+
+**Cause, located.** `planning.py:253-263` iterates every data source and calls
+`build_source(...)` eagerly, with **no `try`/`except`**. It does pass
+`degradation_policy=resolved.degradation` through, so partial failure *within* a
+dataset still degrades — but `dag.py:109` raises `DataJoinError` when a dataset
+has no loadable source at all, and that now escapes the planning loop. Before
+validation moved ahead of execution the same raise happened lazily, per task,
+where the executor could mark that task skipped and carry on.
+
+**Not fixed, deliberately.** The repair is not a `try`/`except`: it requires
+deciding how a source that failed to build is represented in the plan, so that
+`_plan_task` can bind dependent tasks as skipped while healthy tasks still plan
+and run. That is a structural decision inside a module its author landed in this
+session, and guessing at it would be worse than naming it. Recorded with the
+reproduction, the exact line, and the shape of the fix so it can be made
+deliberately.
