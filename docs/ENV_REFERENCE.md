@@ -17,6 +17,9 @@ own provider-specific variables.
 | `QUIVRA_LOG_FORMAT` | `text` | `text` or `json` log formatting. |
 | `LOG_LEVEL` | `INFO` | Compatibility fallback when `QUIVRA_LOG_LEVEL` is unset. |
 | `XDG_CACHE_HOME` | `~/.cache` | Base directory for Quivra's schema-cache directory. |
+| `SHELL` | unset | Used to detect bash, zsh, or fish when a completion command does not receive `--completion-shell`. |
+| `XDG_DATA_HOME` | `~/.local/share` | Base directory for the zsh completion installation path. |
+| `XDG_CONFIG_HOME` | `~/.config` | Base directory for the fish completion installation path. |
 
 Streaming JSON requires `quivra[streaming]`. An explicit `json_prefix` also
 selects streaming mode when that dependency is installed.

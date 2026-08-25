@@ -9,6 +9,13 @@ Data source plugins implement the `DataSourcePlugin` protocol and are registered
 The core interface is:
 
 ```python
+from typing import Protocol
+
+import polars as pl
+
+from quivra.ingest import DataSourceDefinition
+
+
 class DataSourcePlugin(Protocol):
     def can_handle(self, source: DataSourceDefinition) -> bool:
         """Return True if this plugin can handle the given source definition."""

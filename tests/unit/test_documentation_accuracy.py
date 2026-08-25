@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import ast
+import importlib
 import json
 import re
+import shlex
 import subprocess
 import sys
 import textwrap
@@ -146,6 +149,22 @@ def test_cli_reference_lists_every_root_option_and_subcommand() -> None:
         command for command in subparsers.choices if f"| `{command}` |" not in cli_text
     )
     assert not missing_commands
+
+
+def test_cli_reference_representative_commands_parse() -> None:
+    """Every command advertised in the subcommand table must match argparse."""
+    text = (REPO_ROOT / "docs" / "CLI.md").read_text(encoding="utf-8")
+    section = text.split("\n## Subcommands\n", 1)[1].split(
+        "\n## Output Formats\n", 1
+    )[0]
+    commands = re.findall(
+        r"^\| `[^`]+` \|.*?\| `quivra ([^`]+)` \|$", section, re.MULTILINE
+    )
+    assert len(commands) == 13
+
+    parser = create_parser()
+    for command in commands:
+        parser.parse_args(shlex.split(command))
 
 
 def test_example_configs_match_the_current_schema_and_scope_options() -> None:
@@ -345,6 +364,107 @@ def test_feature_overview_extension_examples_execute() -> None:
             text=True,
         )
         assert completed.returncode == 0, completed.stdout + completed.stderr
+
+
+def test_custom_data_source_interface_example_executes() -> None:
+    """The guide's advertised protocol must be a complete Python snippet."""
+    text = (REPO_ROOT / "docs" / "CUSTOM_DATA_SOURCES.md").read_text(
+        encoding="utf-8"
+    )
+    python_block = re.search(r"```python\n(.*?)```", text, flags=re.DOTALL)
+    assert python_block is not None
+
+    completed = subprocess.run(
+        [sys.executable, "-c", textwrap.dedent(python_block.group(1))],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+
+
+def test_documented_quivra_imports_resolve() -> None:
+    """Every Quivra name imported by a current Python example must exist."""
+    failures = []
+    pattern = re.compile(r"```(?:python|py)\n(.*?)```", flags=re.DOTALL)
+
+    def is_core_import(name: str) -> bool:
+        return name == "quivra" or name.startswith("quivra.")
+
+    for path in _current_markdown_files():
+        for index, match in enumerate(
+            pattern.finditer(path.read_text(encoding="utf-8")), start=1
+        ):
+            tree = ast.parse(textwrap.dedent(match.group(1)))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and node.module:
+                    if not is_core_import(node.module):
+                        continue
+                    try:
+                        module = importlib.import_module(node.module)
+                    except ImportError as error:
+                        failures.append(
+                            f"{path.relative_to(REPO_ROOT)}:block {index}: "
+                            f"cannot import {node.module}: {error}"
+                        )
+                        continue
+                    for imported in node.names:
+                        if imported.name != "*" and not hasattr(
+                            module, imported.name
+                        ):
+                            failures.append(
+                                f"{path.relative_to(REPO_ROOT)}:block {index}: "
+                                f"{node.module}.{imported.name} does not exist"
+                            )
+                elif isinstance(node, ast.Import):
+                    for imported in node.names:
+                        if not is_core_import(imported.name):
+                            continue
+                        try:
+                            importlib.import_module(imported.name)
+                        except ImportError as error:
+                            failures.append(
+                                f"{path.relative_to(REPO_ROOT)}:block {index}: "
+                                f"cannot import {imported.name}: {error}"
+                            )
+
+    assert not failures
+
+
+def test_environment_reference_covers_direct_runtime_reads() -> None:
+    """Environment variables read by shipped code must appear in the reference."""
+    pattern = re.compile(
+        r"os\.(?:getenv|environ\.get)\(\s*[\"']([A-Z][A-Z0-9_]+)[\"']"
+    )
+    runtime_variables = set()
+    for path in sorted((REPO_ROOT / "src" / "quivra").rglob("*.py")):
+        runtime_variables.update(pattern.findall(path.read_text(encoding="utf-8")))
+
+    text = (REPO_ROOT / "docs" / "ENV_REFERENCE.md").read_text(encoding="utf-8")
+    missing = sorted(name for name in runtime_variables if f"`{name}`" not in text)
+    assert not missing
+
+
+def test_library_usage_result_attribute_table_matches_the_object() -> None:
+    """Do not present serialized-only fields as ValidationResult attributes."""
+    import dataclasses
+
+    from quivra.api import ValidationResult
+
+    text = (REPO_ROOT / "docs" / "LIBRARY_USAGE.md").read_text(encoding="utf-8")
+    section = text.split("`ValidationResult` has these public attributes:", 1)[
+        1
+    ].split("The serialized envelope", 1)[0]
+    documented = set(re.findall(r"^\| `([^`]+)` \|", section, flags=re.MULTILINE))
+    available = {field.name for field in dataclasses.fields(ValidationResult)} | {
+        name
+        for name, value in vars(ValidationResult).items()
+        if isinstance(value, property)
+    }
+
+    assert documented <= available
+    assert "validation_status" not in documented
+    assert "`validation_status`" in text.split("The serialized envelope", 1)[1]
 
 
 def test_checked_in_json_schema_matches_root_config() -> None:

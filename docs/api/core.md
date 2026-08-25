@@ -35,9 +35,9 @@ ordered, normalized, JSON-safe record view. Threshold violations are returned
 in `violations`, while task and external-effect state is available through
 `task_outcomes` and `action_outcomes`. The versioned `to_dict()` and
 `to_json()` envelope is the supported serialization boundary for outputs and
-orchestrators. `validation_exit_code` and `validation_status` preserve the
-data-quality decision when a failed required result action changes the overall
-`exit_code` and `status`.
+orchestrators. The object's `validation_exit_code` and the serialized
+envelope's `validation_status` preserve the data-quality decision when a failed
+required result action changes the overall `exit_code` and `status`.
 Successful runtime results also expose `metadata["plan_id"]`, a deterministic
 fingerprint of the resolved config, source schemas, implementation identities,
 and execution resource policy. Quivra builds and verifies this immutable plan

@@ -29,7 +29,7 @@ Stability:
       stable within API version 1.x.
     - ``ValidationResult`` - public attributes (``passed``, ``status``,
       ``results``, ``records``, ``violations``, ``exit_code``, ``config``,
-      ``config_identity``, ``metadata``, ``task_outcomes``,
+      ``validation_exit_code``, ``config_identity``, ``metadata``, ``task_outcomes``,
       ``action_outcomes`` and ``schema_version``) and methods
       (``from_pipeline()``, ``record_action()``, ``to_dict()``, ``to_json()``)
       stable within 1.x; internal implementation may change.

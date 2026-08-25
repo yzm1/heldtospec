@@ -26,9 +26,10 @@ class MyOutput(OutputTarget):
 ```
 
 The public result provides the raw Polars `results` DataFrame, normalized
-`records`, `passed`, `status`, `exit_code`, `validation_status`,
-`validation_exit_code`, `violations`, `task_outcomes`, `action_outcomes`, the
-resolved `config`, `config_identity`, and `metadata`.
+`records`, `passed`, `status`, `exit_code`, `validation_exit_code`,
+`violations`, `task_outcomes`, `action_outcomes`, the resolved `config`,
+`config_identity`, and `metadata`. The serialized envelope additionally
+contains `validation_status`, derived from `validation_exit_code`.
 CLI-configured outputs populate metadata with a run ID, UTC timestamp,
 duration, Quivra version, metric count, and violation count.
 `result.to_dict()` and `result.to_json()` produce the versioned public
@@ -266,11 +267,11 @@ failures are logged and recorded after validation.
 
 An optional output failure leaves the overall `exit_code` unchanged. A failed
 `required: true` output promotes the overall exit to plugin error (`7`) when
-that has higher precedence. In both cases, `validation_exit_code` and
-`validation_status` preserve the already-computed data-quality decision;
-actions never rewrite metric records or violations. Plugins should provide
-enough destination context to diagnose delivery failures while never including
-credentials in an exception or log message.
+that has higher precedence. In both cases, `validation_exit_code` and the
+serialized envelope's `validation_status` preserve the already-computed
+data-quality decision; actions never rewrite metric records or violations.
+Plugins should provide enough destination context to diagnose delivery
+failures while never including credentials in an exception or log message.
 
 ## See also
 
