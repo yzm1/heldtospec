@@ -52,10 +52,23 @@ def evaluate_coverage(
     """Return measured percentages and every failed threshold."""
     files = report.get("files")
     totals = report.get("totals")
-    if not isinstance(files, dict) or not isinstance(totals, dict):
-        raise CoverageReportError("report must contain object-valued files and totals")
+    metadata = report.get("meta")
+    if (
+        not isinstance(files, dict)
+        or not isinstance(totals, dict)
+        or not isinstance(metadata, dict)
+    ):
+        raise CoverageReportError(
+            "report must contain object-valued meta, files, and totals"
+        )
+    if metadata.get("branch_coverage") is not True:
+        raise CoverageReportError(
+            "report was not generated with branch coverage enabled"
+        )
 
     overall = _counts(totals, "report totals")
+    if overall["num_statements"] == 0:
+        raise CoverageReportError("report measures zero statements")
     core = {key: 0 for key in overall}
     for path in core_files:
         entry = files.get(path)
@@ -66,6 +79,8 @@ def evaluate_coverage(
         counts = _counts(entry["summary"], path)
         for key, value in counts.items():
             core[key] += value
+    if core["num_statements"] == 0:
+        raise CoverageReportError("core runtime aggregate measures zero statements")
 
     metrics = {
         "overall": _percentage(

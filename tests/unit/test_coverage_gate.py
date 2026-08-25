@@ -23,6 +23,7 @@ def _summary(lines, statements, branches, branch_total):
 
 def _report(core_summary, total_summary=None):
     return {
+        "meta": {"branch_coverage": True},
         "files": {"core.py": {"summary": core_summary}},
         "totals": total_summary or core_summary,
     }
@@ -61,7 +62,11 @@ def test_each_threshold_can_fail_the_gate(summary, totals, failure):
 def test_a_missing_core_file_is_an_invalid_report_not_zero_coverage():
     with pytest.raises(GATE.CoverageReportError, match="missing.*core.py"):
         GATE.evaluate_coverage(
-            {"files": {}, "totals": _summary(0, 0, 0, 0)},
+            {
+                "meta": {"branch_coverage": True},
+                "files": {},
+                "totals": _summary(1, 1, 0, 0),
+            },
             core_files=("core.py",),
         )
 
@@ -74,10 +79,9 @@ def test_impossible_counts_are_rejected():
         )
 
 
-# `test_a_missing_core_file_is_an_invalid_report_not_zero_coverage` above draws
-# the right line: absent data is an invalid report, not a measurement. These pin
-# where that principle stops short — `_percentage` returns 100.0 when the total
-# is zero, so *absent* data reads as *perfect* rather than as absent.
+# A genuinely branch-free file has taken every branch available to it. Report
+# metadata and the non-empty aggregate checks below distinguish that valid 100%
+# from a run that forgot branch instrumentation or measured no source at all.
 
 
 def test_a_file_with_no_branches_scores_full_branch_coverage():
@@ -90,34 +94,14 @@ def test_a_file_with_no_branches_scores_full_branch_coverage():
     assert not failures
 
 
-def test_absent_branch_data_reads_as_perfect_branch_coverage():
-    """The hazard. CI passes `--cov-branch`, so real reports carry branch
-    counts. Drop that one flag - a single token in ci.yml - and every report has
-    `num_branches == 0`, the core-branch gate reports 100.00% and passes, while
-    the other two gates keep working and disguise it.
+def test_a_report_without_branch_measurement_is_rejected():
+    report = _report(_summary(50, 100, 0, 0))
+    report["meta"]["branch_coverage"] = False
 
-    Asserted as the current behaviour, not endorsed. If the gate is changed to
-    fail closed when the core set has statements but no branches, this test
-    should be inverted rather than deleted.
-    """
-    metrics, failures = GATE.evaluate_coverage(
-        _report(_summary(50, 100, 0, 0)), core_files=("core.py",)
-    )
-    assert metrics["core_branch"] == 100.0
-    assert not any("branch" in failure for failure in failures)
-    # The other two gates still fire, which is why this is a narrow hazard
-    # rather than an open door.
-    assert any("core line" in failure for failure in failures)
-    assert any("overall" in failure for failure in failures)
+    with pytest.raises(GATE.CoverageReportError, match="branch coverage"):
+        GATE.evaluate_coverage(report, core_files=("core.py",))
 
 
-def test_a_report_measuring_nothing_passes_every_threshold():
-    """The widest form: zero statements and zero branches everywhere scores
-    100.00% on all three gates and exits 0. Reaching it requires the core files
-    to be present but empty, which real source files are not - so it is recorded
-    as the boundary of the same defect, not as a live escape."""
-    metrics, failures = GATE.evaluate_coverage(
-        _report(_summary(0, 0, 0, 0)), core_files=("core.py",)
-    )
-    assert metrics == {"overall": 100.0, "core_line": 100.0, "core_branch": 100.0}
-    assert not failures
+def test_a_report_measuring_nothing_is_rejected():
+    with pytest.raises(GATE.CoverageReportError, match="zero statements"):
+        GATE.evaluate_coverage(_report(_summary(0, 0, 0, 0)), core_files=("core.py",))
