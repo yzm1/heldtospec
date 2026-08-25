@@ -21,11 +21,12 @@ def test_extension_uses_spdx_license_metadata(name):
 
     project = config["project"]
     assert project["license"] == "Apache-2.0"
+    assert project["license-files"] == ["LICENSE"]
     assert not any(
         classifier.startswith("License ::")
         for classifier in project.get("classifiers", [])
     )
-    for relative in project.get("license-files", []):
+    for relative in project["license-files"]:
         assert (root / relative).is_file()
 
 

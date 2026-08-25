@@ -9,6 +9,7 @@ description = "LLM-based metrics for Quivra data quality validation"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
+license-files = ["LICENSE"]
 authors = [
     {name = "Quivra Contributors"}
 ]
