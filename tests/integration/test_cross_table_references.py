@@ -113,7 +113,8 @@ import polars as pl
 from quivra.registry import register
 
 @register(
-    description="Test metric that uses references"
+    description="Test metric that uses references",
+    input_mode="slice",
 )
 def test_cross_count(
     df: pl.LazyFrame,
@@ -259,7 +260,7 @@ data_sources:
 analysis_tasks:
   - name: validate_orders_no_refs
     dataset: orders
-    scope: table
+    scope: each_column
     checks:
       - row_count
       - column_null_percentage
