@@ -13512,10 +13512,37 @@ future edit to either side fails there rather than in a user's config. One is a
 guard: aggregate metrics under `windowed` must keep working, since declaring
 column iteration must not break the other form.
 
-**A note on finding 411, which this supersedes in part.** With `windowed`
-correctly understood as column-iterating, `checks: [row_count]` producing one
-record per column per window is no longer evidence of an evaluator defect — it
-is what a *table*-level metric does inside a scope that iterates columns. The
-duplicate threshold violations it causes remain real and remain worth
-addressing, but the fix belongs in metric/scope capability matching, not in the
-evaluator, and 411 is downgraded accordingly.
+**Finding 411 is withdrawn as a defect, after a third look.** It was recorded
+as MEDIUM on the observation that `checks: [row_count]` under `windowed` emits
+one record per column per window and doubles the threshold violations. Two
+corrections have narrowed it, and the third closes it:
+
+1. The fan-out is not in `_evaluate_slice_aggregate` — that emits one record per
+   metric per slice. The scope yields exactly three slices, with no `column`
+   key.
+2. `windowed` is mapped to the *column* evaluator on purpose, so per-column
+   records are the designed behaviour, not a leak (finding 415).
+3. **It is not specific to `windowed` at all.** The same config under
+   `each_column` behaves identically:
+
+```
+scope=each_column  rows=2  columns=['a', 'b']
+scope=table        rows=1  columns=[None]
+```
+
+A table-level metric evaluated once per column is what *every* column-iterating
+scope does, and `table` scope exists precisely for the other case. Nothing in
+the registry marks `row_count` as table-level — every metric checked declares
+`capabilities=set()` — so there is no mechanism being bypassed, only one that
+does not exist. Introducing capability requirements across eighty-three metrics
+is a design change, not an audit fix.
+
+What remains true is narrower and worth keeping: a user who writes a table
+metric under a column-iterating scope gets it counted once per column, with a
+column label the metric never used. That is surprising, and the `table:`
+shorthand is the documented alternative. Recorded as behaviour, not as a defect.
+
+I am leaving all three revisions visible rather than rewriting the entry into
+its final form. Each was driven by new evidence, and the sequence — a plausible
+diagnosis, narrowed twice, then withdrawn — is more useful to a reader than a
+confident conclusion that hides how much of the first version was wrong.
