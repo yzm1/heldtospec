@@ -105,7 +105,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 248 |
 | Current paths with an inline rescan marker | 248 of 248 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 397 |
+| Numbered findings recorded chronologically | 398 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -12088,6 +12088,47 @@ is exactly where a re-export list hides, and finding 397 is what happens when
 one is wrong. Nothing to audit in them; they are listed here so the coverage
 check counts them as read rather than as gaps.
 
-Note that these packages are populated by decorator side effect at import of
-their submodules, not by their `__init__.py` — the same mechanism that made
-`DuckDBFilePlugin` work while being unimportable in finding 397.
+**Correction, made before this claim could stand.** I first wrote here that
+"these packages are populated by decorator side effect at import of their
+submodules." That is true of three of the five and **false of the other two**,
+and checking it is what produced finding 398. `lineage/` and
+`lineage/renderers/` have submodules (`analyzer.py`, `builder.py`, `models.py`,
+`dot.py`, `mermaid.py`), and `metrics/network/` has `source_validation.py`.
+`metrics/llm/` and `metrics/ml/` have **none** — the empty `__init__.py` is the
+entire directory. Recorded rather than quietly edited, because the
+`verified_clean` self-audit found that unverified asides are exactly where this
+document's false claims come from.
+
+
+**Finding 398 — INFO — two metric subpackages are empty directories whose
+implementations ship in separate distributions.** `src/quivra/metrics/llm/` and
+`src/quivra/metrics/ml/` contain a zero-byte `__init__.py` and nothing else. No
+module, no re-export, and nothing in the repo imports either one. They date from
+`7b6789cb refactor!: nest built-in metrics under quivra.metrics`; the actual LLM
+and ML metrics live in `packages/quivra-llm` and `packages/quivra-ml`, which
+install as `quivra_llm` / `quivra_ml` and register through the `quivra.metrics`
+entry-point group — never through these directories.
+
+**No runtime consequence, and I checked rather than assumed.** Discovery walks
+the package with `pkgutil.walk_packages`, which recurses; empty subpackages are
+imported and yield nothing. Verified end to end: 83 metrics register, and
+nested subpackages do contribute — `quivra.metrics.network.source_validation`,
+`cross_table.{cardinality,integrity,keys}`, and seven `validity.*` modules all
+appear in `_REGISTRY`. The one live effect is a reader-facing one: browsing
+`src/quivra/metrics/` shows `llm/` and `ml/` alongside real metric packages and
+implies LLM and ML metrics ship in core, and `import quivra.metrics.llm`
+succeeds whether or not `quivra-llm` is installed, so it is useless as a
+capability probe. Filed at INFO; no fix applied, because deleting a directory
+that a downstream import might name is a judgement call for the maintainers
+rather than an audit cleanup.
+
+**Two hypotheses raised here and discarded, recorded because near-misses are
+the useful part.** First: that `walk_packages` skipping `ispkg` entries meant
+nested metrics never registered — it does `continue` past the explicit import,
+but `walk_packages` has already imported the subpackage in order to recurse, so
+the submodules load. Falsified by the registry dump above, which is the only
+reason it did not become a false HIGH finding. Second: that
+`source_validation.py` registering three names including a CamelCase
+`ResearchSourceUrlValidity` was a double registration — it is a deliberate,
+documented back-compat shim (`_DeprecatedResearchSourceUrlValidity`) that warns
+and forwards. Both cost more to check than to assert, which is the point.
