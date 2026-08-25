@@ -20,7 +20,7 @@ inventoried the then-current 249 tracked Python files under `src/quivra`, parsed
 every file with the Python AST, ran the static gates and full test suite, and
 manually re-read each file. One inert helper was subsequently deleted, leaving
 248 paths at that checkpoint. Four runtime files were subsequently added and
-reviewed, bringing the current inventory to 252 tracked files (44,885 lines).
+reviewed, bringing the current inventory to 252 tracked files (44,910 lines).
 Every current path has an inline **Codex rescan** marker; the deleted helper
 retains a historical marker so its removal is auditable. Findings and
 follow-ups are recorded beside affected files rather than in a detached
@@ -31,7 +31,7 @@ collection failed because `tests/integration/test_remote_sources.py` imported
 four modules through `src.quivra`, which is not an installed package path. The
 test now imports the public `quivra` package and is included in the full run.
 
-- **Inventory:** 252 tracked Python files under `src/quivra`, 44,885 LOC. The
+- **Inventory:** 252 tracked Python files under `src/quivra`, 44,910 LOC. The
   earlier 255/35,459 and 249/41,022 figures were snapshots taken with different
   path globs and are not current inventory claims.
 - **Order:** alphabetical by path — deterministic, so the audit is resumable
@@ -14507,3 +14507,17 @@ report. That the abort happens identically in both modes is itself the useful
 observation — plan validation runs before any parallelism is set up, so it
 cannot diverge — but it means the comparison above covers the violation path and
 the clean path, not the failure path.
+
+**Extended to streaming, and to all four combinations on data large enough to
+matter.** Two hundred thousand rows across three columns, run four ways:
+
+| Mode | Exit | Identical to plain |
+|---|---|---|
+| plain | 3 | — |
+| `--streaming` | 3 | **yes** |
+| `--parallel --workers 4` | 3 | **yes** |
+| both together | 3 | **yes** |
+
+Compared on exit code, status, violation count and every result row. The
+compound case matters most: streaming and parallelism interact, and a mode that
+is individually safe can still diverge when combined. It does not here.
