@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 425 |
+| Numbered findings recorded chronologically | 426 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -13981,3 +13981,38 @@ instead of the ambiguous singular "Dependency audit". The regression test
 parses both workflow files, verifies that every CI job applies to both events,
 and couples the optional-connector, property, streaming-memory, and pre-release
 claims to their actual commands.
+
+
+**Finding 426 — LOW (fixed by tests): the last two coverage-bounding lists in the
+test suite, closed the same way.** Completing the sweep that produced findings
+422 and 424. Of fourteen module-level string collections in `tests/`, most are
+legitimately fixed *inputs*; four bounded what gets checked, and these are the
+remaining two.
+
+`TEMPLATES = ["minimal", "basic", "comprehensive"]` in the `quivra init` tests.
+The authority is `--template`'s `choices` in `cli/init.py`: a template added
+there but not here is generated and never tested, and one removed there leaves a
+test exercising a value users can no longer pass.
+
+`SHELLS = ["bash", "zsh", "fish"]` in the completion tests. The authority is the
+`templates` mapping inside `get_completion_script`, which raises for anything
+absent from it — so a fourth shell would have its script generated but never
+exercised.
+
+**Both guards derive and compare; neither parametrises over the derivation.**
+That distinction has now come up three times and is worth stating once
+properly: parametrising over a scan means an empty scan collects **no tests**
+and the file reports success, which is the vacuity failure behind findings 408
+and 413. Deriving into a comparison means an empty scan fails on its own
+assertion. Each guard therefore asserts its derivation found something before
+asserting what it found.
+
+The shell mapping is a local variable and cannot be imported, so it is read from
+the source with the AST rather than a regex — and the guard fails loudly, naming
+what moved, if `get_completion_script` or its `templates` dict is no longer
+where it looks. A derivation that silently finds nothing is worse than no
+derivation.
+
+Teeth on both: adding `planted` to the CLI's template choices reports
+`{'accepted but untested': ['planted']}`; adding it to the shell mapping
+reports `{'generated but untested': ['planted']}`.

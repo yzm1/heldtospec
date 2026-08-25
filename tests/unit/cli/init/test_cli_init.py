@@ -233,3 +233,40 @@ def test_next_steps_do_not_name_a_command_that_does_not_exist():
     assert "quivra validate " not in source, (
         "init still tells the user to run `quivra validate`, which is not a subcommand"
     )
+
+
+def test_the_template_list_matches_what_the_cli_accepts():
+    """`TEMPLATES` is written out by hand; `--template`'s `choices` is what the
+    CLI actually accepts. A template added to the parser but not here would go
+    untested, and one removed from the parser would leave a test exercising a
+    value users can no longer pass.
+
+    Derived and compared rather than parametrised over the parser directly: if
+    the traversal below ever returns nothing, this fails saying so, whereas a
+    parametrize over an empty list would silently collect no tests at all.
+    """
+    import argparse
+
+    from quivra.cli.init import register_init_commands
+
+    parser = argparse.ArgumentParser()
+    register_init_commands(parser.add_subparsers(dest="command"))
+
+    init_parser = parser._subparsers._group_actions[0].choices["init"]
+    choices = next(
+        (
+            action.choices
+            for action in init_parser._actions
+            if "--template" in getattr(action, "option_strings", [])
+        ),
+        None,
+    )
+    assert choices, (
+        "could not read --template choices from the init parser; argparse "
+        "internals may have changed and this guard is no longer looking at "
+        "anything"
+    )
+    assert set(choices) == set(TEMPLATES), {
+        "accepted but untested": sorted(set(choices) - set(TEMPLATES)),
+        "tested but not accepted": sorted(set(TEMPLATES) - set(choices)),
+    }

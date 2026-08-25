@@ -224,3 +224,59 @@ class TestGetInstallPathIsPure:
 def test_the_dead_registrar_is_gone():
     """It was never called, and calling it raised ArgumentError on the real parser."""
     assert not hasattr(completion, "register_completion_commands")
+
+
+def test_the_shell_list_matches_what_the_generator_supports():
+    """`SHELLS` is written out by hand. The authority is the `templates` mapping
+    inside `get_completion_script`, which raises for anything not in it - so a
+    fourth shell added there would have its script generated but never tested.
+
+    That mapping is a local variable, so it cannot be imported; it is read from
+    the source with the AST rather than a regex, and the assertions below fail
+    loudly if the shape it expects is no longer there. A derivation that
+    silently finds nothing is worse than no derivation at all.
+    """
+    import ast
+    import inspect
+
+    from quivra.cli import completion
+
+    tree = ast.parse(inspect.getsource(completion))
+    function = next(
+        (
+            node
+            for node in tree.body
+            if isinstance(node, ast.FunctionDef)
+            and node.name == "get_completion_script"
+        ),
+        None,
+    )
+    assert function is not None, "get_completion_script has moved or been renamed"
+
+    mapping = next(
+        (
+            node.value
+            for node in ast.walk(function)
+            if isinstance(node, ast.Assign)
+            and any(
+                isinstance(t, ast.Name) and t.id == "templates" for t in node.targets
+            )
+            and isinstance(node.value, ast.Dict)
+        ),
+        None,
+    )
+    assert mapping is not None, (
+        "the `templates` dict inside get_completion_script is gone; this guard "
+        "is no longer reading the shell list"
+    )
+
+    supported = {
+        key.value
+        for key in mapping.keys
+        if isinstance(key, ast.Constant) and isinstance(key.value, str)
+    }
+    assert supported, "no shell names read from the templates mapping"
+    assert supported == set(SHELLS), {
+        "generated but untested": sorted(supported - set(SHELLS)),
+        "tested but not generated": sorted(set(SHELLS) - supported),
+    }
