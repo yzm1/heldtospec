@@ -14680,3 +14680,29 @@ defect.
 happy path — once inside `_do_load`, once at the original site. A 3-million-row
 local run takes **3.82s** against **3.80s** before, so polars resolves the
 cached schema rather than re-reading. 70 ingest and DAG tests pass unchanged.
+
+**A second effect, verified rather than claimed.** Forcing the schema inside the
+handler also means a file that *exists but cannot be read* now surfaces through
+the documented exception hierarchy. Checked by running the same corrupt parquet
+against the saved pre-fix copy:
+
+```
+before   ComputeError    QuivraError=False     <- a raw polars internal
+after    DataIngestError QuivraError=True      "Polars error processing
+                                                /tmp/.../corrupt.parquet ('c')"
+```
+
+That closes another instance of finding 410's contract hole, where
+`LIBRARY_USAGE.md` offers `except quivra.QuivraError` as the complete pattern
+and a non-`QuivraError` escaped it. Recorded as evidence rather than as a
+separate finding, because it is the same fix — but tested against the old code
+rather than assumed, since a fix that happens to improve something else is
+exactly the kind of claim that goes unchecked.
+
+**The pattern was then swept for.** Parsing every `try` block in `src/` and
+`packages/` for a `pl.scan_*` call with no forcing call in the same block
+returns two sites: `delta.py:50` and `iceberg.py:53`. Both are the loaders
+finding 395 covered, and both carry eager existence checks that catch the common
+case before the scan. With the fix above, their residual gap — a table that
+exists but is unreadable — now resolves inside `load_source`'s handler. No third
+site exists.
