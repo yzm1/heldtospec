@@ -12,34 +12,42 @@ from pathlib import Path
 # Bash completion script
 BASH_COMPLETION = """# bash completion for quivra
 _quivra_completion() {
-    local IFS=$'\\n'
     local cur="${COMP_WORDS[COMP_CWORD]}"
     local prev="${COMP_WORDS[COMP_CWORD-1]}"
 
     # Complete subcommands
     if [[ ${COMP_CWORD} -eq 1 ]]; then
-        COMPREPLY=($(compgen -W "{commands} --help --version --install-completion --show-completion" -- "$cur"))
+        mapfile -t COMPREPLY < <(compgen -W "{commands} --help --version --install-completion --show-completion" -- "$cur")
         return 0
+    fi
+
+    # Complete second-level commands such as `contract verify`.
+    if [[ ${COMP_CWORD} -eq 2 ]]; then
+        case "${COMP_WORDS[1]}" in
+{bash_nested_cases}
+        esac
     fi
 
     # Complete config files after -c or --config
     if [[ "$prev" == "-c" || "$prev" == "--config" ]]; then
-        COMPREPLY=($(compgen -f -X '!*.yaml' -- "$cur"))
-        COMPREPLY+=($(compgen -f -X '!*.yml' -- "$cur"))
+        mapfile -t COMPREPLY < <(
+            compgen -f -X '!*.yaml' -- "$cur"
+            compgen -f -X '!*.yml' -- "$cur"
+        )
         return 0
     fi
 
     # Complete output formats
     if [[ "$prev" == "--format" ]]; then
-        COMPREPLY=($(compgen -W "{formats}" -- "$cur"))
+        mapfile -t COMPREPLY < <(compgen -W "{formats}" -- "$cur")
         return 0
     fi
 
     # Complete file paths
     if [[ "$cur" == -* ]]; then
-        COMPREPLY=($(compgen -W "--config --out --format --no-cache --streaming --sample --help" -- "$cur"))
+        mapfile -t COMPREPLY < <(compgen -W "--config --out --format --no-cache --streaming --sample --help" -- "$cur")
     else
-        COMPREPLY=($(compgen -f -- "$cur"))
+        mapfile -t COMPREPLY < <(compgen -f -- "$cur")
     fi
 }
 
@@ -78,7 +86,8 @@ _quivra() {
             ;;
         args)
             case $words[1] in
-                {zsh_case})
+{zsh_nested_cases}
+                *)
                     _arguments $options
                     ;;
             esac
@@ -94,6 +103,9 @@ FISH_COMPLETION = """# fish completion for quivra
 
 # Main commands
 {fish_commands}
+
+# Second-level commands
+{fish_nested_commands}
 
 # Global options
 complete -c quivra -s c -l config -d "Config file path" -r -F
@@ -142,6 +154,26 @@ def _subcommands() -> list[tuple[str, str]]:
     return sorted(commands.items())
 
 
+def _nested_subcommands() -> dict[str, list[str]]:
+    """Return the parser's second-level command names grouped by parent."""
+    from .parser import create_parser
+
+    nested: dict[str, list[str]] = {}
+    for action in create_parser()._actions:
+        choices = getattr(action, "choices", None)
+        if not choices or not hasattr(choices, "items"):
+            continue
+        for parent, subparser in choices.items():
+            children: set[str] = set()
+            for child_action in subparser._actions:
+                child_choices = getattr(child_action, "choices", None)
+                if child_choices and hasattr(child_choices, "keys"):
+                    children.update(child_choices.keys())
+            if children:
+                nested[parent] = sorted(children)
+    return dict(sorted(nested.items()))
+
+
 def _format_choices() -> list[str]:
     """The --format values the parser accepts.
 
@@ -166,18 +198,31 @@ def _fill(template: str, shell: str) -> str:
     """
     commands = _subcommands()
     names = [name for name, _ in commands]
+    nested = _nested_subcommands()
     formats = " ".join(_format_choices())
 
     template = template.replace("{formats}", formats)
 
     if shell == "bash":
-        return template.replace("{commands}", " ".join(names))
+        cases = "\n".join(
+            f'            {parent}) mapfile -t COMPREPLY < <(compgen -W "{" ".join(children)}" -- "$cur"); return 0 ;;'
+            for parent, children in nested.items()
+        )
+        return template.replace("{commands}", " ".join(names)).replace(
+            "{bash_nested_cases}", cases
+        )
     if shell == "zsh":
         listing = "\n".join(
             f"        '{name}:{help_text}'" for name, help_text in commands
         )
+        cases = "\n".join(
+            f"                {parent})\n"
+            f"                    _values '{parent} command' {' '.join(children)}\n"
+            "                    ;;"
+            for parent, children in nested.items()
+        )
         return template.replace("{zsh_commands}", listing).replace(
-            "{zsh_case}", "|".join(names)
+            "{zsh_nested_cases}", cases
         )
     if shell == "fish":
         listing = "\n".join(
@@ -185,7 +230,15 @@ def _fill(template: str, shell: str) -> str:
             f'-d "{help_text}"'
             for name, help_text in commands
         )
-        return template.replace("{fish_commands}", listing)
+        nested_listing = "\n".join(
+            f'complete -c quivra -n "__fish_seen_subcommand_from {parent}; '
+            f"and not __fish_seen_subcommand_from {' '.join(children)}" + '" '
+            f'-a "{" ".join(children)}"'
+            for parent, children in nested.items()
+        )
+        return template.replace("{fish_commands}", listing).replace(
+            "{fish_nested_commands}", nested_listing
+        )
     return template
 
 

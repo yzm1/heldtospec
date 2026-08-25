@@ -181,6 +181,100 @@ def test_config_reference_complete_example_matches_schema() -> None:
         scope._parse_and_validate_options_structure(task.scope_options, task.name)
 
 
+def test_config_reference_lists_every_executable_model_field() -> None:
+    """Keep the hand-written field tables aligned with the strict models."""
+    text = (REPO_ROOT / "docs" / "CONFIG_REFERENCE.md").read_text(encoding="utf-8")
+
+    def table_fields(start: str, end: str) -> set[str]:
+        section = text.split(start, 1)[1].split(end, 1)[0]
+        return set(re.findall(r"^\| `([^`]+)` \|", section, flags=re.MULTILINE))
+
+    assert {
+        "version",
+        "extends",
+        "includes",
+        "defaults",
+        "metadata",
+        "sources",
+        "validate",
+        "document",
+        "metric_packages",
+        "runtime",
+        "degradation",
+        "outputs",
+    } <= table_fields("\n### Fields\n", "\n---\n\n## Sources")
+    assert set(RootConfig.model_fields) - {"data_sources", "analysis_tasks"} <= {
+        "version",
+        "extends",
+        "includes",
+        "metadata",
+        "document",
+        "metric_packages",
+        "degradation",
+        "outputs",
+        "runtime",
+    }
+
+    assert {
+        "alias",
+        "path",
+        "cols",
+        "rename",
+        "row_query",
+        "data_path",
+        "xpath",
+        "json_prefix",
+        "json_columns_to_normalize",
+        "table",
+        "query",
+        "sampling",
+    } <= table_fields("\n#### FileSource Fields\n", "\n#### Supported File Formats")
+    assert {
+        "alias",
+        "connection_uri",
+        "query",
+        "row_filter",
+        "cols",
+        "rename",
+        "sampling",
+    } <= table_fields("\n#### DatabaseSource Fields\n", "\n#### Supported Databases")
+    assert {
+        "name",
+        "description",
+        "dataset",
+        "scope",
+        "scope_options",
+        "references",
+        "group_by",
+        "order_by",
+        "sample_size",
+        "sample_seed",
+        "expr",
+        "columns",
+        "table",
+        "checks",
+        "column_metrics",
+        "thresholds",
+        "column_thresholds",
+        "validators",
+        "column_validators",
+        "anomaly_detection",
+    } <= table_fields(
+        "\n### ValidationTask Fields\n", "\n---\n\n### Cross-Table References"
+    )
+
+    schema = RootConfig.model_json_schema(by_alias=True, mode="serialization")
+    assert set(schema["$defs"]["DataSourceDefinition"]["properties"]) == {
+        "name",
+        "files",
+        "join",
+    }
+    assert set(schema["$defs"]["RuntimeConfig"]["properties"]) == {
+        "health",
+        "logging",
+    }
+
+
 def test_getting_started_walkthrough_matches_runtime(tmp_path: Path) -> None:
     """Run the guide's first CSV and YAML blocks and pin its nine results."""
     text = (REPO_ROOT / "docs" / "GETTING_STARTED.md").read_text(encoding="utf-8")
@@ -234,10 +328,37 @@ def test_custom_metric_integration_tutorial_executes(tmp_path: Path) -> None:
     assert completed.returncode == 0, completed.stdout + completed.stderr
 
 
+def test_feature_overview_extension_examples_execute() -> None:
+    """The short extension examples must be complete, importable programs."""
+    text = (REPO_ROOT / "docs" / "FEATURES.md").read_text(encoding="utf-8")
+    section = text.split("\n## Extensibility\n", 1)[1].split(
+        "\n---\n\n## Performance Features", 1
+    )[0]
+    blocks = re.findall(r"```python\n(.*?)```", section, flags=re.DOTALL)
+
+    assert len(blocks) == 3
+    for block in blocks:
+        completed = subprocess.run(
+            [sys.executable, "-c", textwrap.dedent(block)],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+        )
+        assert completed.returncode == 0, completed.stdout + completed.stderr
+
+
 def test_checked_in_json_schema_matches_root_config() -> None:
     schema_path = REPO_ROOT / "docs" / "quivra-config-schema.json"
     checked_in = json.loads(schema_path.read_text(encoding="utf-8"))
-    assert checked_in == RootConfig.model_json_schema(by_alias=True)
+    expected = RootConfig.model_json_schema(by_alias=True, mode="serialization")
+    assert checked_in == expected
+    assert "sources" in checked_in["properties"]
+    assert "validate" in checked_in["properties"]
+    assert "data_sources" not in checked_in["properties"]
+    assert "analysis_tasks" not in checked_in["properties"]
+    task_properties = checked_in["$defs"]["AnalysisTask"]["properties"]
+    assert "checks" in task_properties
+    assert "default_metrics" not in task_properties
 
 
 def test_accepted_adrs_do_not_publish_unfinished_or_retired_contracts() -> None:
@@ -275,6 +396,30 @@ def test_accepted_adr_python_examples_are_syntactically_valid() -> None:
                 failures.append(
                     f"{path.relative_to(REPO_ROOT)}:block {index}: {exc.msg}"
                 )
+    assert not failures
+
+
+def test_current_documentation_python_examples_are_syntactically_valid() -> None:
+    failures = []
+    pattern = re.compile(r"```(?:python|py)\n(.*?)```", flags=re.DOTALL)
+    block_count = 0
+    for path in _current_markdown_files():
+        for index, match in enumerate(
+            pattern.finditer(path.read_text(encoding="utf-8")), start=1
+        ):
+            block_count += 1
+            try:
+                compile(
+                    textwrap.dedent(match.group(1)),
+                    f"{path.relative_to(REPO_ROOT)} Python block {index}",
+                    "exec",
+                )
+            except SyntaxError as exc:
+                failures.append(
+                    f"{path.relative_to(REPO_ROOT)}:block {index}: {exc.msg}"
+                )
+
+    assert block_count >= 80
     assert not failures
 
 

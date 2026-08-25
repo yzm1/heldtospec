@@ -159,8 +159,10 @@ metric_packages: # Optional: custom metric packages to load
 | `extends` | string | No | - | Path to parent config file to inherit from (single inheritance) |
 | `includes` | list[string] | No | - | Paths to partial config files to merge (composition) |
 | `defaults` | list[string] | No | - | Legacy: Paths to config files to load first (use `includes` instead) |
+| `metadata` | mapping | No | - | Descriptive name, version, author, environment, tags, and custom metadata |
 | `sources` | list[[SourceDefinition](#sources)] | No* | `data_sources`, `datasets` | Defines logical datasets from files or databases |
 | `validate` | list[[ValidationTask](#validate)] | No* | `analysis_tasks`, `estimators` | Defines validation checks to run on data sources |
+| `document` | list[[DocumentValidation](#document-validation)] | No* | - | Defines JSON, YAML, or TOML document checks |
 | `metric_packages` | list[string] | No | - | Python packages/modules containing custom metrics |
 | `runtime` | [RuntimeConfig](#runtime-configuration) | No | - | Health-server and logging configuration |
 | `degradation` | [DegradationPolicy](#degradation-partial-failures) | No | - | Policy for handling partial failures |
@@ -213,11 +215,16 @@ HTTP/HTTPS).
   cols: [col1, col2]                    # Optional: column selection
   rename: {old_name: new_name}          # Optional: column renaming
   row_query: "value > 100"              # Optional: Polars filter expression
-  data_path: "records"                  # Optional: JSON path for nested data
+  data_path: "records"                  # Optional: dotted path for nested data
   json_columns_to_normalize: [metadata] # Optional: expand JSON string columns
+  json_prefix: data.records.item        # Optional: ijson streaming prefix
+  sampling:                             # Optional: source-local sampling
+    strategy: random
+    size: 1000
+    seed: 42
   xpath: "//record"                     # Optional: XPath for XML files
   table: "users"                        # Optional: Table name for SQLite files
-  query: "SELECT * FROM users"          # Optional: SQL query for SQLite files
+  # query: "SELECT * FROM users"        # Alternative to table (not both)
 ```
 
 #### FileSource Fields
@@ -232,11 +239,13 @@ HTTP/HTTPS).
 
 > **Security Warning:** The `row_query` field executes SQL expressions directly against your data. While Polars expressions are generally safe, avoid using untrusted input in `row_query` strings, especially if constructing configurations dynamically.
 
-| `data_path` | string \| null | No | `null` | For JSON files: JSONPath to extract nested data (e.g., `"data.records"`) |
+| `data_path` | string \| null | No | `null` | For JSON/YAML/TOML files: dotted struct path to extract nested data (e.g., `"data.records"`) |
 | `xpath` | string \| null | No | `null` | For XML files: XPath expression to select elements (e.g., `"//book"`). Requires `quivra[xml]`. |
-| `table` | string \| null | No | `null` | For SQLite/DuckDB files: Name of the table to read. |
-| `query` | string \| null | No | `null` | For SQLite/DuckDB files: SQL query to execute. Takes precedence over `table`. |
+| `json_prefix` | string \| null | No | `null` | ijson prefix for incremental JSON parsing (for example, `data.records.item`). Requires `quivra[streaming]`. |
+| `table` | string \| null | No | `null` | For SQLite/DuckDB files: table to read. Mutually exclusive with `query`; SQLite requires one of the two. |
+| `query` | string \| null | No | `null` | For SQLite/DuckDB files: SQL query to execute. Mutually exclusive with `table`. |
 | `json_columns_to_normalize` | list[string] \| null | No | `null` | Columns containing JSON strings to expand into separate columns |
+| `sampling` | [SamplingConfig](#source-sampling) \| null | No | `null` | Source-local sampling; overrides sampling supplied by the CLI or Python caller |
 
 #### Supported File Formats
 
@@ -451,8 +460,25 @@ Defines a database query as a data source.
 > **Security Warning:** Avoid hardcoding credentials (passwords, API keys) directly in `connection_uri`. Use environment variables (e.g., `${DB_PASSWORD}`) or secret management systems. Quivra supports environment variable substitution in configuration files.
 
 | `query` | string | Yes | - | SQL query to execute |
+| `row_filter` | string \| null | No | `null` | SQL `WHERE` expression applied around the configured query |
 | `cols` | list[string] \| `"All"` \| `"None"` | No | `"All"` | Columns to select from query results |
 | `rename` | dict[string, string] | No | `{}` | Map of `{old_name: new_name}` for column renaming |
+| `sampling` | [SamplingConfig](#source-sampling) \| null | No | `null` | Sampling applied after the query is loaded |
+
+#### Source Sampling
+
+`sampling` is available on file and database entries:
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `enabled` | bool | `true` | Whether this source-local sampling block is active |
+| `strategy` | string | `head` | `head`, `tail`, `random`, `stratified`, or `auto` |
+| `size` | int | `1000` | Target row count; must be non-negative |
+| `seed` | int \| null | `42` | Seed used by deterministic sampling strategies |
+| `stratify_col` | string \| null | `null` | Required by `stratified`; makes `auto` choose stratified sampling |
+
+See the [performance guide](PERFORMANCE.md#sampling) for execution and
+materialization behavior.
 
 #### Supported Databases
 
@@ -564,13 +590,26 @@ validate:
 | `references` | dict[string, string] | No | - | `{}` | Cross-table references for referential integrity metrics (see [Cross-Table References](#cross-table-references)) |
 | `group_by` | string \| list[string] | No | - | - | Shorthand copied into `scope_options.group_by` |
 | `order_by` | string \| list[string] | No | - | - | Shorthand copied into `scope_options.order_by` |
+| `sample_size` | int | No | - | - | Shorthand copied into `scope_options.n` |
+| `sample_seed` | int | No | - | - | Shorthand copied into `scope_options.seed` |
 | `expr` | string | No | - | - | Shorthand for `expr_check` metric. Polars SQL expression (e.g., `"a > 0"`). |
-| `checks` | list[string] | No | `default_metrics` | `[]` | Metrics to apply to all columns (unless overridden by column_metrics) |
+| `columns` | dict[string, list[MetricSpec]] | No | - | - | Shorthand converted to exact-column `column_metrics` rules |
+| `table` | list[MetricSpec] | No | - | - | Shorthand expanded into a companion `table`-scoped task |
+| `checks` | list[MetricSpec] | No | `default_metrics` | `[]` | Metrics to apply to the scope; entries may be names or parameter mappings |
 | `column_metrics` | list[[ColumnMetricRule](#column-metric-rules)] | No | - | `[]` | Column-specific metric rules (by column name or regex) |
 | `thresholds` | dict[string, [ThresholdRule](#thresholds)] | No | - | `{}` | Global thresholds for metrics |
 | `column_thresholds` | dict[string, dict[string, [ThresholdRule](#thresholds)]] | No | - | `{}` | Column-specific thresholds |
+| `validators` | dict[string, [ValidatorConfig](#pluggable-validators)] | No | - | `null` | Metric validators; override a threshold for the same metric |
+| `column_validators` | dict[string, dict[string, [ValidatorConfig](#pluggable-validators)]] | No | - | `null` | Column-specific metric validators |
+| `anomaly_detection` | mapping | No | `anomaly` | `null` | [Per-task settings](ANOMALY_DETECTION.md#per-task-configuration) used by `quivra watch run` |
 
 > **Note:** `view` is a deprecated alias for `scope`. Please update your configurations to use `scope`.
+
+`columns`, `table`, `expr`, `group_by`, `order_by`, `sample_size`, and
+`sample_seed` are normalization shorthands. They are converted into the same
+task structures used by the explicit fields before execution. A `table` list
+creates a task named `<task_name>_table_checks`; thresholds and validators for
+the listed metrics are carried to that generated task.
 
 ---
 
@@ -876,7 +915,7 @@ column_metrics:
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `cols` | list[string] | Yes | Column names or regex patterns (patterns must be valid regex) |
-| `metrics` | list[string] | Yes | Metric names to apply to matching columns |
+| `metrics` | list[MetricSpec] | Yes | Metric names or parameter mappings to apply to matching columns |
 
 **Regex Matching:**
 - Patterns are case-sensitive
@@ -943,6 +982,35 @@ column_thresholds:
   - Warning messages in output
   - Exit code 3 (threshold violation)
   - Logged details for troubleshooting
+
+#### Pluggable Validators
+
+`validators` and `column_validators` provide named validation policies when a
+simple `min`/`max`/`eq` threshold is not enough. Each validator has this shape:
+
+```yaml
+validators:
+  row_count:
+    type: min
+    params:
+      min_value: 1000
+
+column_validators:
+  customer_id:
+    column_uniqueness_percentage:
+      type: equals
+      params:
+        expected: 100
+```
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `type` | string | Yes | Registered validator name: `min`, `max`, `range`, `equals`, or `threshold` |
+| `params` | mapping | No | Keyword arguments passed to the validator factory |
+
+An explicit validator takes precedence over a threshold declared for the same
+metric and column. Unknown validator names fail semantic validation before the
+task runs.
 
 ---
 

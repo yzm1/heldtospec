@@ -21,6 +21,15 @@ from ..metric_loader import discover_and_load_all_metrics
 from ..output.registry import OutputRegistry
 from ..registry import get_all_metadata
 
+PLUGIN_ENTRY_POINT_GROUPS = (
+    "quivra.metrics",
+    "quivra.loaders",
+    "quivra.outputs",
+    "quivra.ingest",
+    "quivra.scopes",
+    "quivra.hooks",
+)
+
 
 def list_plugins(
     show_metrics: bool = True,
@@ -128,10 +137,9 @@ def list_plugins(
             table.add_column("Source")
 
             plugin_eps = _get_entry_points("quivra.outputs")
-            builtin_outputs = {"json", "yaml", "parquet", "csv", "junit", "html"}
-
             for output_type in sorted(available_outputs):
-                if output_type in builtin_outputs:
+                target = OutputRegistry.get(output_type)
+                if target.__module__.startswith("quivra.output."):
                     source = "built-in"
                 else:
                     source = "plugin"
@@ -163,8 +171,6 @@ def list_entry_points() -> int:
         Exit code (0 for success)
     """
     console = Console()
-    groups = ["quivra.metrics", "quivra.loaders", "quivra.outputs", "quivra.ingest"]
-
     table = Table(
         title="Quivra Entry Points", show_header=True, header_style="bold cyan"
     )
@@ -173,7 +179,7 @@ def list_entry_points() -> int:
     table.add_column("Value")
 
     total = 0
-    for group in groups:
+    for group in PLUGIN_ENTRY_POINT_GROUPS:
         eps = _get_entry_points(group)
         for ep in eps:
             table.add_row(group, ep.name, ep.value)

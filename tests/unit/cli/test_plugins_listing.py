@@ -85,6 +85,9 @@ class TestOrdinaryListingStillWorks:
         )
         out = buf.getvalue()
         assert "json" in out
+        assert "stdout" in out
+        assert "slack" in out
+        assert "plugin" not in out
 
     def test_metrics_are_listed(self, monkeypatch):
         """Registers its own metric rather than calling discovery.
@@ -114,3 +117,24 @@ class TestOrdinaryListingStillWorks:
         finally:
             registry._REGISTRY.clear()
             registry._REGISTRY.update(saved)
+
+
+def test_entrypoint_inventory_includes_every_documented_extension_group(monkeypatch):
+    observed = []
+    monkeypatch.setattr(
+        plugins_mod,
+        "_get_entry_points",
+        lambda group: observed.append(group) or [],
+    )
+
+    plugins_mod.list_entry_points()
+
+    assert observed == list(plugins_mod.PLUGIN_ENTRY_POINT_GROUPS)
+    assert set(observed) == {
+        "quivra.metrics",
+        "quivra.loaders",
+        "quivra.outputs",
+        "quivra.ingest",
+        "quivra.scopes",
+        "quivra.hooks",
+    }

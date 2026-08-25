@@ -1,9 +1,11 @@
+import pytest
 import yaml
+from pydantic import ValidationError
 
-from quivra.config.models import DataSourceDefinition
+from quivra.config.models import DataSourceDefinition, FileSource
 
 
-def test_datasource_contract_field():
+def test_datasource_rejects_inert_contract_field():
     yaml_config = """
     name: users
     files:
@@ -13,13 +15,11 @@ def test_datasource_contract_field():
     """
 
     data = yaml.safe_load(yaml_config)
-    ds = DataSourceDefinition(**data)
-
-    assert ds.name == "users"
-    assert ds.contract == "contracts/users.yaml"
+    with pytest.raises(ValidationError, match="contract"):
+        DataSourceDefinition(**data)
 
 
-def test_datasource_contract_optional():
+def test_datasource_without_contract_field_is_valid():
     yaml_config = """
     name: users
     files:
@@ -30,4 +30,14 @@ def test_datasource_contract_optional():
     data = yaml.safe_load(yaml_config)
     ds = DataSourceDefinition(**data)
 
-    assert ds.contract is None
+    assert ds.name == "users"
+
+
+def test_file_database_selector_rejects_table_and_query_together():
+    with pytest.raises(ValidationError, match="mutually exclusive"):
+        FileSource(
+            alias="warehouse",
+            path="warehouse.duckdb",
+            table="orders",
+            query="SELECT * FROM orders",
+        )

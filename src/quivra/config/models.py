@@ -25,8 +25,6 @@ from pydantic import (
 
 # from ..errors import ConfigError # Not directly used here anymore for model validation
 from ..log import logger
-from ..memory.models import MemoryConfig
-from ..ratelimit.models import RateLimitConfig
 from ..sampling import SamplingConfig
 from .anomaly import AnomalyDetectionConfig
 
@@ -120,6 +118,12 @@ class FileSource(BaseModel):
     query: str | None = None
     sampling: SamplingConfig | None = None
 
+    @model_validator(mode="after")
+    def _table_and_query_are_mutually_exclusive(self) -> "FileSource":
+        if self.table is not None and self.query is not None:
+            raise ValueError("table and query are mutually exclusive")
+        return self
+
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
 
@@ -161,29 +165,17 @@ class JoinRule(BaseModel):
 
 
 class DataSourceDefinition(BaseModel):
-    """
-    Data source definition with optional rate limiting.
+    """Data source definition.
 
     Attributes:
         name: Data source name/alias
         files: List of file or database sources
         join: Join rules for multiple sources
-        contract: Path to data contract file (optional)
-        rate_limit: Source-specific rate limiting configuration (optional)
     """
 
     name: str
     files: list[FileSource | DatabaseSource]
     join: list[JoinRule] = Field(default_factory=list)
-    contract: str | None = Field(
-        default=None,
-        description="Path to a data contract file (YAML) to validate this dataset against.",
-    )
-    rate_limit: RateLimitConfig | None = Field(
-        default=None,
-        description="Source-specific rate limiting (overrides runtime.rate_limit)",
-    )
-
     model_config = ConfigDict(extra="forbid")
 
 
@@ -354,6 +346,7 @@ class AnalysisTask(BaseModel):
     default_metrics: list[MetricSpec] = Field(
         default_factory=list,
         validation_alias=AliasChoices("default_metrics", "checks"),
+        serialization_alias="checks",
     )  # Changed to support parameterized metrics
     column_metrics: list[ColumnMetricRule] = Field(default_factory=list)
     thresholds: dict[str, ThresholdRule] = Field(default_factory=dict)
@@ -376,7 +369,7 @@ class AnalysisTask(BaseModel):
     )
 
     @model_validator(mode="after")
-    def _warn_validators_are_not_applied(self) -> "AnalysisTask":
+    def _validate_validator_types(self) -> "AnalysisTask":
         """Refuse a `validators:` block naming a type the registry cannot build.
 
         This warned that `validators:` was accepted but never evaluated, which
@@ -417,12 +410,9 @@ class AnalysisTask(BaseModel):
         if unknown:
             available = ", ".join(registry.list_validators()) or "none"
             details = "; ".join(f"{where} -> '{kind}'" for where, kind in unknown)
-            logger.warning(
-                "Task '%s' declares validators of unknown type (%s). Available "
-                "types: %s. These checks cannot run.",
-                self.name,
-                details,
-                available,
+            raise ValueError(
+                f"Task '{self.name}' declares validators of unknown type "
+                f"({details}). Available types: {available}."
             )
         return self
 
@@ -660,45 +650,10 @@ class RuntimeConfig(BaseModel):
     Attributes:
         health: Health check configuration
         logging: Logging configuration
-        memory: Memory limits and monitoring (optional)
-        rate_limit: Rate limiting for remote sources (optional)
     """
 
     health: HealthConfig = Field(default_factory=HealthConfig)
     logging: LoggingConfig = Field(default_factory=LoggingConfig)
-    memory: MemoryConfig | None = Field(
-        default=None,
-        description=(
-            "Memory limits and monitoring configuration. "
-            "NOT YET ENFORCED - accepted and validated, but no component reads it."
-        ),
-    )
-    rate_limit: RateLimitConfig | None = Field(
-        default=None,
-        description=(
-            "Rate limiting configuration for remote data sources. "
-            "NOT YET ENFORCED - quivra.ratelimit.TokenBucket exists but is not "
-            "wired into the ingest path."
-        ),
-    )
-
-    @model_validator(mode="after")
-    def _warn_on_unenforced_blocks(self) -> "RuntimeConfig":
-        """Say so out loud when a declared block does nothing.
-
-        Silently ignoring configuration a user deliberately wrote is worse than
-        rejecting it - they believe a limit is in force when it isn't.
-        """
-        for field_name in ("memory", "rate_limit"):
-            if getattr(self, field_name) is not None:
-                logger.warning(
-                    "runtime.%s is set but is NOT enforced in this version - "
-                    "the setting is accepted and validated, but nothing applies it. "
-                    "Do not rely on it as a safety limit.",
-                    field_name,
-                )
-        return self
-
     model_config = ConfigDict(extra="forbid")
 
 
@@ -753,10 +708,12 @@ class RootConfig(BaseModel):
     data_sources: list[DataSourceDefinition] = Field(
         default_factory=list,
         validation_alias=AliasChoices("data_sources", "sources", "datasets"),
+        serialization_alias="sources",
     )
     analysis_tasks: list[AnalysisTask] = Field(
         default_factory=list,
         validation_alias=AliasChoices("analysis_tasks", "validate", "estimators"),
+        serialization_alias="validate",
     )
     document: list[DocumentValidation] = Field(
         default_factory=list,
@@ -767,7 +724,7 @@ class RootConfig(BaseModel):
     outputs: list[dict[str, Any]] = Field(default_factory=list)
     runtime: RuntimeConfig = Field(
         default_factory=RuntimeConfig,
-        description="Runtime execution configuration (health, logging, memory, rate limits)",
+        description="Runtime execution configuration (health and logging)",
     )
 
     @model_validator(mode="after")

@@ -10,6 +10,7 @@ completion directory existed and called `write_text()` on it - silently
 discarding whatever the user already had in their own file.
 """
 
+import argparse
 import pathlib
 import shutil
 import subprocess
@@ -29,6 +30,24 @@ def _real_subcommands() -> set[str]:
         if choices and hasattr(choices, "keys"):
             names |= set(choices.keys())
     return names
+
+
+def _real_nested_subcommands() -> dict[str, set[str]]:
+    nested: dict[str, set[str]] = {}
+    for action in create_parser()._actions:
+        choices = getattr(action, "choices", None)
+        if not choices or not hasattr(choices, "items"):
+            continue
+        for parent, subparser in choices.items():
+            children = {
+                child
+                for child_action in subparser._actions
+                if isinstance(child_action, argparse._SubParsersAction)
+                for child in child_action.choices
+            }
+            if children:
+                nested[parent] = children
+    return nested
 
 
 class TestCommandsMatchTheParser:
@@ -59,10 +78,41 @@ class TestCommandsMatchTheParser:
         for placeholder in (
             "{commands}",
             "{zsh_commands}",
-            "{zsh_case}",
+            "{bash_nested_cases}",
+            "{zsh_nested_cases}",
             "{fish_commands}",
+            "{fish_nested_commands}",
         ):
             assert placeholder not in script
+
+    def test_nested_command_helper_matches_the_parser(self):
+        assert {
+            parent: set(children)
+            for parent, children in completion._nested_subcommands().items()
+        } == _real_nested_subcommands()
+
+    @pytest.mark.parametrize("shell", SHELLS)
+    def test_every_nested_command_is_offered(self, shell):
+        script = completion.get_completion_script(shell)
+        for parent, children in _real_nested_subcommands().items():
+            assert parent in script
+            for child in children:
+                assert child in script
+
+    def test_bash_completes_contract_children(self, tmp_path):
+        if shutil.which("bash") is None:
+            pytest.skip("bash not installed")
+        path = tmp_path / "q.bash"
+        path.write_text(completion.get_completion_script("bash"), encoding="utf-8")
+        command = (
+            f'source "{path}"; COMP_WORDS=(quivra contract ""); COMP_CWORD=2; '
+            '_quivra_completion; printf "%s\\n" "${COMPREPLY[@]}"'
+        )
+        result = subprocess.run(
+            ["bash", "-c", command], capture_output=True, text=True, timeout=60
+        )
+        assert result.returncode == 0, result.stderr
+        assert set(result.stdout.splitlines()) == _real_nested_subcommands()["contract"]
 
     def test_format_choices_match_the_parser(self):
         """These matched already; asserted so they stay matched."""

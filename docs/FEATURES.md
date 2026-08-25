@@ -256,6 +256,8 @@ def my_metric(lf: pl.LazyFrame) -> float:
 ### Custom Data Loaders
 
 ```python
+import polars as pl
+
 from quivra.ingest import register_loader
 
 
@@ -271,9 +273,10 @@ def load_custom(path: str) -> pl.LazyFrame:
 from typing import Any
 
 from quivra import ValidationResult
-from quivra.output import OutputTarget
+from quivra.output import OutputTarget, register_output
 
 
+@register_output("my_output")
 class MyOutput(OutputTarget):
     def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
         # Custom output logic

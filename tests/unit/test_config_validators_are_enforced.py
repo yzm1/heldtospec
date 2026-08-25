@@ -153,8 +153,10 @@ class TestANonNumericValueIsNotSilentlyPassed:
 
 
 class TestAnUnknownValidatorTypeIsReportedAtConfigTime:
-    def test_it_warns_and_lists_what_is_available(self, caplog):
-        with caplog.at_level("WARNING"):
+    def test_it_fails_and_lists_what_is_available(self):
+        from pydantic import ValidationError
+
+        with pytest.raises(ValidationError, match="unknown type") as exc_info:
             AnalysisTask(
                 name="t",
                 dataset="ds",
@@ -162,8 +164,7 @@ class TestAnUnknownValidatorTypeIsReportedAtConfigTime:
                 columns={"amount": [METRIC]},
                 validators={METRIC: ValidatorConfig(type="no_such_validator")},
             )
-        assert "unknown type" in caplog.text
-        assert "max" in caplog.text
+        assert "max" in str(exc_info.value)
 
     def test_a_known_type_is_silent(self, caplog):
         with caplog.at_level("WARNING"):

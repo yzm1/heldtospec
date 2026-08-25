@@ -31,3 +31,22 @@ def test_runtime_logging_fields_remain_explicit():
     configured = RuntimeConfig(logging={"level": "debug"})
     assert default.logging.model_fields_set == set()
     assert configured.logging.model_fields_set == {"level"}
+
+
+@pytest.mark.parametrize("field", ["memory", "rate_limit"])
+def test_runtime_rejects_unenforced_safety_controls(field):
+    with pytest.raises(ValidationError, match=field):
+        RuntimeConfig.model_validate({field: {}})
+
+
+def test_source_rejects_unenforced_rate_limit():
+    from quivra.config.models import DataSourceDefinition
+
+    with pytest.raises(ValidationError, match="rate_limit"):
+        DataSourceDefinition.model_validate(
+            {
+                "name": "remote",
+                "files": [{"alias": "input", "path": "https://example.test/a.csv"}],
+                "rate_limit": {"requests_per_second": 1},
+            }
+        )

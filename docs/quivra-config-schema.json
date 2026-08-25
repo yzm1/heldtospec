@@ -163,7 +163,7 @@
           "title": "References",
           "type": "object"
         },
-        "default_metrics": {
+        "checks": {
           "items": {
             "anyOf": [
               {
@@ -174,7 +174,7 @@
               }
             ]
           },
-          "title": "Default Metrics",
+          "title": "Checks",
           "type": "array"
         },
         "column_metrics": {
@@ -416,7 +416,7 @@
     },
     "DataSourceDefinition": {
       "additionalProperties": false,
-      "description": "Data source definition with optional rate limiting.\n\nAttributes:\n    name: Data source name/alias\n    files: List of file or database sources\n    join: Join rules for multiple sources\n    contract: Path to data contract file (optional)\n    rate_limit: Source-specific rate limiting configuration (optional)",
+      "description": "Data source definition.\n\nAttributes:\n    name: Data source name/alias\n    files: List of file or database sources\n    join: Join rules for multiple sources",
       "properties": {
         "name": {
           "title": "Name",
@@ -442,31 +442,6 @@
           },
           "title": "Join",
           "type": "array"
-        },
-        "contract": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Path to a data contract file (YAML) to validate this dataset against.",
-          "title": "Contract"
-        },
-        "rate_limit": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/RateLimitConfig"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Source-specific rate limiting (overrides runtime.rate_limit)"
         }
       },
       "required": [
@@ -997,85 +972,6 @@
       "title": "LoggingConfig",
       "type": "object"
     },
-    "MemoryConfig": {
-      "additionalProperties": false,
-      "description": "Configuration for memory limits and monitoring.\n\nAttributes:\n    max_memory_mb: Maximum memory usage in MB (None = no limit)\n    buffer_mb: Safety buffer to preserve when checking available memory\n    check_before_load: Whether to check memory before loading data\n    streaming_fallback: Enable streaming mode if memory is insufficient\n    gc_threshold_mb: Trigger garbage collection when usage exceeds this\n    monitor_interval_sec: Interval for memory monitoring in background (0 = disabled)\n    log_usage: Log memory usage at key points",
-      "examples": [
-        {
-          "buffer_mb": 500,
-          "check_before_load": true,
-          "gc_threshold_mb": 6144,
-          "log_usage": true,
-          "max_memory_mb": 8192,
-          "monitor_interval_sec": 5,
-          "streaming_fallback": true
-        }
-      ],
-      "properties": {
-        "max_memory_mb": {
-          "anyOf": [
-            {
-              "exclusiveMinimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Maximum allowed memory usage in MB (None = unlimited)",
-          "title": "Max Memory Mb"
-        },
-        "buffer_mb": {
-          "default": 500,
-          "description": "Safety buffer in MB to preserve when checking available memory",
-          "minimum": 0,
-          "title": "Buffer Mb",
-          "type": "number"
-        },
-        "check_before_load": {
-          "default": true,
-          "description": "Check available memory before loading data",
-          "title": "Check Before Load",
-          "type": "boolean"
-        },
-        "streaming_fallback": {
-          "default": false,
-          "description": "Fall back to streaming mode if memory is insufficient",
-          "title": "Streaming Fallback",
-          "type": "boolean"
-        },
-        "gc_threshold_mb": {
-          "anyOf": [
-            {
-              "exclusiveMinimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Trigger garbage collection when usage exceeds this threshold in MB",
-          "title": "Gc Threshold Mb"
-        },
-        "monitor_interval_sec": {
-          "default": 0,
-          "description": "Background memory monitoring interval in seconds (0 = disabled)",
-          "minimum": 0,
-          "title": "Monitor Interval Sec",
-          "type": "number"
-        },
-        "log_usage": {
-          "default": true,
-          "description": "Log memory usage at key execution points",
-          "title": "Log Usage",
-          "type": "boolean"
-        }
-      },
-      "title": "MemoryConfig",
-      "type": "object"
-    },
     "ParameterizedMetric": {
       "additionalProperties": false,
       "description": "Represents a metric with parameters.\n\nUsed in YAML configs for metrics that accept runtime parameters.\n\nExample YAML:\n    metrics:\n      - name: regex_match\n        parameters:\n          pattern: \"^[A-Z]{3}$\"\n          case_sensitive: true",
@@ -1096,126 +992,15 @@
       "title": "ParameterizedMetric",
       "type": "object"
     },
-    "RateLimitConfig": {
-      "additionalProperties": false,
-      "description": "Configuration for rate limiting data source requests.\n\nAttributes:\n    enabled: Whether rate limiting is enabled\n    requests_per_second: Maximum requests per second (None = unlimited)\n    burst_size: Maximum burst size (tokens in bucket)\n    max_concurrent: Maximum concurrent requests (None = unlimited)\n    retry_on_limit: Whether to retry when rate limited\n    retry_delay_sec: Initial retry delay in seconds (with exponential backoff)\n    max_retries: Maximum number of retry attempts",
-      "examples": [
-        {
-          "burst_size": 200,
-          "enabled": true,
-          "max_concurrent": 10,
-          "max_retries": 3,
-          "requests_per_second": 100,
-          "retry_delay_sec": 1.0,
-          "retry_on_limit": true
-        }
-      ],
-      "properties": {
-        "enabled": {
-          "default": true,
-          "description": "Whether rate limiting is enabled",
-          "title": "Enabled",
-          "type": "boolean"
-        },
-        "requests_per_second": {
-          "anyOf": [
-            {
-              "exclusiveMinimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Maximum requests per second (None = unlimited)",
-          "title": "Requests Per Second"
-        },
-        "burst_size": {
-          "anyOf": [
-            {
-              "exclusiveMinimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Maximum burst size / token bucket capacity (None = auto)",
-          "title": "Burst Size"
-        },
-        "max_concurrent": {
-          "anyOf": [
-            {
-              "exclusiveMinimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Maximum concurrent requests (None = unlimited)",
-          "title": "Max Concurrent"
-        },
-        "retry_on_limit": {
-          "default": true,
-          "description": "Whether to retry when rate limited (429 errors)",
-          "title": "Retry On Limit",
-          "type": "boolean"
-        },
-        "retry_delay_sec": {
-          "default": 1.0,
-          "description": "Initial retry delay in seconds (exponential backoff applied)",
-          "exclusiveMinimum": 0,
-          "title": "Retry Delay Sec",
-          "type": "number"
-        },
-        "max_retries": {
-          "default": 3,
-          "description": "Maximum number of retry attempts",
-          "minimum": 0,
-          "title": "Max Retries",
-          "type": "integer"
-        }
-      },
-      "title": "RateLimitConfig",
-      "type": "object"
-    },
     "RuntimeConfig": {
       "additionalProperties": false,
-      "description": "Runtime configuration for execution behavior.\n\nAttributes:\n    health: Health check configuration\n    logging: Logging configuration\n    memory: Memory limits and monitoring (optional)\n    rate_limit: Rate limiting for remote sources (optional)",
+      "description": "Runtime configuration for execution behavior.\n\nAttributes:\n    health: Health check configuration\n    logging: Logging configuration",
       "properties": {
         "health": {
           "$ref": "#/$defs/HealthConfig"
         },
         "logging": {
           "$ref": "#/$defs/LoggingConfig"
-        },
-        "memory": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/MemoryConfig"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Memory limits and monitoring configuration. NOT YET ENFORCED - accepted and validated, but no component reads it."
-        },
-        "rate_limit": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/RateLimitConfig"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Rate limiting configuration for remote data sources. NOT YET ENFORCED - quivra.ratelimit.TokenBucket exists but is not wired into the ingest path."
         }
       },
       "title": "RuntimeConfig",
@@ -1390,18 +1175,18 @@
       "$ref": "#/$defs/ConfigMetadata",
       "description": "Optional metadata about this configuration (name, version, description, etc.)."
     },
-    "data_sources": {
+    "sources": {
       "items": {
         "$ref": "#/$defs/DataSourceDefinition"
       },
-      "title": "Data Sources",
+      "title": "Sources",
       "type": "array"
     },
-    "analysis_tasks": {
+    "validate": {
       "items": {
         "$ref": "#/$defs/AnalysisTask"
       },
-      "title": "Analysis Tasks",
+      "title": "Validate",
       "type": "array"
     },
     "document": {
@@ -1432,7 +1217,7 @@
     },
     "runtime": {
       "$ref": "#/$defs/RuntimeConfig",
-      "description": "Runtime execution configuration (health, logging, memory, rate limits)"
+      "description": "Runtime execution configuration (health and logging)"
     }
   },
   "title": "RootConfig",

@@ -234,7 +234,7 @@ Once enabled, shell completion provides:
 - **Subcommand completion**: Works with all subcommands
   ```bash
   quivra contract <Tab>
-  # Suggests: lint, verify
+  # Suggests: docs, init, lint, verify
   ```
 
 ### Troubleshooting
