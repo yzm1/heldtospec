@@ -14451,3 +14451,32 @@ characters must be left alone — the last a guard against over-escaping, since
 tab and newline are valid XML content. A fourth pins the seven hostile names
 that already worked, so a future change to the escaping cannot quietly break
 what XML handled all along.
+
+
+### Hostile-input and round-trip sweeps — four clean, one defect
+
+Finding 437 came out of probing the JUnit writer with hostile names rather than
+reading it, so the same probe was applied everywhere else it could reach. Four
+sweeps found nothing, and that is recorded so the next pass does not repeat
+them.
+
+| Sweep | Scope | Result |
+|---|---|---|
+| Writers vs hostile names | `json`, `csv`, `parquet` × 9 names (NUL, control, `<script>`, `&`, quotes, newline, emoji, `]]>`, comma) | **27/27 write and read back** |
+| Prometheus label values | 7 values including backslash, quote, newline, NUL, `=`, `}` | **all produce well-formed exposition** |
+| Config round-trip | 43 real configs from `examples/` and `tests/fixtures` | **all survive dump → validate → dump unchanged** |
+| History round-trip | metadata with a NUL byte, nested structures, unicode, `1e308`, tz-aware timestamp | **identical on read-back** |
+
+**Why JUnit was the only one that broke is worth stating.** XML 1.0 forbids most
+control characters outright — they cannot be escaped, only removed or replaced —
+whereas JSON, CSV, Parquet and the Prometheus exposition format all carry them.
+The defect was in the one format with a prohibition, not in the one writer that
+was careless, which is why probing every writer with the same input was the
+right way to find it and the wrong way to predict it.
+
+**The Prometheus and history sweeps also closed two loose ends.** Escaping there
+is handled by `prometheus_client` rather than by quivra, and the history store
+preserves a NUL byte in metadata through SQLite and JSON intact — a case worth
+checking because `get_run` parses that blob without a guard, and a round-trip
+failure would have made finding 431's file-versus-record asymmetry live here
+too.
