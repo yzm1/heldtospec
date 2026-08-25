@@ -327,7 +327,7 @@ jobs:
           PY
 
   extensions:
-    name: Extension ${{ matrix.package }}
+    name: Build extension ${{ matrix.package }}
     needs: package
     runs-on: ubuntu-latest
     strategy:
@@ -343,11 +343,6 @@ jobs:
         with:
           python-version: "3.12"
           cache: "pip"
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: core-distributions
-          path: dist/core
 
       - name: Build reproducible extension distributions
         run: |
@@ -365,29 +360,98 @@ jobs:
           done
           cp "dist/${{ matrix.package }}/first/"* "dist/${{ matrix.package }}/release/"
 
-      - name: Test the installed extension wheel
-        run: |
-          python -m venv "$RUNNER_TEMP/extension-smoke"
-          "$RUNNER_TEMP/extension-smoke/bin/pip" install --upgrade pip
-          "$RUNNER_TEMP/extension-smoke/bin/pip" install dist/core/*.whl pytest
-          "$RUNNER_TEMP/extension-smoke/bin/pip" install "dist/${{ matrix.package }}/release/"*.whl
-          "$RUNNER_TEMP/extension-smoke/bin/pip" check
-          "$RUNNER_TEMP/extension-smoke/bin/python" -m pytest -W error -q "packages/${{ matrix.package }}/tests"
-          "$RUNNER_TEMP/extension-smoke/bin/python" - <<'PY'
-          from quivra.plugin_contract import discover_entry_points
-
-          plugins = discover_entry_points("quivra.metrics")
-          matches = [plugin for plugin in plugins if plugin.distribution == "${{ matrix.package }}"]
-          assert len(matches) == 1, matches
-          matches[0].load()
-          PY
-
       - name: Upload extension artifacts
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.package }}-distributions
           path: dist/${{ matrix.package }}/release/
           if-no-files-found: error
+
+  extension-smoke:
+    name: Extension ${{ matrix.package }} on Python ${{ matrix.python-version }}
+    needs: [package, extensions]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [quivra-llm, quivra-ml, quivra-stats]
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-distributions
+          path: dist/core
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.package }}-distributions
+          path: dist/extension
+
+      - name: Test the installed extension wheel
+        run: |
+          python -m venv "$RUNNER_TEMP/extension-smoke"
+          "$RUNNER_TEMP/extension-smoke/bin/pip" install --upgrade pip
+          "$RUNNER_TEMP/extension-smoke/bin/pip" install dist/core/*.whl pytest
+          "$RUNNER_TEMP/extension-smoke/bin/pip" install dist/extension/*.whl
+          "$RUNNER_TEMP/extension-smoke/bin/pip" check
+          "$RUNNER_TEMP/extension-smoke/bin/python" -m pytest -W error -q "packages/${{ matrix.package }}/tests"
+          "$RUNNER_TEMP/extension-smoke/bin/python" - <<'PY'
+          from quivra.plugin_contract import discover_entry_points
+
+          expected_name = {
+              "quivra-llm": "quivra_llm",
+              "quivra-ml": "quivra_ml",
+              "quivra-stats": "",
+          }["${{ matrix.package }}"]
+          plugins = discover_entry_points("quivra.metrics")
+          matches = [plugin for plugin in plugins if plugin.distribution == "${{ matrix.package }}"]
+          assert len(matches) == (1 if expected_name else 0), matches
+          if expected_name:
+              assert matches[0].name == expected_name, matches[0]
+              matches[0].load()
+          else:
+              # quivra-stats is a direct-import compatibility package.  Its
+              # configured names belong to core and must remain there after
+              # the compatibility classes are imported from the wheel.
+              import quivra.metrics
+              from quivra.registry import get_metric_metadata
+
+              names = ("ks_test", "population_stability_index")
+              before = {
+                  name: get_metric_metadata(name).callable.__module__
+                  for name in names
+              }
+              import quivra_stats
+              after = {
+                  name: get_metric_metadata(name).callable.__module__
+                  for name in names
+              }
+              expected = {name: "quivra.metrics.stats" for name in names}
+              assert before == after == expected, (before, after)
+          PY
+
+      - name: Smoke-test the installed extension sdist
+        if: matrix.python-version == '3.12'
+        run: |
+          python -m venv "$RUNNER_TEMP/extension-sdist-smoke"
+          "$RUNNER_TEMP/extension-sdist-smoke/bin/pip" install --upgrade pip
+          "$RUNNER_TEMP/extension-sdist-smoke/bin/pip" install dist/core/*.whl
+          "$RUNNER_TEMP/extension-sdist-smoke/bin/pip" install dist/extension/*.tar.gz
+          "$RUNNER_TEMP/extension-sdist-smoke/bin/pip" check
+          case "${{ matrix.package }}" in
+            quivra-llm) module_name=quivra_llm ;;
+            quivra-ml) module_name=quivra_ml ;;
+            quivra-stats) module_name=quivra_stats ;;
+          esac
+          "$RUNNER_TEMP/extension-sdist-smoke/bin/python" -c "import ${module_name}"
 
   security:
     name: Dependency audit

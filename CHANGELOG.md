@@ -17,6 +17,47 @@ Quivra follows **Semantic Versioning** (SemVer 2.0.0):
 
 Current milestone: **0.3.0** → TestPyPI validation → **1.0.0** stable production
 
+## [Unreleased]
+
+### Added
+
+- Canonical, versioned `ValidationResult` output shared by the library, CLI,
+  history, hooks, and configured output actions.
+- Immutable semantic execution planning with deterministic plugin identities,
+  plan hashes, source binding, and preflight metric/scope compatibility checks.
+- Explicit column, slice, and predictor/target metric input modes.
+- Blocking line, branch, and changed-line coverage gates; reproducible package
+  builds; installed-artifact smoke tests; API-boundary checks; SBOM and
+  provenance generation; and scheduled streaming-memory tests.
+
+### Changed
+
+- Data loading, degradation, timeouts, cancellation, required actions, and exit
+  precedence now fail closed while preserving independent partial work.
+- Core and satellite packages use a shared, version-aware plugin contract with
+  deterministic discovery and duplicate-name rejection.
+- Satellite wheels are tested across Python 3.10–3.14, with separate sdist
+  installation checks. `quivra-stats` is retained as a direct-import
+  compatibility package while configured statistical metrics remain owned by
+  core.
+- Documentation examples, CLI inventories, config schema, metric inventory,
+  plugin scaffold, and public imports are checked against the implementation.
+
+### Fixed
+
+- Correctness defects across joins, inference, migrations, streaming readers,
+  schema caching, scope metadata, metric null/NaN handling, thresholds,
+  configured outputs, history, and generated test data.
+- Output renderers now consume the canonical result shape and preserve hostile
+  or unusual user values without markup injection or secret disclosure.
+
+### Security
+
+- Secrets and credential-bearing URLs are redacted by default in logs and
+  output failures, and untrusted values are escaped at renderer boundaries.
+- Dependency auditing and CodeQL are blocking CI gates; release artifacts carry
+  checksums, an SBOM, and build provenance attestations.
+
 ## [0.3.0] - 2026-01-10
 
 ### Added

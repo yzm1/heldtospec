@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 417 |
+| Numbered findings recorded chronologically | 418 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -13705,3 +13705,53 @@ core's `ks_test` and `population_stability_index`, and
 removal then broke the blocking extension job in CI — recorded by the other
 session as its finding 416 — which is a fair reminder that removing a duplicate
 registration is not a self-contained change.
+
+
+## Release identity workflow and changelog
+
+Files covered by this entry: `.github/workflows/release.yml`, `CHANGELOG.md`,
+and `tests/unit/test_quality_workflows.py`.
+
+**Codex rescan — `.github/workflows/release.yml`:** Finding 418 (fixed) closes
+the gap between the accepted Quality Standard and the release job. The release
+now verifies the boundary lock at the candidate commit and compares the exact
+installed wheel's package version, CLI version, generated config schema, and
+result-envelope schema version with their authoritative repository sources.
+
+**Codex rescan — `CHANGELOG.md`:** An `Unreleased` section now records the
+notable architectural, reliability, packaging, documentation, and security
+changes made since 0.3.0. A workflow test pins it ahead of the current versioned
+entry so release notes cannot silently remain a snapshot of January 2026.
+
+**Codex rescan — `tests/unit/test_quality_workflows.py`:** In addition to the
+satellite contract from Finding 416, this file now pins every release-identity
+comparison and the API-boundary command. The assertions inspect parsed workflow
+commands and package metadata, so removal of a gate or drift in supported
+Python versions fails locally before a release is attempted.
+
+**Finding 418 — MEDIUM (fixed): the release job printed identity values without
+comparing them and did not re-verify two contracts named as release blockers.**
+The initial identity step compared `pyproject.toml` with the changelog and an
+optional tag. After installing the exact candidate wheel, however, the job ran
+`quivra --version` only for its exit status. Any printable version passed. It
+did not compare `quivra.__version__`, did not derive the config schema from the
+installed artifact, did not compare the result-envelope schema version with
+`docs/API_VERSIONING.md`, and did not re-run the public API boundary check at
+the commit being attested.
+
+That was weaker than `docs/QUALITY_STANDARD.md`, whose release gate explicitly
+requires version, changelog, schema version, API boundary, artifacts, and
+release notes to agree. Earlier CI jobs made disagreement unlikely, but a
+separate manual release workflow must establish the identity of what it signs;
+executing a value is not comparing it, and a green check on another workflow is
+not evidence embedded in this candidate.
+
+**The repaired gate derives rather than duplicates.** Package metadata supplies
+the expected version; the installed wheel supplies `quivra.__version__` and CLI
+output; `RootConfig.model_json_schema()` from that wheel is compared byte-for-
+structure with the checked-in JSON schema; and a regex reads the documented
+result-envelope version before comparing it with
+`ValidationResult.schema_version`. `boundver==0.10.0` validates its config and
+the boundary facet before the artifacts are built. The changelog now has a
+real `Unreleased` account of this development cycle, and its ordering is under
+test.

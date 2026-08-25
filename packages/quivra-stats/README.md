@@ -1,6 +1,6 @@
 # Quivra Stats
 
-Statistical distribution checks for Quivra, powered by SciPy.
+Direct-import compatibility for Quivra's SciPy-powered statistical checks.
 
 ## Installation
 
@@ -10,7 +10,17 @@ pip install -e .
 pip install -e packages/quivra-stats
 ```
 
-## Metrics
+## Compatibility contract
+
+Quivra core owns and registers the configured metric names. This package keeps
+the historical Python classes importable for applications that instantiated
+them directly:
+
+```python
+from quivra_stats import KSTest, PopulationStabilityIndex
+```
+
+The equivalent configured checks use core's maintained implementations:
 
 - `ks_test` returns the two-sample Kolmogorov-Smirnov statistic and includes
   the p-value in result details.

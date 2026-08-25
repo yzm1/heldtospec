@@ -50,7 +50,9 @@ jobs:
       - name: Build the candidate and an independent reproduction
         run: |
           python -m pip install --upgrade pip
-          pip install build twine
+          pip install build twine "boundver==0.10.0"
+          boundver validate-config
+          boundver verify --source working-tree --facets boundary
           mkdir -p dist/candidate dist/reproduction dist/release
           SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
           export SOURCE_DATE_EPOCH
@@ -69,7 +71,40 @@ jobs:
           "$RUNNER_TEMP/release-smoke/bin/pip" install --upgrade pip
           "$RUNNER_TEMP/release-smoke/bin/pip" install dist/release/*.whl
           "$RUNNER_TEMP/release-smoke/bin/pip" check
-          "$RUNNER_TEMP/release-smoke/bin/quivra" --version
+          EXPECTED_VERSION=$(python - <<'PY'
+          import tomllib
+
+          with open("pyproject.toml", "rb") as stream:
+              print(tomllib.load(stream)["project"]["version"])
+          PY
+          )
+          INSTALLED_VERSION=$("$RUNNER_TEMP/release-smoke/bin/python" -c "import quivra; print(quivra.__version__)")
+          CLI_VERSION=$("$RUNNER_TEMP/release-smoke/bin/quivra" --version)
+          test "$INSTALLED_VERSION" = "$EXPECTED_VERSION"
+          test "$CLI_VERSION" = "quivra $EXPECTED_VERSION"
+          "$RUNNER_TEMP/release-smoke/bin/python" - <<'PY'
+          import json
+          import re
+
+          from quivra import RootConfig, ValidationResult
+
+          with open("docs/quivra-config-schema.json", encoding="utf-8") as stream:
+              checked_in = json.load(stream)
+          generated = RootConfig.model_json_schema(
+              by_alias=True,
+              mode="serialization",
+          )
+          assert checked_in == generated
+          with open("docs/API_VERSIONING.md", encoding="utf-8") as stream:
+              versioning_guide = stream.read()
+          match = re.search(
+              r"serialized `ValidationResult` envelope version, currently `([^`]+)`",
+              versioning_guide,
+          )
+          assert match is not None
+          documented_result_version = match.group(1)
+          assert ValidationResult.schema_version == documented_result_version
+          PY
           "$RUNNER_TEMP/release-smoke/bin/quivra" doctor
 
       - name: Generate checksums and CycloneDX SBOM
