@@ -105,7 +105,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 248 |
 | Current paths with an inline rescan marker | 248 of 248 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 413 |
+| Numbered findings recorded chronologically | 414 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -13372,3 +13372,60 @@ commits to the file since. The `quivra-stats` row is a claim that something is
 still **wrong** — the shadowing recorded at finding 399 as a maintainer decision
 — and confirming it still reproduces matters as much as confirming a fix does,
 because a finding left open should not quietly stop being true either.
+
+
+## `tools/check_coverage.py` — the release coverage gate
+
+Files covered by this entry: `tools/check_coverage.py`.
+
+New in `509f213`, and wired into CI at `ci.yml:147` as a blocking gate on three
+independent thresholds: overall 80%, core-line 90%, core-branch 85%.
+
+**Most of it fails closed, which is the right instinct and worth saying.** A
+missing or unreadable report exits 2, not 0. Counts are type- and range-checked,
+and a summary claiming more covered lines than it contains is rejected rather
+than believed. A core runtime file absent from the report is an error — and the
+author's own test says why, in its name:
+`test_a_missing_core_file_is_an_invalid_report_not_zero_coverage`. Absent data
+is not a measurement.
+
+**Finding 414 — LOW (recorded and pinned by tests, not fixed): that principle
+stops one step short — absent data reads as *perfect* rather than as absent.**
+`_percentage` returns `100.0` when the total is zero:
+
+```python
+def _percentage(covered: int, total: int) -> float:
+    return 100.0 if total == 0 else covered * 100.0 / total
+```
+
+For a single file with no branch to take, that is defensible. Applied to the
+aggregated core-branch metric it converts "no branch data was collected" into
+"every branch is covered". Measured, on a report with real line counts and no
+branch data:
+
+```
+coverage: overall=30.00% core-line=50.00% core-branch=100.00%
+```
+
+and on one measuring nothing at all:
+
+```
+coverage: overall=100.00% core-line=100.00% core-branch=100.00%   exit 0
+```
+
+**The exposure is narrow, and overstating it would be the easier mistake.** CI
+passes `--cov-branch`, so real reports carry branch counts; and in the first case
+above the other two thresholds still fail, so the run does not go green. The
+reachable path is a single-token edit — dropping `--cov-branch` from `ci.yml` —
+after which the core-branch gate reports 100.00% and passes while the two
+working gates disguise that a third of the contract stopped being enforced. The
+all-zero case needs the core runtime files to be present but empty, which real
+source files are not.
+
+**Recorded and pinned rather than fixed.** The gate belongs to a release
+workflow its author landed minutes ago, and changing when it fails closed is
+their call: a file legitimately having no branches must keep scoring 100, so the
+fix has to distinguish that from the *aggregate* core set having statements but
+no branches. Three tests now pin the behaviour, one of them stating explicitly
+that it asserts the current behaviour without endorsing it, and that it should
+be **inverted rather than deleted** if the gate is changed.
