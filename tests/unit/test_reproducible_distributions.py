@@ -85,3 +85,67 @@ def test_wheel_normalization_is_byte_reproducible(tmp_path):
         assert archive.namelist()[-1].endswith(".dist-info/RECORD")
         assert len({info.date_time for info in archive.infolist()}) == 1
         assert archive.getinfo("demo/__init__.py").external_attr >> 16 == 0o100755
+
+
+# Reproducibility on its own cannot tell "identical and correct" from
+# "identical and destroyed". Blanking every wheel payload to b"" leaves both
+# archives byte-identical, sorted, uniformly timestamped, with RECORD last and
+# the executable bit intact - and the two tests above pass. These assert the
+# thing those cannot: the bytes that went in come back out.
+
+
+def _sdist_contents(path: Path) -> dict[str, bytes]:
+    with tarfile.open(path, "r:gz") as archive:
+        return {
+            member.name: (archive.extractfile(member) or io.BytesIO()).read()
+            for member in archive.getmembers()
+            if member.isfile()
+        }
+
+
+def _wheel_contents(path: Path) -> dict[str, bytes]:
+    with zipfile.ZipFile(path) as archive:
+        return {info.filename: archive.read(info) for info in archive.infolist()}
+
+
+def test_sdist_normalization_preserves_every_payload(tmp_path):
+    path = tmp_path / "s.tar.gz"
+    _write_sdist(path, reverse=False, mtime=1_800_000_000)
+    before = _sdist_contents(path)
+
+    normalize_sdist(path, EPOCH)
+
+    assert _sdist_contents(path) == before
+    assert all(payload for payload in before.values()), "fixture wrote no content"
+
+
+def test_wheel_normalization_preserves_every_payload(tmp_path):
+    path = tmp_path / "w.whl"
+    _write_wheel(path, reverse=False, year=2024)
+    before = _wheel_contents(path)
+
+    normalize_wheel(path, EPOCH)
+
+    assert _wheel_contents(path) == before
+    assert all(payload for payload in before.values()), "fixture wrote no content"
+
+
+def test_normalization_drops_no_members(tmp_path):
+    """A member silently lost is as invisible to a byte-comparison as an empty
+    one, and would break the wheel's RECORD without failing any check here."""
+    sdist = tmp_path / "s.tar.gz"
+    wheel = tmp_path / "w.whl"
+    _write_sdist(sdist, reverse=False, mtime=1_800_000_000)
+    _write_wheel(wheel, reverse=False, year=2024)
+
+    normalize_sdist(sdist, EPOCH)
+    normalize_wheel(wheel, EPOCH)
+
+    assert set(_sdist_contents(sdist)) == {
+        "demo-1.0/pyproject.toml",
+        "demo-1.0/src/demo.py",
+    }
+    assert set(_wheel_contents(wheel)) == {
+        "demo/__init__.py",
+        "demo-1.0.dist-info/RECORD",
+    }

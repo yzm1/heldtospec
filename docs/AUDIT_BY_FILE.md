@@ -105,7 +105,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 248 |
 | Current paths with an inline rescan marker | 248 of 248 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 412 |
+| Numbered findings recorded chronologically | 413 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -13285,3 +13285,60 @@ this audit has hit before. Before amending anything I checked what had changed:
 had not seen. The finding was accurate and had been fixed. Checking the history
 before rewriting the record is what separated "I was wrong" from "someone fixed
 it", and those warrant opposite entries.
+
+
+## `tools/normalize_distributions.py` — reproducible release artifacts
+
+Files covered by this entry: `tools/normalize_distributions.py`.
+
+New in `184f256`. It rewrites wheels and sdists with stable member order,
+timestamps, and permissions so two builds of the same commit are byte-identical.
+
+**The tool itself is sound, and I checked the parts most likely to be wrong.**
+The wheel path clamps to `max(epoch, 315532800)` — 1980-01-01, below which the
+ZIP format cannot store a timestamp — and rounds seconds down to even, because
+ZIP timestamps have two-second resolution. Both are correct and both are the
+kind of detail that silently corrupts an archive when missed. `RECORD` is
+deliberately ordered last, the epoch is range-checked against the 32-bit
+timestamp bound, and an unrecognised extension raises rather than passing the
+artifact through untouched.
+
+**I nearly filed a false finding here.** My first check reported no CI wiring,
+which would have made this a tool that never runs — the gate-that-does-not-gate
+family. That was my grep being wrong: it is invoked twice in
+`.github/workflows/ci.yml`, once for the main distribution and once per
+extension package, inside a genuine gate that builds twice, normalizes both,
+runs `twine check`, and then `cmp`s each pair byte for byte before publishing
+`SHA256SUMS`. Checking before writing is the only reason that is a note rather
+than a finding.
+
+**Finding 413 — MEDIUM (fixed by tests): the reproducibility tests could not
+tell "identical and correct" from "identical and destroyed".** Two tests
+asserted byte-identity plus structure — sorted order, uniform mtimes, uniform
+modes, `RECORD` last, the executable bit preserved. None asserted that the
+*contents* survive. Measured, by blanking every wheel payload to `b""`:
+
+```
+entries = [(copy.copy(info), b"") for info in source.infolist()]
+
+test_sdist_normalization_is_byte_reproducible   PASSED
+test_wheel_normalization_is_byte_reproducible   PASSED
+```
+
+Two identically-empty archives are byte-identical, sorted, uniformly
+timestamped, have `RECORD` last and the right permission bits — and contain
+nothing. The suite reported success. `twine check` in CI would not catch it
+either: it validates metadata, not `RECORD` hashes.
+
+That is the same shape as finding 408, where every output plugin was asserted to
+*accept* a result and none to write a non-empty file. A property held over two
+artifacts says nothing about either one.
+
+**Tests: 3 added, and the teeth distinguish two failure modes.** Blanking
+payloads is **invisible** to the pre-existing tests — both still pass, and only
+the new ones fail. Dropping a member is *partially* caught: one pre-existing
+test notices, because removing an entry perturbs the two fixtures differently,
+but it fails for the wrong reason and would not say what went wrong. The new
+tests name it: contents round-trip for both formats, and no member is lost.
+`normalize_distributions.py` was restored byte for byte after each plant,
+confirmed by `git diff HEAD`.
