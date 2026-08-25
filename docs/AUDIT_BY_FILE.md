@@ -13086,8 +13086,24 @@ new library contract is a design decision belonging to the refactor's author,
 and rewriting seven tests to match a contract that may still be moving would
 bury the question rather than answer it.
 
-One consequence is worth surfacing explicitly, because it is a loss rather than
-a relocation: `test_a_failing_run_is_not_recorded_as_success` now fails with a
-missing history database. When ingest fails, **no run is recorded at all**, where
-previously the failure was written to history. A failed run that leaves no trace
-is worse than one that exits non-zero.
+**One consequence is worth surfacing explicitly, because it is a loss rather
+than a relocation: a raising run writes none of its configured outputs.** This
+started as "history is not recorded" and turned out to be broader — the
+`outputs:` block never runs at all. Measured directly, with a `junit` output
+configured and a missing source file:
+
+```
+quivra.validate(cfg)  -> raises FileNotFoundError_
+junit report written  -> False
+```
+
+So the two tests that caught it, `test_a_failing_run_is_not_recorded_as_success`
+and `test_junit_ci_integration_error`, are reporting the same defect from
+different angles: no history row, and no JUnit XML. A CI job whose failure
+report *is* that XML now gets nothing explaining why it failed — the exit code
+is non-zero and the artifact that would say what went wrong is absent. A failed
+run that leaves no trace is worse than one that merely exits non-zero.
+
+Whether errors should propagate is a design decision. Whether a propagating
+error should also skip the outputs the user configured is a separate one, and
+worth deciding deliberately rather than inheriting.
