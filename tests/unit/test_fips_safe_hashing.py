@@ -72,3 +72,66 @@ def test_cache_keys_are_stable_and_distinct(tmp_path):
 
     assert cache._generate_cache_key(a) == cache._generate_cache_key(a)
     assert cache._generate_cache_key(a) != cache._generate_cache_key(b)
+
+
+# `MODULES` above is kept by hand, and a hand-kept list of places to look is
+# only as good as someone's memory of adding to it. It already lists
+# `quivra.cli.runner`, which no longer makes such a call, and it would not
+# notice a new module that does. These sweep the tracked tree instead, so the
+# invariant covers wherever the next call is written rather than wherever the
+# last one was.
+
+import subprocess  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+_CALL = re.compile(r"hashlib\.(md5|sha1)\s*\(")
+
+
+def _source_files() -> list[Path]:
+    listing = subprocess.run(
+        ["git", "ls-files", "src/quivra", "packages"],
+        cwd=REPO_ROOT, capture_output=True, text=True, check=True,
+    ).stdout.split()
+    return [REPO_ROOT / p for p in listing if p.endswith(".py")]
+
+
+def _uncommented(path: Path) -> str:
+    """Source with comments stripped, for the reason `MODULES` does it: the
+    notes beside these calls mention `hashlib.md5()` and are not calls."""
+    return "\n".join(
+        line.split("#", 1)[0]
+        for line in path.read_text(encoding="utf-8").splitlines()
+    )
+
+
+def _call_sites() -> list[tuple[Path, str, str]]:
+    found = []
+    for path in _source_files():
+        source = _uncommented(path)
+        for match in _CALL.finditer(source):
+            found.append(
+                (path, match.group(1), source[match.start() : match.start() + 220])
+            )
+    return found
+
+
+def test_the_sweep_finds_something_to_check():
+    """Without this the sweep below passes by finding nothing, which is how a
+    scan quietly stops being a check."""
+    assert _call_sites(), (
+        "no hashlib.md5/sha1 calls found in the tracked tree - either they are "
+        "all gone (delete this file) or the scan is broken"
+    )
+
+
+def test_every_md5_or_sha1_call_in_the_tree_is_marked():
+    unmarked = [
+        f"{path.relative_to(REPO_ROOT)}: hashlib.{algorithm}()"
+        for path, algorithm, tail in _call_sites()
+        if "usedforsecurity=False" not in tail
+    ]
+    assert not unmarked, (
+        "unmarked non-security hash calls - these raise on a FIPS-enabled "
+        "interpreter:\n" + "\n".join(unmarked)
+    )

@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 421 |
+| Numbered findings recorded chronologically | 422 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -13835,3 +13835,44 @@ corresponding patch version inline, and leaves weekly Dependabot action updates
 enabled. The executable invariant is discovery-based rather than a list of
 known vendors: adding any future external `uses:` line with a tag, branch,
 short hash, missing version comment, or uppercase hash fails locally.
+
+
+**Finding 422 — MEDIUM (fixed by tests): the FIPS hash check looked only where
+someone had remembered to list.** `test_fips_safe_hashing.py` parametrises over
+a module list kept by hand:
+
+```python
+MODULES = [
+    "quivra.cli.runner",
+    "quivra.schema_cache",
+]
+```
+
+A bare `hashlib.md5()` raises `ValueError: [digital envelope routines]
+unsupported` on a FIPS-enabled interpreter, so an unmarked call breaks the tool
+outright on a compliant host — for hashes that were never security-relevant. The
+test guards exactly two modules against that.
+
+**The list is already wrong in both directions.** `quivra.cli.runner` no longer
+makes such a call, so one of the two entries checks nothing; and any *new*
+module making one is not looked at. Demonstrated by planting an unmarked
+`hashlib.md5()` in `dry_run.py`:
+
+```
+hand-kept MODULES test  -> 2 passed        (blind)
+tree sweep              -> FAILED  assert not ['src/quivra/dry_run.py: hashlib.md5()']
+```
+
+**Fixed additively.** The existing parametrised tests are left alone; two new
+ones sweep every tracked file under `src/quivra` and `packages/`, so the
+invariant covers wherever the next call is written rather than wherever the last
+one was. Comment stripping is preserved — the notes beside these calls mention
+`hashlib.md5()` themselves, and the file's own docstring records that matching
+those was the first version's bug.
+
+**One of the two new tests exists only to stop the other going vacuous.** A
+tree scan that finds nothing passes, which is how a sweep quietly stops being a
+check — the failure mode behind findings 408 and 413. `test_the_sweep_finds_
+something_to_check` asserts the scan locates at least one call site, and says in
+its message what to do if it legitimately finds none: delete the file rather
+than keep a green test that looks at nothing.
