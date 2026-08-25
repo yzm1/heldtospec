@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
+from ..errors import ExitCode
 from ..log import logger
 from .base import PipelineHook
 
@@ -108,8 +109,22 @@ class HookManager:
 
     def on_pipeline_end(self, result: "ValidationResult") -> None:
         self.end_notified = True
+        pending_error: BaseException | None = None
         for hook in self.hooks:
+            hook_name = f"hook:{type(hook).__module__}.{type(hook).__qualname__}"
             try:
                 hook.on_pipeline_end(result)
             except Exception as e:
                 logger.warning(f"Hook {hook} failed on_pipeline_end: {e}")
+                result.record_action(hook_name, "failure", error=str(e))
+            except BaseException as error:
+                logger.warning("Hook %s interrupted on_pipeline_end: %s", hook, error)
+                result.record_action(hook_name, "failure", error=str(error))
+                if isinstance(error, KeyboardInterrupt):
+                    result.promote_exit_code(ExitCode.CANCELLED)
+                if pending_error is None:
+                    pending_error = error
+            else:
+                result.record_action(hook_name, "success")
+        if pending_error is not None:
+            raise pending_error

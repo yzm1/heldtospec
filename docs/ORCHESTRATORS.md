@@ -36,7 +36,9 @@ for violation in result.violations:
 - `records`: ordered JSON-safe records with task, slice, status, duration,
   error, and metric identity
 - `violations`: threshold-violation dictionaries
-- `exit_code`: the numeric [Quivra exit code](CLI.md#exit-codes)
+- `exit_code`: the overall numeric [Quivra exit code](CLI.md#exit-codes),
+  including required-action policy
+- `validation_exit_code`: the data-quality exit code before result actions
 - `config`: the resolved `RootConfig`
 - `config_identity`: deterministic SHA-256 identity of that configuration
 - `metadata`: run identity, timing, and producer metadata

@@ -2,10 +2,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from quivra.actions import ResultAction
 from quivra.api import ValidationResult
 from quivra.cli.runner import run_pipeline
 from quivra.config import AnalysisTask, DataSourceDefinition, RootConfig
 from quivra.hooks.base import PipelineHook
+from quivra.hooks.manager import HookManager
 from quivra.pipeline_executor import PipelineExecutor
 from quivra.results import ExecutionStatus, RunResult, TaskResult
 
@@ -321,10 +323,83 @@ def test_runner_terminal_hook_receives_the_exact_public_result_instance():
         ]
     )
 
+    action_results = []
     with (
         patch("quivra.cli.runner.PipelineExecutor", return_value=pipeline_executor),
         patch("quivra.cli.runner.get_scope", return_value=None),
     ):
-        result = run_pipeline(cfg)
+        result = run_pipeline(
+            cfg,
+            result_actions=(
+                ResultAction(
+                    "output:test", lambda current: action_results.append(current)
+                ),
+            ),
+        )
 
+    assert action_results == [result]
+    assert result.action_outcomes[0]["name"] == "output:test"
     pipeline_executor.hook_manager.on_pipeline_end.assert_called_once_with(result)
+
+
+class _TerminalHook(PipelineHook):
+    def __init__(self, calls, error=None):
+        self.calls = calls
+        self.error = error
+
+    def on_pipeline_end(self, result):
+        self.calls.append((self, result, list(result.action_outcomes)))
+        if self.error is not None:
+            raise self.error
+
+
+def _hook_manager_without_entry_points():
+    with patch.object(HookManager, "_load_plugins"):
+        return HookManager()
+
+
+def test_terminal_hooks_run_after_actions_and_record_their_outcomes():
+    result = ValidationResult.from_pipeline(MagicMock(), 0)
+    result.record_action("output:json", "success", required=True)
+    calls = []
+    manager = _hook_manager_without_entry_points()
+    hook = _TerminalHook(calls)
+    manager.register(hook)
+
+    manager.on_pipeline_end(result)
+
+    assert calls[0][1] is result
+    assert calls[0][2][0]["name"] == "output:json"
+    assert result.action_outcomes[-1]["name"].endswith("._TerminalHook")
+    assert result.action_outcomes[-1]["status"] == "success"
+
+
+def test_one_failing_terminal_hook_does_not_hide_end_from_the_next_hook():
+    result = ValidationResult.from_pipeline(MagicMock(), 0)
+    calls = []
+    manager = _hook_manager_without_entry_points()
+    manager.register(_TerminalHook(calls, ValueError("broken hook")))
+    manager.register(_TerminalHook(calls))
+
+    manager.on_pipeline_end(result)
+
+    assert len(calls) == 2
+    assert [item["status"] for item in result.action_outcomes] == [
+        "failure",
+        "success",
+    ]
+
+
+def test_terminal_hook_interrupt_is_deferred_until_every_hook_gets_end():
+    result = ValidationResult.from_pipeline(MagicMock(), 0)
+    calls = []
+    manager = _hook_manager_without_entry_points()
+    manager.register(_TerminalHook(calls, KeyboardInterrupt()))
+    manager.register(_TerminalHook(calls))
+
+    with pytest.raises(KeyboardInterrupt):
+        manager.on_pipeline_end(result)
+
+    assert len(calls) == 2
+    assert manager.end_notified is True
+    assert result.exit_code == 9

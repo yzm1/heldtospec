@@ -1,8 +1,9 @@
 # Output Plugins
 
 Output plugins receive completed validation results and send or serialize them
-to another destination. Configured `outputs` are executed by the Quivra CLI
-after metric evaluation.
+to another destination. Quivra resolves every configured output during
+preflight, before loading data or computing metrics. The CLI executes them as
+ordered result actions after metric evaluation and before terminal hooks.
 
 ## Result interface
 
@@ -25,8 +26,9 @@ class MyOutput(OutputTarget):
 ```
 
 The public result provides the raw Polars `results` DataFrame, normalized
-`records`, `passed`, `status`, `exit_code`, `violations`, `task_outcomes`,
-`action_outcomes`, the resolved `config`, `config_identity`, and `metadata`.
+`records`, `passed`, `status`, `exit_code`, `validation_status`,
+`validation_exit_code`, `violations`, `task_outcomes`, `action_outcomes`, the
+resolved `config`, `config_identity`, and `metadata`.
 CLI-configured outputs populate metadata with a run ID, UTC timestamp,
 duration, Quivra version, metric count, and violation count.
 `result.to_dict()` and `result.to_json()` produce the versioned public
@@ -51,7 +53,24 @@ outputs:
     destination: "example"
 ```
 
-All keys other than `type` are passed unchanged to `write()` as `config`.
+`type`, `required`, and `retry` are Quivra action-policy keys. All other keys
+are passed unchanged to `write()` as `config`:
+
+```yaml
+outputs:
+  - type: my_output
+    destination: "example"
+    required: true
+    retry:
+      max_attempts: 3
+      initial_delay: 1
+      max_delay: 30
+      backoff_factor: 2
+      jitter: true
+```
+
+`required` defaults to `false`. Retry fields are optional; without `retry`, an
+output is attempted once.
 
 Programmatic `quivra.validate()` returns the result without executing the
 configuration's output list. A Python application can invoke an output
@@ -241,10 +260,17 @@ Use `push_gateway` instead of `file_path` for a Pushgateway and optionally set
 ## Failure behavior
 
 Configured output attempts append a `configured_output:<type>` entry to
-`result.action_outcomes`. Failures are also logged after validation and do not
-replace the validation exit code. Plugins should provide enough destination
-context to diagnose delivery failures while never including credentials in an
-exception or log message.
+`result.action_outcomes`. Missing or unknown output types and malformed action
+policy fail preflight with exit code `1`, before data computation. Runtime
+failures are logged and recorded after validation.
+
+An optional output failure leaves the overall `exit_code` unchanged. A failed
+`required: true` output promotes the overall exit to plugin error (`7`) when
+that has higher precedence. In both cases, `validation_exit_code` and
+`validation_status` preserve the already-computed data-quality decision;
+actions never rewrite metric records or violations. Plugins should provide
+enough destination context to diagnose delivery failures while never including
+credentials in an exception or log message.
 
 ## See also
 

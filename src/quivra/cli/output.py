@@ -35,6 +35,8 @@ def output_results(
     result: ValidationResult | pl.DataFrame,
     format: OutputFormat = OutputFormat.MARKDOWN,
     output_path: str | Path | None = None,
+    *,
+    record_action: bool = True,
 ) -> None:
     """Write results in the specified format.
 
@@ -62,9 +64,10 @@ def output_results(
         # table - so `--format markdown` produced box-drawing characters.
         if format == OutputFormat.MARKDOWN:
             _write_markdown(results, output_path)
-            result_obj.record_action(
-                action_name, "success", required=True, details=action_details
-            )
+            if record_action:
+                result_obj.record_action(
+                    action_name, "success", required=True, details=action_details
+                )
             return
 
         plugin_map = {
@@ -87,17 +90,19 @@ def output_results(
             config["path"] = str(output_path)
         plugin = plugin_cls()
         plugin.write(result_obj, config)
-        result_obj.record_action(
-            action_name, "success", required=True, details=action_details
-        )
+        if record_action:
+            result_obj.record_action(
+                action_name, "success", required=True, details=action_details
+            )
     except Exception as error:
-        result_obj.record_action(
-            action_name,
-            "failure",
-            required=True,
-            error=str(error),
-            details=action_details,
-        )
+        if record_action:
+            result_obj.record_action(
+                action_name,
+                "failure",
+                required=True,
+                error=str(error),
+                details=action_details,
+            )
         if isinstance(error, ConfigError):
             raise
         raise ConfigError(f"Failed to write output: {error}") from error

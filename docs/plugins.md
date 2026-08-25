@@ -176,7 +176,9 @@ audit = "my_package.hooks:AuditHook"
 Available callbacks are `on_pipeline_start`, `on_data_source_loaded`,
 `on_task_start`, `on_task_success`, `on_task_error`, and `on_pipeline_end`.
 The terminal callback receives the canonical `ValidationResult`. Hook
-exceptions are logged and do not stop other hooks from running.
+outcomes are appended to `result.action_outcomes`. Ordinary hook exceptions are
+logged and do not stop other hooks from receiving the terminal event; process
+interrupts are re-raised only after every hook has received it.
 
 ## Package layout
 

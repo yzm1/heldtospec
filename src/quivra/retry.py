@@ -14,7 +14,7 @@ P = ParamSpec("P")
 T = TypeVar("T")
 
 
-@dataclass
+@dataclass(frozen=True, slots=True)
 class RetryPolicy:
     """Configuration for retry logic."""
 
@@ -26,6 +26,41 @@ class RetryPolicy:
     retryable_exceptions: tuple[type[Exception], ...] = field(
         default_factory=lambda: (Exception,)
     )
+
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.max_attempts, int)
+            or isinstance(self.max_attempts, bool)
+            or self.max_attempts < 1
+        ):
+            raise ValueError("max_attempts must be an integer of at least 1")
+        if (
+            not isinstance(self.initial_delay, (int, float))
+            or isinstance(self.initial_delay, bool)
+            or self.initial_delay < 0
+        ):
+            raise ValueError("initial_delay must be non-negative")
+        if (
+            not isinstance(self.max_delay, (int, float))
+            or isinstance(self.max_delay, bool)
+            or self.max_delay < 0
+        ):
+            raise ValueError("max_delay must be non-negative")
+        if (
+            not isinstance(self.backoff_factor, (int, float))
+            or isinstance(self.backoff_factor, bool)
+            or self.backoff_factor < 1
+        ):
+            raise ValueError("backoff_factor must be at least 1")
+        if not isinstance(self.jitter, bool):
+            raise ValueError("jitter must be true or false")
+        if not self.retryable_exceptions:
+            raise ValueError("retryable_exceptions must not be empty")
+        if not all(
+            isinstance(error_type, type) and issubclass(error_type, Exception)
+            for error_type in self.retryable_exceptions
+        ):
+            raise TypeError("retryable_exceptions must contain Exception types")
 
     def should_retry(self, attempt: int, exception: Exception) -> bool:
         """Determines if a retry should be attempted."""

@@ -140,6 +140,12 @@ quivra -c config.yaml --format junit --out test-results.xml
 Treat every nonzero value as a failed quality gate unless a caller explicitly
 handles partial success (`6`).
 
+The result also preserves the pre-action decision as `validation_exit_code`.
+For example, checks may pass with `validation_exit_code == 0` while a failed
+configured output marked `required: true` makes the overall process exit with
+plugin error (`7`). Optional output failures are recorded without changing the
+overall exit.
+
 ---
 
 ## Environment Variable Integration

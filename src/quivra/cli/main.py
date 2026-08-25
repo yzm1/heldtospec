@@ -12,17 +12,25 @@ import os
 import pstats
 import sys
 import time
+from argparse import Namespace
 from concurrent.futures import Executor, ProcessPoolExecutor
 from pathlib import Path
+from typing import cast
 
 from rich.console import Console
 from rich.progress import Progress
 
+from ..actions import (
+    ResultAction,
+    configured_output_actions,
+    execute_result_actions,
+)
 from ..api import ValidationResult
 from ..cancellation import CancellationToken
 from ..config import RootConfig
 from ..dry_run import DryRunConfig, DryRunExecutor, DryRunLevel
 from ..errors import (
+    ConfigError,
     DataIngestError,
     ExitCode,
     OperationCancelledError,
@@ -44,11 +52,12 @@ from ..validation.formatters import (
     ValidationFormatter,
     YamlFormatter,
 )
+from ..validation.thresholds import ThresholdViolation
 from .completion import handle_completion_commands
 from .config_loader import load_configs_from_paths
 from .contract import generate_contract_docs, lint_contract, verify_contract
 from .diff import handle_diff_command
-from .errors import format_config_error, format_data_error, print_error
+from .errors import format_config_error, print_error
 from .generate import handle_generate_command
 from .infer import handle_infer_command
 from .init import handle_init_command
@@ -108,6 +117,84 @@ def _initialize_parallel_worker(config: RootConfig) -> None:
     including modules named by the resolved configuration, in every worker.
     """
     discover_and_load_all_metrics(current_config=config)
+
+
+def _build_cli_output_action(args: Namespace) -> ResultAction:
+    """Resolve the requested renderer before execution and return its action."""
+    format_name = str(args.format)
+    output_path = args.out
+    formatter: ValidationFormatter | None = None
+    output_format: OutputFormat | None = None
+
+    if format_name == "junit":
+        formatter = JunitFormatter()
+    elif format_name == "yaml":
+        formatter = YamlFormatter()
+    else:
+        try:
+            output_format = OutputFormat(format_name)
+        except ValueError as error:
+            raise ConfigError(f"Unsupported output format: {format_name}") from error
+        if output_format == OutputFormat.PARQUET and not output_path:
+            raise ConfigError("Parquet output requires --out")
+
+        # Resolve the backing plugin now. ``output_results`` performs the same
+        # lookup when it writes, but this check ensures a broken installation
+        # fails before any source is loaded or metric is computed.
+        if output_format != OutputFormat.MARKDOWN:
+            from ..output.registry import output_registry
+
+            plugin_by_format = {
+                OutputFormat.TABLE: "stdout",
+                OutputFormat.JSON: "json",
+                OutputFormat.CSV: "csv",
+                OutputFormat.PARQUET: "parquet",
+            }
+            plugin_name = plugin_by_format[output_format]
+            try:
+                output_registry.get(plugin_name)
+            except KeyError as error:
+                raise ConfigError(f"Output plugin '{plugin_name}' not found") from error
+
+    def render(result: ValidationResult) -> None:
+        if result.results.is_empty():
+            logger.info("Pipeline finished. No results.")
+            return
+        logger.info("Outputting %d results...", result.results.height)
+        if formatter is not None:
+            report = convert_to_report(
+                result.results,
+                cast(list[ThresholdViolation], result._raw_violations),
+                ExitCode(
+                    int(
+                        result.validation_exit_code
+                        if result.validation_exit_code is not None
+                        else result.exit_code
+                    )
+                ),
+                config=result.config,
+            )
+            if output_path:
+                with Path(output_path).open("w", encoding="utf-8") as stream:
+                    formatter.write(report, stream)
+            else:
+                formatter.write(report, sys.stdout)
+            return
+        assert output_format is not None
+        output_results(
+            result,
+            output_format,
+            output_path,
+            record_action=False,
+        )
+
+    return ResultAction(
+        name=f"output:{format_name}",
+        callback=render,
+        required=True,
+        failure_exit_code=ExitCode.DATA_ERROR,
+        details={"path": str(output_path) if output_path else None},
+    )
 
 
 def main() -> None:
@@ -625,6 +712,19 @@ def main() -> None:
                     ).callback
 
                 try:
+                    # Configured outputs are always resolved as part of the
+                    # semantic preflight. Validation-only and stream-only runs
+                    # do not execute them, preserving their documented mode.
+                    configured_actions = configured_output_actions(final_config.outputs)
+                    run_actions: tuple[ResultAction, ...]
+                    if args.validate_only or args.stream:
+                        run_actions = ()
+                    else:
+                        run_actions = (
+                            _build_cli_output_action(args),
+                            *configured_actions,
+                        )
+
                     pipeline_result = run_pipeline(
                         final_config,
                         validate_only=args.validate_only,
@@ -646,6 +746,7 @@ def main() -> None:
                         baseline_runs=getattr(args, "baseline_runs", 5),
                         baseline_tolerance=getattr(args, "baseline_tolerance", None),
                         on_progress=progress_callback,
+                        result_actions=run_actions,
                     )
                     if isinstance(pipeline_result, ValidationResult):
                         result_obj = pipeline_result
@@ -660,6 +761,8 @@ def main() -> None:
                             violations,
                             config=final_config,
                         )
+                        execute_result_actions(result_obj, run_actions)
+                        exit_code = ExitCode(result_obj.exit_code)
                 finally:
                     if progress is not None:
                         progress.stop()
@@ -681,121 +784,8 @@ def main() -> None:
                         )
                     sys.exit(exit_code)
 
-                # Output results in requested format
-                if results_df.is_empty():
-                    logger.info("Pipeline finished. No results.")
-                else:
-                    logger.info(f"Outputting {results_df.height} results...")
-
-                    # 1. CLI Output (Legacy/Flag-based) or Validation Reports
-                    try:
-                        if args.format in ["junit", "yaml"]:
-                            val_result = convert_to_report(
-                                results_df,
-                                violations,
-                                exit_code,
-                                config=final_config,
-                            )
-                            result_formatter: ValidationFormatter
-                            if args.format == "junit":
-                                result_formatter = JunitFormatter()
-                            else:
-                                result_formatter = YamlFormatter()
-
-                            if args.out:
-                                with open(args.out, "w") as f:
-                                    result_formatter.write(val_result, f)
-                            else:
-                                result_formatter.write(val_result, sys.stdout)
-                            result_obj.record_action(
-                                f"output:{args.format}",
-                                "success",
-                                required=True,
-                                details={"path": str(args.out) if args.out else None},
-                            )
-                        else:
-                            output_format = OutputFormat(args.format)
-                            output_results(result_obj, output_format, args.out)
-                    except Exception as e:
-                        action_name = f"output:{args.format}"
-                        if not any(
-                            action.get("name") == action_name
-                            and action.get("status") == "failure"
-                            for action in result_obj.action_outcomes
-                        ):
-                            result_obj.record_action(
-                                action_name,
-                                "failure",
-                                required=True,
-                                error=str(e),
-                                details={"path": str(args.out) if args.out else None},
-                            )
-                        logger.error(f"Failed to write output: {e}", exc_info=True)
-                        error = format_data_error(
-                            message=f"Failed to write output: {e}",
-                            data_source=str(args.out) if args.out else "stdout",
-                            suggestion="Check file path and write permissions",
-                        )
-                        print_error(error)
-                        sys.exit(ExitCode.DATA_ERROR)
-
-                    # 2. Configured Outputs (New Plugin System)
-                    if final_config.outputs:
-                        from ..output.registry import output_registry
-
-                        # config.outputs is a list of plain dicts (see
-                        # RootConfig.outputs), each carrying a 'type' key that
-                        # selects the registered output plugin.
-                        for out_cfg in final_config.outputs:
-                            out_type = out_cfg.get("type")
-                            if not out_type:
-                                logger.error(
-                                    "Skipping output entry with no 'type' key: %r",
-                                    out_cfg,
-                                )
-                                result_obj.record_action(
-                                    "configured_output:<missing>",
-                                    "failure",
-                                    error="Output entry has no 'type' key",
-                                    details={"config_keys": sorted(out_cfg)},
-                                )
-                                continue
-                            try:
-                                plugin_cls = output_registry.get(out_type)
-                            except KeyError:
-                                # An unknown output type shouldn't sink a run whose
-                                # metrics already computed successfully.
-                                logger.error(
-                                    "Unknown output type '%s'. Available types: %s",
-                                    out_type,
-                                    ", ".join(output_registry.list_available()),
-                                )
-                                result_obj.record_action(
-                                    f"configured_output:{out_type}",
-                                    "failure",
-                                    error=f"Unknown output type: {out_type}",
-                                    details={"type": out_type},
-                                )
-                                continue
-                            try:
-                                plugin_cls().write(result_obj, out_cfg)
-                                result_obj.record_action(
-                                    f"configured_output:{out_type}",
-                                    "success",
-                                    details={"type": out_type},
-                                )
-                            except Exception as e:
-                                logger.error(
-                                    f"Configured output '{out_type}' failed: {e}"
-                                )
-                                result_obj.record_action(
-                                    f"configured_output:{out_type}",
-                                    "failure",
-                                    error=str(e),
-                                    details={"type": out_type},
-                                )
-
                 # Exit with the appropriate code from the pipeline
+                exit_code = ExitCode(result_obj.exit_code)
                 if exit_code != ExitCode.SUCCESS:
                     if exit_code == ExitCode.METRIC_ERROR:
                         logger.warning(

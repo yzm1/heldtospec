@@ -1,10 +1,16 @@
 import time
+from collections.abc import Iterable
 from concurrent.futures import Executor
 from datetime import datetime, timezone
 from pathlib import Path
 
 import polars as pl
 
+from ..actions import (
+    ResultAction,
+    configured_output_actions,
+    execute_result_actions,
+)
 from ..api import ValidationResult
 from ..cancellation import CancellationToken
 from ..config import RootConfig
@@ -73,6 +79,8 @@ def run_pipeline(
     baseline_runs: int = 5,
     baseline_tolerance: float | None = None,
     on_progress: ProgressCallback | None = None,
+    result_actions: Iterable[ResultAction] = (),
+    execute_configured_outputs: bool = False,
 ) -> ValidationResult:
     """
     Orchestrates the data pipeline execution.
@@ -97,11 +105,22 @@ def run_pipeline(
         baseline_tolerance: Percentage deviation from the baseline that fails
             the run. None (the default) reports without enforcing.
         on_progress: Optional callback receiving completed and total slice counts.
+        result_actions: Ordered post-validation actions over the canonical result.
+        execute_configured_outputs: Execute the config's ``outputs`` list. It is
+            always resolved and validated, but library calls leave execution off.
 
     Returns:
         The canonical ValidationResult. It remains iterable as the historical
         ``(results_dataframe, exit_code, violations)`` tuple.
     """
+
+    declared_actions = tuple(result_actions)
+    if not all(isinstance(action, ResultAction) for action in declared_actions):
+        raise TypeError("result_actions must contain only ResultAction instances")
+    resolved_outputs = configured_output_actions(cfg.outputs)
+    post_run_actions = declared_actions + (
+        resolved_outputs if execute_configured_outputs and not validate_only else ()
+    )
 
     # The health endpoints existed and reported fiction: nothing anywhere
     # called set_state / record_run_start / record_run_complete, so after a
@@ -137,7 +156,7 @@ def run_pipeline(
             duration_ms=(time.perf_counter() - run_started_at) * 1000,
             success=False,
         )
-        return ValidationResult.from_pipeline(
+        public_result = ValidationResult.from_pipeline(
             df,
             ExitCode.CONFIG_ERROR,
             config=cfg,
@@ -153,6 +172,8 @@ def run_pipeline(
                 }
             ],
         )
+        execute_result_actions(public_result, post_run_actions)
+        return public_result
 
     # 1. Validation Logic
     # We still perform initial validation as before if requested
@@ -268,15 +289,22 @@ def run_pipeline(
         defer_terminal_hooks=True,
     )
 
-    result = pipeline_exec.execute(
-        execution_cfg,
-        cancellation_token=cancellation_token,
-        timeout_ctx=timeout_ctx,
-        executor=executor,
-        retry_policy=retry_policy,
-        sampling_config=sampling_config,
-        on_progress=on_progress,
-    )
+    try:
+        result = pipeline_exec.execute(
+            execution_cfg,
+            cancellation_token=cancellation_token,
+            timeout_ctx=timeout_ctx,
+            executor=executor,
+            retry_policy=retry_policy,
+            sampling_config=sampling_config,
+            on_progress=on_progress,
+        )
+    except BaseException:
+        health.record_run_complete(
+            duration_ms=(time.perf_counter() - run_started_at) * 1000,
+            success=False,
+        )
+        raise
 
     # Compatibility mapping
     exit_code = ExitCode.SUCCESS
@@ -391,7 +419,7 @@ def run_pipeline(
         exit_code = ExitCode.CONFIG_ERROR
 
     history_store: ResultStore | None = None
-    if store_results or compare_to_baseline:
+    if compare_to_baseline:
         try:
             history_store = ResultStore(db_path)
 
@@ -517,55 +545,66 @@ def run_pipeline(
         validation_failures=validation_failures,
     )
 
+    terminal_actions: list[ResultAction] = []
     if store_results:
-        try:
-            if history_store is None:
-                history_store = ResultStore(db_path)
-            metric_count = _persist_history(public_result, history_store)
-            public_result.record_action(
-                "history",
-                "success",
-                details={"path": db_path, "metric_count": metric_count},
-            )
+        store = history_store
+        history_metric_count = sum(
+            1 for record in public_result.records if record["status"] != "error"
+        )
+
+        def persist_history(result: ValidationResult) -> None:
+            target_store = store if store is not None else ResultStore(db_path)
+            metric_count = _persist_history(result, target_store)
             logger.info("Persisted %d metric results to %s", metric_count, db_path)
-        except Exception as e:
-            logger.error("History operation failed: %s", e)
-            public_result.record_action(
-                "history",
-                "failure",
-                error=str(e),
-                details={"path": db_path},
+
+        terminal_actions.append(
+            ResultAction(
+                name="history",
+                callback=persist_history,
+                details={"path": db_path, "metric_count": history_metric_count},
             )
+        )
+
+    if stream_output_path:
+
+        def write_stream(result: ValidationResult) -> None:
+            stream_output_path.parent.mkdir(parents=True, exist_ok=True)
+            result.results.lazy().sink_parquet(stream_output_path)
+            result.metadata["stream_output_path"] = str(stream_output_path)
+
+        terminal_actions.append(
+            ResultAction(
+                name="stream_output",
+                callback=write_stream,
+                required=True,
+                failure_exit_code=ExitCode.DATA_ERROR,
+                details={"path": str(stream_output_path)},
+            )
+        )
+
+    terminal_actions.extend(post_run_actions)
+    pending_error: BaseException | None = None
+    try:
+        execute_result_actions(public_result, terminal_actions)
+    except BaseException as error:
+        pending_error = error
 
     health.record_run_complete(
         duration_ms=(time.perf_counter() - run_started_at) * 1000,
-        success=exit_code == ExitCode.SUCCESS,
+        success=public_result.passed,
     )
+    try:
+        pipeline_exec.hook_manager.on_pipeline_end(public_result)
+    except BaseException as error:
+        if pending_error is None:
+            pending_error = error
+        else:
+            logger.error(
+                "Terminal hook interrupted while another error was active: %s", error
+            )
 
-    if stream_output_path:
-        try:
-            # Ensure parent directory exists
-            stream_output_path.parent.mkdir(parents=True, exist_ok=True)
-            # Write to parquet using streaming sink
-            df.lazy().sink_parquet(stream_output_path)
-            public_result.metadata["stream_output_path"] = str(stream_output_path)
-            public_result.record_action(
-                "stream_output",
-                "success",
-                required=True,
-                details={"path": str(stream_output_path)},
-            )
-        except Exception as error:
-            public_result.record_action(
-                "stream_output",
-                "failure",
-                required=True,
-                error=str(error),
-                details={"path": str(stream_output_path)},
-            )
-            pipeline_exec.hook_manager.on_pipeline_end(public_result)
-            raise
-    pipeline_exec.hook_manager.on_pipeline_end(public_result)
+    if pending_error is not None:
+        raise pending_error
     return public_result
 
 

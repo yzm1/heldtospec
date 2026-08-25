@@ -101,7 +101,7 @@ def test_json_output_uses_versioned_public_result_envelope():
 
 
 def test_unknown_output_type_is_reported_not_swallowed():
-    """An unregistered type should log a clear error listing valid types."""
+    """An unregistered type fails preflight with a fixable diagnostic."""
     with tempfile.TemporaryDirectory() as td:
         tmpdir = Path(td)
         config = _write_project(tmpdir, "\noutputs:\n  - type: not_a_real_output\n")
@@ -112,17 +112,21 @@ def test_unknown_output_type_is_reported_not_swallowed():
         assert "Unknown output type" in combined
         # Available types should be surfaced so the mistake is fixable.
         assert "stdout" in combined
+        assert result.returncode == 1
+        assert "Building dataset" not in combined
 
 
-def test_output_entry_without_type_is_skipped():
-    """A malformed entry must not take the whole run down."""
+def test_output_entry_without_type_fails_preflight():
+    """Malformed configured work cannot be skipped and reported as success."""
     with tempfile.TemporaryDirectory() as td:
         tmpdir = Path(td)
         config = _write_project(tmpdir, "\noutputs:\n  - path: nowhere.csv\n")
         result = _run(tmpdir, config)
 
         assert "AttributeError" not in result.stderr, result.stderr
-        assert result.returncode == 0, result.stderr
+        assert result.returncode == 1, result.stderr
+        assert "requires a non-empty string 'type'" in result.stderr
+        assert "Building dataset" not in result.stderr
 
 
 @pytest.mark.parametrize(

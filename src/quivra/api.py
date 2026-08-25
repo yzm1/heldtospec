@@ -38,7 +38,8 @@ class ValidationResult:
         passed: True only when the pipeline exit code is success
         results: Polars DataFrame with all metric results
         violations: List of threshold violation dictionaries
-        exit_code: Exit code (0 = success, non-zero = issues)
+        exit_code: Overall exit code, including required-action policy
+        validation_exit_code: Data-quality exit code before result actions
         config: The resolved RootConfig that was validated
         config_identity: Deterministic SHA-256 identity of the resolved config
         metadata: Run identity, timing, and producer-specific metadata
@@ -50,6 +51,7 @@ class ValidationResult:
     results: pl.DataFrame
     violations: list[dict[str, Any]] = field(default_factory=list)
     exit_code: int = 0
+    validation_exit_code: int | None = None
     config: RootConfig | None = None
     config_identity: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
@@ -64,6 +66,10 @@ class ValidationResult:
     def __post_init__(self) -> None:
         """Make every constructed result a self-identifying envelope."""
         self.exit_code = int(self.exit_code)
+        if self.validation_exit_code is None:
+            self.validation_exit_code = self.exit_code
+        else:
+            self.validation_exit_code = int(self.validation_exit_code)
         self.passed = self.exit_code == ExitCode.SUCCESS
         self.metadata = dict(self.metadata)
         self.metadata.setdefault("run_id", str(uuid.uuid4()))
@@ -145,8 +151,14 @@ class ValidationResult:
         error: str | None = None,
         required: bool = False,
         details: Mapping[str, Any] | None = None,
+        failure_exit_code: int | ExitCode | None = None,
     ) -> None:
-        """Attach a post-validation action outcome without changing metric truth."""
+        """Attach an action outcome and apply required-action exit policy.
+
+        ``validation_exit_code`` preserves the data-quality decision. A failed
+        required action may make the overall process fail, but cannot rewrite
+        that original decision or any metric record.
+        """
         self.action_outcomes.append(
             {
                 "name": name,
@@ -156,6 +168,20 @@ class ValidationResult:
                 "details": dict(details or {}),
             }
         )
+        if status == "failure" and required and failure_exit_code is not None:
+            self.promote_exit_code(failure_exit_code)
+
+    def promote_exit_code(self, exit_code: int | ExitCode) -> None:
+        """Apply an overall failure without changing validation truth.
+
+        Runtime control-flow failures such as cancellation use this directly;
+        ordinary result actions reach it through ``record_action`` only when
+        the action was declared required.
+        """
+        candidate = int(exit_code)
+        if _exit_precedence(candidate) > _exit_precedence(self.exit_code):
+            self.exit_code = candidate
+            self.passed = False
 
     def __repr__(self) -> str:
         return (
@@ -169,8 +195,16 @@ class ValidationResult:
         payload = {
             "schema_version": self.schema_version,
             "status": self.status,
+            "validation_status": _status_for_exit_code(
+                int(
+                    self.validation_exit_code
+                    if self.validation_exit_code is not None
+                    else self.exit_code
+                )
+            ),
             "passed": self.passed,
             "exit_code": self.exit_code,
+            "validation_exit_code": self.validation_exit_code,
             "total_results": len(self.results),
             "config_identity": self.config_identity,
             "metadata": self.metadata,
@@ -386,6 +420,29 @@ def _status_for_exit_code(exit_code: int) -> str:
         int(ExitCode.CANCELLED): "cancelled",
     }
     return statuses.get(int(exit_code), "unexpected_error")
+
+
+def _exit_precedence(exit_code: int) -> int:
+    """Return the normative severity rank for a semantic exit code.
+
+    This is deliberately not numeric order: threshold violations have code 3
+    but rank below partial execution (6), while configuration and plugin
+    failures outrank data and metric failures. Unknown codes are treated as
+    unexpected execution failures instead of either success or cancellation.
+    """
+    ranks = {
+        int(ExitCode.SUCCESS): 0,
+        int(ExitCode.THRESHOLD_VIOLATION): 1,
+        int(ExitCode.PARTIAL_SUCCESS): 2,
+        int(ExitCode.DATA_ERROR): 3,
+        int(ExitCode.METRIC_ERROR): 3,
+        int(ExitCode.UNEXPECTED_ERROR): 3,
+        int(ExitCode.CONFIG_ERROR): 4,
+        int(ExitCode.PLUGIN_ERROR): 4,
+        int(ExitCode.TIMEOUT_ERROR): 5,
+        int(ExitCode.CANCELLED): 6,
+    }
+    return ranks.get(int(exit_code), 3)
 
 
 def _config_identity(config: RootConfig) -> str:
