@@ -36,3 +36,24 @@ def test_extension_build_backend_supports_pep_639(name):
         requirements = tomllib.load(stream)["build-system"]["requires"]
 
     assert requirements == ["setuptools>=80.3.1"]
+
+
+def test_the_package_list_matches_what_is_actually_shipped():
+    """`PACKAGES` is written out by hand and nothing derives it, so a fourth
+    distribution added under `packages/` would ship with none of the metadata
+    above checked - SPDX licence, classifiers, requires-python, the lot.
+
+    Deriving the list here instead of in the parametrize keeps the failure
+    legible: parametrising over the filesystem would silently start passing on
+    an empty directory, whereas this says which package is unaccounted for.
+    """
+    shipped = {
+        path.name
+        for path in (REPO_ROOT / "packages").iterdir()
+        if (path / "pyproject.toml").is_file()
+    }
+    assert shipped, "no distributions found under packages/ - the scan is broken"
+    assert shipped == set(PACKAGES), {
+        "shipped but unchecked": sorted(shipped - set(PACKAGES)),
+        "listed but absent": sorted(set(PACKAGES) - shipped),
+    }

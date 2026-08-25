@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 422 |
+| Numbered findings recorded chronologically | 424 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -13604,33 +13604,58 @@ judged.
 Files covered by this entry: `.github/workflows/ci.yml`,
 `packages/quivra-llm/pyproject.toml`, `packages/quivra-ml/pyproject.toml`,
 `packages/quivra-stats/pyproject.toml`, and
-`tests/unit/test_quality_workflows.py`.
+`tests/unit/test_quality_workflows.py`, plus
+`tools/export_dependency_audit_requirements.py` and
+`tests/unit/test_dependency_audit_requirements.py`.
 
 **Codex rescan — `.github/workflows/ci.yml`:** Finding 416 (fixed) came from
 reconciling the installed-artifact job with the now-explicit stats compatibility
 contract. The workflow is YAML-parseable, its satellite build and smoke phases
 are separate, and exact wheels now run each package's tests on every supported
 Python version. Each sdist also receives a clean-environment install smoke on
-Python 3.12.
+Python 3.12. Finding 423 (fixed) additionally replaces the core-environment-only
+dependency scan with six strict, independently reported runtime graphs.
 
 **Codex rescan — `packages/quivra-llm/pyproject.toml`:** The unique
 `quivra_llm` metric entry point remains declared. Its supported-Python
 classifiers now include 3.14 and are mechanically matched to core's support
-matrix.
+matrix. Both its base closure and its `all` runtime-extra closure are now
+dependency-audited.
 
 **Codex rescan — `packages/quivra-ml/pyproject.toml`:** The unique `quivra_ml`
 metric entry point remains declared. Its supported-Python classifiers now
-include 3.14 and are mechanically matched to core's support matrix.
+include 3.14 and are mechanically matched to core's support matrix. Its
+scikit-learn runtime closure is now independently audited together with core's
+base dependencies.
 
 **Codex rescan — `packages/quivra-stats/pyproject.toml`:** The distribution is
 described as the direct-import compatibility package it now is, advertises the
 same supported Python versions as core, and intentionally declares no metric
-entry point.
+entry point. Its scipy runtime closure is now independently audited together
+with core's base dependencies.
 
 **Codex rescan — `tests/unit/test_quality_workflows.py`:** The workflow tests
 now derive supported Python versions from core metadata, compare every
 satellite manifest and plugin expectation, require exact wheel and sdist
-installation commands, and pin both artifact dependencies of the smoke job.
+installation commands, pin both artifact dependencies of the smoke job, and
+require the security job to export, audit, retain, and finish every discovered
+graph even when an earlier graph fails.
+
+**Codex rescan — `tools/export_dependency_audit_requirements.py`:** The new
+exporter discovers core and every satellite manifest instead of maintaining a
+second package list. It expands local distribution references into their
+third-party dependencies, validates local version constraints, excludes the
+local distributions themselves from PyPI vulnerability lookup, and emits
+deterministic requirements plus a provenance manifest. Runtime optional groups
+must have an `all` aggregate containing their union; `dev` and `docs` are
+explicitly classified as development-only rather than represented as shipped
+runtime graphs.
+
+**Codex rescan — `tests/unit/test_dependency_audit_requirements.py`:** Three
+tests pin all six current graphs and their significant dependencies, reject a
+runtime extra with no audited aggregate, prove no local distribution leaks into
+the PyPI inputs, and compare the written manifest and requirement files with the
+in-memory graph.
 
 **Finding 416 — HIGH (fixed): the stats shadowing repair made the blocking
 extension job fail on every clean CI run, while satellite artifacts were tested
@@ -13735,6 +13760,38 @@ core's `ks_test` and `population_stability_index`, and
 removal then broke the blocking extension job in CI — recorded by the other
 session as its finding 416 — which is a fair reminder that removing a duplicate
 registration is not a self-contained change.
+
+**Finding 423 — HIGH (fixed): the dependency-vulnerability gate omitted every
+satellite distribution and every shipped runtime extra.** The security job
+installed `pip-audit` beside an editable core base install and audited that
+environment. It therefore did not contain ML's scikit-learn closure, stats'
+scipy closure, LLM's provider and embedding extras, or any of core's optional
+runtime integrations. It also mixed the audit tool's own dependencies into the
+result. A successful scan was not evidence for most of what the repository
+publishes.
+
+Using `pip-audit` directly on each satellite manifest is not a repair: all
+three depend on the local `quivra` distribution, which is intentionally not
+resolved from PyPI during this pre-release check. With `--strict`, that approach
+fails dependency collection before it can audit the third-party closure. The
+failed reproduction was retained in the reasoning for the implementation
+rather than weakened with a non-strict scan.
+
+The exporter now derives local project names and requirements from the root and
+every `packages/*/pyproject.toml`, recursively replaces local requirements with
+their third-party dependencies, and validates that local versions satisfy the
+declared constraints. It emits six graphs: base and `all` for core and LLM, plus
+base graphs for ML and stats. The aggregate check makes adding a runtime extra
+without adding it to `all` a hard error, while development-only `dev` and
+`docs` groups are named explicitly in the evidence manifest rather than
+silently omitted.
+
+CI audits all six inputs with strict collection, accumulates failures so one
+bad graph does not suppress the remaining reports, and uploads the exact input
+requirements, provenance manifest, and JSON results even on failure. A live
+run on 2026-08-25 resolved all six graphs and found no known vulnerabilities.
+This is a current-resolution check, not a claim that every older version allowed
+by an open lower bound is vulnerability-free.
 
 
 ## Release identity workflow and changelog
@@ -13876,3 +13933,23 @@ check — the failure mode behind findings 408 and 413. `test_the_sweep_finds_
 something_to_check` asserts the scan locates at least one call site, and says in
 its message what to do if it legitimately finds none: delete the file rather
 than keep a green test that looks at nothing.
+
+
+**Finding 424 — LOW (fixed by a test): the extension metadata checks covered a
+list of three packages written out by hand.** `test_extension_metadata.py`
+parametrises over `PACKAGES = ("quivra-llm", "quivra-ml", "quivra-stats")`, and
+nothing derived or verified that tuple. A fourth distribution added under
+`packages/` would ship with none of those checks applied — SPDX licence
+metadata, classifiers, `requires-python`.
+
+The same shape as finding 423's `MODULES` list, and the reason for looking:
+a sweep of every module-level string collection in `tests/` turned up fourteen,
+of which most are legitimately fixed *inputs* — hostile names, random seeds,
+shell names — and a handful **bound what gets checked**. Those are the ones that
+go stale silently.
+
+Fixed with a guard that derives the shipped set from the filesystem and compares
+it, rather than by parametrising over the filesystem directly. That distinction
+matters: parametrising over a directory scan starts passing quietly if the scan
+returns nothing, whereas this fails with the package named. Teeth: adding a
+fourth package reports `{'shipped but unchecked': ['quivra-planted']}`.
