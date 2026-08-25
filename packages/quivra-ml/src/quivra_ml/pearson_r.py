@@ -4,11 +4,32 @@ import polars as pl
 
 from quivra.log import logger
 from quivra.metric_result import MetricResult
-from quivra.registry import register
 
 
-@register
 class PearsonR:
+    """Per-predictor Pearson correlation, returned in `details`.
+
+    **Deliberately not registered.** `quivra.metrics.correlation.pearson_r`
+    already registers the name `pearson_r`, and this class declared the same
+    `name` and registered through the `quivra.metrics` entry-point group -
+    which discovery loads *after* the built-ins, so this copy won and
+    installing `quivra-ml` overwrote core's metric with a weaker one:
+
+        core : value=1.0   details = correlations, strongest_predictor,
+                                     strongest_r, target
+        this : value=None  details = a, b        (raw column names)
+
+    `value=None` left the threshold layer nothing to compare, so every
+    `min:`/`max:` rule written against `pearson_r` stopped being evaluated
+    rather than failing, and core documents `details['correlations']` as always
+    present, which this shape does not provide.
+
+    The class is kept, unregistered, because it is part of this package's
+    public surface and its own behaviour is exercised directly by this
+    package's tests. What is removed is only the registration that let it
+    displace core's implementation.
+    """
+
     name = "pearson_r"
 
     def __call__(self, X: pl.LazyFrame, y: pl.Series) -> MetricResult:
@@ -51,5 +72,3 @@ class PearsonR:
             results[col] = float(corr_val) if corr_val is not None else None
 
         return MetricResult(value=None, details=results)
-
-        return results

@@ -105,7 +105,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 248 |
 | Current paths with an inline rescan marker | 248 of 248 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 398 |
+| Numbered findings recorded chronologically | 401 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -12132,3 +12132,340 @@ reason it did not become a false HIGH finding. Second: that
 `ResearchSourceUrlValidity` was a double registration — it is a deliberate,
 documented back-compat shim (`_DeprecatedResearchSourceUrlValidity`) that warns
 and forwards. Both cost more to check than to assert, which is the point.
+
+
+## `packages/` — the three companion distributions (16 source files, 1,579 LOC)
+
+Files covered by this entry so far: `packages/quivra-stats/pyproject.toml`,
+`packages/quivra-stats/src/quivra_stats/__init__.py`,
+`packages/quivra-stats/src/quivra_stats/metrics.py`,
+`packages/quivra-ml/pyproject.toml`,
+`packages/quivra-ml/src/quivra_ml/__init__.py`,
+`packages/quivra-ml/src/quivra_ml/pearson_r.py`,
+`packages/quivra-ml/src/quivra_ml/linreg_r2.py`,
+`packages/quivra-llm/pyproject.toml`, `packages/quivra-llm/README.md`,
+`packages/quivra-llm/src/quivra_llm/__init__.py`,
+`packages/quivra-llm/src/quivra_llm/base.py`,
+`packages/quivra-llm/src/quivra_llm/embeddings.py`,
+`packages/quivra-llm/src/quivra_llm/llm_judge.py`,
+`packages/quivra-llm/src/quivra_llm/performance_metrics.py`,
+`packages/quivra-llm/src/quivra_llm/providers/__init__.py`,
+`packages/quivra-llm/src/quivra_llm/providers/openai_provider.py`,
+`packages/quivra-llm/src/quivra_llm/quality_metrics.py`,
+`packages/quivra-llm/src/quivra_llm/reasoning_checks.py`,
+`packages/quivra-llm/src/quivra_llm/semantic_metrics.py`,
+`packages/quivra-llm/src/quivra_llm/utils.py`.
+
+**A scope gap, stated plainly.** This audit's Method section declares its tree
+as `src/quivra`, and its inventory test enforces exactly that. But `packages/`
+is not test scaffolding — it is three separately-published distributions
+(`quivra-llm`, `quivra-ml`, `quivra-stats`, 16 source files, 1,579 LOC) that
+register into core through the `quivra.metrics` entry-point group and are built,
+tested and `twine check`ed by the `extensions` matrix in `.github/workflows/ci.yml`.
+It ships. Before this entry it had **zero** mentions in this document. The
+248-file coverage claim was accurate for what it measured and silent about what
+it did not — which is the failure mode this audit keeps finding elsewhere, so
+it is recorded here rather than quietly widened.
+
+**Finding 399 — HIGH (fixed): `packages/quivra-stats` is a stale fork of two
+core metrics, and installing it replaces core's fixed implementations with the
+unfixed ones.** This is the finding; the NaN bug below is what the staleness
+cost.
+
+`src/quivra/metrics/stats.py` already defines `ks_test` and
+`population_stability_index`. `packages/quivra-stats` defines two classes with
+**the same two `name` attributes**, and registers them through the
+`quivra.metrics` entry-point group. Metric discovery loads built-ins first and
+entry points second, and `register` lets the later one win, so the extension
+overwrites core. Measured:
+
+```
+after core discovery     ks_test -> quivra.metrics.stats
+after quivra-stats loads ks_test -> quivra_stats.metrics
+core implementation replaced: True
+```
+
+To its credit `register` does log
+`Re-registering metric 'ks_test' with DIFFERENT metadata (overwriting previous
+definition)` — this is **not** a silent swap, and saying otherwise would
+overstate it. But it is one discovery-time log line among many, and it does not
+say what was actually lost.
+
+**What was lost.** Core's `KSTest` guards the series *after* dropping nulls, and
+its comment states the defect exactly: "the guard used to run before nulls were
+dropped, so an all-null column passed it and reached scipy". Core was fixed
+earlier in this audit. The extension copy still carried the pre-fix code:
+
+```python
+act_data = data[actual].drop_nulls()
+exp_data = data[expected].drop_nulls()
+
+if len(data) == 0:                      # the frame, not the series
+    return MetricResult(value=None, error="Empty DF")
+```
+
+A column of three nulls has `len(data) == 3`, so the guard passed, scipy
+received an empty array, and the metric returned `MetricResult(value=nan,
+error=None)` — a **silent success**. Measured end to end:
+
+```
+KSTest, all-null column -> value=nan  error=None
+  threshold max: 0.1    -> 0 violations  => run PASSES
+  threshold min: 0.0    -> 0 violations  => run PASSES
+```
+
+Every comparison against NaN is False, so `nan > rule.max` and `nan < rule.min`
+both mean "no violation": the worst state data can be in produced a green run.
+Worse, the bound types disagreed — at HEAD an `eq` rule *did* fire on the same
+value, because `nan != 1.0` is True. One absent measurement, a pass under two
+bounds and a failure under the third.
+
+So the practical shape is: a user on core alone was fine; a user who installed
+`quivra-stats` to get statistical metrics **silently downgraded two metrics they
+already had** and reacquired a fixed bug.
+
+**Fixed in two places, deliberately.** The extension's `KSTest` now guards
+`act_data`/`exp_data` and names which side was empty and how many values each
+side held, because `"Empty DF"` did not. After the fix the two implementations
+agree on all seven scenarios I compared — identical, drifted, categorical,
+all-null, constant, single-row, and unseen-category — so this is parity, not a
+patch that happens to pass. The systemic fix is in `validation/thresholds.py`:
+`_coerce_numeric_value` now maps NaN to `None`, routing it into the guard that
+*already existed* for non-numeric values, which warns that the rule did not run.
+That guard's own comment had already made the argument — "the user wrote a gate,
+and nothing said it did not run" — and NaN slipped past it only because NaN is a
+float. The threshold layer should not depend on every present and future metric
+avoiding NaN.
+
+**Infinity is deliberately left gateable.** `inf > 0.1` is True, so an infinite
+value is a real result rather than an absent one, and a test pins that so the
+fix cannot quietly widen into rejecting everything unusual.
+
+**Not fixed, because it is a maintainer decision:** whether
+`packages/quivra-stats` should exist at all now that core ships the same two
+metrics under the same names. Deduplicating means either deleting the
+distribution or renaming its metrics, and both are breaking changes for anyone
+who installed it. Recorded, not chosen.
+
+**A survey I ran, got wrong, and re-ran — recorded because the wrong version was
+convincing.** To decide whether the systemic fix was justified I swept the
+registry for other NaN producers and got "count: 0". That result was worthless:
+I had called metrics as `inst(lf, "a")` when `ColumnMean.__call__(self, df)`
+takes the frame alone, so ~50 metrics raised `TypeError` and were counted as
+"no NaN" rather than "never ran". Re-run correctly, the real answer is more
+useful: polars-backed metrics return `value=None` on an all-null column
+(`column_mean`, `column_stddev`, `column_min`, `column_max`), which the existing
+guard already catches. **scipy returns NaN where polars returns None** — which
+is why the NaN producer lived in the scipy-backed code.
+
+**A second error, caught the same way.** I first wrote this entry claiming the
+extension's sibling `PopulationStabilityIndex` was the only comparison worth
+making, and separately asserted as `verified_clean` that "both metrics appear in
+`_REGISTRY` after discovery, therefore the entry point resolves." Both metrics
+*do* appear — **from `quivra.metrics.stats`, because `quivra_stats` is not
+installed in this environment and the `quivra.metrics` entry-point group is
+empty here.** The observation was real and the inference from it was wrong, and
+checking why the two disagreed is what uncovered the duplicate-registration
+finding above. The lesson is the one this document keeps relearning: a passing
+observation is not a verified mechanism.
+
+**Tests: 45 added, 9 with teeth.** Nine in `tests/unit/` for the threshold layer
+(4 fail at HEAD), six in `packages/quivra-stats/tests/` for the null handling
+(3 fail at HEAD), and thirty for **parity with core** (2 fail at HEAD).
+
+The parity file is the one that matters for this finding. It does not restate
+what either implementation should return — it runs both across seven scenarios
+and asserts they agree, so the *next* divergence fails in CI instead of
+shipping. Against the stale fork it reports exactly the defect:
+
+```
+all_null_actual: core errored but this package succeeded
+quivra_stats.metrics.KSTest returned NaN as a success on all_null_actual
+```
+
+It also pins the premise the finding rests on — that both classes carry the
+same `name`, which is what makes one shadow the other — so if the duplication
+is ever resolved by renaming, the test says so rather than silently passing.
+
+Three of the remaining tests are guards rather than reproductions: infinity must
+still gate, partial nulls must not be refused, and ordinary values and the
+documented boolean path must be untouched. The package tests do run in CI — the
+`extensions` matrix in `.github/workflows/ci.yml` installs `quivra` and then
+each distribution, and runs pytest against its own `tests/` directory, which is
+also what makes the parity comparison possible there.
+
+**verified_clean:**
+
+- **`quivra_stats/__init__.py` re-exports both metrics and both names resolve**,
+  checked the way finding 397's test checks core's. The omission that finding
+  was about does not exist here.
+- **The entry point `stats = "quivra_stats.metrics"` names a module, not a
+  package.** `_load_metrics_from_package_or_module` handles that case explicitly
+  — no `__path__`, so it imports the module and relies on the decorators firing
+  — and loading it by hand does register both metrics, which is how the
+  overwrite above was demonstrated. Stated as the mechanism, not inferred from
+  the names being present.
+- **`maintainers@quivra.dev`** in the authors block is the same placeholder
+  flagged earlier in this audit for the sibling distributions. Unchanged, and
+  still a maintainer decision.
+
+
+**Finding 400 — HIGH (fixed): `quivra-ml` shadows core's `pearson_r` too, and
+installing it made every threshold on that metric stop being evaluated.** The
+same defect as finding 399, in the second of the three distributions — which is
+what turns it from an incident into a pattern. I checked all three for name
+collisions rather than assuming:
+
+```
+quivra-ml     declares  2  collides with core: ['pearson_r']
+quivra-llm    declares  2  collides with core: none
+quivra-stats  declares  2  collides with core: ['ks_test', 'population_stability_index']
+```
+
+`quivra.metrics.correlation.pearson_r` is a substantial implementation whose
+docstring records an earlier fix from this same audit (its `value` used to be
+signed or absolute depending on the *shape* of the frame, so the same data gave
+opposite verdicts). `quivra_ml/pearson_r.py` declared `name = "pearson_r"` and
+registered through the entry-point group, so it won. Measured:
+
+```
+core : value=1.0   details keys = correlations, strongest_predictor,
+                                  strongest_r, target
+this : value=None  details keys = a, b        (raw column names)
+
+gate `min: 0.9`  core -> evaluated      this -> NOT EVALUATED
+```
+
+**Two distinct breakages, both in the families this audit keeps finding.**
+`value=None` gives the threshold layer nothing to compare, so a `min:`/`max:`
+rule on `pearson_r` did not fail — it stopped running, which is the
+gate-that-does-not-gate family. And core documents `details['correlations']` as
+always present while this copy put the per-column coefficients at the top level,
+so a consumer indexing that key raised `KeyError`: consumers reading keys
+producers never emit. The copy also lacked core's `min_abs_correlation`
+parameter entirely, and carried an unreachable `return results` after the
+`MetricResult` return.
+
+**Fixed surgically, and the first attempt was wrong.** I initially rewrote
+`PearsonR` to forward to core — parity by construction, which is what I did for
+`quivra-stats`. That broke **18 of the package's own tests**, which assert the
+flat `details` map and the absent `value`. Those tests are not incidental; they
+document the class's intended behaviour, and one is even named
+`test_pearson_r_correlation_returns_none_value`. The harm was never the class —
+it is the *registration* that let the class displace core's metric. So the fix
+removes only `@register` (and the dead statement), and the class keeps the
+behaviour its tests describe. A published package's documented semantics are
+not mine to redefine on the way past; the collision is.
+
+`linreg_r2` does **not** collide and is this package's genuine contribution, so
+it still registers — verified after the change, because a fix that quietly threw
+out what the package legitimately adds would be worse than the bug.
+
+**Also fixed: `linreg_r2` forwarded nulls straight to sklearn.** Its sibling
+`pearson_r.py` drops nulls pairwise; this one did not, so a null column produced
+this as the metric's error string:
+
+```
+Input X contains NaN. LinearRegression does not accept missing values encoded
+as NaN natively. For supervised learning, you might want to consider
+sklearn.ensemble.HistGradientBoostingClassifier and Regressor which accept
+missing values ... [500 characters, naming imputer pipelines]
+```
+
+Nulls are now dropped from predictors and target **together**, so the rows stay
+aligned — dropping them separately would shift the pairing and silently change
+the answer, and a test covers exactly that. Fewer than two surviving rows now
+reports how many rows there were before the drop, which the old
+"Insufficient data" message could not say.
+
+**Not fixed, because it is a maintainer decision:** whether these distributions
+should ship metrics that core already ships. Three packages, three name
+collisions in two of them, and the resolution — delete, rename, or make core
+defer — is a breaking change either way. Recorded, not chosen. What is fixed is
+the part that is unambiguously wrong: a package installed to *add* capability
+must not silently remove one.
+
+**Tests: 11 added, 7 with teeth.** They pin the cause, not just the symptom: one
+asserts the registered `pearson_r` still resolves to `quivra.metrics.correlation`,
+one asserts the two implementations genuinely disagree (which is *why* the
+registration had to go), and one greps the module for `@register` so re-adding
+the decorator fails even if discovery order changes. Against HEAD the first
+reports `pearson_r is registered from quivra_ml.pearson_r; this package is
+shadowing core again`.
+
+**verified_clean:**
+
+- **`quivra_ml/__init__.py` exports both classes and both resolve** — checked
+  the way finding 397's test checks core's.
+- **`linreg_r2`'s optional-dependency guard is correct** and names the
+  reinstall, matching the pattern core uses for scipy.
+- **`linreg_r2` returning `value=1.0` for a constant target** is sklearn's
+  documented `r2_score` convention, not a bug in this package. Recorded because
+  it is genuinely arguable for a data-quality tool — a degenerate column
+  scoring a perfect fit will pass a `min:` gate — but changing it would mean
+  diverging from sklearn's published semantics, which is a design decision
+  rather than an audit fix.
+
+
+**Finding 401 — MEDIUM (fixed): a metric named `_llm` scored text by its length
+and told users to configure an LLM client it never consults.**
+`reasoning_quality_assessment_llm` in `quivra-llm` logged
+
+```
+Metric 'reasoning_quality_assessment_llm' is experimental and requires LLM
+client setup.
+```
+
+and its implementation, in full, is:
+
+```python
+score = min(5, max(1, len(reasoning) // 50))
+```
+
+Nothing in `reasoning_checks.py` imports a provider, opens a connection, or
+reads an API key — verified by searching the module for `openai`, `LLMProvider`,
+`requests`, `httpx` and `urllib`, none of which appear. The warning asked users
+to set up something the metric never uses, and the name asserts a judgement it
+does not make. Longer text scores higher, so it rewards padding and cannot tell
+sound reasoning from verbose reasoning.
+
+**This is a fixed defect recurring in unaudited code.** Core's
+`ResearchSourceHallucinationProxy` had precisely this shape — a confident
+percentage under the word "hallucination" over a four-token substring check —
+and was corrected earlier in this audit by stating what the code does and
+keeping the registered name so existing configs keep loading. The same fix is
+applied here, for the same reason: renaming would break configs silently.
+
+**A second problem the docstring now records: the value is on a 1-5 scale.**
+`min: 0.8` is the natural rule to write if you assume a fraction, and it passes
+unconditionally, because the lowest score this metric can return is 1. That is a
+gate that cannot fail — the family this audit keeps finding — and a test pins it
+explicitly rather than leaving it as prose.
+
+**Tests: 9 added, 2 with teeth.** The important one re-derives the claim instead
+of restating it: it searches the module source for provider and HTTP imports, so
+if a real LLM call is ever added the "No LLM is involved" assertion fails and
+forces the docstring to be updated with it. The rest pin the 1-5 scale at both
+ends, that the registered name is unchanged, and that empty or blank input
+returns `None` rather than a score.
+
+**verified_clean — the rest of `quivra-llm`, and a suspicion that was wrong:**
+
+- **1,254 LOC across 11 files registering only two metrics looked like a large
+  block of unreachable code.** It is not. `llm_judge`, `llm_binary_judge`,
+  `llm_multi_criteria_judge`, `response_length`, `response_completeness`,
+  `json_validity`, `response_relevance`, `semantic_consistency`,
+  `embedding_drift`, `latency_check`, `token_count` and `cost_estimate` return
+  plain `int`/`float`, not `MetricResult` — they are library functions, not
+  metrics. And the README says so exactly: "The registered checks are
+  `reasoning_quality_assessment_llm` and `reasoning_consistency_heuristic`; the
+  other functions documented above are direct Python APIs." An earlier pass had
+  already corrected that page. The suspicion was reasonable and the answer was
+  that someone had got there first.
+- **`quivra-llm` shadows no core metric name.** Checked by loading it after
+  discovery and diffing the registry: two names added, none overwritten. It is
+  the one distribution of the three that does not collide — findings 399 and 400
+  cover the two that do.
+- **`ReasoningConsistencyHeuristic` is honestly named** — it says "heuristic",
+  and it is one. It also validates that `score` and `reasoning` columns exist and
+  returns an error result naming them rather than raising.

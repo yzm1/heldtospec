@@ -9,16 +9,35 @@ from quivra.registry import register
 
 @register
 class ReasoningQualityAssessmentLLM:
-    # ... (no changes needed here as df.columns was already avoided) ...
+    """(EXPERIMENTAL) Mean of a 1-5 **text-length** score over a reasoning column.
+
+    **No LLM is involved.** The name ends in `_llm` and the metric used to log
+    "is experimental and requires LLM client setup", while the implementation
+    is, in full::
+
+        score = min(5, max(1, len(reasoning) // 50))
+
+    Nothing in this module imports a provider, opens a connection, or reads an
+    API key; the warning asked users to configure something the metric never
+    consults, and the name asserts a judgement it does not make. Longer text
+    scores higher, so the metric rewards padding and cannot distinguish sound
+    reasoning from verbose reasoning.
+
+    `quivra.metrics.network.source_validation.ResearchSourceHallucinationProxy`
+    in core had exactly this defect and was corrected the same way: state what
+    the code does, keep the registered name so existing configs keep loading.
+    Renaming would silently break them, which is the failure mode this audit
+    keeps finding.
+
+    **The value is on a 1-5 scale, not 0-1.** `min: 0.8` — the natural rule to
+    write if you assume a fraction — passes unconditionally, because the lowest
+    score this metric can return is 1. Returns `None` when no non-empty string
+    is present.
+    """
+
     name = "reasoning_quality_assessment_llm"
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
-        from quivra.log import logger
-
-        logger.warning(
-            f"Metric '{self.name}' is experimental and requires LLM client setup."
-        )
-
         # FIXED: Use collect_schema()
         schema_names = df.collect_schema().names()
         if not schema_names:

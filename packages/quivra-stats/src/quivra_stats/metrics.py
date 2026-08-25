@@ -181,8 +181,24 @@ class KSTest:
             act_data = data[actual].drop_nulls()
             exp_data = data[expected].drop_nulls()
 
-            if len(data) == 0:
-                return MetricResult(value=None, error="Empty DF")
+            # Guard the *deduplicated* series, not the frame. Testing
+            # `len(data)` only caught a frame with no rows at all: a column of
+            # three nulls has len(data) == 3, so an all-null column reached
+            # `ks_2samp` with an empty array and scipy returned NaN. That NaN
+            # was reported as `MetricResult(value=nan, error=None)` - a silent
+            # success - and every threshold comparison against NaN is False, so
+            # a 100% null column passed a drift gate in either direction.
+            #
+            # `PopulationStabilityIndex` in this same module already checks the
+            # post-`drop_nulls` lengths; this is the sibling that did not.
+            if len(act_data) == 0 or len(exp_data) == 0:
+                return MetricResult(
+                    value=None,
+                    error=(
+                        f"No non-null values to compare: '{actual}' has "
+                        f"{len(act_data)}, '{expected}' has {len(exp_data)}"
+                    ),
+                )
 
             if not (act_data.dtype.is_numeric() and exp_data.dtype.is_numeric()):
                 return MetricResult(value=None, error="Requires numeric data")

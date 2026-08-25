@@ -1,3 +1,4 @@
+import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -18,6 +19,23 @@ class ThresholdViolation:
     message: str | None = None
 
 
+def _not_nan(value: float) -> float | None:
+    """`None` for NaN, the value otherwise.
+
+    NaN is the one float that cannot be gated. Every comparison against it is
+    False, so `nan < rule.min` and `nan > rule.max` both say "no violation" and
+    a rule the user wrote reports success. `scipy` returns NaN where polars
+    returns None - `ks_test` on an all-null column yields
+    `MetricResult(value=nan, error=None)`, a silent success - so the caller's
+    existing `None` guard, which warns that the gate did not run, never saw it.
+    Mapping NaN onto that guard is the whole fix.
+
+    Infinity is deliberately left alone: `inf > 0.1` is True, so an infinite
+    value gates correctly and is a real result rather than an absent one.
+    """
+    return None if math.isnan(value) else value
+
+
 def _coerce_numeric_value(value: Any) -> float | None:
     import json
 
@@ -32,11 +50,11 @@ def _coerce_numeric_value(value: Any) -> float | None:
         try:
             parsed = json.loads(value)
             if isinstance(parsed, (int, float)) and not isinstance(parsed, bool):
-                return float(parsed)
+                return _not_nan(float(parsed))
         except Exception:
             pass
         try:
-            return float(value)
+            return _not_nan(float(value))
         except Exception:
             return None
 
@@ -49,7 +67,7 @@ def _coerce_numeric_value(value: Any) -> float | None:
         return 1.0 if value else 0.0
 
     if isinstance(value, (int, float)):
-        return float(value)
+        return _not_nan(float(value))
 
     return None
 

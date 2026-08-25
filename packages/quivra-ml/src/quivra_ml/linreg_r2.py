@@ -25,37 +25,39 @@ class LinRegR2:
             )
 
         try:
-            # Collect data to memory for sklearn
-            # Warning: Materializes full dataset. 1B rows will crash.
-            # Ideally we should sample or use incremental learning (SGDRegressor)
-            # but for now we follow the simple contract.
-
-            # X is a LazyFrame, we need to collect it.
-            # y is a Series (already materialized? Or lazy?)
-            # The evaluator passes materialized Series for 'y' usually?
-            # In quivra.evaluator, y is typically passed as pl.Series if coming from a tuple.
-
+            # Materialises the full dataset for sklearn. A very large frame
+            # will not fit; sampling or SGDRegressor would be the fix, and
+            # neither is in scope here.
             df_X = X.collect() if isinstance(X, pl.LazyFrame) else X
 
-            # If y is lazy, collect it (unlikely for Series but possible in some arch)
-            y_data = y
-
-            # Prepare X and y
-            # Sklearn expects (n_samples, n_features)
-            X_numpy = df_X.to_numpy()
-            y_numpy = y_data.to_numpy()
-
-            # Check dimensions
-            if X_numpy.shape[0] != y_numpy.shape[0]:
+            if df_X.height != len(y):
                 return MetricResult(
                     value=None,
-                    error=f"Shape mismatch: X={X_numpy.shape[0]}, y={y_numpy.shape[0]}",
+                    error=f"Shape mismatch: X={df_X.height}, y={len(y)}",
                 )
 
-            if X_numpy.shape[0] < 2:
+            # Drop rows with a null in any predictor or in the target, and drop
+            # them *together* so the two stay row-aligned. Without this, nulls
+            # reached sklearn as NaN and the metric's error was a 500-character
+            # sklearn message recommending imputer pipelines - which says
+            # nothing about which column was at fault. `pearson_r` in this same
+            # package already dropped nulls; this sibling did not.
+            target = "__quivra_ml_target__"
+            while target in df_X.columns:  # pragma: no cover - defensive
+                target += "_"
+            paired = df_X.with_columns(y.rename(target)).drop_nulls()
+
+            if paired.height < 2:
                 return MetricResult(
-                    value=None, error="Insufficient data for regression (< 2 samples)"
+                    value=None,
+                    error=(
+                        "Insufficient data for regression (< 2 samples with no "
+                        f"nulls; {df_X.height} row(s) before dropping nulls)"
+                    ),
                 )
+
+            X_numpy = paired.drop(target).to_numpy()
+            y_numpy = paired.get_column(target).to_numpy()
 
             reg = LinearRegression()
             reg.fit(X_numpy, y_numpy)
