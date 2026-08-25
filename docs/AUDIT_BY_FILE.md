@@ -105,7 +105,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 248 |
 | Current paths with an inline rescan marker | 248 of 248 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 405 |
+| Numbered findings recorded chronologically | 406 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -12734,3 +12734,68 @@ rather than an accident.
   not flag itself.
 - **Non-UTF8 and missing paths are skipped deliberately**, which is right for a
   hook fed a list of changed files that may include deletions.
+
+
+## `benchmarks/` — the CI performance gate (16 Python files, 3,950 LOC)
+
+Files covered by this entry: `benchmarks/__init__.py`, `bench_1brc.py`,
+`bench_all_formats.py`, `bench_batching.py`, `bench_column_pruning.py`,
+`bench_glob.py`, `bench_ingest.py`, `bench_metrics.py`, `bench_sampling.py`,
+`bench_sink_vs_write.py`, `bench_streaming.py`, `check_regression.py`,
+`ci_runner.py`, `generate_1b_data.py`, `generate_test_data.py`,
+`memory_utils.py`.
+
+All 16 compile and import cleanly. This tree matters more than a benchmark
+directory usually would, because `.github/workflows/ci.yml` runs
+`ci_runner.py` and then `check_regression.py --tolerance-percent 35` as a
+**blocking gate** on every push, with no `continue-on-error`.
+
+**The gate was exercised end to end rather than read.** `ci_runner.py` produced
+a live report and `check_regression.py` compared it against the committed
+baseline: eight metrics, all `OK`, exit 0, no `MISSING` and no `NEW`. The
+tooling works.
+
+**Finding 406 — MEDIUM (fixed by a test): the gate's coverage is a
+hand-maintained file, and nothing checked it stayed complete.**
+`compare_reports` reports a metric with no baseline entry as `NEW: <name> has no
+baseline yet` and `NEW` never fails. That is correct in itself — a genuinely new
+metric has nothing to regress against. The consequence is that the gate only
+covers what `benchmark_baseline.json` happens to contain. Measured, by deleting
+one of its eight entries:
+
+```
+NEW: ingest_csv_100000 has no baseline yet
+No benchmark regressions detected.        exit 0
+
+... and with that same metric made 10x slower:
+No benchmark regressions detected.        exit 0
+```
+
+**A tenfold regression passing a green gate**, because one line went missing
+from a JSON file. Silently gating less is indistinguishable from gating — the
+family this audit keeps returning to, here reached by editing data rather than
+code.
+
+**Fixed with a test rather than a code change**, because the runtime behaviour
+is right: `check_regression.py` cannot invent a baseline it was not given, and
+failing on `NEW` would block every legitimately added metric. What was missing
+was anything asserting the baseline stays in step with the runner. The new test
+re-derives the expected names by running `ci_runner` with its measurement
+stubbed out — a hard-coded list would drift from the runner exactly the way the
+baseline did — and asserts three things: every emitted metric is gated, no
+stale entry names a metric the runner stopped emitting, and the unit and
+direction agree on both sides.
+
+**Tests: 5 added, 1 with teeth.** Only one fails against a gutted baseline
+because the other four assert invariants that hold today and would fail on a
+*future* edit; that is the point of them. The teeth check restored the baseline
+byte for byte, confirmed by `git diff`.
+
+**verified_clean — `check_regression.py` was already well covered.**
+`tests/unit/test_benchmark_regression.py` has 11 tests, and between them they
+pin fail-closed on a missing report, malformed and duplicate records,
+non-finite and negative values, both directions, per-metric tolerance
+overriding the default, and unit/direction drift failing the comparison. The
+module also rejects `bool` as a number and handles a zero baseline explicitly
+in both directions. Its gap was coverage of the *baseline data*, not of the
+code — which is why finding 406 is a test and not a patch.
