@@ -206,6 +206,7 @@ class PipelineExecutor:
         sampling_config: SamplingConfig | None = None,
         on_progress: ProgressCallback | None = None,
         planned_sources: Mapping[str, tuple[pl.LazyFrame, float]] | None = None,
+        planned_source_errors: Mapping[str, str] | None = None,
     ) -> RunResult:
         start_time = time.time()
 
@@ -242,8 +243,14 @@ class PipelineExecutor:
                     try:
                         lf, duration = planned_sources[ds_def.name]
                     except KeyError as error:
+                        detail = (
+                            planned_source_errors.get(ds_def.name)
+                            if planned_source_errors is not None
+                            else None
+                        )
                         raise RuntimeError(
-                            f"Execution plan has no resolved source '{ds_def.name}'"
+                            detail
+                            or f"Execution plan has no resolved source '{ds_def.name}'"
                         ) from error
                 else:
                     lf = build_dataset(

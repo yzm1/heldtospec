@@ -8,7 +8,7 @@ from quivra.actions import ResultAction
 from quivra.cancellation import CancellationToken, OperationCancelledError
 from quivra.cli.runner import run_pipeline
 from quivra.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
-from quivra.errors import ConfigError, ExitCode
+from quivra.errors import ConfigError, DataIngestError, ExitCode
 from quivra.hooks.base import PipelineHook
 from quivra.metric_loader import discover_and_load_all_metrics
 from quivra.pipeline_executor import PipelineExecutor
@@ -220,6 +220,79 @@ def test_runtime_consumes_the_planned_source_graph_without_reloading():
     assert planned.call_count == 1
     assert result.exit_code == ExitCode.SUCCESS
     assert result.metadata["plan_id"]
+
+
+def test_allow_partial_plan_records_failed_source_and_runs_independent_work():
+    config = RootConfig(
+        data_sources=[
+            DataSourceDefinition(
+                name=name,
+                files=[FileSource(alias="input", path=f"{name}.csv")],
+            )
+            for name in ("healthy", "broken")
+        ],
+        analysis_tasks=[
+            AnalysisTask(
+                name=f"check_{name}",
+                dataset=name,
+                scope="table",
+                checks=["row_count"],
+            )
+            for name in ("healthy", "broken")
+        ],
+        degradation={"continue_on_error": True},
+    )
+
+    def source_builder(source, **kwargs):
+        if source.name == "broken":
+            raise DataIngestError("source is unavailable")
+        return pl.DataFrame({"id": [1, 2]}).lazy()
+
+    plan = build_execution_plan(
+        config,
+        degradation_mode="allow_partial",
+        source_builder=source_builder,
+    )
+    assert [source.name for source in plan.sources] == ["healthy"]
+    assert [(failure.name, failure.error) for failure in plan.source_failures] == [
+        ("broken", "source is unavailable")
+    ]
+    assert plan.source_errors() == {"broken": "DataIngestError: source is unavailable"}
+    repeated = build_execution_plan(
+        config,
+        degradation_mode="allow_partial",
+        source_builder=source_builder,
+    )
+    assert repeated.plan_id == plan.plan_id
+
+    with patch("quivra.planning.build_dataset", side_effect=source_builder):
+        result = run_pipeline(config)
+
+    assert result.exit_code == ExitCode.PARTIAL_SUCCESS
+    assert [record["task"] for record in result.records] == [
+        "check_healthy",
+        "check_broken",
+    ]
+    assert [record["metric"] for record in result.records] == [
+        "row_count",
+        "DATASOURCE_ERROR",
+    ]
+    assert [(task["name"], task["status"]) for task in result.task_outcomes] == [
+        ("check_healthy", "success"),
+        ("check_broken", "skipped"),
+    ]
+
+
+def test_allow_partial_never_downgrades_a_configuration_error():
+    def invalid_source(*args, **kwargs):
+        raise ConfigError("source declaration is invalid")
+
+    with pytest.raises(ConfigError, match="source declaration is invalid"):
+        build_execution_plan(
+            _config(),
+            degradation_mode="allow_partial",
+            source_builder=invalid_source,
+        )
 
 
 def test_planning_honors_cancellation_before_source_work():

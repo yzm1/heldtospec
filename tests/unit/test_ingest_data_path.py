@@ -99,7 +99,10 @@ validate:
 
 class TestAnUnresolvableDataPathStops:
     def test_a_typo_does_not_produce_a_green_run(self, tmp_path):
-        assert _run(tmp_path, "results.itemss").exit_code != 0
+        from quivra.errors import DataIngestError
+
+        with pytest.raises(DataIngestError, match="results.itemss"):
+            _run(tmp_path, "results.itemss")
 
     def test_a_correct_path_still_navigates(self, tmp_path):
         """The risk of the change is breaking paths that worked."""

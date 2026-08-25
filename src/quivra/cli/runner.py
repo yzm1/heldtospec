@@ -232,6 +232,7 @@ def run_pipeline(
             sampling_config=sampling_config,
             on_progress=on_progress,
             planned_sources=plan.source_frames(),
+            planned_source_errors=plan.source_errors(),
         )
     except BaseException:
         health.record_run_complete(

@@ -201,8 +201,8 @@ validate:
             assert failure.text, "failure element has no text content"
 
 
-def test_junit_ci_integration_error():
-    """Test JUnit output with validation errors produces valid CI XML with errors."""
+def test_junit_preflight_error_does_not_run_output_actions():
+    """A semantic config failure occurs before any output action can run."""
     with tempfile.TemporaryDirectory() as tmpdir:
         tmpdir_path = Path(tmpdir)
 
@@ -253,24 +253,8 @@ validate:
         # Should fail
         assert result.returncode != 0, "Expected validation to fail"
 
-        # Verify JUnit file was created
-        assert junit_path.exists(), "JUnit XML file not created"
-
-        # Validate XML structure
-        import xml.etree.ElementTree as ET
-
-        tree = ET.parse(junit_path)
-        root = tree.getroot()
-
-        # Verify required JUnit structure
-        assert root.tag == "testsuites"
-
-        # Check for error or failure counts
-        errors = int(root.attrib.get("errors", "0"))
-        failures = int(root.attrib.get("failures", "0"))
-        assert errors + failures > 0, (
-            f"Expected errors or failures > 0, got errors={errors}, failures={failures}"
-        )
+        assert not junit_path.exists()
+        assert "nonexistent_metric" in result.stdout + result.stderr
 
 
 def test_junit_parseable_by_xmllint():

@@ -29,14 +29,14 @@ from .config import AnalysisTask, FileSource, RootConfig
 from .config.utils import get_all_metrics_from_task, parse_metric_spec
 from .dag import build_dataset
 from .document import _parse_json_path, load_document
-from .errors import ConfigError
+from .errors import ConfigError, OperationCancelledError, PluginError
 from .hooks.base import PipelineHook
 from .plugin_contract import discover_entry_points
 from .registry import get_metric_metadata
 from .retry import RetryPolicy
 from .sampling import SamplingConfig
 from .scopes.strategies import get_scope
-from .timeout import NullTimeoutContext, TimeoutContext
+from .timeout import NullTimeoutContext, TimeoutContext, TimeoutExpiredError
 from .validator import validate_metric_capabilities, validate_metric_parameters
 
 
@@ -71,6 +71,17 @@ class PlannedSource:
     plugins: tuple[PluginIdentity, ...]
     setup_duration_seconds: float
     frame: pl.LazyFrame = field(repr=False, compare=False)
+
+
+@dataclass(frozen=True, slots=True)
+class PlannedSourceFailure:
+    """A source that preflight could not resolve under partial degradation."""
+
+    name: str
+    plugins: tuple[PluginIdentity, ...]
+    error_type: str
+    error: str
+    setup_duration_seconds: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +128,7 @@ class ExecutionPlan:
     config_identity: str
     config_json: str = field(repr=False)
     sources: tuple[PlannedSource, ...]
+    source_failures: tuple[PlannedSourceFailure, ...]
     tasks: tuple[PlannedTask, ...]
     documents: tuple[PlannedDocument, ...]
     outputs: tuple[PluginIdentity, ...]
@@ -133,6 +145,15 @@ class ExecutionPlan:
             {
                 source.name: (source.frame, source.setup_duration_seconds)
                 for source in self.sources
+            }
+        )
+
+    def source_errors(self) -> Mapping[str, str]:
+        """Return immutable preflight failures for runtime degradation records."""
+        return MappingProxyType(
+            {
+                failure.name: f"{failure.error_type}: {failure.error}"
+                for failure in self.source_failures
             }
         )
 
@@ -249,28 +270,51 @@ def build_execution_plan(
         static_documents.append(_plan_document(document, inspect_source=False))
 
     planned_sources: list[PlannedSource] = []
+    source_failures: list[PlannedSourceFailure] = []
     source_by_name: dict[str, PlannedSource] = {}
     if inspect_sources:
+        source_policy = resolved.degradation.model_copy(
+            update={"continue_on_error": degradation_mode == "allow_partial"}
+        )
         for source in resolved.data_sources:
             _check_control_flow(cancellation_token, timeout_ctx)
             started = time.perf_counter()
-            frame = build_source(
-                source,
-                executor=executor,
-                retry_policy=retry_policy,
-                sampling_config=sampling_config,
-                degradation_policy=resolved.degradation,
+            plugins = tuple(
+                identity
+                for item in source.files
+                for identity in _source_implementation_identities(item)
             )
-            schema = frame.collect_schema()
+            try:
+                frame = build_source(
+                    source,
+                    executor=executor,
+                    retry_policy=retry_policy,
+                    sampling_config=sampling_config,
+                    degradation_policy=source_policy,
+                )
+                schema = frame.collect_schema()
+            except (OperationCancelledError, TimeoutExpiredError):
+                raise
+            except (ConfigError, PluginError):
+                raise
+            except Exception as error:
+                if degradation_mode != "allow_partial":
+                    raise
+                source_failures.append(
+                    PlannedSourceFailure(
+                        name=source.name,
+                        plugins=plugins,
+                        error_type=type(error).__name__,
+                        error=str(error),
+                        setup_duration_seconds=time.perf_counter() - started,
+                    )
+                )
+                continue
             _check_control_flow(cancellation_token, timeout_ctx)
             planned = PlannedSource(
                 name=source.name,
                 schema=tuple((name, str(dtype)) for name, dtype in schema.items()),
-                plugins=tuple(
-                    identity
-                    for item in source.files
-                    for identity in _source_implementation_identities(item)
-                ),
+                plugins=plugins,
                 setup_duration_seconds=time.perf_counter() - started,
                 frame=frame,
             )
@@ -319,6 +363,15 @@ def build_execution_plan(
             }
             for source in planned_sources
         ],
+        "source_failures": [
+            {
+                "name": failure.name,
+                "plugins": failure.plugins,
+                "error_type": failure.error_type,
+                "error": failure.error,
+            }
+            for failure in source_failures
+        ],
         "tasks": planned_tasks,
         "documents": planned_documents,
         "outputs": planned_outputs,
@@ -333,6 +386,7 @@ def build_execution_plan(
         config_identity=config_identity,
         config_json=config_json,
         sources=tuple(planned_sources),
+        source_failures=tuple(source_failures),
         tasks=planned_tasks,
         documents=planned_documents,
         outputs=planned_outputs,
