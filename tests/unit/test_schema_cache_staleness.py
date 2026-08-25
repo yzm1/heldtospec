@@ -7,17 +7,21 @@ a same-size rewrite compared equal and the cached schema was returned for
 different content. Metrics then ran against the wrong dtypes.
 
 `st_mtime_ns` is an exact integer at nanosecond resolution, which narrows the
-window enormously at no cost. It cannot defeat a deliberate `touch -r`, and no
-cheap check can: verifying content would mean hashing the file, which defeats
-the point of caching a multi-GB file's schema.
+window enormously at no cost. It is not sufficient on its own: metadata-
+preserving deployment and restore tools can deliberately retain it.
 """
 
+import concurrent.futures
+import json
+import logging
 import os
 import pathlib
+import threading
 
 import polars as pl
 import pytest
 
+import quivra.schema_cache as schema_cache_module
 from quivra.schema_cache import SchemaCache
 
 
@@ -69,15 +73,8 @@ def test_same_size_rewrite_is_not_served(cache, tmp_path):
     )
 
 
-def test_an_exact_mtime_restore_is_a_known_limitation(cache, tmp_path):
-    """Restoring the mtime to the exact nanosecond defeats the check.
-
-    The module docstring says so - "It cannot defeat a deliberate `touch -r`,
-    and no cheap check can" - and this pins that behaviour so the limitation is
-    recorded rather than rediscovered. If a future change starts detecting it
-    (content hashing, an inode generation counter), this test should be updated
-    deliberately, not silently.
-    """
+def test_an_exact_mtime_restore_invalidates(cache, tmp_path):
+    """A metadata-preserving rewrite must not make changed content a cache hit."""
     p = tmp_path / "d.csv"
     cache.save(p, _write(p, "a,b\n1,2\n"))
     st = p.stat()
@@ -85,10 +82,58 @@ def test_an_exact_mtime_restore_is_a_known_limitation(cache, tmp_path):
     p.write_text("a,b\nx,y\n", encoding="utf-8")
     os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
 
-    assert cache.get(p) is not None, (
-        "an exact-nanosecond mtime restore is now detected - good, but the "
-        "module docstring and this test say otherwise; update both"
-    )
+    assert cache.get(p) is None
+
+
+def test_an_atomic_replacement_with_preserved_metadata_invalidates(cache, tmp_path):
+    p = tmp_path / "d.csv"
+    cache.save(p, _write(p, "a,b\n1,2\n"))
+    st = p.stat()
+
+    replacement = tmp_path / "replacement.csv"
+    replacement.write_text("a,b\nx,y\n", encoding="utf-8")
+    os.utime(replacement, ns=(st.st_atime_ns, st.st_mtime_ns))
+    os.replace(replacement, p)
+
+    assert p.stat().st_size == st.st_size
+    assert p.stat().st_mtime_ns == st.st_mtime_ns
+    assert cache.get(p) is None
+
+
+def test_entries_without_the_complete_file_identity_are_stale(cache, tmp_path):
+    p = tmp_path / "d.csv"
+    cache.save(p, _write(p, "a,b\n1,2\n"))
+    entry = next((tmp_path / "cachedir").glob("*.json"))
+    payload = json.loads(entry.read_text(encoding="utf-8"))
+    payload.pop("ctime_ns")
+    entry.write_text(json.dumps(payload), encoding="utf-8")
+
+    assert cache.get(p) is None
+
+
+def test_concurrent_saves_use_independent_temporary_files(
+    cache, tmp_path, monkeypatch, caplog
+):
+    """Two writers must not race over one fixed temporary pathname."""
+    p = tmp_path / "d.csv"
+    schema = _write(p, "a,b\n1,2\n")
+    barrier = threading.Barrier(2)
+    original_dump = schema_cache_module.json.dump
+
+    def synchronized_dump(payload, stream):
+        barrier.wait(timeout=5)
+        original_dump(payload, stream)
+
+    monkeypatch.setattr(schema_cache_module.json, "dump", synchronized_dump)
+    with caplog.at_level(logging.WARNING, logger=schema_cache_module.__name__):
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
+            futures = [executor.submit(cache.save, p, schema) for _ in range(2)]
+            for future in futures:
+                future.result(timeout=5)
+
+    assert "Failed to save schema cache" not in caplog.text
+    assert cache.get(p) == schema
+    assert list((tmp_path / "cachedir").glob("*.tmp")) == []
 
 
 def test_changed_file_invalidates(cache, tmp_path):

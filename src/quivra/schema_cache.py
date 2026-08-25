@@ -3,10 +3,19 @@ import json
 import logging
 import os
 import pathlib
+import tempfile
 
 import polars as pl
 
 logger = logging.getLogger(__name__)
+
+_FILE_IDENTITY_FIELDS = {
+    "size": "st_size",
+    "mtime_ns": "st_mtime_ns",
+    "ctime_ns": "st_ctime_ns",
+    "device": "st_dev",
+    "inode": "st_ino",
+}
 
 # Default cache directory
 CACHE_DIR = (
@@ -54,17 +63,13 @@ class SchemaCache:
             with open(cache_file) as f:
                 data = json.load(f)
 
-            # Verify metadata matches to ensure the file hasn't changed.
-            # st_mtime_ns is an exact integer at nanosecond resolution;
-            # st_mtime is a float in seconds, so on filesystems with coarse
-            # mtime granularity a same-size rewrite within one tick compared
-            # equal and a stale schema was served. Entries written before this
-            # key existed have no "mtime_ns" and are simply treated as stale.
             stat = path.stat()
-            if (
-                data.get("size") != stat.st_size
-                or data.get("mtime_ns") != stat.st_mtime_ns
-            ):
+            expected_path = str(path.absolute())
+            identity_matches = all(
+                data.get(stored_name) == getattr(stat, stat_name)
+                for stored_name, stat_name in _FILE_IDENTITY_FIELDS.items()
+            )
+            if data.get("file_path") != expected_path or not identity_matches:
                 logger.debug("Cache invalid for %s (file changed).", path)
                 return None
 
@@ -91,18 +96,34 @@ class SchemaCache:
             stat = path.stat()
             data = {
                 "file_path": str(path.absolute()),
-                "size": stat.st_size,
-                "mtime_ns": stat.st_mtime_ns,
+                **{
+                    stored_name: getattr(stat, stat_name)
+                    for stored_name, stat_name in _FILE_IDENTITY_FIELDS.items()
+                },
                 "schema": self._serialize_schema(schema),
             }
 
-            # Write via a temp file and atomic replace: a truncated cache file
-            # from an interrupted write would otherwise have to be caught and
-            # discarded on every later read.
-            tmp_file = cache_file.with_suffix(".json.tmp")
-            with open(tmp_file, "w") as f:
-                json.dump(data, f)
-            tmp_file.replace(cache_file)
+            # A unique sibling avoids concurrent writers sharing and
+            # corrupting one fixed `.json.tmp` path. The final replace is
+            # atomic, so readers see either complete entry.
+            tmp_file: pathlib.Path | None = None
+            try:
+                with tempfile.NamedTemporaryFile(
+                    mode="w",
+                    encoding="utf-8",
+                    dir=self.cache_dir,
+                    prefix=f".{cache_key}.",
+                    suffix=".tmp",
+                    delete=False,
+                ) as stream:
+                    tmp_file = pathlib.Path(stream.name)
+                    json.dump(data, stream)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(tmp_file, cache_file)
+            finally:
+                if tmp_file is not None:
+                    tmp_file.unlink(missing_ok=True)
 
             logger.debug("Saved schema cache for %s", path)
         except Exception as e:
