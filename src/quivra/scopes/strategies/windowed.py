@@ -32,6 +32,16 @@ class WindowedScope(Scope):
     options_model = WindowedScopeOptions
     provides_capabilities: set[ScopeCapability] = {
         ScopeCapability.PROVIDES_FULL_DATASOURCE,
+        # `EVALUATION_HANDLERS` maps this scope to
+        # `_evaluate_iterative_column_metrics` deliberately - its docstring
+        # names `windowed` as "the notable case" where slicing shape does not
+        # communicate evaluation semantics. Declaring the capability the
+        # evaluator already exercises keeps plan-time validation in step with
+        # it; without this, `planning.py` rejected `columns:` on a windowed task
+        # as "column-specific metrics with aggregate scope", even though
+        # relaxing that rule shows the pairing produces exactly the right
+        # result - one row per window, per requested column.
+        ScopeCapability.ITERATES_OVER_COLUMNS,
     }
 
     def validate_options_against_schema(

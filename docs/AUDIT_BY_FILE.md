@@ -105,7 +105,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 248 |
 | Current paths with an inline rescan marker | 248 of 248 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 414 |
+| Numbered findings recorded chronologically | 415 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -13140,13 +13140,22 @@ Double-counted failures with a column name attached to a metric that has no
 column. A wider frame makes it worse: the same window would report the same
 violation once per column.
 
-**How it surfaced is worth recording.** My own fixture in
-`test_scope_slice_meta_keys.py` paired `scope: windowed` with
-`columns={"amount": [...]}` — a combination the evaluator can never run, since
-it dispatches on capability and `windowed` provides `PROVIDES_FULL_DATASOURCE`
-rather than `ITERATES_OVER_COLUMNS`, landing in `_evaluate_slice_aggregate`
-which has no per-column path. Plan-time validation now rejects that pairing
-outright, correctly. Repairing my fixture to use an aggregate metric is what
+**How it surfaced — and a correction, because the explanation I gave here was
+wrong.** My own fixture in `test_scope_slice_meta_keys.py` paired
+`scope: windowed` with `columns={"amount": [...]}`, and I wrote that this was "a
+combination the evaluator can never run", reasoning that dispatch follows
+capability and `windowed` declares `PROVIDES_FULL_DATASOURCE`, so it must land
+in `_evaluate_slice_aggregate`, which has no per-column path.
+
+**That reasoning was wrong at its first step.** Dispatch does not follow
+capability for built-in scopes: `EVALUATION_HANDLERS` maps by *name*, and it
+maps `"windowed": _evaluate_iterative_column_metrics` on purpose —
+`_resolve_evaluation_handler`'s docstring names `windowed` as "the notable case"
+where slicing shape does not communicate evaluation semantics. Capability is
+only the fallback, for third-party scopes. The pairing runs, and runs correctly;
+see finding 415, which is what checking this properly produced. Repairing the
+fixture was still the right move — an aggregate metric is the honest choice for
+a test about slice metadata — but it was repaired for the wrong reason. Repairing my fixture to use an aggregate metric is what
 exposed the fan-out. The test's assertions were always about slice metadata, so
 the invalid pairing had gone unnoticed; its `df.height == 3` also conflated the
 window count with the record count, and now asserts
@@ -13457,3 +13466,56 @@ A note on that verification: my first measurement printed `exit=0` for all three
 because the shell pipeline captured `tail`'s status rather than the tool's. The
 messages were visibly right, which is exactly the kind of near-miss that gets
 written down as a result. Re-measured without the pipe.
+
+
+**Finding 415 — MEDIUM (fixed): the `windowed` scope did not declare the column
+iteration its evaluator performs, so plan-time validation rejected a
+configuration that works.** `EVALUATION_HANDLERS` maps
+`"windowed": _evaluate_iterative_column_metrics` deliberately, and
+`_resolve_evaluation_handler` documents why: "a scope's slicing shape does not
+always communicate its evaluation semantics (`windowed` is the notable case)".
+But `WindowedScope.provides_capabilities` listed only
+`PROVIDES_FULL_DATASOURCE`. Once `572a3e4` began enforcing the declaration at
+plan time, this was refused:
+
+```yaml
+scope: windowed
+scope_options: {timestamp_col: ts, window_size: 2h}
+columns: {amount: [column_null_percentage]}
+```
+
+```
+ConfigError: Task 't' uses column-specific metrics with aggregate scope
+'windowed', where they cannot execute
+```
+
+They execute perfectly well. Relaxing the rule to observe what the evaluator
+actually does produced exactly the right answer — one row per window for the
+requested column:
+
+```
+column_null_percentage  amount  0.0  2024-01-01 00:00
+column_null_percentage  amount  0.0  2024-01-01 02:00
+column_null_percentage  amount  0.0  2024-01-01 04:00
+```
+
+**This is a defect the repository has already met once.**
+`TestDeclaredCapabilitiesMatchBehaviour` records that `column_range` had
+`ITERATES_OVER_COLUMNS` "commented out based on test expectation" while its
+behaviour never changed, and that restoring the capability broke no test. The
+same is true here: `windowed` now declares what its evaluator has always done,
+and 273 scope, capability, planning and evaluator tests pass unchanged.
+
+**Tests: 4 added, 3 with teeth.** The first pins the *cause* rather than the
+symptom — that the handler mapping and the declared capability agree — so a
+future edit to either side fails there rather than in a user's config. One is a
+guard: aggregate metrics under `windowed` must keep working, since declaring
+column iteration must not break the other form.
+
+**A note on finding 411, which this supersedes in part.** With `windowed`
+correctly understood as column-iterating, `checks: [row_count]` producing one
+record per column per window is no longer evidence of an evaluator defect — it
+is what a *table*-level metric does inside a scope that iterates columns. The
+duplicate threshold violations it causes remain real and remain worth
+addressing, but the fix belongs in metric/scope capability matching, not in the
+evaluator, and 411 is downgraded accordingly.
