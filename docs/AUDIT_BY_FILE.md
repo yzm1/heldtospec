@@ -13342,3 +13342,33 @@ but it fails for the wrong reason and would not say what went wrong. The new
 tests name it: contents round-trip for both formats, and no member is lost.
 `normalize_distributions.py` was restored byte for byte after each plant,
 confirmed by `git diff HEAD`.
+
+
+### Self-audit of this session's verified_clean claims
+
+The earlier `verified_clean` self-audit found one false claim, one resting on an
+anecdote, and two imprecise ones out of eight. Repeating the exercise on this
+session's claims is the point of having done it once — a discipline that runs
+only when it produces a satisfying result is not a discipline.
+
+Eight claims were re-checked mechanically, chosen to favour the ones most likely
+to have drifted: several sit in files a concurrent session has been editing all
+session. **All eight held.**
+
+| Claim | Where | Re-verified |
+|---|---|---|
+| `metrics/llm` and `metrics/ml` hold only a zero-byte `__init__.py` | 398 | 1 file each, 0 bytes |
+| `quivra-llm` overwrites no core metric name | 401 | registry diff after loading: none |
+| The TODO hook is scoped to Python files | 405 | `types_or: [python]` |
+| `FileNotFoundError_` satisfies both exception hierarchies | 410 | `QuivraError` **and** builtin: both True |
+| The `table:` shorthand routes each gate to the task that computes it | 409 | parent `validators=[]`, generated `['row_count']` |
+| `quivra-stats` still shadows core's `ks_test` | 399 | still `quivra_stats.metrics` — the duplication is recorded as unfixed, and still is |
+| A failed **required** action promotes the exit code; a non-required one does not | `actions.py` | required → exit 7, `passed=False`; not required → exit 0 |
+| NaN fails document bounds while infinity stays comparable | 403 | NaN False, `inf >= 0` True, `42` in range True |
+
+Two are worth singling out. The `actions.py` claim was written when that module
+was hours old and its sibling test was failing, and it has survived two further
+commits to the file since. The `quivra-stats` row is a claim that something is
+still **wrong** — the shadowing recorded at finding 399 as a maintainer decision
+— and confirming it still reproduces matters as much as confirming a fix does,
+because a finding left open should not quietly stop being true either.
