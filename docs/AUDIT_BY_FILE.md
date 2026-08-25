@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 415 |
+| Numbered findings recorded chronologically | 416 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -13584,3 +13584,65 @@ had to touch fourteen modules.
 
 **Status: real, and fixed by `a34c749`.** Recorded at MEDIUM as originally
 judged.
+
+
+## Extension artifact workflow and satellite manifests
+
+Files covered by this entry: `.github/workflows/ci.yml`,
+`packages/quivra-llm/pyproject.toml`, `packages/quivra-ml/pyproject.toml`,
+`packages/quivra-stats/pyproject.toml`, and
+`tests/unit/test_quality_workflows.py`.
+
+**Codex rescan — `.github/workflows/ci.yml`:** Finding 416 (fixed) came from
+reconciling the installed-artifact job with the now-explicit stats compatibility
+contract. The workflow is YAML-parseable, its satellite build and smoke phases
+are separate, and exact wheels now run each package's tests on every supported
+Python version. Each sdist also receives a clean-environment install smoke on
+Python 3.12.
+
+**Codex rescan — `packages/quivra-llm/pyproject.toml`:** The unique
+`quivra_llm` metric entry point remains declared. Its supported-Python
+classifiers now include 3.14 and are mechanically matched to core's support
+matrix.
+
+**Codex rescan — `packages/quivra-ml/pyproject.toml`:** The unique `quivra_ml`
+metric entry point remains declared. Its supported-Python classifiers now
+include 3.14 and are mechanically matched to core's support matrix.
+
+**Codex rescan — `packages/quivra-stats/pyproject.toml`:** The distribution is
+described as the direct-import compatibility package it now is, advertises the
+same supported Python versions as core, and intentionally declares no metric
+entry point.
+
+**Codex rescan — `tests/unit/test_quality_workflows.py`:** The workflow tests
+now derive supported Python versions from core metadata, compare every
+satellite manifest and plugin expectation, require exact wheel and sdist
+installation commands, and pin both artifact dependencies of the smoke job.
+
+**Finding 416 — HIGH (fixed): the stats shadowing repair made the blocking
+extension job fail on every clean CI run, while satellite artifacts were tested
+on only one of five supported Python versions.** After the duplicate stats
+entry point was correctly removed, the workflow still required exactly one
+`quivra.metrics` entry point from every distribution:
+
+```python
+matches = [plugin for plugin in plugins if plugin.distribution == package]
+assert len(matches) == 1
+```
+
+For `quivra-stats`, the correct count is zero. Its configured names must resolve
+to core; manufacturing a no-op or duplicate entry point merely to satisfy this
+assertion would restore the defect or weaken plugin loading. The same job built
+and tested all three satellites only under Python 3.12 even though their
+`requires-python` range and core's release matrix cover 3.10 through 3.14.
+
+**The fix strengthens rather than exempts the package.** Satellite artifacts
+are built reproducibly once per package and uploaded. A dependent 15-cell smoke
+matrix installs the exact core and satellite wheels and runs each satellite's
+tests across Python 3.10–3.14. On 3.12 a second clean environment installs each
+sdist. ML and LLM must each expose their named unique plugin; stats must expose
+none, preserve both direct imports, and leave `ks_test` and
+`population_stability_index` owned by `quivra.metrics.stats` before and after
+import. Manifest classifiers, workflow versions, package names, plugin names,
+artifact downloads, and both install paths are cross-checked by the workflow
+test rather than repeated as unrelated literals.
