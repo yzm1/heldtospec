@@ -35,8 +35,15 @@ def _baseline(dataset: str = "sales") -> Baseline:
     return Baseline(
         identity=_identity(dataset),
         stats=BaselineStats(
-            sample_count=2, mean=1.5, stddev=0.5, min=1.0, max=2.0,
-            median=1.5, q1=1.0, q3=2.0, mad=0.5,
+            sample_count=2,
+            mean=1.5,
+            stddev=0.5,
+            min=1.0,
+            max=2.0,
+            median=1.5,
+            q1=1.0,
+            q3=2.0,
+            mad=0.5,
         ),
         recent_values=[1.0, 2.0],
     )

@@ -91,7 +91,10 @@ _CALL = re.compile(r"hashlib\.(md5|sha1)\s*\(")
 def _source_files() -> list[Path]:
     listing = subprocess.run(
         ["git", "ls-files", "src/quivra", "packages"],
-        cwd=REPO_ROOT, capture_output=True, text=True, check=True,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.split()
     return [REPO_ROOT / p for p in listing if p.endswith(".py")]
 
@@ -100,8 +103,7 @@ def _uncommented(path: Path) -> str:
     """Source with comments stripped, for the reason `MODULES` does it: the
     notes beside these calls mention `hashlib.md5()` and are not calls."""
     return "\n".join(
-        line.split("#", 1)[0]
-        for line in path.read_text(encoding="utf-8").splitlines()
+        line.split("#", 1)[0] for line in path.read_text(encoding="utf-8").splitlines()
     )
 
 
