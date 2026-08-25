@@ -45,8 +45,13 @@ class PlanStep:
 
 
 @dataclass
-class ExecutionPlan:
-    """The result of a dry-run planning phase."""
+class PlanDiagnostic:
+    """Human-facing dry-run diagnostics, never an executable runtime plan.
+
+    The sole executable plan is the immutable ``quivra.planning.ExecutionPlan``.
+    This mutable accumulator exists so a dry run can collect several independent
+    configuration issues before producing ``ConfigValidationReport``.
+    """
 
     sources: list[str] = field(default_factory=list)
     tasks: list[str] = field(default_factory=list)
@@ -67,11 +72,11 @@ class DryRunExecutor:
         self.config = config
         self.dry_config = dry_run_config
 
-    def create_plan(self) -> ExecutionPlan:
+    def create_plan(self) -> PlanDiagnostic:
         """
         Generates an execution plan without running heavy computations.
         """
-        plan = ExecutionPlan()
+        plan = PlanDiagnostic()
 
         # 1. Config Level (Implicit in having the object, but we can re-validate)
         # Assuming config is already loaded and structurally valid Pydantic model
@@ -89,7 +94,7 @@ class DryRunExecutor:
 
         return plan
 
-    def _plan_sources(self, plan: ExecutionPlan) -> None:
+    def _plan_sources(self, plan: PlanDiagnostic) -> None:
         from .validator import validate_data_source
 
         for ds in self.config.data_sources:
@@ -121,7 +126,7 @@ class DryRunExecutor:
                 if not schema:
                     plan.valid = False
 
-    def _plan_tasks(self, plan: ExecutionPlan) -> None:
+    def _plan_tasks(self, plan: PlanDiagnostic) -> None:
         from .config.utils import get_all_metrics_from_task
         from .registry import get_metric_metadata
         from .validation.models import ValidationErrorCode, ValidationIssue
@@ -189,7 +194,7 @@ class DryRunExecutor:
                             )
                         )
 
-    def _plan_documents(self, plan: ExecutionPlan) -> None:
+    def _plan_documents(self, plan: PlanDiagnostic) -> None:
         from .document import _parse_json_path, load_document
         from .validation.models import ValidationErrorCode, ValidationIssue
 

@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from quivra.config import AnalysisTask, DataSourceDefinition, RootConfig
-from quivra.dry_run import DryRunConfig, DryRunExecutor, DryRunLevel, ExecutionPlan
+from quivra.dry_run import DryRunConfig, DryRunExecutor, DryRunLevel, PlanDiagnostic
 
 
 @pytest.fixture
@@ -38,7 +38,7 @@ def test_executor_plan_structure(basic_config):
 
         plan = executor.create_plan()
 
-        assert isinstance(plan, ExecutionPlan)
+        assert isinstance(plan, PlanDiagnostic)
         assert plan.valid is True
         assert len(plan.sources) == 1
         assert "ds1" in plan.sources

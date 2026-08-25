@@ -8,7 +8,7 @@ from .. import registry
 from ..capabilities import ScopeCapability
 from ..config import AnalysisTask
 from ..config.utils import get_all_metrics_from_task
-from ..dry_run import ExecutionPlan
+from ..dry_run import PlanDiagnostic
 from ..errors import ConfigError
 from ..log import logger
 
@@ -70,7 +70,7 @@ def validate_metric_capabilities(
             ) from e
 
 
-def print_execution_plan(plan: ExecutionPlan) -> None:
+def print_execution_plan(plan: PlanDiagnostic) -> None:
     console = Console()
     console.print(
         f"\n[bold green]Execution Plan[/bold green] ({plan.metric_count} metrics to compute)"
