@@ -171,24 +171,37 @@ class TestTheScaffoldTeachesTheRealValidationResult:
     def test_validation_result_has_no_metrics_or_summary_attribute(self):
         """Guard: the premise these tests rest on. If `ValidationResult` ever
         grows `metrics`/`summary`, this says so rather than the tests below
-        quietly becoming pointless."""
+        quietly becoming pointless.
+
+        Asserted as two directed claims rather than as equality against a frozen
+        field list. The list version broke the moment `validation_exit_code` was
+        added - a purely additive change that has nothing to do with what this
+        guard is for - and a guard that fails for reasons outside its own remit
+        teaches people to edit it without reading it. That is the same
+        hand-kept-list problem the audit's other findings turn on.
+        """
         import dataclasses
 
         from quivra.api import ValidationResult
 
         fields = {f.name for f in dataclasses.fields(ValidationResult)}
-        assert fields == {
+
+        # The premise: neither name exists, so the scaffold must not read them.
+        assert not {"metrics", "summary"} & fields, (
+            "ValidationResult grew a field the plugin scaffold was corrected for; "
+            "the tests below need revisiting"
+        )
+
+        # And the names the scaffold does read must still be there - a rename
+        # would otherwise leave those tests passing against nothing.
+        assert {
             "passed",
             "results",
             "violations",
             "exit_code",
             "config",
-            "config_identity",
             "metadata",
-            "task_outcomes",
-            "action_outcomes",
-            "_raw_violations",
-        }
+        } <= fields
 
     def test_the_webhook_payload_carries_the_violations(self):
         outputs = self._template_module("outputs")
