@@ -7,7 +7,7 @@ This module provides commands to list and inspect registered plugins including:
 """
 
 import argparse
-from importlib.metadata import EntryPoint, entry_points
+from importlib.metadata import EntryPoint
 from typing import Any
 
 from rich.console import Console
@@ -19,16 +19,11 @@ from ..ingest.loaders import list_supported_extensions
 from ..ingest.loaders import load_plugins as load_loader_plugins
 from ..metric_loader import discover_and_load_all_metrics
 from ..output.registry import OutputRegistry
-from ..registry import get_all_metadata
-
-PLUGIN_ENTRY_POINT_GROUPS = (
-    "quivra.metrics",
-    "quivra.loaders",
-    "quivra.outputs",
-    "quivra.ingest",
-    "quivra.scopes",
-    "quivra.hooks",
+from ..plugin_contract import (
+    PLUGIN_ENTRY_POINT_GROUPS,
+    discover_entry_points,
 )
+from ..registry import get_all_metadata
 
 
 def list_plugins(
@@ -196,8 +191,8 @@ def list_entry_points() -> int:
 
 
 def _get_entry_points(group: str) -> list[EntryPoint]:
-    """Get entry points for a group on the supported Python versions."""
-    return list(entry_points(group=group))
+    """Get compatible entry points in the runtime discovery order."""
+    return [plugin.entry_point for plugin in discover_entry_points(group)]
 
 
 def _format_params(params: dict[str, dict[str, Any]]) -> str:

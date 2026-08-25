@@ -25,11 +25,13 @@ import polars as pl
 from .actions import ResultAction
 from .cancellation import CancellationToken
 from .capabilities import ScopeCapability
-from .config import AnalysisTask, RootConfig
+from .config import AnalysisTask, FileSource, RootConfig
 from .config.utils import get_all_metrics_from_task, parse_metric_spec
 from .dag import build_dataset
 from .document import _parse_json_path, load_document
 from .errors import ConfigError
+from .hooks.base import PipelineHook
+from .plugin_contract import discover_entry_points
 from .registry import get_metric_metadata
 from .retry import RetryPolicy
 from .sampling import SamplingConfig
@@ -118,6 +120,7 @@ class ExecutionPlan:
     tasks: tuple[PlannedTask, ...]
     documents: tuple[PlannedDocument, ...]
     outputs: tuple[PluginIdentity, ...]
+    hooks: tuple[PluginIdentity, ...]
     resource_policy: ResourcePolicy
 
     def materialize_config(self) -> RootConfig:
@@ -131,6 +134,12 @@ class ExecutionPlan:
                 source.name: (source.frame, source.setup_duration_seconds)
                 for source in self.sources
             }
+        )
+
+    def hook_implementations(self) -> Mapping[str, type[PipelineHook]]:
+        """Return the exact hook classes resolved during planning."""
+        return MappingProxyType(
+            {hook.name: hook.implementation_ref for hook in self.hooks}
         )
 
     def verify_implementations(self) -> None:
@@ -258,12 +267,9 @@ def build_execution_plan(
                 name=source.name,
                 schema=tuple((name, str(dtype)) for name, dtype in schema.items()),
                 plugins=tuple(
-                    _implementation_identity(
-                        "quivra.loaders",
-                        item.alias,
-                        type(item),
-                    )
+                    identity
                     for item in source.files
+                    for identity in _source_implementation_identities(item)
                 ),
                 setup_duration_seconds=time.perf_counter() - started,
                 frame=frame,
@@ -301,6 +307,7 @@ def build_execution_plan(
         )
         for action in output_actions
     )
+    planned_hooks = _plan_hooks()
 
     fingerprint = {
         "config_identity": config_identity,
@@ -315,6 +322,7 @@ def build_execution_plan(
         "tasks": planned_tasks,
         "documents": planned_documents,
         "outputs": planned_outputs,
+        "hooks": planned_hooks,
         "resource_policy": resource_policy,
     }
     plan_id = sha256(
@@ -328,6 +336,7 @@ def build_execution_plan(
         tasks=planned_tasks,
         documents=planned_documents,
         outputs=planned_outputs,
+        hooks=planned_hooks,
         resource_policy=resource_policy,
     )
 
@@ -607,6 +616,59 @@ def _implementation_identity(
         version=_module_version(module),
         implementation_ref=target,
     )
+
+
+def _source_implementation_identities(source: Any) -> tuple[PluginIdentity, ...]:
+    from .ingest.loaders import get_loader
+    from .ingest.plugins import GenericFilePlugin
+    from .ingest.registry import registry as source_registry
+    from .ingest.utils import _get_extension
+
+    resolved = source_registry.resolve_plugin(source)
+    if resolved is None:
+        raise ConfigError(
+            f"No registered data-source plugin can handle source '{source.alias}'"
+        )
+    plugin_name, plugin = resolved
+    identities = [_implementation_identity("quivra.ingest", plugin_name, type(plugin))]
+    if isinstance(plugin, GenericFilePlugin) and isinstance(source, FileSource):
+        extension = _get_extension(source.path)
+        loader = get_loader(extension)
+        if loader is None:
+            raise ConfigError(
+                f"No registered loader can handle source '{source.alias}' "
+                f"extension '{extension}'"
+            )
+        identities.append(_implementation_identity("quivra.loaders", extension, loader))
+    return tuple(identities)
+
+
+def _plan_hooks() -> tuple[PluginIdentity, ...]:
+    planned: list[PluginIdentity] = []
+    for plugin in discover_entry_points("quivra.hooks"):
+        implementation = plugin.load()
+        if not isinstance(implementation, type) or not issubclass(
+            implementation, PipelineHook
+        ):
+            from .errors import PluginLoadError
+
+            raise PluginLoadError(
+                f"Hook plugin '{plugin.name}' from {plugin.identity} must be a "
+                "PipelineHook subclass",
+                plugin_name=plugin.name,
+                entry_point=f"{plugin.group}:{plugin.value}",
+            )
+        identity = _implementation_identity("quivra.hooks", plugin.name, implementation)
+        planned.append(
+            PluginIdentity(
+                group=identity.group,
+                name=identity.name,
+                implementation=identity.implementation,
+                version=plugin.distribution_version,
+                implementation_ref=identity.implementation_ref,
+            )
+        )
+    return tuple(planned)
 
 
 def _require_same_implementation(

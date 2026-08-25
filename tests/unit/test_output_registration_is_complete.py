@@ -157,7 +157,8 @@ class TestEntryPointDiscovery:
             line for line in source.splitlines() if not line.lstrip().startswith("#")
         )
         assert "except TypeError" not in code
-        assert 'entry_points(group="quivra.outputs")' in code
+        assert "discover_entry_points(" in code
+        assert '"quivra.outputs"' in code
 
     def test_discovery_is_only_attempted_once(self):
         """`_plugins_loaded` guards it - a lookup must not re-scan every time."""
@@ -166,14 +167,25 @@ class TestEntryPointDiscovery:
         OutputRegistry.load_plugins()
         assert OutputRegistry._plugins_loaded is True
 
-    def test_a_duplicate_registration_warns_rather_than_passing_silently(self, caplog):
-        import logging
-
+    def test_reregistering_the_exact_output_is_idempotent(self):
         from quivra.output.registry import OutputRegistry
 
         existing = OutputRegistry.get("json")
-        with caplog.at_level(logging.WARNING):
-            OutputRegistry.register("json", existing)
-        assert any("already registered" in r.getMessage() for r in caplog.records)
-        # And the registry is left intact.
+        OutputRegistry.register("json", existing)
+        assert OutputRegistry.get("json") is existing
+
+    def test_a_different_duplicate_requires_explicit_override(self):
+        import pytest
+
+        from quivra.errors import PluginRegistrationError
+        from quivra.output.registry import OutputRegistry
+
+        existing = OutputRegistry.get("json")
+
+        class Replacement:
+            def write(self, result, config):
+                pass
+
+        with pytest.raises(PluginRegistrationError, match="override=True"):
+            OutputRegistry.register("json", Replacement)
         assert OutputRegistry.get("json") is existing

@@ -20,6 +20,7 @@ from .evaluator import (
     run_analysis_task,
 )
 from .hooks import HookManager
+from .hooks.base import PipelineHook
 from .log import logger
 from .output.processing import results_to_dataframe
 from .progress import ProgressCallback
@@ -116,6 +117,7 @@ class PipelineExecutor:
         profile_timing: bool = False,
         batch_metrics: bool = True,
         defer_terminal_hooks: bool = False,
+        planned_hooks: Mapping[str, type[PipelineHook]] | None = None,
     ) -> None:
         self.mode = mode
         self.explain = explain
@@ -124,7 +126,7 @@ class PipelineExecutor:
         self.profile_timing = profile_timing
         self.batch_metrics = batch_metrics
         self.defer_terminal_hooks = defer_terminal_hooks
-        self.hook_manager = HookManager()
+        self.hook_manager = HookManager(planned_plugins=planned_hooks)
 
     def execute(self, cfg: RootConfig, *args: Any, **kwargs: Any) -> RunResult:
         """Run the pipeline, guaranteeing hooks see an end for every start.

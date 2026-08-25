@@ -6,7 +6,13 @@ from .correlation import (
 from .global_scope import ColumnGlobalScope, ColumnGlobalScopeOptions
 from .grouped import GroupedColumnIterativeScope, GroupedColumnIterativeScopeOptions
 from .partitioned import PartitionedScope, PartitionedScopeOptions
-from .registry import _ALIASES, _SCOPE_REGISTRY, get_scope, register_scope
+from .registry import (
+    _ALIASES,
+    _SCOPE_REGISTRY,
+    get_scope,
+    load_scope_plugins,
+    register_scope,
+)
 from .row_scope import EachRowScope, EachRowScopeOptions
 from .sampled import SampledScope, SampledScopeOptions
 from .slice import (
@@ -29,6 +35,7 @@ __all__ = [
     "Scope",
     "get_scope",
     "register_scope",
+    "load_scope_plugins",
     "ALL_SCOPES",
     "ColumnGlobalScope",
     "ColumnGlobalScopeOptions",

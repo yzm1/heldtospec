@@ -381,17 +381,11 @@ class TestTheLinksAPluginDeveloperFollows:
     def test_every_entry_point_group_the_code_reads_is_documented(self):
         """The commented list in pyproject named three of six. `quivra.loaders`
         - the one the bundled scaffold uses - was not among them."""
-        import re
+        from quivra.plugin_contract import PLUGIN_ENTRY_POINT_GROUPS
 
         root = self._repo_root()
-        read_by_code = set()
-        for path in (root / "src").rglob("*.py"):
-            text = path.read_text(encoding="utf-8", errors="ignore")
-            read_by_code |= set(re.findall(r'group=["\'](quivra\.[a-z]+)["\']', text))
-            read_by_code |= set(
-                re.findall(r'ENTRY_POINT_GROUP\s*=\s*["\'](quivra\.[a-z]+)["\']', text)
-            )
-        assert len(read_by_code) >= 5, read_by_code
+        read_by_code = set(PLUGIN_ENTRY_POINT_GROUPS)
+        assert len(read_by_code) == 6
         pyproject = (root / "pyproject.toml").read_text(encoding="utf-8")
         undocumented = sorted(g for g in read_by_code if g not in pyproject)
         assert not undocumented, undocumented

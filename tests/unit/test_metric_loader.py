@@ -1,17 +1,18 @@
 # tests/unit/test_metric_loader.py
-import importlib
 import logging
 import sys
-from importlib.metadata import EntryPoint  # Corrected import
+from importlib.metadata import EntryPoint
 
 import pytest
 
 from quivra import registry
 from quivra.config import RootConfig
+from quivra.errors import PluginRegistrationError
 from quivra.metric_loader import (
     _load_metrics_from_package_or_module,
     discover_and_load_all_metrics,
 )
+from quivra.plugin_contract import DiscoveredPlugin
 
 
 @pytest.fixture(autouse=True)
@@ -36,6 +37,7 @@ def clear_registry_fixture():
         "quivra.metrics",
         "my_loader_test_plugin",
         "direct_load_pkg_v2",
+        "collision_plugin",
     )
     for name in list(sys.modules):
         if name.startswith(owned_prefixes) and name not in original_modules:
@@ -85,20 +87,25 @@ class PluginMetricInLoaderTest: # Changed name
     monkeypatch.syspath_prepend(str(src_dir))  # For 'import quivra.metrics'
     monkeypatch.syspath_prepend(str(test_env_dir))  # For 'import my_loader_test_plugin'
 
-    def mock_eps_func_loader():
+    def mock_discovery(*args, **kwargs):
         ep = EntryPoint(
             name="loader_test_plugin_ep",
             value="my_loader_test_plugin.plugin_metric_defs",
             group="quivra.metrics",
         )
-        # Use the actual importlib.metadata.EntryPoints if available (Python 3.10+)
-        if hasattr(importlib.metadata, "EntryPoints"):
-            return importlib.metadata.EntryPoints((ep,))
-        return {"quivra.metrics": [ep]}  # Fallback for older importlib_metadata
+        return (
+            DiscoveredPlugin(
+                group="quivra.metrics",
+                name=ep.name,
+                value=ep.value,
+                distribution="test-plugin",
+                distribution_version="1.0",
+                quivra_requirement="quivra>=0.3,<0.4",
+                entry_point=ep,
+            ),
+        )
 
-    monkeypatch.setattr(
-        "quivra.metric_loader.importlib_entry_points", mock_eps_func_loader
-    )
+    monkeypatch.setattr("quivra.metric_loader.discover_entry_points", mock_discovery)
 
     # Ensure dummy 'metrics' is freshly importable if a real one was cached
     if "metrics" in sys.modules and str(src_dir / "metrics") not in str(
@@ -182,16 +189,9 @@ def test_load_non_existent_module_gracefully(caplog):
 
 def test_discover_no_metrics_found_robust(monkeypatch, caplog, tmp_path):
     caplog.set_level(logging.INFO, logger="quivra.metric_loader")
-    if hasattr(importlib.metadata, "EntryPoints"):  # Check if EntryPoints exists
-        monkeypatch.setattr(
-            "quivra.metric_loader.importlib_entry_points",
-            lambda: importlib.metadata.EntryPoints(()),
-        )
-    else:  # Fallback for older importlib_metadata
-        monkeypatch.setattr(
-            "quivra.metric_loader.importlib_entry_points",
-            lambda: {"quivra.metrics": []},
-        )
+    monkeypatch.setattr(
+        "quivra.metric_loader.discover_entry_points", lambda *args, **kwargs: ()
+    )
 
     # Use lambda with underscore for unused arguments to satisfy Ruff ARG005
     monkeypatch.setattr(
@@ -206,3 +206,46 @@ def test_discover_no_metrics_found_robust(monkeypatch, caplog, tmp_path):
     )
     assert registry.get_all_metrics() == {}
     assert "No metrics registered after all loading attempts" in caplog.text
+
+
+def test_metric_plugin_cannot_replace_a_registered_name_by_default(
+    tmp_path, monkeypatch
+):
+    @registry.register
+    def claimed_name(_frame):
+        return "original"
+
+    plugin_dir = tmp_path / "collision_plugin"
+    plugin_dir.mkdir()
+    (plugin_dir / "__init__.py").write_text("")
+    (plugin_dir / "metrics.py").write_text(
+        "from quivra.registry import register\n"
+        "@register\n"
+        "def claimed_name(frame): return 'replacement'\n"
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    ep = EntryPoint(
+        name="collision",
+        value="collision_plugin.metrics",
+        group="quivra.metrics",
+    )
+    plugin = DiscoveredPlugin(
+        group="quivra.metrics",
+        name=ep.name,
+        value=ep.value,
+        distribution="collision-plugin",
+        distribution_version="1.0",
+        quivra_requirement="quivra>=0.3,<0.4",
+        entry_point=ep,
+    )
+    monkeypatch.setattr(
+        "quivra.metric_loader.discover_entry_points",
+        lambda *args, **kwargs: (plugin,),
+    )
+    empty_builtin_path = tmp_path / "empty_builtin"
+    empty_builtin_path.mkdir()
+
+    with pytest.raises(PluginRegistrationError, match="claimed_name"):
+        discover_and_load_all_metrics(builtin_path_override=empty_builtin_path)
+
+    assert registry.metric("claimed_name")(None) == "original"

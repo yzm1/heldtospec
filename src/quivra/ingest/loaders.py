@@ -1,10 +1,11 @@
 import os
 from collections.abc import Callable
-from importlib.metadata import entry_points
 
 import polars as pl
 
+from ..errors import PluginLoadError, PluginRegistrationError
 from ..log import logger
+from ..plugin_contract import DuplicatePolicy, discover_entry_points
 
 # Cache configuration: Use environment variable or default to 32 entries
 # Set to 0 to disable caching entirely
@@ -19,7 +20,9 @@ _LOADER_REGISTRY: dict[str, LoaderFn] = {}
 _PLUGINS_LOADED = False
 
 
-def register_loader(extensions: list[str]) -> Callable[[LoaderFn], LoaderFn]:
+def register_loader(
+    extensions: list[str], *, override: bool = False
+) -> Callable[[LoaderFn], LoaderFn]:
     """Decorator to register a function as a loader for specific file extensions."""
 
     def decorator(func: LoaderFn) -> LoaderFn:
@@ -27,17 +30,20 @@ def register_loader(extensions: list[str]) -> Callable[[LoaderFn], LoaderFn]:
             clean_ext = ext.lower()
             if not clean_ext.startswith("."):
                 clean_ext = "." + clean_ext
-            # Last import wins, silently. `.csv`, `.parquet`, `.pq` and `.parq`
-            # were each registered twice - once by their own module and once by
-            # a shadowed copy in this file - so which loader ran depended on
-            # import order, and the copies that lost carried a bug the winners
-            # did not (pruning columns before core reads the schema, finding
-            # 375). `HookManager.register` and `ValidatorRegistry.register` both
-            # announce a replacement; this one did not.
+            # Re-importing the same callable is idempotent. A different claimant
+            # is a configuration error unless replacement is explicitly enabled.
             existing = _LOADER_REGISTRY.get(clean_ext)
             if existing is not None and existing is not func:
+                if not override:
+                    raise PluginRegistrationError(
+                        f"Loader name '{clean_ext}' is already registered by "
+                        f"{existing.__module__}.{existing.__qualname__}; pass "
+                        "override=True to replace it explicitly",
+                        plugin_name=clean_ext,
+                        entry_point="quivra.loaders",
+                    )
                 logger.warning(
-                    "Loader for '%s' is being replaced: %s.%s -> %s.%s",
+                    "Explicitly replacing loader for '%s': %s.%s -> %s.%s",
                     clean_ext,
                     existing.__module__,
                     existing.__qualname__,
@@ -50,24 +56,31 @@ def register_loader(extensions: list[str]) -> Callable[[LoaderFn], LoaderFn]:
     return decorator
 
 
-def load_plugins() -> None:
+def load_plugins(
+    duplicate_policy: DuplicatePolicy = DuplicatePolicy.ERROR,
+) -> None:
     """Discover and register loaders from entry points."""
     global _PLUGINS_LOADED
     if _PLUGINS_LOADED:
         return
 
-    # Use select() for Python 3.10+ compatibility if needed, but group= works in 3.10+
-    eps = entry_points(group="quivra.loaders")
-    for ep in eps:
-        try:
-            loader_func = ep.load()
-            ext = ep.name
-            if not ext.startswith("."):
-                ext = "." + ext
-            _LOADER_REGISTRY[ext.lower()] = loader_func
-            logger.info("Registered plugin loader for '%s'", ext)
-        except Exception as e:
-            logger.warning("Failed to load plugin '%s': %s", ep.name, e)
+    for plugin in discover_entry_points(
+        "quivra.loaders", duplicate_policy=duplicate_policy
+    ):
+        loader_func = plugin.load()
+        if not callable(loader_func):
+            raise PluginLoadError(
+                f"Loader plugin '{plugin.name}' from {plugin.identity} must be callable",
+                plugin_name=plugin.name,
+                entry_point=f"{plugin.group}:{plugin.value}",
+            )
+        register_loader(
+            [plugin.name],
+            override=duplicate_policy == DuplicatePolicy.REPLACE,
+        )(loader_func)
+        logger.info(
+            "Registered loader plugin '%s' from %s", plugin.name, plugin.identity
+        )
 
     _PLUGINS_LOADED = True
 
@@ -82,18 +95,9 @@ def get_loader(extension: str) -> LoaderFn | None:
 def list_supported_extensions() -> list[str]:
     """Every file extension quivra can load, from either mechanism.
 
-    There are two: this loader registry, and the plugins in
-    `ingest/plugins.py`. Only the registry was reported, so
-    `quivra plugins list --loaders` showed 22 extensions and omitted `.json`,
-    `.yaml` and `.yml` - all three of which load perfectly well:
-
-        .json     -> loaded 3 row(s)
-        .yaml     -> loaded 2 row(s)
-        f.yml     -> loaded 1 row(s)
-
-    A user checking whether quivra reads JSON was told it does not. The plugins
-    now declare their extensions rather than burying them in `can_handle`, so
-    this can union the two instead of guessing.
+    There are two sources of support: this loader registry and the data-source
+    plugins in ``ingest/plugins.py``. Data-source plugins declare their file
+    extensions, so callers receive the deterministic union of both registries.
     """
     extensions = set(_LOADER_REGISTRY.keys())
 

@@ -1,16 +1,17 @@
 # src/quivra/metric_loader.py
 
 import importlib
+import inspect
 import pkgutil
 import sys
 from collections.abc import Iterable
-from importlib.metadata import EntryPoint
-from importlib.metadata import entry_points as importlib_entry_points
 from pathlib import Path
 
 from . import registry
 from .config import RootConfig
+from .errors import PluginLoadError, PluginRegistrationError
 from .log import logger
+from .plugin_contract import DuplicatePolicy, discover_entry_points
 
 
 def _has_registered_metrics(package_or_module: str) -> bool:
@@ -24,7 +25,10 @@ def _has_registered_metrics(package_or_module: str) -> bool:
 
 
 def _load_metrics_from_package_or_module(
-    name_to_load: str, package_path_override: Iterable[str] | None = None
+    name_to_load: str,
+    package_path_override: Iterable[str] | None = None,
+    *,
+    strict: bool = False,
 ) -> None:
     """
     Helper function to load metrics from a given package or module name.
@@ -131,6 +135,12 @@ def _load_metrics_from_package_or_module(
                         ie,
                         exc_info=False,
                     )
+                if strict:
+                    raise PluginLoadError(
+                        f"Failed to import metric module '{module_info.name}' "
+                        f"from '{name_to_load}': {ie}",
+                        entry_point=f"quivra.metrics:{name_to_load}",
+                    ) from ie
             except Exception as e:
                 logger.error(
                     "Failed to import/register metrics from '%s' while scanning '%s': %s",
@@ -139,6 +149,12 @@ def _load_metrics_from_package_or_module(
                     e,
                     exc_info=True,
                 )
+                if strict:
+                    raise PluginLoadError(
+                        f"Failed to register metrics from '{module_info.name}' "
+                        f"in '{name_to_load}': {e}",
+                        entry_point=f"quivra.metrics:{name_to_load}",
+                    ) from e
         logger.debug(
             "Finished walking package '%s'. Found modules: %s. Imported for metrics: %s",
             name_to_load,
@@ -157,11 +173,18 @@ def _load_metrics_from_package_or_module(
                 path_to_walk,
             )
 
-    except ModuleNotFoundError:
+    except PluginLoadError:
+        raise
+    except ModuleNotFoundError as error:
         logger.warning(
             "Metrics package/module '%s' not found. Ensure it's installed and in PYTHONPATH.",
             name_to_load,
         )
+        if strict:
+            raise PluginLoadError(
+                f"Metrics package/module '{name_to_load}' was not found",
+                entry_point=f"quivra.metrics:{name_to_load}",
+            ) from error
     except Exception as e:
         logger.error(
             "Unexpected error loading metrics from '%s': %s",
@@ -169,10 +192,18 @@ def _load_metrics_from_package_or_module(
             e,
             exc_info=True,
         )
+        if strict:
+            raise PluginLoadError(
+                f"Failed to load metrics from '{name_to_load}': {e}",
+                entry_point=f"quivra.metrics:{name_to_load}",
+            ) from e
 
 
 def discover_and_load_all_metrics(
-    current_config: RootConfig | None = None, builtin_path_override: Path | None = None
+    current_config: RootConfig | None = None,
+    builtin_path_override: Path | None = None,
+    *,
+    duplicate_policy: DuplicatePolicy = DuplicatePolicy.ERROR,
 ) -> None:
     """
     Dynamically loads metrics from built-in, plugin entry points,
@@ -255,44 +286,50 @@ def discover_and_load_all_metrics(
 
     # 2. Load metrics from packages specified via entry points
     logger.debug("Discovering metrics from entry points 'quivra.metrics'...")
-    try:
-        eps = importlib_entry_points()
-        discovered_eps_group: list[EntryPoint] = list(
-            eps.select(group="quivra.metrics")
+    discovered = discover_entry_points(
+        "quivra.metrics", duplicate_policy=duplicate_policy
+    )
+    if not discovered:
+        logger.info(
+            "No external metric packages found via 'quivra.metrics' entry points."
         )
-
-        if discovered_eps_group:
-            for entry_point in discovered_eps_group:
-                ep_name = getattr(entry_point, "name", "Unknown")
-                ep_value = getattr(entry_point, "value", None)
-                if ep_value:
-                    logger.info(
-                        "Found plugin metric entry point: '%s'. Loading from: '%s'",
-                        ep_name,
-                        ep_value,
-                    )
-                    try:
-                        _load_metrics_from_package_or_module(ep_value)
-                    except Exception as e:
-                        logger.error(
-                            "Failed to load metrics from plugin '%s' (source: %s): %s",
-                            ep_name,
-                            ep_value,
-                            e,
-                            exc_info=True,
-                        )
-                else:
-                    logger.warning(
-                        "Skipping entry point '%s' due to missing value.", ep_name
-                    )
-        else:
-            logger.info(
-                "No external metric packages found via 'quivra.metrics' entry points."
+    for plugin in discovered:
+        logger.info("Loading metric plugin '%s' from %s", plugin.name, plugin.identity)
+        before = registry.get_all_metadata()
+        plugin.load()
+        module_name = plugin.value.partition(":")[0]
+        _load_metrics_from_package_or_module(module_name, strict=True)
+        after = registry.get_all_metadata()
+        collisions = sorted(
+            name
+            for name in before.keys() & after.keys()
+            if _callable_origin(before[name].callable)
+            != _callable_origin(after[name].callable)
+        )
+        if collisions and duplicate_policy == DuplicatePolicy.ERROR:
+            registry._REGISTRY.clear()
+            registry._REGISTRY.update(before)
+            raise PluginRegistrationError(
+                f"Metric plugin '{plugin.name}' replaces already registered "
+                f"metric names: {collisions}",
+                plugin_name=plugin.name,
+                entry_point=f"{plugin.group}:{plugin.value}",
             )
-    except Exception as e:
-        logger.error(
-            "Error discovering metrics from entry points: %s", e, exc_info=True
+        owned_names = sorted(
+            name
+            for name, metric_metadata in after.items()
+            if _callable_origin(metric_metadata.callable)[0] == module_name
+            or _callable_origin(metric_metadata.callable)[0].startswith(
+                module_name + "."
+            )
         )
+        if not owned_names:
+            raise PluginLoadError(
+                f"Metric plugin '{plugin.name}' from {plugin.identity} loaded "
+                "without registering any metrics",
+                plugin_name=plugin.name,
+                entry_point=f"{plugin.group}:{plugin.value}",
+            )
 
     # 3. (Optional) Load metrics from packages specified in config.yaml
     if current_config and current_config.metric_packages:
@@ -302,7 +339,7 @@ def discover_and_load_all_metrics(
         )
         for pkg_name_from_config in current_config.metric_packages:
             if pkg_name_from_config and isinstance(pkg_name_from_config, str):
-                _load_metrics_from_package_or_module(pkg_name_from_config)
+                _load_metrics_from_package_or_module(pkg_name_from_config, strict=True)
             else:
                 logger.warning(
                     "Invalid package name in 'metric_packages' config: %s",
@@ -318,3 +355,11 @@ def discover_and_load_all_metrics(
             final_metrics_count,
             sorted(list(registry.get_all_metrics().keys())),
         )
+
+
+def _callable_origin(value: object) -> tuple[str, str]:
+    target = inspect.unwrap(value) if callable(value) else value
+    return (
+        getattr(target, "__module__", type(target).__module__),
+        getattr(target, "__qualname__", type(target).__qualname__),
+    )

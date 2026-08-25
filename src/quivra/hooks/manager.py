@@ -1,10 +1,11 @@
-from importlib import metadata
+from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 import polars as pl
 
-from ..errors import ExitCode
+from ..errors import ExitCode, PluginLoadError
 from ..log import logger
+from ..plugin_contract import DuplicatePolicy, discover_entry_points
 from .base import PipelineHook
 
 if TYPE_CHECKING:
@@ -21,14 +22,22 @@ class HookManager:
     Safely broadcasts events to all registered hooks.
     """
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        duplicate_policy: DuplicatePolicy = DuplicatePolicy.ERROR,
+        planned_plugins: Mapping[str, type[PipelineHook]] | None = None,
+    ) -> None:
         self.hooks: list[PipelineHook] = []
         #: Whether `on_pipeline_end` has fired for the run in progress. Read by
         #: `PipelineExecutor.execute` so an abnormal exit can deliver the end
         #: event exactly once. Reset by `on_pipeline_start`, so an executor
         #: reused across runs starts each one clean.
         self.end_notified = False
-        self._load_plugins()
+        if planned_plugins is None:
+            self._load_plugins(duplicate_policy)
+        else:
+            for name, plugin_cls in planned_plugins.items():
+                self.hooks.append(self._instantiate_plugin(name, plugin_cls, "plan"))
 
     def register(self, hook: PipelineHook) -> None:
         """Add a hook in process, alongside the ones from entry points.
@@ -45,29 +54,49 @@ class HookManager:
             )
         self.hooks.append(hook)
 
-    def _load_plugins(self) -> None:
+    def _load_plugins(
+        self, duplicate_policy: DuplicatePolicy = DuplicatePolicy.ERROR
+    ) -> None:
         """Load hooks from entry points."""
+        for plugin in discover_entry_points(
+            ENTRY_POINT_GROUP, duplicate_policy=duplicate_policy
+        ):
+            plugin_cls = plugin.load()
+            if not isinstance(plugin_cls, type) or not issubclass(
+                plugin_cls, PipelineHook
+            ):
+                raise PluginLoadError(
+                    f"Hook plugin '{plugin.name}' from {plugin.identity} must be "
+                    "a PipelineHook subclass",
+                    plugin_name=plugin.name,
+                    entry_point=f"{plugin.group}:{plugin.value}",
+                )
+            hook_instance = self._instantiate_plugin(
+                plugin.name, plugin_cls, plugin.identity
+            )
+            self.hooks.append(hook_instance)
+            logger.debug(
+                "Loaded hook plugin '%s' from %s", plugin.name, plugin.identity
+            )
+
+    @staticmethod
+    def _instantiate_plugin(
+        name: str, plugin_cls: type[PipelineHook], identity: str
+    ) -> PipelineHook:
+        if not isinstance(plugin_cls, type) or not issubclass(plugin_cls, PipelineHook):
+            raise PluginLoadError(
+                f"Hook plugin '{name}' from {identity} must be a PipelineHook subclass",
+                plugin_name=name,
+                entry_point="quivra.hooks",
+            )
         try:
-            eps = metadata.entry_points(group=ENTRY_POINT_GROUP)
-
-            for ep in eps:
-                try:
-                    plugin_cls = ep.load()
-                    if not issubclass(plugin_cls, PipelineHook):
-                        logger.warning(
-                            f"Hook plugin '{ep.name}' is not a subclass of PipelineHook. Skipping."
-                        )
-                        continue
-
-                    # Instantiate the hook
-                    hook_instance = plugin_cls()
-                    self.hooks.append(hook_instance)
-                    logger.debug(f"Loaded hook plugin: {ep.name}")
-                except Exception as e:
-                    logger.warning(f"Failed to load hook plugin '{ep.name}': {e}")
-
-        except Exception as e:
-            logger.warning(f"Error validating hook entry points: {e}")
+            return plugin_cls()
+        except Exception as error:
+            raise PluginLoadError(
+                f"Failed to instantiate hook plugin '{name}' from {identity}: {error}",
+                plugin_name=name,
+                entry_point="quivra.hooks",
+            ) from error
 
     def on_pipeline_start(self, config: "RootConfig") -> None:
         self.end_notified = False

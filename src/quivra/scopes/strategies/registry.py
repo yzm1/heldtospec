@@ -1,9 +1,9 @@
 # src/quivra/scopes/strategies/registry.py
 import logging
-from importlib import metadata
 from typing import Callable
 
-from ...errors import ConfigError
+from ...errors import ConfigError, PluginLoadError, PluginRegistrationError
+from ...plugin_contract import DuplicatePolicy, discover_entry_points
 from .base import Scope
 
 logger = logging.getLogger(__name__)
@@ -27,10 +27,23 @@ _ALIASES = {
 }
 
 
-def register_scope(name: str) -> Callable[[type[Scope]], type[Scope]]:
+def register_scope(
+    name: str, *, override: bool = False
+) -> Callable[[type[Scope]], type[Scope]]:
     """Decorator to register a scope strategy."""
 
     def decorator(cls: type[Scope]) -> type[Scope]:
+        existing = _SCOPE_REGISTRY.get(name)
+        if existing is not None and existing is not cls:
+            if not override:
+                raise PluginRegistrationError(
+                    f"Scope '{name}' is already registered by "
+                    f"{existing.__module__}.{existing.__qualname__}; pass "
+                    "override=True to replace it explicitly",
+                    plugin_name=name,
+                    entry_point=ENTRY_POINT_GROUP,
+                )
+            logger.warning("Explicitly replacing scope '%s'", name)
         _SCOPE_REGISTRY[name] = cls
         cls.scope_name = name
         return cls
@@ -38,38 +51,41 @@ def register_scope(name: str) -> Callable[[type[Scope]], type[Scope]]:
     return decorator
 
 
-def _load_plugins() -> None:
+def _load_plugins(
+    duplicate_policy: DuplicatePolicy = DuplicatePolicy.ERROR,
+) -> None:
     """Load plugins from the entry point group."""
     global _PLUGINS_LOADED
     if _PLUGINS_LOADED:
         return
 
-    eps = metadata.entry_points(group=ENTRY_POINT_GROUP)
-
-    for ep in eps:
-        try:
-            plugin_cls = ep.load()
-            if not issubclass(plugin_cls, Scope):
-                logger.warning(
-                    f"Plugin '{ep.name}' is not a subclass of Scope. Skipping."
-                )
-                continue
-
-            # Use the entry point name as the registry key
-            name = ep.name
-            if name in _SCOPE_REGISTRY:
-                logger.debug(f"Overwriting built-in scope '{name}' with plugin.")
-
-            _SCOPE_REGISTRY[name] = plugin_cls
-            # Also set the internal scope_name if not set (or if different)
-            if not hasattr(plugin_cls, "scope_name"):
-                plugin_cls.scope_name = name
-
-            logger.info(f"Registered scope plugin: '{name}'")
-        except Exception as e:
-            logger.warning(f"Failed to load scope plugin '{ep.name}': {e}")
+    for plugin in discover_entry_points(
+        ENTRY_POINT_GROUP, duplicate_policy=duplicate_policy
+    ):
+        plugin_cls = plugin.load()
+        if not isinstance(plugin_cls, type) or not issubclass(plugin_cls, Scope):
+            raise PluginLoadError(
+                f"Scope plugin '{plugin.name}' from {plugin.identity} must be a "
+                "Scope subclass",
+                plugin_name=plugin.name,
+                entry_point=f"{plugin.group}:{plugin.value}",
+            )
+        register_scope(
+            plugin.name,
+            override=duplicate_policy == DuplicatePolicy.REPLACE,
+        )(plugin_cls)
+        logger.info(
+            "Registered scope plugin '%s' from %s", plugin.name, plugin.identity
+        )
 
     _PLUGINS_LOADED = True
+
+
+def load_scope_plugins(
+    duplicate_policy: DuplicatePolicy = DuplicatePolicy.ERROR,
+) -> None:
+    """Discover installed scopes, optionally selecting explicit replacement."""
+    _load_plugins(duplicate_policy)
 
 
 def get_scope(scope_name: str) -> Scope:

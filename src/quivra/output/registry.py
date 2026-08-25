@@ -1,7 +1,8 @@
 from collections.abc import Callable
-from importlib.metadata import entry_points
 
+from ..errors import PluginLoadError, PluginRegistrationError
 from ..log import logger
+from ..plugin_contract import DuplicatePolicy, discover_entry_points
 from .base import OutputTarget
 
 
@@ -12,41 +13,59 @@ class OutputRegistry:
     _plugins_loaded = False
 
     @classmethod
-    def load_plugins(cls) -> None:
+    def load_plugins(
+        cls, duplicate_policy: DuplicatePolicy = DuplicatePolicy.ERROR
+    ) -> None:
         """Discover and load plugins from entry points."""
         if cls._plugins_loaded:
             return
 
-        # `entry_points(group=...)` is the selection API added in Python 3.10,
-        # and `requires-python` is `>=3.10`, so it is always available.
-        #
-        # There used to be an `except TypeError` fallback here "for older
-        # importlib_metadata or Python < 3.10". It was unreachable on every
-        # supported interpreter - and it would not have worked if it had been
-        # reached, because `EntryPoints` dropped the dict interface:
-        #
-        #   entry_points().get("quivra.outputs", [])
-        #   AttributeError: 'EntryPoints' object has no attribute 'get'
-        #
-        # A fallback that cannot run, and crashes differently if it does, is
-        # worse than no fallback: it turns a clear TypeError into a confusing
-        # AttributeError.
-        for ep in entry_points(group="quivra.outputs"):
-            try:
-                plugin_cls = ep.load()
-                # Use the entry point name as the registration name
-                cls.register(ep.name, plugin_cls)
-                logger.info(f"Loaded output plugin '{ep.name}' from entry point.")
-            except Exception as e:
-                logger.error(f"Failed to load output plugin '{ep.name}': {e}")
+        for plugin in discover_entry_points(
+            "quivra.outputs", duplicate_policy=duplicate_policy
+        ):
+            plugin_cls = plugin.load()
+            if not isinstance(plugin_cls, type) or not callable(
+                getattr(plugin_cls, "write", None)
+            ):
+                raise PluginLoadError(
+                    f"Output plugin '{plugin.name}' from {plugin.identity} must "
+                    "be a class with a callable write(result, config) method",
+                    plugin_name=plugin.name,
+                    entry_point=f"{plugin.group}:{plugin.value}",
+                )
+            cls.register(
+                plugin.name,
+                plugin_cls,
+                override=duplicate_policy == DuplicatePolicy.REPLACE,
+            )
+            logger.info(
+                "Registered output plugin '%s' from %s",
+                plugin.name,
+                plugin.identity,
+            )
 
         cls._plugins_loaded = True
 
     @classmethod
-    def register(cls, name: str, target_cls: type[OutputTarget]) -> None:
+    def register(
+        cls,
+        name: str,
+        target_cls: type[OutputTarget],
+        *,
+        override: bool = False,
+    ) -> None:
         """Register a new output target class."""
-        if name in cls._registry:
-            logger.warning(f"Output target '{name}' already registered. Overwriting.")
+        existing = cls._registry.get(name)
+        if existing is not None and existing is not target_cls:
+            if not override:
+                raise PluginRegistrationError(
+                    f"Output target '{name}' is already registered by "
+                    f"{existing.__module__}.{existing.__qualname__}; pass "
+                    "override=True to replace it explicitly",
+                    plugin_name=name,
+                    entry_point="quivra.outputs",
+                )
+            logger.warning("Explicitly replacing output target '%s'", name)
         cls._registry[name] = target_cls
         logger.debug(f"Registered output target '{name}'")
 
@@ -75,11 +94,13 @@ class OutputRegistry:
 output_registry = OutputRegistry
 
 
-def register_output(name: str) -> Callable[[type[OutputTarget]], type[OutputTarget]]:
+def register_output(
+    name: str, *, override: bool = False
+) -> Callable[[type[OutputTarget]], type[OutputTarget]]:
     """Decorator to register an output target class."""
 
     def decorator(cls: type[OutputTarget]) -> type[OutputTarget]:
-        OutputRegistry.register(name, cls)
+        OutputRegistry.register(name, cls, override=override)
         return cls
 
     return decorator

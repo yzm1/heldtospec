@@ -218,6 +218,7 @@ def run_pipeline(
         profile_timing=profile_timing,
         batch_metrics=batch_metrics,
         defer_terminal_hooks=True,
+        planned_hooks=plan.hook_implementations(),
     )
     plan.verify_implementations()
 

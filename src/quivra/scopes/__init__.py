@@ -20,6 +20,7 @@ from .strategies import (
     SliceColumnIterativeScope,
     SliceColumnIterativeScopeOptions,
     get_scope,
+    load_scope_plugins,
     register_scope,
 )
 
@@ -28,6 +29,7 @@ __all__ = [
     "Scope",
     "ALL_SCOPES",
     "get_scope",
+    "load_scope_plugins",
     "register_scope",
     # Scope classes
     "ColumnGlobalScope",

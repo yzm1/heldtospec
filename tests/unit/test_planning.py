@@ -1,5 +1,5 @@
 from dataclasses import FrozenInstanceError
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import polars as pl
 import pytest
@@ -9,8 +9,11 @@ from quivra.cancellation import CancellationToken, OperationCancelledError
 from quivra.cli.runner import run_pipeline
 from quivra.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
 from quivra.errors import ConfigError, ExitCode
+from quivra.hooks.base import PipelineHook
 from quivra.metric_loader import discover_and_load_all_metrics
+from quivra.pipeline_executor import PipelineExecutor
 from quivra.planning import build_execution_plan
+from quivra.plugin_contract import DiscoveredPlugin
 from quivra.registry import MetricMetadata
 
 
@@ -80,6 +83,10 @@ def test_plan_resolves_schema_columns_metrics_scope_and_plugins():
         ("amount", "Float64"),
         ("region", "String"),
     )
+    assert [plugin.group for plugin in plan.sources[0].plugins] == [
+        "quivra.ingest",
+        "quivra.loaders",
+    ]
     task = plan.tasks[0]
     assert task.columns == ("id", "amount", "region")
     assert task.scope.group == "quivra.scopes"
@@ -237,3 +244,31 @@ def test_plan_rejects_a_metric_registry_change_before_execution():
     with patch("quivra.planning.get_metric_metadata", return_value=changed):
         with pytest.raises(ConfigError, match="implementation changed after planning"):
             plan.verify_implementations()
+
+
+def test_planned_hook_class_is_instantiated_without_rediscovery():
+    class PlannedHook(PipelineHook):
+        pass
+
+    entry_point = MagicMock()
+    entry_point.load.return_value = PlannedHook
+    plugin = DiscoveredPlugin(
+        group="quivra.hooks",
+        name="planned",
+        value="test:PlannedHook",
+        distribution="test-hooks",
+        distribution_version="2.4",
+        quivra_requirement="quivra>=0.3,<0.4",
+        entry_point=entry_point,
+    )
+
+    with patch("quivra.planning.discover_entry_points", return_value=(plugin,)):
+        plan = _plan(_config())
+    with patch(
+        "quivra.hooks.manager.discover_entry_points",
+        side_effect=AssertionError("planned hooks must not be rediscovered"),
+    ):
+        executor = PipelineExecutor(planned_hooks=plan.hook_implementations())
+
+    assert plan.hooks[0].version == "2.4"
+    assert isinstance(executor.hook_manager.hooks[0], PlannedHook)

@@ -4,8 +4,26 @@ import polars as pl
 import pytest
 
 from quivra.config import FileSource
+from quivra.errors import PluginLoadError
 from quivra.ingest import loaders
 from quivra.ingest.plugins import GenericFilePlugin
+from quivra.plugin_contract import DiscoveredPlugin
+
+
+def _plugin(name, loaded=None, error=None):
+    entry_point = Mock()
+    entry_point.load.return_value = loaded
+    if error is not None:
+        entry_point.load.side_effect = error
+    return DiscoveredPlugin(
+        group="quivra.loaders",
+        name=name,
+        value=f"test:{name}",
+        distribution="test-plugin",
+        distribution_version="1.0",
+        quivra_requirement="quivra>=0.3,<0.4",
+        entry_point=entry_point,
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -59,11 +77,9 @@ def test_get_loader_builtins():
 
 def test_load_plugins():
     """Test dynamic plugin loading via entry points."""
-    mock_ep = Mock()
-    mock_ep.name = "custom"
-    mock_ep.load.return_value = lambda x: pl.LazyFrame({"a": [1]})
+    plugin = _plugin("custom", loaded=lambda x: pl.LazyFrame({"a": [1]}))
 
-    with patch("quivra.ingest.loaders.entry_points", return_value=[mock_ep]):
+    with patch("quivra.ingest.loaders.discover_entry_points", return_value=(plugin,)):
         loader = loaders.get_loader(".custom")
 
         assert loader is not None
@@ -76,30 +92,18 @@ def test_load_plugins():
         assert df["a"][0] == 1
 
 
-def test_load_plugins_error_handling():
-    """Test that plugin loading failures are handled gracefully."""
-    mock_ep_good = Mock()
-    mock_ep_good.name = "good"
-    mock_ep_good.load.return_value = lambda x: x
+def test_load_plugins_fail_closed_on_a_broken_plugin():
+    """A broken installed plugin cannot be silently omitted."""
+    good = _plugin("good", loaded=lambda x: x)
+    bad = _plugin("bad", error=ImportError("Missing dependency"))
 
-    mock_ep_bad = Mock()
-    mock_ep_bad.name = "bad"
-    mock_ep_bad.load.side_effect = ImportError("Missing dependency")
-
-    with patch(
-        "quivra.ingest.loaders.entry_points", return_value=[mock_ep_good, mock_ep_bad]
-    ):
-        with patch("quivra.ingest.loaders.logger") as mock_logger:
+    with patch("quivra.ingest.loaders.discover_entry_points", return_value=(good, bad)):
+        with pytest.raises(PluginLoadError, match="bad.*Missing dependency"):
             loaders.load_plugins()
 
-            assert ".good" in loaders._LOADER_REGISTRY
-            assert ".bad" not in loaders._LOADER_REGISTRY
-
-            # Verify warning was logged
-            mock_logger.warning.assert_called()
-            args, _ = mock_logger.warning.call_args
-            assert "Failed to load plugin '%s'" in args[0]
-            assert "bad" in args[1]
+    assert ".good" in loaders._LOADER_REGISTRY
+    assert ".bad" not in loaders._LOADER_REGISTRY
+    assert loaders._PLUGINS_LOADED is False
 
 
 def test_generic_file_plugin_supports_legacy_path_only_loaders():

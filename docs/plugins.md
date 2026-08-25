@@ -4,6 +4,13 @@ Quivra discovers extensions through Python package entry points. An installed
 package can add file loaders, source handlers, outputs, metric bundles, scopes,
 or pipeline hooks without modifying Quivra itself.
 
+All six groups use the same fail-closed discovery contract. Quivra sorts entry
+points deterministically, verifies the installed distribution's versioned
+`quivra` dependency before importing it, rejects duplicate names by default,
+and raises a typed `PluginCompatibilityError`, `PluginRegistrationError`, or
+`PluginLoadError` for invalid plugins. A broken installed plugin is not
+silently skipped. See [Plugin Compatibility](PLUGIN_API_VERSIONING.md).
+
 ## Extension points
 
 | Entry-point group | Loaded object | Purpose |

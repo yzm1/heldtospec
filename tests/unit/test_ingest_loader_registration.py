@@ -123,20 +123,29 @@ class TestTheDbExtensionResolvesToTheDetector:
 
 
 class TestRegistrationIsNotSilentlyDuplicated:
-    def test_replacing_a_loader_is_announced(self, caplog):
+    def test_replacing_a_loader_requires_explicit_override(self, caplog):
+        import pytest
+
+        from quivra.errors import PluginRegistrationError
         from quivra.ingest.loaders import _LOADER_REGISTRY, register_loader
 
         original = _LOADER_REGISTRY.get(".csv")
         try:
-            with caplog.at_level("WARNING"):
+            with pytest.raises(PluginRegistrationError, match="override=True"):
 
                 @register_loader([".csv"])
+                def _rejected(path, columns=None):  # pragma: no cover - never run
+                    raise AssertionError
+
+            with caplog.at_level("WARNING"):
+
+                @register_loader([".csv"], override=True)
                 def _impostor(path, columns=None):  # pragma: no cover - never run
                     raise AssertionError
         finally:
             if original is not None:
                 _LOADER_REGISTRY[".csv"] = original
-        assert "is being replaced" in caplog.text
+        assert "Explicitly replacing loader" in caplog.text
 
     def test_registering_the_same_function_again_is_silent(self, caplog):
         from quivra.ingest.loaders import _LOADER_REGISTRY, register_loader
