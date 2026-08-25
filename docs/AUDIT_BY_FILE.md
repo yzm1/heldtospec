@@ -19,17 +19,19 @@ their actionable findings were fixed; their history remains available in Git.
 inventoried the then-current 249 tracked Python files under `src/quivra`, parsed
 every file with the Python AST, ran the static gates and full test suite, and
 manually re-read each file. One inert helper was subsequently deleted, leaving
-248 tracked files (42,531 lines). Every current path still has an inline
-**Codex rescan** marker; the deleted helper retains a historical marker so its
-removal is auditable. Findings and follow-ups are recorded beside affected files
-rather than in a detached appendix.
+248 paths at that checkpoint. Four runtime files were subsequently added and
+reviewed, bringing the current inventory to 252 tracked files (44,705 lines).
+Every current path has an inline **Codex rescan** marker; the deleted helper
+retains a historical marker so its removal is auditable. Findings and
+follow-ups are recorded beside affected files rather than in a detached
+appendix.
 
 The suite-level pass also produced **Finding 331 (fixed):** full pytest
 collection failed because `tests/integration/test_remote_sources.py` imported
 four modules through `src.quivra`, which is not an installed package path. The
 test now imports the public `quivra` package and is included in the full run.
 
-- **Inventory:** 248 tracked Python files under `src/quivra`, 42,531 LOC. The
+- **Inventory:** 252 tracked Python files under `src/quivra`, 44,705 LOC. The
   earlier 255/35,459 and 249/41,022 figures were snapshots taken with different
   path globs and are not current inventory claims.
 - **Order:** alphabetical by path — deterministic, so the audit is resumable
@@ -102,8 +104,8 @@ Turning off silent key-dropping exposed defects that had been invisible:
 
 | | Count |
 |---|---|
-| Current tracked source paths | 248 |
-| Current paths with an inline rescan marker | 248 of 248 |
+| Current tracked source paths | 252 |
+| Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
 | Numbered findings recorded chronologically | 415 |
 
@@ -12534,6 +12536,10 @@ finding 403.
 
 Files covered by this entry: `src/quivra/document.py`.
 
+**Codex rescan — `src/quivra/document.py`:** Independently re-read and
+AST-compiled after this runtime path was added; the NaN bounds defect recorded
+below is fixed and no additional file-local defect reproduced.
+
 New since this audit began — it landed in `a086587` while the `packages/` pass
 was running — so it had no entry here. Audited on the same terms as everything
 else.
@@ -12917,6 +12923,11 @@ All seven are present in `HEAD`.
 
 Files covered by this entry: `src/quivra/actions.py`.
 
+**Codex rescan — `src/quivra/actions.py`:** Independently re-read and
+AST-compiled after this runtime path was added; action failure escalation,
+required/non-required behavior, and result immutability are covered by the
+current tests, with no additional file-local defect reproduced.
+
 New since the `tests/` sweep began — it landed in `58dc0a0` — and read in full.
 **No finding.** Recorded with a caveat rather than a clean bill: the module is
 minutes old and its sibling test
@@ -13174,6 +13185,18 @@ test repair.
 
 Files covered by this entry: `src/quivra/planning.py`,
 `src/quivra/plugin_contract.py`.
+
+**Codex rescan — `src/quivra/planning.py`:** Finding 411 follow-up (fixed):
+planning now validates the declared metric input shape against scope
+capabilities, rejects slice metrics in column-specific rules, and pins the
+shape in the immutable execution plan so a registry change cannot alter
+dispatch after preflight. Valid and invalid column, slice, and
+predictor/target pairings have direct regression coverage.
+
+**Codex rescan — `src/quivra/plugin_contract.py`:** Independently re-read and
+AST-compiled after this runtime path was added; plugin compatibility and
+identity checks remain covered, with no additional file-local defect
+reproduced.
 
 Both landed during this session — `planning.py` in `572a3e4`,
 `plugin_contract.py` in `5adb380` — and together they are now the gate every
