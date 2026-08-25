@@ -657,7 +657,6 @@ class RuntimeConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-
 def _metric_names(metrics: Any) -> set[str]:
     """Names of the metrics in a task field, which may hold strings or models."""
     if not metrics:
@@ -666,6 +665,7 @@ def _metric_names(metrics: Any) -> set[str]:
         metric if isinstance(metric, str) else getattr(metric, "name", "")
         for metric in metrics
     }
+
 
 class RootConfig(BaseModel):
     """
@@ -825,8 +825,9 @@ class RootConfig(BaseModel):
             own_metrics = _metric_names(task.default_metrics) | _metric_names(
                 task.column_metrics
             )
-            for name in set(carried_validators) - own_metrics:
-                task.validators.pop(name, None)
+            if task.validators is not None:
+                for name in set(carried_validators) - own_metrics:
+                    task.validators.pop(name, None)
             for name in set(carried_thresholds) - own_metrics:
                 task.thresholds.pop(name, None)
 
