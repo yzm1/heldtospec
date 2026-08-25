@@ -119,6 +119,12 @@ All gates are blocking unless the table explicitly calls them scheduled.
 | Reliability | Cancellation, timeout, retry, degradation, output failure, cleanup, and signal paths have deterministic integration tests. Every start notification has exactly one terminal notification. |
 | Release | Version, changelog, schema version, API boundary, artifacts, and release notes agree; the installed artifact—not the source tree—passes the smoke suite. |
 
+The core coverage aggregate is deliberately finite and reviewable. It consists
+of `actions.py`, `api.py`, `evaluator.py`, `planning.py`,
+`pipeline_executor.py`, and `results.py`; `tools/check_coverage.py` is the
+machine-readable source of truth for that list. Adding or removing a module is
+an architecture change, not a way to make the percentage move.
+
 ## CI topology
 
 - **Pull request:** lint/format, typing, docs, schema/API compatibility, unit and

@@ -39,7 +39,7 @@ jobs:
 
       - name: Run tests
         run: |
-          pytest tests/ -v --tb=short --junitxml=test-results-${{ matrix.python-version }}.xml
+          pytest tests/ -W error -v --tb=short --junitxml=test-results-${{ matrix.python-version }}.xml
 
       - name: Upload test results
         uses: actions/upload-artifact@v4
@@ -126,6 +126,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -137,11 +139,36 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
-          pip install pytest-cov
+          pip install pytest-cov diff-cover
 
       - name: Run tests with coverage
         run: |
-          pytest tests/ --cov=src/quivra --cov-report=xml --cov-report=term-missing --cov-fail-under=80
+          pytest tests/ -W error --cov=src/quivra --cov-branch --cov-report=xml --cov-report=json:coverage.json --cov-report=term-missing
+          python tools/check_coverage.py coverage.json
+
+      - name: Enforce changed-line coverage
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BASE_SHA: ${{ github.event.before }}
+        run: |
+          BASE_SHA="$PR_BASE_SHA"
+          if [[ -z "$BASE_SHA" ]]; then
+            BASE_SHA="$PUSH_BASE_SHA"
+          fi
+          if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]]; then
+            BASE_SHA=$(git rev-parse HEAD^)
+          fi
+          diff-cover coverage.xml --compare-branch "$BASE_SHA" --fail-under=95
+
+      - name: Upload coverage evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-evidence
+          path: |
+            coverage.xml
+            coverage.json
+          if-no-files-found: error
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4
@@ -170,10 +197,12 @@ jobs:
         run: mkdocs build --strict
 
   package:
-    name: Build and smoke-test distributions
+    name: Build reproducible distributions
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
@@ -184,18 +213,122 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install build twine
-          python -m build
-          twine check dist/*
+          mkdir -p dist/first dist/second dist/release
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          export SOURCE_DATE_EPOCH
+          python -m build --outdir dist/first
+          python -m build --outdir dist/second
+          python tools/normalize_distributions.py dist/first/* dist/second/*
+          twine check dist/first/* dist/second/*
+          for artifact in dist/first/*; do
+            cmp "$artifact" "dist/second/$(basename "$artifact")"
+          done
+          cp dist/first/* dist/release/
+          sha256sum dist/release/* > dist/release/SHA256SUMS
 
-      - name: Test the wheel in a clean environment
+      - name: Upload exact distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-distributions
+          path: dist/release/
+          if-no-files-found: error
+
+  artifact-smoke:
+    name: ${{ matrix.kind }} smoke on Python ${{ matrix.python-version }}
+    needs: package
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python-version: "3.10"
+            kind: wheel
+            pattern: "*.whl"
+          - python-version: "3.11"
+            kind: wheel
+            pattern: "*.whl"
+          - python-version: "3.12"
+            kind: wheel
+            pattern: "*.whl"
+          - python-version: "3.13"
+            kind: wheel
+            pattern: "*.whl"
+          - python-version: "3.14"
+            kind: wheel
+            pattern: "*.whl"
+          - python-version: "3.12"
+            kind: sdist
+            pattern: "*.tar.gz"
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-distributions
+          path: dist
+
+      - name: Install and smoke-test the exact artifact
+        env:
+          ARTIFACT_PATTERN: ${{ matrix.pattern }}
         run: |
-          python -m venv /tmp/quivra-wheel-smoke
-          /tmp/quivra-wheel-smoke/bin/pip install dist/*.whl
-          /tmp/quivra-wheel-smoke/bin/quivra --version
-          /tmp/quivra-wheel-smoke/bin/python -c "import quivra; print(quivra.__version__)"
+          python -m pip install --upgrade pip
+          python -m pip install dist/$ARTIFACT_PATTERN
+          python -m pip check
+          quivra --version
+          python -c "import quivra; print(quivra.__version__)"
+
+  plugin-scaffold:
+    name: Generated plugin artifact contract
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-distributions
+          path: dist/core
+
+      - name: Generate and build a plugin from the installed core wheel
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install dist/core/*.whl build
+          mkdir -p "$RUNNER_TEMP/generated"
+          quivra create-plugin quivra-ci-plugin --output-dir "$RUNNER_TEMP/generated"
+          python -m build --outdir "$RUNNER_TEMP/plugin-dist" "$RUNNER_TEMP/generated/quivra-ci-plugin"
+
+      - name: Install and exercise the generated plugin artifact
+        run: |
+          python -m venv "$RUNNER_TEMP/plugin-smoke"
+          "$RUNNER_TEMP/plugin-smoke/bin/pip" install --upgrade pip
+          "$RUNNER_TEMP/plugin-smoke/bin/pip" install dist/core/*.whl pytest
+          "$RUNNER_TEMP/plugin-smoke/bin/pip" install --no-deps "$RUNNER_TEMP/plugin-dist"/*.whl
+          "$RUNNER_TEMP/plugin-smoke/bin/pip" check
+          "$RUNNER_TEMP/plugin-smoke/bin/python" -m pytest -W error -q "$RUNNER_TEMP/generated/quivra-ci-plugin/tests"
+          "$RUNNER_TEMP/plugin-smoke/bin/quivra" plugins entrypoints
+          "$RUNNER_TEMP/plugin-smoke/bin/python" - <<'PY'
+          from quivra.plugin_contract import discover_entry_points
+
+          expected = {
+              "quivra.metrics": "example_metrics",
+              "quivra.loaders": ".xyz",
+              "quivra.outputs": "example_webhook",
+          }
+          for group, name in expected.items():
+              matches = [plugin for plugin in discover_entry_points(group) if plugin.name == name]
+              assert len(matches) == 1, (group, name, matches)
+              matches[0].load()
+          PY
 
   extensions:
     name: Extension ${{ matrix.package }}
+    needs: package
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -203,25 +336,58 @@ jobs:
         package: [quivra-llm, quivra-ml, quivra-stats]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: "pip"
 
-      - name: Install extension and test dependencies
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-distributions
+          path: dist/core
+
+      - name: Build reproducible extension distributions
         run: |
           python -m pip install --upgrade pip
-          pip install -e . pytest build twine
-          pip install -e "packages/${{ matrix.package }}"
+          pip install build twine
+          mkdir -p "dist/${{ matrix.package }}/first" "dist/${{ matrix.package }}/second" "dist/${{ matrix.package }}/release"
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          export SOURCE_DATE_EPOCH
+          python -m build --outdir "dist/${{ matrix.package }}/first" "packages/${{ matrix.package }}"
+          python -m build --outdir "dist/${{ matrix.package }}/second" "packages/${{ matrix.package }}"
+          python tools/normalize_distributions.py "dist/${{ matrix.package }}/first/"* "dist/${{ matrix.package }}/second/"*
+          twine check "dist/${{ matrix.package }}/first/"* "dist/${{ matrix.package }}/second/"*
+          for artifact in "dist/${{ matrix.package }}/first/"*; do
+            cmp "$artifact" "dist/${{ matrix.package }}/second/$(basename "$artifact")"
+          done
+          cp "dist/${{ matrix.package }}/first/"* "dist/${{ matrix.package }}/release/"
 
-      - name: Test extension
-        run: pytest -q "packages/${{ matrix.package }}/tests"
-
-      - name: Validate extension distribution
+      - name: Test the installed extension wheel
         run: |
-          python -m build "packages/${{ matrix.package }}"
-          twine check "packages/${{ matrix.package }}/dist/"*
+          python -m venv "$RUNNER_TEMP/extension-smoke"
+          "$RUNNER_TEMP/extension-smoke/bin/pip" install --upgrade pip
+          "$RUNNER_TEMP/extension-smoke/bin/pip" install dist/core/*.whl pytest
+          "$RUNNER_TEMP/extension-smoke/bin/pip" install "dist/${{ matrix.package }}/release/"*.whl
+          "$RUNNER_TEMP/extension-smoke/bin/pip" check
+          "$RUNNER_TEMP/extension-smoke/bin/python" -m pytest -W error -q "packages/${{ matrix.package }}/tests"
+          "$RUNNER_TEMP/extension-smoke/bin/python" - <<'PY'
+          from quivra.plugin_contract import discover_entry_points
+
+          plugins = discover_entry_points("quivra.metrics")
+          matches = [plugin for plugin in plugins if plugin.distribution == "${{ matrix.package }}"]
+          assert len(matches) == 1, matches
+          matches[0].load()
+          PY
+
+      - name: Upload extension artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.package }}-distributions
+          path: dist/${{ matrix.package }}/release/
+          if-no-files-found: error
 
   security:
     name: Dependency audit

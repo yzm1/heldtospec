@@ -1,124 +1,236 @@
 #!/usr/bin/env python3
+"""Measure and gate Quivra streaming memory in isolated worker processes."""
 
-"""
-Benchmark Streaming vs Eager execution for Quivra.
-"""
+from __future__ import annotations
 
 import argparse
+import json
+import platform
+import subprocess
+import sys
 import time
+from importlib.metadata import version
 from pathlib import Path
+from typing import Any
 
 import polars as pl
 
-from quivra.config import AnalysisTask
-from quivra.evaluator import run_analysis_task
+from quivra.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
+from quivra.metric_loader import discover_and_load_all_metrics
+from quivra.pipeline_executor import PipelineExecutor
+from quivra.results import DegradationMode, ExecutionStatus
 
-# Try to use memory_utils if available
-try:
-    from benchmarks.memory_utils import get_peak_memory
-except ImportError:
-
-    def get_peak_memory():  # type: ignore
-        return 0.0
+REPORT_SCHEMA_VERSION = "1.0"
 
 
-def generate_large_file(rows: int, path: Path):
-    if path.exists():
-        print(f"File {path} exists, using it.")
-        return
+def _positive_int(value: str) -> int:
+    parsed = int(value)
+    if parsed < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return parsed
 
-    print(f"Generating {rows} rows to {path}...")
-    # Schema: id (int), group (str), value (float)
-    # We want enough groups to make grouping interesting but not unique
 
-    # We generate a CSV for simplicity of streaming demostration (CSV streaming is more impactful than Parquet sometimes)
-    # But Parquet is the standard. Let's use Parquet.
+def _non_negative_float(value: str) -> float:
+    parsed = float(value)
+    if parsed < 0:
+        raise argparse.ArgumentTypeError("must be non-negative")
+    return parsed
 
-    # Actually for 10M rows, eager collect is fine on most machines.
-    # We need 100M+ to see real memory pressure.
-    # But for a benchmark script in this repo, let's default to 5M rows so it runs fast enough in dev container.
 
-    df = pl.DataFrame(
-        {
-            "id": pl.arange(0, rows, eager=True),
-            "group": (pl.arange(0, rows, eager=True) % 100).cast(pl.Utf8),
-            "value": (pl.arange(0, rows, eager=True) * 0.1),
-        }
+def _ratio(value: str) -> float:
+    parsed = float(value)
+    if parsed < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return parsed
+
+
+def ensure_data(rows: int, data_dir: Path) -> Path:
+    """Write deterministic input outside the measured worker."""
+    data_dir.mkdir(parents=True, exist_ok=True)
+    path = data_dir / f"streaming_{rows}.parquet"
+    if not path.exists():
+        sequence = pl.arange(0, rows, eager=True)
+        pl.DataFrame(
+            {
+                "identifier": sequence,
+                "bucket": sequence % 101,
+                "measurement": sequence.cast(pl.Float64) / 10,
+            }
+        ).write_parquet(path)
+    return path
+
+
+def _run_worker(path: Path, expected_rows: int) -> None:
+    discover_and_load_all_metrics()
+    actual_rows = (
+        pl.scan_parquet(path).select(pl.len()).collect(engine="streaming").item()
     )
-    df.write_parquet(path)
-    print("Generation complete.")
-
-
-def run_benchmark(rows: int, iterations: int):
-    data_path = Path(f"benchmarks/data/streaming_{rows}.parquet")
-    data_path.parent.mkdir(parents=True, exist_ok=True)
-    generate_large_file(rows, data_path)
-
-    # Prepare Task
-    task = AnalysisTask(
-        name="bench_streaming",
-        dataset="ds",
-        scope="each_column",  # Simple iteration
-        default_metrics=["row_count", "column_mean"],  # aggregate metrics
-    )
-
-    # Load LazyFrame
-    # We need to mimic what PipelineExecutor does
-    lf = pl.scan_parquet(str(data_path))
-
-    # We also need a scope iterator.
-    # For 'each_column', it yields 3 columns x 1 slice = 3 slices.
-    # To test streaming 'collect', we need a metric that does collect.
-    # 'basic_stats' (row_count, mean, etc.) does collect.
-
-    # Let's perform the benchmark
-    print(f"\n--- Benchmarking {rows} rows (Iterations: {iterations}) ---\n")
-
-    modes = [(False, "Eager"), (True, "Streaming")]
-
-    results = {}
-
-    for streaming, label in modes:
-        times = []
-        for _i in range(iterations):
-            # Re-create iterator for each run
-            import quivra.metrics.basic_stats  # noqa: F401
-            from quivra.scopes.strategies.registry import get_scope
-
-            strategy = get_scope("each_column")
-            # We assume no filters
-            iterator = strategy.generate_slices(lf, task, strategy.options_model())
-
-            start_time = time.perf_counter()
-            # Run
-            list(
-                run_analysis_task(
-                    task_config=task,
-                    input_data_context=lf,
-                    scope_iterator=iterator,
-                    streaming=streaming,
-                )
+    if actual_rows != expected_rows:
+        raise RuntimeError(
+            f"streaming input yielded {actual_rows} rows, expected {expected_rows}"
+        )
+    config = RootConfig(
+        data_sources=[
+            DataSourceDefinition(
+                name="streaming_source",
+                files=[FileSource(alias="main", path=str(path))],
             )
-            end_time = time.perf_counter()
-            times.append(end_time - start_time)
-
-        avg_time = sum(times) / len(times)
-        results[label] = avg_time
-        print(f"{label:<10}: {avg_time:.4f}s avg")
-
-    # Comparison
-    eager_t = results["Eager"]
-    stream_t = results["Streaming"]
-    diff = (eager_t - stream_t) / eager_t * 100
-    print(
-        f"\nDifference: Streaming is {abs(diff):.1f}% {'faster' if diff > 0 else 'slower'}"
+        ],
+        analysis_tasks=[
+            AnalysisTask(
+                name="streaming_aggregate",
+                data_source_name="streaming_source",
+                scope="column_global",
+                default_metrics=["column_mean", "column_null_percentage"],
+            )
+        ],
     )
+    result = PipelineExecutor(
+        mode=DegradationMode.STRICT,
+        streaming=True,
+    ).execute(config)
+    if result.status != ExecutionStatus.SUCCESS:
+        raise RuntimeError(f"streaming worker returned {result.status}: {result}")
+    record_count = sum(len(task.records) for task in result.tasks)
+    if record_count != 6:
+        raise RuntimeError(
+            f"streaming worker produced {record_count} records, expected 6"
+        )
+    print(json.dumps({"rows": expected_rows, "records": record_count}))
+
+
+def measure_peak_rss(path: Path, rows: int) -> tuple[float, float]:
+    """Return worker wall time and complete-process peak RSS in MiB."""
+    try:
+        import psutil
+    except ImportError as exc:  # pragma: no cover - nightly installs memory extra
+        raise RuntimeError("streaming memory measurement requires psutil") from exc
+
+    process = subprocess.Popen(
+        [
+            sys.executable,
+            str(Path(__file__).resolve()),
+            "--worker-file",
+            str(path),
+            "--worker-rows",
+            str(rows),
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    observed = psutil.Process(process.pid)
+    started = time.perf_counter()
+    peak_rss = 0
+    while process.poll() is None:
+        try:
+            peak_rss = max(peak_rss, observed.memory_info().rss)
+            for child in observed.children(recursive=True):
+                peak_rss = max(peak_rss, child.memory_info().rss)
+        except (psutil.AccessDenied, psutil.NoSuchProcess):
+            pass
+        time.sleep(0.005)
+    stdout, stderr = process.communicate()
+    duration = time.perf_counter() - started
+    if process.returncode != 0:
+        raise RuntimeError(
+            f"streaming worker failed with exit {process.returncode}: "
+            f"{stderr.strip() or stdout.strip()}"
+        )
+    return duration, peak_rss / (1024 * 1024)
+
+
+def evaluate_memory_bound(
+    *,
+    lower_rows: int,
+    upper_rows: int,
+    lower_peak_mib: float,
+    upper_peak_mib: float,
+    max_growth_mib: float,
+    max_rss_ratio: float,
+) -> dict[str, float | bool]:
+    """Evaluate absolute and relative bounds for a scaled-up streaming run."""
+    if upper_rows <= lower_rows:
+        raise ValueError("upper_rows must be greater than lower_rows")
+    growth = upper_peak_mib - lower_peak_mib
+    rss_ratio = upper_peak_mib / max(lower_peak_mib, 0.001)
+    row_ratio = upper_rows / lower_rows
+    return {
+        "row_ratio": row_ratio,
+        "rss_growth_mib": growth,
+        "rss_ratio": rss_ratio,
+        "max_growth_mib": max_growth_mib,
+        "max_rss_ratio": max_rss_ratio,
+        "passed": growth <= max_growth_mib and rss_ratio <= max_rss_ratio,
+    }
+
+
+def create_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--lower-rows", type=_positive_int, default=1_000_000)
+    parser.add_argument("--upper-rows", type=_positive_int, default=8_000_000)
+    parser.add_argument("--max-growth-mib", type=_non_negative_float, default=256.0)
+    parser.add_argument("--max-rss-ratio", type=_ratio, default=2.0)
+    parser.add_argument("--data-dir", type=Path, default=Path("benchmarks/data"))
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("streaming_memory_results.json"),
+    )
+    parser.add_argument("--worker-file", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--worker-rows", type=_positive_int, help=argparse.SUPPRESS)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = create_parser().parse_args(argv)
+    if args.worker_file is not None or args.worker_rows is not None:
+        if args.worker_file is None or args.worker_rows is None:
+            raise SystemExit("--worker-file and --worker-rows must be used together")
+        _run_worker(args.worker_file, args.worker_rows)
+        return 0
+
+    if args.upper_rows <= args.lower_rows:
+        raise SystemExit("--upper-rows must be greater than --lower-rows")
+    lower_path = ensure_data(args.lower_rows, args.data_dir)
+    upper_path = ensure_data(args.upper_rows, args.data_dir)
+    lower_duration, lower_peak = measure_peak_rss(lower_path, args.lower_rows)
+    upper_duration, upper_peak = measure_peak_rss(upper_path, args.upper_rows)
+    gate = evaluate_memory_bound(
+        lower_rows=args.lower_rows,
+        upper_rows=args.upper_rows,
+        lower_peak_mib=lower_peak,
+        upper_peak_mib=upper_peak,
+        max_growth_mib=args.max_growth_mib,
+        max_rss_ratio=args.max_rss_ratio,
+    )
+    report: dict[str, Any] = {
+        "schema_version": REPORT_SCHEMA_VERSION,
+        "metadata": {
+            "python": platform.python_version(),
+            "platform": platform.platform(),
+            "polars": version("polars"),
+            "quivra": version("quivra"),
+        },
+        "measurements": [
+            {
+                "rows": args.lower_rows,
+                "duration_seconds": lower_duration,
+                "peak_rss_mib": lower_peak,
+            },
+            {
+                "rows": args.upper_rows,
+                "duration_seconds": upper_duration,
+                "peak_rss_mib": upper_peak,
+            },
+        ],
+        "gate": gate,
+    }
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(report, indent=2))
+    return 0 if gate["passed"] else 1
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--rows", type=int, default=1_000_000)
-    parser.add_argument("--iter", type=int, default=3)
-    args = parser.parse_args()
-
-    run_benchmark(args.rows, args.iter)
+    raise SystemExit(main())

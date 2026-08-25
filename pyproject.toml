@@ -272,9 +272,7 @@ log_cli_format = "%(levelname)-8s [%(name)s] %(message)s"
 markers = [
     "integration: marks tests that exercise real external systems (deselect with '-m \"not integration\"')",
 ]
-filterwarnings = [
-    "ignore::DeprecationWarning", # Example: Ignore specific warnings if needed
-]
+filterwarnings = ["error"]
 
 [tool.coverage.run]
 source = ["src"]
