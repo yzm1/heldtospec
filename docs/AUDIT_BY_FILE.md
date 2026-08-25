@@ -14392,9 +14392,20 @@ functions while the shim still holds the originals, so `is` fails for all seven
 names.
 
 This is **not** caused by any change in this session — it reproduces with the
-tree at `HEAD`, and all seven fail in a run with my guard reverted. It is
-order-dependent: the tests pass alone and fail after whichever test clears the
-registry first, which is why it has surfaced now rather than earlier.
+tree at `HEAD`, and all seven fail in a run with my guard reverted.
+
+**It does not affect CI today, and saying so is part of the finding.** Order is
+deterministic here: `pytest-randomly` is not installed and `addopts` sets no
+shuffling, so CI's `pytest tests/` runs a fixed order in which these pass — the
+full suite reports them green. They fail in a *subset* ordering, such as
+`pytest tests/unit tests/metrics tests/property`, where a test that clears the
+registry runs before them. So the practical cost is not a red pipeline but an
+unreliable local run: a developer narrowing to a subset gets seven failures that
+have nothing to do with their change.
+
+That also means the severity is contingent. Adding a registry-clearing test
+earlier in the canonical order, or introducing shuffling, would turn a latent
+fragility into a red build without anyone touching the shim.
 
 Recorded rather than fixed because both plausible repairs are someone else's
 call: the shim could import lazily via `__getattr__` so it never caches, or the
