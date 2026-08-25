@@ -13159,3 +13159,52 @@ is to emit a metric without `ITERATES_OVER_COLUMNS` requirements once per slice
 with `column=None`, as the `table` scope already does — recorded here with a
 reproduction so it can be done deliberately rather than as a side effect of a
 test repair.
+
+
+## `planning.py` and `plugin_contract.py` — plan-time validation and the plugin contract
+
+Files covered by this entry: `src/quivra/planning.py`,
+`src/quivra/plugin_contract.py`.
+
+Both landed during this session — `planning.py` in `572a3e4`,
+`plugin_contract.py` in `5adb380` — and together they are now the gate every
+config passes through. **No finding.** Read on the same terms as everything
+else; what follows is what was checked rather than assumed.
+
+**verified_clean:**
+
+- **The plan hash is genuinely deterministic, including for function-based
+  plugins.** `plan_id` is `sha256(json.dumps(fingerprint, default=str,
+  sort_keys=True))`, and `default=str` is the shape that usually breaks
+  reproducibility: an object with no JSON form falls back to `repr`, and a
+  function's repr carries a memory address that changes every process. It does
+  not here, because `PluginIdentity.implementation_ref` — the one live object in
+  the fingerprint — is declared `field(repr=False, compare=False)`. Verified
+  rather than reasoned: the same config planned in **three separate processes**
+  produced byte-identical hashes, and the config used a parquet source, whose
+  loader *is* a plain function, so the risky path was exercised rather than
+  avoided.
+- **`_implementation_identity` keys on `module:qualname`**, not on `id()` or a
+  default repr, and unwraps decorated callables with `inspect.unwrap` so a
+  registered metric is identified by its underlying function rather than by
+  whichever wrapper happens to be outermost.
+- **`PLUGIN_ENTRY_POINT_GROUPS` lists six groups and six is correct.** A
+  hard-coded list of plugin groups is exactly the shape findings 397 and 408
+  turned on, so I checked it against reality rather than trusting it: all six
+  are read somewhere in `src/` — `quivra.metrics` by `metric_loader`,
+  `quivra.loaders` and `quivra.outputs` by `cli/plugins` and the registries,
+  `quivra.ingest` by `ingest/registry`, `quivra.hooks` by `hooks/manager` and
+  `planning.py` itself, `quivra.scopes` by the scope registry. Sweeping every
+  `"quivra.*"` string literal in `src/` for a seventh turned up
+  `quivra.validators`, `quivra.pipeline`, `quivra.fish` and `quivra.yaml`, and
+  none is an entry-point group: the first is a namespace label passed to
+  `_implementation_identity`, the others are a module name, a completion
+  filename, and the default config filename. An existing test already pins the
+  list against `pyproject.toml`.
+- **The two plan-time rules this session collided with are both correct**, which
+  is worth stating because both cost tests. Rejecting a task whose validators
+  name metrics it never runs found finding 409, a real duplicate the shorthand
+  splitter had been producing. Rejecting `column_metrics` under a scope without
+  `ITERATES_OVER_COLUMNS` found a fixture of mine declaring a pairing the
+  evaluator dispatches away from entirely, and led to finding 411. Neither rule
+  is over-strict; both surfaced defects that predate them.
