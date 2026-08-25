@@ -238,3 +238,64 @@ class TestColumnNamesCannotInjectSql:
 
         with pytest.raises(DataIngestError):
             self._generated_sql(["id", "x; DROP TABLE users"])
+
+
+def test_every_supported_scheme_is_actually_accepted():
+    """`test_validate_db_uri_success` lists five URIs by hand; `SUPPORTED_SCHEMES`
+    holds nine. `oracle`, `clickhouse`, `redshift` and `duckdb` were never
+    exercised, so a typo or a removal in any of them would not be noticed here.
+
+    The set is the authority, so the URIs are built from it rather than written
+    out. The length assertion keeps that from going vacuous: an empty set would
+    otherwise make the loop below pass having accepted nothing.
+    """
+    from quivra.ingest.db import SUPPORTED_SCHEMES
+
+    assert len(SUPPORTED_SCHEMES) >= 5, (
+        f"SUPPORTED_SCHEMES looks truncated: {sorted(SUPPORTED_SCHEMES)}"
+    )
+    for scheme in sorted(SUPPORTED_SCHEMES):
+        _validate_db_uri(f"{scheme}://user:pass@host/db")  # must not raise
+
+
+# Deriving the URIs above from `SUPPORTED_SCHEMES` exercises every scheme, but
+# it cannot notice one being *removed* - there is simply one fewer to try, and
+# the loop still passes. Verified: deleting `duckdb` from the set left both
+# tests green. Detecting a removal needs a value the test owns rather than one
+# it reads, so the set is pinned here as well.
+EXPECTED_SCHEMES = frozenset(
+    {
+        "clickhouse",
+        "duckdb",
+        "mssql",
+        "mysql",
+        "oracle",
+        "postgres",
+        "postgresql",
+        "redshift",
+        "sqlite",
+    }
+)
+
+
+def test_the_supported_scheme_set_is_the_reviewed_one():
+    """Catches a scheme quietly dropped or added. Widening the set is a
+    deliberate act - update this and the docs together."""
+    from quivra.ingest.db import SUPPORTED_SCHEMES
+
+    assert set(SUPPORTED_SCHEMES) == EXPECTED_SCHEMES, {
+        "newly accepted": sorted(set(SUPPORTED_SCHEMES) - EXPECTED_SCHEMES),
+        "no longer accepted": sorted(EXPECTED_SCHEMES - set(SUPPORTED_SCHEMES)),
+    }
+
+
+def test_the_rejection_message_lists_what_is_accepted():
+    """The message is built from the same set the check uses, so it cannot
+    advertise a scheme the validator would reject - but nothing pinned that."""
+    from quivra.ingest.db import SUPPORTED_SCHEMES
+
+    with pytest.raises(DataIngestError) as raised:
+        _validate_db_uri("notarealscheme://host/db")
+    message = str(raised.value)
+    for scheme in SUPPORTED_SCHEMES:
+        assert scheme in message, f"{scheme} is accepted but not offered in the error"

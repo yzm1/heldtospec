@@ -107,7 +107,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 428 |
+| Numbered findings recorded chronologically | 429 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -14040,3 +14040,41 @@ derivation.
 Teeth on both: adding `planted` to the CLI's template choices reports
 `{'accepted but untested': ['planted']}`; adding it to the shell mapping
 reports `{'generated but untested': ['planted']}`.
+
+
+**Finding 429 — LOW (fixed by tests): four of the nine accepted database schemes
+were never validated, and closing that gap needed two different kinds of test.**
+`_validate_db_uri` gates on `SUPPORTED_SCHEMES` (nine entries);
+`test_validate_db_uri_success` listed five URIs by hand. `oracle`,
+`clickhouse`, `redshift` and `duckdb` were never exercised, so a typo in any of
+them would pass unnoticed.
+
+**Extending the sweep from `tests/` to `src/` mostly found things already
+guarded, which is worth stating plainly.** Nine module-level string constants
+bound behaviour there. `RESERVED_ATTRS` is re-derived by its own test; all three
+planner lists (`NUMERIC_METRICS`, `TEMPORAL_METRICS`, `UNIQUENESS_METRICS`) are
+checked against the registry; `PLUGIN_ENTRY_POINT_GROUPS` is pinned against
+`pyproject.toml`; `RESERVED_SLICE_META` drives its own parametrised tests. And
+`CORE_RUNTIME_FILES` fails **closed** — a renamed core file gives
+`exit 2: core runtime file is missing from report: src/quivra/results.py`,
+naming it. Only `SUPPORTED_SCHEMES` had nothing.
+
+**The fix needed two tests, and the reason is the more useful part of this
+entry.** The obvious repair — build the URIs from `SUPPORTED_SCHEMES` so every
+scheme is exercised — does catch a scheme that is listed but rejected. It cannot
+catch a scheme being *removed*: there is simply one fewer URI to try and the
+loop still passes. Verified rather than assumed, by deleting `duckdb` from the
+set and watching both new tests stay green.
+
+That is the circularity trap this audit has now hit three times — at finding 417
+(a contract asserted against the dispatch it drives), at 413 (reproducibility
+compared against itself), and here. **A test that reads its expectations from
+the thing under test cannot detect changes to that thing.** Detecting a removal
+needs a value the test *owns*, so the set is pinned as a golden frozenset
+alongside the derivation. The two are complementary: the derivation exercises
+whatever is there, the golden set notices what is not.
+
+Teeth: with the derivation alone, dropping `duckdb` left everything green; with
+the golden set, it reports `{'newly accepted': [], 'no longer accepted':
+['duckdb']}`. A third test pins that the rejection message offers every scheme
+the validator accepts, so the error cannot advertise something it would refuse.
