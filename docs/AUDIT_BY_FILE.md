@@ -14241,3 +14241,37 @@ rather than that one literal string, since an address on any domain the project
 does not control is the same problem spelled differently.
 
 Teeth: both fail against the previous metadata, naming `quivra-stats`.
+
+
+### Quality gates re-verified end to end
+
+Every gate a contributor is told to run, executed rather than trusted. Recorded
+because "all green" is only meaningful if someone checked recently, and because
+three of these were open items when this audit began.
+
+| Gate | Result |
+|---|---|
+| `pytest tests/ -W error` | **3811 passed, 2 skipped, 0 failed** — the flag CI uses, which local runs do not |
+| `mypy src/` | no issues across 252 files (was ~439 errors) |
+| `ruff check .` | all checks passed |
+| `mkdocs build --strict` | builds clean |
+| `python -m build` + `twine check` | `quivra-stats` builds; sdist and wheel pass |
+| `tools/check_todos.py` | exit 0 |
+
+**Two of those needed looking at rather than reading.** `mkdocs --strict`
+reports 33 pages outside the `nav` configuration, which would be a real
+documentation gap — pages that exist and cannot be reached. All 33 are `ADR/`
+files, which are decision records rather than user documentation, so their
+exclusion is coherent and the count is not a defect. And the wheel built from
+the corrected `quivra-stats` metadata carries `Author: Quivra Contributors` with
+**no `Author-email` field at all**, confirming finding 433 reached the shipped
+artifact and not merely the source.
+
+**The Great Expectations migration was checked for the silent-substitution
+family and is clean.** A translation layer is where conversions quietly lose
+things, but `generate_config` separates `supported_specs` from
+`unsupported_specs`, `cli/migrate.py` renders the unsupported count in red and
+lists each one, and `MigrationResult.success_rate` returns `None` rather than
+100% for an empty suite — a docstring there records that reporting
+"Success Rate 100.0%" beside "Supported Expectations 0" was a previous defect.
+Nothing is dropped without being named.
