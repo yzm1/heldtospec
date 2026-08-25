@@ -43,6 +43,7 @@ def check_dependencies(console: Console, quiet: bool = False) -> bool:
 
     core = [
         ("polars", "Core"),
+        ("numpy", "Core"),
         ("pydantic", "Core"),
         ("fsspec", "Core"),
         ("rich", "Core"),

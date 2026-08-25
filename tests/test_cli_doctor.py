@@ -36,6 +36,17 @@ def test_check_dependencies_quiet_with_issues(mock_console):
     assert mock_console.print.call_count >= 1
 
 
+def test_numpy_is_a_diagnosed_core_dependency(mock_console):
+    def mock_get_version(package):
+        return None if package == "numpy" else "1.0.0"
+
+    with patch("quivra.cli.doctor.get_installed_version", side_effect=mock_get_version):
+        issues_found = check_dependencies(mock_console, quiet=True)
+
+    assert issues_found is True
+    mock_console.print.assert_called()
+
+
 def test_check_environment_quiet(mock_console):
     with patch.dict("os.environ", {"QUIVRA_TEST": "val"}, clear=True):
         check_environment(mock_console, quiet=True)
