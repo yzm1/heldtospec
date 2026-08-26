@@ -193,5 +193,19 @@ def register_doctor_commands(subparsers: argparse._SubParsersAction) -> None:
     parser.add_argument(
         "-c",
         "--config",
+        # SUPPRESS, so that omitting it here leaves the root parser's `-c`
+        # intact. argparse applies a subparser's defaults *after* the parent has
+        # parsed, so a plain `default=None` overwrote the value the root `-c`
+        # had already stored:
+        #
+        #   quivra -c config.yaml doctor  -> args.config = None   (ignored)
+        #   quivra doctor -c config.yaml  -> args.config = "..."  (worked)
+        #
+        # The first form then reported "No configuration file provided to
+        # validate" and exited 0, for a config it had been handed. `main.py`
+        # already branches on both orderings - its comment reads "If from root
+        # parser (-c ... doctor)" - so the intent was there and the value never
+        # arrived.
+        default=argparse.SUPPRESS,
         help="Path to configuration file to validate.",
     )

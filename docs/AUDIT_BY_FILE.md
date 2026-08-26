@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 468 |
+| Numbered findings recorded chronologically | 469 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15949,3 +15949,49 @@ message names the flag, `--non-interactive` still works from the same
 non-terminal context, and the config it writes actually parses — a scaffold that
 does not parse is worse than no scaffold. Three pin the exit-code ambiguity so
 the documentation and the behaviour cannot drift apart.
+
+
+**Finding 469 — HIGH (fixed): `quivra -c config.yaml doctor` silently ignored the
+config and reported a clean bill of health.** The `doctor` subparser declared its
+own `-c/--config`, and argparse applies a subparser's defaults *after* the parent
+has parsed — so the subparser's `default=None` overwrote the value the root `-c`
+had already stored:
+
+```
+quivra -c config.yaml doctor  ->  args.config = None   (silently ignored)
+quivra doctor -c config.yaml  ->  args.config = "..."  (worked)
+```
+
+The first form printed "No configuration file provided to validate" and exited
+**0** for a file it had been handed. A broken config passed. So did one that did
+not exist.
+
+**`doctor` is the command whose entire job is to find problems**, and its own
+module docstring says "A diagnostic command that cannot fail is no use in a setup
+script or CI". For this invocation form, it could not fail. `main.py` already
+branched on both orderings — its comment reads "If from root parser
+(-c ... doctor)" — so the intent was there and only the value never arrived.
+
+**How it was found, and the wrong first reading.** `doctor` exited 0 for a config
+path that did not exist, which looked like a missing check. Running the *other*
+ordering showed `doctor -c broken.yaml` exiting 1 correctly — so the check existed
+and worked, and the defect was a flag being discarded before any check ran. Had I
+stopped at the first observation I would have "fixed" a check that was not
+broken.
+
+**My own probe hid it for a while, too.** The first matrix ran all four cases as
+`-c CFG doctor` and every one returned the same message, which read as "the panel
+is dead code". Only varying the *argument order* — not the config — separated the
+two explanations.
+
+Fixed with `default=argparse.SUPPRESS` on the subparser's flag, so omitting it
+leaves the root value intact. All three forms now agree: valid → 0, broken → 1,
+absent → 1, and bare `doctor` keeps its "no configuration file provided" message
+and exit 0, which is the one case where that sentence is true.
+
+**Tests: 10 added, 4 with teeth.** Parametrised over both orderings, because the
+defect *is* the disagreement between them, and one test asserts directly that the
+two forms produce the same exit code for the same config. One checks the panel
+text rather than the exit code alone — a command that exits 1 while still
+claiming no config was provided would be half-fixed. One guards the
+genuinely-no-config case, and one guards against over-correction.
