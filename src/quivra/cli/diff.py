@@ -8,6 +8,7 @@ from quivra.cli.diff_renderer import render_diff
 from quivra.diff.models import DiffResult
 from quivra.diff.schema import compare_schemas
 from quivra.diff.stats import compare_stats
+from quivra.errors import ExitCode
 
 
 def register_diff_commands(subparsers: argparse._SubParsersAction) -> None:
@@ -75,8 +76,18 @@ def handle_diff_command(args: argparse.Namespace) -> int:
         return 0
 
     except Exception as e:
+        # Exit 2, not 1. With `--exit-code`, 1 means "the datasets differ" -
+        # that is the whole point of the flag. Returning 1 for a failure too
+        # made the two indistinguishable, so
+        #
+        #   quivra diff old.parquet new.parquet --exit-code || echo "changed"
+        #
+        # printed "changed" when the path was simply wrong. `git diff` keeps
+        # them apart for the same reason, and quivra's own convention already
+        # says 2 for a data-loading failure: all six loaders exit 2 for a
+        # missing file (finding 464).
         console.print(f"[bold red]Error:[/bold red] {e}")
-        return 1
+        return int(ExitCode.DATA_ERROR)
 
 
 def _load_dataset(path_str: str) -> pl.DataFrame:

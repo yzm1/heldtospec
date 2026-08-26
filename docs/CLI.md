@@ -93,7 +93,7 @@ their own options; use `quivra <command> --help` for those.
 | `watch` | Learn baselines, inspect status, or detect anomalies. | `quivra watch learn --history-dir .quivra/runs` |
 | `lineage` | Render lineage, calculate impact/dependencies, or validate the graph. | `quivra lineage show -c config.yaml --format mermaid` |
 | `generate` | Generate synthetic data from one or more configs. | `quivra generate -c config.yaml --rows 1000` |
-| `diff` | Compare schema and aggregate statistics. | `quivra diff old.parquet new.parquet --exit-code` |
+| `diff` | Compare schema and aggregate statistics. With `--exit-code`: `0` identical, `1` differences found, `2` a dataset could not be read. | `quivra diff old.parquet new.parquet --exit-code` |
 | `profile` | Profile a dataset. | `quivra profile data.parquet --format json` |
 | `infer` | Infer a validation config from a dataset. | `quivra infer data.csv -o config.yaml` |
 | `migrate` | Upgrade Quivra configs or convert Great Expectations suites. | `quivra migrate config old.yaml --dry-run` |

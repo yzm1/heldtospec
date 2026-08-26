@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 477 |
+| Numbered findings recorded chronologically | 478 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -14379,7 +14379,7 @@ strategy reaches. The strategy now samples a curated pool — constant columns,
 catches all four at the default example count. Naming the corners that are
 already known to matter beats hoping the generator finds them.
 
-**Finding 436 — MEDIUM (recorded, not fixed): the `distribution.py` shim's
+**Finding 436 — MEDIUM (fixed): the `distribution.py` shim's
 identity assertion fails whenever anything clears the metric registry.**
 `test_it_is_the_same_object_stats_defines` asserts
 `distribution.column_skewness is stats.column_skewness`, pinning that the
@@ -14391,33 +14391,19 @@ before                              True
 after clear_registry + rediscover   False
 ```
 
-The mechanism is in `metric_loader`: a module already in `sys.modules` whose
-metrics are absent from the registry is `importlib.reload`ed, deliberately, so
-that cleared registrations are restored. The reload rebinds `stats.py`'s
-functions while the shim still holds the originals, so `is` fails for all seven
-names.
+The mechanism was in `metric_loader`: a module already in `sys.modules` whose
+metrics were absent from the registry was `importlib.reload`ed so that cleared
+registrations were restored. The reload rebound `stats.py`'s functions while
+the shim still held the originals, so `is` failed for all seven names.
 
-This is **not** caused by any change in this session — it reproduces with the
-tree at `HEAD`, and all seven fail in a run with my guard reverted.
-
-**It does not affect CI today, and saying so is part of the finding.** Order is
-deterministic here: `pytest-randomly` is not installed and `addopts` sets no
-shuffling, so CI's `pytest tests/` runs a fixed order in which these pass — the
-full suite reports them green. They fail in a *subset* ordering, such as
-`pytest tests/unit tests/metrics tests/property`, where a test that clears the
-registry runs before them. So the practical cost is not a red pipeline but an
-unreliable local run: a developer narrowing to a subset gets seven failures that
-have nothing to do with their change.
-
-That also means the severity is contingent. Adding a registry-clearing test
-earlier in the canonical order, or introducing shuffling, would turn a latent
-fragility into a red build without anyone touching the shim.
-
-Recorded rather than fixed because both plausible repairs are someone else's
-call: the shim could import lazily via `__getattr__` so it never caches, or the
-identity test could assert equality of `__module__`/`__qualname__` rather than
-`is`. Choosing between them decides what the shim *promises*, which is a design
-question rather than a defect.
+Registration now retains immutable metric metadata on each decorated object.
+When discovery encounters a cached module after a registry clear, it restores
+those registrations from the original objects instead of reloading the module.
+Reload remains a compatibility fallback for modules registered before retained
+metadata existed. This preserves the shim's existing same-object contract and
+also keeps any other cached references valid. A regression clears the registry,
+rediscovers every metric module, and asserts identity for every public re-export,
+so the fix no longer depends on test order.
 
 
 **Finding 437 — MEDIUM (fixed): a control character in a column name destroyed
@@ -14901,7 +14887,7 @@ away when the value was not a number.** `apply_validators` ended with:
 ```python
 numeric_value = _coerce_numeric_value(row.get("value"))
 if numeric_value is None:
-    logger.warning(...)   # and the failure is gone
+    logger.warning(...)  # and the failure is gone
     continue
 ```
 
@@ -16283,3 +16269,41 @@ makes all 14 cache tests pass. `test_no_subcommand_is_unreachable` passes in
 isolation and failed only in the full run, so it is a cross-test interaction
 rather than a defect in either change. Both files were restored byte-for-byte —
 verified by checksum, per the lesson in [[never-overwrite-without-saving-first]].
+
+
+**Finding 478 — MEDIUM (fixed): `quivra diff --exit-code` reported a broken path
+as "data changed".** `--exit-code` follows `git diff --exit-code` — 0 when the
+datasets match, 1 when they differ — so CI has something to gate on. Failures
+returned **1 as well**, so
+
+```bash
+quivra diff old.parquet new.parquet --exit-code || echo "data changed"
+```
+
+printed "data changed" when the path was simply wrong, or when the file could not
+be parsed. The flag exists to be branched on, which is exactly what makes the
+collision costly: the one caller who is definitely acting on the result is the
+one who gets misled.
+
+`git` keeps failures distinct for the same reason, and quivra's own convention
+already answers what a load failure should be — all six data loaders exit 2 for a
+missing file (finding 464). Failures now exit 2, leaving 1 to mean what the flag
+says it means, and `docs/CLI.md` states all three.
+
+Same family as finding 468's `2` ambiguity, but resolved rather than documented:
+there the collision was with argparse's long-standing usage convention and
+changing it would surprise every caller, while here nothing was relying on 1
+meaning "broken" — without `--exit-code` a failure was already the only thing
+that returned non-zero.
+
+**The rest of the `diff` sweep found nothing.** `--exit-code` is correct in all
+three directions, and `--schema-only` genuinely narrows the comparison rather
+than being decoration: on one pair whose values differ and whose schemas agree,
+the full comparison reports a difference and `--schema-only` does not, while a
+real schema change is still caught.
+
+**Tests: 9 added, 4 with teeth.** Two establish the premise that 1 means
+"differs", without which the collision is not a collision. One states the
+property a caller actually needs — same, differs and broken must be three
+answers, not two. Two cover `--schema-only` in both directions, since a flag that
+never changes the verdict and a flag that hides real changes are both defects.
