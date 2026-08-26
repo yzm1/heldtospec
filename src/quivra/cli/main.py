@@ -91,6 +91,39 @@ _ERROR_EXIT_CODES: tuple[tuple[type[QuivraError], int], ...] = (
 )
 
 
+def _warn_about_stale_outputs(config: RootConfig) -> None:
+    """Say which configured output files are now out of date.
+
+    A run that dies before its outputs execute leaves whatever the *previous*
+    run wrote in place. Verified: a passing run writes `stale.json` with
+    `passed: true`, the next run fails to load its only data source and exits 2,
+    and `stale.json` still says `passed: true` with the earlier run's `run_id`.
+    The junit report behaves the same way, which is worse - CI publishes that
+    file, so the test report shows the previous green suite.
+
+    A warning is a weak fix in general, and findings 443 and 453 are about
+    exactly how weak: nobody reads the log of a *passing* build. This case is
+    the opposite. The run has already failed loudly with a CRITICAL line and a
+    non-zero exit, so whoever is reading anything is reading this. Deleting the
+    files instead would destroy an artefact the user may still want, and
+    rerouting the failure through the normal result path so outputs run is a
+    change to error flow well beyond what this defect justifies.
+    """
+    paths = []
+    for entry in getattr(config, "outputs", None) or []:
+        if not isinstance(entry, dict):
+            continue
+        path = entry.get("path") or entry.get("file_path")
+        if path and Path(str(path)).exists():
+            paths.append(str(path))
+    if paths:
+        logger.warning(
+            "Outputs were not written because the run failed. These files are "
+            "left over from an earlier run and do not describe this one: %s",
+            ", ".join(sorted(paths)),
+        )
+
+
 def _exit_code_for(error: QuivraError) -> int:
     """Pick the exit code that describes what actually went wrong.
 
@@ -837,6 +870,7 @@ def main() -> None:
                 sys.exit(exit_code)
             except QuivraError as e:
                 logger.critical(f"Quivra Error: {e}")
+                _warn_about_stale_outputs(final_config)
                 error = format_config_error(
                     message=str(e),
                     suggestion="Check your configuration file",

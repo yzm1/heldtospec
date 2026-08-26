@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 456 |
+| Numbered findings recorded chronologically | 457 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15457,3 +15457,49 @@ is attached to a *testcase* rather than only counted on the suite, because an
 error with nothing to hang on is invisible in a CI interface. One guards against
 over-correction: the task that did run and did pass must not be marked failed.
 The last pins that the two error judgements now agree on the same record.
+
+
+**Finding 457 — MEDIUM (fixed): a failed run left the previous run's outputs in
+place, still claiming success.** A passing run writes `stale.json` with
+`passed: true`. The next run fails to load its only data source and exits 2 —
+and `stale.json` still says `passed: true`, carrying the *earlier* run's
+`run_id`. The junit report behaves the same way, and that is the worse half: CI
+publishes junit, so the test report shows the previous green suite.
+
+The failure escapes as a `QuivraError` caught at the top of the CLI, which is
+before `execute_result_actions` ever runs. `--degradation-mode allow_partial`
+does not have this problem — it produces a result carrying an error record, so
+the outputs are written and describe the run that just happened.
+
+**A warning, deliberately, and the reasoning matters.** Findings 443 and 453 are
+about how weak a log line is: nobody reads the log of a *passing* build. This is
+the opposite case. The run has already failed with a CRITICAL line and a
+non-zero exit, so whoever is reading anything is reading this one. The
+alternatives were worse: deleting the files destroys an artefact the user may
+still want, and rerouting the failure through the normal result path so outputs
+run is a change to error flow far beyond what this defect justifies. The warning
+names the specific paths and fires only when a stale file actually exists.
+
+**Also recorded: the outcome fields agree.** The envelope states the verdict five
+ways — `passed`, `exit_code`, `status`, `validation_exit_code`,
+`validation_status` — and a consumer picks one. Divergence would be finding 456
+in a different costume: two places making the same judgement and not agreeing.
+Checked across clean, threshold-violation, partial-degradation and sampled runs:
+all consistent. Now pinned across every `ExitCode`, including the case the split
+exists for — a run whose data passed and whose *result action* then failed must
+report `status: failure` while `validation_status` still says the data was good.
+
+**Also verified clean along the way**, since a probe that finds nothing is worth
+recording: a config with a bare `no` as a task name is rejected with
+`validate.1.name: Input should be a valid string`. That was my YAML bug, not a
+defect — YAML parses bare `no` as boolean `False` — and quivra named the field
+and the reason precisely.
+
+**Tests: 36 added, 1 with teeth.** Low, and that is the honest number: the
+outcome-field tests pin behaviour that was already correct, and three of the
+four stale-output tests describe the surrounding contract rather than the fix.
+The first asserts the *premise* — that a failing run really does leave the file,
+with the earlier `run_id` intact — so if that ever stops being true the suite
+says the defect is gone rather than quietly passing. One asserts no warning fires
+when nothing is stale, because a warning that always fires teaches people to
+ignore it.
