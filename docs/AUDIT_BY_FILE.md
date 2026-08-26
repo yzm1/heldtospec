@@ -20,7 +20,7 @@ inventoried the then-current 249 tracked Python files under `src/quivra`, parsed
 every file with the Python AST, ran the static gates and full test suite, and
 manually re-read each file. One inert helper was subsequently deleted, leaving
 248 paths at that checkpoint. Four runtime files were subsequently added and
-reviewed, bringing the current inventory to 252 tracked files (45,054 lines).
+reviewed, bringing the current inventory to 252 tracked files (45,175 lines).
 Every current path has an inline **Codex rescan** marker; the deleted helper
 retains a historical marker so its removal is auditable. Findings and
 follow-ups are recorded beside affected files rather than in a detached
@@ -31,7 +31,7 @@ collection failed because `tests/integration/test_remote_sources.py` imported
 four modules through `src.quivra`, which is not an installed package path. The
 test now imports the public `quivra` package and is included in the full run.
 
-- **Inventory:** 252 tracked Python files under `src/quivra`, 45,054 LOC. The
+- **Inventory:** 252 tracked Python files under `src/quivra`, 45,175 LOC. The
   earlier 255/35,459 and 249/41,022 figures were snapshots taken with different
   path globs and are not current inventory claims. The LOC figure is counted
   from **HEAD**, so syncing it *before* committing a source change records the
@@ -111,7 +111,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 446 |
+| Numbered findings recorded chronologically | 447 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -14966,3 +14966,65 @@ rather than just `column`, plus `global_errors`; one pins the two fields that
 were *already* escaped so a refactor cannot quietly lose them; and one asserts
 ordinary output still reads correctly, since escaping that mangles normal values
 would be its own defect.
+
+
+**Finding 447 — MEDIUM (fixed): the violation's reason was dropped at the public
+boundary, so no output could show it.** `ThresholdViolation.message` carries the
+explanation a pluggable validator writes. `api._violation_to_dict` — the single
+normalization point every output sees — built its dict from five fields and left
+that one behind. The text sat intact on the internal object while json, junit,
+Slack, Teams and email all rendered the failure without it.
+
+For an ordinary numeric violation the loss is small: `25.0 exceeds max 10.0`
+says enough. For a validator failing over a non-numeric value it is total —
+after finding 445, `threshold_type` is the validator's own name and `threshold`
+repeats the value, so junit reported schema drift as
+
+```
+Value drift violated drift_detected threshold drift
+```
+
+the value, the validator's name, and the value again.
+
+**A second assumption ran through every renderer:** that `threshold_type` is
+always `"max"`, `"min"` or `"eq"`. `cli/errors.py` chose between `"↑ exceeds"`
+and `"↓ below"` on `== "max"`, so *everything* else printed as "below" —
+including `"eq"`, and now a validator's name. A violation that says "below"
+about something that was never a lower bound is worse than one that says
+nothing. `_violation_from_outcome`'s own docstring had warned about exactly this
+("inventing a new `threshold_type` would print an exceeded maximum as
+'below'"); 445 made the case reachable.
+
+Fixed by carrying `message` through normalization — always present, `None` for
+an ordinary threshold violation, so the dict shape does not vary — adding a
+shared `describe_violation()` that accepts either the dataclass or the
+normalized dict, and wiring the reason into all five renderers.
+
+**I introduced a regression doing it and an existing test caught it.** Routing
+junit through the new describer reworded the ordinary case from `Value 12.5
+violated max threshold 5.0` to a new phrasing. CI systems parse that string, and
+the finding was a missing reason, not a wording preference. junit now keeps its
+historical wording verbatim for the three numeric bounds and diverges only for a
+validator-named type. `test_junit_output_writing` is what caught it — the same
+value as the sibling-comparison guards below.
+
+**Four existing guards also failed, correctly.** `test_output_email.py`,
+`test_output_slack.py` and `test_output_teams.py` each pin their fixture to the
+keys `api.py` actually constructs, by parsing `api.py` with `ast` — written
+after four plugins were found reading key names that never existed. Adding a key
+is exactly what they are built to notice. Updated the fixtures rather than
+loosening the assertions: a guard that tolerates the shape changing is not a
+guard.
+
+**Deliberately not done:** `schema_version` stays `"2.0"`. The addition is
+purely additive, the five documented keys are unchanged, and no strict results
+schema ships (`docs/quivra-config-schema.json` covers config only). If the
+maintainer treats `schema_version` as semver over the result envelope, `2.1` is
+the right call — recorded here rather than decided unilaterally, as with
+finding 436.
+
+**Tests: 13 added, 8 with teeth** — one per renderer, plus the shape and
+documented-keys guarantees, `describe_violation` accepting both representations
+(a describer handling only one would silently skip half the renderers), numeric
+violations reading exactly as before, and junit's historical wording pinned so
+the regression I just made cannot recur.
