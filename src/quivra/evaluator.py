@@ -21,7 +21,7 @@ from .cancellation import CancellationToken
 from .capabilities import MetricInputMode
 from .config import AnalysisTask, ColumnMetricRule, MetricSpec
 from .config.utils import parse_metric_spec
-from .errors import ExitCode
+from .errors import ExitCode, OperationCancelledError, TimeoutExpiredError
 from .metric_result import MetricResult, json_safe
 from .progress import ProgressCallback
 from .registry import _reject_silent_nan, get_metric_metadata
@@ -340,7 +340,25 @@ def _evaluate_iterative_column_metrics(  # Covers column_global, grouped_column_
             )
         )
 
+    timeout_ctx = kwargs.get("timeout_ctx")
+
     for col_name in current_cols:
+        # Poll here, not only between slices.
+        #
+        # The timeout is cooperative and the outer loop checks once per slice.
+        # `each_column` yields a *single* slice and iterates the columns here,
+        # so a config with one task had exactly one checkpoint - taken before
+        # any work - and `--timeout` never fired however long the run took.
+        # Measured on a 3M-row file, four metrics over eight columns:
+        #
+        #   six tasks,  --timeout 3  -> exit 8 at 4.99s   (fires)
+        #   one task,   --timeout 3  -> exit 0 at 4.95s   (never fires)
+        #
+        # One task is an ordinary way to write a config, so "global pipeline
+        # timeout" was not true for a large share of real usage.
+        if timeout_ctx is not None:
+            timeout_ctx.check()
+
         # Returns list[tuple[str, dict]]
         metrics_with_params = _metrics_for_col(
             col_name, task_config.column_metrics, task_config.default_metrics
@@ -553,6 +571,7 @@ def _process_slice_safe(
     references_dict: dict[str, pl.LazyFrame] | None,
     streaming: bool = False,
     batch_metrics: bool = True,
+    timeout_ctx: Any = None,
 ) -> list[dict[str, Any]]:
     results = []
 
@@ -622,8 +641,17 @@ def _process_slice_safe(
             references_dict,
             streaming=streaming,
             batch_metrics=batch_metrics,
+            timeout_ctx=timeout_ctx,
         )
         results.extend(slice_results)
+    except (TimeoutExpiredError, OperationCancelledError):
+        # Not a slice failure. These say the *run* is over, and the broad
+        # `except Exception` below would turn either into a
+        # SLICE_EVALUATION_ERROR record - reporting exit 4 (METRIC_ERROR) for a
+        # run that timed out, which is finding 439's defect arriving by a
+        # different route. Measured before this line existed: a single-task
+        # config under `--timeout 1` exited 4, not 8.
+        raise
     except Exception as e:
         logger.error(
             f"AnalysisTask '{task_config.name}', scope '{task_config.scope}': "
@@ -763,6 +791,11 @@ def yield_analysis_task_results(
                 # passes it positionally, this one did not, and the default is
                 # True.
                 batch_metrics=batch_metrics,
+                # Sequential path only. The parallel branch hands slices to an
+                # executor, where a deadline object is neither picklable nor
+                # meaningful in another process; that branch polls between
+                # futures instead.
+                timeout_ctx=timeout_ctx,
             )
 
     if processed_slices_count == 0:

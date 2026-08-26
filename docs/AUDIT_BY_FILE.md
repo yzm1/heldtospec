@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 457 |
+| Numbered findings recorded chronologically | 458 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15503,3 +15503,55 @@ with the earlier `run_id` intact — so if that ever stops being true the suite
 says the defect is gone rather than quietly passing. One asserts no warning fires
 when nothing is stale, because a warning that always fires teaches people to
 ignore it.
+
+
+**Finding 458 — HIGH (fixed): `--timeout` never fired for a config with one
+task.** The timeout is cooperative — something has to poll it. The evaluator
+polled once per *slice*, and `scope: each_column` yields a single slice and
+iterates the columns inside the handler. So a one-task config had exactly one
+checkpoint, taken before any work began. Measured on a 3M-row file, four metrics
+over eight columns:
+
+```
+six tasks, --timeout 3  -> exit 8 at 4.99s   (fires between tasks)
+one task,  --timeout 3  -> exit 0 at 4.95s   (never fires)
+```
+
+One task is an ordinary way to write a config, so "Global pipeline timeout in
+seconds" was untrue for a large share of real usage. Finding 438 fixed the
+mechanism — the context was constructed and never entered — and this is the
+separate question of *where* it gets polled. Fixed by polling in the column
+loop, with the context threaded down the sequential path only: the parallel
+branch hands slices to an executor where a deadline object is neither picklable
+nor meaningful in another process, and that branch already polls between
+futures.
+
+**Polling more often exposed a second defect — one I introduced myself and then
+had to chase.** Once the timeout fired *inside* a task, three layers in turn
+caught it as an ordinary failure: the slice handler's `except Exception`,
+`_run_single_task`, and the task loop. The run reported **exit 4** with
+"Pipeline completed with metric execution errors" — the right thing happening,
+reported as the wrong thing, which is finding 439's defect arriving by a
+different route. It took three separate fixes to let a timeout reach the CLI,
+each found by re-running and reading the traceback rather than by guessing where
+the next handler was. To be exact about the record: this exit-code problem did
+not exist at HEAD, because the timeout never fired there at all. It was created
+by the first half of this fix and closed by the second.
+
+**A cancellation takes the same three paths**, so it is now propagated
+alongside the timeout — a cancelled run must reach exit 9 for the same reason.
+
+**My own premise test was wrong first, in the exact way 438 warns about.** It
+asserted on total wall time and passed while the actual work took under a
+second: interpreter startup was comparable to the work. The budget is now
+derived from measured work — a trivial run establishes the startup baseline, it
+is subtracted, and the timeout is set to a third of what remains — so the test
+means the same thing on fast and slow hardware instead of being tuned to this
+machine.
+
+**Tests: 5 added, 1 with teeth.** One asserts the premise. One covers the
+single-task case that never fired. One pins the multi-task path that already
+worked, so the new checkpoint cannot break it. One asserts a *generous* timeout
+does not fire, since over-eager polling would be its own defect. One asserts the
+timeout is not reported as a metric error, which is the regression the
+propagation fix exists for.

@@ -26,7 +26,7 @@ their own options; use `quivra <command> --help` for those.
 | `--show-resolved` | Print the merged config after inheritance/includes and exit. |
 | `--plan` | Build and print an execution plan without running analysis. |
 | `--no-cache` | Disable file caching for this process. |
-| `--timeout <sec>` | Global pipeline timeout in seconds. |
+| `--timeout <sec>` | Global pipeline timeout in seconds. Cooperative: checked between tasks, slices and columns, so a run can overshoot by the duration of one such unit. Exits `8`. |
 | `--profile-execution` | Record Python `cProfile` data for the run. |
 | `--schema-cache-path <dir>` | Use a specific directory for inferred-schema caching. |
 | `--parallel` | Enable process-based parallel analysis work. |

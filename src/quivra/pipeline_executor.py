@@ -14,7 +14,7 @@ from .cancellation import CancellationToken
 from .config import AnalysisTask, RootConfig
 from .dag import build_dataset
 from .document import validate_document
-from .errors import ExitCode
+from .errors import ExitCode, OperationCancelledError, TimeoutExpiredError
 from .evaluator import (
     is_error_record,
     run_analysis_task,
@@ -419,6 +419,13 @@ class PipelineExecutor:
                 # the generic handler below - which appended a SECOND TaskResult
                 # for a task already recorded, duplicating its error row in the
                 # results. Treat "already recorded" as the reliable signal.
+                # A timeout or cancellation ends the run and must reach the CLI
+                # to be mapped to exit 8 or 9. Recorded as a task failure it
+                # became exit 4 with "Pipeline completed with metric execution
+                # errors" - the wrong code and the wrong story.
+                if isinstance(e, TimeoutExpiredError | OperationCancelledError):
+                    raise
+
                 already_recorded = any(
                     t.task_name == task_config.name for t in tasks_results
                 )
@@ -607,6 +614,14 @@ class PipelineExecutor:
                 memory_delta_mb=mem_delta_mb,
             )
 
+        except (TimeoutExpiredError, OperationCancelledError):
+            # A timeout or a cancellation ends the *run*; it is not this task
+            # failing. Swallowing it into a TaskResult made the pipeline report
+            # exit 4 (METRIC_ERROR) for a run that timed out, which is what
+            # finding 439 fixed once already at the exit-code table. Measured:
+            # a single-task config under `--timeout 1` exited 4 with "Pipeline
+            # completed with metric execution errors" and no mention of time.
+            raise
         except Exception as e:
             logger.error(f"Error running task '{task_config.name}': {e}", exc_info=True)
             end_mem = get_current_memory_usage()
