@@ -142,6 +142,20 @@ def _handle_impact(args: argparse.Namespace) -> int:
 
     if graph.get_node(node_id) is None:
         print(f"Error: {target} is not in this config's lineage graph.")
+        if args.column:
+            # Say *why*, because the obvious reading is wrong. A column that
+            # genuinely exists in the data and is genuinely checked still gets
+            # this message: the builder adds column nodes only for sources that
+            # list `cols:` explicitly, so a source reading every column
+            # contributes none. Without this line the user is told their real
+            # column is not in the graph and given nowhere to go - the same
+            # half-an-error finding 468 records for `quivra init`.
+            print(
+                "  Columns enter the lineage graph only from a source that "
+                "lists them explicitly.\n"
+                "  Add `cols: [...]` to the source's file entry, or use "
+                "--dataset to analyse the whole dataset."
+            )
         return ExitCode.CONFIG_ERROR
 
     if not affected_nodes:

@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 476 |
+| Numbered findings recorded chronologically | 477 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -16239,3 +16239,47 @@ filter-dependent. Stopping at the first explanation would have left the second.
 named cases exist because a generated example that found a real fragility should
 not depend on Hypothesis drawing it again — the example database is not
 committed.
+
+
+**Finding 477 — LOW (fixed): `lineage impact --column` told the user a real
+column was missing and gave them nowhere to go.** Column nodes are added only for
+sources that list `cols:` explicitly, so a source reading every column
+contributes none. A column that genuinely exists in the data *and* is genuinely
+checked therefore got:
+
+```
+Error: Column 's.v' is not in this config's lineage graph.
+```
+
+True, unhelpful, and byte-identical to the message for a column that does not
+exist at all. The error now states the precondition and offers `--dataset`, which
+works without changing the config. That is the "half an error" of finding 468 —
+a rejection that does not say what to do next.
+
+**The rest of the lineage sweep found nothing.** All four subcommands answer
+`--help` with exit 0; `show` and `validate` exit 1 on a missing config; `impact`
+and `deps` report their required arguments and exit 2; none produced a traceback.
+
+**A design question deliberately left open.** With `cols:` listed,
+`impact --column s.v` succeeds and reports "No impact found", because the check
+depends on the *dataset* node rather than the column node — even though the task
+runs `column_mean` over that column. Whether column-scoped checks should create
+column-level edges is a modelling decision about what the graph is for, not a
+defect to fix in passing. Recorded here rather than decided, as with findings
+436, 447 and 470.
+
+**Tests: 7 added, 2 with teeth.** One asserts the premise. Two check the message
+says both *why* and *what instead*. Three guard against over-correction: a listed
+column still resolves, a genuine typo still fails, and `--dataset` still works on
+the config that could not resolve a column — the advice has to be true. The last
+one checks the hint appears *only* for columns, so a dataset typo is not told to
+add `cols:`.
+
+**Two unrelated suite failures were traced to the concurrent session, not to this
+change.** `test_the_cli_flag_sets_the_runtime_switch` fails because that session
+is mid-refactor of `cli/main.py` (482 insertions, 564 deletions uncommitted) and
+has moved `set_caching_disabled` out of `main()`; restoring HEAD's `main.py`
+makes all 14 cache tests pass. `test_no_subcommand_is_unreachable` passes in
+isolation and failed only in the full run, so it is a cross-test interaction
+rather than a defect in either change. Both files were restored byte-for-byte —
+verified by checksum, per the lesson in [[never-overwrite-without-saving-first]].
