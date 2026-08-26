@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 470 |
+| Numbered findings recorded chronologically | 471 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -16038,3 +16038,39 @@ the required-flag group must stay required, `doctor` must keep `SUPPRESS`, and
 the three `--format` cases are recorded as known-and-declined with a pointer to
 this entry, so anyone who "fixes" them meets the same trade-off deliberately
 rather than by accident.
+
+
+**Finding 471 — VERIFIED CLEAN, with coverage added: the `LIBRARY_USAGE.md`
+examples all work, and nothing was checking them.** `docs/CLI.md`'s commands are
+parsed against the real CLI, and two named sections of `CUSTOM_METRICS.md` and
+`FEATURES.md` are executed. The nine Python blocks in `LIBRARY_USAGE.md` — the
+primary API documentation — were not.
+
+**That gap mattered more than usual because this session edited that file
+twice**: finding 447 added `message` to the documented violation keys, and
+finding 453 documented the `sampling` metadata field. A stale example in the
+first document a library user reads teaches the wrong API to everyone.
+
+**All nine are correct.** Run standalone, four pass outright and two fail only
+for want of context — one reads `data/customers.csv`, the other continues from a
+previous block's `result`. Neither is API drift, and reading the failures rather
+than counting them is what distinguishes "the docs are wrong" from "my harness
+is missing a file". The guard now supplies both, so the examples are exercised
+rather than excused.
+
+**Also verified: the public export surface is consistent.** Every name in
+`quivra.__all__` (46) and `quivra.stable.__all__` (9) is importable;
+`STABLE_API_VERSION` is the one entry deliberately not re-exported at top level.
+
+The blocks run in document order against one shared namespace, which is how a
+reader meets them — a later block using `result` is *meant* to follow an earlier
+one that defines it. That also means a block which stopped producing `result`
+breaks its successors here, which is the point.
+
+**Tests: 4 added, 0 with teeth against current code** — nothing was broken. The
+guard's teeth were verified separately by changing a documented example to use
+`result.was_successful`, an attribute that does not exist: it fails naming the
+block index and the attribute. Two further tests check the documented *prose*
+against real objects rather than trusting the text — every violation key the
+document names must appear in a real violation, and every envelope field it names
+must appear in a real `to_dict()`.
