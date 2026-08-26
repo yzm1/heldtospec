@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 449 |
+| Numbered findings recorded chronologically | 450 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15125,3 +15125,38 @@ rewritten. Commits made here use a private `GIT_INDEX_FILE` seeded from HEAD, so
 the file stays tracked in anything committed from this session. The shared index
 was left alone rather than "repaired", since another session may be mid-operation
 on it.
+
+
+**Finding 450 — LOW (fixed): nothing enforced that config models reject unknown
+keys.** Pydantic's default is `extra="ignore"` — an unrecognised key is dropped
+in silence. For a config file that means a misspelled option is accepted and
+does nothing, and the run reports success having ignored what the user asked
+for. `test_config_loader_hardening.py` records the sharper version of the same
+risk: only `extra="forbid"` caught YAML-anchor payloads that smuggled an extra
+data file into a source definition.
+
+**All 18 config models declare `forbid` today, and four end-to-end typo probes
+confirmed it bites** — a misspelled key at the top level, in a task, alongside a
+correct one, and as an unknown task field all exit 1. So there was no live
+defect. What was missing is the enforcement: a model added without a
+`model_config` inherits the silent default, and no test would have noticed.
+
+**Scoped deliberately, after checking the alternative.** Fifteen other Pydantic
+models in the package carry no explicit policy. Rather than sweep them all, I
+checked each for whether it ever validates external data: all but
+`anomaly.models.Baseline` are constructed in code with keyword arguments, so
+`extra` never comes into play. `Baseline` *is* read back from JSON on disk — and
+there `ignore` is the right choice, because a baseline written by an older
+version must still load, which `forbid` would break. Widening the rule to "every
+Pydantic model must forbid" would have been easy to write and wrong; it is
+recorded here as a decision rather than left as an apparent oversight.
+
+**Tests: 21 added (18 parametrised), 2 with teeth.** The policy check is
+parametrised over the models found in the module rather than a list, so a new one
+is covered on arrival. `ConfigMetadata` is allowlisted with its reason — it
+carries a free-form `custom` dict — and a companion test fails if an allowlisted
+model disappears, so the exemption cannot outlive its subject. One test asserts
+the sweep actually found models, since a renamed module would otherwise report
+success having checked nothing. The last one asserts the policy *bites* rather
+than merely being declared: `AnalysisTask(checkz=[...])` must raise, because
+silently dropping `checks` would leave a task that validates nothing.
