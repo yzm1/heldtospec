@@ -460,6 +460,24 @@ def run_pipeline(
         run_started_at,
     )
     public_result.metadata["plan_id"] = plan.plan_id
+    # Record that only part of the data was examined.
+    #
+    # A sampled run and a full run were indistinguishable in the result. On a
+    # file of 10,000 clean rows followed by 5 bad ones, the full run exited 3 on
+    # a `column_max` threshold and `--sample --sample-size 100` exited 0 with
+    # `"passed": true` - and nothing in the JSON said the gate had seen 1% of
+    # the data. Sampling appeared only as an INFO log line, which finding 443
+    # established is where nobody looks on a green build.
+    #
+    # `plan_id` and `config_identity` do already differ between the two runs, so
+    # history cannot conflate them; but those are opaque hashes, and a consumer
+    # reading `passed` learns nothing from them. This states it in the same
+    # place `config_only` is stated.
+    # Both routes count: `--sample` applies to the run, and a `sampling:` block
+    # on a file entry applies to that source. The YAML route is the easier one
+    # to forget, because it lives in the config rather than the command line and
+    # so does not appear in whatever CI recorded as the command.
+    _record_sampling(public_result, sampling_config, execution_cfg)
 
     terminal_actions: list[ResultAction] = []
     if store_results:
@@ -522,6 +540,53 @@ def run_pipeline(
     if pending_error is not None:
         raise pending_error
     return public_result
+
+
+def _describe_sampling(sampling: SamplingConfig) -> dict[str, object]:
+    return {
+        "strategy": str(getattr(sampling.strategy, "value", sampling.strategy)),
+        "size": sampling.size,
+        "seed": sampling.seed,
+        "stratify_col": sampling.stratify_col,
+    }
+
+
+def _record_sampling(
+    result: ValidationResult,
+    run_sampling: SamplingConfig | None,
+    config: RootConfig,
+) -> None:
+    """State in the result that only part of the data was examined.
+
+    A sampled run and a full run were indistinguishable. On a file of 10,000
+    clean rows followed by 5 bad ones, the full run exited 3 on a `column_max`
+    threshold and `--sample --sample-size 100` exited 0 with `"passed": true` -
+    and nothing in the JSON said the gate had seen 1% of the data. Sampling was
+    an INFO log line, which finding 443 established is where nobody looks on a
+    green build.
+
+    `plan_id` and `config_identity` do differ between the two runs, so a history
+    store cannot conflate them - but both are opaque hashes, and a consumer
+    reading `passed` learns nothing from them.
+
+    The key is absent when nothing was sampled, so its presence is the signal.
+    """
+    per_source: dict[str, dict[str, object]] = {}
+    for source in getattr(config, "data_sources", None) or []:
+        for entry in getattr(source, "files", None) or []:
+            sampling = getattr(entry, "sampling", None)
+            if sampling is not None and getattr(sampling, "enabled", True):
+                alias = getattr(entry, "alias", None) or "?"
+                per_source[f"{source.name}.{alias}"] = _describe_sampling(sampling)
+
+    run = (
+        _describe_sampling(run_sampling)
+        if run_sampling is not None and run_sampling.enabled
+        else None
+    )
+    if run is None and not per_source:
+        return
+    result.metadata["sampling"] = {"run": run, "sources": per_source}
 
 
 def _build_public_result(

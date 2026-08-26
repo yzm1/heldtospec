@@ -1,0 +1,161 @@
+"""A sampled run must not be indistinguishable from a full one.
+
+`--sample` validates a subset. That is a legitimate thing to want - the docs
+offer it for faster development runs - but the result has to say it happened,
+because the whole value of a green quality gate is the claim about what was
+checked.
+
+It did not. Over a file of 10,000 clean rows followed by 5 bad ones:
+
+    quivra -c s.yaml                              -> exit 3, column_max 9999
+    quivra -c s.yaml --sample --sample-size 100   -> exit 0, column_max 1.0
+
+and the second wrote `"passed": true` with nothing anywhere in the JSON envelope
+about sampling. `metadata` carried timestamp, duration, version, counts,
+`config_only`, `run_id` and `plan_id` - and no mention that the gate had seen 1%
+of the data. Sampling appeared only as an INFO log line, which finding 443
+established is exactly where nobody looks on a green build.
+
+Checked before writing it up, and it lowers the severity: `plan_id` and
+`config_identity` *do* differ between the two runs, so a history store cannot
+conflate them. But both are opaque hashes - noticing requires already knowing
+the full run's value - and a consumer reading `passed` learns nothing from them.
+"""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture
+def clean_then_dirty(tmp_path):
+    """Bad rows at the end, so a head sample cannot see them."""
+    import polars as pl
+
+    path = tmp_path / "d.parquet"
+    pl.DataFrame({"v": [1.0] * 10_000 + [9999.0] * 5}).write_parquet(path)
+    return path
+
+
+def _run(tmp_path, data, label, *flags):
+    output = tmp_path / f"{label}.json"
+    config = tmp_path / f"{label}.yaml"
+    config.write_text(
+        f"""sources:
+  - name: s
+    files: [{{alias: a, path: {data}}}]
+validate:
+  - name: t
+    dataset: s
+    scope: each_column
+    checks: [column_max, row_count]
+    thresholds: {{column_max: {{max: 100}}}}
+outputs:
+  - {{type: json, path: {output}}}
+""",
+        encoding="utf-8",
+    )
+    completed = subprocess.run(
+        [sys.executable, "-m", "quivra", "-c", str(config), *flags],
+        cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+    )
+    assert output.exists(), f"{label} wrote nothing:\n{completed.stdout[-2000:]}"
+    return completed.returncode, json.loads(output.read_text(encoding="utf-8"))
+
+
+def test_the_setup_actually_hides_the_bad_rows(clean_then_dirty, tmp_path):
+    """Guard on the premise. If the sample happened to include the bad rows,
+    every assertion below would be about nothing."""
+    full_code, full = _run(tmp_path, clean_then_dirty, "full")
+    sampled_code, sampled = _run(
+        tmp_path, clean_then_dirty, "sampled", "--sample", "--sample-size", "100"
+    )
+    assert full_code == 3, "the full run was supposed to fail its threshold"
+    assert sampled_code == 0, "the sample was supposed to miss the bad rows"
+    assert sampled["passed"] is True
+    assert full is not None
+
+
+def test_a_sampled_result_records_the_sampling(clean_then_dirty, tmp_path):
+    _, sampled = _run(
+        tmp_path, clean_then_dirty, "sampled", "--sample", "--sample-size", "100"
+    )
+    sampling = sampled["metadata"].get("sampling")
+    assert sampling, (
+        "a passing result that examined 1% of the data said nothing about it"
+    )
+    assert sampling["run"] == {
+        "strategy": "head",
+        "size": 100,
+        "seed": 42,
+        "stratify_col": None,
+    }
+    assert sampling["sources"] == {}
+
+
+def test_a_full_run_claims_no_sampling(clean_then_dirty, tmp_path):
+    """The converse: the field must not appear when it did not happen, or it
+    means nothing when it does."""
+    _, full = _run(tmp_path, clean_then_dirty, "full")
+    assert full["metadata"].get("sampling") is None
+
+
+def test_the_two_runs_remain_distinguishable_by_identity(clean_then_dirty, tmp_path):
+    """`plan_id` and `config_identity` already separated them, and that must
+    keep holding - it is what stops a history store from comparing a sampled run
+    against a full one."""
+    _, full = _run(tmp_path, clean_then_dirty, "full")
+    _, sampled = _run(
+        tmp_path, clean_then_dirty, "sampled", "--sample", "--sample-size", "100"
+    )
+    assert full["metadata"]["plan_id"] != sampled["metadata"]["plan_id"]
+    assert full["config_identity"] != sampled["config_identity"]
+
+
+def test_per_file_sampling_is_recorded_too(clean_then_dirty, tmp_path):
+    """The second route, and the easier one to miss.
+
+    `sampling:` on a file entry subsets that source without any command-line
+    flag, so it does not appear in whatever CI recorded as the command. Fixing
+    only `--sample` would have left the quieter path exactly as silent - and my
+    first version of this fix did.
+    """
+    output = tmp_path / "perfile.json"
+    config = tmp_path / "perfile.yaml"
+    config.write_text(
+        f"""sources:
+  - name: s
+    files:
+      - alias: a
+        path: {clean_then_dirty}
+        sampling: {{strategy: head, size: 100, seed: 42}}
+validate:
+  - name: t
+    dataset: s
+    scope: each_column
+    checks: [column_max]
+    thresholds: {{column_max: {{max: 100}}}}
+outputs:
+  - {{type: json, path: {output}}}
+""",
+        encoding="utf-8",
+    )
+    completed = subprocess.run(
+        [sys.executable, "-m", "quivra", "-c", str(config)],
+        cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+    )
+    assert output.exists(), completed.stdout[-2000:]
+    payload = json.loads(output.read_text(encoding="utf-8"))
+
+    # The premise: this run passes only because it never saw the bad rows.
+    assert payload["passed"] is True
+
+    sampling = payload["metadata"].get("sampling")
+    assert sampling, "a source was sampled in YAML and the result did not say so"
+    assert sampling["run"] is None
+    assert sampling["sources"]["s.a"]["size"] == 100

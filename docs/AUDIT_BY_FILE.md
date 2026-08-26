@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 452 |
+| Numbered findings recorded chronologically | 453 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15269,3 +15269,51 @@ disagree with itself, including the non-numeric dtypes where `pl.col(c).max()`
 answers and the metric's `__call__` declines: zero divergence. The streaming
 tests pin determinism and bounded agreement, and count the values they actually
 compared so the loop cannot pass by skipping everything.
+
+
+**Finding 453 — HIGH (fixed): a sampled run was indistinguishable from a full
+one.** Over a file of 10,000 clean rows followed by 5 bad ones:
+
+```
+quivra -c s.yaml                              -> exit 3, column_max 9999
+quivra -c s.yaml --sample --sample-size 100   -> exit 0, column_max 1.0
+```
+
+The second wrote `"passed": true` and nothing anywhere in the JSON envelope said
+sampling had happened. `metadata` carried timestamp, duration, version, counts,
+`config_only`, `run_id` and `plan_id` — and no mention that the gate had seen 1%
+of the data. Sampling appeared only as an INFO log line: finding 443's lesson,
+that a green build's log is where nobody looks, applied to the claim itself
+rather than to a warning.
+
+Sampling is a legitimate feature — the docs offer it for faster development runs
+— so the defect is not that a subset was validated. It is that the *result* of
+validating a subset was presented exactly like the result of validating
+everything, and a quality gate is worth precisely what its claim about coverage
+is worth.
+
+**Checked before writing it up, and it lowers the severity from what it first
+looked like.** `plan_id` and `config_identity` *do* differ between the two runs,
+so a history store cannot compare a sampled run against a full one. But both are
+opaque hashes — noticing requires already knowing the full run's value — and a
+consumer reading `passed` learns nothing from them.
+
+**My first fix was incomplete, and the docs are what caught it.** I recorded the
+`--sample` flag and moved on. Reading the sampling section of `PERFORMANCE.md`
+to update it showed a second route: a `sampling:` block on a file entry subsets
+that source with no command-line flag at all. That path is the easier one to
+miss precisely because it is not in whatever CI recorded as the command — and my
+fix had left it exactly as silent. Verified: it exited 0 with `passed: true` and
+`metadata.sampling: None`.
+
+`metadata["sampling"]` is now `{"run": ..., "sources": {...}}`, covering both
+routes, and the key is **absent** when nothing was sampled, so its presence is
+the signal rather than something a consumer has to interpret.
+
+**Tests: 5 added, 2 with teeth.** One asserts the premise before anything else —
+that the full run really fails and the sample really misses the bad rows — since
+a sample that happened to include them would make every other assertion vacuous.
+One covers each route. One asserts the key is absent on a full run, because a
+field that is always present says nothing when it appears. And one pins that
+`plan_id` and `config_identity` keep separating the two runs, since that is what
+stops a history store from comparing across them.

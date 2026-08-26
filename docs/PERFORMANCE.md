@@ -82,10 +82,13 @@ may report `inf` and the other an undefined result. Each mode is deterministic
 with itself — the same input gives the same answer every run — but the two are
 not bit-identical.
 
-This matters when results are compared across runs rather than read once: hold
-the flag constant when recording and checking an anomaly baseline, and when
-using `cross_run_output_stability`. A threshold pinned to the last digit of a
-float will also be mode-dependent, which is a reason not to pin one.
+The difference is at the scale of floating-point rounding — roughly `1e-16`
+relative, the last bit of a float64 — so it does not reach any ordinary
+threshold, z-score or anomaly tolerance. It matters only where values are
+compared at that precision: hold the flag constant when recording and checking
+an anomaly baseline, and when using `cross_run_output_stability` with a drift
+threshold near zero. A threshold pinned to the last digit of a float is
+mode-dependent, which is a reason not to pin one.
 
 Batching (`--no-batch-metrics` disables it) carries no such caveat: it is
 required to be answer-preserving and is tested as such.
