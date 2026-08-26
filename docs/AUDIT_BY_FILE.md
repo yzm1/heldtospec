@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 460 |
+| Numbered findings recorded chronologically | 461 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15643,4 +15643,40 @@ defect.
 
 **Tests: 4 added, 3 with teeth.** One per broken combination, plus one asserting
 an uninterrupted parallel run still succeeds — over-eager polling would be its
+own defect.
+
+
+**Finding 461 — MEDIUM (fixed): the slice handler had no checkpoint either, and
+the way to find that was to stop building slow datasets.** Findings 458–460
+fixed `_evaluate_iterative_column_metrics` and left `_evaluate_slice_aggregate`
+alone. `scope: table` yields a single slice, so the outer per-slice check runs
+once, before any metric — a task listing several slow metrics had no checkpoint
+between them. The two handlers disagreed about whether a long task could be
+interrupted, purely because one had been visited and the other had not.
+
+**The method changed here, and that is the useful part.** Each of the previous
+three findings was proved by building a dataset slow enough to interrupt, then
+measuring against a startup baseline — expensive, machine-dependent, and twice
+the source of a wrong reading. The question is structural, so it is now asked
+structurally: hand each handler an *already-expired* timeout context and an
+*already-cancelled* token. A handler with a checkpoint raises; one without
+returns results as though nothing happened. Eight tests, under two seconds, no
+3M-row fixture, and the same defect caught.
+
+**Applying that lens found nothing else.** Comments asserting safety were swept
+for as a class — the technique 460 recommended — and the one substantive claim,
+`ingest/yaml.py`'s "Core logic calls select again, so returning full is safe",
+was checked end to end: a YAML source naming a column that does not exist exits
+2 with the same error a CSV source gives. The comment was accurate and the two
+loaders agree.
+
+**Also verified clean:** a `scope: table` task naming `schema_drift` without its
+`reference_schema` is now rejected at config time with exit 1 — finding 449's
+parameter declarations working as intended, observed here by accident while
+trying to build an expensive table-scope task.
+
+**Tests: 8 added, 2 with teeth.** Parametrised over both handlers, so a third
+one added later is covered by adding a line rather than a new file. Two assert
+the converse — a handler with no deadline and no token must simply do its work,
+and a generous deadline must not trip — because over-eager checking would be its
 own defect.

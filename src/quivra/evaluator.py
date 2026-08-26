@@ -167,6 +167,8 @@ def _evaluate_slice_aggregate(
         task_config.default_metrics,
         references=references,
         streaming=streaming,
+        timeout_ctx=kwargs.get("timeout_ctx"),
+        cancellation_token=kwargs.get("cancellation_token"),
     )
 
 
@@ -178,6 +180,8 @@ def _evaluate_metric_specs_on_slice(
     *,
     references: dict[str, pl.LazyFrame] | None = None,
     streaming: bool = False,
+    timeout_ctx: Any = None,
+    cancellation_token: Any = None,
 ) -> list[dict[str, Any]]:
     """Evaluate the supplied metric specs exactly once on a complete slice."""
     results: list[dict[str, Any]] = []
@@ -191,6 +195,17 @@ def _evaluate_metric_specs_on_slice(
     metrics_with_params = [parse_metric_spec(spec) for spec in metric_specs]
 
     for m_name, params in metrics_with_params:
+        # Polled here for the same reason as the column loop (findings 458-460).
+        # `scope: table` yields a single slice, so the outer per-slice check
+        # happens once, before any metric runs; a task listing several slow
+        # metrics then had no checkpoint between them. The column handler was
+        # given this and the slice handler was not, which left the two paths
+        # disagreeing about whether a long task can be interrupted.
+        if timeout_ctx is not None:
+            timeout_ctx.check()
+        if cancellation_token is not None:
+            cancellation_token.raise_if_cancelled()
+
         # Inject streaming param if enabled
         if streaming:
             params = params.copy()
