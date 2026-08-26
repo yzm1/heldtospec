@@ -128,7 +128,7 @@ quivra -c config.yaml --format junit --out test-results.xml
 |---:|---|
 | `0` | All checks passed. |
 | `1` | Configuration error. |
-| `2` | Data loading error. |
+| `2` | Data loading error — **or** an argument-parsing error (see below). |
 | `3` | Quality threshold or enforced baseline-tolerance violation. |
 | `4` | Metric execution error. |
 | `5` | Unexpected internal error. |
@@ -139,6 +139,29 @@ quivra -c config.yaml --format junit --out test-results.xml
 
 Treat every nonzero value as a failed quality gate unless a caller explicitly
 handles partial success (`6`).
+
+**`2` is not unambiguous.** `argparse` exits `2` for an invalid invocation, which
+is the long-standing convention for a usage error, so an unknown flag, an unknown
+subcommand or a bad flag value all exit `2` — the same code as a data-loading
+failure:
+
+| Invocation | Exit | Why |
+|---|---:|---|
+| `quivra --no-such-flag` | `2` | usage — unknown flag |
+| `quivra --timeout notanumber` | `2` | usage — bad flag value |
+| `quivra -c config.yaml` with a missing source file | `2` | data loading |
+
+A caller that routes `2` to whoever owns the data will misattribute a typo in the
+command line. The two are distinguishable on stderr: a usage error is a single
+`quivra: error: ...` line from the argument parser and produces no run log,
+while a data error is logged and reported through the normal result path. A
+pipeline that needs to tell them apart reliably should validate its own
+invocation before calling `quivra`.
+
+Quivra keeps `2` for usage errors rather than remapping them onto
+`1` (Configuration error), because deviating from the convention would surprise
+every caller that already relies on it. Remapping is a defensible alternative and
+is recorded as a maintainer decision in the audit log rather than taken here.
 
 The result also preserves the pre-action decision as `validation_exit_code`.
 For example, checks may pass with `validation_exit_code == 0` while a failed

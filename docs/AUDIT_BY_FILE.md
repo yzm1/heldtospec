@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 467 |
+| Numbered findings recorded chronologically | 468 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15894,3 +15894,58 @@ declined when unreadable, 100.0 when genuinely empty, 100.0 for real citations,
 0.0 for text it can read but judges implausible, that last one guarding against
 over-correction. Five pin the sibling group so it cannot drift apart. The rest
 are the derived sweep, parametrised over the registry rather than a list.
+
+
+**Finding 468 — MEDIUM (fixed): `quivra init` crashed with a Python traceback
+when stdin was not a terminal.** `init` is the first command a new user runs, and
+it frequently runs from a Dockerfile, a CI step or a script. The interactive
+wizard prompted into a closed stdin and the command died with an unhandled
+`EOFError`:
+
+```
+File ".../rich/console.py", line 2185, in input
+    result = input()
+EOFError: EOF when reading a line
+```
+
+That reads as a crash in the tool rather than "this command needs a terminal",
+and it buries `--non-interactive`, which **already existed for exactly this
+case**. The fix is not a new mode; it is noticing the situation and naming the
+flag.
+
+**The guard's placement was decided by a test failure, not by preference.** Put
+at the dispatch site, it broke two existing tests that patch
+`_interactive_wizard` and assert it is called — under pytest stdin is not a
+terminal, so the guard fired before the mock could. Moving it inside
+`_interactive_wizard` fixes that and is the better placement anyway: the check
+belongs with the code that needs the terminal, and a patched wizard replaces the
+check along with everything else.
+
+**The wider sweep of all thirteen subcommands found only this.** Every one
+answers `--help` with exit 0, and every one that takes positional arguments
+reports the usage error and exits 2 with no traceback. Nothing else crashed or
+hung.
+
+**Also documented, not changed: exit `2` is ambiguous.** `argparse` uses `2` for
+an invalid invocation — the long-standing convention — and quivra's own
+`ExitCode.DATA_ERROR` is also `2`, so an unknown flag and a missing source file
+are indistinguishable by exit code. `docs/CLI.md` documented only the second
+meaning. It now states both, explains that the two are separable on stderr (a
+usage error is argparse's own `usage:`/`error:` output and never reaches the run
+log), and records remapping usage errors onto `1` as a maintainer decision rather
+than taking it here — deviating from a convention every caller already relies on
+is not a call to make unilaterally.
+
+**A documentation guard caught my first attempt at that write-up.**
+`test_current_documentation_commands_parse_with_the_real_cli` extracts every
+`quivra ...` line from the docs and asserts it parses. My examples were
+deliberately *invalid* invocations, so they failed — correctly. They are a table
+now.
+
+**Tests: 36 added, 3 with teeth.** Every subcommand is checked for `--help` and
+for a traceback-free bad invocation, with the list derived from the parser so a
+new subcommand is noticed here. Four cover `init` specifically: no traceback, the
+message names the flag, `--non-interactive` still works from the same
+non-terminal context, and the config it writes actually parses — a scaffold that
+does not parse is worse than no scaffold. Three pin the exit-code ambiguity so
+the documentation and the behaviour cannot drift apart.

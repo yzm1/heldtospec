@@ -9,10 +9,13 @@ a new validation configuration file interactively.
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import yaml
+
+from ..errors import ExitCode
 
 if TYPE_CHECKING:
     from argparse import Namespace
@@ -82,7 +85,28 @@ def handle_init_command(args: Namespace) -> int:
     if args.non_interactive:
         config = _generate_template(args.template)
     else:
-        config = _interactive_wizard()
+        try:
+            config = _interactive_wizard()
+        except _NoTerminal:
+            print(
+                "quivra init needs a terminal for its interactive wizard, and "
+                "stdin is not one.\n"
+                "Run it in a terminal, or use: quivra init --non-interactive "
+                "[--template basic]",
+                file=sys.stderr,
+            )
+            return int(ExitCode.CONFIG_ERROR)
+        except EOFError:
+            # A pipe that closes part-way through the wizard reaches here even
+            # though stdin looked like a terminal when it started.
+            print(
+                "\nquivra init: input ended before the wizard finished.",
+                file=sys.stderr,
+            )
+            return int(ExitCode.CONFIG_ERROR)
+        except KeyboardInterrupt:
+            print("\nAborted.", file=sys.stderr)
+            return int(ExitCode.CANCELLED)
 
     if config is None:
         return 0  # User cancelled
@@ -116,8 +140,23 @@ def handle_init_command(args: Namespace) -> int:
     return 0
 
 
+class _NoTerminal(RuntimeError):
+    """The wizard was asked to run without a terminal to prompt on."""
+
+
 def _interactive_wizard() -> dict | None:
-    """Run the interactive configuration wizard."""
+    """Run the interactive configuration wizard.
+
+    The terminal check lives here, with the code that needs one, rather than at
+    the dispatch site above. `init` is the first command a new user runs, and
+    frequently runs from a Dockerfile, a CI step or a script; the wizard then
+    prompted into a closed stdin and the command died with an unhandled
+    `EOFError` and a full Python traceback. That reads as a crash in the tool
+    rather than "this command needs a terminal", and it buries
+    `--non-interactive`, which already existed for exactly this case.
+    """
+    if not sys.stdin.isatty():
+        raise _NoTerminal
     if HAS_RICH:
         return _rich_wizard()
     else:
