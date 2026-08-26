@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 471 |
+| Numbered findings recorded chronologically | 472 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -16074,3 +16074,35 @@ block index and the attribute. Two further tests check the documented *prose*
 against real objects rather than trusting the text — every violation key the
 document names must appear in a real violation, and every envelope field it names
 must appear in a real `to_dict()`.
+
+
+**Finding 472 — VERIFIED CLEAN, with coverage added: `quivra infer` produces
+configs that can actually fail.** `infer` writes a starting config from a
+dataset, and the existing test asserts the result *loads* and defines tasks.
+That is necessary and much weaker than it looks: a config whose every threshold
+was `max: 999999` would load, define tasks, and never catch anything. "Loadable"
+is not "useful", and an inferred quality gate that cannot close is this audit's
+recurring vacuity handed to the user as a starting point.
+
+**It is not vacuous.** A config inferred from clean data passes on that data and
+fails on the same data degraded, at every strictness level. The levels also
+genuinely differ: `strict` writes `column_null_percentage: max 0.0`, `moderate`
+writes `max 1.0`, and `relaxed` writes no null threshold at all — so 2% nulls
+fails the first two and passes the third.
+
+**My first version of the test reported a defect that was not there.** It
+degraded the data with nulls only and asserted every level must reject it;
+`relaxed` accepted, and the assertion read "a relaxed config accepted 25% nulls".
+Checking what `relaxed` *does* gate — uniqueness at `min: 99.0` and a numeric
+range — showed it rejects an out-of-range value perfectly well. The assumption
+that "relaxed" still gates nulls was in my test, not in the product. The fixture
+now degrades in a way all three levels gate, and the comment says why, so the
+next reader does not re-derive the same false positive.
+
+**Tests: 8 added, 0 with teeth against current code.** Teeth verified separately
+by rewriting the generator's inferred `max` thresholds to `1e12`: four of the
+eight fail, naming the strictness level whose gate stopped closing. Beyond
+pass-on-clean and fail-on-degraded, two pin the coherence of the flag itself —
+that the levels are *ordered* (anything `relaxed` rejects, `moderate` and
+`strict` must reject) and that they are *not identical*, since a `--strictness`
+flag whose settings behave the same on every input is a flag that does nothing.
