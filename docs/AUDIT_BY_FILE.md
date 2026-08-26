@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 469 |
+| Numbered findings recorded chronologically | 470 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15995,3 +15995,46 @@ two forms produce the same exit code for the same config. One checks the panel
 text rather than the exit code alone — a command that exits 1 while still
 claiming no config was provided would be half-fixed. One guards the
 genuinely-no-config case, and one guards against over-correction.
+
+
+**Finding 470 — the rest of finding 469's class, swept; one papercut left
+deliberately unfixed.** 469 was an argparse subparser default overwriting an
+explicit root value. That is a *class*, not an instance, so every flag declared
+on both the root parser and a subcommand was enumerated. There are nine, in three
+groups:
+
+* **`doctor -c/--config`** — finding 469, fixed.
+* **`generate` and `export-dbt` `-c/--config`** — declared `required=True`, so
+  argparse *demands* the flag instead of defaulting it. `quivra -c cfg generate`
+  fails with "the following arguments are required: -c" — a clear error, not a
+  wrong answer. **Verified clean**, and worth stating: `required=True` is what
+  makes shadowing safe.
+* **`--format` on `generate`, `diff`, `profile`** — each declares its own with
+  narrower choices, so `quivra --format json diff a b` is accepted and rendered
+  as console. A real papercut, and **left unfixed**.
+
+**Why it is left unfixed is the substance of this entry.** I implemented the fix:
+`default=argparse.SUPPRESS` on all four declarations, plus tracking whether the
+root flag was explicit — necessary because the root default is `table`, which no
+subcommand here can produce, and without that tracking a plain `quivra diff a b`
+inherited `table` and started failing. I found that regression by comparing exit
+codes against the previous behaviour rather than by a test telling me.
+
+With the regression closed, all four cases worked: `--format json diff` produced
+JSON, `--format table diff` gave a clear error naming the valid choices, plain
+`diff` and the main run path were unaffected. Then the full suite failed
+`tests/unit/cli/test_parser_consistency.py` on two counts — a flag's stated
+default must match the parser's, and a default must lie among its choices.
+`SUPPRESS` violates both, in three places.
+
+**Those guards are right and the fix was wrong.** Weakening two working
+invariants to fix a formatting papercut is a bad trade, so the whole `--format`
+change was reverted. This is the audit's own standard applied to my own work: a
+guard that fails is evidence, not an obstacle.
+
+**Tests: 8 added, 0 with teeth** — an honest zero. They pin the collision
+landscape so the next shadowed flag is caught by a test rather than by a user:
+the required-flag group must stay required, `doctor` must keep `SUPPRESS`, and
+the three `--format` cases are recorded as known-and-declined with a pointer to
+this entry, so anyone who "fixes" them meets the same trade-off deliberately
+rather than by accident.
