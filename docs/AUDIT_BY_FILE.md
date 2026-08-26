@@ -20,7 +20,7 @@ inventoried the then-current 249 tracked Python files under `src/quivra`, parsed
 every file with the Python AST, ran the static gates and full test suite, and
 manually re-read each file. One inert helper was subsequently deleted, leaving
 248 paths at that checkpoint. Four runtime files were subsequently added and
-reviewed, bringing the current inventory to 252 tracked files (45,175 lines).
+reviewed, bringing the current inventory to 252 tracked files (45,181 lines).
 Every current path has an inline **Codex rescan** marker; the deleted helper
 retains a historical marker so its removal is auditable. Findings and
 follow-ups are recorded beside affected files rather than in a detached
@@ -31,13 +31,15 @@ collection failed because `tests/integration/test_remote_sources.py` imported
 four modules through `src.quivra`, which is not an installed package path. The
 test now imports the public `quivra` package and is included in the full run.
 
-- **Inventory:** 252 tracked Python files under `src/quivra`, 45,175 LOC. The
+- **Inventory:** 252 tracked Python files under `src/quivra`, 45,181 LOC. The
   earlier 255/35,459 and 249/41,022 figures were snapshots taken with different
   path globs and are not current inventory claims. The LOC figure is counted
   from **HEAD**, so syncing it *before* committing a source change records the
   pre-change number and the gate fails on the next run. Sync it last: commit the
-  source, then recompute and commit the document. Twice in this session I did it
-  the other way round.
+  source, then run `python scripts/sync_audit_inventory.py` and commit the
+  document. Three times in this session I did it the other way round, which is
+  why the script exists rather than the rule alone; `--check` reports without
+  writing, for a hook.
 - **Order:** alphabetical by path — deterministic, so the audit is resumable
   and skipped files are obvious.
 - **Depth-first:** each file is finished — read, claims verified by running
@@ -111,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 447 |
+| Numbered findings recorded chronologically | 448 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15028,3 +15030,34 @@ documented-keys guarantees, `describe_violation` accepting both representations
 (a describer handling only one would silently skip half the renderers), numeric
 violations reading exactly as before, and junit's historical wording pinned so
 the regression I just made cannot recur.
+
+
+**Finding 448 — LOW (fixed): the exit-code table was the one part of `CLI.md`
+nothing checked.** `test_documentation_accuracy.py` already ties the document to
+argparse in two directions — every long option appears, every advertised command
+parses — but the exit-code table was unguarded. It happens to be correct today:
+all ten members of `ExitCode` are listed, and all ten are returned somewhere in
+`src/quivra`, both verified.
+
+**Why it matters more than a typical doc drift.** `CLI.md` says "Treat every
+nonzero value as a failed quality gate unless a caller explicitly handles partial
+success (`6`)". People write `if [ $? -eq 6 ]` against that table. An exit code
+that exists but is undocumented is a value someone's script has never seen; a
+documented code with no enum member is an instruction to handle something that
+can never happen.
+
+Two guards added, both derived rather than listed. The first compares the codes
+parsed out of the table with `{int(member) for member in ExitCode}` — teeth
+checked in both directions, by deleting row `9` and by inventing a row `10`. The
+second reads every source file and fails any `ExitCode` member that nothing
+returns, so a code that falls out of use is caught rather than left as dead
+documentation.
+
+**Also added: `scripts/sync_audit_inventory.py`.** The inventory gate counts
+from HEAD, so the document must be updated *after* the source is committed. I
+got that order wrong three times in this session — including once immediately
+after writing the rule into the Method section, which is fair evidence that a
+rule in prose was not the fix. The script recomputes both figures from HEAD and
+rewrites them; `--check` reports and exits 1 without writing, for a hook. It
+fails loudly if the document's wording changes rather than silently matching
+nothing, which is the failure mode a regex-based fixer usually has.

@@ -264,6 +264,47 @@ def test_cli_reference_lists_every_root_option_and_subcommand() -> None:
     assert not missing_commands
 
 
+def test_cli_reference_documents_exactly_the_exit_codes_that_exist() -> None:
+    """The exit-code table is the contract CI scripts are written against.
+
+    `docs/CLI.md` says "Treat every nonzero value as a failed quality gate", so a
+    code that exists but is undocumented is a value someone's `if [ $? -eq N ]`
+    has never seen, and a documented code with no enum member is an instruction
+    to handle something that can never happen. Neither shows up in any other
+    test: the sibling guards above cover options and subcommands only.
+
+    Three independent sources, compared pairwise - the enum, the table, and the
+    source that actually returns the values.
+    """
+    from quivra.errors import ExitCode
+
+    text = (REPO_ROOT / "docs" / "CLI.md").read_text(encoding="utf-8")
+    section = text.split("\n## Exit Codes\n", 1)[1]
+    documented = {
+        int(code) for code in re.findall(r"^\| `(\d+)` \|", section, re.MULTILINE)
+    }
+    assert documented, "the exit-code table was not found or its shape changed"
+    assert documented == {int(member) for member in ExitCode}
+
+
+def test_every_documented_exit_code_is_actually_produced() -> None:
+    """A code nothing returns is dead documentation. Read from the source rather
+    than asserted from a list, so a member that stops being used fails here."""
+    from quivra.errors import ExitCode
+
+    sources = "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in (REPO_ROOT / "src" / "quivra").rglob("*.py")
+        if path.name != "errors.py"
+    )
+    unused = sorted(
+        member.name
+        for member in ExitCode
+        if f"ExitCode.{member.name}" not in sources
+    )
+    assert not unused, f"exit codes defined and documented but never returned: {unused}"
+
+
 def test_cli_reference_representative_commands_parse() -> None:
     """Every command advertised in the subcommand table must match argparse."""
     text = (REPO_ROOT / "docs" / "CLI.md").read_text(encoding="utf-8")
