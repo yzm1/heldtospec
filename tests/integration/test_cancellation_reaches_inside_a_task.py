@@ -1,0 +1,148 @@
+"""Ctrl-C must actually stop a run with one task, and report exit 9.
+
+Cancellation is cooperative in the same way `--timeout` is (finding 458), and it
+had the same gap. The token was polled once per *slice*, and `scope:
+each_column` yields a single slice, so a one-task config had one checkpoint,
+taken before any work.
+
+The visible behaviour was worse than the timeout's. A SIGINT during a one-task
+run printed
+
+    Signal SIGINT received. Requesting cancellation...
+    Received interrupt, cancelling... (press Ctrl+C again to force quit)
+
+and then ran to completion - 4.86s, the same as an uninterrupted run - and
+exited **0**. The tool said it was stopping, did not stop, and reported success
+for a run the user had interrupted.
+
+Found by checking a claim rather than by looking for it: finding 458's fix made
+timeouts and cancellations propagate through the same three handlers, and the
+commit message said so. Only the timeout had been tested end to end. Verifying
+the other half of my own claim is what turned this up.
+"""
+
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+ROWS = 2_000_000
+COLUMNS = 8
+
+
+@pytest.fixture(scope="module")
+def data(tmp_path_factory):
+    import numpy as np
+    import polars as pl
+
+    rng = np.random.default_rng(0)
+    path = tmp_path_factory.mktemp("cancel") / "big.parquet"
+    pl.DataFrame({f"c{i}": rng.random(ROWS) for i in range(COLUMNS)}).write_parquet(path)
+    return path
+
+
+def _config(tmp_path, data, tasks):
+    body = "\n".join(
+        f"  - {{name: t{i}, dataset: s, scope: each_column, "
+        "checks: [column_median, column_stddev, column_entropy, column_cardinality]}"
+        for i in range(tasks)
+    )
+    path = tmp_path / f"cfg{tasks}.yaml"
+    path.write_text(
+        f"sources: [{{name: s, files: [{{alias: a, path: {data}}}]}}]\nvalidate:\n{body}\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+#: Printed once startup is done and the signal handler is installed. Waiting for
+#: it beats sleeping: a fixed delay raced startup and the SIGINT arrived before
+#: anything could catch it, killing the process outright (exit -2) rather than
+#: exercising cancellation at all.
+READY_MARKER = "Metric loading complete"
+
+
+def _run_and_interrupt(config, signals=1, after=0.4):
+    """Start a run, wait until it is really working, then SIGINT the group."""
+    process = subprocess.Popen(
+        [sys.executable, "-m", "quivra", "-c", str(config)],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        cwd=REPO_ROOT, start_new_session=True,
+    )
+    started = time.time()
+    seen = []
+    try:
+        assert process.stdout is not None
+        for line in process.stdout:
+            seen.append(line)
+            if READY_MARKER in line:
+                break
+            if time.time() - started > 120:
+                raise AssertionError("never reached the ready marker")
+        # Past startup; give the run a moment to be inside the column loop.
+        time.sleep(after)
+        for _ in range(signals):
+            os.killpg(os.getpgid(process.pid), signal.SIGINT)
+            time.sleep(0.05)
+        rest, _ = process.communicate(timeout=180)
+    except BaseException:
+        process.kill()
+        raise
+    return process.returncode, time.time() - started, "".join(seen) + (rest or "")
+
+
+@pytest.fixture(scope="module")
+def uninterrupted(tmp_path_factory, data):
+    """How long the one-task run takes when nobody stops it. Everything below
+    is relative to this, so the assertions mean the same thing on any machine."""
+    tmp_path = tmp_path_factory.mktemp("baseline")
+    started = time.time()
+    completed = subprocess.run(
+        [sys.executable, "-m", "quivra", "-c", str(_config(tmp_path, data, tasks=1))],
+        cwd=REPO_ROOT, capture_output=True, text=True, timeout=600,
+    )
+    elapsed = time.time() - started
+    assert completed.returncode == 0
+    assert elapsed > 2.0, f"run finishes in {elapsed:.2f}s; too fast to interrupt"
+    return elapsed
+
+
+def test_a_single_task_run_stops_when_interrupted(tmp_path, data, uninterrupted):
+    exit_code, elapsed, output = _run_and_interrupt(_config(tmp_path, data, tasks=1))
+
+    assert exit_code == 9, f"expected CANCELLED, got {exit_code}"
+    assert elapsed < uninterrupted, (
+        f"the run took {elapsed:.2f}s against an uninterrupted {uninterrupted:.2f}s "
+        "- it did not stop, it merely reported that it had"
+    )
+    assert "cancel" in output.lower()
+
+
+def test_a_multi_task_run_still_stops(tmp_path, data, uninterrupted):
+    """The path that already worked, pinned so the new checkpoint cannot break
+    it."""
+    exit_code, _, _ = _run_and_interrupt(_config(tmp_path, data, tasks=4))
+    assert exit_code == 9
+
+
+def test_a_second_interrupt_forces_the_quit(tmp_path, data, uninterrupted):
+    """The documented escape hatch: Ctrl-C twice exits 130 rather than waiting
+    for the cooperative stop."""
+    exit_code, _, output = _run_and_interrupt(_config(tmp_path, data, tasks=4), signals=2)
+    assert exit_code == 130
+    assert "force" in output.lower()
+
+
+def test_an_uninterrupted_run_is_unaffected(tmp_path, data):
+    """Over-eager polling would be its own defect - a run nobody interrupted
+    must still finish and report success."""
+    completed = subprocess.run(
+        [sys.executable, "-m", "quivra", "-c", str(_config(tmp_path, data, tasks=1))],
+        cwd=REPO_ROOT, capture_output=True, text=True, timeout=600,
+    )
+    assert completed.returncode == 0

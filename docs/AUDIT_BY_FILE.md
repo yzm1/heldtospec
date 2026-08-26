@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 458 |
+| Numbered findings recorded chronologically | 459 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15555,3 +15555,47 @@ worked, so the new checkpoint cannot break it. One asserts a *generous* timeout
 does not fire, since over-eager polling would be its own defect. One asserts the
 timeout is not reported as a metric error, which is the regression the
 propagation fix exists for.
+
+
+**Finding 459 — HIGH (fixed): Ctrl-C said it was cancelling, then ran to
+completion and exited 0.** Cancellation is cooperative in the same way
+`--timeout` is, and it had the identical gap: the token was polled once per
+*slice*, and `scope: each_column` yields a single slice, so a one-task config
+had one checkpoint taken before any work. A SIGINT during such a run printed
+
+```
+Signal SIGINT received. Requesting cancellation...
+Received interrupt, cancelling... (press Ctrl+C again to force quit)
+```
+
+and then finished in 4.86s — the same as an uninterrupted run — and exited
+**0**. The tool announced it was stopping, did not stop, and reported success
+for a run the user had interrupted. That is worse than finding 458's timeout: a
+timeout is a budget the user set and forgot, while Ctrl-C is a person watching
+the terminal being told their instruction was accepted.
+
+**Found by checking my own claim.** Finding 458's fix made timeouts *and*
+cancellations propagate through the same three handlers, and I said so in the
+commit message — having tested only the timeout end to end. Verifying the other
+half is what turned this up. The propagation half of 458 was correct; what was
+missing was a *checkpoint*, since I had added `timeout_ctx.check()` to the column
+loop and not the token.
+
+Fixed by polling the token in the same place, threaded down the sequential path
+alongside the timeout context. Now: SIGINT stops a one-task run 0.2s after the
+signal and exits 9; the multi-task path is unchanged; double-SIGINT still
+force-quits with 130.
+
+**The test raced startup before it tested anything.** A fixed delay before the
+signal meant the SIGINT sometimes arrived before the handler was installed, and
+the process died with exit **-2** — killed outright, cancellation never
+exercised. It now reads the child's output until a startup marker appears and
+signals after that, so it tests cancellation rather than testing whether the
+sleep was long enough.
+
+**Tests: 4 added, 1 with teeth.** The interrupted run must exit 9 *and* finish
+faster than an uninterrupted baseline measured on the same machine — exit 9
+alone would have passed against a run that reported cancellation after doing all
+the work, which is precisely the defect. One pins the multi-task path, one the
+double-SIGINT escape hatch, and one asserts an uninterrupted run still succeeds,
+since over-eager polling would be its own defect.

@@ -341,6 +341,7 @@ def _evaluate_iterative_column_metrics(  # Covers column_global, grouped_column_
         )
 
     timeout_ctx = kwargs.get("timeout_ctx")
+    cancellation_token = kwargs.get("cancellation_token")
 
     for col_name in current_cols:
         # Poll here, not only between slices.
@@ -358,6 +359,12 @@ def _evaluate_iterative_column_metrics(  # Covers column_global, grouped_column_
         # timeout" was not true for a large share of real usage.
         if timeout_ctx is not None:
             timeout_ctx.check()
+        # Cancellation is polled in the same place and for the same reason. A
+        # SIGINT during a one-task run printed "Requesting cancellation...",
+        # then ran to completion and exited 0 - the tool said it was stopping,
+        # did not stop, and reported success for a run the user interrupted.
+        if cancellation_token is not None:
+            cancellation_token.raise_if_cancelled()
 
         # Returns list[tuple[str, dict]]
         metrics_with_params = _metrics_for_col(
@@ -572,6 +579,7 @@ def _process_slice_safe(
     streaming: bool = False,
     batch_metrics: bool = True,
     timeout_ctx: Any = None,
+    cancellation_token: Any = None,
 ) -> list[dict[str, Any]]:
     results = []
 
@@ -642,6 +650,7 @@ def _process_slice_safe(
             streaming=streaming,
             batch_metrics=batch_metrics,
             timeout_ctx=timeout_ctx,
+            cancellation_token=cancellation_token,
         )
         results.extend(slice_results)
     except (TimeoutExpiredError, OperationCancelledError):
@@ -796,6 +805,7 @@ def yield_analysis_task_results(
                 # meaningful in another process; that branch polls between
                 # futures instead.
                 timeout_ctx=timeout_ctx,
+                cancellation_token=cancellation_token,
             )
 
     if processed_slices_count == 0:
