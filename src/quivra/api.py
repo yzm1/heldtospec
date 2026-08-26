@@ -396,7 +396,13 @@ def validate_config(config: str | Path | RootConfig) -> bool:
 def _violation_to_dict(violation: Any) -> dict[str, Any]:
     """Normalize threshold violations at the public result boundary."""
     if isinstance(violation, Mapping):
-        return dict(violation)
+        # `message` has to be present here too, or the key is guaranteed only
+        # for violations that arrive as objects and a consumer following
+        # LIBRARY_USAGE.md with `violation["message"]` raises KeyError on the
+        # other path. `setdefault` so a dict that already carries one keeps it.
+        normalized = dict(violation)
+        normalized.setdefault("message", None)
+        return normalized
     return {
         "metric": getattr(violation, "metric", "unknown"),
         "column": getattr(violation, "column", None),

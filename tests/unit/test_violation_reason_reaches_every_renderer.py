@@ -172,3 +172,47 @@ def test_junit_keeps_its_historical_wording_for_numeric_bounds():
         JunitOutput().write(_result(_numeric_violation()), {"path": str(target)})
         xml = target.read_text(encoding="utf-8")
     assert "Value 25.0 violated max threshold 10.0" in xml
+
+
+class TestBothNormalizationPathsAgree:
+    """`_violation_to_dict` has two branches - an object, and a Mapping that
+    passes through. My first fix for finding 447 added `message` to the object
+    branch only, so the "always present" guarantee held for one path and not the
+    other, and a consumer following LIBRARY_USAGE.md with `violation["message"]`
+    would have raised KeyError on the second.
+
+    A guarantee that holds on one of two branches is not a guarantee.
+    """
+
+    def test_a_dict_violation_gains_the_key(self):
+        from quivra.api import _violation_to_dict
+
+        normalized = _violation_to_dict(
+            {
+                "metric": "m",
+                "column": "c",
+                "value": 1.0,
+                "threshold_type": "max",
+                "threshold": 0.0,
+            }
+        )
+        assert normalized["message"] is None
+
+    def test_a_dict_that_already_has_one_keeps_it(self):
+        from quivra.api import _violation_to_dict
+
+        assert _violation_to_dict({"metric": "m", "message": "kept"})["message"] == (
+            "kept"
+        )
+
+    def test_the_two_branches_produce_the_same_keys(self):
+        """Derived by running both branches over the same violation rather than
+        by listing the keys twice - a list written once and compared to itself
+        proves nothing."""
+        from quivra.api import _violation_to_dict
+
+        violation = _numeric_violation()
+        from_object = _violation_to_dict(violation)
+        from_mapping = _violation_to_dict(dict(from_object))
+        assert set(from_object) == set(from_mapping)
+        assert from_object == from_mapping
