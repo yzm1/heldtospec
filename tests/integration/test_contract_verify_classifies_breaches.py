@@ -122,3 +122,78 @@ def test_the_failure_reads_as_a_contract_failure(workspace):
     _, output = _verify(workspace, "renamed_column")
     assert "does not match contract" in output
     assert "Verification execution failed" not in output
+
+
+class TestAMissingFileIsNotAnInternalError:
+    """`contract lint` and `contract docs` exited 5 for a file that is not there.
+
+    The panel read
+
+        ✗ Unexpected error:
+        Contract file not found: missing.yaml
+
+    - the message already knew exactly what had happened, and the command still
+    reported it under the code `docs/CLI.md` documents as "Unexpected internal
+    error", which invites a bug report.
+
+    Every other path in quivra treats an absent file as the user's problem: the
+    main run exits 1 for a missing config, and all six data loaders exit 2 for a
+    missing data file (finding 464). Found while waiting for a test run, by
+    asking the *other* contract subcommands the same question that produced
+    finding 474.
+    """
+
+    #: Every subcommand that takes a contract path.
+    SUBCOMMANDS = ["lint", "docs", "verify"]
+
+    def _missing(self, workspace, subcommand):
+        base, _ = workspace
+        absent = base / "not_here.yaml"
+        assert not absent.exists()
+        argv = [sys.executable, "-m", "quivra", "contract", subcommand, str(absent)]
+        if subcommand == "verify":
+            argv.append(str(base / "clean.parquet"))
+        if subcommand == "docs":
+            argv += ["-o", str(base / "out.md")]
+        completed = subprocess.run(
+            argv, cwd=REPO_ROOT, capture_output=True, text=True, timeout=200
+        )
+        return completed.returncode, completed.stdout + completed.stderr
+
+    @pytest.mark.parametrize("subcommand", SUBCOMMANDS)
+    def test_a_missing_contract_is_not_an_internal_error(self, subcommand, workspace):
+        exit_code, _ = self._missing(workspace, subcommand)
+        assert exit_code != 5, (
+            f"contract {subcommand} reported a missing file as an internal error"
+        )
+
+    @pytest.mark.parametrize("subcommand", SUBCOMMANDS)
+    def test_the_panel_does_not_call_it_unexpected(self, subcommand, workspace):
+        """The exit code and the words have to agree. "Unexpected error" above a
+        message saying the file was not found is the tool contradicting
+        itself."""
+        _, output = self._missing(workspace, subcommand)
+        assert "Unexpected error" not in output, output[-500:]
+
+    def test_all_the_subcommands_agree(self, workspace):
+        """The defect as a comparison: one missing file, one answer."""
+        codes = {
+            subcommand: self._missing(workspace, subcommand)[0]
+            for subcommand in self.SUBCOMMANDS
+        }
+        assert len(set(codes.values())) == 1, codes
+
+    @pytest.mark.parametrize("subcommand", ["lint", "docs"])
+    def test_a_malformed_contract_is_still_a_config_error(self, subcommand, workspace):
+        """Over-correction guard: a file that exists but is not a contract must
+        keep failing, and for its own reason."""
+        base, _ = workspace
+        broken = base / "not_a_contract.yaml"
+        broken.write_text("not: a contract\n", encoding="utf-8")
+        argv = [sys.executable, "-m", "quivra", "contract", subcommand, str(broken)]
+        if subcommand == "docs":
+            argv += ["-o", str(base / "out2.md")]
+        completed = subprocess.run(
+            argv, cwd=REPO_ROOT, capture_output=True, text=True, timeout=200
+        )
+        assert completed.returncode == 1

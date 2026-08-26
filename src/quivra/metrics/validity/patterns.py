@@ -84,9 +84,24 @@ def regex_match(
     col_name = names[0]
 
     # Compile pattern
+    #
+    # Warnings are suppressed for the compile itself so this metric's error
+    # contract does not depend on the embedding process's warning filters. A
+    # pattern can warn *and then* fail: `re.compile("[[")` emits
+    # `FutureWarning: Possible nested set` before raising `PatternError`. Under
+    # `-W error` - which this project's own test suite uses, and which is a
+    # reasonable CI setting - the warning was raised first, so callers got a
+    # bare `FutureWarning` instead of the documented
+    # `ValueError: Invalid regex pattern '[[': unterminated character set`.
+    # The pattern is the user's, and what is wrong with it is what they need
+    # told.
+    import warnings
+
     flags = 0 if case_sensitive else re.IGNORECASE
     try:
-        compiled_pattern = re.compile(pattern, flags)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            compiled_pattern = re.compile(pattern, flags)
     except re.error as e:
         raise ValueError(f"Invalid regex pattern '{pattern}': {e}") from e
 

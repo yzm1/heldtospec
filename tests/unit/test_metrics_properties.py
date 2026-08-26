@@ -208,10 +208,27 @@ class TestParameterizedMetrics:
     def test_regex_match_invalid_pattern(self, pattern: str):
         """Test that regex_match handles invalid patterns gracefully (raises ValueError)."""
         # We only care about invalid patterns. Valid ones are fine.
-        try:
-            import re
+        #
+        # Warnings are suppressed while *classifying* the pattern. This step
+        # only asks "is this compilable?", and the suite runs with warnings as
+        # errors: `re.compile("[[")` emits a FutureWarning ("Possible nested
+        # set") *before* raising PatternError, so the warning-as-error escaped
+        # `except re.error` and failed the test in its own setup, having never
+        # called the metric. Hypothesis found `[[` and stored it, so it replayed
+        # every run thereafter.
+        #
+        # `regex_match` itself was correct throughout - it catches `re.error`
+        # and raises `ValueError: Invalid regex pattern '[[': unterminated
+        # character set`, which is exactly what this test asserts below. The
+        # suppression is scoped to the probe so the assertion still runs with
+        # warnings as errors.
+        import re
+        import warnings
 
-            re.compile(pattern)
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                re.compile(pattern)
             # If it compiles, it's valid, so we skip this test case
             return
         except re.error:
@@ -245,3 +262,39 @@ class TestParameterizedMetrics:
         # If allowed is empty, nothing matches. Result should be 0.0.
         result = enum_check(df, allowed=allowed)
         assert result.value == 0.0
+
+
+class TestRegexPatternsThatWarnBeforeFailing:
+    """`[[` is invalid *and* warns, which is what made the property test above
+    fail in its own setup rather than in an assertion.
+
+    Python emits `FutureWarning: Possible nested set at position 1` and then
+    raises `PatternError: unterminated character set`. `regex_match` was correct
+    throughout - it catches `re.error` and reports a clear `ValueError` - but
+    nothing pinned that specific pattern, so the only thing that noticed it was
+    a randomly generated Hypothesis example.
+
+    A generated example that found a real fragility is worth keeping as a named
+    case: the property test may not draw it again, and the stored example
+    database is not committed.
+    """
+
+    def test_a_warning_emitting_invalid_pattern_is_reported_clearly(self):
+        frame = pl.DataFrame({"col": ["a", "[", "b"]}).lazy()
+        with pytest.raises(ValueError, match="Invalid regex pattern"):
+            regex_match(frame, pattern="[[")
+
+    def test_the_message_names_the_pattern_and_the_reason(self):
+        """A rejection that does not say which pattern or why leaves the user
+        searching their config."""
+        frame = pl.DataFrame({"col": ["a"]}).lazy()
+        with pytest.raises(ValueError) as caught:
+            regex_match(frame, pattern="[[")
+        message = str(caught.value)
+        assert "[[" in message
+        assert "character set" in message
+
+    def test_an_ordinary_pattern_still_matches(self):
+        """Over-correction guard: valid patterns must keep working."""
+        frame = pl.DataFrame({"col": ["a", "b", "1"]}).lazy()
+        assert regex_match(frame, pattern="[a-z]").value == pytest.approx(66.67, abs=0.01)

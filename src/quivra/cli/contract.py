@@ -46,6 +46,22 @@ def lint_contract(contract_path: Path) -> int:
             )
         )
         return ExitCode.CONFIG_ERROR
+    except FileNotFoundError as e:
+        # A missing contract file is not an internal error. The message already
+        # said "Contract file not found: missing.yaml" while the panel called it
+        # "Unexpected error" and the command exited 5 - the code docs/CLI.md
+        # documents as "Unexpected internal error", inviting a bug report. Every
+        # other path in quivra treats an absent file as the user's problem: the
+        # main run exits 1 for a missing config, and all six data loaders exit 2
+        # for a missing data file (finding 464).
+        console.print(
+            Panel(
+                f"[red]✗ {e}[/red]",
+                title="Contract Lint Error",
+                border_style="red",
+            )
+        )
+        return ExitCode.CONFIG_ERROR
     except Exception as e:
         console.print(
             Panel(
@@ -192,6 +208,17 @@ def generate_contract_docs(contract_path: Path, output_path: Path | None = None)
 
         return ExitCode.SUCCESS
 
+    except FileNotFoundError as e:
+        # See the lint handler above: a missing file is the user's problem, not
+        # an internal error.
+        console.print(
+            Panel(
+                f"[red]✗ {e}[/red]",
+                title="Documentation Error",
+                border_style="red",
+            )
+        )
+        return ExitCode.CONFIG_ERROR
     except ConfigError as e:
         console.print(
             Panel(

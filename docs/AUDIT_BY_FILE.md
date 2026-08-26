@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 474 |
+| Numbered findings recorded chronologically | 476 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -16187,3 +16187,55 @@ breaches must be classified alike. Two check what reclassifying could have cost 
 that the missing column and the columns actually present are still named, and
 that the panel says "Data does not match contract" rather than describing the
 tool as having failed.
+
+
+**Finding 475 — MEDIUM (fixed): two more contract subcommands reported a missing
+file as an internal error.** Found while waiting for a test run, by asking the
+*other* `contract` subcommands the question that produced finding 474:
+
+```
+contract lint missing.yaml  ->  exit 5   ✗ Unexpected error:
+                                         Contract file not found: missing.yaml
+contract docs missing.yaml  ->  exit 5
+```
+
+The message already knew exactly what had happened, and the command still
+reported it under the code `docs/CLI.md` documents as "Unexpected internal
+error". Every other path in quivra treats an absent file as the user's problem —
+the main run exits 1 for a missing config, and all six data loaders exit 2 for a
+missing data file (finding 464). All four contract subcommands now exit 1.
+
+**Tests: 9 added, 5 with teeth**, including one asserting the four subcommands
+give the *same* answer for one missing file, and one guarding against
+over-correction: a file that exists but is not a contract must still fail, for
+its own reason.
+
+**Finding 476 — MEDIUM (fixed): `regex_match`'s error contract depended on the
+caller's warning filters.** A Hypothesis property test drew the pattern `[[`,
+stored it, and began failing every run. The first reading — "the property test
+found a bug in `regex_match`" — was wrong twice over, and the sequence is worth
+recording.
+
+`re.compile("[[")` emits `FutureWarning: Possible nested set` and *then* raises
+`PatternError: unterminated character set`. The property test classified
+patterns by compiling them inside `try/except re.error`; under `-W error` the
+warning surfaced first as an exception, escaped that handler, and failed the test
+**in its own setup, having never called the metric**. So the first conclusion was
+that the test was at fault, not the product.
+
+Pinning `[[` as a named case then showed the deeper point: `regex_match` itself
+raises `FutureWarning` rather than its documented `ValueError` whenever the
+caller runs with warnings as errors — which this project's own suite does, and
+which is a reasonable CI setting. The metric's error contract should not depend
+on the embedding process's warning configuration. The compile is now wrapped in
+`catch_warnings`, so `ValueError: Invalid regex pattern '[[': unterminated
+character set` is what callers get either way.
+
+**Both halves needed fixing and neither alone was sufficient**: the test's
+classification probe was genuinely fragile, and the metric was genuinely
+filter-dependent. Stopping at the first explanation would have left the second.
+
+**Tests: 3 added, 2 with teeth**, plus the property test's probe hardened. The
+named cases exist because a generated example that found a real fragility should
+not depend on Hypothesis drawing it again — the example database is not
+committed.
