@@ -10,9 +10,15 @@ from quivra.log import logger
 class ThresholdViolation:
     metric: str
     column: str | None
-    value: float
-    threshold_type: str  # "min" | "max" | "eq"
-    threshold: float
+    #: Usually a number. A pluggable validator may fail on a non-numeric metric
+    #: result - a schema-drift payload, a JSON blob - and that verdict has to be
+    #: representable, or it gets dropped. Every consumer formats this with
+    #: `str()`/f-strings rather than doing arithmetic on it.
+    value: float | str | None
+    threshold_type: str  # "min" | "max" | "eq", or a validator's own name
+    #: Mirrors `value`: the fallback branch of `_violation_from_outcome` sets
+    #: this to the value itself when the validator declares no numeric bound.
+    threshold: float | str | None
     #: Why the check failed, when a bound alone does not say it. Only pluggable
     #: validators set this; every renderer that predates it keeps working
     #: because it defaults to None and is read with `getattr`.
@@ -165,7 +171,7 @@ def check_thresholds(
 def _violation_from_outcome(
     metric_name: str,
     column_name: str | None,
-    value: float,
+    value: float | str | None,
     validator: Any,
     outcome: Any,
 ) -> ThresholdViolation:
@@ -177,10 +183,15 @@ def _violation_from_outcome(
     built-in validator; anything else keeps the validator's own name and relies
     on `message` to carry the reason.
     """
+    numeric = isinstance(value, (int, float)) and not isinstance(value, bool)
     for attr, kind in (("max_value", "max"), ("min_value", "min"), ("eq_value", "eq")):
         bound = getattr(validator, attr, None)
         if bound is None:
             continue
+        # A non-numeric value cannot be on one side of a bound. Fall through to
+        # the validator-named branch, which carries the reason in `message`.
+        if not numeric:
+            break
         # A range validator carries both bounds; report the one that was passed.
         if kind == "max" and value <= bound:
             continue
@@ -305,22 +316,26 @@ def apply_validators(
         if outcome.is_success:
             continue
 
+        # The validator has already decided this FAILED - a skip was handled
+        # above and a pass returned early. Dropping it here because the value
+        # will not coerce to a float discarded a verdict that was actually
+        # reached: a custom validator failing on a string metric result (a
+        # schema-drift payload, a JSON blob) produced no violation and the run
+        # exited 0, with only a WARNING in a log nobody reads on a green build.
+        #
+        # The reason a number was demanded is that `ThresholdViolation.value`
+        # was typed `float`; it now admits the raw value, and every consumer
+        # formats it rather than computing with it.
         numeric_value = _coerce_numeric_value(row.get("value"))
-        if numeric_value is None:
-            logger.warning(
-                "Validator on metric '%s'%s failed but its value %r is not a "
-                "number, so it cannot be reported as a violation.",
-                metric_name,
-                f" for column '{validated_column}'" if validated_column else "",
-                row.get("value"),
-            )
-            continue
+        reported_value = (
+            numeric_value if numeric_value is not None else row.get("value")
+        )
         validator = built_columns.get(validated_column or "", {}).get(
             metric_name
         ) or built.get(metric_name)
         merged.append(
             _violation_from_outcome(
-                str(metric_name), validated_column, numeric_value, validator, outcome
+                str(metric_name), validated_column, reported_value, validator, outcome
             )
         )
 

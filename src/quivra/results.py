@@ -86,8 +86,19 @@ class TaskResult:
                 '<ul style="margin: 5px 0; padding-left: 20px; font-size: 12px;">'
             )
             for v in self.violations[:10]:  # Limit to first 10
+                # Escaped like `task_name` and `error` above. A violation's
+                # `column` is a column name read out of the data file and its
+                # `value` can be a metric's string output, so both are outside
+                # data. Unescaped, a header like `<img src=x onerror=...>`
+                # executed in any notebook that displayed the result.
                 html.append(
-                    f"<li>{v.metric} ({v.column or 'table'}): {v.value} {v.threshold_type} {v.threshold}</li>"
+                    "<li>{} ({}): {} {} {}</li>".format(
+                        _html.escape(str(v.metric)),
+                        _html.escape(str(v.column or "table")),
+                        _html.escape(str(v.value)),
+                        _html.escape(str(v.threshold_type)),
+                        _html.escape(str(v.threshold)),
+                    )
                 )
             if len(self.violations) > 10:
                 html.append(
@@ -154,7 +165,8 @@ class RunResult:
             )
             html.append('<ul style="margin: 5px 0; padding-left: 20px;">')
             for err in self.global_errors:
-                html.append(f"<li>{err}</li>")
+                # `TaskResult.error` is escaped; these were not.
+                html.append(f"<li>{_html.escape(str(err))}</li>")
             html.append("</ul></div>")
 
         # Show task summaries
