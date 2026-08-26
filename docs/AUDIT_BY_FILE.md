@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 472 |
+| Numbered findings recorded chronologically | 473 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -16106,3 +16106,39 @@ pass-on-clean and fail-on-degraded, two pin the coherence of the flag itself —
 that the levels are *ordered* (anything `relaxed` rejects, `moderate` and
 `strict` must reject) and that they are *not identical*, since a `--strictness`
 flag whose settings behave the same on every input is a flag that does nothing.
+
+
+**Finding 473 — VERIFIED CLEAN, with coverage added: baseline comparison reports,
+enforces and excludes the current run, all correctly.** Three properties were
+checked, each of which has been wrong here before or is easy to get wrong again.
+
+**Reporting is not enforcing.** `--compare-to-baseline` alone exits 0 and logs
+the deviation; `--baseline-tolerance` is what fails the run. Confirmed both ways,
+including a tolerance wide enough to admit the drift, since over-strictness would
+be its own defect.
+
+**A run is not evidence about itself.** The comparison runs before the save, so
+`get_baseline_metric` does not return the current run as part of its own
+baseline. The one-run window is the case that fully exposes this — under the old
+ordering it compared the value against itself and reported no change — and a
+metric 250x its baseline correctly reports `Baseline=1.0000 (Delta: +24950.00%)`.
+
+**The baseline rolls, and that is not a defect.** Storing a drifted run makes it
+history, so an identical second run is no longer anomalous. This cost me a wrong
+reading while writing the tests: a `--compare-to-baseline` run exited 0 and
+looked like enforcement failing, until I noticed my *previous* command had
+stored the very run the second was being compared against. It is now pinned as
+expected behaviour with that explanation attached, so the next person meeting it
+does not file it as a bug.
+
+**On the teeth, precisely.** The failure mode was demonstrated by seeding history
+with the drifted run — behaviourally what the old store-before-compare ordering
+produced: the deviation becomes invisible and the run exits 0. The code was
+*not* reverted to the old ordering, so this is a demonstration of the failure
+mode rather than a strict teeth check against it. The test asserts both `exit 3`
+and `Baseline=1.0000`, either of which fails under self-inclusion.
+
+**Tests: 6 added, 0 with teeth against current code.** Beyond the three
+properties above, one asserts that comparison without `--store-results` leaves
+history untouched — if reading history also wrote to it, every check would move
+the baseline it had just used.
