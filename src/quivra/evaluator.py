@@ -6,6 +6,7 @@ import re
 import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import Executor
+from concurrent.futures import TimeoutError as FutureTimeout
 from typing import Any
 
 import polars as pl
@@ -760,9 +761,22 @@ def yield_analysis_task_results(
                 on_progress(processed_slices_count, len(futures))
 
             try:
-                results = future.result()
+                results = _await_future(future, timeout_ctx, cancellation_token)
                 yield from results
+            except (TimeoutExpiredError, OperationCancelledError):
+                # Ends the run rather than failing this slice; the handler below
+                # would record it as a slice error and report exit 4.
+                raise
             except Exception as e:
+                # Ctrl-C reaches the *workers*, not just the parent. The signal
+                # goes to the process group, so pool workers die first and the
+                # parent is handed `BrokenProcessPool: A process in the process
+                # pool was terminated abruptly` - an ordinary exception. Reported
+                # as a slice failure, an interrupted parallel run exited 4 with a
+                # message about the pool, when the parent already knew perfectly
+                # well that cancellation had been requested.
+                if cancellation_token is not None:
+                    cancellation_token.raise_if_cancelled()
                 logger.error(
                     f"AnalysisTask '{task_config.name}': Unexpected error in parallel execution: {e}",
                     exc_info=True,
@@ -817,6 +831,47 @@ def yield_analysis_task_results(
 #: Metric names the evaluator uses to report that a slice could not be
 #: evaluated at all, rather than that a metric computed a bad value.
 ERROR_METRIC_NAMES = frozenset({"EVALUATOR_SETUP_ERROR", "SLICE_EVALUATION_ERROR"})
+
+
+#: How often to look at the clock while blocked on a worker.
+_FUTURE_POLL_SECONDS = 0.25
+
+
+def _await_future(
+    future: Any, timeout_ctx: Any = None, cancellation_token: Any = None
+) -> list[dict[str, Any]]:
+    """Wait for a slice, checking the deadline and the token while blocked.
+
+    `future.result()` with no argument blocks until the worker is done, so the
+    checks around it only ran *between* slices. Under `--parallel` with
+    `scope: each_column` there is one slice, hence one future, hence one check -
+    taken before the wait began. Measured on a 3M-row file:
+
+        --parallel, one task,  --timeout 1 -> exit 0 after 9.65s  (never fires)
+        --parallel, six tasks, --timeout 1 -> exit 8 after 4.88s
+
+    That is findings 458 and 459 on the branch I had excluded from both, on the
+    strength of a comment I wrote saying it "polls between futures instead".
+    True, and not sufficient: between futures is once when there is one future.
+
+    The worker is not killed - a pool task cannot be interrupted from here - but
+    the run stops and the executor is shut down by the caller.
+    """
+    while True:
+        try:
+            return list(future.result(timeout=_FUTURE_POLL_SECONDS))
+        except FutureTimeout:
+            if cancellation_token is not None:
+                cancellation_token.raise_if_cancelled()
+            if timeout_ctx is not None:
+                timeout_ctx.check()
+        except Exception:
+            # A worker that died because the whole process group was signalled
+            # is a cancellation, not a slice failure. Checked before re-raising
+            # so the real cause is reported.
+            if cancellation_token is not None:
+                cancellation_token.raise_if_cancelled()
+            raise
 
 
 def is_error_record(record: dict[str, Any]) -> bool:

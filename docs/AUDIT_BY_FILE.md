@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 459 |
+| Numbered findings recorded chronologically | 460 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15599,3 +15599,48 @@ alone would have passed against a run that reported cancellation after doing all
 the work, which is precisely the defect. One pins the multi-task path, one the
 double-SIGINT escape hatch, and one asserts an uninterrupted run still succeeds,
 since over-eager polling would be its own defect.
+
+
+**Finding 460 — HIGH (fixed): `--parallel` had both of the previous two defects,
+because I excluded it on the strength of a comment I had written myself.**
+Findings 458 and 459 fixed the sequential path and skipped the executor branch,
+with a note saying it "polls between futures instead". That is true and it is not
+sufficient: *between futures* is once when there is one future, and
+`scope: each_column` yields one slice per task.
+
+```
+--parallel, one task,  --timeout 1  -> exit 0 after 9.65s   (never fires)
+--parallel, six tasks, --timeout 1  -> exit 8 after 4.88s
+```
+
+`future.result()` with no argument blocks until the worker is done, so the checks
+around it only ever ran between slices. It now waits in 0.25s slices and looks at
+the clock and the token each time.
+
+**Interrupting a parallel run was a different defect again, and a worse one.**
+SIGINT goes to the whole process group, so the pool *workers* die before the
+parent's cooperative check runs, and the parent is handed
+`BrokenProcessPool: A process in the process pool was terminated abruptly`.
+Reported as an ordinary slice failure, an interrupted parallel run exited **4**
+with a message about the worker pool — while the parent already knew perfectly
+well that cancellation had been requested. Now a worker death is checked against
+the token before being reported, so the cause is named rather than the symptom.
+All four combinations — sequential and parallel, one task and many — exit 9.
+
+**Honest about what did not improve.** For a one-task parallel run the timeout
+now reports exit 8 instead of 0, but the run still takes about as long: most of
+that wall clock is pool startup and pickling, which happens during submission,
+before any wait begins. The exit code is fixed; the time is not, and the test
+says so rather than asserting a speed-up that is not there.
+
+**The pattern across 458, 459 and this one is the finding worth keeping.** Each
+was a cooperative check that existed, was correct, and was not polled anywhere
+useful. Each was found by testing a claim I had made in the previous fix rather
+than by reading further: 459 came from verifying the cancellation half of 458's
+commit message, and this came from verifying the parallel exclusion in both. A
+comment asserting why something is safe is a good place to look for the next
+defect.
+
+**Tests: 4 added, 3 with teeth.** One per broken combination, plus one asserting
+an uninterrupted parallel run still succeeds — over-eager polling would be its
+own defect.

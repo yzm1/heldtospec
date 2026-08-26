@@ -67,10 +67,10 @@ def _config(tmp_path, data, tasks):
 READY_MARKER = "Metric loading complete"
 
 
-def _run_and_interrupt(config, signals=1, after=0.4):
+def _run_and_interrupt(config, signals=1, after=0.4, extra=()):
     """Start a run, wait until it is really working, then SIGINT the group."""
     process = subprocess.Popen(
-        [sys.executable, "-m", "quivra", "-c", str(config)],
+        [sys.executable, "-m", "quivra", "-c", str(config), *extra],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
         cwd=REPO_ROOT, start_new_session=True,
     )
@@ -146,3 +146,58 @@ def test_an_uninterrupted_run_is_unaffected(tmp_path, data):
         cwd=REPO_ROOT, capture_output=True, text=True, timeout=600,
     )
     assert completed.returncode == 0
+
+
+class TestParallelExecutionIsNotAnException:
+    """`--parallel` was excluded from the sequential fix on the strength of a
+    comment I wrote saying that branch "polls between futures instead". True,
+    and not sufficient: between futures is *once* when there is one future.
+
+    Under `--parallel` the interrupt is also a different problem. SIGINT goes to
+    the process group, so pool workers die before the parent's cooperative check
+    runs, and the parent is handed `BrokenProcessPool: A process in the process
+    pool was terminated abruptly`. Reported as a slice failure, an interrupted
+    parallel run exited **4** with a message about the pool - when the parent
+    already knew cancellation had been requested.
+    """
+
+    def test_an_interrupted_parallel_run_exits_cancelled(self, tmp_path, data):
+        exit_code, _, _ = _run_and_interrupt(
+            _config(tmp_path, data, tasks=4), extra=("--parallel",)
+        )
+        assert exit_code == 9, (
+            f"expected CANCELLED, got {exit_code}; 4 means the broken worker "
+            "pool was reported instead of the interrupt that caused it"
+        )
+
+    def test_a_single_task_parallel_run_exits_cancelled(self, tmp_path, data):
+        exit_code, _, _ = _run_and_interrupt(
+            _config(tmp_path, data, tasks=1), extra=("--parallel",)
+        )
+        assert exit_code == 9
+
+    def test_the_parallel_timeout_reports_a_timeout(self, tmp_path, data):
+        """Not that it stops quickly - for a one-task parallel run most of the
+        wall clock is pool startup and serialisation, before any wait begins, so
+        little time is saved. What changed is that the run now *says* it timed
+        out instead of exiting 0."""
+        completed = subprocess.run(
+            [
+                sys.executable, "-m", "quivra", "-c",
+                str(_config(tmp_path, data, tasks=1)),
+                "--parallel", "--timeout", "1",
+            ],
+            cwd=REPO_ROOT, capture_output=True, text=True, timeout=600,
+        )
+        assert completed.returncode == 8
+        assert "timed out" in (completed.stdout + completed.stderr).lower()
+
+    def test_an_uninterrupted_parallel_run_still_succeeds(self, tmp_path, data):
+        completed = subprocess.run(
+            [
+                sys.executable, "-m", "quivra", "-c",
+                str(_config(tmp_path, data, tasks=1)), "--parallel",
+            ],
+            cwd=REPO_ROOT, capture_output=True, text=True, timeout=600,
+        )
+        assert completed.returncode == 0
