@@ -23,7 +23,9 @@ from quivra.cancellation import CancellationToken
 from quivra.config import AnalysisTask
 from quivra.errors import OperationCancelledError, TimeoutExpiredError
 from quivra.evaluator import (
+    EVALUATION_HANDLERS,
     _evaluate_iterative_column_metrics,
+    _evaluate_predictor_target,
     _evaluate_slice_aggregate,
 )
 from quivra.metric_loader import discover_and_load_all_metrics
@@ -33,8 +35,10 @@ discover_and_load_all_metrics()
 
 FRAME = pl.LazyFrame({"a": [1.0, 2.0, 3.0], "b": [4.0, 5.0, 6.0]})
 
+#: handler name -> (callable, task, data). The data differs: the
+#: predictor/target handler takes a `(frame, series)` pair rather than a frame.
 HANDLERS = {
-    "slice_aggregate": (
+    "_evaluate_slice_aggregate": (
         _evaluate_slice_aggregate,
         AnalysisTask(
             name="t",
@@ -42,8 +46,9 @@ HANDLERS = {
             scope="table",
             default_metrics=["row_count", "duplicate_row_count"],
         ),
+        FRAME,
     ),
-    "iterative_column": (
+    "_evaluate_iterative_column_metrics": (
         _evaluate_iterative_column_metrics,
         AnalysisTask(
             name="t",
@@ -51,8 +56,33 @@ HANDLERS = {
             scope="each_column",
             default_metrics=["column_mean", "column_max"],
         ),
+        FRAME,
+    ),
+    "_evaluate_predictor_target": (
+        _evaluate_predictor_target,
+        AnalysisTask(
+            name="t",
+            data_source_name="s",
+            scope="correlation",
+            default_metrics=["pearson_r"],
+        ),
+        (pl.LazyFrame({"a": [1.0, 2.0, 3.0]}), pl.Series("y", [2.0, 4.0, 6.0])),
     ),
 }
+
+
+def test_every_dispatched_handler_is_covered():
+    """Derived from `EVALUATION_HANDLERS`, not from the dict above.
+
+    A fourth handler added to the dispatch map and not to this file would
+    otherwise be uncovered in exactly the way the third one was: 458-460 fixed
+    one handler, 461 found the second still unpolled, and this found the third.
+    Listing them by hand is how that keeps happening.
+    """
+    dispatched = {handler.__name__ for handler in EVALUATION_HANDLERS.values()}
+    assert dispatched <= set(HANDLERS), (
+        f"evaluation handlers with no checkpoint test: {sorted(dispatched - set(HANDLERS))}"
+    )
 
 
 @pytest.fixture
@@ -69,26 +99,26 @@ def expired():
 
 @pytest.mark.parametrize("name", sorted(HANDLERS))
 def test_the_handler_notices_an_expired_deadline(name, expired):
-    handler, task = HANDLERS[name]
+    handler, task, data = HANDLERS[name]
     with pytest.raises(TimeoutExpiredError):
-        handler(FRAME, task, {}, None, timeout_ctx=expired)
+        handler(data, task, {}, None, timeout_ctx=expired)
 
 
 @pytest.mark.parametrize("name", sorted(HANDLERS))
 def test_the_handler_notices_a_cancelled_token(name):
-    handler, task = HANDLERS[name]
+    handler, task, data = HANDLERS[name]
     token = CancellationToken()
     token.cancel()
     with pytest.raises(OperationCancelledError):
-        handler(FRAME, task, {}, None, cancellation_token=token)
+        handler(data, task, {}, None, cancellation_token=token)
 
 
 @pytest.mark.parametrize("name", sorted(HANDLERS))
 def test_the_handler_runs_normally_without_either(name):
     """Over-eager checking would be its own defect: with no deadline and no
     token the handler must simply do its work."""
-    handler, task = HANDLERS[name]
-    results = handler(FRAME, task, {}, None)
+    handler, task, data = HANDLERS[name]
+    results = handler(data, task, {}, None)
     assert results, f"{name} produced no results at all"
     assert all(row.get("error") is None for row in results), results
 
@@ -96,7 +126,7 @@ def test_the_handler_runs_normally_without_either(name):
 @pytest.mark.parametrize("name", sorted(HANDLERS))
 def test_a_live_deadline_does_not_fire(name):
     """A generous budget must not trip."""
-    handler, task = HANDLERS[name]
+    handler, task, data = HANDLERS[name]
     with TimeoutContext(seconds=120) as context:
-        results = handler(FRAME, task, {}, None, timeout_ctx=context)
+        results = handler(data, task, {}, None, timeout_ctx=context)
     assert results

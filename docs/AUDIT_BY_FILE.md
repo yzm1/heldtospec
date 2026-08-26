@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 461 |
+| Numbered findings recorded chronologically | 462 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15680,3 +15680,33 @@ one added later is covered by adding a line rather than a new file. Two assert
 the converse — a handler with no deadline and no token must simply do its work,
 and a generous deadline must not trip — because over-eager checking would be its
 own defect.
+
+
+**Finding 462 — MEDIUM (fixed): the third handler had no checkpoint either, and
+the sweep is now derived rather than listed.** `_evaluate_predictor_target`
+loops over metrics with no poll, so a `scope: correlation` task listing several
+predictor/target metrics could not be interrupted at all. Same defect as 458,
+459, 460 and 461 — the fifth instance of one mistake.
+
+**Found in seconds, by the test written for 461.** That test was parametrised
+over two handlers with a note that a third would be covered "by adding a line".
+Adding the line found the defect immediately: no dataset, no timing, no startup
+baseline. The structural question — *does this code path have a checkpoint* —
+answered structurally.
+
+**The real fix is the guard, not the poll.** Five findings in a row were the same
+omission in a different function, and each was found only after someone thought
+to look at that particular function. The test now derives its subjects from
+`EVALUATION_HANDLERS` and fails if a dispatched handler has no checkpoint test,
+so a fourth handler cannot repeat the sequence: it is caught when it is added,
+by name, rather than three findings later. Verified by removing an entry and
+confirming the guard names exactly the missing handler.
+
+That is the same lesson as findings 413, 417, 429, 443 and 449 — a hand-kept list
+bounds what gets checked, and the bound is invisible — reached this time from the
+other direction. It was not a list that failed here; it was a list that would
+have.
+
+**Tests: 5 added (13 total in the file), 2 with teeth.** The two new failures are
+the expired-deadline and cancelled-token cases for the predictor/target handler.
+The coverage guard passes today by construction, which is the point of it.

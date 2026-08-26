@@ -495,7 +495,19 @@ def _evaluate_predictor_target(
         parse_metric_spec(spec) for spec in task_config.default_metrics
     ]
 
+    timeout_ctx = kwargs.get("timeout_ctx")
+    cancellation_token = kwargs.get("cancellation_token")
+
     for m_name, params in metrics_with_params:
+        # The third handler, given the same checkpoint as the other two. The
+        # correlation scope yields one slice, so without this a task listing
+        # several predictor/target metrics could not be interrupted at all -
+        # the gap findings 458-461 closed everywhere else.
+        if timeout_ctx is not None:
+            timeout_ctx.check()
+        if cancellation_token is not None:
+            cancellation_token.raise_if_cancelled()
+
         # Inject streaming param if enabled
         if streaming:
             params = params.copy()
