@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 464 |
+| Numbered findings recorded chronologically | 465 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15779,3 +15779,44 @@ registry and fails on any extension that has neither a test nor a stated reason
 for exemption — so a new file plugin is noticed here rather than being silently
 untested, which is findings 449 and 462 applied before the fact rather than
 after.
+
+
+**Finding 465 — VERIFIED CLEAN, with coverage added: output delivery failure
+behaves exactly as documented, and nothing checked it end to end.** The
+asymmetry sweep that produced finding 464 was pointed at the output plugins
+next. All five file-writing outputs — json, csv, parquet, junit, prometheus —
+behave identically when the destination cannot be written, and the documented
+policy holds precisely:
+
+```
+required: false (default)  ->  exit 0, failure recorded in action_outcomes
+required: true             ->  exit 7 (PLUGIN_ERROR), validation_exit_code 0
+```
+
+`validation_exit_code` and `validation_status` preserve the data-quality verdict
+in both cases, which is the distinction that split exists for: the data was fine
+and only delivery broke, and collapsing the two would tell a CI job the data is
+bad when it is not.
+
+**No defect. What was missing is a test at the level the contract is stated.**
+`tests/unit/test_actions.py` covers `required` thoroughly, but with synthetic
+actions built inside the test — the gap finding 444 describes, where a contract
+is exercised only against stand-ins and the real plugins can drift out from
+under it. 18 tests now pin it against real plugins through the CLI; making
+`required` a no-op fails five of them.
+
+**Two readings I had to discard before getting here.** The first sweep used
+`chmod 500` on the destination directory and every output exited 0 — which
+looked like a finding until `id -u` showed the tests run as **root**, which
+bypasses directory permissions. Every write had succeeded and exit 0 was
+correct. The premise is now a path whose parent is a file (`d.parquet/nope/`,
+"Not a directory"), which fails for any user, and it is asserted as its own test
+rather than assumed.
+
+The second: with a failing junit output declared *after* a working json output,
+the json envelope showed no record of the failure — which looked like a second
+defect. It is an ordering artefact. An output cannot report its own outcome
+inside itself, because the file is already written by then; declaring the
+failing output first shows `configured_output:junit -> failure` recorded exactly
+as intended. The test that covers this says so, so the next reader does not
+re-derive it as a bug.
