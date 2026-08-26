@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 462 |
+| Numbered findings recorded chronologically | 463 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15710,3 +15710,37 @@ have.
 **Tests: 5 added (13 total in the file), 2 with teeth.** The two new failures are
 the expired-deadline and cancelled-token cases for the predictor/target handler.
 The coverage guard passes today by construction, which is the point of it.
+
+
+**Finding 463 — MEDIUM (fixed): five of six hook events reported a broken hook
+only to the log.** `HookManager` catches everything a hook raises, which is
+right — a third-party hook should not take down a validation run. But only
+`on_pipeline_end` recorded the failure into `result.action_outcomes`. The other
+five produced a `WARNING` and nothing else, so a hook that failed during
+`on_task_start` was invisible to every consumer of the result, on a run that
+otherwise reported success.
+
+**The asymmetry had a real cause, which is why it needed checking rather than
+assuming.** The earlier events fire before a `ValidationResult` exists, so there
+was genuinely nowhere to record them — this was a structural constraint, not
+someone forgetting. They are now held in the manager and flushed at
+`on_pipeline_end`, the first point at which somewhere exists.
+
+**What makes it a defect rather than a design choice is the sixth event.**
+`on_pipeline_end` already records hook failures into the result, so the project's
+own view of where they belong is settled; five of six events simply did not do
+it. Had none of them recorded, this would be a feature request.
+
+**Found by looking for asymmetry.** After five findings that were each the same
+omission in a different function, the question worth asking of any module is not
+"is this correct" but "do these six things that should be alike differ". Six
+near-identical handlers, one of which does something extra, is a cheap thing to
+spot and a reliable place to find a gap.
+
+**Tests: 8 added, 5 with teeth.** One asserts the premise — a broken hook must
+still not stop the run — since propagation would make the rest describe different
+behaviour. One pins the `on_pipeline_end` case that already worked. One asserts a
+*healthy* hook records no failure, because over-reporting would be its own
+defect. And one covers the buffer being cleared: a manager reused across runs
+must not re-report the first run's failures onto the second, since a stale
+outcome attached to a later result is worse than none — it looks current.

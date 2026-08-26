@@ -33,6 +33,13 @@ class HookManager:
         #: event exactly once. Reset by `on_pipeline_start`, so an executor
         #: reused across runs starts each one clean.
         self.end_notified = False
+        #: Hook failures from events that fire before a `ValidationResult`
+        #: exists. Only `on_pipeline_end` had a result to record into, so a hook
+        #: that broke during `on_task_start` produced a WARNING and nothing
+        #: else - invisible to every consumer of the result, on a run that
+        #: otherwise reported success. Held here and flushed at the end, so all
+        #: hook failures arrive in the one place a caller already reads.
+        self._deferred_failures: list[tuple[str, str]] = []
         if planned_plugins is None:
             self._load_plugins(duplicate_policy)
         else:
@@ -98,6 +105,13 @@ class HookManager:
                 entry_point="quivra.hooks",
             ) from error
 
+    @staticmethod
+    def _hook_name(hook: "PipelineHook", event: str) -> str:
+        return f"hook:{type(hook).__module__}.{type(hook).__qualname__}:{event}"
+
+    def _defer_failure(self, hook: "PipelineHook", event: str, error: Exception) -> None:
+        self._deferred_failures.append((self._hook_name(hook, event), str(error)))
+
     def on_pipeline_start(self, config: "RootConfig") -> None:
         self.end_notified = False
         for hook in self.hooks:
@@ -105,6 +119,7 @@ class HookManager:
                 hook.on_pipeline_start(config)
             except Exception as e:
                 logger.warning(f"Hook {hook} failed on_pipeline_start: {e}")
+                self._defer_failure(hook, "on_pipeline_start", e)
 
     def on_data_source_loaded(
         self, name: str, lf: pl.LazyFrame, duration: float
@@ -114,6 +129,7 @@ class HookManager:
                 hook.on_data_source_loaded(name, lf, duration)
             except Exception as e:
                 logger.warning(f"Hook {hook} failed on_data_source_loaded: {e}")
+                self._defer_failure(hook, "on_data_source_loaded", e)
 
     def on_task_start(self, task: "AnalysisTask") -> None:
         for hook in self.hooks:
@@ -121,6 +137,7 @@ class HookManager:
                 hook.on_task_start(task)
             except Exception as e:
                 logger.warning(f"Hook {hook} failed on_task_start: {e}")
+                self._defer_failure(hook, "on_task_start", e)
 
     def on_task_success(self, task: "AnalysisTask", result: "TaskResult") -> None:
         for hook in self.hooks:
@@ -128,6 +145,7 @@ class HookManager:
                 hook.on_task_success(task, result)
             except Exception as e:
                 logger.warning(f"Hook {hook} failed on_task_success: {e}")
+                self._defer_failure(hook, "on_task_success", e)
 
     def on_task_error(self, task: "AnalysisTask", error: Exception) -> None:
         for hook in self.hooks:
@@ -135,9 +153,17 @@ class HookManager:
                 hook.on_task_error(task, error)
             except Exception as e:
                 logger.warning(f"Hook {hook} failed on_task_error: {e}")
+                self._defer_failure(hook, "on_task_error", e)
 
     def on_pipeline_end(self, result: "ValidationResult") -> None:
         self.end_notified = True
+        # Flush what the earlier events could not record. They fire before a
+        # result exists, which is why they only logged; this is the first point
+        # at which there is somewhere to put them.
+        for name, message in self._deferred_failures:
+            result.record_action(name, "failure", error=message)
+        self._deferred_failures.clear()
+
         pending_error: BaseException | None = None
         for hook in self.hooks:
             hook_name = f"hook:{type(hook).__module__}.{type(hook).__qualname__}"
