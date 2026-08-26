@@ -20,7 +20,7 @@ inventoried the then-current 249 tracked Python files under `src/quivra`, parsed
 every file with the Python AST, ran the static gates and full test suite, and
 manually re-read each file. One inert helper was subsequently deleted, leaving
 248 paths at that checkpoint. Four runtime files were subsequently added and
-reviewed, bringing the current inventory to 252 tracked files (45,225 lines).
+reviewed, bringing the current inventory to 252 tracked files (45,241 lines).
 Every current path has an inline **Codex rescan** marker; the deleted helper
 retains a historical marker so its removal is auditable. Findings and
 follow-ups are recorded beside affected files rather than in a detached
@@ -31,7 +31,7 @@ collection failed because `tests/integration/test_remote_sources.py` imported
 four modules through `src.quivra`, which is not an installed package path. The
 test now imports the public `quivra` package and is included in the full run.
 
-- **Inventory:** 252 tracked Python files under `src/quivra`, 45,225 LOC. The
+- **Inventory:** 252 tracked Python files under `src/quivra`, 45,241 LOC. The
   earlier 255/35,459 and 249/41,022 figures were snapshots taken with different
   path globs and are not current inventory claims. The LOC figure is counted
   from **HEAD**, so syncing it *before* committing a source change records the
@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 450 |
+| Numbered findings recorded chronologically | 451 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15160,3 +15160,62 @@ the sweep actually found models, since a renamed module would otherwise report
 success having checked nothing. The last one asserts the policy *bites* rather
 than merely being declared: `AnalysisTask(checkz=[...])` must raise, because
 silently dropping `checks` would leave a task that validates nothing.
+
+
+**Finding 451 — HIGH (fixed): metric batching bypassed the silent-NaN guard, and
+batching is the default.** Finding 435 installed `_reject_silent_nan` centrally
+so that a metric which cannot produce a number says so in `error` instead of
+handing back a NaN that satisfies every threshold. It wraps `metric_callable` in
+the registry — so it covered the individual path and not the batched one, where
+`_evaluate_batched_metrics` reads a Polars row and builds
+`MetricResult(value=val)` directly.
+
+On a column mixing `+inf` and `-inf`:
+
+```
+batched     column_mean  value=NaN   error=None
+unbatched   column_mean  value=ERROR: ... undefined result (NaN) ...
+```
+
+`column_sum` and `column_stddev` behaved identically. End to end, with
+`thresholds: {column_mean: {max: 10}}` over one file:
+
+```
+$ quivra -c g.yaml                      -> exit 0
+$ quivra -c g.yaml --no-batch-metrics   -> exit 6
+```
+
+**An optimisation flag decided whether a failure was reported, and the silent
+answer was the default one.** Everything 435 fixed was still true of the path
+almost nobody turns off.
+
+**How it was found:** by asking what batching promises rather than by reading it.
+Batching is an optimisation, so the invariant is that it cannot change an
+answer. Running one config over a file of deliberately awkward columns — nulls,
+all-null, constant, mixed infinities, duplicates, values that overflow summation
+— with and without `--no-batch-metrics` and diffing the two result sets showed
+the exit codes disagreeing before any code was read.
+
+Fixed at `_process_metric_result`, the funnel every evaluation path shares —
+slice, iterative-column, predictor/target and batched — rather than patching
+`_evaluate_batched_metrics`, which would leave the next path added just as
+exposed. The guard is idempotent, so the individual path passing through both it
+and the registry wrapper is harmless.
+
+**Two mistakes worth recording.** The parametrised sweep first read the registry
+at module scope inside a fixture, so `pytest.mark.parametrize` was evaluated
+before any metric had loaded, collected zero cases, and reported a skip — the
+vacuity trap, in the very file written to close one. And the first working
+version called `metadata.callable`, which goes through the registry wrapper: it
+passed against the unfixed code, testing the one path that never had the defect.
+It now drives `_evaluate_batched_metrics` itself, and fails on
+`column_mean`, `column_sum` and `column_stddev` at the pre-fix state.
+
+**Tests: 15 added, 4 with teeth.** The sweep is parametrised over the ten
+`can_batch` metrics taken from the registry. `column_percentile` needs a
+parameter before its expression is well defined, and a missing expression is
+*asserted* rather than skipped — an expression quietly returning `None` means
+the evaluator falls back to individual execution and that metric drops out of
+the sweep unnoticed. Three tests pin the converse: an ordinary value passes
+through untouched, a `None` stays `None` rather than becoming an error, and a
+second pass over an already-rejected result leaves the message intact.
