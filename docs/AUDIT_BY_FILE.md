@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 451 |
+| Numbered findings recorded chronologically | 452 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15219,3 +15219,53 @@ the evaluator falls back to individual execution and that metric drops out of
 the sweep unnoticed. Three tests pin the converse: an ordinary value passes
 through untouched, a `None` stays `None` rather than becoming an error, and a
 second pass over an already-rejected result leaves the message intact.
+
+
+**Finding 452 — MEDIUM (fixed by documenting): `--streaming` changes results,
+and nothing said so.** Having established in finding 451 that batching must be
+answer-preserving, the same question was put to the other optimisation flag. It
+is not, in two ways:
+
+```
+column_stddev on [1, 1, 1, 2, 2]      streaming 0.5477225575051662
+                                          plain 0.5477225575051661
+column_stddev on [1e308, -1e308, ...] streaming undefined result (NaN)
+                                          plain inf
+```
+
+The first is on entirely ordinary data — five rows of ones and twos. Streaming
+aggregates in chunks, so the summation order differs and the last bit differs
+with it. The second is the same cause at the edge of float64: the squared
+deviations overflow, and the two summation orders reach `inf` and `NaN`
+respectively. Neither answer is wrong; they are different valid results for
+arithmetic that has left the representable range.
+
+`docs/PERFORMANCE.md` discussed memory and overhead and said nothing about
+results. A reader would reasonably assume the flag was invisible, as batching is
+required to be.
+
+**Checked before writing it up: streaming is deterministic with itself.** Three
+identical runs produced byte-identical results. That is the distinction that
+decides the severity — a mode that disagreed with itself would make every result
+unreproducible; one that merely differs from another mode is a caveat.
+
+**Deliberately not "fixed" in code.** Forcing bit-equality would mean abandoning
+chunked aggregation, which is the entire point of the flag. Asserting equality in
+a test would be asserting something false. What is pinned instead is the contract
+that actually holds: each mode is deterministic, and the two agree to within
+floating-point noise — so a change making streaming *materially* disagree is
+still caught, while a last-bit difference is not treated as a regression.
+
+**Where it bites in practice**, now documented: an anomaly baseline recorded in
+one mode and checked in the other, and `cross_run_output_stability`, will both
+see drift that is an artefact of the flag rather than of the data. A threshold
+pinned to a float's last digit is likewise mode-dependent.
+
+**Tests: 5 added, 1 with teeth** (the batching one, which reproduces finding 451
+end to end through the CLI and fails with its exact signature — "exit code
+depends on batching: 0 batched, 6 not"). The batching test compares every value
+across both modes over two files chosen for shapes that make an aggregate
+disagree with itself, including the non-numeric dtypes where `pl.col(c).max()`
+answers and the metric's `__call__` declines: zero divergence. The streaming
+tests pin determinism and bounded agreement, and count the values they actually
+compared so the loop cannot pass by skipping everything.

@@ -38,7 +38,7 @@ their own options; use `quivra <command> --help` for those.
 | `--explain` | Print each source's logical Polars plan. |
 | `--explain-optimized` | Print each source's optimized Polars plan. |
 | `--polars-threads <n>` | Set `POLARS_MAX_THREADS` before execution. |
-| `--streaming` | Request Polars streaming execution where supported. |
+| `--streaming` | Request Polars streaming execution where supported. Results can differ from in-memory execution in the last bits of a float; see PERFORMANCE.md. |
 | `--profile-timing` | Include task and source timing details. |
 | `--progress` | Display slice-evaluation progress on stderr. Suppressed by `--quiet`. |
 | `--no-batch-metrics` | Disable metric batching/vertical fusion. |

@@ -74,6 +74,22 @@ run, so this flag does not guarantee that every workload fits in memory.
 Measure both modes for the target pipeline; streaming can add overhead to
 small workloads.
 
+**Streaming can change a result in its last bits.** It aggregates in chunks, so
+the summation order differs from in-memory execution. On a column of
+`[1, 1, 1, 2, 2]`, `column_stddev` answers `0.5477225575051662` streaming and
+`0.5477225575051661` not; where squared deviations overflow float64, one mode
+may report `inf` and the other an undefined result. Each mode is deterministic
+with itself — the same input gives the same answer every run — but the two are
+not bit-identical.
+
+This matters when results are compared across runs rather than read once: hold
+the flag constant when recording and checking an anomaly baseline, and when
+using `cross_run_output_stability`. A threshold pinned to the last digit of a
+float will also be mode-dependent, which is a reason not to pin one.
+
+Batching (`--no-batch-metrics` disables it) carries no such caveat: it is
+required to be answer-preserving and is tested as such.
+
 ## Sampling
 
 Use CLI sampling for faster development runs:
