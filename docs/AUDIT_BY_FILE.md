@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 463 |
+| Numbered findings recorded chronologically | 464 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15744,3 +15744,38 @@ behaviour. One pins the `on_pipeline_end` case that already worked. One asserts 
 defect. And one covers the buffer being cleared: a manager reused across runs
 must not re-report the first run's failures onto the second, since a stale
 outcome attached to a later result is worse than none — it looks current.
+
+
+**Finding 464 — MEDIUM (fixed): two loaders reported an empty data file as a
+broken config.** Eight ingest plugins turn a file into a frame, and they
+disagreed about what kind of problem an empty file is:
+
+```
+csv, parquet, json, xml  ->  exit 2  (DATA_ERROR)
+yaml, toml               ->  exit 1  (CONFIG_ERROR)
+```
+
+`read_yaml` and `read_toml` returned an empty `DataFrame` for a file with no
+content. A frame with no columns flows on and fails later as `Task 't' column
+filters resolve to no columns` — exit 1, blaming the user's configuration for an
+empty data file. Exit 1 and exit 2 send different people to investigate, which is
+the cost finding 439 records for a timeout that reported itself as a
+configuration error.
+
+**Found by asymmetry**, the technique finding 463 arrived at: take N things that
+should behave alike, give them one input, and the ones that answer differently
+are the finding. No reading of the plugins was needed to locate it.
+
+**The same sweep verified two things clean**, which is the other half of the
+technique's value. All six formats already exit 2 with an identical message for a
+*missing* file — finding 410's fix holding uniformly — and every format still
+loads a valid document, checked in the same pass so the fix could not be an
+over-correction that rejects real data.
+
+**Tests: 16 added, 2 with teeth.** Parametrised over the formats, in three
+directions: an empty file is a data error, a missing file is a data error, and a
+valid file still loads. The fourth test derives the format list from the plugin
+registry and fails on any extension that has neither a test nor a stated reason
+for exemption — so a new file plugin is noticed here rather than being silently
+untested, which is findings 449 and 462 applied before the fact rather than
+after.

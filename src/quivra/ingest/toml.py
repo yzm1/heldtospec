@@ -37,7 +37,14 @@ def read_toml(path: str) -> pl.LazyFrame:
             data = tomllib.load(f)
 
         if not data:
-            return pl.DataFrame([]).lazy()
+            # Raise rather than return an empty frame. An empty file is a
+            # data problem, and an empty frame reported it as a config one: the
+            # frame has no columns, so it flowed on and failed later as
+            # "Task 't' column filters resolve to no columns" - exit 1,
+            # CONFIG_ERROR, blaming the user's config for an empty data file.
+            # csv, parquet, json and xml all exit 2 on the same input, and the
+            # two codes send different people to investigate.
+            raise DataIngestError(f"TOML file '{path}' is empty.")
 
         # TOML root is always a dictionary (hash table)
         # We return it as a single-row DataFrame by default.
