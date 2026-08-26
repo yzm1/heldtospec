@@ -11,6 +11,7 @@ from typing import Any
 from ..api import ValidationResult
 from ..errors import _mask_credentials
 from .base import OutputTarget
+from .processing import sampling_notice
 from .registry import register_output
 
 logger = logging.getLogger(__name__)
@@ -181,6 +182,10 @@ class EmailOutput(OutputTarget):
         lines.append("=" * 60)
         lines.append("")
 
+        notice = sampling_notice(result)
+        if notice:
+            lines.extend([f"WARNING: {notice}", ""])
+
         # Summary section
         if config.get("include_summary", True):
             lines.extend(self._build_text_summary(result))
@@ -290,6 +295,13 @@ class EmailOutput(OutputTarget):
             f"      <h1>Data Quality Check: {status_text}</h1>",
             "    </div>",
         ]
+
+        notice = sampling_notice(result)
+        if notice:
+            html_parts.append(
+                f'    <p class="sampling-warning"><strong>Warning:</strong> '
+                f"{html.escape(notice)}</p>"
+            )
 
         # Summary section
         if config.get("include_summary", True):

@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 454 |
+| Numbered findings recorded chronologically | 455 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15366,3 +15366,45 @@ connections, which surfaced as `multiple unraisable exception warnings` failing 
 *different* test in the same file while each passed alone. Reading the failure as
 a product bug would have been the natural mistake; the connections are now closed
 through `contextlib.closing`.
+
+
+**Finding 455 — HIGH (fixed): every remaining surface still announced a sampled
+run as a full one.** Findings 453 and 454 covered the JSON envelope, the history
+database and the terminal. Five surfaces were left, and they are the ones that
+carry the verdict furthest from the person who chose the flag:
+
+* **junit XML** — the CI contract. A sampled run emitted
+  `<testsuite failures="0">`, and CI reported a green build. This is the most
+  consequential of the set: nobody re-reads a passing pipeline.
+* **Slack, Teams, email (text and HTML)** — "✅ All checks passed" in a channel,
+  for a gate that read 1% of the rows.
+
+**junit carries it as `<properties>`**, the standard mechanism for suite
+metadata. The suite *name* would be far more prominent in most CI interfaces,
+and that was the tempting choice — but a CI tool keys its historical trend on
+the suite name, so renaming it splits every existing project's history. A gate
+that loses its history to gain a label is a poor trade, and the decision is
+recorded here rather than left implicit. A test pins that `properties` precedes
+`testcase` (the JUnit XSD requires it and parsers are unforgiving) and that the
+`tests` count did not move — adding metadata must not look like adding a test.
+
+**The notice is shared, not written five times.** `output.processing.
+sampling_notice` returns one line or `None`. Finding 447 was four renderers each
+independently dropping the same field, and four copies of a sentence drift apart
+the same way. It is emitted **regardless of `include_summary`**: switching off
+the metrics summary trims detail, and the coverage of the checks is not detail —
+it qualifies the verdict.
+
+**Tests: 14 added, 8 with teeth.** Every surface is checked in both directions —
+disclosed when sampled, silent when not — because a caveat that always appears
+is not a caveat. Three assert that `include_summary: false` does not suppress
+it. One covers the per-file route, where the run-level branch is empty and the
+source names have to carry the message.
+
+**With this the sweep is complete.** Every surface a sampled result reaches —
+JSON, terminal, history, baselines, junit, Slack, Teams, email — now says so.
+The one deliberate exception is the `csv` and `parquet` outputs: those write one
+row per metric with no envelope, so disclosure would mean adding a constant
+column to every row. That is a schema change for every existing consumer, and
+the benefit is small once the seven surfaces above carry it. Recorded as a
+maintainer decision rather than made unilaterally, as with findings 436 and 447.

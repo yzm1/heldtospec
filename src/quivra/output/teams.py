@@ -10,6 +10,7 @@ from .. import __version__
 from ..api import ValidationResult
 from ..errors import _redact_url
 from .base import OutputTarget
+from .processing import sampling_notice
 from .registry import register_output
 
 logger = logging.getLogger(__name__)
@@ -153,6 +154,18 @@ class TeamsOutput(OutputTarget):
                 "wrap": True,
             }
         )
+
+        notice = sampling_notice(result)
+        if notice:
+            # A caveat on the verdict, so it does not hide behind
+            # `include_summary`.
+            body.append(
+                {
+                    "type": "TextBlock",
+                    "text": f"⚠️ {_card_text(notice)}",
+                    "wrap": True,
+                }
+            )
 
         # Summary section
         if config.get("include_summary", True):

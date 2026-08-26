@@ -126,6 +126,36 @@ def results_to_dataframe(results: list[dict[str, Any]]) -> pl.DataFrame:
     return df
 
 
+def sampling_notice(result: Any) -> str | None:
+    """One line saying only part of the data was read, or None if it was all.
+
+    Every notification surface announced a sampled run exactly like a full one -
+    "✅ All checks passed" for a gate that read 1% of the rows. The JSON
+    envelope, the terminal summary, the history database and the junit report
+    all state it now (findings 453, 454); Slack, Teams and email are the
+    surfaces where the claim reaches people who never see any of those.
+
+    Shared rather than written four times: finding 447 was four renderers each
+    dropping the same field, and four copies of a sentence drift apart the same
+    way.
+    """
+    sampling = (getattr(result, "metadata", None) or {}).get("sampling")
+    if not sampling:
+        return None
+
+    run = sampling.get("run") or {}
+    if run:
+        return (
+            f"Sampled run: {run.get('strategy')}, {run.get('size')} rows. "
+            "These checks did not read the whole dataset."
+        )
+    sources = ", ".join(sorted(sampling.get("sources") or {}))
+    return (
+        f"Sampled sources: {sources}. "
+        "These checks did not read the whole dataset."
+    )
+
+
 def _serialize_value(value: Any, metric_name: str) -> Any:
     """Serialize complex values for DataFrame storage.
 

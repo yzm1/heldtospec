@@ -58,6 +58,42 @@ class JunitOutput(OutputTarget):
         testsuite = ET.Element("testsuite", name="quivra-validation")
         testsuites.append(testsuite)
 
+        # Say when only part of the data was read. A sampled run produced XML
+        # identical to a full one - `failures="0"`, and CI reports a green
+        # build - with nothing to say the gate had seen 1% of the rows.
+        #
+        # Carried as <properties>, which is the standard JUnit mechanism for
+        # suite metadata and is what CI parsers already know how to read. The
+        # suite *name* would be more prominent in most CI interfaces, but
+        # renaming it splits the historical trend a CI tool keys on, and a gate
+        # that loses its history to gain a label is a poor trade.
+        sampling = (getattr(result, "metadata", None) or {}).get("sampling")
+        if sampling:
+            properties = ET.SubElement(testsuite, "properties")
+            run = sampling.get("run") or {}
+            ET.SubElement(
+                properties, "property", name="quivra.sampled", value="true"
+            )
+            if run:
+                ET.SubElement(
+                    properties,
+                    "property",
+                    name="quivra.sampling.run",
+                    value=_xml_safe(
+                        f"{run.get('strategy')}, {run.get('size')} rows, "
+                        f"seed {run.get('seed')}"
+                    ),
+                )
+            for source, spec in sorted((sampling.get("sources") or {}).items()):
+                ET.SubElement(
+                    properties,
+                    "property",
+                    name=_xml_safe(f"quivra.sampling.source.{source}"),
+                    value=_xml_safe(
+                        f"{spec.get('strategy')}, {spec.get('size')} rows"
+                    ),
+                )
+
         tests_count = 0
         failures_count = 0
         errors_count = 0

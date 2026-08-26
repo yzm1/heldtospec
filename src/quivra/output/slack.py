@@ -10,6 +10,7 @@ from .. import __version__
 from ..api import ValidationResult
 from ..errors import _redact_url
 from .base import OutputTarget
+from .processing import sampling_notice
 from .registry import register_output
 
 logger = logging.getLogger(__name__)
@@ -129,7 +130,9 @@ class SlackOutput(OutputTarget):
 
     def _build_message(self, result: Any, config: dict[str, Any]) -> dict[str, Any]:
         """Build Slack Block Kit message from validation results."""
-        blocks = []
+        # Annotated: inferred from the first append, mypy narrowed the element
+        # type to the header block's shape and rejected the context block below.
+        blocks: list[dict[str, Any]] = []
 
         # Header block with status emoji
         header_text = self._get_header_text(result)
@@ -139,6 +142,17 @@ class SlackOutput(OutputTarget):
                 "text": {"type": "plain_text", "text": header_text, "emoji": True},
             }
         )
+
+        notice = sampling_notice(result)
+        if notice:
+            # Always shown, regardless of `include_summary`: this is a caveat on
+            # the verdict itself, not a detail of it.
+            blocks.append(
+                {
+                    "type": "context",
+                    "elements": [{"type": "mrkdwn", "text": f":warning: {_mrkdwn(notice)}"}],
+                }
+            )
 
         # Summary section
         if config.get("include_summary", True):

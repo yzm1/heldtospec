@@ -217,3 +217,77 @@ validate:
         ).stdout
         assert "SAMPLED" in output
         assert "s.a" in output
+
+
+class TestTheCIReportSaysItToo:
+    """junit XML is the CI contract, and it was the most consequential surface
+    still silent: a sampled run produced `failures="0"` and CI reported a green
+    build with nothing to say the gate had read 1% of the rows.
+
+    Carried as `<properties>`, the standard JUnit mechanism for suite metadata.
+    The suite *name* would be more prominent in most CI interfaces, but renaming
+    it splits the historical trend a CI tool keys on, and a gate that loses its
+    history to gain a label is a poor trade.
+    """
+
+    def _junit(self, tmp_path, data, label, *flags):
+        report = tmp_path / f"{label}.xml"
+        config = tmp_path / f"{label}.yaml"
+        config.write_text(
+            f"""sources:
+  - name: s
+    files: [{{alias: a, path: {data}}}]
+validate:
+  - name: t
+    dataset: s
+    scope: each_column
+    checks: [column_max]
+    thresholds: {{column_max: {{max: 100}}}}
+outputs:
+  - {{type: junit, path: {report}}}
+""",
+            encoding="utf-8",
+        )
+        subprocess.run(
+            [sys.executable, "-m", "quivra", "-c", str(config), *flags],
+            cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+        )
+        assert report.exists()
+        return report
+
+    def test_a_sampled_report_declares_it(self, clean_then_dirty, tmp_path):
+        import xml.etree.ElementTree as ET
+
+        report = self._junit(
+            tmp_path, clean_then_dirty, "sampled", "--sample", "--sample-size", "100"
+        )
+        suite = ET.parse(report).getroot().find("testsuite")
+        assert suite.get("failures") == "0", "the premise: this run reports green"
+        properties = {
+            node.get("name"): node.get("value")
+            for node in suite.findall("./properties/property")
+        }
+        assert properties.get("quivra.sampled") == "true"
+        assert "100 rows" in properties.get("quivra.sampling.run", "")
+
+    def test_a_full_report_carries_no_such_claim(self, clean_then_dirty, tmp_path):
+        import xml.etree.ElementTree as ET
+
+        report = self._junit(tmp_path, clean_then_dirty, "full")
+        suite = ET.parse(report).getroot().find("testsuite")
+        assert suite.find("./properties") is None
+
+    def test_the_document_stays_schema_shaped(self, clean_then_dirty, tmp_path):
+        """The JUnit XSD requires `properties` before `testcase`, and CI parsers
+        are unforgiving about it. Also pins that the counts did not move: adding
+        metadata must not look like adding a test."""
+        import xml.etree.ElementTree as ET
+
+        report = self._junit(
+            tmp_path, clean_then_dirty, "shape", "--sample", "--sample-size", "100"
+        )
+        suite = ET.parse(report).getroot().find("testsuite")
+        children = [node.tag for node in suite]
+        assert children[0] == "properties"
+        assert "testcase" in children
+        assert suite.get("tests") == "1"
