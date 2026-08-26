@@ -88,7 +88,15 @@ def column_order_check(
             )
 
 
-@register
+@register(
+    parameters={
+        "key_columns": {
+            "type": list,
+            "required": True,
+            "description": "Columns forming the primary key.",
+        },
+    },
+)
 class PrimaryKeyValid:
     """Rows that violate a primary key: null in any key column, or a duplicate key.
 

@@ -90,7 +90,18 @@ def _normalize_type(type_str: str) -> str:
     return TYPE_ALIASES.get(normalized, normalized)
 
 
-@register
+@register(
+    parameters={
+        "expected_schema": {
+            "type": dict,
+            "required": True,
+            "description": (
+                "Mapping of column name to expected type string, e.g. "
+                '{"col1": "Int64", "col2": "String"}.'
+            ),
+        },
+    },
+)
 class SchemaMatch:
     """Checks that the expected columns exist with the expected types.
 
@@ -160,7 +171,15 @@ class SchemaMatch:
         return MetricResult(value=1.0)
 
 
-@register
+@register(
+    parameters={
+        "required_columns": {
+            "type": list,
+            "required": True,
+            "description": "Column names that must be present.",
+        },
+    },
+)
 class ColumnExistence:
     """Checks if the specified columns exist in the DataFrame.
 
@@ -183,7 +202,15 @@ class ColumnExistence:
         return MetricResult(value=1.0)
 
 
-@register
+@register(
+    parameters={
+        "allowed_columns": {
+            "type": list,
+            "required": True,
+            "description": "The only column names permitted; anything else is counted.",
+        },
+    },
+)
 class NoExtraColumns:
     """Checks if the DataFrame contains any columns NOT in the allowed list.
 
@@ -244,7 +271,16 @@ class RowCountRange:
         return MetricResult(value=0, details={"actual_rows": count})
 
 
-@register(input_mode=MetricInputMode.SLICE)
+@register(
+    input_mode=MetricInputMode.SLICE,
+    parameters={
+        "reference_schema": {
+            "type": dict,
+            "required": True,
+            "description": "Mapping of column name to type string to compare against.",
+        },
+    },
+)
 def schema_drift(df: pl.LazyFrame, reference_schema: dict[str, str]) -> MetricResult:
     """Detect schema drift by comparing current schema to a reference schema.
 

@@ -63,6 +63,50 @@ def test_the_sweep_has_metrics_to_run():
     assert len(RUNNABLE) >= 15, RUNNABLE
 
 
+#: Metrics that are selected by the filter above but cannot run on a generated
+#: single-column frame, with the reason. They are exercised, raise, and are
+#: excused by the `except Exception` below - which is right for this file's
+#: contract but means they are not actually swept. Naming them keeps that
+#: visible instead of letting it happen quietly.
+CANNOT_RUN_ON_A_GENERIC_FRAME = {
+    "judge_expert_score_consistency": "needs judge_score and mean_expert_score",
+}
+
+
+def test_no_metric_silently_excuses_itself_from_the_sweep():
+    """The filter selects metrics by their *declared* parameters. Five metrics
+    once took a mandatory argument and declared nothing, so they passed the
+    filter, raised on every example, and were swallowed - counted toward a sweep
+    that never exercised them. See `test_metric_parameters_match_their_
+    signatures.py`, which fixes the cause.
+
+    This asserts the effect: every metric the filter selects either runs, or is
+    named above with a reason. It also fails when a named one starts working, so
+    the list cannot rot into a permanent excuse.
+    """
+    frame = pl.LazyFrame({"a": [1.0, 2.0, 3.0]}, schema={"a": pl.Float64})
+
+    raised, ran = set(), set()
+    for metric_name in RUNNABLE:
+        try:
+            _REGISTRY[metric_name].callable(frame)
+        except Exception:
+            raised.add(metric_name)
+        else:
+            ran.add(metric_name)
+
+    unexplained = sorted(raised - set(CANNOT_RUN_ON_A_GENERIC_FRAME))
+    assert not unexplained, (
+        f"selected by the sweep but raise on an ordinary frame: {unexplained}. "
+        "They contribute nothing and look covered."
+    )
+
+    no_longer_needed = sorted(set(CANNOT_RUN_ON_A_GENERIC_FRAME) & ran)
+    assert not no_longer_needed, (
+        f"listed as unrunnable but they run now: {no_longer_needed}. Remove them."
+    )
+
+
 # Shapes that break arithmetic, which is where a silent NaN comes from.
 _values = st.one_of(
     st.none(),
