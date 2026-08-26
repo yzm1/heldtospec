@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 455 |
+| Numbered findings recorded chronologically | 456 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15408,3 +15408,52 @@ row per metric with no envelope, so disclosure would mean adding a constant
 column to every row. That is a schema change for every existing consumer, and
 the benefit is small once the seven surfaces above carry it. Recorded as a
 maintainer decision rather than made unilaterally, as with findings 436 and 447.
+
+
+**Finding 456 — HIGH (fixed): a data source that never loaded was reported to CI
+as a passing test.** With `--degradation-mode allow_partial`, a source that
+fails to load leaves its tasks unrun and the pipeline exits 6. The junit report
+said:
+
+```xml
+<testsuite name="quivra-validation" tests="2" failures="0" errors="0">
+  <testcase classname="quivra.row_count" name="row_count"/>
+  <testcase classname="quivra.DATASOURCE_ERROR" name="DATASOURCE_ERROR"/>
+```
+
+A green suite — and the failure rendered as a *passing* test. Any CI publishing
+the junit report shows two passing tests; only a system keying on the exit code
+sees anything wrong.
+
+**The cause was a string sniff standing in for a field that already existed.**
+junit decided what an error was with `value.startswith("ERROR:")`.
+`_process_metric_result` writes that prefix for a failed *metric*; a record built
+anywhere else does not have it. The skipped-task record carried a populated
+`error` the whole time and nothing looked at it.
+
+**Two places in the codebase disagreed about the same record.** `api.py:513`
+already made the judgement correctly — `bool(error)` first, prefix second, plus a
+`_ERROR` suffix fallback. `is_error_record` in `evaluator.py`, which drives task
+status, success counts and exit-code selection in ten call sites, sniffed the
+prefix and consulted a hand-kept set of two metric names that does not include
+`DATASOURCE_ERROR`. The disagreement is the finding; the prefix is only how it
+happened.
+
+Both now read `error` first and keep the old tests as fallbacks. Changing
+`is_error_record` touches exit-code selection, so it was run against the whole
+suite before being kept: 3,073 tests pass unchanged, so nothing depended on a
+skipped task counting as a healthy record.
+
+**Found by generalising, not by reading.** Findings 453–455 established that a
+mode which weakens the guarantee must be disclosed wherever the verdict travels.
+The obvious next question was which *other* modes weaken it, and
+`allow_partial` — where a whole task silently does not run — is the closest
+analogue to sampling. One config with one missing file was enough.
+
+**Tests: 5 added, 3 with teeth.** The first asserts the premise — exit 6 and the
+task really recorded as `skipped` — since a run where the source loaded would
+make the rest vacuous. One asserts the suite is not green, and one that the error
+is attached to a *testcase* rather than only counted on the suite, because an
+error with nothing to hang on is invisible in a CI interface. One guards against
+over-correction: the task that did run and did pass must not be marked failed.
+The last pins that the two error judgements now agree on the same record.

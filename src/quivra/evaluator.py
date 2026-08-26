@@ -777,7 +777,20 @@ ERROR_METRIC_NAMES = frozenset({"EVALUATOR_SETUP_ERROR", "SLICE_EVALUATION_ERROR
 
 
 def is_error_record(record: dict[str, Any]) -> bool:
-    """Whether a result row represents a metric or evaluator failure."""
+    """Whether a result row represents a metric or evaluator failure.
+
+    The `error` field is checked first. It was not checked at all: the test was
+    an "ERROR:" prefix on `value` plus a hand-kept set of metric names, and
+    `_process_metric_result` writes that prefix only for a failed *metric*. A
+    record built anywhere else - a task skipped because its data source could
+    not be loaded - carries the message in both `value` and `error` with no
+    prefix on either, so it read as a normal result.
+
+    `api.py` already made this judgement correctly, testing `bool(error)` before
+    falling back to the prefix. The two disagreed about the same record.
+    """
+    if record.get("error"):
+        return True
     if str(record.get("value", "")).startswith("ERROR:"):
         return True
     return record.get("metric") in ERROR_METRIC_NAMES

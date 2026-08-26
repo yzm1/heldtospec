@@ -132,10 +132,29 @@ class JunitOutput(OutputTarget):
                 "testcase", classname=_xml_safe(classname), name=_xml_safe(name)
             )
 
-            # Check for errors in value (captured runtime errors)
-            if isinstance(value, str) and value.startswith("ERROR:"):
+            # Read the `error` field, and treat the "ERROR:" prefix on `value`
+            # only as a fallback.
+            #
+            # Sniffing that prefix was the whole test. `_process_metric_result`
+            # writes it for a failed *metric*, but a record built anywhere else
+            # does not have it: a task skipped because its data source failed to
+            # load is appended with `value` set to the raw message. So a run
+            # where a source was missing produced
+            #
+            #   <testsuite tests="2" failures="0" errors="0">
+            #     <testcase classname="quivra.DATASOURCE_ERROR" .../>
+            #
+            # - a green suite, with the data-source failure rendered as a
+            # *passing* test. The record carried a populated `error` the whole
+            # time; nothing looked at it.
+            error_text = row.get("error")
+            if error_text is None and isinstance(value, str) and value.startswith(
+                "ERROR:"
+            ):
+                error_text = value
+            if error_text:
                 errors_count += 1
-                error_elem = ET.Element("error", message=_xml_safe(str(value)))
+                error_elem = ET.Element("error", message=_xml_safe(str(error_text)))
                 testcase.append(error_elem)
             else:
                 # Check for violations
