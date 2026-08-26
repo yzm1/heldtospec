@@ -93,7 +93,17 @@ class TestTheViolationKeysMatchThePipeline:
                 if {"metric", "threshold_type"} <= keys:
                     built = keys
                     break
-        assert built == {"metric", "column", "value", "threshold_type", "threshold"}
+        assert built == {
+            "metric",
+            "column",
+            "value",
+            "threshold_type",
+            "threshold",
+            # A pluggable validator's explanation - `None` for an ordinary
+            # threshold violation. Finding 447: it was dropped here, so no
+            # renderer could show it.
+            "message",
+        }
 
     def test_the_metric_and_column_appear(self):
         line = _violation_line()

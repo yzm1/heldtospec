@@ -1,4 +1,5 @@
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -23,6 +24,46 @@ class ThresholdViolation:
     #: validators set this; every renderer that predates it keeps working
     #: because it defaults to None and is read with `getattr`.
     message: str | None = None
+
+
+def describe_violation(violation: Any) -> str:
+    """One sentence saying what failed, for any renderer that needs a string.
+
+    Accepts either a `ThresholdViolation` or the normalized dict from
+    `api._violation_to_dict`, because outputs see the dict and the CLI sees the
+    object.
+
+    Two things every renderer got wrong on its own:
+
+    * The `message` a pluggable validator writes was ignored, so junit reported
+      a schema-drift failure as ``Value drift violated drift_detected threshold
+      drift`` - the value, the validator's name and the value again.
+    * `threshold_type` was assumed to be "max", "min" or "eq". `cli/errors.py`
+      renders ``"↑ exceeds" if threshold_type == "max" else "↓ below"``, so a
+      validator-named type printed as "below" regardless of what happened.
+
+    A numeric violation is described exactly as before.
+    """
+
+    def field(name: str) -> Any:
+        if isinstance(violation, Mapping):
+            return violation.get(name)
+        return getattr(violation, name, None)
+
+    message = field("message")
+    metric, column = field("metric"), field("column")
+    where = f"{metric} on column '{column}'" if column else str(metric)
+
+    kind, bound, value = field("threshold_type"), field("threshold"), field("value")
+    if kind in ("max", "min", "eq"):
+        operator = {"max": "exceeds max", "min": "below min", "eq": "!= required"}[kind]
+        detail = f"{value} {operator} {bound}"
+    else:
+        # A validator's own name. The bound is the value again in that case, so
+        # repeating it says nothing; the message carries the reason.
+        detail = f"{kind} failed on value {value}"
+
+    return f"{where}: {detail}" + (f" - {message}" if message else "")
 
 
 def _not_nan(value: float) -> float | None:

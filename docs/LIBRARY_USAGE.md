@@ -102,7 +102,11 @@ compatibility view of the raw DataFrame rows. The result-schema version is
 independent of the Quivra package and YAML configuration versions.
 
 Each violation dictionary contains `metric`, `column`, `value`,
-`threshold_type`, and `threshold`:
+`threshold_type`, `threshold`, and `message`. `message` is the explanation a
+pluggable validator wrote and is `None` for an ordinary threshold violation,
+where the bound already says what happened. When a validator fails on a
+non-numeric value, `threshold_type` is the validator's own name and `threshold`
+repeats the value, so `message` is the only field carrying the reason:
 
 ```python
 for violation in result.violations:

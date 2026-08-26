@@ -229,9 +229,12 @@ def test_module_imports_cleanly_without_smtp_server():
 
 
 class TestTheViolationKeysMatchWhatThePipelineProduces:
-    """`api.py` builds violation dicts with these five keys, and nothing else:
+    """`api.py` builds violation dicts with these keys, and nothing else:
 
-        {"metric", "column", "value", "threshold_type", "threshold"}
+        {"metric", "column", "value", "threshold_type", "threshold", "message"}
+
+    `message` joined them in finding 447; it is `None` for an ordinary
+    threshold violation.
 
     EmailOutput read `metric_name`, `scope`, `actual_value` and
     `threshold_value` - four names that never exist - so every violation in
@@ -252,6 +255,9 @@ class TestTheViolationKeysMatchWhatThePipelineProduces:
             "value": 12.5,
             "threshold_type": "max",
             "threshold": 5.0,
+            # `None` for an ordinary threshold violation; a pluggable
+            # validator's explanation otherwise. See finding 447.
+            "message": None,
         }
 
     def test_the_fixture_matches_the_keys_api_py_constructs(self):

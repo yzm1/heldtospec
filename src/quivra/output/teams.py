@@ -314,6 +314,15 @@ class TeamsOutput(OutputTarget):
                 symbol = _card_text(self._get_comparison_symbol(threshold_type))
                 desc += f": {actual} {symbol} {threshold_value}"
 
+            # A pluggable validator's own explanation. Without it a failure over
+            # a non-numeric value read as the value, the validator's name and
+            # the value again - `_get_comparison_symbol` falls back to "vs" for
+            # a name it does not know, which is the only honest thing it can do
+            # with one, but it says nothing about what went wrong.
+            message = v.get("message")
+            if message:
+                desc += f" — {_card_text(str(message))}"
+
             violation_lines.append(desc)
 
         # Add violations as single text block

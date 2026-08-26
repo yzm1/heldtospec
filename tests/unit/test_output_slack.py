@@ -515,6 +515,9 @@ class TestTheViolationKeysMatchThePipeline:
             "value": 12.5,
             "threshold_type": "max",
             "threshold": 5.0,
+            # `None` for an ordinary threshold violation; a pluggable
+            # validator's explanation otherwise. See finding 447.
+            "message": None,
         }
         violation.update(overrides)
         return violation

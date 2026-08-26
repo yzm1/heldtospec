@@ -201,12 +201,23 @@ def format_threshold_violation(violation: "ThresholdViolation") -> Text:
         string: metric and column names come from config and data, so
         interpolating them raised MarkupError on a column called `a[/b]c`.
     """
+    # An `else: # min` here printed every non-max type as "below", including
+    # "eq" and - since a pluggable validator's failure carries the validator's
+    # own name as `threshold_type` - an arbitrary name. A violation that says
+    # "↓ below" about something that was never a lower bound is worse than one
+    # that says nothing.
     if violation.threshold_type == "max":
         comparison = f"{violation.value} > {violation.threshold} (max)"
         symbol = "↑"
-    else:  # min
+    elif violation.threshold_type == "min":
         comparison = f"{violation.value} < {violation.threshold} (min)"
         symbol = "↓"
+    elif violation.threshold_type == "eq":
+        comparison = f"{violation.value} != {violation.threshold} (eq)"
+        symbol = "≠"
+    else:
+        comparison = f"{violation.value} failed {violation.threshold_type}"
+        symbol = "✗"
 
     line = Text(symbol, style="red")
     line.append(" Metric '")
@@ -217,6 +228,11 @@ def format_threshold_violation(violation: "ThresholdViolation") -> Text:
         line.append(str(violation.column))
         line.append("'")
     line.append(f": {comparison}")
+    # The validator's own explanation, when it wrote one. For a failure over a
+    # non-numeric value this is the only part that carries any information.
+    message = getattr(violation, "message", None)
+    if message:
+        line.append(f" - {message}", style="dim")
     return line
 
 
@@ -246,7 +262,9 @@ def print_threshold_violations(violations: list["ThresholdViolation"]) -> None:
         limit_display = f"{v.threshold_type}={v.threshold}"
 
         # Color-code the value based on violation type
-        type_symbol = "↑ exceeds" if v.threshold_type == "max" else "↓ below"
+        type_symbol = {"max": "↑ exceeds", "min": "↓ below", "eq": "≠ differs"}.get(
+            v.threshold_type, "✗ failed"
+        )
 
         table.add_row(
             Text(str(v.metric)),

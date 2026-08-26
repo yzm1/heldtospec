@@ -81,6 +81,10 @@ class TestValidationResult:
                 "value": 3,
                 "threshold_type": "min",
                 "threshold": 10,
+                # A pluggable validator's explanation; `None` for an ordinary
+                # threshold violation. Finding 447 - it was dropped here, so no
+                # renderer could show it.
+                "message": None,
             }
         ]
         assert result.to_dict()["schema_version"] == "2.0"

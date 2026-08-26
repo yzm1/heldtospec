@@ -403,6 +403,15 @@ def _violation_to_dict(violation: Any) -> dict[str, Any]:
         "value": getattr(violation, "value", None),
         "threshold_type": getattr(violation, "threshold_type", "unknown"),
         "threshold": getattr(violation, "threshold", None),
+        # The reason, when the bound alone does not carry it. Dropping this key
+        # meant every output - json, junit, Slack, Teams, email - rendered a
+        # pluggable validator's failure without the explanation it had written,
+        # while the text sat intact on the internal object. For a validator
+        # failure over a non-numeric value the loss is total: `threshold_type`
+        # is then the validator's own name and `threshold` is the value again,
+        # so the message is the only content. Always present, `None` for an
+        # ordinary threshold violation, so the dict shape does not vary.
+        "message": getattr(violation, "message", None),
     }
 
 

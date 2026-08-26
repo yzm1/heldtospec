@@ -8,6 +8,7 @@ from rich.console import Console
 from rich.text import Text
 
 from ..api import ValidationResult
+from ..validation.thresholds import describe_violation
 from .base import OutputTarget
 from .registry import register_output
 
@@ -108,7 +109,27 @@ class JunitOutput(OutputTarget):
                 if row_violations:
                     failures_count += 1
                     for v in row_violations:
-                        msg = f"Value {v['value']} violated {v['threshold_type']} threshold {v['threshold']}"
+                        # The historical wording is kept verbatim for the
+                        # three numeric bounds: CI systems parse this string,
+                        # and the reason for finding 447 was a missing reason,
+                        # not a wording preference.
+                        if v["threshold_type"] in ("max", "min", "eq"):
+                            msg = (
+                                f"Value {v['value']} violated "
+                                f"{v['threshold_type']} threshold {v['threshold']}"
+                            )
+                        else:
+                            # A pluggable validator's own name. `threshold` is
+                            # then the value again, so the old phrasing read
+                            # "Value drift violated drift_detected threshold
+                            # drift" - the value, the name, and the value again.
+                            msg = describe_violation(v)
+                        if v.get("message") and v["threshold_type"] in (
+                            "max",
+                            "min",
+                            "eq",
+                        ):
+                            msg += f" - {v['message']}"
                         failure_elem = ET.Element("failure", message=_xml_safe(msg))
                         testcase.append(failure_elem)
 

@@ -245,6 +245,12 @@ class EmailOutput(OutputTarget):
                 comparison = self._get_comparison_symbol(threshold_type)
                 lines.append(f"     Actual: {actual} {comparison} {threshold_value}")
 
+            # A pluggable validator's explanation, which is the only content a
+            # failure over a non-numeric value has.
+            message = v.get("message")
+            if message:
+                lines.append(f"     Reason: {message}")
+
         # Truncation notice
         total_violations = len(result.violations)
         if total_violations > max_violations:
@@ -357,6 +363,14 @@ class EmailOutput(OutputTarget):
                 comparison = html.escape(self._get_comparison_symbol(threshold_type))
                 html_parts.append(
                     f"        Actual: {actual} {comparison} {threshold_value}"
+                )
+
+            # Escaped like everything else on this path - a validator writes
+            # this message and it can quote the offending value.
+            message = v.get("message")
+            if message:
+                html_parts.append(
+                    f"        <br>Reason: {html.escape(str(message))}"
                 )
 
             html_parts.append("      </div>")
