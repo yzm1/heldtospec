@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 466 |
+| Numbered findings recorded chronologically | 467 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15858,3 +15858,39 @@ directions: the error names what the user wrote, the canonical name survives, th
 still runs. A fifth derives the scope list from `_SCOPE_REGISTRY` and fails on any
 registered scope missing from the sweep, so a new one cannot slip through
 untested.
+
+
+**Finding 467 — MEDIUM (fixed): a metric scored 100.0 on a column it could not
+read.** `research_source_hallucination_proxy` returned **100.0** for a numeric
+column, and its own details said `checked_count: 0`. Three values entered the
+loop, every one was skipped by `isinstance(cit, str)`, and the percentage fell
+through to `100.0 if checked_count == 0`. Higher is better for this metric and it
+is gated with `min:`, so a column containing no sources at all passed a
+"sources look plausible" gate perfectly.
+
+**The distinction the fix rests on:** the metric *documents* returning 100.0 for
+an empty column, vacuously, and that case is untouched. There is a real
+difference between "no data" and "data this metric cannot read". The second is
+inapplicability, which the project already has an answer for — `None`, which
+skips the threshold with a warning instead of satisfying it.
+
+**Found by asymmetry, again.** `email_format`, `url_format`, `uuid_format`,
+`phone_format` and `json_parseable` all return `None` on a numeric column. Six
+metrics that should behave alike given one input; the one that answered
+differently was the finding. No reading of the metric was needed to locate it —
+only to confirm it.
+
+**The general rule turned out to be derivable, which is the more valuable half.**
+*A metric whose own details say it examined zero items has measured nothing, and
+a number it returns anyway is indistinguishable from a real measurement to every
+threshold in the system.* That is finding 435's principle — a metric that cannot
+produce a number must say so rather than hand back one that looks real —
+expressed as something checkable across the whole registry. Swept over every
+runnable column metric against both dtypes: this was the only instance, and it is
+now guarded so it cannot be the second.
+
+**Tests: 86 added, 2 with teeth.** Four pin the specific metric's cases —
+declined when unreadable, 100.0 when genuinely empty, 100.0 for real citations,
+0.0 for text it can read but judges implausible, that last one guarding against
+over-correction. Five pin the sibling group so it cannot drift apart. The rest
+are the derived sweep, parametrised over the registry rather than a list.

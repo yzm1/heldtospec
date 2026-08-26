@@ -394,9 +394,32 @@ class ResearchSourceHallucinationProxy:
             ):
                 plausible_count += 1
 
-        percent_plausible = (
-            (plausible_count / checked_count) * 100.0 if checked_count > 0 else 100.0
-        )
+        if checked_count == 0:
+            # The column held values and none of them were strings, so nothing
+            # was examined. That is not the documented empty-column case above:
+            # there really was data, and this metric could not read it.
+            #
+            # Reporting 100.0 here says "every source looks plausible" about a
+            # column containing no sources, and 100.0 passes the `min:` gate the
+            # metric is designed for. Every sibling string metric -
+            # email_format, url_format, uuid_format, phone_format,
+            # json_parseable - returns None on the same input, which skips the
+            # threshold with a warning rather than satisfying it.
+            return MetricResult(
+                value=None,
+                error=(
+                    f"{self.name} found no text to check in a column of "
+                    f"{len(citations)} value(s); it expects citation strings."
+                ),
+                details={
+                    "checked_count": 0,
+                    "count": 0,
+                    "plausible_count": 0,
+                    "basis": "distinct_citations",
+                },
+            )
+
+        percent_plausible = (plausible_count / checked_count) * 100.0
 
         return MetricResult(
             value=round(percent_plausible, 2),
