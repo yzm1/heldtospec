@@ -425,7 +425,9 @@ def _plan_task(
     available_columns = [name for name, _dtype in source.schema] if source else []
     if source is None:
         parsed_options = scope._parse_and_validate_options_structure(  # noqa: SLF001
-            task.scope_options or {}, task.name
+            task.scope_options or {},
+            task.name,
+            configured_scope=task.scope,
         )
         resolved_columns: list[str] = []
     else:

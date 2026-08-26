@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 465 |
+| Numbered findings recorded chronologically | 466 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15820,3 +15820,41 @@ inside itself, because the file is already written by then; declaring the
 failing output first shows `configured_output:junit -> failure` recorded exactly
 as intended. The test that covers this says so, so the next reader does not
 re-derive it as a bug.
+
+
+**Finding 466 — LOW (fixed): a `scope_options` error named a scope the user had
+not written.** Several scope names are aliases, and the message reported only
+the canonical one:
+
+```
+scope: grouped                 ->  Invalid 'scope_options' for 'per_group' scope
+scope: slice_column_iterative  ->  Invalid 'scope_options' for 'column_range' scope
+```
+
+Four of the seventeen registered scopes behaved this way, so someone grepping
+their own config for the name in the error found nothing. Both names are now
+shown — `'grouped' (alias of 'per_group')` — because the canonical name is what
+the documentation indexes on, and a scope written under its canonical name is
+not told it is an alias of itself.
+
+**The sweep that found it verified the other sixteen clean.** All seventeen
+scopes were run with no `scope_options` at all: every one either ran cleanly
+(seven need none) or failed at config time with a clear message and exit 1. None
+failed late, crashed, or reported a configuration mistake as a runtime error.
+That is the asymmetry technique's real return — one small defect and sixteen
+confirmations, from a single sweep.
+
+**My first fix did not work, and checking is the only reason I know.** I added
+the alias note to `Scope._parse_and_validate_options_structure`, re-ran the
+probe, and the output was byte-identical. `planning.py` calls that private
+method *directly* on the branch where the source has not been inspected yet, and
+that call site did not pass the new argument. Two call sites, one updated — the
+same shape as findings 458 through 462, and it would have shipped as a silent
+no-op had I trusted the edit instead of re-running the command.
+
+**Tests: 38 added, 8 with teeth.** Parametrised over all seventeen scopes in four
+directions: the error names what the user wrote, the canonical name survives, the
+"alias of" note appears *only* for a real alias, and a scope needing no options
+still runs. A fifth derives the scope list from `_SCOPE_REGISTRY` and fails on any
+registered scope missing from the sweep, so a new one cannot slip through
+untested.

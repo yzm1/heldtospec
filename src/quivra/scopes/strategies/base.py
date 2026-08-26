@@ -20,13 +20,29 @@ class Scope(ABC):
     provides_capabilities: set[ScopeCapability]
 
     def _parse_and_validate_options_structure(
-        self, strategy_options_dict: dict[str, Any], task_name_for_error: str
+        self,
+        strategy_options_dict: dict[str, Any],
+        task_name_for_error: str,
+        configured_scope: str | None = None,
     ) -> BaseScopeOptions:
         try:
             return self.options_model(**strategy_options_dict)
         except PydanticValidationError as e:
+            # Name the scope the user actually wrote. Several scope names are
+            # aliases, and the message reported only the canonical one:
+            #
+            #   scope: grouped                 -> "for 'per_group' scope"
+            #   scope: slice_column_iterative  -> "for 'column_range' scope"
+            #
+            # so someone grepping their config for the name in the error found
+            # nothing. The canonical name is still shown, because that is what
+            # the documentation indexes on.
+            scope_label = f"'{self.scope_name}'"
+            if configured_scope and configured_scope != self.scope_name:
+                scope_label = f"'{configured_scope}' (alias of '{self.scope_name}')"
             raise ConfigError(
-                f"Invalid 'scope_options' for '{self.scope_name}' scope in task '{task_name_for_error}'. Details: {e}"
+                f"Invalid 'scope_options' for {scope_label} scope in task "
+                f"'{task_name_for_error}'. Details: {e}"
             ) from e
 
     @abstractmethod
@@ -42,7 +58,9 @@ class Scope(ABC):
         self, task_config: AnalysisTask, available_columns: list[str]
     ) -> BaseScopeOptions:
         parsed_opts = self._parse_and_validate_options_structure(
-            task_config.scope_options or {}, task_config.name
+            task_config.scope_options or {},
+            task_config.name,
+            configured_scope=task_config.scope,
         )
         self.validate_options_against_schema(
             parsed_opts, available_columns, task_config.name
