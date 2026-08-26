@@ -20,7 +20,7 @@ inventoried the then-current 249 tracked Python files under `src/quivra`, parsed
 every file with the Python AST, ran the static gates and full test suite, and
 manually re-read each file. One inert helper was subsequently deleted, leaving
 248 paths at that checkpoint. Four runtime files were subsequently added and
-reviewed, bringing the current inventory to 252 tracked files (45,181 lines).
+reviewed, bringing the current inventory to 252 tracked files (45,225 lines).
 Every current path has an inline **Codex rescan** marker; the deleted helper
 retains a historical marker so its removal is auditable. Findings and
 follow-ups are recorded beside affected files rather than in a detached
@@ -31,7 +31,7 @@ collection failed because `tests/integration/test_remote_sources.py` imported
 four modules through `src.quivra`, which is not an installed package path. The
 test now imports the public `quivra` package and is included in the full run.
 
-- **Inventory:** 252 tracked Python files under `src/quivra`, 45,181 LOC. The
+- **Inventory:** 252 tracked Python files under `src/quivra`, 45,225 LOC. The
   earlier 255/35,459 and 249/41,022 figures were snapshots taken with different
   path globs and are not current inventory claims. The LOC figure is counted
   from **HEAD**, so syncing it *before* committing a source change records the
@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 448 |
+| Numbered findings recorded chronologically | 449 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15061,3 +15061,67 @@ rule in prose was not the fix. The script recomputes both figures from HEAD and
 rewrites them; `--check` reports and exits 1 without writing, for a hook. It
 fails loudly if the document's wording changes rather than silently matching
 nothing, which is the failure mode a regex-based fixer usually has.
+
+
+**Finding 449 — MEDIUM (fixed): five metrics took a mandatory argument and
+declared no parameters at all, which quietly removed them from a property
+sweep that counted them as covered.** `@register(parameters={...})` is the
+registry's machine-readable description of what a metric needs. These five used
+the bare decorator:
+
+```python
+@register
+class SchemaMatch:
+    def __call__(self, df, expected_schema): ...
+```
+
+`schema_match`, `column_existence`, `no_extra_columns`, `schema_drift` and
+`primary_key_valid` each documented the argument in a docstring and nowhere a
+program could read it.
+
+**The cost landed in the test suite rather than the product.**
+`tests/property/test_no_metric_returns_a_silent_nan.py` picks the metrics it can
+run by excluding anything with a *declared* required parameter. With nothing
+declared, all five looked runnable, were called with a bare frame, raised
+`MetricError`, and were swallowed by that file's `except Exception: return` —
+correct for its own contract, but it meant five metrics counted toward a sweep
+that never exercised them. 52 metrics selected, 47 actually swept.
+
+This is the vacuity trap of findings 413, 417 and 429 reached from a new
+direction. There the check had nothing to check. Here the check had subjects
+that quietly excused themselves, and the count looked healthy throughout.
+
+**How it was found:** not by reading the registry. I was sweeping every metric
+against pathological inputs — empty, all-null, single-value, constant, mixed
+infinities — expecting to find crashes on unusual data. Six metrics raised on
+*every* shape including well-formed ones, which is not a data-shape failure at
+all. Chasing why a metric fails on good data is what exposed the metadata gap.
+The sixth, `judge_expert_score_consistency`, turned out to be correct: it
+requires two named columns and says so clearly.
+
+**The first version of the guard was wrong and reported nine false positives.**
+I derived "user parameter" from a hand-written list of names to skip (`df`,
+`frame`, `lf`, ...), which flagged `references`, `df_slice`, `sources_lf`, `X`
+and `y`. Reading `execution/runner.py` showed the actual rule: the runtime
+supplies the data input **positionally** — one frame, or the predictor/target
+pair — and injects `references` and `streaming` **by name** when the signature
+accepts them. Everything else is the user's. Derived that way, the sweep is
+clean. A guard whose notion of correctness I had invented would have been worse
+than none.
+
+**Tests: 5 added, 2 with teeth.** The contract test asserts every mandatory
+argument is declared, and the converse — no metric declares a parameter its
+signature cannot accept (a config option the user can set and the metric never
+sees), with `**kwargs` metrics exempted since they legitimately accept anything.
+The sweep now also asserts that every metric it selects either runs or is named
+in an explicit list with a reason, and fails when a named one starts working, so
+the list cannot rot into a permanent excuse.
+
+**Observation, not a finding:** `tests/property/test_no_metric_returns_a_silent_
+nan.py` appears in the shared git index as a staged deletion (`D `) with an
+untracked worktree copy (`??`), while its content is byte-identical to HEAD.
+That is the shared-index race, not anyone deleting work — no content was
+rewritten. Commits made here use a private `GIT_INDEX_FILE` seeded from HEAD, so
+the file stays tracked in anything committed from this session. The shared index
+was left alone rather than "repaired", since another session may be mid-operation
+on it.
