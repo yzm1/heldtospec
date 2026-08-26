@@ -24,7 +24,7 @@ from .config.utils import parse_metric_spec
 from .errors import ExitCode
 from .metric_result import MetricResult, json_safe
 from .progress import ProgressCallback
-from .registry import get_metric_metadata
+from .registry import _reject_silent_nan, get_metric_metadata
 from .registry import metrics as get_metric_funcs
 from .timeout import NullTimeoutContext, TimeoutContext
 
@@ -113,6 +113,22 @@ def _process_metric_result(
     Returns a dict with 'value' and optionally 'details' and 'error'.
     """
     output: dict[str, Any] = {}
+
+    # Every evaluation path funnels through here, which is the point: the
+    # registry's `_reject_silent_nan` wraps `metric_callable`, so it covered the
+    # individual path and *not* the batched one, where `_evaluate_batched_metrics`
+    # builds `MetricResult(value=val)` straight from a Polars row.
+    #
+    # Batching is on by default, so the guard finding 435 installed was bypassed
+    # in the default configuration. On a column mixing +inf and -inf,
+    # `column_mean`, `column_sum` and `column_stddev` each returned NaN with no
+    # error; the same config with `--no-batch-metrics` reported a metric error.
+    # Exit 0 against exit 6, decided by an optimisation flag.
+    #
+    # Applying it here covers slice, iterative-column, predictor/target and
+    # batched alike, and it is idempotent - a result already rejected has
+    # `value=None` and an `error`, so a second pass does nothing.
+    result = _reject_silent_nan(result, metric_name)
 
     if result.error:
         # Backward compatibility: value starts with "ERROR:"
