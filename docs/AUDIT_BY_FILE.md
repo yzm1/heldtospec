@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 473 |
+| Numbered findings recorded chronologically | 474 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -16142,3 +16142,48 @@ and `Baseline=1.0000`, either of which fails under self-inclusion.
 properties above, one asserts that comparison without `--store-results` leaves
 history untouched — if reading history also wrote to it, every check would move
 the baseline it had just used.
+
+
+**Finding 474 — MEDIUM (fixed): a contract breach was reported as a quivra bug.**
+`quivra contract verify` compares data against a contract, and data that has
+drifted from the contract is the whole point of the command. Three kinds of drift
+were classified three different ways:
+
+```
+values out of the contract's range   ->  exit 3   (violation)
+a column the contract requires gone  ->  exit 5   (UNEXPECTED_ERROR)
+data matching the contract           ->  exit 0
+```
+
+Exit 5 renders as "Verification execution failed", and `docs/CLI.md` documents it
+as "Unexpected internal error" — the code that invites the user to file a bug
+report. A renamed or dropped column is the most ordinary contract breach there
+is.
+
+**The cause was a blanket `except Exception`** around the whole verification. The
+missing column raises `ConfigError` out of planning carrying a genuinely useful
+message — `column pattern 'amount' matches no resolved column. Available: ['id',
+'total']` — which was then filed under the wrong exit code. The message is
+unchanged; only the classification moved, to exit 3, the same code the
+out-of-range case already returned.
+
+**Found by asking a command what it does when its input is wrong**, then noticing
+two answers to the same question. The out-of-range case establishes what a breach
+should look like; the schema case answered differently, and the disagreement is
+the finding — the technique from findings 463, 464 and 466 applied within a single
+command rather than across a group.
+
+Same family as 439 (a timeout reported as a config error), 464 (an empty data file
+reported as a broken config) and 469: a foreseeable user situation reported as
+something else, sending the wrong person to investigate. A CI job routing exit 5
+to whoever maintains quivra, and exit 3 to whoever owns the data, had this
+backwards.
+
+**Tests: 6 added, 3 with teeth.** One asserts the premise — a contract generated
+from a dataset must accept that dataset — since a contract that rejected its own
+source data would make every failure below meaningless. One pins the
+out-of-range case as the reference. One states the defect as a comparison: both
+breaches must be classified alike. Two check what reclassifying could have cost —
+that the missing column and the columns actually present are still named, and
+that the panel says "Data does not match contract" rather than describing the
+tool as having failed.

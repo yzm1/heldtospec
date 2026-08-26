@@ -128,6 +128,28 @@ def verify_contract(contract_path: Path, data_path: Path) -> int:
 
         return exit_code
 
+    except ConfigError as e:
+        # Data that does not match the contract is the situation this command
+        # exists to detect, not a bug in quivra. A contract naming a column the
+        # data no longer has raises ConfigError out of planning:
+        #
+        #   Task 'contract_check_3' column pattern 'amount' matches no resolved
+        #   column. Available: ['id', 'total']
+        #
+        # which the blanket handler below reported as exit 5, UNEXPECTED_ERROR -
+        # "This may be a bug. Please report it." A renamed or dropped column is
+        # the most ordinary contract breach there is, and it is a violation:
+        # exit 3, the same code the out-of-range case already returns.
+        console.print(
+            Panel(
+                f"[red]✗ Data does not match contract "
+                f"'{contract_file.contract.name}'[/red]\n\n{e}",
+                title="Contract Verification Failed",
+                border_style="red",
+            )
+        )
+        return ExitCode.THRESHOLD_VIOLATION
+
     except Exception as e:
         console.print(
             Panel(f"[red]Verification execution failed:[/red] {e}", style="red")
