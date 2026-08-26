@@ -223,7 +223,21 @@ class StdoutOutput(OutputTarget):
         #
         # The first crashed the run (IC-52); the second is the quieter half -
         # data that silently restyles the table it appears in.
-        table = Table(title="Validation Results")
+        # Say in the title when only part of the data was read. A sampled run
+        # printed this table exactly like a full one - `row_count 100.0` over a
+        # 10,005-row file, with a clean exit and nothing to suggest the gate had
+        # seen 1% of it. Finding 453 put the fact in the JSON envelope; a person
+        # reading the terminal never opens that.
+        sampling = (getattr(result, "metadata", None) or {}).get("sampling")
+        title = "Validation Results"
+        if sampling:
+            run = sampling.get("run") or {}
+            if run:
+                title += f" (SAMPLED: {run.get('strategy')}, {run.get('size')} rows)"
+            else:
+                sampled_sources = ", ".join(sorted(sampling.get("sources") or {}))
+                title += f" (SAMPLED sources: {sampled_sources})"
+        table = Table(title=Text(title))
 
         # Add columns with styling for passed column
         passed_col_idx = None

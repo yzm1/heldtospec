@@ -639,7 +639,23 @@ def _persist_history(result: ValidationResult, store: ResultStore) -> int:
         config_hash=result.config_identity or "unknown",
         status=RUN_STATUS_BY_EXIT_CODE.get(ExitCode(result.exit_code), "unknown"),
         duration_ms=int(float(result.metadata.get("duration_seconds", 0.0)) * 1000),
-        metadata={"project_name": "default", "environment": "local"},
+        # Carry the sampling record into history. Without it a run that
+        # examined 100 of 10,005 rows was stored beside full runs with nothing
+        # to tell them apart, and `get_metric_history` - which filters on
+        # source, metric and column, not on how the run was executed - returned
+        # `[100.0, 10005.0, 10005.0, 10005.0]` as one baseline series. That does
+        # not merely add an outlier: it inflates the deviation so far that a
+        # genuine drop stops looking anomalous. One sampled run silently
+        # disables anomaly detection for that metric.
+        metadata={
+            "project_name": "default",
+            "environment": "local",
+            **(
+                {"sampling": result.metadata["sampling"]}
+                if result.metadata.get("sampling")
+                else {}
+            ),
+        },
     )
 
     metric_results: list[HistoricalMetricResult] = []

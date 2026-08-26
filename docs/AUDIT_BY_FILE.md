@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 453 |
+| Numbered findings recorded chronologically | 454 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -15317,3 +15317,52 @@ One covers each route. One asserts the key is absent on a full run, because a
 field that is always present says nothing when it appears. And one pins that
 `plan_id` and `config_identity` keep separating the two runs, since that is what
 stops a history store from comparing across them.
+
+
+**Finding 454 — HIGH (fixed): a sampled run entered the baseline that full runs
+are judged against, and a single one silently disabled anomaly detection for
+that metric.** Finding 453 made the *result* say it was sampled. This is the
+same gap one layer down: `_persist_history` recorded only
+`{"project_name": "default", "environment": "local"}`, so the fact was dropped
+on the way into the database even once the result carried it. And
+`get_baseline_metric` filters on source, metric and column — not on how the run
+was executed.
+
+Three full runs then one `--sample --sample-size 100`, over a 10,005-row file:
+
+```
+baseline series for row_count -> [100.0, 10005.0, 10005.0, 10005.0]
+```
+
+**That is not one outlier among four.** It inflates the deviation far enough
+that a genuine drop stops registering — the sampled run does not raise a false
+alarm, it removes the alarm. The failure mode looks exactly like everything
+being fine, which is the family this audit keeps returning to.
+
+The sampled value is still stored. It is excluded from the baseline, not
+deleted: the run happened and its record is real; it just cannot serve as
+evidence about a dataset it only partly read. Rows written before the marker
+existed have no `sampling` key and count as full runs — correct, since there was
+no way to sample them unnoticed *and* record it, and unsampled is what they
+overwhelmingly are.
+
+**The human surface was still silent, too.** 453 put the fact in the JSON
+envelope, which is where machines look. A developer watching the terminal saw a
+table titled "Validation Results" showing `row_count 100.0` over a 10,005-row
+file with a clean exit. The title now reads
+`Validation Results (SAMPLED: head, 100 rows)`, or names the sampled sources when
+the subsetting came from a per-file `sampling:` block with no flag on the command
+line.
+
+**Tests: 8 added, 4 with teeth.** The history tests assert the premise first —
+that a sampled run really was stored, and that its value really is in the table —
+because a fixture that failed to produce one would make every later assertion
+vacuous. One covers backward compatibility with pre-marker databases. Two assert
+the converse everywhere it matters: a full run is not labelled, since a label
+that always appears means nothing.
+
+**A test-hygiene note worth keeping.** The first version leaked `sqlite3`
+connections, which surfaced as `multiple unraisable exception warnings` failing a
+*different* test in the same file while each passed alone. Reading the failure as
+a product bug would have been the natural mistake; the connections are now closed
+through `contextlib.closing`.

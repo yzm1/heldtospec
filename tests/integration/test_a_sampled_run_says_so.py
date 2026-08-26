@@ -159,3 +159,61 @@ outputs:
     assert sampling, "a source was sampled in YAML and the result did not say so"
     assert sampling["run"] is None
     assert sampling["sources"]["s.a"]["size"] == 100
+
+
+class TestThePersonReadingTheTerminalIsToldToo:
+    """The JSON envelope is for machines. A developer watching the terminal sees
+    a table titled "Validation Results" and an exit code, and finding 453 left
+    that surface saying exactly what a full run says.
+    """
+
+    def _stdout(self, tmp_path, data, label, *flags):
+        config = tmp_path / f"{label}.yaml"
+        config.write_text(
+            f"""sources:
+  - name: s
+    files: [{{alias: a, path: {data}}}]
+validate:
+  - {{name: t, dataset: s, scope: table, checks: [row_count]}}
+""",
+            encoding="utf-8",
+        )
+        return subprocess.run(
+            [sys.executable, "-m", "quivra", "-c", str(config), *flags],
+            cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+        ).stdout
+
+    def test_the_summary_says_sampled(self, clean_then_dirty, tmp_path):
+        output = self._stdout(
+            tmp_path, clean_then_dirty, "t1", "--sample", "--sample-size", "100"
+        )
+        assert "SAMPLED" in output
+        assert "100 rows" in output
+
+    def test_a_full_run_is_not_labelled(self, clean_then_dirty, tmp_path):
+        """Otherwise the label stops meaning anything."""
+        output = self._stdout(tmp_path, clean_then_dirty, "t2")
+        assert "Validation Results" in output
+        assert "SAMPLED" not in output
+
+    def test_per_file_sampling_names_the_source(self, clean_then_dirty, tmp_path):
+        """No run-level flag here, so the label has to come from the config."""
+        config = tmp_path / "t3.yaml"
+        config.write_text(
+            f"""sources:
+  - name: s
+    files:
+      - alias: a
+        path: {clean_then_dirty}
+        sampling: {{strategy: head, size: 100, seed: 42}}
+validate:
+  - {{name: t, dataset: s, scope: table, checks: [row_count]}}
+""",
+            encoding="utf-8",
+        )
+        output = subprocess.run(
+            [sys.executable, "-m", "quivra", "-c", str(config)],
+            cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+        ).stdout
+        assert "SAMPLED" in output
+        assert "s.a" in output

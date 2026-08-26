@@ -152,6 +152,18 @@ class ResultStore:
         Get recent numeric values for a specific metric to calculate a baseline.
         Returns list of floats (most recent first).
         """
+        # Sampled runs are excluded. This query filters on source, metric and
+        # column but not on how the run was executed, so a `--sample` run stored
+        # alongside full ones joined the same series: `row_count` came back as
+        # [100.0, 10005.0, 10005.0, 10005.0]. That is not one outlier among
+        # four - it inflates the deviation far enough that a genuine drop stops
+        # registering, so a single sampled run silently disables anomaly
+        # detection for that metric.
+        #
+        # Matched on the stored run metadata. Rows written before that was
+        # recorded have no `sampling` key and are treated as full runs, which is
+        # right: there was no way to sample them unnoticed *and* record it, and
+        # unsampled is what they overwhelmingly are.
         query = """
             SELECT metric_value
             FROM metric_results mr
@@ -159,6 +171,7 @@ class ResultStore:
             WHERE mr.source_name = ?
               AND mr.metric_name = ?
               AND mr.metric_value IS NOT NULL
+              AND (r.metadata IS NULL OR json_extract(r.metadata, '$.sampling') IS NULL)
         """
         params: list[str | int] = [source_name, metric_name]
 
