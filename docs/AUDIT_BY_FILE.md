@@ -20,7 +20,7 @@ inventoried the then-current 249 tracked Python files under `src/quivra`, parsed
 every file with the Python AST, ran the static gates and full test suite, and
 manually re-read each file. One inert helper was subsequently deleted, leaving
 248 paths at that checkpoint. Four runtime files were subsequently added and
-reviewed, bringing the current inventory to 252 tracked files (45,027 lines).
+reviewed, bringing the current inventory to 252 tracked files (45,054 lines).
 Every current path has an inline **Codex rescan** marker; the deleted helper
 retains a historical marker so its removal is auditable. Findings and
 follow-ups are recorded beside affected files rather than in a detached
@@ -31,7 +31,7 @@ collection failed because `tests/integration/test_remote_sources.py` imported
 four modules through `src.quivra`, which is not an installed package path. The
 test now imports the public `quivra` package and is included in the full run.
 
-- **Inventory:** 252 tracked Python files under `src/quivra`, 45,027 LOC. The
+- **Inventory:** 252 tracked Python files under `src/quivra`, 45,054 LOC. The
   earlier 255/35,459 and 249/41,022 figures were snapshots taken with different
   path globs and are not current inventory claims. The LOC figure is counted
   from **HEAD**, so syncing it *before* committing a source change records the
@@ -111,7 +111,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 444 |
+| Numbered findings recorded chronologically | 446 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -14891,3 +14891,78 @@ dead config that reads as coverage; deleting the `windowed` entry fails it. The
 third guards the guard: an evaluator with no stated capability requirement fails
 rather than dropping every scope that uses it out of the check, which is the
 vacuity trap from finding 429 pre-empted rather than repeated.
+
+
+**Finding 445 — HIGH (fixed): a validator that reached a verdict had it thrown
+away when the value was not a number.** `apply_validators` ended with:
+
+```python
+numeric_value = _coerce_numeric_value(row.get("value"))
+if numeric_value is None:
+    logger.warning(...)   # and the failure is gone
+    continue
+```
+
+A *skip* is handled earlier in the same loop and a *pass* returns early, so
+everything reaching that branch is a validator that had already decided the data
+was bad. Dropping it meant a custom validator failing on a string metric result
+— a schema-drift payload, a JSON blob, an `"ERROR: ..."` string — produced no
+violation and the run exited 0. The only trace was a `WARNING`, in the log of a
+green build, which is where finding 443 established nobody looks.
+
+This is the family of 399, 434 and 435 — a gate that cannot be evaluated
+passing in silence — but a step worse. There the gate could not be applied. Here
+it *was* applied, it failed, and the answer was discarded for a formatting
+reason: `ThresholdViolation.value` was typed `float`.
+
+**Reachable only through the documented plugin surface**, which is why it
+survived: the five built-in validators all *skip* on non-numeric input rather
+than fail, so no bundled configuration can reach the branch. `register_validator`
+is a documented extension point with a worked example in the module docstring,
+so a third-party validator over a non-numeric metric is exactly the intended use
+— and precisely the case that was silently discarded.
+
+Fixed by widening `value` and `threshold` to `float | str | None`. Every
+consumer — `cli/errors.py`, `evaluator.py`, `results.py`, `api.py` — formats
+these with `str()` or an f-string; none does arithmetic, checked before changing
+the type. `_violation_from_outcome` now skips its bound comparisons for a
+non-numeric value and falls through to the branch that names the validator and
+carries the reason in `message`, which already existed. mypy is clean across all
+252 files.
+
+**Tests: 5 added, 3 with teeth.** The failure is reported; it carries both the
+value and the reason; a *passing* validator still reports nothing, so widening
+the type cannot manufacture violations; the numeric path keeps its bound and
+comparison unchanged; and the resulting violation survives rendering, because a
+violation nothing can display is not much better than a dropped one.
+
+**Finding 446 — MEDIUM (fixed): `_repr_html_` escaped two fields and
+interpolated the rest raw.** `TaskResult._repr_html_` escapes `task_name` and
+`error` with `html.escape`, then builds the violation list with a plain f-string:
+
+```python
+f"<li>{v.metric} ({v.column or 'table'}): {v.value} ..."
+```
+
+A violation's `column` is a column name read straight out of the data file. A
+Parquet or CSV whose header is `<img src=x onerror="alert(1)">` therefore
+executed script in any notebook that displayed the result. Confirmed by
+rendering it: the payload appears escaped twice, for the two fields that were
+handled, and once raw inside the `<li>`. `RunResult._repr_html_` had the same
+gap in `global_errors`, again sitting beside correctly-escaped fields.
+
+**The inconsistency is what makes this a defect rather than a decision.** The
+same method escapes some of its inputs and not others; nobody chooses that.
+
+Found while widening `ThresholdViolation.value` for finding 445: checking which
+consumers would see a string where they used to see a float meant reading all
+five of them, and this one was interpolating without escaping. The type change
+would have made it worse — a metric's string output is a second route for
+outside data to reach that line — so the two fixes belong together even though
+the escaping bug predates it.
+
+**Tests: 8 added, 6 with teeth.** Parametrised over all five violation fields
+rather than just `column`, plus `global_errors`; one pins the two fields that
+were *already* escaped so a refactor cannot quietly lose them; and one asserts
+ordinary output still reads correctly, since escaping that mangles normal values
+would be its own defect.
