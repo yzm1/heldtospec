@@ -13,6 +13,11 @@ from quivra.evaluator import (
 
 
 class TestBatchExecution:
+    def test_evaluate_batched_metrics_accepts_an_empty_batch(self):
+        lf = pl.DataFrame({"value": [1]}).lazy()
+
+        assert _evaluate_batched_metrics(lf, [], "test_task") == []
+
     def test_evaluate_batched_metrics_direct(self):
         """
         Verify that _evaluate_batched_metrics correctly executes list of expressions
