@@ -490,6 +490,37 @@ def test_getting_started_walkthrough_matches_runtime(tmp_path: Path) -> None:
     }
 
 
+def test_readme_quickstart_runs_from_a_fresh_source_checkout(tmp_path: Path) -> None:
+    text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    quickstart = text.split("\n## Quick-start (5 minutes)\n", 1)[1].split("\n---\n", 1)[
+        0
+    ]
+    yaml_match = re.search(r"```yaml\n(.*?)```", quickstart, flags=re.DOTALL)
+    assert yaml_match is not None
+
+    config_path = tmp_path / "my_config.yaml"
+    config_path.write_text(yaml_match.group(1), encoding="utf-8")
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "quivra",
+            "-c",
+            str(config_path),
+            "--format",
+            "json",
+        ],
+        cwd=REPO_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    rows = json.loads(completed.stdout)
+
+    assert rows
+    assert any(row["metric"] == "row_count" and row["value"] == 6 for row in rows)
+
+
 def test_custom_metric_integration_tutorial_executes(tmp_path: Path) -> None:
     """Run the guide's complete plugin example in an isolated interpreter."""
     text = (REPO_ROOT / "docs" / "CUSTOM_METRICS.md").read_text(encoding="utf-8")

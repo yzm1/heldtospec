@@ -35,7 +35,8 @@ sources:
   - name: my_data
     files:
       - alias: main
-        path: data/sales.csv
+        # Included in the source checkout, so this example runs as written.
+        path: examples/infer/data.csv
 
 validate:
   - name: quality_checks
