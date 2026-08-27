@@ -164,8 +164,8 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--baseline",
         type=Path,
-        default=Path("benchmark_baseline.json"),
-        help="Baseline report (default: benchmark_baseline.json)",
+        default=Path("benchmarks/benchmark_baseline.json"),
+        help="Baseline report (default: benchmarks/benchmark_baseline.json)",
     )
     parser.add_argument(
         "--tolerance-percent",

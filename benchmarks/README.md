@@ -17,7 +17,8 @@ python benchmarks/ci_runner.py
 
 It generates 10,000- and 100,000-row CSV and Parquet inputs under
 `benchmarks/data/`, prints timing and peak-memory measurements, and writes
-`benchmark_results.json` at the repository root.
+`benchmark_results.json` at the repository root. The reviewed baseline lives
+beside the benchmark implementation at `benchmarks/benchmark_baseline.json`.
 
 Compare that output with the committed baseline:
 

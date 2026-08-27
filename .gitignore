@@ -202,6 +202,7 @@ benchmarks/benchmarks/
 benchmarks/data/
 benchmarks/results/
 benchmarks/*.json
+!benchmarks/benchmark_baseline.json
 benchmarks/*.csv
 benchmarks/*.txt
 benchmark_results.json

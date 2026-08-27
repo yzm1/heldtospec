@@ -1,109 +1,286 @@
 {
-  "$schema": "https://raw.githubusercontent.com/yzm1/boundver/main/boundary.config.schema.json",
+  "$schema": "https://raw.githubusercontent.com/yzm1/boundver/v0.14.0/boundary.config.schema.json",
   "project": "quivra",
   "defaults": {
     "compat_mode": "semver_major_minor",
-    "verify_facets": [
-      "boundary"
-    ]
+    "verify_facets": ["boundary"]
   },
   "components": {
     "quivra": {
-      "path": "src/quivra",
+      "path": "src",
       "ecosystem": "python",
+      "note": "Core distribution source. The root manifest cannot be a component-local version source, so releases verify its version separately.",
+      "verify_facets": ["behavior", "boundary"],
       "version_source": null,
+      "consumers": [
+        "plugin-template",
+        "public-docs",
+        "quivra-cli",
+        "quivra-llm",
+        "quivra-metrics",
+        "quivra-ml",
+        "quivra-stats",
+        "release-automation"
+      ],
+      "external_consumers": ["python-api-users"],
       "boundary": {
         "provider": "python-exports",
+        "paths": ["quivra/__init__.py", "quivra/api.py", "quivra/stable.py"],
+        "note": "Documented Python API facade. Internal modules remain outside the boundary fingerprint."
+      },
+      "behavior": {
         "paths": [
-          "__init__.py",
-          "api.py",
-          "stable.py"
-        ],
-        "note": "Public API surface: the re-export facade, the documented api module, and the stable-API module. Internal modules move freely without tripping the boundary facet. Version lives in the repo-root pyproject.toml, which sits outside any legal component root (boundver forbids '..' escapes and root-level component paths). Left null deliberately: the boundary facet is what matters here. Revisit if this package ever gets its own manifest or release tags."
+          "quivra/__init__.py",
+          "quivra/actions.py",
+          "quivra/api.py",
+          "quivra/capabilities.py",
+          "quivra/config/**/*.py",
+          "quivra/errors.py",
+          "quivra/metric_result.py",
+          "quivra/plugin_contract.py",
+          "quivra/registry.py",
+          "quivra/results.py",
+          "quivra/stable.py",
+          "quivra/validation/**/*.py"
+        ]
       }
     },
     "quivra-metrics": {
       "path": "src/quivra/metrics",
       "ecosystem": "python",
+      "verify_facets": ["behavior", "boundary"],
       "version_source": null,
+      "consumers": ["public-docs", "quivra-cli"],
+      "external_consumers": ["metric-api-users"],
       "boundary": {
         "provider": "python-exports",
+        "paths": ["__init__.py"]
+      },
+      "behavior": {
+        "paths": ["**/*.py"]
+      }
+    },
+    "quivra-cli": {
+      "path": "src/quivra/cli",
+      "ecosystem": "python",
+      "verify_facets": ["behavior", "boundary"],
+      "version_source": null,
+      "consumers": ["public-docs", "release-automation"],
+      "external_consumers": ["cli-automation"],
+      "boundary": {
+        "provider": "path-hash",
+        "paths": ["help_text.py", "parser.py"],
+        "note": "The parser and help strings define the supported command-line surface."
+      },
+      "behavior": {
+        "paths": ["**/*.py"]
+      }
+    },
+    "plugin-template": {
+      "path": "src/quivra/cli/templates/plugin",
+      "ecosystem": "python",
+      "verify_facets": ["behavior", "boundary", "compat"],
+      "version_source": {
+        "file": "pyproject.toml",
+        "field": "project.version"
+      },
+      "external_consumers": ["plugin-authors"],
+      "boundary": {
+        "provider": "path-hash",
         "paths": [
-          "__init__.py"
-        ],
-        "note": "Built-in metric package, nested under the quivra namespace so the distribution no longer claims the generic top-level 'metrics' import name (taken on PyPI). Version comes from the repo-root pyproject.toml, outside any legal component root, so left null."
+          "README.md",
+          "pyproject.toml",
+          "src/quivra_example_plugin/__init__.py"
+        ]
+      },
+      "behavior": {
+        "paths": ["README.md", "pyproject.toml", "src/**/*.py", "tests/**/*.py"]
       }
     },
     "quivra-llm": {
       "path": "packages/quivra-llm",
       "ecosystem": "python",
+      "verify_facets": ["behavior", "boundary", "compat"],
       "version_source": {
         "file": "pyproject.toml",
         "field": "project.version"
       },
+      "external_consumers": ["llm-extension-users"],
       "boundary": {
         "provider": "python-exports",
-        "paths": [
-          "src/quivra_llm/__init__.py"
-        ]
+        "paths": ["src/quivra_llm/__init__.py"]
+      },
+      "behavior": {
+        "paths": ["pyproject.toml", "src/**/*.py"]
       }
     },
     "quivra-ml": {
       "path": "packages/quivra-ml",
       "ecosystem": "python",
+      "verify_facets": ["behavior", "boundary", "compat"],
       "version_source": {
         "file": "pyproject.toml",
         "field": "project.version"
       },
+      "external_consumers": ["ml-extension-users"],
       "boundary": {
         "provider": "python-exports",
-        "paths": [
-          "src/quivra_ml/__init__.py"
-        ]
+        "paths": ["src/quivra_ml/__init__.py"]
+      },
+      "behavior": {
+        "paths": ["pyproject.toml", "src/**/*.py"]
       }
     },
     "quivra-stats": {
       "path": "packages/quivra-stats",
       "ecosystem": "python",
+      "verify_facets": ["behavior", "boundary", "compat"],
       "version_source": {
         "file": "pyproject.toml",
         "field": "project.version"
       },
+      "external_consumers": ["statistics-extension-users"],
       "boundary": {
         "provider": "python-exports",
+        "paths": ["src/quivra_stats/__init__.py"]
+      },
+      "behavior": {
+        "paths": ["pyproject.toml", "src/**/*.py"]
+      }
+    },
+    "public-docs": {
+      "path": "docs",
+      "verify_facets": ["exact", "boundary"],
+      "version_source": null,
+      "external_consumers": ["documentation-readers"],
+      "boundary": {
+        "provider": "path-hash",
         "paths": [
-          "src/quivra_stats/__init__.py"
+          "API_VERSIONING.md",
+          "CLI.md",
+          "CONFIG_REFERENCE.md",
+          "CONTRACTS.md",
+          "CUSTOM_DATA_SOURCES.md",
+          "CUSTOM_METRICS.md",
+          "CUSTOM_OUTPUTS.md",
+          "CUSTOM_SCOPES.md",
+          "LIBRARY_USAGE.md",
+          "PLUGIN_API_VERSIONING.md",
+          "SECURITY.md",
+          "quivra-config-schema.json"
+        ]
+      }
+    },
+    "benchmark-contract": {
+      "path": "benchmarks",
+      "verify_facets": ["behavior", "boundary"],
+      "version_source": null,
+      "consumers": ["release-automation"],
+      "boundary": {
+        "provider": "path-hash",
+        "paths": ["benchmark_baseline.json", "check_regression.py"]
+      },
+      "behavior": {
+        "paths": [
+          "benchmark_baseline.json",
+          "check_regression.py",
+          "ci_runner.py",
+          "memory_utils.py"
+        ]
+      }
+    },
+    "quality-tooling": {
+      "path": "tools",
+      "verify_facets": ["exact", "boundary"],
+      "version_source": null,
+      "consumers": ["release-automation"],
+      "boundary": {
+        "provider": "path-hash",
+        "paths": [
+          "check_coverage.py",
+          "check_maintainability.py",
+          "check_todos.py",
+          "export_dependency_audit_requirements.py",
+          "normalize_distributions.py",
+          "verify_release_readiness.py"
+        ]
+      }
+    },
+    "ci-tool-profile": {
+      "path": "requirements",
+      "verify_facets": ["exact", "boundary"],
+      "version_source": null,
+      "consumers": ["release-automation"],
+      "boundary": {
+        "provider": "path-hash",
+        "paths": ["quality-tools.txt", "release-tools.txt"]
+      }
+    },
+    "release-automation": {
+      "path": ".github",
+      "verify_facets": ["exact", "boundary"],
+      "version_source": null,
+      "external_consumers": ["project-maintainers"],
+      "boundary": {
+        "provider": "path-hash",
+        "paths": [
+          "dependabot.yml",
+          "workflows/ci.yml",
+          "workflows/codeql.yml",
+          "workflows/nightly.yml",
+          "workflows/release.yml"
         ]
       }
     }
   },
   "slices": {
-    "core": {
-      "description": "The main distribution (quivra + its built-in metrics). Boundary-mode: trips when the public export surface changes, not on internal refactors.",
+    "core-boundary": {
+      "description": "Public Python, metric, and CLI contract surfaces.",
       "mode": "boundary",
-      "components": [
-        "quivra",
-        "quivra-metrics"
-      ]
+      "components": ["quivra", "quivra-cli", "quivra-metrics"]
     },
-    "satellites": {
-      "description": "Separately-versioned optional packages. Compat-mode: these carry their own pyproject version, so semver compatibility is meaningful here.",
+    "core-behavior": {
+      "description": "Runtime files that define core observable behavior.",
+      "mode": "behavior",
+      "components": ["quivra", "quivra-cli", "quivra-metrics"]
+    },
+    "satellite-compat": {
+      "description": "Compatibility families for separately versioned extension packages.",
       "mode": "compat",
+      "components": ["quivra-llm", "quivra-ml", "quivra-stats"]
+    },
+    "satellite-behavior": {
+      "description": "Observable implementations of separately distributed extensions.",
+      "mode": "behavior",
+      "components": ["quivra-llm", "quivra-ml", "quivra-stats"]
+    },
+    "plugin-contract": {
+      "description": "The generated plugin project copied by plugin authors.",
+      "mode": "behavior",
+      "components": ["plugin-template"]
+    },
+    "public-contracts": {
+      "description": "Every user-facing API, CLI, plugin-template, and documentation boundary.",
+      "mode": "boundary",
       "components": [
+        "plugin-template",
+        "public-docs",
+        "quivra",
+        "quivra-cli",
         "quivra-llm",
+        "quivra-metrics",
         "quivra-ml",
         "quivra-stats"
       ]
     },
-    "published": {
-      "description": "Everything that ships to PyPI. Boundary-mode because the core components take their version from the repo-root manifest and so have no per-component compat family.",
-      "mode": "boundary",
+    "release-integrity": {
+      "description": "Performance, quality, and workflow inputs required to make a release.",
+      "mode": "exact",
       "components": [
-        "quivra",
-        "quivra-metrics",
-        "quivra-llm",
-        "quivra-ml",
-        "quivra-stats"
+        "benchmark-contract",
+        "ci-tool-profile",
+        "quality-tooling",
+        "release-automation"
       ]
     }
   }

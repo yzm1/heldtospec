@@ -1,19 +1,33 @@
 {
-  "$schema": "https://raw.githubusercontent.com/yzm1/boundver/main/spec/boundary.lock.schema.json",
-  "schema": "boundary-lock/v2",
+  "$schema": "https://raw.githubusercontent.com/yzm1/boundver/v0.13.0/spec/boundary.lock.schema.json",
+  "schema": "boundary-lock/v3",
+  "config_contract": "boundver-semantic-config/v2",
+  "config_digest": "fd0dcf9da01e50538e85ec97983e4b7f72468c0b895e8e84ed1f1838608fe6a1",
   "project": "quivra",
   "components": {
     "quivra": {
       "version": null,
-      "path": "src/quivra",
+      "path": "src",
       "boundary_provider": "python-exports",
-      "boundary_provider_version": "1",
+      "boundary_provider_version": "3",
       "boundary_status": "ok",
-      "consumers": [],
+      "consumers": [
+        "plugin-template",
+        "public-docs",
+        "quivra-cli",
+        "quivra-llm",
+        "quivra-metrics",
+        "quivra-ml",
+        "quivra-stats",
+        "release-automation"
+      ],
+      "external_consumers": [
+        "python-api-users"
+      ],
       "fingerprints": {
-        "exact": "f7e212f6ae0076ab556357da8b43042821e7dd5aa2cc694bb3e1428e1044585a",
-        "behavior": null,
-        "boundary": "d003b23f412ba490bba0233ee735c1c30192bf3b37490d346a15acd6ed47c42c",
+        "exact": "182f491602236ef07dccb8e6606eb83965d1fc0eb43bf4143523627375c60a51",
+        "behavior": "0b286d5ac458b64f560f2750f04f9461d66d8431493d0f53618e4e2535310205",
+        "boundary": "0e698d759525fd7f1406711739129142f05807f68b29552e18627f3ab51e2b56",
         "compat": null
       },
       "semver": {
@@ -26,13 +40,19 @@
       "version": null,
       "path": "src/quivra/metrics",
       "boundary_provider": "python-exports",
-      "boundary_provider_version": "1",
+      "boundary_provider_version": "3",
       "boundary_status": "ok",
-      "consumers": [],
+      "consumers": [
+        "public-docs",
+        "quivra-cli"
+      ],
+      "external_consumers": [
+        "metric-api-users"
+      ],
       "fingerprints": {
-        "exact": "d6b2b5a4651a09be82ca43d87d00ba6cbe686eb8ad0634b36c9edf67f22ce298",
-        "behavior": null,
-        "boundary": "8df62e56b0943a44231e330a8451a5c35c6d65a89481938360a373febeba54d0",
+        "exact": "f9994a4f3ef7dc55943ef3e909aa096f270838e4294cf4b027db7fdf095b3d53",
+        "behavior": "fdffb95e553dddafe2279fb55e40344d2fcf62194d891d19ae979b31d1b98c4a",
+        "boundary": "1b9bcdad66bf769b54b66b7406e3753d594dc6e36f080a0ab3de63a360a69a67",
         "compat": null
       },
       "semver": {
@@ -41,17 +61,67 @@
         "exact_version": null
       }
     },
+    "quivra-cli": {
+      "version": null,
+      "path": "src/quivra/cli",
+      "boundary_provider": "path-hash",
+      "boundary_provider_version": "3",
+      "boundary_status": "ok",
+      "consumers": [
+        "public-docs",
+        "release-automation"
+      ],
+      "external_consumers": [
+        "cli-automation"
+      ],
+      "fingerprints": {
+        "exact": "700cca48b0c184dd83566f1604490efa7e63310399594c2967e94fc8fa3595b6",
+        "behavior": "58795abeff7bcfeefed2a258009fb606d98b87e7d7fdd6f472fbac9d612c0182",
+        "boundary": "582e1b8a3748e261768c49e99e3d7a3a4e33160bc9868693ed2354b4f0392714",
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
+    },
+    "plugin-template": {
+      "version": "0.1.0",
+      "path": "src/quivra/cli/templates/plugin",
+      "boundary_provider": "path-hash",
+      "boundary_provider_version": "3",
+      "boundary_status": "ok",
+      "consumers": [],
+      "external_consumers": [
+        "plugin-authors"
+      ],
+      "fingerprints": {
+        "exact": "f7df36d2c3634debc42e6adc77a59d42855cbfbb63664a594b293819ea9feffa",
+        "behavior": "ea7466eafa6fea826a9ed7c4fb2bfafb0795035f2433368949ff67c736b117fa",
+        "boundary": "c7578fa3db97128cf1403a47ef22086d534f12f391af4665539d5486b235a293",
+        "compat": "29eb4b0cf71e778ae9f5b6c0cc653bba2c4c8d601abfc0c5f9ecb4d88aea399c"
+      },
+      "semver": {
+        "compat_family": "0",
+        "api_surface": "0.1",
+        "exact_version": "0.1.0"
+      }
+    },
     "quivra-llm": {
       "version": "0.1.0",
       "path": "packages/quivra-llm",
       "boundary_provider": "python-exports",
-      "boundary_provider_version": "1",
+      "boundary_provider_version": "3",
       "boundary_status": "ok",
       "consumers": [],
+      "external_consumers": [
+        "llm-extension-users"
+      ],
       "fingerprints": {
-        "exact": "2b5ae85af4427137afac56451c74b9eea94e4e4ef325397c06c63c7f48c35ba4",
-        "behavior": null,
-        "boundary": "7a19735f6ca1980a8d80be91a46e8569b1f93a504f9d70bc10c398ca3681d73e",
+        "exact": "9498b15c3593ca4932e01a1b422258721005be37bf5a48e973a45d3d6954012e",
+        "behavior": "1bef3a9f0f1415ffb24e0f387e0552b662c202fcaff18f5a0914fa5c81cb495d",
+        "boundary": "a775fa0f2c245200fe08c44b994874efea1e1dd3d76ae5566a29e8860d46e836",
         "compat": "bf2316229446c61e801947298ea567039ce23dc5406e82aef4cac1b6982c46af"
       },
       "semver": {
@@ -64,13 +134,16 @@
       "version": "0.1.0",
       "path": "packages/quivra-ml",
       "boundary_provider": "python-exports",
-      "boundary_provider_version": "1",
+      "boundary_provider_version": "3",
       "boundary_status": "ok",
       "consumers": [],
+      "external_consumers": [
+        "ml-extension-users"
+      ],
       "fingerprints": {
-        "exact": "f2610bfda773545c277ec096fd96d59b7fcbf1ae5489ea84d14ff925265782fe",
-        "behavior": null,
-        "boundary": "5cdc6b0a1fd67f64b3ced027a1f67ccbd815e159cb3f476059f54c1844deb0a6",
+        "exact": "7698b21355d11a12a2816437503ae7c00b425a0b7f5e8ffac482535a5f76d95b",
+        "behavior": "a56b2af518e370b4967d7fd22c8a6b1fd6e7c12f726f9788982d77f7a5c31ad2",
+        "boundary": "ba7c8b65bf5c9d883c7d03ca7b88fd6159be5068720be0a31607cb27909508fd",
         "compat": "34a990407924c681db8401d2a54d2ab83831b75effa75c6ab364796b1054fdf4"
       },
       "semver": {
@@ -83,13 +156,16 @@
       "version": "0.1.0",
       "path": "packages/quivra-stats",
       "boundary_provider": "python-exports",
-      "boundary_provider_version": "1",
+      "boundary_provider_version": "3",
       "boundary_status": "ok",
       "consumers": [],
+      "external_consumers": [
+        "statistics-extension-users"
+      ],
       "fingerprints": {
-        "exact": "a0471170796235c3c37ecfe9a5d736e06a4134129ee72e15dd89783a7f70f71d",
-        "behavior": null,
-        "boundary": "6043f077b8f5a0f10280b05112d271fe4a31c1ab2e1b5713c67d9459edc5dd96",
+        "exact": "344e90611bf994d13eb3ec29591fbde440b86989023b9650b8351ec2afdbdd4f",
+        "behavior": "6c7c8e6c0aa46f37ac1fd52bebec66c4e063e7beb10838c4b230958c3601c3d6",
+        "boundary": "3e8dc2f743103108884480f85064e7b4ee11118c0ff179910032280320783fc3",
         "compat": "85d248aa948d7adde6746d839142567faec452b81ac0b27b23e4feee10dd1718"
       },
       "semver": {
@@ -97,24 +173,151 @@
         "api_surface": "0.1",
         "exact_version": "0.1.0"
       }
+    },
+    "public-docs": {
+      "version": null,
+      "path": "docs",
+      "boundary_provider": "path-hash",
+      "boundary_provider_version": "3",
+      "boundary_status": "ok",
+      "consumers": [],
+      "external_consumers": [
+        "documentation-readers"
+      ],
+      "fingerprints": {
+        "exact": "a263ce76b0abc5d428189bfb3811c569a169ebf814a813b08c81cc7b8fcf71f4",
+        "behavior": null,
+        "boundary": "bbe4d78d5ba970881cb09ddefc4c96789c237b8e978d8f78ada2729af9b16470",
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
+    },
+    "benchmark-contract": {
+      "version": null,
+      "path": "benchmarks",
+      "boundary_provider": "path-hash",
+      "boundary_provider_version": "3",
+      "boundary_status": "ok",
+      "consumers": [
+        "release-automation"
+      ],
+      "external_consumers": [],
+      "fingerprints": {
+        "exact": "9b749f44b1c665df55f68c5030ee1bb106799a3f58d3643ce7b6b1087aab9e6a",
+        "behavior": "12478916fdb5fb106bcec569c1b037eb5d0e2c56756dbacb4e3aad8ba49a755c",
+        "boundary": "76e7498711ef9137696981a979c579d4ec4e0d12422f41e4b672b62bdb7532f9",
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
+    },
+    "quality-tooling": {
+      "version": null,
+      "path": "tools",
+      "boundary_provider": "path-hash",
+      "boundary_provider_version": "3",
+      "boundary_status": "ok",
+      "consumers": [
+        "release-automation"
+      ],
+      "external_consumers": [],
+      "fingerprints": {
+        "exact": "a64b68334abac3e84625656aa9d9ba54f4e8d2dde5cd2f3d081411958b40cfc0",
+        "behavior": null,
+        "boundary": "3920caf9d7d6ccecd4caef312dd3697b8fced904eabbdb30f63af27ea9fa6e0d",
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
+    },
+    "ci-tool-profile": {
+      "version": null,
+      "path": "requirements",
+      "boundary_provider": "path-hash",
+      "boundary_provider_version": "3",
+      "boundary_status": "ok",
+      "consumers": [
+        "release-automation"
+      ],
+      "external_consumers": [],
+      "fingerprints": {
+        "exact": "698c518dc87a500270c36489009cb2c9f0353b223c98ec2ced1b8d451f9512b6",
+        "behavior": null,
+        "boundary": "f56e2b2c979cae92c64d2c14767de05f1e6061955c7c26498d9c68164bde1479",
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
+    },
+    "release-automation": {
+      "version": null,
+      "path": ".github",
+      "boundary_provider": "path-hash",
+      "boundary_provider_version": "3",
+      "boundary_status": "ok",
+      "consumers": [],
+      "external_consumers": [
+        "project-maintainers"
+      ],
+      "fingerprints": {
+        "exact": "8e3415d37a40d2d7392b0e26991967f9310ec7ff0b48b01decebd51b91cbba81",
+        "behavior": null,
+        "boundary": "482e1048b0ea7ac5f6d51120243968c5a7dc69e6290daf267be54e03b2a7737e",
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
     }
   },
   "slices": {
-    "core": {
-      "description": "The main distribution (quivra + its built-in metrics). Boundary-mode: trips when the public export surface changes, not on internal refactors.",
+    "core-boundary": {
+      "description": "Public Python, metric, and CLI contract surfaces.",
       "mode": "boundary",
       "components": [
         "quivra",
+        "quivra-cli",
         "quivra-metrics"
       ],
-      "fingerprint": "7308c3252c505b52d2fc6105ba0af47590cdd7006a37212521d933bd67d6c17f",
+      "fingerprint": "b86ed6dbd954591a27f0b8bb9879c5330a47334d35f7692733cde84cfef4bf48",
       "component_digests": {
-        "quivra": "d003b23f412ba490bba0233ee735c1c30192bf3b37490d346a15acd6ed47c42c",
-        "quivra-metrics": "8df62e56b0943a44231e330a8451a5c35c6d65a89481938360a373febeba54d0"
+        "quivra": "0e698d759525fd7f1406711739129142f05807f68b29552e18627f3ab51e2b56",
+        "quivra-cli": "582e1b8a3748e261768c49e99e3d7a3a4e33160bc9868693ed2354b4f0392714",
+        "quivra-metrics": "1b9bcdad66bf769b54b66b7406e3753d594dc6e36f080a0ab3de63a360a69a67"
       }
     },
-    "satellites": {
-      "description": "Separately-versioned optional packages. Compat-mode: these carry their own pyproject version, so semver compatibility is meaningful here.",
+    "core-behavior": {
+      "description": "Runtime files that define core observable behavior.",
+      "mode": "behavior",
+      "components": [
+        "quivra",
+        "quivra-cli",
+        "quivra-metrics"
+      ],
+      "fingerprint": "13bc099534999fe406347c153de102dbdf1cb31811e84c8bac0b32004eee5b5f",
+      "component_digests": {
+        "quivra": "0b286d5ac458b64f560f2750f04f9461d66d8431493d0f53618e4e2535310205",
+        "quivra-cli": "58795abeff7bcfeefed2a258009fb606d98b87e7d7fdd6f472fbac9d612c0182",
+        "quivra-metrics": "fdffb95e553dddafe2279fb55e40344d2fcf62194d891d19ae979b31d1b98c4a"
+      }
+    },
+    "satellite-compat": {
+      "description": "Compatibility families for separately versioned extension packages.",
       "mode": "compat",
       "components": [
         "quivra-llm",
@@ -128,23 +331,72 @@
         "quivra-stats": "85d248aa948d7adde6746d839142567faec452b81ac0b27b23e4feee10dd1718"
       }
     },
-    "published": {
-      "description": "Everything that ships to PyPI. Boundary-mode because the core components take their version from the repo-root manifest and so have no per-component compat family.",
+    "satellite-behavior": {
+      "description": "Observable implementations of separately distributed extensions.",
+      "mode": "behavior",
+      "components": [
+        "quivra-llm",
+        "quivra-ml",
+        "quivra-stats"
+      ],
+      "fingerprint": "5a682e450789cef4aef3e28fb3309ef0cc6c3d8f520fedc3d7295b4a003924a2",
+      "component_digests": {
+        "quivra-llm": "1bef3a9f0f1415ffb24e0f387e0552b662c202fcaff18f5a0914fa5c81cb495d",
+        "quivra-ml": "a56b2af518e370b4967d7fd22c8a6b1fd6e7c12f726f9788982d77f7a5c31ad2",
+        "quivra-stats": "6c7c8e6c0aa46f37ac1fd52bebec66c4e063e7beb10838c4b230958c3601c3d6"
+      }
+    },
+    "plugin-contract": {
+      "description": "The generated plugin project copied by plugin authors.",
+      "mode": "behavior",
+      "components": [
+        "plugin-template"
+      ],
+      "fingerprint": "08266c3c114c40472b56f4007d047f0ca2ec7ad19a5b871c154e992cae771554",
+      "component_digests": {
+        "plugin-template": "ea7466eafa6fea826a9ed7c4fb2bfafb0795035f2433368949ff67c736b117fa"
+      }
+    },
+    "public-contracts": {
+      "description": "Every user-facing API, CLI, plugin-template, and documentation boundary.",
       "mode": "boundary",
       "components": [
+        "plugin-template",
+        "public-docs",
         "quivra",
+        "quivra-cli",
         "quivra-llm",
         "quivra-metrics",
         "quivra-ml",
         "quivra-stats"
       ],
-      "fingerprint": "e217f716b1b9d8f5745d74165992cdb24c0075b6c44b773082ffd2bc7dfbe281",
+      "fingerprint": "c5bf8a6474902881886a2bee2a0c91ce633891367e309188140fc04f719df8f0",
       "component_digests": {
-        "quivra": "d003b23f412ba490bba0233ee735c1c30192bf3b37490d346a15acd6ed47c42c",
-        "quivra-llm": "7a19735f6ca1980a8d80be91a46e8569b1f93a504f9d70bc10c398ca3681d73e",
-        "quivra-metrics": "8df62e56b0943a44231e330a8451a5c35c6d65a89481938360a373febeba54d0",
-        "quivra-ml": "5cdc6b0a1fd67f64b3ced027a1f67ccbd815e159cb3f476059f54c1844deb0a6",
-        "quivra-stats": "6043f077b8f5a0f10280b05112d271fe4a31c1ab2e1b5713c67d9459edc5dd96"
+        "plugin-template": "c7578fa3db97128cf1403a47ef22086d534f12f391af4665539d5486b235a293",
+        "public-docs": "bbe4d78d5ba970881cb09ddefc4c96789c237b8e978d8f78ada2729af9b16470",
+        "quivra": "0e698d759525fd7f1406711739129142f05807f68b29552e18627f3ab51e2b56",
+        "quivra-cli": "582e1b8a3748e261768c49e99e3d7a3a4e33160bc9868693ed2354b4f0392714",
+        "quivra-llm": "a775fa0f2c245200fe08c44b994874efea1e1dd3d76ae5566a29e8860d46e836",
+        "quivra-metrics": "1b9bcdad66bf769b54b66b7406e3753d594dc6e36f080a0ab3de63a360a69a67",
+        "quivra-ml": "ba7c8b65bf5c9d883c7d03ca7b88fd6159be5068720be0a31607cb27909508fd",
+        "quivra-stats": "3e8dc2f743103108884480f85064e7b4ee11118c0ff179910032280320783fc3"
+      }
+    },
+    "release-integrity": {
+      "description": "Performance, quality, and workflow inputs required to make a release.",
+      "mode": "exact",
+      "components": [
+        "benchmark-contract",
+        "ci-tool-profile",
+        "quality-tooling",
+        "release-automation"
+      ],
+      "fingerprint": "7836b8b827d6655afe9555e7751772a5069ff327ec7e511bf5059b321a8925e5",
+      "component_digests": {
+        "benchmark-contract": "9b749f44b1c665df55f68c5030ee1bb106799a3f58d3643ce7b6b1087aab9e6a",
+        "ci-tool-profile": "698c518dc87a500270c36489009cb2c9f0353b223c98ec2ced1b8d451f9512b6",
+        "quality-tooling": "a64b68334abac3e84625656aa9d9ba54f4e8d2dde5cd2f3d081411958b40cfc0",
+        "release-automation": "8e3415d37a40d2d7392b0e26991967f9310ec7ff0b48b01decebd51b91cbba81"
       }
     }
   }

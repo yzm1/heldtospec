@@ -63,12 +63,18 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install ruff
+          python -m pip install -r requirements/quality-tools.txt
 
       - name: Run Ruff
         run: |
           ruff check .
           ruff format --check .
+
+      - name: Enforce maintainability limits
+        run: python tools/check_maintainability.py
+
+      - name: Verify release inputs
+        run: python tools/verify_release_readiness.py
 
   boundary:
     name: API Boundary
@@ -89,16 +95,18 @@ jobs:
       - name: Install boundver
         run: |
           python -m pip install --upgrade pip
-          pip install "boundver==0.10.0"
+          python -m pip install -r requirements/quality-tools.txt
+          python -c "import boundver; assert boundver.__version__ == '0.14.0', boundver.__version__"
 
       - name: Validate boundary config
         run: boundver validate-config
 
-      # Fails when the public export surface drifts from boundary.lock.json.
+      # Honor each component's reviewed exact/behavior/boundary/compat policy
+      # against the one committed source snapshot.
       # If the change is intended, regenerate the lockfile and commit it:
       #   boundver generate --source working-tree
-      - name: Verify API boundary
-        run: boundver verify --source working-tree --facets boundary
+      - name: Verify declared contracts and consumer impact
+        run: python -m boundver verify --source head --transitive
 
   typecheck:
     name: Type Check
@@ -116,7 +124,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
-          pip install mypy
+          python -m pip install -r requirements/quality-tools.txt
 
       - name: Run Mypy
         run: mypy src/quivra
@@ -212,7 +220,7 @@ jobs:
       - name: Build distributions
         run: |
           python -m pip install --upgrade pip
-          pip install build twine
+          python -m pip install -r requirements/release-tools.txt
           mkdir -p dist/first dist/second dist/release
           SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
           export SOURCE_DATE_EPOCH
@@ -298,7 +306,7 @@ jobs:
       - name: Generate and build a plugin from the installed core wheel
         run: |
           python -m pip install --upgrade pip
-          python -m pip install dist/core/*.whl build
+          python -m pip install dist/core/*.whl build==1.5.0
           mkdir -p "$RUNNER_TEMP/generated"
           quivra create-plugin quivra-ci-plugin --output-dir "$RUNNER_TEMP/generated"
           python -m build --outdir "$RUNNER_TEMP/plugin-dist" "$RUNNER_TEMP/generated/quivra-ci-plugin"
@@ -347,7 +355,7 @@ jobs:
       - name: Build reproducible extension distributions
         run: |
           python -m pip install --upgrade pip
-          pip install build twine
+          python -m pip install -r requirements/release-tools.txt
           mkdir -p "dist/${{ matrix.package }}/first" "dist/${{ matrix.package }}/second" "dist/${{ matrix.package }}/release"
           SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
           export SOURCE_DATE_EPOCH
@@ -519,7 +527,7 @@ jobs:
       - name: Run benchmark gate
         run: |
           python benchmarks/ci_runner.py --output benchmark_results.json
-          python benchmarks/check_regression.py --current benchmark_results.json --baseline benchmark_baseline.json --tolerance-percent 35
+          python benchmarks/check_regression.py --current benchmark_results.json --baseline benchmarks/benchmark_baseline.json --tolerance-percent 35
 
       - name: Upload benchmark report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

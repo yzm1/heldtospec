@@ -38,7 +38,7 @@ sys.path.insert(0, str(REPO_ROOT / "benchmarks"))
 ci_runner = importlib.import_module("ci_runner")
 check_regression = importlib.import_module("check_regression")
 
-BASELINE = REPO_ROOT / "benchmark_baseline.json"
+BASELINE = REPO_ROOT / "benchmarks" / "benchmark_baseline.json"
 
 
 @pytest.fixture

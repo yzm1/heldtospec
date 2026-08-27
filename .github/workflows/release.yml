@@ -5,11 +5,12 @@ on:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
-      publish:
-        description: Publish the verified distributions to PyPI
+      publish_target:
+        description: Publish the verified distributions after building
         required: true
-        type: boolean
-        default: false
+        type: choice
+        options: [none, testpypi, pypi]
+        default: none
 
 permissions:
   contents: read
@@ -31,28 +32,16 @@ jobs:
           python-version: "3.12"
           cache: "pip"
 
-      - name: Verify release identity
-        shell: bash
-        run: |
-          PACKAGE_VERSION=$(python - <<'PY'
-          import tomllib
-
-          with open("pyproject.toml", "rb") as stream:
-              print(tomllib.load(stream)["project"]["version"])
-          PY
-          )
-          grep -F "## [$PACKAGE_VERSION]" CHANGELOG.md
-          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "v$PACKAGE_VERSION" ]]; then
-            printf 'tag %s does not match package version %s\n' "$GITHUB_REF_NAME" "$PACKAGE_VERSION" >&2
-            exit 1
-          fi
+      - name: Verify release readiness
+        run: python tools/verify_release_readiness.py
 
       - name: Build the candidate and an independent reproduction
         run: |
           python -m pip install --upgrade pip
-          pip install build twine "boundver==0.10.0"
-          boundver validate-config
-          boundver verify --source working-tree --facets boundary
+          python -m pip install -r requirements/quality-tools.txt -r requirements/release-tools.txt
+          python -c "import boundver; assert boundver.__version__ == '0.14.0', boundver.__version__"
+          python -m boundver validate-config
+          python -m boundver verify --source head --transitive
           mkdir -p dist/candidate dist/reproduction dist/release
           SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
           export SOURCE_DATE_EPOCH
@@ -173,9 +162,30 @@ jobs:
             dist/quivra.cdx.json
           if-no-files-found: error
 
-  publish:
-    name: Publish through trusted publishing
-    if: github.event_name == 'workflow_dispatch' && inputs.publish
+  publish-testpypi:
+    name: Publish verified files to TestPyPI
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_target == 'testpypi'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: testpypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-distributions
+          path: dist
+
+      - name: Publish the already-verified files to TestPyPI
+        uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2
+        with:
+          packages-dir: dist/
+          repository-url: https://test.pypi.org/legacy/
+
+  publish-pypi:
+    name: Publish verified files to PyPI
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_target == 'pypi'
     needs: build
     runs-on: ubuntu-latest
     environment: pypi
@@ -188,7 +198,7 @@ jobs:
           name: release-distributions
           path: dist
 
-      - name: Publish the already-verified files
+      - name: Publish the already-verified files to PyPI
         uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2
         with:
           packages-dir: dist/
