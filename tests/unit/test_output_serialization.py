@@ -343,9 +343,15 @@ class TestDetailsFromTheEvaluatorAreSerialised:
         """Guard: pin the assumption these tests are built on. If the evaluator
         starts JSON-encoding details itself (IC-80), this says so rather than
         the tests below quietly becoming vacuous."""
-        from quivra.evaluator import json_safe
+        from quivra.evaluator import _process_metric_result
+        from quivra.metric_result import MetricResult
 
-        assert isinstance(json_safe({"a": 1}), dict)
+        record = _process_metric_result(
+            "type_mismatch_check",
+            "t",
+            MetricResult(value=66.66, details={"a": 1}),
+        )
+        assert isinstance(record["details"], dict)
 
     def test_a_details_dict_becomes_a_string_column(self):
         from quivra.output.processing import results_to_dataframe

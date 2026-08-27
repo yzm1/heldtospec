@@ -230,25 +230,39 @@ def test_coverage_job_enforces_all_documented_dimensions():
 
 def test_release_publishing_is_manual_protected_and_uses_verified_files():
     workflow = _workflow("release.yml")
-    publish = workflow["jobs"]["publish"]
     build = workflow["jobs"]["build"]
     build_actions = [step.get("uses", "").partition("@")[0] for step in build["steps"]]
     build_commands = _run_text(build)
 
-    assert publish["needs"] == "build"
-    assert publish["environment"] == "pypi"
-    assert "workflow_dispatch" in publish["if"]
-    assert "inputs.publish" in publish["if"]
-    assert any(
-        _uses_action(step, "pypa/gh-action-pypi-publish")
-        and step.get("with", {}).get("packages-dir") == "dist/"
-        for step in publish["steps"]
-    )
+    for job_name, target in (
+        ("publish-testpypi", "testpypi"),
+        ("publish-pypi", "pypi"),
+    ):
+        publish = workflow["jobs"][job_name]
+        assert publish["needs"] == "build"
+        assert publish["environment"] == target
+        assert "workflow_dispatch" in publish["if"]
+        assert f"inputs.publish_target == '{target}'" in publish["if"]
+        assert any(
+            _uses_action(step, "actions/download-artifact")
+            and step.get("with", {}).get("name") == "release-distributions"
+            and step.get("with", {}).get("path") == "dist"
+            for step in publish["steps"]
+        )
+        assert any(
+            _uses_action(step, "pypa/gh-action-pypi-publish")
+            and step.get("with", {}).get("packages-dir") == "dist/"
+            for step in publish["steps"]
+        )
+
     assert build_actions.count("actions/attest") == 2
     assert "cyclonedx-py" in build_commands
     assert "sha256sum" in build_commands
-    assert "boundver==0.10.0" in build_commands
-    assert "boundver verify --source working-tree --facets boundary" in build_commands
+    assert "requirements/quality-tools.txt" in build_commands
+    assert "requirements/release-tools.txt" in build_commands
+    assert "boundver.__version__ == '0.14.0'" in build_commands
+    assert "boundver verify --source head --transitive" in build_commands
+    assert "verify_release_readiness.py --candidate" in build_commands
     assert 'test "$INSTALLED_VERSION" = "$EXPECTED_VERSION"' in build_commands
     assert 'test "$CLI_VERSION" = "quivra $EXPECTED_VERSION"' in build_commands
     assert "RootConfig.model_json_schema" in build_commands
