@@ -207,6 +207,7 @@ def main(argv: list[str] | None = None) -> int:
     report: dict[str, Any] = {
         "schema_version": REPORT_SCHEMA_VERSION,
         "metadata": {
+            "profile": "streaming",
             "python": platform.python_version(),
             "platform": platform.platform(),
             "polars": version("polars"),
@@ -222,6 +223,44 @@ def main(argv: list[str] | None = None) -> int:
                 "rows": args.upper_rows,
                 "duration_seconds": upper_duration,
                 "peak_rss_mib": upper_peak,
+            },
+        ],
+        "results": [
+            {
+                "name": "streaming_lower_duration",
+                "unit": "seconds",
+                "value": lower_duration,
+                "direction": "lower",
+            },
+            {
+                "name": "streaming_lower_peak_rss",
+                "unit": "MiB",
+                "value": lower_peak,
+                "direction": "lower",
+            },
+            {
+                "name": "streaming_upper_duration",
+                "unit": "seconds",
+                "value": upper_duration,
+                "direction": "lower",
+            },
+            {
+                "name": "streaming_upper_peak_rss",
+                "unit": "MiB",
+                "value": upper_peak,
+                "direction": "lower",
+            },
+            {
+                "name": "streaming_rss_growth",
+                "unit": "MiB",
+                "value": max(0.0, float(gate["rss_growth_mib"])),
+                "direction": "lower",
+            },
+            {
+                "name": "streaming_rss_ratio",
+                "unit": "ratio",
+                "value": float(gate["rss_ratio"]),
+                "direction": "lower",
             },
         ],
         "gate": gate,

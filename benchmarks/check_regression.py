@@ -37,29 +37,35 @@ def load_report(path: Path) -> dict[str, Measurement]:
     except (OSError, json.JSONDecodeError) as exc:
         raise ReportError(f"cannot read benchmark report {path}: {exc}") from exc
 
+    return parse_report(payload, source=str(path))
+
+
+def parse_report(payload: object, *, source: str) -> dict[str, Measurement]:
+    """Validate an already-decoded report and return its measurements."""
+
     if not isinstance(payload, dict):
-        raise ReportError(f"{path}: root must be an object")
+        raise ReportError(f"{source}: root must be an object")
     if payload.get("schema_version") != SUPPORTED_SCHEMA_VERSION:
         raise ReportError(
-            f"{path}: schema_version must be {SUPPORTED_SCHEMA_VERSION!r}"
+            f"{source}: schema_version must be {SUPPORTED_SCHEMA_VERSION!r}"
         )
     records = payload.get("results")
     if not isinstance(records, list) or not records:
-        raise ReportError(f"{path}: results must be a non-empty list")
+        raise ReportError(f"{source}: results must be a non-empty list")
 
     measurements: dict[str, Measurement] = {}
     for index, record in enumerate(records):
         if not isinstance(record, dict):
-            raise ReportError(f"{path}: results[{index}] must be an object")
-        measurement = _parse_measurement(path, index, record)
+            raise ReportError(f"{source}: results[{index}] must be an object")
+        measurement = _parse_measurement(source, index, record)
         if measurement.name in measurements:
-            raise ReportError(f"{path}: duplicate metric {measurement.name!r}")
+            raise ReportError(f"{source}: duplicate metric {measurement.name!r}")
         measurements[measurement.name] = measurement
     return measurements
 
 
-def _parse_measurement(path: Path, index: int, record: dict[str, Any]) -> Measurement:
-    location = f"{path}: results[{index}]"
+def _parse_measurement(source: str, index: int, record: dict[str, Any]) -> Measurement:
+    location = f"{source}: results[{index}]"
     name = record.get("name")
     unit = record.get("unit")
     direction = record.get("direction")

@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0",
+  "series": [
+    {
+      "name": "ingest row scaling",
+      "metrics": [
+        [10000, "scale_ingest_parquet_10000"],
+        [100000, "scale_ingest_parquet_100000"],
+        [1000000, "scale_ingest_parquet_1000000"],
+        [10000000, "scale_ingest_parquet_10000000"]
+      ],
+      "max_exponent": 1.35
+    },
+    {
+      "name": "metric row scaling",
+      "metrics": [
+        [10000, "scale_metrics_bundle_10000"],
+        [100000, "scale_metrics_bundle_100000"],
+        [1000000, "scale_metrics_bundle_1000000"],
+        [5000000, "scale_metrics_bundle_5000000"]
+      ],
+      "max_exponent": 1.35
+    },
+    {
+      "name": "wide-schema scaling",
+      "metrics": [
+        [100, "wide_schema_10000x100"],
+        [500, "wide_schema_10000x500"],
+        [1000, "wide_schema_10000x1000"]
+      ],
+      "max_exponent": 1.35
+    },
+    {
+      "name": "small-file scaling",
+      "metrics": [
+        [10, "small_files_10x100"],
+        [100, "small_files_100x100"],
+        [1000, "small_files_1000x100"]
+      ],
+      "max_exponent": 1.35
+    },
+    {
+      "name": "concurrent-pipeline scaling",
+      "metrics": [
+        [1, "concurrent_pipelines_1x4"],
+        [2, "concurrent_pipelines_2x4"],
+        [4, "concurrent_pipelines_4x4"]
+      ],
+      "max_exponent": 0.5
+    }
+  ]
+}

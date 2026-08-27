@@ -7,6 +7,8 @@ on:
 
 permissions:
   contents: read
+  actions: read
+  issues: write
 
 concurrency:
   group: nightly-quality
@@ -53,6 +55,18 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[memory]"
 
+      - name: Download the previous streaming history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous_run=$(gh run list --workflow nightly.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [[ -n "$previous_run" ]]; then
+            mkdir -p previous-streaming
+            if ! gh run download "$previous_run" --name nightly-streaming-memory --dir previous-streaming; then
+              echo "Previous streaming artifact was unavailable; starting a new history."
+            fi
+          fi
+
       - name: Enforce scaled streaming memory bounds
         run: |
           python benchmarks/bench_streaming.py \
@@ -62,12 +76,32 @@ jobs:
             --max-rss-ratio 2 \
             --output streaming_memory_results.json
 
+      - name: Compare with prior streaming runs
+        run: |
+          status=0
+          previous=()
+          if [[ -f previous-streaming/streaming_memory_history.json ]]; then
+            previous=(--previous-history previous-streaming/streaming_memory_history.json)
+          fi
+          python benchmarks/benchmark_history.py \
+            --current streaming_memory_results.json \
+            --history streaming_memory_history.json \
+            --summary streaming_memory_summary.md \
+            --tolerance-percent 25 \
+            "${previous[@]}" || status=$?
+          cat streaming_memory_summary.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
       - name: Upload the memory report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
+          retention-days: 90
           name: nightly-streaming-memory
-          path: streaming_memory_results.json
+          path: |
+            streaming_memory_results.json
+            streaming_memory_history.json
+            streaming_memory_summary.md
           if-no-files-found: error
 
   comprehensive-benchmarks:
@@ -85,18 +119,155 @@ jobs:
       - name: Install benchmark dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[memory,excel,xml]" fastavro
+          pip install -e ".[memory,excel,xml,streaming]" fastavro
 
-      - name: Run optional format, sink, and grouped workloads
+      - name: Download the previous comprehensive history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous_run=$(gh run list --workflow nightly.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [[ -n "$previous_run" ]]; then
+            mkdir -p previous-comprehensive
+            if ! gh run download "$previous_run" --name nightly-comprehensive-benchmarks --dir previous-comprehensive; then
+              echo "Previous comprehensive artifact was unavailable; starting a new history."
+            fi
+          fi
+
+      - name: Run comprehensive scale and stress workloads
         run: |
           python benchmarks/ci_runner.py \
             --profile nightly \
             --output nightly_benchmark_results.json
 
+      - name: Enforce scale-curve complexity bounds
+        run: |
+          status=0
+          python benchmarks/check_scaling.py \
+            --current nightly_benchmark_results.json \
+            --summary nightly_scaling_summary.md || status=$?
+          cat nightly_scaling_summary.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Compare with prior comprehensive runs
+        run: |
+          status=0
+          previous=()
+          if [[ -f previous-comprehensive/nightly_benchmark_history.json ]]; then
+            previous=(--previous-history previous-comprehensive/nightly_benchmark_history.json)
+          fi
+          python benchmarks/benchmark_history.py \
+            --current nightly_benchmark_results.json \
+            --history nightly_benchmark_history.json \
+            --summary nightly_benchmark_summary.md \
+            --tolerance-percent 25 \
+            "${previous[@]}" || status=$?
+          cat nightly_benchmark_summary.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
       - name: Upload the comprehensive benchmark report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
+          retention-days: 90
           name: nightly-comprehensive-benchmarks
-          path: nightly_benchmark_results.json
+          path: |
+            nightly_benchmark_results.json
+            nightly_benchmark_history.json
+            nightly_benchmark_summary.md
+            nightly_scaling_summary.md
           if-no-files-found: error
+
+  connector-benchmarks:
+    name: Local connector benchmarks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+          cache: "pip"
+
+      - name: Install connector benchmark dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[memory,db,duckdb,streaming]"
+
+      - name: Download the previous connector history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous_run=$(gh run list --workflow nightly.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [[ -n "$previous_run" ]]; then
+            mkdir -p previous-connectors
+            if ! gh run download "$previous_run" --name nightly-connector-benchmarks --dir previous-connectors; then
+              echo "Previous connector artifact was unavailable; starting a new history."
+            fi
+          fi
+
+      - name: Run SQLite, DuckDB, and streaming JSON workloads
+        run: |
+          python benchmarks/ci_runner.py \
+            --profile connectors \
+            --output connector_benchmark_results.json
+
+      - name: Compare with prior connector runs
+        run: |
+          status=0
+          previous=()
+          if [[ -f previous-connectors/connector_benchmark_history.json ]]; then
+            previous=(--previous-history previous-connectors/connector_benchmark_history.json)
+          fi
+          python benchmarks/benchmark_history.py \
+            --current connector_benchmark_results.json \
+            --history connector_benchmark_history.json \
+            --summary connector_benchmark_summary.md \
+            --tolerance-percent 25 \
+            "${previous[@]}" || status=$?
+          cat connector_benchmark_summary.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Upload connector reports
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          retention-days: 90
+          name: nightly-connector-benchmarks
+          path: |
+            connector_benchmark_results.json
+            connector_benchmark_history.json
+            connector_benchmark_summary.md
+          if-no-files-found: error
+
+  benchmark-notification:
+    name: Benchmark regression notification
+    needs:
+      - streaming-memory
+      - comprehensive-benchmarks
+      - connector-benchmarks
+    if: always() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open, update, or resolve the benchmark alert
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          STREAMING_RESULT: ${{ needs.streaming-memory.result }}
+          COMPREHENSIVE_RESULT: ${{ needs.comprehensive-benchmarks.result }}
+          CONNECTOR_RESULT: ${{ needs.connector-benchmarks.result }}
+        run: |
+          title='[benchmark] Scheduled performance regression'
+          issue=$(gh issue list --repo "$REPOSITORY" --state open --limit 100 --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)
+          if [[ "$STREAMING_RESULT" != 'success' || "$COMPREHENSIVE_RESULT" != 'success' || "$CONNECTOR_RESULT" != 'success' ]]; then
+            body="A scheduled benchmark job failed. Inspect the run and its retained comparison artifacts: $RUN_URL"
+            if [[ -n "$issue" ]]; then
+              gh issue comment "$issue" --repo "$REPOSITORY" --body "$body"
+            else
+              gh issue create --repo "$REPOSITORY" --title "$title" --body "$body"
+            fi
+          elif [[ -n "$issue" ]]; then
+            gh issue comment "$issue" --repo "$REPOSITORY" --body "Benchmarks recovered: $RUN_URL"
+            gh issue close "$issue" --repo "$REPOSITORY" --reason completed
+          fi

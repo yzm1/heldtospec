@@ -338,9 +338,50 @@ def test_nightly_runs_the_remaining_benchmark_families():
 
     assert "benchmarks/ci_runner.py" in commands
     assert "--profile nightly" in commands
-    assert ".[memory,excel,xml]" in commands
+    assert ".[memory,excel,xml,streaming]" in commands
     assert "fastavro" in commands
     assert "continue-on-error" not in str(job)
+
+
+def test_scheduled_benchmarks_retain_history_and_notify_on_regression():
+    workflow = _workflow("nightly.yml")
+    comprehensive = _run_text(workflow["jobs"]["comprehensive-benchmarks"])
+    connectors = _run_text(workflow["jobs"]["connector-benchmarks"])
+    notification = workflow["jobs"]["benchmark-notification"]
+
+    assert "benchmarks/check_scaling.py" in comprehensive
+    assert "benchmarks/benchmark_history.py" in comprehensive
+    assert "--profile connectors" in connectors
+    assert "SQLite, DuckDB, and streaming JSON" in str(
+        workflow["jobs"]["connector-benchmarks"]
+    )
+    assert "gh issue create" in _run_text(notification)
+    assert "gh issue close" in _run_text(notification)
+    for job_name in (
+        "streaming-memory",
+        "comprehensive-benchmarks",
+        "connector-benchmarks",
+    ):
+        uploads = [
+            step
+            for step in workflow["jobs"][job_name]["steps"]
+            if _uses_action(step, "actions/upload-artifact")
+        ]
+        assert uploads[-1]["with"]["retention-days"] == "90"
+
+
+def test_weekly_soak_and_manual_external_connectors_are_automated():
+    soak = _workflow("benchmark-soak.yml")
+    external = _workflow("benchmark-external.yml")
+    soak_commands = _run_text(soak["jobs"]["soak"])
+
+    assert soak["on"]["schedule"]
+    assert "--duration-seconds 900" in soak_commands
+    assert "benchmarks/benchmark_history.py" in soak_commands
+    assert "gh issue create" in _run_text(soak["jobs"]["notification"])
+    assert "workflow_dispatch" in external["on"]
+    assert "connector_postgres_external" in _run_text(external["jobs"]["postgres"])
+    assert "connector_s3_external" in _run_text(external["jobs"]["s3"])
 
 
 def test_quality_standard_ci_topology_matches_workflows():
@@ -367,7 +408,7 @@ def test_quality_standard_ci_topology_matches_workflows():
     assert "property campaigns" in normalized_topology
     assert "--hypothesis-show-statistics" in nightly_commands
     assert "streaming-memory" in normalized_topology
-    assert "remaining benchmark families" in normalized_topology
+    assert "scale/stress/difficult-data families" in normalized_topology
 
 
 def test_pytest_warnings_are_errors_by_default():
