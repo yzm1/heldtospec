@@ -54,9 +54,7 @@ def _prompt_columns(available: list[str]) -> tuple[bool, ColumnSelection]:
         if selected is None:
             return False, "All"
         return True, list(selected) if selected else "None"
-    raw = questionary.text(
-        "Enter comma-separated column names (no spaces):"
-    ).ask()
+    raw = questionary.text("Enter comma-separated column names (no spaces):").ask()
     if raw is None:
         return False, "All"
     return True, [part.strip() for part in str(raw).split(",")] if raw else "None"
@@ -66,7 +64,9 @@ def _prompt_renames(
     columns: ColumnSelection, available: list[str]
 ) -> tuple[bool, dict[str, str]]:
     """Prompt for optional column renames."""
-    candidates = columns if isinstance(columns, list) else available if columns == "All" else []
+    candidates = (
+        columns if isinstance(columns, list) else available if columns == "All" else []
+    )
     do_rename = questionary.confirm("Rename any columns?", default=False).ask()
     if do_rename is None:
         return False, {}
@@ -255,9 +255,7 @@ def prompt_dataset(existing_dataset_names: list[str]) -> DataSourceDefinition | 
         try:
             joins.append(JoinRule(left=left, right=right, how=how))
         except PydanticValidationError as exc:
-            questionary.print(
-                f"Error in join rule definition: {exc}", style="fg:red"
-            )
+            questionary.print(f"Error in join rule definition: {exc}", style="fg:red")
 
     try:
         source_files: list[FileSource | DatabaseSource] = list(files)

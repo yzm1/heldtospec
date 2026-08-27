@@ -21,15 +21,15 @@ python -m pip install -e ".[dev]"
 
 ```bash
 # Tests
-python -m pytest tests/
+python -m pytest tests/ -W error
 python -m pytest tests/unit/test_config.py
 python -m pytest -k "test_metric"
-python -m pytest tests/ --cov=src/quivra --cov-report=term-missing
+python -m pytest tests/ -W error --cov=src/quivra --cov-branch --cov-report=term-missing
 
 # Static checks
 python -m ruff check .
 python -m ruff format --check .
-python -m mypy src/
+python -m mypy src/ packages/*/src/
 python tools/check_maintainability.py
 
 # Documentation and package artifacts

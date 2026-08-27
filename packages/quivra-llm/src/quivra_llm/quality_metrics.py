@@ -55,7 +55,7 @@ def response_completeness(
         return 0.0
     complete = result["complete"][0]
 
-    return complete / total
+    return float(complete / total)
 
 
 def json_validity(

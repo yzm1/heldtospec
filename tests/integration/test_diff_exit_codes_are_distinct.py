@@ -53,10 +53,18 @@ def datasets(tmp_path_factory):
 def _diff(datasets, other, *flags):
     completed = subprocess.run(
         [
-            sys.executable, "-m", "quivra", "diff",
-            str(datasets / "a.parquet"), str(datasets / other), *flags,
+            sys.executable,
+            "-m",
+            "quivra",
+            "diff",
+            str(datasets / "a.parquet"),
+            str(datasets / other),
+            *flags,
         ],
-        cwd=REPO_ROOT, capture_output=True, text=True, timeout=200,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=200,
     )
     return completed.returncode, completed.stdout + completed.stderr
 
@@ -103,12 +111,16 @@ def test_schema_only_actually_narrows_the_comparison(datasets):
     """A flag that never changes the verdict is decoration. This pair differs in
     values and agrees in schema, which is the case that separates them."""
     full, _ = _diff(datasets, "values_differ.parquet", "--exit-code")
-    schema_only, _ = _diff(datasets, "values_differ.parquet", "--exit-code", "--schema-only")
+    schema_only, _ = _diff(
+        datasets, "values_differ.parquet", "--exit-code", "--schema-only"
+    )
     assert full == 1
     assert schema_only == 0
 
 
 def test_schema_only_still_catches_a_schema_change(datasets):
     """Over-narrowing would be its own defect."""
-    exit_code, _ = _diff(datasets, "schema_differs.parquet", "--exit-code", "--schema-only")
+    exit_code, _ = _diff(
+        datasets, "schema_differs.parquet", "--exit-code", "--schema-only"
+    )
     assert exit_code == 1

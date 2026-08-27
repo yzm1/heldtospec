@@ -93,4 +93,4 @@ def cost_estimate(
     input_cost = (counts["total_input_tokens"] / 1000) * input_cost_per_1k
     output_cost = (counts["total_output_tokens"] / 1000) * output_cost_per_1k
 
-    return input_cost + output_cost
+    return float(input_cost + output_cost)

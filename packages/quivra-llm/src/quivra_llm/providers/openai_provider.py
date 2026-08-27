@@ -9,7 +9,9 @@ from ..base import LLMProvider
 class OpenAIProvider(LLMProvider):
     """OpenAI API provider for LLM operations."""
 
-    def __init__(self, model: str = "gpt-4", api_key: str | None = None, **kwargs: Any):
+    def __init__(
+        self, model: str = "gpt-4", api_key: str | None = None, **kwargs: Any
+    ) -> None:
         """Initialize OpenAI provider.
 
         Args:
@@ -20,10 +22,10 @@ class OpenAIProvider(LLMProvider):
         self.model = model
         self.api_key = api_key or os.getenv("OPENAI_API_KEY")
         self.kwargs = kwargs
-        self._client = None
+        self._client: Any | None = None
 
     @property
-    def client(self):
+    def client(self) -> Any:
         """Lazy-load OpenAI client."""
         if self._client is None:
             try:

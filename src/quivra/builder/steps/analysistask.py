@@ -109,7 +109,9 @@ def _prompt_view_options(
             return None
         targets = questionary.checkbox(
             "Select target columns:",
-            choices=[column for column in available_columns if column not in predictors],
+            choices=[
+                column for column in available_columns if column not in predictors
+            ],
         ).ask()
         if targets is None:
             return None
@@ -166,9 +168,7 @@ def _prompt_column_rules(metric_names: list[str]) -> list[ColumnMetricRule] | No
                 )
             )
         except PydanticValidationError as exc:
-            questionary.print(
-                f"Error in column rule definition: {exc}", style="fg:red"
-            )
+            questionary.print(f"Error in column rule definition: {exc}", style="fg:red")
     return rules
 
 

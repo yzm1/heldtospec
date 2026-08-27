@@ -31,6 +31,7 @@ Current milestone: **0.3.0** → TestPyPI validation → **1.0.0** stable produc
   provenance generation; and scheduled streaming-memory tests.
 - A structural maintainability gate for module size, function size, and branch
   density, enforced locally and in CI.
+- Strict static typing now covers the core and every bundled extension package.
 - Boundver v3 behavior, boundary, compatibility, and exact release-integrity
   slices, plus separate trusted-publishing paths for TestPyPI and PyPI.
 

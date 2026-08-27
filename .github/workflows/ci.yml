@@ -127,7 +127,7 @@ jobs:
           python -m pip install -r requirements/quality-tools.txt
 
       - name: Run Mypy
-        run: mypy src/quivra
+        run: mypy src/ packages/*/src/
 
   coverage:
     name: Coverage
