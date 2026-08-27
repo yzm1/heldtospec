@@ -331,6 +331,18 @@ def test_nightly_streaming_job_is_scheduled_and_blocking():
     assert "continue-on-error" not in str(job)
 
 
+def test_nightly_runs_the_remaining_benchmark_families():
+    workflow = _workflow("nightly.yml")
+    job = workflow["jobs"]["comprehensive-benchmarks"]
+    commands = _run_text(job)
+
+    assert "benchmarks/ci_runner.py" in commands
+    assert "--profile nightly" in commands
+    assert ".[memory,excel,xml]" in commands
+    assert "fastavro" in commands
+    assert "continue-on-error" not in str(job)
+
+
 def test_quality_standard_ci_topology_matches_workflows():
     standard = (REPO_ROOT / "docs" / "QUALITY_STANDARD.md").read_text(encoding="utf-8")
     topology = standard.split("## CI topology", 1)[1].split("## Change discipline", 1)[
@@ -355,6 +367,7 @@ def test_quality_standard_ci_topology_matches_workflows():
     assert "property campaigns" in normalized_topology
     assert "--hypothesis-show-statistics" in nightly_commands
     assert "streaming-memory" in normalized_topology
+    assert "remaining benchmark families" in normalized_topology
 
 
 def test_pytest_warnings_are_errors_by_default():

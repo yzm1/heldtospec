@@ -44,13 +44,11 @@ BASELINE = REPO_ROOT / "benchmarks" / "benchmark_baseline.json"
 @pytest.fixture
 def emitted(tmp_path, monkeypatch) -> dict[str, dict]:
     """What `ci_runner` actually reports, with the timing stubbed out."""
-    monkeypatch.setattr(
-        ci_runner, "ensure_data", lambda rows, fmt, out_dir: out_dir / f"{rows}.{fmt}"
-    )
+    monkeypatch.setattr(ci_runner, "prepare_workload", lambda workload, out_dir: None)
     monkeypatch.setattr(
         ci_runner,
-        "bench_load",
-        lambda file_path, expected_rows, *, iterations, warmups: (0.25, 3.5),
+        "bench_workload",
+        lambda workload, data_dir, *, iterations, warmups: (0.25, 3.5),
     )
     output = tmp_path / "report.json"
     assert (

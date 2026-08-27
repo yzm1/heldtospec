@@ -526,7 +526,7 @@ jobs:
 
       - name: Run benchmark gate
         run: |
-          python benchmarks/ci_runner.py --output benchmark_results.json
+          python benchmarks/ci_runner.py --profile pr --output benchmark_results.json
           python benchmarks/check_regression.py --current benchmark_results.json --baseline benchmarks/benchmark_baseline.json --tolerance-percent 35
 
       - name: Upload benchmark report

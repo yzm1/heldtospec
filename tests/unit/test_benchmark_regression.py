@@ -159,15 +159,11 @@ def test_command_passes_compatible_reports(tmp_path: Path, capsys) -> None:
 def test_ci_runner_writes_the_versioned_directional_contract(
     tmp_path: Path, monkeypatch
 ) -> None:
+    monkeypatch.setattr(ci_runner, "prepare_workload", lambda workload, out_dir: None)
     monkeypatch.setattr(
         ci_runner,
-        "ensure_data",
-        lambda rows, fmt, out_dir: out_dir / f"{rows}.{fmt}",
-    )
-    monkeypatch.setattr(
-        ci_runner,
-        "bench_load",
-        lambda file_path, expected_rows, *, iterations, warmups: (0.25, 3.5),
+        "bench_workload",
+        lambda workload, data_dir, *, iterations, warmups: (0.25, 3.5),
     )
     output = tmp_path / "report.json"
 
@@ -187,6 +183,7 @@ def test_ci_runner_writes_the_versioned_directional_contract(
     report = json.loads(output.read_text(encoding="utf-8"))
     assert exit_code == 0
     assert report["schema_version"] == "1.0"
-    assert len(report["results"]) == 8
+    assert report["metadata"]["profile"] == "pr"
+    assert len(report["results"]) == len(ci_runner.workloads_for_profile("pr")) * 2
     assert {record["direction"] for record in report["results"]} == {"lower"}
     assert {record["iterations"] for record in report["results"]} == {3}

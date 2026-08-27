@@ -1,0 +1,57 @@
+"""Every focused benchmark must belong to an automated benchmark tier."""
+
+from __future__ import annotations
+
+import importlib
+import json
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+BENCHMARK_DIR = REPO_ROOT / "benchmarks"
+sys.path.insert(0, str(BENCHMARK_DIR))
+workloads = importlib.import_module("workloads")
+
+
+def _manifest() -> dict:
+    return json.loads(
+        (BENCHMARK_DIR / "benchmark_manifest.json").read_text(encoding="utf-8")
+    )
+
+
+def test_every_focused_benchmark_script_has_an_automation_tier() -> None:
+    scripts = {path.name for path in BENCHMARK_DIR.glob("bench_*.py")}
+    declared = set(_manifest()["scripts"])
+
+    assert declared == scripts
+
+
+def test_manifest_accounts_for_every_profile_workload() -> None:
+    manifest = _manifest()
+    profile_names = {
+        item.name
+        for profile in ("pr", "nightly")
+        for item in workloads.workloads_for_profile(profile)
+    }
+    declared = list(manifest["cross_cutting_workloads"])
+    for entry in manifest["scripts"].values():
+        declared.extend(entry.get("workloads", []))
+
+    assert set(declared) == profile_names
+    assert all(declared.count(name) >= 1 for name in profile_names)
+
+
+def test_workload_names_are_unique_and_resolvable() -> None:
+    cases = workloads.PR_WORKLOADS + workloads.NIGHTLY_WORKLOADS
+    names = [case.name for case in cases]
+
+    assert len(names) == len(set(names))
+    assert all(workloads.workload_by_name(case.name) is case for case in cases)
+
+
+def test_streaming_benchmark_has_a_blocking_nightly_command() -> None:
+    entry = _manifest()["scripts"]["bench_streaming.py"]
+
+    assert entry["tier"] == "nightly"
+    assert "--max-growth-mib" in entry["command"]
+    assert "--max-rss-ratio" in entry["command"]

@@ -1,6 +1,7 @@
 {
   "schema_version": "1.0",
   "metadata": {
+    "profile": "pr",
     "python": "3.13.5",
     "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.36",
     "polars": "1.43.2",
@@ -11,66 +12,258 @@
     {
       "name": "ingest_csv_10000",
       "unit": "seconds",
-      "value": 1.0929045619996032,
-      "direction": "lower",
+      "value": 1.0161760509945452,
       "sample": "median",
-      "iterations": 5
+      "direction": "lower",
+      "iterations": 3
     },
     {
       "name": "ingest_csv_10000_memory",
       "unit": "MiB",
-      "value": 100.109375,
-      "direction": "lower",
+      "value": 96.7265625,
       "sample": "median_peak",
-      "iterations": 5
+      "direction": "lower",
+      "iterations": 3
     },
     {
       "name": "ingest_csv_100000",
       "unit": "seconds",
-      "value": 1.2161639700061642,
-      "direction": "lower",
+      "value": 1.0478734750067815,
       "sample": "median",
-      "iterations": 5
+      "direction": "lower",
+      "iterations": 3
     },
     {
       "name": "ingest_csv_100000_memory",
       "unit": "MiB",
-      "value": 107.0625,
-      "direction": "lower",
+      "value": 103.15234375,
       "sample": "median_peak",
-      "iterations": 5
+      "direction": "lower",
+      "iterations": 3
     },
     {
       "name": "ingest_parquet_10000",
       "unit": "seconds",
-      "value": 1.1568141520110657,
-      "direction": "lower",
+      "value": 0.9819929639925249,
       "sample": "median",
-      "iterations": 5
+      "direction": "lower",
+      "iterations": 3
     },
     {
       "name": "ingest_parquet_10000_memory",
       "unit": "MiB",
-      "value": 100.77734375,
-      "direction": "lower",
+      "value": 97.9140625,
       "sample": "median_peak",
-      "iterations": 5
+      "direction": "lower",
+      "iterations": 3
     },
     {
       "name": "ingest_parquet_100000",
       "unit": "seconds",
-      "value": 1.0591183479991741,
-      "direction": "lower",
+      "value": 1.0867786689777859,
       "sample": "median",
-      "iterations": 5
+      "direction": "lower",
+      "iterations": 3
     },
     {
       "name": "ingest_parquet_100000_memory",
       "unit": "MiB",
-      "value": 107.8984375,
-      "direction": "lower",
+      "value": 105.953125,
       "sample": "median_peak",
-      "iterations": 5
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "metrics_bundle_100000",
+      "unit": "seconds",
+      "value": 1.5300342589907814,
+      "sample": "median",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "metrics_bundle_100000_memory",
+      "unit": "MiB",
+      "value": 116.8359375,
+      "sample": "median_peak",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "pipeline_sequential_100000",
+      "unit": "seconds",
+      "value": 1.654848676000256,
+      "sample": "median",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "pipeline_sequential_100000_memory",
+      "unit": "MiB",
+      "value": 126.66015625,
+      "sample": "median_peak",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "pipeline_batched_100000",
+      "unit": "seconds",
+      "value": 1.7195129189931322,
+      "sample": "median",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "pipeline_batched_100000_memory",
+      "unit": "MiB",
+      "value": 129.62109375,
+      "sample": "median_peak",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "sampling_full_100000",
+      "unit": "seconds",
+      "value": 1.6203581939917058,
+      "sample": "median",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "sampling_full_100000_memory",
+      "unit": "MiB",
+      "value": 122.11328125,
+      "sample": "median_peak",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "sampling_head_100000",
+      "unit": "seconds",
+      "value": 1.8494981929834466,
+      "sample": "median",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "sampling_head_100000_memory",
+      "unit": "MiB",
+      "value": 121.73828125,
+      "sample": "median_peak",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "sampling_random_100000",
+      "unit": "seconds",
+      "value": 2.1037920220114756,
+      "sample": "median",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "sampling_random_100000_memory",
+      "unit": "MiB",
+      "value": 128.85546875,
+      "sample": "median_peak",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "join_inner_100000",
+      "unit": "seconds",
+      "value": 1.3829127860080916,
+      "sample": "median",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "join_inner_100000_memory",
+      "unit": "MiB",
+      "value": 107.6796875,
+      "sample": "median_peak",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "glob_parquet_20x5000",
+      "unit": "seconds",
+      "value": 1.434345993999159,
+      "sample": "median",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "glob_parquet_20x5000_memory",
+      "unit": "MiB",
+      "value": 98.27734375,
+      "sample": "median_peak",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "projection_all_100000x20",
+      "unit": "seconds",
+      "value": 1.21403913400718,
+      "sample": "median",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "projection_all_100000x20_memory",
+      "unit": "MiB",
+      "value": 116.37890625,
+      "sample": "median_peak",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "projection_one_100000x20",
+      "unit": "seconds",
+      "value": 1.216729160019895,
+      "sample": "median",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "projection_one_100000x20_memory",
+      "unit": "MiB",
+      "value": 99.734375,
+      "sample": "median_peak",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "config_load_25",
+      "unit": "seconds",
+      "value": 1.8343575409962796,
+      "sample": "median",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "config_load_25_memory",
+      "unit": "MiB",
+      "value": 82.83984375,
+      "sample": "median_peak",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "metric_plugin_discovery",
+      "unit": "seconds",
+      "value": 1.710893069015583,
+      "sample": "median",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "metric_plugin_discovery_memory",
+      "unit": "MiB",
+      "value": 96.60546875,
+      "sample": "median_peak",
+      "direction": "lower",
+      "iterations": 3
     }
   ]
 }

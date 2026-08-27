@@ -178,14 +178,20 @@
       "consumers": ["release-automation"],
       "boundary": {
         "provider": "path-hash",
-        "paths": ["benchmark_baseline.json", "check_regression.py"]
+        "paths": [
+          "benchmark_baseline.json",
+          "benchmark_manifest.json",
+          "check_regression.py"
+        ]
       },
       "behavior": {
         "paths": [
           "benchmark_baseline.json",
+          "benchmark_manifest.json",
           "check_regression.py",
           "ci_runner.py",
-          "memory_utils.py"
+          "memory_utils.py",
+          "workloads.py"
         ]
       }
     },

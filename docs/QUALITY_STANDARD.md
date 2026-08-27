@@ -117,7 +117,7 @@ All gates are blocking unless the table explicitly calls them scheduled.
 | Packaging | Wheel and sdist build reproducibly, pass metadata checks, contain no caches/internal notes, install in a clean environment, and smoke-test on every supported Python version. Satellite packages run their own tests and artifact smoke checks. |
 | Documentation | Strict MkDocs build passes; every shipped YAML example loads and passes semantic checks; standalone CLI commands parse; runnable Python tutorials execute; illustrative Python fragments compile and documented imports resolve; generated inventories match their registries. |
 | Security | Strict dependency audits cover core and every satellite base graph plus each shipped `all` runtime-extra graph on every supported Python; CodeQL passes; secrets are redacted by default; hostile names/values are tested at every renderer; release artifacts include provenance and a reproducible SBOM of the candidate's resolved runtime closure, excluding installer and generator tooling. |
-| Performance | A committed, machine-readable baseline is required. CI compares median wall time and peak RSS using metric-specific directionality; missing benchmarks or baselines fail rather than skip. Scheduled large-scale runs validate streaming memory bounds. |
+| Performance | A committed, machine-readable baseline is required. CI compares median wall time and peak RSS using metric-specific directionality; missing benchmarks or baselines fail rather than skip. A versioned manifest assigns every focused benchmark to blocking PR or nightly automation. Scheduled runs validate optional formats, sinks, grouped aggregation, and streaming memory bounds. |
 | Reliability | Cancellation, timeout, retry, degradation, output failure, cleanup, and signal paths have deterministic integration tests. Every start notification has exactly one terminal notification. |
 | Release | Version, changelog, schema version, API boundary, artifacts, and release notes agree; the installed artifact—not the source tree—passes the smoke suite. |
 
@@ -134,7 +134,9 @@ an architecture change, not a way to make the percentage move.
   and satellite builds, installed-artifact smoke tests on every supported
   Python, strict dependency audits, and the small performance regression suite.
 - **Nightly:** the warning-clean suite with all optional connectors, expanded
-  property campaigns, and a large streaming-memory regression run.
+  property campaigns, a large streaming-memory regression run, and the
+  remaining benchmark families (optional formats, sinks, and grouped
+  aggregation).
 - **Release:** build once, verify and sign those exact artifacts, generate a
   candidate-runtime-only SBOM and provenance, then publish the already-verified
   files.

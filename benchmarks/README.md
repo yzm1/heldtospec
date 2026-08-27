@@ -7,18 +7,39 @@ pytest tests; run them from the repository root in a development environment.
 Performance results are machine- and dependency-specific. The checked-in
 `RESULTS_*.md` files are dated snapshots, not guarantees for another host.
 
-## Reproducible CI workload
+## Automated profiles
 
-The short, deterministic workload used for regression data is:
+The deterministic PR workload used for blocking regression data is:
 
 ```bash
-python benchmarks/ci_runner.py
+python benchmarks/ci_runner.py --profile pr
 ```
 
-It generates 10,000- and 100,000-row CSV and Parquet inputs under
-`benchmarks/data/`, prints timing and peak-memory measurements, and writes
-`benchmark_results.json` at the repository root. The reviewed baseline lives
-beside the benchmark implementation at `benchmarks/benchmark_baseline.json`.
+It covers CSV and Parquet ingestion, a representative metric bundle, sequential
+and batched pipelines, full/head/random sampling, joins, glob ingestion,
+projection pushdown, config loading, and metric-plugin discovery. Every case
+runs in an isolated process, checks its semantic output, and reports median wall
+time and median peak RSS. Inputs are generated outside the timed region.
+
+The scheduled profile covers slower or optional families:
+
+```bash
+python benchmarks/ci_runner.py --profile nightly
+```
+
+That profile exercises Arrow, JSONL, TSV, Avro, Excel, XML, and TOML ingestion;
+eager and lazy CSV/Parquet writes; and 1BRC-style grouped aggregation. The
+separate `bench_streaming.py` nightly gate checks scaled memory growth at one
+million versus eight million rows. Together, the two profiles account for all
+focused `bench_*.py` scripts in `benchmark_manifest.json`; a unit test rejects
+an unassigned new script or an unknown workload.
+
+Both profiles generate inputs under `benchmarks/data/`, print timing and
+peak-memory measurements, and write a versioned JSON report. Only the PR
+profile is compared with the committed machine-specific baseline at
+`benchmarks/benchmark_baseline.json`; nightly reports are correctness-checked
+evidence artifacts because shared-runner timing is not stable enough for a
+second portable threshold.
 
 Compare that output with the committed baseline:
 
@@ -46,8 +67,8 @@ direction.
 | `bench_sink_vs_write.py` | Lazy sinks versus eager writers |
 | `bench_1brc.py` | Quivra overhead and equivalent 1BRC-style aggregation |
 
-Most focused scripts have intentionally fixed workloads so results remain
-comparable. The scripts that expose options document them through `--help`:
+The focused scripts remain useful for local investigation and larger manual
+scales. The scripts that expose options document them through `--help`:
 
 ```bash
 python benchmarks/bench_1brc.py --help

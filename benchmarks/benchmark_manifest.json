@@ -1,0 +1,80 @@
+{
+  "schema_version": "1.0",
+  "cross_cutting_workloads": [
+    "join_inner_100000",
+    "config_load_25",
+    "metric_plugin_discovery"
+  ],
+  "scripts": {
+    "bench_1brc.py": {
+      "tier": "nightly",
+      "workloads": ["grouped_1brc_1000000"]
+    },
+    "bench_all_formats.py": {
+      "tier": "pr+nightly",
+      "workloads": [
+        "ingest_csv_100000",
+        "ingest_parquet_100000",
+        "format_arrow_100000",
+        "format_jsonl_100000",
+        "format_tsv_100000",
+        "format_avro_50000",
+        "format_xlsx_5000",
+        "format_xml_5000",
+        "format_toml_5000"
+      ]
+    },
+    "bench_batching.py": {
+      "tier": "pr",
+      "workloads": [
+        "pipeline_sequential_100000",
+        "pipeline_batched_100000"
+      ]
+    },
+    "bench_column_pruning.py": {
+      "tier": "pr",
+      "workloads": [
+        "projection_all_100000x20",
+        "projection_one_100000x20"
+      ]
+    },
+    "bench_glob.py": {
+      "tier": "pr",
+      "workloads": ["glob_parquet_20x5000"]
+    },
+    "bench_ingest.py": {
+      "tier": "pr",
+      "workloads": [
+        "ingest_csv_10000",
+        "ingest_csv_100000",
+        "ingest_parquet_10000",
+        "ingest_parquet_100000"
+      ]
+    },
+    "bench_metrics.py": {
+      "tier": "pr",
+      "workloads": ["metrics_bundle_100000"]
+    },
+    "bench_sampling.py": {
+      "tier": "pr",
+      "workloads": [
+        "sampling_full_100000",
+        "sampling_head_100000",
+        "sampling_random_100000"
+      ]
+    },
+    "bench_sink_vs_write.py": {
+      "tier": "nightly",
+      "workloads": [
+        "sink_parquet_eager_500000",
+        "sink_parquet_lazy_500000",
+        "sink_csv_eager_500000",
+        "sink_csv_lazy_500000"
+      ]
+    },
+    "bench_streaming.py": {
+      "tier": "nightly",
+      "command": "python benchmarks/bench_streaming.py --lower-rows 1000000 --upper-rows 8000000 --max-growth-mib 256 --max-rss-ratio 2"
+    }
+  }
+}
