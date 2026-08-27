@@ -30,6 +30,7 @@ python -m pytest tests/ --cov=src/quivra --cov-report=term-missing
 python -m ruff check .
 python -m ruff format --check .
 python -m mypy src/
+python tools/check_maintainability.py
 
 # Documentation and package artifacts
 python -m mkdocs build --strict

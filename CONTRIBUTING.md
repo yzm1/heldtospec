@@ -32,6 +32,7 @@ python -m ruff format --check .
 python -m mypy src/
 python -m pytest tests/
 python tools/check_todos.py
+python tools/check_maintainability.py
 python -m mkdocs build --strict
 python -m build
 python -m twine check dist/*

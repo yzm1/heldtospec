@@ -111,7 +111,7 @@ All gates are blocking unless the table explicitly calls them scheduled.
 | Dimension | Required evidence |
 |---|---|
 | Correctness | Full unit, property, integration, end-to-end, and example suite passes with no unconditional debt skips, collection warnings, or order dependence. |
-| Static correctness | Ruff check and format pass for shipped Python and tests; mypy reports zero errors for `src/quivra`; no broad error baseline or incomplete-module exclusion. |
+| Static correctness | Ruff check and format pass for shipped Python and tests; mypy reports zero errors for `src/quivra`; no source module exceeds 900 lines, no function exceeds 180 lines, and no function contains more than 35 structural branch nodes; no broad error baseline or incomplete-module exclusion. |
 | Coverage | At least 90% line and 85% branch coverage for core runtime modules, 80% overall, and 95% changed-line coverage. Critical CLI/result/output/security paths have direct tests regardless of aggregate percentage. |
 | Compatibility | Config JSON Schema, CLI inventory, exit codes, documented imports, plugin scaffold, and `boundver` boundary lock all match the implementation. |
 | Packaging | Wheel and sdist build reproducibly, pass metadata checks, contain no caches/internal notes, install in a clean environment, and smoke-test on every supported Python version. Satellite packages run their own tests and artifact smoke checks. |
