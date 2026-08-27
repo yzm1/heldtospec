@@ -140,6 +140,14 @@ def test_notice_distinguishes_original_work_from_separate_dependencies():
     assert "bundles third-party" not in notice
 
 
+def test_example_run_outputs_are_ignored_instead_of_committed():
+    gitignore = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8")
+    run_directory = REPO_ROOT / "examples" / "data" / "runs"
+
+    assert "examples/data/runs/" in gitignore
+    assert not list(run_directory.glob("*"))
+
+
 def test_secret_scan_exceptions_are_exact_reviewed_fingerprints():
     ignore_file = REPO_ROOT / ".gitleaksignore"
     entries = {
