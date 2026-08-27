@@ -22,6 +22,7 @@ from quivra.config import (
 )
 from quivra.metrics import table_checks as _table_checks  # noqa: F401
 from quivra.pipeline_executor import PipelineExecutor
+from quivra.results import ExecutionStatus
 from quivra.sampling import SamplingConfig, SamplingStrategy
 
 # Silence extensive logging
@@ -42,6 +43,7 @@ def run_benchmark_with_sampling(
     config: RootConfig,
     sampling_config: SamplingConfig,
     label: str,
+    expected_rows: int,
 ):
     print(f"Running {label}...")
     start = time.perf_counter()
@@ -55,6 +57,18 @@ def run_benchmark_with_sampling(
     print(
         f"{label}: Duration={duration:.4f}s, Peak Mem={peak_mem:.2f}MB, Status={result.status}"
     )
+    row_counts = [
+        record["value"]
+        for task_result in result.tasks
+        for record in task_result.records
+        if record.get("metric") == "row_count"
+    ]
+    if result.status is not ExecutionStatus.SUCCESS:
+        raise RuntimeError(f"{label} failed with status {result.status}: {result}")
+    if row_counts != [expected_rows]:
+        raise RuntimeError(
+            f"{label} returned row_count values {row_counts}; expected [{expected_rows}]"
+        )
     return duration, peak_mem
 
 
@@ -71,12 +85,14 @@ def main():
         name="bench_source", files=[FileSource(path=str(path), alias="main")]
     )
 
-    # Minimal task just to trigger load
+    # A table-scoped default metric executes in this task directly. Using the
+    # `table` shorthand here would split out a second task and leave this one
+    # empty, which historically made the benchmark report PARTIAL as success.
     task = AnalysisTask(
         name="bench_task",
         dataset="bench_source",
         scope="table",
-        table=["row_count"],
+        default_metrics=["row_count"],
     )
 
     config = RootConfig(data_sources=[ds_def], analysis_tasks=[task])
@@ -86,7 +102,11 @@ def main():
 
     # 1. No Sampling
     run_benchmark_with_sampling(
-        executor, config, SamplingConfig(enabled=False), "No Sampling"
+        executor,
+        config,
+        SamplingConfig(enabled=False),
+        "No Sampling",
+        rows,
     )
 
     # 2. HEAD Sampling (Fastest)
@@ -95,6 +115,7 @@ def main():
         config,
         SamplingConfig(enabled=True, strategy=SamplingStrategy.HEAD, size=sample_size),
         "Head Sampling",
+        sample_size,
     )
 
     # 3. RANDOM Sampling (Optimized)
@@ -105,6 +126,7 @@ def main():
             enabled=True, strategy=SamplingStrategy.RANDOM, size=sample_size, seed=42
         ),
         "Random Sampling (Optimized)",
+        sample_size,
     )
 
 
