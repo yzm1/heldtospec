@@ -19,6 +19,11 @@ COMMUNITY_FILES = {
     "SUPPORT.md",
     "CITATION.cff",
 }
+PUBLIC_GUIDES = {
+    "docs/CHOOSING_QUIVRA.md",
+    "docs/MAINTENANCE.md",
+    "docs/PRIVACY.md",
+}
 
 
 def _pyproject() -> dict:
@@ -48,6 +53,9 @@ def test_public_project_metadata_names_maintainer_and_help_urls():
     project = _pyproject()["project"]
 
     assert project["maintainers"]
+    assert project["description"] == (
+        "Declarative data-quality validation for Python and Polars pipelines."
+    )
     assert {"Changelog", "Documentation", "Issues", "Repository"} <= set(
         project["urls"]
     )
@@ -97,6 +105,39 @@ def test_sensitive_repository_files_have_an_owner():
     assert "* @yzm1" in codeowners
     assert "/.github/ @yzm1" in codeowners
     assert "/SECURITY.md @yzm1" in codeowners
+
+
+def test_scope_privacy_and_maintenance_guides_are_publicly_linked():
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    mkdocs = (REPO_ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+
+    for relative in PUBLIC_GUIDES:
+        assert (REPO_ROOT / relative).is_file(), f"missing {relative}"
+        assert f"]({relative})" in readme, f"README.md does not link to {relative}"
+        assert Path(relative).name in mkdocs, f"mkdocs.yml does not publish {relative}"
+
+    assert "lightning-fast" not in readme.lower()
+    assert "No public package release" in readme
+
+
+def test_documentation_config_has_no_provisional_tracking_or_dead_site_url():
+    mkdocs = yaml.load(
+        (REPO_ROOT / "mkdocs.yml").read_text(encoding="utf-8"),
+        Loader=yaml.BaseLoader,
+    )
+
+    assert "site_url" not in mkdocs
+    assert "analytics" not in mkdocs["extra"]
+    assert mkdocs["theme"]["font"] == "false"
+
+
+def test_notice_distinguishes_original_work_from_separate_dependencies():
+    notice = (REPO_ROOT / "NOTICE").read_text(encoding="utf-8")
+
+    assert "2025-2026" in notice
+    assert "synthetic sample data" in notice
+    assert "Third-party dependencies are distributed separately" in notice
+    assert "bundles third-party" not in notice
 
 
 def test_secret_scan_exceptions_are_exact_reviewed_fingerprints():

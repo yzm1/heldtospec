@@ -8,14 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Versioning Strategy
 
 Quivra follows **Semantic Versioning** (SemVer 2.0.0):
-- **0.x.y**: Pre-1.0 development releases (breaking changes allowed in minor versions)
-- **0.3.0**: Current release (terminology standardization, documentation update)
-- **1.0.0**: Stable production release (after real-world testing, API stability guarantees)
+- **0.x.y**: Pre-1.0 development versions; minor versions may contain documented breaking changes
+- **0.3.0**: Current package version under development
 - **MAJOR.x.y**: Incompatible API changes
 - **x.MINOR.y**: Backward-compatible functionality additions
 - **x.y.PATCH**: Backward-compatible bug fixes
 
-Current milestone: **0.3.0** → TestPyPI validation → **1.0.0** stable production
+No public package release has been published yet. Versioned entries below the
+Unreleased section record internal development milestones, not published
+artifacts. The first publication will be selected only after the pre-release
+gate and a TestPyPI rehearsal pass; no release date is committed.
 
 ## [Unreleased]
 

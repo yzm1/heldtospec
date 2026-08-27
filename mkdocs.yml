@@ -4,7 +4,6 @@
 
 site_name: Quivra Documentation
 site_description: Declarative data quality validation with Polars
-site_url: https://quivra.readthedocs.io/
 site_author: Quivra Contributors
 
 repo_name: yzm1/quivra
@@ -13,6 +12,8 @@ edit_uri: edit/main/docs/
 
 theme:
   name: material
+  # Use system fonts so the documentation build does not request remote fonts.
+  font: false
   palette:
     # Light mode
     - scheme: default
@@ -135,10 +136,6 @@ extra:
       link: https://github.com/yzm1/quivra
       name: GitHub Repository
 
-  analytics:
-    provider: google
-    property: !ENV GOOGLE_ANALYTICS_KEY # Set in CI/CD
-
 extra_css:
   - stylesheets/extra.css
 
@@ -148,6 +145,7 @@ nav:
 
   - Getting Started:
       - Quick Start: GETTING_STARTED.md
+      - Choosing Quivra: CHOOSING_QUIVRA.md
       - Configuration Basics: CONFIG_REFERENCE.md
       - Schema Inference: SCHEMA_INFERENCE.md
       - Examples: examples.md
@@ -180,6 +178,7 @@ nav:
       - Deployment: DEPLOYMENT.md
       - Debugging: DEBUGGING.md
       - Security: SECURITY.md
+      - Privacy and Network Access: PRIVACY.md
 
   - API Reference:
       - Core API: api/core.md
@@ -192,6 +191,7 @@ nav:
   - Development:
       - Contributing: https://github.com/yzm1/quivra/blob/main/CONTRIBUTING.md
       - Development Setup: DEVELOPMENT.md
+      - Maintenance Policy: MAINTENANCE.md
       - Releasing: RELEASING.md
       - Quality Standard: QUALITY_STANDARD.md
       - Architecture Decision Records: ADR/index.md
@@ -212,4 +212,4 @@ validation:
   unrecognized_links: warn
 
 # Copyright
-copyright: Copyright &copy; 2024-2026 Quivra Contributors
+copyright: Copyright &copy; 2025-2026 Quivra Contributors

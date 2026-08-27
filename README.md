@@ -1,30 +1,20 @@
-# Quivra  
+# Quivra
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![CI](https://github.com/yzm1/quivra/actions/workflows/ci.yml/badge.svg)](https://github.com/yzm1/quivra/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://www.python.org/)
 [![Status](https://img.shields.io/badge/status-development-orange)](https://github.com/yzm1/quivra)
 
-*Aim fast. Measure true.*
+*Declare checks. Measure data. Automate decisions.*
 
-> **Quivra** bundles every file, join, and metric you need into one lightning-fast quality-scoring pipeline—powered by [Polars](https://www.pola.rs/) and declared in plain YAML.
+> **Quivra** is a pre-1.0 Python CLI and library for data engineers who
+> want reproducible data-quality checks defined in YAML and executed locally
+> with [Polars](https://www.pola.rs/).
 
 > Quivra is pre-1.0 software under active development. Install it from source
 > using the quick start below and expect compatibility changes to be documented
-> in the [changelog](CHANGELOG.md).
-
----
-
-## Why Quivra?
-
-| What you get | How it helps |
-|--------------|--------------|
-| **One-file config** | Swap data sources or metrics without touching Python. |
-| **Lazy, columnar engine** | Scans CSV and Parquet lazily with Polars and Apache Arrow. |
-| **Extensible plug-ins** | Add a new quality metric with `@register`—no core patching. |
-| **Flexible scopes** | Slice and dice your data: per-column checks, grouped analysis, table-wide aggregates, and correlations. |
-| **Solid logs & dry-run validation** | Catch schema mistakes and configuration errors before you wait for compute. |
-| **Apache 2.0-licensed** | Zero vendor lock-in and editable installation from source. |
+> in the [changelog](CHANGELOG.md). No public package release has been
+> published yet.
 
 ---
 
@@ -67,6 +57,39 @@ scope, and duration for each emitted metric result. The process exit code and an
 threshold violations express the overall pass/fail decision.
 
 For more details, see [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
+
+---
+
+## Why Quivra?
+
+| What you get | How it helps |
+|--------------|--------------|
+| **One-file config** | Review and reuse source, metric, threshold, and output choices without changing application code. |
+| **Lazy, columnar engine** | Execute supported file and metric paths with Polars lazy frames. |
+| **Extensible plug-ins** | Add metrics, sources, scopes, hooks, and outputs without patching core. |
+| **Flexible scopes** | Run per-column, grouped, row, table, range, window, sample, partition, and correlation checks. |
+| **Automation contract** | Use versioned structured results and documented exit codes in CI and orchestrated jobs. |
+| **Measured regressions** | Compare committed performance baselines in blocking and scheduled benchmark suites. |
+
+## Is Quivra a fit?
+
+Use Quivra for local or CI batch validation when YAML configuration, Polars
+execution, machine-readable results, and Python extension points match your
+workflow. It is not a hosted observability service, transformation engine,
+catalog, scheduler, distributed compute engine, or continuous stream processor.
+
+See [Choosing Quivra](docs/CHOOSING_QUIVRA.md) for the tradeoffs, alternative
+operating models, and current limitations. Benchmark claims are scoped by the
+[published methodology and machine-readable baselines](benchmarks/README.md),
+not presented as guarantees for every dataset or host.
+
+## Supported environment
+
+Quivra supports Python 3.10 through 3.14. Linux is the primary CI platform;
+Windows and macOS endpoint jobs run manually while the repository is private
+and automatically once it is public. Optional connectors require their
+documented extras and external services. See the
+[maintenance policy](docs/MAINTENANCE.md) for version and deprecation rules.
 
 ---
 
@@ -317,10 +340,15 @@ validate:
 ## Documentation
 
 - [Getting Started](docs/GETTING_STARTED.md): Setup and first steps
+- [Choosing Quivra](docs/CHOOSING_QUIVRA.md): Fit, non-goals, tradeoffs, and alternatives
 - [Configuration Reference](docs/CONFIG_REFERENCE.md): Complete YAML schema
 - [Built-in Metrics](docs/METRICS.md): Complete list of built-in metrics
 - [Custom Metrics](docs/CUSTOM_METRICS.md): Writing your own metrics
 - [Performance Guide](docs/PERFORMANCE.md): Optimization tips
+- [Benchmark Methodology](benchmarks/README.md): Workloads, baselines, and regression rules
+- [Privacy and Network Access](docs/PRIVACY.md): Telemetry policy and opt-in network behavior
+- [Maintenance Policy](docs/MAINTENANCE.md): Supported versions and deprecation policy
+- [Development and Architecture](docs/DEVELOPMENT.md): Runtime design and contributor workflow
 - [Plugin System](docs/plugins.md): Custom data loaders
 - [Debugging Guide](docs/DEBUGGING.md): Troubleshooting common issues
 

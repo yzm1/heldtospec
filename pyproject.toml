@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "quivra"
 version = "0.3.0"
-description = "Quivra: Configurable Data Quality & Analysis Pipeline using Polars."
+description = "Declarative data-quality validation for Python and Polars pipelines."
 readme = "README.md"
 authors = [
   { name = "Yali Zak-Malkin / Horizon Scanning Lab", email = "yalizakmalkin@gmail.com" },

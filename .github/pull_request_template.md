@@ -17,6 +17,7 @@
 - [ ] I kept this pull request focused on one coherent change
 - [ ] I ran the relevant unit/integration tests and documented them below
 - [ ] I updated docs where needed
+- [ ] I updated `CHANGELOG.md` for user-visible behavior, or explained why it is not applicable
 - [ ] I added/updated tests for behavior changes
 - [ ] I documented any public API, CLI, config, or plugin compatibility impact
 - [ ] I verified `quivra --help` and core CLI flows if applicable

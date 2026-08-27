@@ -157,6 +157,7 @@
         "provider": "path-hash",
         "paths": [
           "API_VERSIONING.md",
+          "CHOOSING_QUIVRA.md",
           "CLI.md",
           "CONFIG_REFERENCE.md",
           "CONTRACTS.md",
@@ -165,7 +166,9 @@
           "CUSTOM_OUTPUTS.md",
           "CUSTOM_SCOPES.md",
           "LIBRARY_USAGE.md",
+          "MAINTENANCE.md",
           "PLUGIN_API_VERSIONING.md",
+          "PRIVACY.md",
           "SECURITY.md",
           "quivra-config-schema.json"
         ]

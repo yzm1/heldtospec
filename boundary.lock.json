@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/yzm1/boundver/v0.13.0/spec/boundary.lock.schema.json",
   "schema": "boundary-lock/v3",
   "config_contract": "boundver-semantic-config/v2",
-  "config_digest": "7722f7f1fd68d9767f1da54a1f6f5a6a413e09f70efe78cdaf7fd0a206b94afa",
+  "config_digest": "2e1885218fa4f1f55de0425c08c8af79234056b0471176c4bc8ca2f01c2ee732",
   "project": "quivra",
   "components": {
     "quivra": {
@@ -185,9 +185,9 @@
         "documentation-readers"
       ],
       "fingerprints": {
-        "exact": "82b7b7c2cc044fa02a35a8e4a185f077b672c1b90cd8c3b810be0095fff12247",
+        "exact": "18a7dc4a34c10550820f63787428949cf9fde7553fd469c541dd163c04de9f44",
         "behavior": null,
-        "boundary": "bbe4d78d5ba970881cb09ddefc4c96789c237b8e978d8f78ada2729af9b16470",
+        "boundary": "2da2443430fdf77971a3c31a05d0a027e867d0a7ca296a0fa80e2ce8eafe574c",
         "compat": null
       },
       "semver": {
@@ -273,7 +273,7 @@
         "project-maintainers"
       ],
       "fingerprints": {
-        "exact": "3152e7c675c8e54af0347d4d714d86414aa697e7516f4c80dca992ba2ff3b544",
+        "exact": "51c3406fcb1575b47a2308071f9e2d7869cc9dcc6b3eb189222f0f93e9e3a9bc",
         "behavior": null,
         "boundary": "33149350296c9fa228fbfe267e433e96c1bf4099423eb9b36ae956a4a5d4a639",
         "compat": null
@@ -370,10 +370,10 @@
         "quivra-ml",
         "quivra-stats"
       ],
-      "fingerprint": "c5bf8a6474902881886a2bee2a0c91ce633891367e309188140fc04f719df8f0",
+      "fingerprint": "8e46a4894d4ae2a4e5a7cf11739fdb666cfad4ff4e2b15bfd35409dc1cab776b",
       "component_digests": {
         "plugin-template": "c7578fa3db97128cf1403a47ef22086d534f12f391af4665539d5486b235a293",
-        "public-docs": "bbe4d78d5ba970881cb09ddefc4c96789c237b8e978d8f78ada2729af9b16470",
+        "public-docs": "2da2443430fdf77971a3c31a05d0a027e867d0a7ca296a0fa80e2ce8eafe574c",
         "quivra": "0e698d759525fd7f1406711739129142f05807f68b29552e18627f3ab51e2b56",
         "quivra-cli": "582e1b8a3748e261768c49e99e3d7a3a4e33160bc9868693ed2354b4f0392714",
         "quivra-llm": "a775fa0f2c245200fe08c44b994874efea1e1dd3d76ae5566a29e8860d46e836",
@@ -391,12 +391,12 @@
         "quality-tooling",
         "release-automation"
       ],
-      "fingerprint": "bb2e027169026bb238d4efb6162f71e77770d7f2c21c0c999ebbe126459fac02",
+      "fingerprint": "13a9b1128dac2b4dfc4f7cfc6cd24119e293fd6503b5b7838ea82bece0dfef7d",
       "component_digests": {
         "benchmark-contract": "f15146b238dd65d9b655c412ef72b386bb5f8798ced41a60e23d558b4e52c3e0",
         "ci-tool-profile": "698c518dc87a500270c36489009cb2c9f0353b223c98ec2ced1b8d451f9512b6",
         "quality-tooling": "258f2fa9cd3f2e821b816adb61484bb5449adeea71614fbc94471aedb2aac825",
-        "release-automation": "3152e7c675c8e54af0347d4d714d86414aa697e7516f4c80dca992ba2ff3b544"
+        "release-automation": "51c3406fcb1575b47a2308071f9e2d7869cc9dcc6b3eb189222f0f93e9e3a9bc"
       }
     }
   }

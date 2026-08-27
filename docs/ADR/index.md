@@ -44,7 +44,8 @@ ADRs are short documents that capture important architectural decisions along wi
 
 ### Project Management
 
-- [ADR-0011: Project Non-Goals](0011-project-non-goals.md) - What Quivra explicitly avoids
+- [ADR-0011: Project Non-Goals](0011-project-non-goals.md) - Superseded early scope decision
+- [ADR-0032: Current Project Scope](0032-current-project-scope.md) - Current product boundaries and non-goals
 
 ## Template
 

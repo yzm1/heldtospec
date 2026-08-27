@@ -41,3 +41,16 @@ maintainers, reports will be handled as privately and impartially as possible.
 Governance changes use the normal pull-request process. Proposals should explain
 the problem, the responsibilities affected, and how the change helps the
 project remain sustainable and accountable.
+
+## Continuity and roadmap
+
+Only the current maintainer has repository and release authority today. Before
+Quivra becomes a critical dependency for others, the project should nominate a
+backup maintainer and test account-recovery and release-access procedures. If
+the maintainer becomes unavailable before then, users retain the Apache-2.0
+right to continue the project in a fork, but no contributor should imply they
+control the original repository or package name.
+
+Near-term work is tracked through public issues once the repository is public.
+The project does not promise date-based roadmap items before it has enough user
+evidence and maintainer capacity to make those commitments credible.

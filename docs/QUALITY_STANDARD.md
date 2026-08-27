@@ -116,7 +116,7 @@ All gates are blocking unless the table explicitly calls them scheduled.
 | Compatibility | Config JSON Schema, CLI inventory, exit codes, documented imports, plugin scaffold, and `boundver` boundary lock all match the implementation. |
 | Packaging | Wheel and sdist build reproducibly, pass metadata checks, contain no caches/internal notes, install in a clean environment, and smoke-test on every supported Python version. Satellite packages run their own tests and artifact smoke checks. |
 | Documentation | Strict MkDocs build passes; every shipped YAML example loads and passes semantic checks; standalone CLI commands parse; runnable Python tutorials execute; illustrative Python fragments compile and documented imports resolve; generated inventories match their registries. |
-| Security | Strict dependency audits cover core and every satellite base graph plus each shipped `all` runtime-extra graph on every supported Python; CodeQL passes; secrets are redacted by default; hostile names/values are tested at every renderer; release artifacts include provenance and a reproducible SBOM of the candidate's resolved runtime closure, excluding installer and generator tooling. |
+| Security | Strict dependency audits cover core and every satellite base graph plus each shipped `all` runtime-extra graph on every supported Python; CodeQL passes; Gitleaks scans the complete reachable Git history with only exact reviewed-fingerprint exceptions; secrets are redacted by default; hostile names/values are tested at every renderer; release artifacts include provenance and a reproducible SBOM of the candidate's resolved runtime closure, excluding installer and generator tooling. |
 | Performance | A committed, machine-readable baseline is required. CI compares median wall time and peak RSS using metric-specific directionality; missing benchmarks or baselines fail rather than skip. A versioned manifest assigns every focused and extended benchmark to blocking PR, nightly, connector, soak, or manual external automation. Scheduled runs validate warm-state behavior, outputs/history/hooks, controls, scale exponents, cardinality/skew, join stress, wide schemas, small files, concurrency, difficult data, local connectors, streaming memory bounds, and long-duration leak behavior. Versioned histories retain 30 successful-run comparisons in 90-day artifacts; scheduled regressions open a deduplicated issue and recoveries close it. |
 | Reliability | Cancellation, timeout, retry, degradation, output failure, cleanup, and signal paths have deterministic integration tests. Every start notification has exactly one terminal notification. |
 | Release | Version, changelog, schema version, API boundary, artifacts, and release notes agree; the installed artifact—not the source tree—passes the smoke suite. |
@@ -132,8 +132,8 @@ an architecture change, not a way to make the percentage move.
 - **Every pull request and push to `main`:** Linux lint/format, typing, docs,
   schema/API compatibility, the full supported-Python test matrix, coverage,
   reproducible core and satellite builds, installed-artifact smoke tests on
-  every supported Python, strict dependency audits, and the small performance
-  regression suite. Windows/macOS endpoint coverage runs for public repositories
+  every supported Python, strict dependency and full-history secret scans, and
+  the small performance regression suite. Windows/macOS endpoint coverage runs for public repositories
   and on manual dispatch so private-repository billing does not multiply every
   push.
 - **Nightly:** the warning-clean suite with all optional connectors, expanded

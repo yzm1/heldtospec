@@ -1,10 +1,10 @@
-Quivra – A declarative quality-estimation toolkit built on Polars
-Copyright © 2025 The Quivra Authors
+Quivra
+Copyright © 2025-2026 The Quivra Authors
 Licensed under the Apache License, Version 2.0 (see LICENSE).
 
-This product bundles third-party open-source components:
+Unless a file states otherwise, original source code, documentation, examples,
+and synthetic sample data in this repository are provided under that license.
 
-* Polars – Apache License 2.0
-* NumPy  – BSD License
-
-Unless otherwise noted, all code files are © 2025 The Quivra Authors.
+Third-party dependencies are distributed separately and retain their own
+licenses and attribution notices. Consult each dependency's distribution and
+the package metadata for the resolved dependency set.

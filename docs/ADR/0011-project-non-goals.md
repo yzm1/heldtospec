@@ -4,11 +4,14 @@ Date: 2024-05-22
 
 ## Status
 
-Accepted
+Superseded by [ADR-0032](0032-current-project-scope.md)
 
 ## Context
 
 To ensure the project remains focused and deliverable, it is important to explicitly define what is *out of scope* for the v1.0 release.
+
+This record is retained as the historical decision. It no longer describes the
+current output integrations or streaming terminology.
 
 ## Decision
 

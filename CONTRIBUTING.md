@@ -9,6 +9,12 @@ repository's issue forms for bugs, feature proposals, and questions. Discuss a
 significant feature, architecture change, or compatibility break in an issue
 before investing in an implementation.
 
+Focused bug fixes, regression tests, documentation corrections, reproducible
+performance evidence, and small features consistent with the documented scope
+are welcome. Speculative rewrites, hosted-service features, bundled telemetry,
+and undocumented compatibility breaks are unlikely to be accepted. When in
+doubt, open a feature issue before writing a large patch.
+
 ## Development setup
 
 Quivra supports Python 3.10 through 3.14. Create an isolated environment and
@@ -114,6 +120,11 @@ python -m quivra -c examples/ex_basic.yaml --validate-config
 By submitting a contribution, you represent that you have the right to submit
 it and agree that it will be licensed under the project's
 [Apache License 2.0](LICENSE).
+
+The project does not currently require a separate contributor license agreement
+or Developer Certificate of Origin sign-off. The contribution terms above and
+the repository license apply. Use a descriptive commit message; no particular
+commit-message format is required.
 
 See the [development guide](docs/DEVELOPMENT.md) for architecture and extension
 details and the [quality standard](docs/QUALITY_STANDARD.md) for release

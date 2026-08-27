@@ -2,7 +2,8 @@
 
 **Declarative Data Quality Validation with Polars**
 
-Quivra is a modern, high-performance data quality validation framework built on Polars. Define your validation rules in YAML, and let Quivra handle the rest.
+Quivra is a pre-1.0 Python CLI and library for reproducible data-quality checks
+defined in YAML and executed locally with Polars.
 
 ## Why Quivra?
 
@@ -93,11 +94,14 @@ Extend Quivra with:
 ## Documentation
 
 - [Getting Started](GETTING_STARTED.md) - Complete tutorial
+- [Choosing Quivra](CHOOSING_QUIVRA.md) - Fit, non-goals, and tradeoffs
 - [Configuration Reference](CONFIG_REFERENCE.md) - YAML schema
 - [Metrics Library](METRICS.md) - Built-in validation metrics
 - [CLI Reference](CLI.md) - Command-line interface
 - [API Reference](api/core.md) - Programmatic usage
 - [Examples](examples.md) - Real-world configurations
+- [Privacy and Network Access](PRIVACY.md) - Telemetry and network behavior
+- [Maintenance Policy](MAINTENANCE.md) - Runtime and compatibility support
 
 ## Community
 
