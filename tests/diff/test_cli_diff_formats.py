@@ -23,6 +23,7 @@ import polars as pl
 import pytest
 
 from quivra.cli.diff import _load_dataset, handle_diff_command
+from quivra.errors import ExitCode
 
 
 @pytest.fixture
@@ -106,7 +107,6 @@ class TestExitCode:
         )
         assert result == 1
 
-    def test_a_load_failure_reports_non_zero(self, datasets):
-        assert (
-            handle_diff_command(_args(datasets / "nope.csv", datasets / "a.csv")) == 1
-        )
+    def test_a_load_failure_reports_data_error(self, datasets):
+        result = handle_diff_command(_args(datasets / "nope.csv", datasets / "a.csv"))
+        assert result == ExitCode.DATA_ERROR
