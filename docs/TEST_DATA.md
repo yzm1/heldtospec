@@ -80,9 +80,9 @@ The planner currently recognizes these constraints:
 - Uniqueness metrics request distinct generated values.
 - Numeric and temporal metric names provide type hints.
 
-Regex patterns are generated with `exrex`. A fixed seed reproduces their
-values, and generation fails with a clear error when a requested unique set is
-smaller than the requested row count.
+Regex patterns are generated with the BSD-licensed `rstr` library. A fixed seed
+reproduces their values, and generation fails with a clear error when a
+requested unique set is smaller than the requested row count.
 
 ## Python API
 

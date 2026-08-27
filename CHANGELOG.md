@@ -68,6 +68,8 @@ gate and a TestPyPI rehearsal pass; no release date is committed.
   output failures, and untrusted values are escaped at renderer boundaries.
 - Dependency auditing and CodeQL are blocking CI gates; release artifacts carry
   checksums, an SBOM, and build provenance attestations.
+- Replaced the AGPL-licensed `exrex` core dependency with BSD-licensed `rstr`
+  for deterministic regex-based synthetic data generation.
 
 ## [0.3.0] - 2026-01-10
 

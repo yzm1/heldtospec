@@ -2,7 +2,7 @@ import random
 import string
 from typing import Any
 
-import exrex
+import rstr
 
 from quivra.generate.models import ColumnSpec
 from quivra.generate.strategies import draw_unique
@@ -11,7 +11,6 @@ from quivra.generate.strategies import draw_unique
 class StringGenerator:
     def __init__(self, spec: ColumnSpec, seed: int | None = None):
         self.spec = spec
-        self._seed = seed
         self.rng = random.Random(seed)
 
     def generate(self, count: int) -> list[Any]:
@@ -36,34 +35,22 @@ class StringGenerator:
             data = self.rng.choices(self.spec.allowed_values, weights=weights, k=count)
 
         elif self.spec.regex_pattern:
-            # exrex draws from the *global* `random` module, not from our
-            # seeded `self.rng`, so a regex column ignored the seed entirely:
-            #
-            #   regex column, same seed twice:
-            #     ['VWD', 'QIL', 'RBX', 'LEQ'] ['HZZ', 'ENC', 'HYC', 'FKK']
-            #   reproducible: False
-            #
-            # while every other column type reproduced. `--seed` promises the
-            # same data from the same inputs, and one column type quietly
-            # opting out is worse than not offering the flag.
-            #
-            # Seeding the global module and restoring the previous state gives
-            # determinism without leaking a reseed into the rest of the
-            # process - which is what the original comment was rightly wary of.
-            previous_state = random.getstate()
-            try:
-                random.seed(self._seed)
-                draw = lambda: exrex.getone(self.spec.regex_pattern)  # noqa: E731
-                if unique:
-                    # A pattern like `[AB]` has two inhabitants; retries have to
-                    # be bounded or the column hangs the run.
-                    data = draw_unique(
-                        draw, count, f"column '{self.spec.name}' (regex_pattern)"
-                    )
-                else:
-                    data = [draw() for _ in range(count)]
-            finally:
-                random.setstate(previous_state)
+            # Use the strategy's isolated RNG so regex generation follows the
+            # same seed contract as every other type without touching global
+            # random state. rstr is BSD-licensed; the previous AGPL dependency
+            # was not appropriate for an Apache-2.0 core runtime closure.
+            regex_generator = rstr.Rstr(self.rng)
+            draw = lambda: regex_generator.xeger(  # noqa: E731
+                self.spec.regex_pattern
+            )
+            if unique:
+                # A pattern like `[AB]` has two inhabitants; retries have to
+                # be bounded or the column hangs the run.
+                data = draw_unique(
+                    draw, count, f"column '{self.spec.name}' (regex_pattern)"
+                )
+            else:
+                data = [draw() for _ in range(count)]
 
         else:
             # Random string

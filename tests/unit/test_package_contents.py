@@ -12,6 +12,13 @@ from pathlib import Path
 
 import pytest
 
+try:
+    import tomllib
+except ModuleNotFoundError:  # pragma: no cover - Python 3.10
+    import tomli as tomllib
+
+from packaging.requirements import Requirement
+
 
 def test_license_and_notice_in_wheel():
     """Verify LICENSE and NOTICE files are included in wheel distribution."""
@@ -151,6 +158,16 @@ def test_pyproject_toml_license_files():
         'license-files = ["LICENSE", "NOTICE"]' in content
         or "license-files = ['LICENSE', 'NOTICE']" in content
     ), "pyproject.toml should specify both LICENSE and NOTICE in license-files"
+
+
+def test_core_regex_generator_uses_a_permissive_dependency():
+    pyproject_path = Path(__file__).parent.parent.parent / "pyproject.toml"
+    with pyproject_path.open("rb") as stream:
+        dependencies = tomllib.load(stream)["project"]["dependencies"]
+    by_name = {Requirement(item).name: item for item in dependencies}
+
+    assert "exrex" not in by_name
+    assert by_name["rstr"] == "rstr>=3.2.2,<4"
 
 
 def test_manifest_in_exists():

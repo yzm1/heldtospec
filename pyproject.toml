@@ -45,7 +45,7 @@ dependencies = [
     "rich>=13.0",
     "packaging>=24.0",     # PEP 508 plugin compatibility handshake
     "fsspec>=2023.1.0",  # Required for remote file loading (S3, HTTP, etc.)
-    "exrex>=0.11.0",     # Required for test data generation (regex)
+    "rstr>=3.2.2,<4",    # BSD-licensed regex string generation for synthetic data
     "tomli>=2.0.1; python_version < '3.11'", # TOML support for Python 3.10
 ]
 

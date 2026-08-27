@@ -133,8 +133,8 @@ def test_boolean_strategy():
 # --- Added by the generate/strategies/ audit --------------------------------
 #
 # `--seed` promises the same data from the same inputs, and one column type
-# quietly opted out: exrex draws from the *global* random module, not from the
-# seeded generator, so a regex column ignored the seed entirely:
+# quietly opted out: the old regex generator drew from the *global* random
+# module, not from the seeded generator, so a regex column ignored the seed:
 #
 #     regex column, same seed twice:
 #       ['VWD', 'QIL', 'RBX', 'LEQ'] ['HZZ', 'ENC', 'HYC', 'FKK']
