@@ -181,6 +181,7 @@
         "paths": [
           "benchmark_baseline.json",
           "benchmark_manifest.json",
+          "scaling_rules.json",
           "check_regression.py"
         ]
       },
@@ -188,9 +189,15 @@
         "paths": [
           "benchmark_baseline.json",
           "benchmark_manifest.json",
+          "benchmark_history.py",
+          "bench_streaming.py",
+          "check_scaling.py",
           "check_regression.py",
           "ci_runner.py",
+          "extended_workloads.py",
           "memory_utils.py",
+          "scaling_rules.json",
+          "soak_runner.py",
           "workloads.py"
         ]
       }
