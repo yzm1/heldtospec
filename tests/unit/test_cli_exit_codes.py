@@ -196,7 +196,7 @@ analysis_tasks:
 
 
 def test_exit_code_validate_only_success(temp_config_success):
-    """Test that --validate-only returns SUCCESS when config is valid."""
+    """Test that --validate returns SUCCESS when config is valid."""
     result = subprocess.run(
         [
             sys.executable,
@@ -217,7 +217,7 @@ def test_exit_code_validate_only_success(temp_config_success):
 
 
 def test_exit_code_validate_only_error(temp_config_bad_yaml):
-    """Test that --validate-only returns error code when config is invalid."""
+    """Test that --validate returns error code when config is invalid."""
     result = subprocess.run(
         [
             sys.executable,

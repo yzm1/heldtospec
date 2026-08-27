@@ -228,8 +228,6 @@ class CleanupRegistry:
                 return
             self._is_cleaning = True
 
-        logger.info("Starting global resource cleanup...")
-
         all_entries: list[CleanupEntry] = []
         with self._lock:
             # Root plus every live thread's scopes - atexit and signal cleanup
@@ -238,6 +236,17 @@ class CleanupRegistry:
             for stack in self._live_stacks:
                 for scope in stack:
                     all_entries.extend(scope.values())
+
+        # Importing Quivra creates the singleton and registers this method with
+        # ``atexit``.  Most short-lived commands (notably ``--help`` and
+        # ``--version``) never acquire a managed resource, so logging an empty
+        # cleanup phase only pollutes their script-friendly output.
+        if not all_entries:
+            with self._lock:
+                self._is_cleaning = False
+            return
+
+        logger.info("Starting global resource cleanup...")
 
         # Sort by priority descending
         entries = sorted(all_entries, key=lambda x: x.priority, reverse=True)

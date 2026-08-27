@@ -114,7 +114,7 @@ def test_unknown_metric_parameter_is_rejected(write_config):
 def test_missing_data_file_is_not_checked_here(tmp_path):
     """The no-data contract is deliberate, and the output has to say so.
 
-    Reading files is what --validate-only and --plan are for. This asserts the
+    Reading files is what --validate and --plan are for. This asserts the
     boundary explicitly so nobody later reads the passing exit code as a
     promise that the data is loadable.
     """
@@ -125,3 +125,5 @@ def test_missing_data_file_is_not_checked_here(tmp_path):
     result = run_validate_config(path)
     assert result.returncode == 0
     assert "Data files were not read" in result.stdout
+    assert "use --validate to check them" in result.stdout
+    assert "--validate-only" not in result.stdout

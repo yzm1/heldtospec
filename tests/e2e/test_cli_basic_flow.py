@@ -316,21 +316,18 @@ analysis_tasks:
 
 
 def test_version_flag():
-    """Test --version flag."""
+    """Version output is a clean, script-friendly single line."""
     result = run_quivra_cli("--version")
 
     assert result.returncode == 0, f"Version command failed: {result.stderr}"
-    # Should output version information
-    output = result.stdout + result.stderr
-    assert len(output) > 0, "Version output is empty"
-    # Version should contain numbers
-    assert any(char.isdigit() for char in output), (
-        "Version output should contain version number"
-    )
+    assert result.stdout.startswith("quivra ")
+    assert result.stdout.count("\n") == 1
+    assert result.stderr == ""
+    assert "cleanup" not in result.stdout.lower()
 
 
 def test_help_flag():
-    """Test --help flag."""
+    """Help must not be followed by unrelated shutdown diagnostics."""
     result = run_quivra_cli("--help")
 
     assert result.returncode == 0, f"Help command failed: {result.stderr}"
@@ -338,6 +335,8 @@ def test_help_flag():
     # Should show usage information
     assert "usage" in result.stdout.lower() or "quivra" in result.stdout.lower()
     assert "--config" in result.stdout or "-c" in result.stdout
+    assert result.stderr == ""
+    assert "cleanup" not in result.stdout.lower()
 
 
 def test_log_level_debug(basic_config_file):
