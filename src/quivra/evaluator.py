@@ -1,8 +1,6 @@
 # --- src/quivra/evaluator.py ---
 
-import json
 import logging
-import re
 import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import Executor
@@ -20,132 +18,25 @@ from quivra.validation.thresholds import (
 
 from .cancellation import CancellationToken
 from .capabilities import MetricInputMode
-from .config import AnalysisTask, ColumnMetricRule, MetricSpec
+from .config import AnalysisTask, MetricSpec
 from .config.utils import parse_metric_spec
 from .errors import ExitCode, OperationCancelledError, TimeoutExpiredError
-from .metric_result import MetricResult, json_safe
+from .evaluation_results import (
+    ERROR_METRIC_NAMES as ERROR_METRIC_NAMES,
+)
+from .evaluation_results import (
+    _metrics_for_col,
+    _process_metric_result,
+    _serialize_metric_value,
+    is_error_record,
+)
+from .metric_result import MetricResult
 from .progress import ProgressCallback
-from .registry import _reject_silent_nan, get_metric_metadata
+from .registry import get_metric_metadata
 from .registry import metrics as get_metric_funcs
 from .timeout import NullTimeoutContext, TimeoutContext
 
 logger = logging.getLogger(__name__)
-
-
-def _metrics_for_col(
-    col_name: str, rules: list[ColumnMetricRule], default_metrics: list[MetricSpec]
-) -> list[tuple[str, dict[str, Any]]]:
-    """
-    Determines the list of (metric_name, parameters) tuples to apply to a column.
-    Parses MetricSpec objects (str or ParameterizedMetric) into tuples.
-    The first rule that matches the column name will have its metrics returned.
-    If no rules match, the default_metrics are returned.
-    """
-    for rule in rules:
-        for pattern_str in rule.cols:
-            is_match = False
-            try:
-                if re.search(
-                    r"[.^$*+?{}\[\]\\|()]", pattern_str
-                ):  # Heuristic for regex
-                    if re.fullmatch(pattern_str, col_name):
-                        is_match = True
-                elif pattern_str == col_name:  # Literal match
-                    is_match = True
-            except re.error as re_err:
-                logger.error(
-                    f"Invalid regex pattern '{pattern_str}' found in column_metrics rule. Skipping pattern. Error: {re_err}"
-                )
-                continue
-
-            if is_match:
-                logger.debug(
-                    f"Column '{col_name}' matched rule with pattern '{pattern_str}'. "
-                    f"Applying {len(rule.metrics)} metric(s)."
-                )
-                # Parse MetricSpecs into (name, params) tuples
-                return [parse_metric_spec(spec) for spec in rule.metrics]
-    logger.debug(
-        f"Column '{col_name}' did not match any specific rule. "
-        f"Applying {len(default_metrics)} default metric(s)."
-    )
-    # Parse default metrics into (name, params) tuples
-    return [parse_metric_spec(spec) for spec in default_metrics]
-
-
-def _serialize_metric_value(metric_name: str, task_name: str, value: Any) -> Any:
-    """
-    Serializes complex metric values (dict, list) to JSON strings for robust DataFrame creation.
-    Other scalar types (str, int, float, bool, None) are returned as is.
-    Warns and converts other non-scalar types to their string representation.
-    """
-    if isinstance(value, (dict, list)):
-        try:
-            # allow_nan=False: json.dumps otherwise emits bare `Infinity`/`NaN`,
-            # which Python's own loads() accepts but which is not valid JSON
-            # (RFC 8259) - every other consumer (JS JSON.parse, jq, Go,
-            # Postgres) rejects it. Metrics legitimately produce inf, e.g. an
-            # anomaly score against a constant baseline.
-            return json.dumps(value, allow_nan=False)
-        except ValueError:
-            # Out-of-range float somewhere in the structure - replace just the
-            # offending values rather than degrading the whole thing to str().
-            return json.dumps(json_safe(value))
-        except TypeError as e:
-            logger.error(
-                f"Metric '{metric_name}' for AnalysisTask '{task_name}' produced a complex type "
-                f"(dict/list) that could not be JSON serialized: {e}. Storing as string representation."
-            )
-            return str(value)  # Fallback to string representation
-    elif not isinstance(value, (str, int, float, bool, type(None))):
-        logger.warning(
-            f"Metric '{metric_name}' for AnalysisTask '{task_name}' produced an unusual non-scalar, "
-            f"non-JSON-serializable type: {type(value)}. Storing as string representation."
-        )
-        return str(value)  # Fallback for other complex types
-    return value  # Return scalars as is
-
-
-def _process_metric_result(
-    metric_name: str, task_name: str, result: MetricResult
-) -> dict[str, Any]:
-    """
-    Extracts value and details from MetricResult.
-    Returns a dict with 'value' and optionally 'details' and 'error'.
-    """
-    output: dict[str, Any] = {}
-
-    # Every evaluation path funnels through here, which is the point: the
-    # registry's `_reject_silent_nan` wraps `metric_callable`, so it covered the
-    # individual path and *not* the batched one, where `_evaluate_batched_metrics`
-    # builds `MetricResult(value=val)` straight from a Polars row.
-    #
-    # Batching is on by default, so the guard finding 435 installed was bypassed
-    # in the default configuration. On a column mixing +inf and -inf,
-    # `column_mean`, `column_sum` and `column_stddev` each returned NaN with no
-    # error; the same config with `--no-batch-metrics` reported a metric error.
-    # Exit 0 against exit 6, decided by an optimisation flag.
-    #
-    # Applying it here covers slice, iterative-column, predictor/target and
-    # batched alike, and it is idempotent - a result already rejected has
-    # `value=None` and an `error`, so a second pass does nothing.
-    result = _reject_silent_nan(result, metric_name)
-
-    if result.error:
-        # Backward compatibility: value starts with "ERROR:"
-        output["value"] = f"ERROR: {result.error}"
-        output["error"] = result.error
-    else:
-        output["value"] = _serialize_metric_value(metric_name, task_name, result.value)
-
-    if result.details:
-        # Sanitise here too: details skipped _serialize_metric_value entirely
-        # and reached the output writers as a raw dict, so a non-finite float
-        # inside it produced a `details` string that no standard JSON parser
-        # would accept.
-        output["details"] = json_safe(result.details)
-
-    return output
 
 
 # --- Evaluation Logic for different Data View Strategies ---
@@ -855,11 +746,6 @@ def yield_analysis_task_results(
         )
 
 
-#: Metric names the evaluator uses to report that a slice could not be
-#: evaluated at all, rather than that a metric computed a bad value.
-ERROR_METRIC_NAMES = frozenset({"EVALUATOR_SETUP_ERROR", "SLICE_EVALUATION_ERROR"})
-
-
 #: How often to look at the clock while blocked on a worker.
 _FUTURE_POLL_SECONDS = 0.25
 
@@ -899,26 +785,6 @@ def _await_future(
             if cancellation_token is not None:
                 cancellation_token.raise_if_cancelled()
             raise
-
-
-def is_error_record(record: dict[str, Any]) -> bool:
-    """Whether a result row represents a metric or evaluator failure.
-
-    The `error` field is checked first. It was not checked at all: the test was
-    an "ERROR:" prefix on `value` plus a hand-kept set of metric names, and
-    `_process_metric_result` writes that prefix only for a failed *metric*. A
-    record built anywhere else - a task skipped because its data source could
-    not be loaded - carries the message in both `value` and `error` with no
-    prefix on either, so it read as a normal result.
-
-    `api.py` already made this judgement correctly, testing `bool(error)` before
-    falling back to the prefix. The two disagreed about the same record.
-    """
-    if record.get("error"):
-        return True
-    if str(record.get("value", "")).startswith("ERROR:"):
-        return True
-    return record.get("metric") in ERROR_METRIC_NAMES
 
 
 def run_analysis_task(

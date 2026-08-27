@@ -7,196 +7,195 @@ from pydantic import ValidationError as PydanticValidationError
 from ...config import DatabaseSource, DataSourceDefinition, FileSource, JoinRule
 from ..utils.inspection import inspect_file_schema
 
+ColumnSelection = list[str] | Literal["All", "None"]
 
-def prompt_file_spec(existing_aliases: list[str]) -> FileSource | None:
-    """Interactively prompts for FileSource details."""
+
+def _prompt_path_and_alias(existing_aliases: list[str]) -> tuple[Path, str] | None:
+    """Prompt until a real path and unique alias are supplied."""
     while True:
-        path_prompt = questionary.path("Enter path to data file:")
-        path_str = path_prompt.ask()
+        path_str = questionary.path("Enter path to data file:").ask()
         if path_str is None:
             return None
-
         path = Path(path_str)
         if not path.is_file():
             questionary.print(f"File not found: {path_str}", style="fg:red")
             continue
-
         default_alias = path.stem.replace(" ", "_").replace("-", "_")
-        alias_prompt = questionary.text(
+        alias = questionary.text(
             f"Enter alias for this file (default: '{default_alias}'):",
             default=default_alias,
-        )
-        alias = alias_prompt.ask()
+        ).ask()
         if alias is None:
             return None
-        if not alias:
-            alias = default_alias
+        alias = str(alias) or default_alias
         if alias in existing_aliases:
             questionary.print(
                 f"Alias '{alias}' already used. Choose another.", style="fg:red"
             )
             continue
-        break
+        return path, alias
 
-    available_cols = inspect_file_schema(path_str)
-    if not available_cols:
-        confirm_prompt = questionary.confirm(
-            f"Could not determine columns for {path_str}. Continue anyway?",
-            default=False,
-        )
-        continue_anyway = confirm_prompt.ask()
-        if continue_anyway is None or not continue_anyway:
-            return None
 
-    cols_prompt = questionary.select(
+def _prompt_columns(available: list[str]) -> tuple[bool, ColumnSelection]:
+    """Return whether prompting completed and the selected column policy."""
+    choice = questionary.select(
         "Select columns to load:",
         choices=["All", "None (existence check only)", "Specify list"],
         default="All",
-    )
-    cols_choice = cols_prompt.ask()
-    if cols_choice is None:
-        return None
+    ).ask()
+    if choice is None:
+        return False, "All"
+    if choice == "None (existence check only)":
+        return True, "None"
+    if choice != "Specify list":
+        return True, "All"
+    if available:
+        selected = questionary.checkbox("Choose columns:", choices=available).ask()
+        if selected is None:
+            return False, "All"
+        return True, list(selected) if selected else "None"
+    raw = questionary.text(
+        "Enter comma-separated column names (no spaces):"
+    ).ask()
+    if raw is None:
+        return False, "All"
+    return True, [part.strip() for part in str(raw).split(",")] if raw else "None"
 
-    cols_val: list[str] | Literal["All", "None"] = "All"
-    if cols_choice == "None (existence check only)":
-        cols_val = "None"
-    elif cols_choice == "Specify list":
-        if available_cols:
-            checkbox_prompt = questionary.checkbox(
-                "Choose columns:", choices=available_cols
-            )
-            selected = checkbox_prompt.ask()
-            if selected is None:
-                return None  # Handle cancellation
-            cols_val = selected if selected else "None"
-        else:
-            text_prompt = questionary.text(
-                "Enter comma-separated column names (no spaces):"
-            )
-            cols_val_str = text_prompt.ask()
-            if cols_val_str is None:
-                return None  # Handle cancellation
-            cols_val = (
-                [c.strip() for c in cols_val_str.split(",")] if cols_val_str else "None"
-            )
 
-    rename_dict = {}
-    cols_available_for_rename = []
-    if isinstance(cols_val, list):
-        cols_available_for_rename = cols_val
-    elif cols_val == "All" and available_cols:
-        cols_available_for_rename = available_cols
-
-    confirm_rename_prompt = questionary.confirm("Rename any columns?", default=False)
-    do_rename = confirm_rename_prompt.ask()
+def _prompt_renames(
+    columns: ColumnSelection, available: list[str]
+) -> tuple[bool, dict[str, str]]:
+    """Prompt for optional column renames."""
+    candidates = columns if isinstance(columns, list) else available if columns == "All" else []
+    do_rename = questionary.confirm("Rename any columns?", default=False).ask()
     if do_rename is None:
-        return None  # Handle cancellation
+        return False, {}
+    renamed: dict[str, str] = {}
+    while candidates and do_rename:
+        old_name = questionary.select(
+            "Column to rename (or 'Done'):", choices=[*sorted(candidates), "Done"]
+        ).ask()
+        if old_name is None or old_name == "Done":
+            break
+        new_name = questionary.text(f"New name for '{old_name}':").ask()
+        if new_name is None:
+            break
+        if new_name:
+            renamed[str(old_name)] = str(new_name)
+    return True, renamed
 
-    if cols_available_for_rename and do_rename:
-        while True:
-            choices_with_done = sorted(cols_available_for_rename) + ["Done"]
-            select_prompt = questionary.select(
-                "Column to rename (or 'Done'):", choices=choices_with_done
-            )
-            old_name = select_prompt.ask()
-            if old_name is None or old_name == "Done":
-                break
-            text_prompt = questionary.text(f"New name for '{old_name}':")
-            new_name = text_prompt.ask()
-            if new_name is None:
-                break  # Treat cancel as Done
-            if new_name:
-                rename_dict[old_name] = new_name
 
-    row_query_str = None
-    confirm_filter_prompt = questionary.confirm(
+def _prompt_row_query() -> tuple[bool, str | None]:
+    do_filter = questionary.confirm(
         "Add a row filter query (Polars SQL expression)?", default=False
-    )
-    do_filter = confirm_filter_prompt.ask()
+    ).ask()
     if do_filter is None:
-        return None  # Handle cancellation
-    if do_filter:
-        text_prompt = questionary.text(
-            "Enter Polars SQL row filter (e.g., \"my_col > 10 AND other_col = 'val'\"):",
-            multiline=False,
-        )
-        row_query_str = text_prompt.ask()
-        if row_query_str is None:
-            return None  # Handle cancellation
+        return False, None
+    if not do_filter:
+        return True, None
+    query = questionary.text(
+        "Enter Polars SQL row filter (e.g., \"my_col > 10 AND other_col = 'val'\"):",
+        multiline=False,
+    ).ask()
+    return (False, None) if query is None else (True, str(query) or None)
 
-    data_path_str = None
-    json_cols_to_norm_list = None
+
+def _prompt_json_options(
+    path: Path, available: list[str]
+) -> tuple[bool, str | None, list[str] | None]:
+    """Prompt for nested JSON data or JSON-string columns."""
     if path.suffix.lower() == ".json":
-        confirm_nested_prompt = questionary.confirm(
+        nested = questionary.confirm(
             "Is the data nested within the JSON (e.g., under 'results.users')?",
             default=False,
+        ).ask()
+        if nested is None:
+            return False, None, None
+        if not nested:
+            return True, None, None
+        data_path = questionary.text(
+            "Enter dot-separated path to data array/object:"
+        ).ask()
+        return (
+            (False, None, None)
+            if data_path is None
+            else (True, str(data_path) or None, None)
         )
-        is_nested = confirm_nested_prompt.ask()
-        if is_nested is None:
-            return None
-        if is_nested:
-            text_prompt = questionary.text(
-                "Enter dot-separated path to data array/object:"
-            )
-            data_path_str = text_prompt.ask()
-            if data_path_str is None:
-                return None
-    else:
-        confirm_json_col_prompt = questionary.confirm(
-            "Are there any columns containing JSON strings to normalize/expand?",
-            default=False,
-        )
-        has_json_cols = confirm_json_col_prompt.ask()
-        if has_json_cols is None:
-            return None
-        if has_json_cols:
-            choices_for_json_norm = (
-                available_cols if available_cols else ["(Enter manually)"]
-            )
-            checkbox_prompt = questionary.checkbox(
-                "Select columns with JSON strings:", choices=choices_for_json_norm
-            )
-            selected_json_cols = checkbox_prompt.ask()
-            if selected_json_cols is None:
-                return None
-            if selected_json_cols:
-                if "(Enter manually)" in selected_json_cols:
-                    text_prompt = questionary.text(
-                        "Enter comma-separated names of columns with JSON strings:"
-                    )
-                    json_cols_str = text_prompt.ask()
-                    if json_cols_str is None:
-                        return None
-                    json_cols_to_norm_list = (
-                        [c.strip() for c in json_cols_str.split(",")]
-                        if json_cols_str
-                        else None
-                    )
-                else:
-                    json_cols_to_norm_list = selected_json_cols
 
+    has_json_columns = questionary.confirm(
+        "Are there any columns containing JSON strings to normalize/expand?",
+        default=False,
+    ).ask()
+    if has_json_columns is None:
+        return False, None, None
+    if not has_json_columns:
+        return True, None, None
+    manual = "(Enter manually)"
+    selected = questionary.checkbox(
+        "Select columns with JSON strings:", choices=available or [manual]
+    ).ask()
+    if selected is None:
+        return False, None, None
+    if not selected:
+        return True, None, None
+    if manual not in selected:
+        return True, None, list(selected)
+    raw = questionary.text(
+        "Enter comma-separated names of columns with JSON strings:"
+    ).ask()
+    if raw is None:
+        return False, None, None
+    normalized = [part.strip() for part in str(raw).split(",")] if raw else None
+    return True, None, normalized
+
+
+def prompt_file_spec(existing_aliases: list[str]) -> FileSource | None:
+    """Interactively prompt for one file source."""
+    identity = _prompt_path_and_alias(existing_aliases)
+    if identity is None:
+        return None
+    path, alias = identity
+    available = inspect_file_schema(str(path))
+    if not available:
+        proceed = questionary.confirm(
+            f"Could not determine columns for {path}. Continue anyway?",
+            default=False,
+        ).ask()
+        if not proceed:
+            return None
+    completed, columns = _prompt_columns(available)
+    if not completed:
+        return None
+    completed, renames = _prompt_renames(columns, available)
+    if not completed:
+        return None
+    completed, row_query = _prompt_row_query()
+    if not completed:
+        return None
+    completed, data_path, json_columns = _prompt_json_options(path, available)
+    if not completed:
+        return None
     try:
         return FileSource(
             alias=alias,
-            path=path_str,
-            cols=cols_val,
-            rename=rename_dict,
-            row_query=row_query_str or None,
-            data_path=data_path_str or None,
-            json_columns_to_normalize=json_cols_to_norm_list or None,
+            path=str(path),
+            cols=columns,
+            rename=renames,
+            row_query=row_query,
+            data_path=data_path,
+            json_columns_to_normalize=json_columns,
         )
-    except PydanticValidationError as e:
+    except PydanticValidationError as exc:
         questionary.print(
-            f"Error creating file spec configuration: {e}", style="fg:red"
+            f"Error creating file spec configuration: {exc}", style="fg:red"
         )
         return None
 
 
 def prompt_dataset(existing_dataset_names: list[str]) -> DataSourceDefinition | None:
-    """Interactively prompts for DataSourceDefinition details (name, files, joins)."""
+    """Interactively prompt for a data source and its join rules."""
     while True:
-        text_prompt = questionary.text("Enter dataset name:")
-        name = text_prompt.ask()
+        name = questionary.text("Enter dataset name:").ask()
         if name is None:
             return None
         if name in existing_dataset_names:
@@ -205,20 +204,17 @@ def prompt_dataset(existing_dataset_names: list[str]) -> DataSourceDefinition | 
         break
 
     files: list[FileSource] = []
-    file_aliases_in_ds: list[str] = []
+    aliases: list[str] = []
     while True:
-        confirm_prompt = questionary.confirm(
-            f"Add a file spec to dataset '{name}'?",
-            default=bool(not files),
-        )
-        add_another = confirm_prompt.ask()
-        if add_another is None or not add_another:
+        add_another = questionary.confirm(
+            f"Add a file spec to dataset '{name}'?", default=not files
+        ).ask()
+        if not add_another:
             break
-        file_spec = prompt_file_spec(file_aliases_in_ds)
+        file_spec = prompt_file_spec(aliases)
         if file_spec:
             files.append(file_spec)
-            file_aliases_in_ds.append(file_spec.alias)
-
+            aliases.append(file_spec.alias)
     if not files:
         questionary.print(
             f"Dataset '{name}' must have at least one file.", style="fg:red"
@@ -226,62 +222,48 @@ def prompt_dataset(existing_dataset_names: list[str]) -> DataSourceDefinition | 
         return None
 
     joins: list[JoinRule] = []
-    if len(files) > 1:
-        while True:
-            confirm_prompt = questionary.confirm(
-                f"Add a join rule for dataset '{name}'?",
-                default=bool(not joins),
-            )
-            add_join = confirm_prompt.ask()
-            if add_join is None or not add_join:
-                break
-
+    while len(files) > 1:
+        add_join = questionary.confirm(
+            f"Add a join rule for dataset '{name}'?", default=not joins
+        ).ask()
+        if not add_join:
+            break
+        questionary.print(
+            "Available file aliases: " + ", ".join(aliases), style="fg:cyan"
+        )
+        left = questionary.text("Left join key (format: alias.column):").ask()
+        if left is None:
+            break
+        right = questionary.text("Right join key (format: alias.column):").ask()
+        if right is None:
+            break
+        how = questionary.select(
+            "Join type:",
+            choices=["inner", "left", "right", "full", "cross", "semi", "anti"],
+            default="inner",
+        ).ask()
+        if how is None:
+            break
+        if not left or not right:
+            questionary.print("Join rule incomplete. Skipping.", style="fg:yellow")
+            continue
+        if "." not in left or "." not in right:
             questionary.print(
-                "Available file aliases: " + ", ".join(file_aliases_in_ds),
-                style="fg:cyan",
+                "Invalid key format. Use 'alias.column'.", style="fg:yellow"
             )
-
-            left_prompt = questionary.text("Left join key (format: alias.column):")
-            left_str = left_prompt.ask()
-            if left_str is None:
-                break
-
-            right_prompt = questionary.text("Right join key (format: alias.column):")
-            right_str = right_prompt.ask()
-            if right_str is None:
-                break
-
-            how_prompt = questionary.select(
-                "Join type:",
-                # `full` rather than `outer`: Polars renamed it in 0.20.29 and
-                # warns on the old name. Configs may still say `outer`.
-                choices=["inner", "left", "right", "full", "cross", "semi", "anti"],
-                default="inner",
+            continue
+        try:
+            joins.append(JoinRule(left=left, right=right, how=how))
+        except PydanticValidationError as exc:
+            questionary.print(
+                f"Error in join rule definition: {exc}", style="fg:red"
             )
-            how_choice = how_prompt.ask()
-            if how_choice is None:
-                break
-
-            if left_str and right_str and how_choice:
-                try:
-                    if "." not in left_str or "." not in right_str:
-                        questionary.print(
-                            "Invalid key format. Use 'alias.column'.", style="fg:yellow"
-                        )
-                        continue
-                    joins.append(
-                        JoinRule(left=left_str, right=right_str, how=how_choice)
-                    )
-                except PydanticValidationError as e:
-                    questionary.print(
-                        f"Error in join rule definition: {e}", style="fg:red"
-                    )
-            else:
-                questionary.print("Join rule incomplete. Skipping.", style="fg:yellow")
 
     try:
         source_files: list[FileSource | DatabaseSource] = list(files)
         return DataSourceDefinition(name=name, files=source_files, join=joins)
-    except PydanticValidationError as e:
-        questionary.print(f"Error creating dataset configuration: {e}", style="fg:red")
+    except PydanticValidationError as exc:
+        questionary.print(
+            f"Error creating dataset configuration: {exc}", style="fg:red"
+        )
         return None

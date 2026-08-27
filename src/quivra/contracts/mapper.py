@@ -86,13 +86,10 @@ def parse_duration(duration: str) -> float:
 def contract_to_checks(
     contract: ContractDefinition, dataset_name: str
 ) -> list[CheckDefinition]:
+    """Translate enforceable schema, SLA, and expression promises into checks."""
     checks = []
-
-    # 1. Schema Checks
     for col in contract.data_schema.columns:
-        # Nullability
         if not col.nullable:
-            # Expect 0% nulls
             checks.append(
                 CheckDefinition(
                     dataset=dataset_name,
@@ -102,10 +99,7 @@ def contract_to_checks(
                     expect=Condition(eq=0.0),
                 )
             )
-
-        # Uniqueness
         if col.unique:
-            # Expect 100% uniqueness
             checks.append(
                 CheckDefinition(
                     dataset=dataset_name,
@@ -116,7 +110,6 @@ def contract_to_checks(
                 )
             )
 
-        # Allowed Values
         if col.allowed_values:
             checks.append(
                 CheckDefinition(
@@ -124,9 +117,6 @@ def contract_to_checks(
                     scope="table",
                     metric=ParameterizedMetric(
                         name="allowed_values",
-                        # The parameter is `values`, and the metric returns the
-                        # COUNT of values not in the list - not a percentage.
-                        # The old `eq=100.0` could never hold.
                         params={"values": col.allowed_values},
                     ),
                     column=col.name,
@@ -134,7 +124,6 @@ def contract_to_checks(
                 )
             )
 
-        # Constraints
         if col.constraints:
             constraints = (
                 col.constraints
@@ -143,8 +132,6 @@ def contract_to_checks(
             )
             for c in constraints:
                 if c.min is not None or c.max is not None:
-                    # `min_value`/`max_value`, not `min_val`/`max_val`, and the
-                    # metric returns the COUNT of out-of-range values.
                     params: dict[str, Any] = {}
                     if c.min is not None:
                         params["min_value"] = c.min
@@ -172,16 +159,10 @@ def contract_to_checks(
                                 name="regex_match", params={"pattern": c.regex}
                             ),
                             column=col.name,
-                            # regex_match really does return a percentage.
                             expect=Condition(eq=100.0),
                         )
                     )
 
-    # A declared contract schema must check more than the value constraints:
-    # previously ``type: Int64`` was published and rendered in generated docs
-    # but never reached verification. One table-level schema check validates
-    # every declared column's presence and Polars dtype without broadcasting a
-    # separate metric over each column.
     if contract.data_schema.columns:
         checks.append(
             CheckDefinition(
@@ -199,7 +180,6 @@ def contract_to_checks(
             )
         )
 
-    # 2. SLA Checks
     if contract.sla:
         if contract.sla.freshness:
             max_age = parse_duration(contract.sla.freshness.max_age)
@@ -229,14 +209,6 @@ def contract_to_checks(
                     )
                 )
 
-            # `max_null_percentage` was documented by docs_generator as an SLA
-            # commitment and enforced by nothing, so `quivra contract verify`
-            # printed "✓ Data matches contract" and exited 0 for a contract
-            # capping nulls at 1% against a column that was 100% null.
-            #
-            # The contract field is a fraction (0-1); the `column_null_percentage`
-            # metric reports 0-100, hence the scaling. It applies per column,
-            # which is the only reading that maps onto the metric quivra has.
             max_null = contract.sla.completeness.max_null_percentage
             if max_null is not None:
                 limit = float(max_null) * 100.0
@@ -252,11 +224,6 @@ def contract_to_checks(
                     )
 
         if contract.sla.quality and contract.sla.quality.min_validity is not None:
-            # There is no "validity" metric in quivra's vocabulary, and no
-            # definition of what validity would mean across arbitrary columns,
-            # so this cannot be turned into a check. Saying so is the minimum;
-            # what must not happen is a contract publishing the number as a
-            # guarantee while nothing tests it.
             logger.warning(
                 "Contract '%s' declares sla.quality.min_validity=%s, which is "
                 "NOT enforced - quivra has no validity metric to check it "
@@ -266,16 +233,6 @@ def contract_to_checks(
                 contract.sla.quality.min_validity,
             )
 
-    # 3. Explicit checks.
-    #
-    # `contract.checks` was accepted by the model and published by
-    # docs_generator under "## Data Quality Checks" - and produced nothing:
-    #
-    #   contract declares 1 check(s); mapper produces 0
-    #
-    # An `expr` has a natural pass condition (every row satisfies it), so it
-    # becomes an `expr_check`, which returns the percentage of rows where the
-    # expression is true.
     for check in contract.checks:
         if check.expr:
             checks.append(
@@ -289,9 +246,6 @@ def contract_to_checks(
                 )
             )
         elif check.metric:
-            # A bare metric name carries no pass condition, so it cannot fail.
-            # `ContractCheck` has no field to express one, so this is not
-            # something the mapper can fix - but it must not look enforced.
             logger.warning(
                 "Contract '%s' check '%s' names metric '%s' with no expected "
                 "value, so it cannot fail. Use `expr` for a condition, or a "

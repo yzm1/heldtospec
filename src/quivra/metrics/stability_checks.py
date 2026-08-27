@@ -11,6 +11,72 @@ from quivra.metric_result import MetricResult
 from quivra.registry import register
 
 
+def _empty_stability(error: str) -> MetricResult:
+    return MetricResult(
+        value=None,
+        details={"stddev": None, "range": None, "drift": None, "count": 0},
+        error=error,
+    )
+
+
+def _numeric_series(df: pl.LazyFrame, column: str) -> pl.Series | None:
+    try:
+        return (
+            df.select(pl.col(column).cast(pl.Float64, strict=False))
+            .collect()
+            .to_series()
+            .drop_nulls()
+        )
+    except PolarsError:
+        logger.warning(
+            "Column '%s' failed to cast to Float64; stddev is unavailable.", column
+        )
+        return None
+
+
+def _series_stddev(series: pl.Series | None) -> float | None:
+    if series is None or series.is_empty():
+        return None
+    if len(series) == 1:
+        return 0.0
+    value = series.std()
+    return float(value) if isinstance(value, int | float) else None
+
+
+def _as_datetime(value: datetime.date | datetime.datetime) -> datetime.datetime:
+    if isinstance(value, datetime.datetime):
+        return value
+    return datetime.datetime.combine(value, datetime.time.min)
+
+
+def _distance(end: Any, start: Any, *, absolute: bool) -> float:
+    if isinstance(end, int | float) and isinstance(start, int | float):
+        value = float(end - start)
+    elif isinstance(end, datetime.timedelta) and isinstance(start, datetime.timedelta):
+        value = (end - start).total_seconds()
+    elif isinstance(end, datetime.date | datetime.datetime) and isinstance(
+        start, datetime.date | datetime.datetime
+    ):
+        value = (_as_datetime(end) - _as_datetime(start)).total_seconds()
+    else:
+        raise TypeError(
+            f"unsupported value types {type(end).__name__}/{type(start).__name__}"
+        )
+    return abs(value) if absolute else value
+
+
+def _safe_distance(
+    end: Any, start: Any, *, absolute: bool, label: str, column: str
+) -> float | None:
+    if end is None or start is None:
+        return None
+    try:
+        return _distance(end, start, absolute=absolute)
+    except TypeError as exc:
+        logger.warning("Cannot calculate %s for column '%s': %s", label, column, exc)
+        return None
+
+
 @register
 class CrossRunOutputStability:
     """How much a column varies across the slice - its spread.
@@ -45,214 +111,65 @@ class CrossRunOutputStability:
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
         schema = df.collect_schema()
-        col_names = schema.names()
-        if not col_names:
-            return MetricResult(
-                value=None,
-                details={
-                    "stddev": None,
-                    "range": None,
-                    "drift": None,
-                    "count": 0,
-                },
-                error="No columns in slice",
-            )
-        col_name = col_names[0]
-
+        columns = schema.names()
+        if not columns:
+            return _empty_stability("No columns in slice")
+        column = columns[0]
         try:
-            col_schema_type = schema[col_name]
-            if not (col_schema_type.is_numeric() or col_schema_type.is_temporal()):
+            dtype = schema[column]
+            if not (dtype.is_numeric() or dtype.is_temporal()):
                 logger.warning(
-                    f"Metric '{self.name}': Column '{col_name}' (type: {col_schema_type}) is not numeric or temporal."
+                    "Metric '%s': Column '%s' (type: %s) is not numeric or temporal.",
+                    self.name,
+                    column,
+                    dtype,
                 )
-                return MetricResult(
-                    value=None,
-                    details={
-                        "stddev": None,
-                        "range": None,
-                        "drift": None,
-                        "count": 0,
-                    },
-                    error=f"Column '{col_name}' not numeric/temporal",
+                return _empty_stability(f"Column '{column}' not numeric/temporal")
+
+            numeric = _numeric_series(df, column) if dtype.is_numeric() else None
+            original = df.select(pl.col(column)).collect().to_series().drop_nulls()
+            count = len(original)
+            if count == 0:
+                return _empty_stability("No non-null values")
+
+            stddev = _series_stddev(numeric)
+            value_range: float | None
+            drift: float | None
+            if count == 1:
+                value_range = drift = 0.0
+            else:
+                value_range = _safe_distance(
+                    original.max(),
+                    original.min(),
+                    absolute=False,
+                    label="range",
+                    column=column,
                 )
-
-            float_series_for_stddev: pl.Series | None = None
-            if col_schema_type.is_numeric():
-                try:
-                    float_series_for_stddev = (
-                        df.select(pl.col(col_name).cast(pl.Float64, strict=False))
-                        .collect()
-                        .to_series()
-                        .drop_nulls()
-                    )
-                except PolarsError:
-                    logger.warning(
-                        f"Metric '{self.name}': Column '{col_name}' (numeric) failed to cast to Float64 for stddev. Stddev will be None."
-                    )
-                    float_series_for_stddev = None
-
-            original_series_for_range_drift = (
-                df.select(pl.col(col_name)).collect().to_series().drop_nulls()
-            )
-
-            count_for_range_drift = len(original_series_for_range_drift)
-
-            if count_for_range_drift == 0:
-                return MetricResult(
-                    value=None,
-                    details={
-                        "stddev": None,
-                        "range": None,
-                        "drift": None,
-                        "count": 0,
-                    },
-                    error="No non-null values",
+                drift = _safe_distance(
+                    original.item(-1),
+                    original.item(0),
+                    absolute=True,
+                    label="drift",
+                    column=column,
                 )
-
-            std_dev: float | None = None
-            if (
-                float_series_for_stddev is not None
-                and not float_series_for_stddev.is_empty()
-            ):
-                count_std = len(float_series_for_stddev)
-                if count_std >= 2:
-                    std_dev_val = float_series_for_stddev.std()
-                    # Ensure std_dev_val is a number before casting to float for Pylance
-                    if std_dev_val is not None and isinstance(
-                        std_dev_val, (int, float)
-                    ):
-                        std_dev = float(std_dev_val)
-                    else:
-                        std_dev = None  # Should not happen if series is Float64
-                elif count_std == 1:
-                    std_dev = 0.0
-
-            val_range: float | None = None
-            drift: float | None = None
-
-            if count_for_range_drift >= 1:
-                max_val = original_series_for_range_drift.max()
-                min_val = original_series_for_range_drift.min()
-
-                if max_val is not None and min_val is not None:
-                    try:
-                        if isinstance(max_val, int | float) and isinstance(
-                            min_val, int | float
-                        ):
-                            val_range = float(max_val - min_val)
-                        elif isinstance(max_val, datetime.timedelta) and isinstance(
-                            min_val, datetime.timedelta
-                        ):
-                            val_range = (max_val - min_val).total_seconds()
-                        elif isinstance(
-                            max_val, datetime.date | datetime.datetime
-                        ) and isinstance(min_val, datetime.date | datetime.datetime):
-                            max_val_dt_aware: datetime.datetime
-                            min_val_dt_aware: datetime.datetime
-                            if isinstance(max_val, datetime.date) and not isinstance(
-                                max_val, datetime.datetime
-                            ):
-                                max_val_dt_aware = datetime.datetime.combine(
-                                    max_val, datetime.time.min
-                                )
-                            else:
-                                max_val_dt_aware = max_val
-                            if isinstance(min_val, datetime.date) and not isinstance(
-                                min_val, datetime.datetime
-                            ):
-                                min_val_dt_aware = datetime.datetime.combine(
-                                    min_val, datetime.time.min
-                                )
-                            else:
-                                min_val_dt_aware = min_val
-                            diff_val = max_val_dt_aware - min_val_dt_aware
-                            val_range = diff_val.total_seconds()
-                        else:
-                            logger.warning(
-                                f"Cannot calculate range for column '{col_name}' due to mixed or unsupported types: Max type {type(max_val).__name__}, Min type {type(min_val).__name__}"
-                            )
-                            val_range = None
-                    except TypeError as e:
-                        logger.warning(
-                            f"TypeError calculating range for column '{col_name}'. Max: {max_val!r}, Min: {min_val!r}. Error: {e}"
-                        )
-                        val_range = None
-
-            if count_for_range_drift >= 2:
-                last_val = original_series_for_range_drift.item(-1)
-                first_val = original_series_for_range_drift.item(0)
-                if last_val is not None and first_val is not None:
-                    try:
-                        if isinstance(last_val, int | float) and isinstance(
-                            first_val, int | float
-                        ):
-                            drift = abs(float(last_val - first_val))
-                        elif isinstance(last_val, datetime.timedelta) and isinstance(
-                            first_val, datetime.timedelta
-                        ):
-                            drift = abs((last_val - first_val).total_seconds())
-                        elif isinstance(
-                            last_val, datetime.date | datetime.datetime
-                        ) and isinstance(first_val, datetime.date | datetime.datetime):
-                            last_val_dt_aware: datetime.datetime
-                            first_val_dt_aware: datetime.datetime
-                            if isinstance(last_val, datetime.date) and not isinstance(
-                                last_val, datetime.datetime
-                            ):
-                                last_val_dt_aware = datetime.datetime.combine(
-                                    last_val, datetime.time.min
-                                )
-                            else:
-                                last_val_dt_aware = last_val
-                            if isinstance(first_val, datetime.date) and not isinstance(
-                                first_val, datetime.datetime
-                            ):
-                                first_val_dt_aware = datetime.datetime.combine(
-                                    first_val, datetime.time.min
-                                )
-                            else:
-                                first_val_dt_aware = first_val
-                            diff_val_drift = last_val_dt_aware - first_val_dt_aware
-                            drift = abs(diff_val_drift.total_seconds())
-                        else:
-                            logger.warning(
-                                f"Cannot calculate drift for column '{col_name}' due to mixed or unsupported types: Last type {type(last_val)}, First type {type(first_val)}"
-                            )
-                            drift = None
-                    except TypeError as e:
-                        logger.warning(
-                            f"TypeError calculating drift for column '{col_name}'. Last: {last_val}, First: {first_val}. Error: {e}"
-                        )
-                        drift = None
-            elif count_for_range_drift == 1:
-                val_range = 0.0
-                drift = 0.0
-
             return MetricResult(
-                value=val_range,
+                value=value_range,
                 details={
-                    "stddev": std_dev,
-                    "range": val_range,
+                    "stddev": stddev,
+                    "range": value_range,
                     "drift": drift,
-                    "count": count_for_range_drift,
+                    "count": count,
                 },
             )
-
-        except Exception as e:
+        except Exception as exc:
             logger.error(
-                f"Error calculating {self.name} for column '{col_name}': {e}",
+                "Error calculating %s for column '%s': %s",
+                self.name,
+                column,
+                exc,
                 exc_info=True,
             )
-            return MetricResult(
-                value=None,
-                details={
-                    "stddev": None,
-                    "range": None,
-                    "drift": None,
-                    "count": 0,
-                },
-                error=f"Unexpected error: {e}",
-            )
+            return _empty_stability(f"Unexpected error: {exc}")
 
 
 #: The cutoff used when neither the `threshold` parameter nor a
@@ -501,82 +418,10 @@ def volume_anomaly(
     min_count: int | None = None,
     max_count: int | None = None,
 ) -> MetricResult:
-    """
-    Detect anomalous row counts by comparing against expected baselines.
+    """Report whether row count violates tolerance or hard bounds.
 
-    This metric helps identify data pipeline issues such as:
-    - Missing data loads (row count too low)
-    - Duplicate data ingestion (row count too high)
-    - Sudden volume changes indicating upstream problems
-
-    Supports three validation modes:
-    1. Expected count with tolerance: Checks if row count is within expected ± tolerance%
-    2. Min/max bounds: Validates row count falls within hard limits
-    3. Combined: Both expected count and hard bounds checks
-
-    Parameters
-    ----------
-    df : pl.LazyFrame
-        The input DataFrame to count rows from.
-    expected_count : int, optional
-        Expected baseline row count. If provided, actual count is compared
-        against this value within tolerance_percentage.
-    tolerance_percentage : float, default=10.0
-        Acceptable deviation from expected_count as a percentage.
-        E.g., 10.0 allows ±10% deviation. Only used if expected_count is set.
-    min_count : int, optional
-        Hard minimum acceptable row count. If actual count is below this,
-        an anomaly is flagged regardless of expected_count.
-    max_count : int, optional
-        Hard maximum acceptable row count. If actual count exceeds this,
-        an anomaly is flagged regardless of expected_count.
-
-    Returns
-    -------
-    MetricResult
-        - value (bool): True if anomaly detected, False otherwise
-        - details:
-            - actual_count (int): The actual row count
-            - expected_count (int | None): The expected baseline
-            - min_acceptable (int | None): Lower bound of acceptable range
-            - max_acceptable (int | None): Upper bound of acceptable range
-            - deviation_percentage (float | None): Actual deviation from expected
-            - is_below_min (bool): True if count < hard minimum
-            - is_above_max (bool): True if count > hard maximum
-            - is_outside_tolerance (bool): True if count outside expected tolerance
-
-    Examples
-    --------
-    YAML configuration with expected count:
-
-        metrics:
-          - metric: volume_anomaly
-            expected_count: 10000
-            tolerance_percentage: 5.0  # Alert if ±5% from 10k
-
-    YAML configuration with hard bounds:
-
-        metrics:
-          - metric: volume_anomaly
-            min_count: 1000
-            max_count: 50000
-
-    YAML configuration with combined validation:
-
-        metrics:
-          - metric: volume_anomaly
-            expected_count: 10000
-            tolerance_percentage: 10.0
-            min_count: 5000   # Absolute floor
-            max_count: 20000  # Absolute ceiling
-
-    Quality gate example:
-
-        checks:
-          - task: validate_daily_orders
-            metric: volume_anomaly
-            condition: value == false
-            message: "Row count anomaly detected - check data pipeline"
+    The result details include the actual and expected counts, effective bounds,
+    percentage deviation, and the individual anomaly flags.
     """
     try:
         # Get actual row count

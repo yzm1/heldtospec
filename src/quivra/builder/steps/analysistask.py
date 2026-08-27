@@ -1,3 +1,5 @@
+from typing import Any
+
 import questionary  # type: ignore
 from pydantic import ValidationError as PydanticValidationError
 
@@ -14,35 +16,22 @@ from ..utils.inspection import _get_available_columns_for_estimator
 from .metrics import prompt_metric_parameters, prompt_thresholds
 
 
-def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
-    """Interactively prompts for AnalysisTask details."""
-    if not config.data_sources:
-        questionary.print(
-            "No datasets defined. Please add a dataset first.", style="fg:red"
-        )
-        return None
-
-    text_prompt = questionary.text("Enter estimator name:")
-    name = text_prompt.ask()
-    if name is None:
-        return None
-    if any(e.name == name for e in config.analysis_tasks):
+def _prompt_name(config: RootConfig) -> str | None:
+    """Prompt until the user supplies a unique estimator name or cancels."""
+    while True:
+        name = questionary.text("Enter estimator name:").ask()
+        if name is None:
+            return None
+        if not any(task.name == name for task in config.analysis_tasks):
+            return str(name)
         questionary.print(f"Estimator name '{name}' already exists.", style="fg:red")
-        return prompt_estimator(config)
 
-    select_prompt = questionary.select(
-        "Select dataset for this estimator:",
-        choices=[ds.name for ds in config.data_sources],
-    )
-    dataset_name = select_prompt.ask()
-    if dataset_name is None:
-        return None
 
-    available_cols = _get_available_columns_for_estimator(config, dataset_name)
-    col_choices_with_na = ["(Not Applicable / Select Manually)"] + available_cols
-    if available_cols:
+def _available_columns(config: RootConfig, dataset_name: str) -> list[str]:
+    columns = _get_available_columns_for_estimator(config, dataset_name)
+    if columns:
         questionary.print(
-            f"Heuristic columns for '{dataset_name}': {', '.join(available_cols)}",
+            f"Heuristic columns for '{dataset_name}': {', '.join(columns)}",
             style="fg:cyan",
         )
     else:
@@ -50,8 +39,26 @@ def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
             f"Warning: Could not determine columns for '{dataset_name}'. Enter manually.",
             style="fg:yellow",
         )
+    return columns
 
-    select_prompt = questionary.select(
+
+def _select_or_enter_column(
+    message: str, choices: list[str], manual_message: str
+) -> str | None:
+    """Select an inferred column, falling back to a manual name."""
+    manual = "(Not Applicable / Select Manually)"
+    selected = questionary.select(message, choices=[manual, *choices]).ask()
+    if selected is None:
+        return None
+    if selected == manual:
+        selected = questionary.text(manual_message).ask()
+    return None if selected is None else str(selected)
+
+
+def _prompt_view_options(
+    available_columns: list[str],
+) -> tuple[str, dict[str, Any]] | None:
+    choice = questionary.select(
         "Select view type:",
         choices=[
             "columns (Global Column Scope)",
@@ -60,185 +67,169 @@ def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
             "predictor_target_correlation (Impact Scope)",
         ],
         default="columns (Global Column Scope)",
-    )
-    view_choice = select_prompt.ask()
-    if view_choice is None:
+    ).ask()
+    if choice is None:
         return None
-
-    # Map choice to strategy name
-    if view_choice.startswith("columns"):
-        view = "columns"
-    elif view_choice.startswith("grouped"):
-        view = "grouped"
-    elif view_choice.startswith("aggregate"):
-        view = "aggregate"
-    elif view_choice.startswith("predictor_target_correlation"):
-        view = "predictor_target_correlation"
-    else:
+    view = str(choice).split(" ", 1)[0]
+    if view not in {"columns", "grouped", "aggregate", "predictor_target_correlation"}:
         view = "columns"
 
-    view_args = {}
-
+    options: dict[str, Any] = {}
     if view == "grouped":
-        select_prompt = questionary.select(
-            "Select ID column:", choices=col_choices_with_na
+        id_column = _select_or_enter_column(
+            "Select ID column:", available_columns, "Enter ID column name manually:"
         )
-        id_col = select_prompt.ask()
-        if id_col is None:
+        if id_column is None:
             return None
-        if id_col == col_choices_with_na[0]:
-            id_col = questionary.text("Enter ID column name manually:").ask()
-        if id_col is None:
-            return None
-        view_args["id_col"] = id_col
-
-        select_prompt = questionary.select(
-            "Select order column:", choices=col_choices_with_na
+        order_column = _select_or_enter_column(
+            "Select order column:",
+            available_columns,
+            "Enter order column name manually:",
         )
-        order_col = select_prompt.ask()
-        if order_col is None:
+        if order_column is None:
             return None
-        if order_col == col_choices_with_na[0]:
-            order_col = questionary.text("Enter order column name manually:").ask()
-        if order_col is None:
-            return None
-        view_args["order_col"] = order_col
-
+        options.update(id_col=id_column, order_col=order_column)
     elif view == "aggregate":
-        text_prompt = questionary.text("Enter column range (e.g., col_start,col_end):")
-        col_range = text_prompt.ask()
-        if col_range is None:
+        column_range = questionary.text(
+            "Enter column range (e.g., col_start,col_end):"
+        ).ask()
+        if column_range is None:
             return None
-        view_args["column_range"] = col_range
-
+        options["column_range"] = column_range
     elif view == "predictor_target_correlation":
-        checkbox_prompt = questionary.checkbox(
-            "Select columns to group by (optional):", choices=available_cols
-        )
-        group_by = checkbox_prompt.ask()
-        if group_by is None:
+        grouped = questionary.checkbox(
+            "Select columns to group by (optional):", choices=available_columns
+        ).ask()
+        if grouped is None:
             return None
-        view_args["group_by_cols"] = group_by
-
-        checkbox_prompt = questionary.checkbox(
-            "Select predictor columns:", choices=available_cols
-        )
-        predictors = checkbox_prompt.ask()
+        predictors = questionary.checkbox(
+            "Select predictor columns:", choices=available_columns
+        ).ask()
         if predictors is None:
             return None
-        view_args["predictor_cols"] = predictors
-
-        target_choices = [c for c in available_cols if c not in predictors]
-        checkbox_prompt = questionary.checkbox(
-            "Select target columns:", choices=target_choices
-        )
-        targets = checkbox_prompt.ask()
+        targets = questionary.checkbox(
+            "Select target columns:",
+            choices=[column for column in available_columns if column not in predictors],
+        ).ask()
         if targets is None:
             return None
-        view_args["target_cols"] = targets
+        options.update(
+            group_by_cols=grouped,
+            predictor_cols=predictors,
+            target_cols=targets,
+        )
+    return view, options
 
-    all_registered_metrics = list(get_all_metrics().keys())
-    default_metrics: list[MetricSpec] = []
-    column_metrics_rules: list[ColumnMetricRule] = []
-    if not all_registered_metrics:
+
+def _parameterize_metrics(names: list[str]) -> list[MetricSpec]:
+    metrics: list[MetricSpec] = []
+    for name in names:
+        parameters = prompt_metric_parameters(name)
+        metrics.append(
+            ParameterizedMetric(name=name, parameters=parameters)
+            if parameters
+            else name
+        )
+    return metrics
+
+
+def _prompt_column_rules(metric_names: list[str]) -> list[ColumnMetricRule] | None:
+    define_rules = questionary.confirm(
+        "Define column-specific metric rules?", default=False
+    ).ask()
+    if define_rules is None:
+        return None
+    rules: list[ColumnMetricRule] = []
+    while define_rules:
+        raw_columns = questionary.text(
+            "Enter column name/pattern/regex (or comma-separated list, or 'done'):"
+        ).ask()
+        if raw_columns is None or str(raw_columns).lower() == "done":
+            break
+        columns = [part.strip() for part in str(raw_columns).split(",")]
+        selected = questionary.checkbox(
+            f"Select metrics for columns matching '{raw_columns}':",
+            choices=metric_names,
+        ).ask()
+        if selected is None:
+            break
+        if not selected:
+            questionary.print(
+                "No metrics selected for this rule. Skipping.", style="fg:yellow"
+            )
+            continue
+        try:
+            rules.append(
+                ColumnMetricRule(
+                    cols=columns,
+                    metrics=_parameterize_metrics(selected),
+                )
+            )
+        except PydanticValidationError as exc:
+            questionary.print(
+                f"Error in column rule definition: {exc}", style="fg:red"
+            )
+    return rules
+
+
+def _prompt_metrics() -> tuple[list[MetricSpec], list[ColumnMetricRule]] | None:
+    metric_names = list(get_all_metrics())
+    if not metric_names:
         questionary.print(
             "Warning: No metrics registered. Estimator will have no metrics.",
             style="fg:yellow",
         )
-    else:
-        checkbox_prompt = questionary.checkbox(
-            "Select default metrics (applied if no column rule matches):",
-            choices=all_registered_metrics,
+        return [], []
+    selected = questionary.checkbox(
+        "Select default metrics (applied if no column rule matches):",
+        choices=metric_names,
+    ).ask()
+    if selected is None:
+        return None
+    defaults = _parameterize_metrics(selected)
+    rules = _prompt_column_rules(metric_names)
+    return None if rules is None else (defaults, rules)
+
+
+def prompt_estimator(config: RootConfig) -> AnalysisTask | None:
+    """Interactively prompt for one analysis task."""
+    if not config.data_sources:
+        questionary.print(
+            "No datasets defined. Please add a dataset first.", style="fg:red"
         )
-        selected_default_metrics = checkbox_prompt.ask()
-        if selected_default_metrics is None:
-            return None
-
-        # Process parameters for default metrics
-        for m_name in selected_default_metrics:
-            params = prompt_metric_parameters(m_name)
-            if params:
-                default_metrics.append(
-                    ParameterizedMetric(name=m_name, parameters=params)
-                )
-            else:
-                default_metrics.append(m_name)
-
-        confirm_prompt = questionary.confirm(
-            "Define column-specific metric rules?", default=False
-        )
-        define_rules = confirm_prompt.ask()
-        if define_rules is None:
-            return None
-
-        if define_rules:
-            while True:
-                text_prompt = questionary.text(
-                    "Enter column name/pattern/regex (or comma-separated list, or 'done'):"
-                )
-                cols_pattern_str = text_prompt.ask()
-                if cols_pattern_str is None or cols_pattern_str.lower() == "done":
-                    break
-                cols_patterns = (
-                    [p.strip() for p in cols_pattern_str.split(",")]
-                    if "," in cols_pattern_str
-                    else [cols_pattern_str.strip()]
-                )
-
-                checkbox_prompt = questionary.checkbox(
-                    f"Select metrics for columns matching '{cols_pattern_str}':",
-                    choices=all_registered_metrics,
-                )
-                selected_rule_metrics = checkbox_prompt.ask()
-                if selected_rule_metrics is None:
-                    break  # Treat cancel as done for inner loop
-
-                if selected_rule_metrics:
-                    # Process parameters for rule metrics
-                    rule_metrics: list[MetricSpec] = []
-                    for m_name in selected_rule_metrics:
-                        params = prompt_metric_parameters(m_name)
-                        if params:
-                            rule_metrics.append(
-                                ParameterizedMetric(name=m_name, parameters=params)
-                            )
-                        else:
-                            rule_metrics.append(m_name)
-
-                    try:
-                        column_metrics_rules.append(
-                            ColumnMetricRule(cols=cols_patterns, metrics=rule_metrics)
-                        )
-                    except PydanticValidationError as e:
-                        questionary.print(
-                            f"Error in column rule definition: {e}", style="fg:red"
-                        )
-                else:
-                    questionary.print(
-                        "No metrics selected for this rule. Skipping.",
-                        style="fg:yellow",
-                    )
-
-    # Collect all used metrics for threshold configuration
-    all_used_metrics: list[MetricSpec] = []
-    all_used_metrics.extend(default_metrics)
-    for rule in column_metrics_rules:
-        all_used_metrics.extend(rule.metrics)
-
-    thresholds = prompt_thresholds(all_used_metrics)
-
+        return None
+    name = _prompt_name(config)
+    if name is None:
+        return None
+    dataset_name = questionary.select(
+        "Select dataset for this estimator:",
+        choices=[source.name for source in config.data_sources],
+    ).ask()
+    if dataset_name is None:
+        return None
+    view = _prompt_view_options(_available_columns(config, str(dataset_name)))
+    if view is None:
+        return None
+    metrics = _prompt_metrics()
+    if metrics is None:
+        return None
+    default_metrics, column_rules = metrics
+    used_metrics = [*default_metrics]
+    for rule in column_rules:
+        used_metrics.extend(rule.metrics)
+    thresholds = prompt_thresholds(used_metrics)
     try:
         return AnalysisTask(
             name=name,
-            data_source_name=dataset_name,
-            scope=view,
-            scope_options=view_args,
+            data_source_name=str(dataset_name),
+            scope=view[0],
+            scope_options=view[1],
             default_metrics=default_metrics,
-            column_metrics=column_metrics_rules,
+            column_metrics=column_rules,
             thresholds=thresholds,
         )
-    except (PydanticValidationError, ConfigError) as e:
+    except (PydanticValidationError, ConfigError) as exc:
         questionary.print(
-            f"Error creating estimator configuration: {e}", style="fg:red"
+            f"Error creating estimator configuration: {exc}", style="fg:red"
         )
         return None

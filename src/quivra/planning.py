@@ -216,6 +216,95 @@ class ExecutionPlan:
                 _require_same_implementation(validator.plugin, resolved)
 
 
+def _plan_sources(
+    config: RootConfig,
+    build_source: Callable[..., pl.LazyFrame],
+    *,
+    degradation_mode: str,
+    executor: Executor | None,
+    retry_policy: RetryPolicy | None,
+    sampling_config: SamplingConfig | None,
+    cancellation_token: CancellationToken | None,
+    timeout_ctx: TimeoutContext | NullTimeoutContext | None,
+) -> tuple[list[PlannedSource], list[PlannedSourceFailure], dict[str, PlannedSource]]:
+    planned: list[PlannedSource] = []
+    failures: list[PlannedSourceFailure] = []
+    by_name: dict[str, PlannedSource] = {}
+    degradation = config.degradation.model_copy(
+        update={"continue_on_error": degradation_mode == "allow_partial"}
+    )
+    for source in config.data_sources:
+        _check_control_flow(cancellation_token, timeout_ctx)
+        started = time.perf_counter()
+        plugins = tuple(
+            identity
+            for item in source.files
+            for identity in _source_implementation_identities(item)
+        )
+        try:
+            frame = build_source(
+                source,
+                executor=executor,
+                retry_policy=retry_policy,
+                sampling_config=sampling_config,
+                degradation_policy=degradation,
+            )
+            schema = frame.collect_schema()
+        except (OperationCancelledError, TimeoutExpiredError):
+            raise
+        except (ConfigError, PluginError):
+            raise
+        except Exception as error:
+            if degradation_mode != "allow_partial":
+                raise
+            failures.append(
+                PlannedSourceFailure(
+                    name=source.name,
+                    plugins=plugins,
+                    error_type=type(error).__name__,
+                    error=str(error),
+                    setup_duration_seconds=time.perf_counter() - started,
+                )
+            )
+            continue
+        _check_control_flow(cancellation_token, timeout_ctx)
+        source_plan = PlannedSource(
+            name=source.name,
+            schema=tuple((name, str(dtype)) for name, dtype in schema.items()),
+            plugins=plugins,
+            setup_duration_seconds=time.perf_counter() - started,
+            frame=frame,
+        )
+        planned.append(source_plan)
+        by_name[source.name] = source_plan
+    return planned, failures, by_name
+
+
+def _plan_tasks_and_documents(
+    config: RootConfig,
+    source_names: set[str],
+    source_by_name: dict[str, PlannedSource],
+    *,
+    inspect_sources: bool,
+    streaming: bool,
+    cancellation_token: CancellationToken | None,
+    timeout_ctx: TimeoutContext | NullTimeoutContext | None,
+) -> tuple[tuple[PlannedTask, ...], tuple[PlannedDocument, ...]]:
+    tasks: list[PlannedTask] = []
+    for task in config.analysis_tasks:
+        _check_control_flow(cancellation_token, timeout_ctx)
+        source = source_by_name.get(task.data_source_name) if inspect_sources else None
+        tasks.append(_plan_task(task, source_names, source, streaming=streaming))
+
+    documents: list[PlannedDocument] = []
+    for document in config.document:
+        _check_control_flow(cancellation_token, timeout_ctx)
+        documents.append(_plan_document(document, inspect_source=inspect_sources))
+        if inspect_sources:
+            _check_control_flow(cancellation_token, timeout_ctx)
+    return tuple(tasks), tuple(documents)
+
+
 def build_execution_plan(
     config: RootConfig,
     *,
@@ -267,89 +356,41 @@ def build_execution_plan(
     )
 
     source_names = {source.name for source in resolved.data_sources}
-    static_tasks: list[PlannedTask] = []
-    for task in resolved.analysis_tasks:
-        _check_control_flow(cancellation_token, timeout_ctx)
-        static_tasks.append(_plan_task(task, source_names, None, streaming=streaming))
-    static_documents: list[PlannedDocument] = []
-    for document in resolved.document:
-        _check_control_flow(cancellation_token, timeout_ctx)
-        static_documents.append(_plan_document(document, inspect_source=False))
-
+    static_tasks, static_documents = _plan_tasks_and_documents(
+        resolved,
+        source_names,
+        {},
+        inspect_sources=False,
+        streaming=streaming,
+        cancellation_token=cancellation_token,
+        timeout_ctx=timeout_ctx,
+    )
     planned_sources: list[PlannedSource] = []
     source_failures: list[PlannedSourceFailure] = []
     source_by_name: dict[str, PlannedSource] = {}
     if inspect_sources:
-        source_policy = resolved.degradation.model_copy(
-            update={"continue_on_error": degradation_mode == "allow_partial"}
+        planned_sources, source_failures, source_by_name = _plan_sources(
+            resolved,
+            build_source,
+            degradation_mode=degradation_mode,
+            executor=executor,
+            retry_policy=retry_policy,
+            sampling_config=sampling_config,
+            cancellation_token=cancellation_token,
+            timeout_ctx=timeout_ctx,
         )
-        for source in resolved.data_sources:
-            _check_control_flow(cancellation_token, timeout_ctx)
-            started = time.perf_counter()
-            plugins = tuple(
-                identity
-                for item in source.files
-                for identity in _source_implementation_identities(item)
-            )
-            try:
-                frame = build_source(
-                    source,
-                    executor=executor,
-                    retry_policy=retry_policy,
-                    sampling_config=sampling_config,
-                    degradation_policy=source_policy,
-                )
-                schema = frame.collect_schema()
-            except (OperationCancelledError, TimeoutExpiredError):
-                raise
-            except (ConfigError, PluginError):
-                raise
-            except Exception as error:
-                if degradation_mode != "allow_partial":
-                    raise
-                source_failures.append(
-                    PlannedSourceFailure(
-                        name=source.name,
-                        plugins=plugins,
-                        error_type=type(error).__name__,
-                        error=str(error),
-                        setup_duration_seconds=time.perf_counter() - started,
-                    )
-                )
-                continue
-            _check_control_flow(cancellation_token, timeout_ctx)
-            planned = PlannedSource(
-                name=source.name,
-                schema=tuple((name, str(dtype)) for name, dtype in schema.items()),
-                plugins=plugins,
-                setup_duration_seconds=time.perf_counter() - started,
-                frame=frame,
-            )
-            planned_sources.append(planned)
-            source_by_name[source.name] = planned
-
     if inspect_sources:
-        planned_task_list: list[PlannedTask] = []
-        for task in resolved.analysis_tasks:
-            _check_control_flow(cancellation_token, timeout_ctx)
-            planned_task_list.append(
-                _plan_task(
-                    task,
-                    source_names,
-                    source_by_name.get(task.data_source_name),
-                    streaming=streaming,
-                )
-            )
-        planned_tasks = tuple(planned_task_list)
-        planned_document_list: list[PlannedDocument] = []
-        for document in resolved.document:
-            _check_control_flow(cancellation_token, timeout_ctx)
-            planned_document_list.append(_plan_document(document, inspect_source=True))
-            _check_control_flow(cancellation_token, timeout_ctx)
-        planned_documents = tuple(planned_document_list)
+        planned_tasks, planned_documents = _plan_tasks_and_documents(
+            resolved,
+            source_names,
+            source_by_name,
+            inspect_sources=True,
+            streaming=streaming,
+            cancellation_token=cancellation_token,
+            timeout_ctx=timeout_ctx,
+        )
     else:
-        planned_tasks = tuple(static_tasks)
-        planned_documents = tuple(static_documents)
+        planned_tasks, planned_documents = static_tasks, static_documents
     planned_outputs = tuple(
         _implementation_identity(
             "quivra.outputs",

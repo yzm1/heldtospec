@@ -1,6 +1,7 @@
 import logging
 import uuid
 from datetime import datetime, timezone
+from difflib import get_close_matches
 from typing import Any
 
 import polars as pl
@@ -66,73 +67,70 @@ def validate_data_source(
         return None
 
 
-def validate_analysis_task(
+def _validate_task_source(
     task: AnalysisTask,
     dataset_schemas: dict[str, pl.Schema],
     all_data_source_names: list[str],
     issues: list[ValidationIssue],
 ) -> bool:
-    """
-    Validates a single analysis task.
+    if task.data_source_name in dataset_schemas:
+        return True
+    if task.data_source_name in all_data_source_names:
+        logger.warning(
+            f"  [SKIP] Skipping column validation for task '{task.name}' because dataset '{task.data_source_name}' failed validation."
+        )
+        return True
 
-    Args:
-        task: The task to validate
-        dataset_schemas: Dictionary of valid dataset schemas (name -> schema)
-        all_data_source_names: List of all defined data source names (valid or invalid)
-        issues: List to append validation issues to
-    """
-    logger.info(f"Validating task '{task.name}'...")
-    task_valid = True
+    msg = f"Task '{task.name}' references unknown dataset '{task.data_source_name}'."
+    logger.error(f"  [FAIL] {msg}")
+    issues.append(
+        ValidationIssue(
+            code=ValidationErrorCode.CONFIG_MISSING_FIELD,
+            message=msg,
+            context={"task": task.name},
+            suggestion="Add the missing data source to the 'data_sources' section.",
+        )
+    )
+    return False
 
-    # Check dataset existence
-    if task.data_source_name not in dataset_schemas:
-        if task.data_source_name not in all_data_source_names:
-            msg = f"Task '{task.name}' references unknown dataset '{task.data_source_name}'."
-            logger.error(f"  [FAIL] {msg}")
-            issues.append(
-                ValidationIssue(
-                    code=ValidationErrorCode.CONFIG_MISSING_FIELD,
-                    message=msg,
-                    context={"task": task.name},
-                    suggestion="Add the missing data source to the 'data_sources' section.",
-                )
+
+def _validate_task_references(
+    task: AnalysisTask,
+    all_data_source_names: list[str],
+    issues: list[ValidationIssue],
+) -> bool:
+    valid = True
+    for alias, source_name in (task.references or {}).items():
+        if source_name in all_data_source_names:
+            continue
+        suggestions = get_close_matches(
+            source_name, all_data_source_names, n=3, cutoff=0.6
+        )
+        error_msg = (
+            f"Task '{task.name}': references alias '{alias}' points to unknown "
+            f"data source '{source_name}'."
+        )
+        if suggestions:
+            error_msg += f" Did you mean: {', '.join(repr(s) for s in suggestions)}?"
+        logger.error(f"  [FAIL] {error_msg}")
+        issues.append(
+            ValidationIssue(
+                code=ValidationErrorCode.CONFIG_INVALID,
+                message=error_msg,
+                context={"task": task.name, "reference": alias},
+                suggestion=(
+                    f"Did you mean: {', '.join(repr(s) for s in suggestions)}?"
+                    if suggestions
+                    else "Check data_sources definition."
+                ),
             )
-            task_valid = False
-        else:
-            logger.warning(
-                f"  [SKIP] Skipping column validation for task '{task.name}' because dataset '{task.data_source_name}' failed validation."
-            )
-            # We continue to validate metrics even if dataset failed
+        )
+        valid = False
+    return valid
 
-    # Validate cross-table references
-    if task.references:
-        for alias, source_name in task.references.items():
-            if source_name not in all_data_source_names:
-                # Try to suggest similar names
-                from difflib import get_close_matches
 
-                suggestions = get_close_matches(
-                    source_name, all_data_source_names, n=3, cutoff=0.6
-                )
-                error_msg = f"Task '{task.name}': references alias '{alias}' points to unknown data source '{source_name}'."
-                if suggestions:
-                    error_msg += (
-                        f" Did you mean: {', '.join(repr(s) for s in suggestions)}?"
-                    )
-                logger.error(f"  [FAIL] {error_msg}")
-                issues.append(
-                    ValidationIssue(
-                        code=ValidationErrorCode.CONFIG_INVALID,
-                        message=error_msg,
-                        context={"task": task.name, "reference": alias},
-                        suggestion=f"Did you mean: {', '.join(repr(s) for s in suggestions)}?"
-                        if suggestions
-                        else "Check data_sources definition.",
-                    )
-                )
-                task_valid = False
-
-    # Check metrics existence and parameters
+def _validate_task_metrics(task: AnalysisTask, issues: list[ValidationIssue]) -> bool:
+    valid = True
     try:
         metrics_with_params = get_all_metrics_from_task(task)
     except ConfigError as e:
@@ -145,22 +143,17 @@ def validate_analysis_task(
                 context={"task": task.name},
             )
         )
-        task_valid = False
+        valid = False
         metrics_with_params = []
 
     available_metrics = get_all_metrics()
     for metric_name, parameters in metrics_with_params:
-        # Check metric exists
         if metric_name not in available_metrics:
             msg = f"Task '{task.name}' references unknown metric '{metric_name}'."
             logger.error(f"  [FAIL] {msg}")
-            # Try to suggest similar metrics
-            from difflib import get_close_matches
-
             suggestions = get_close_matches(
                 metric_name, available_metrics, n=3, cutoff=0.6
             )
-
             issues.append(
                 ValidationIssue(
                     code=ValidationErrorCode.CONFIG_INVALID,
@@ -171,10 +164,9 @@ def validate_analysis_task(
                     else "Check 'quivra list-metrics' for available metrics.",
                 )
             )
-            task_valid = False
+            valid = False
             continue
 
-        # Validate parameters against param_schema
         try:
             validate_metric_parameters(metric_name, parameters)
         except ConfigError as e:
@@ -186,67 +178,92 @@ def validate_analysis_task(
                     context={"task": task.name, "metric": metric_name},
                 )
             )
-            task_valid = False
+            valid = False
+    return valid
 
-    # Check column existence (if dataset schema is available)
-    if task.data_source_name in dataset_schemas:
-        schema = dataset_schemas[task.data_source_name]
-        view_opts = task.scope_options or {}
 
-        # Helper to detect regex/glob patterns, which may legitimately match
-        # nothing at validation time.
-        def is_regex(s: str) -> bool:
-            return any(c in s for c in "*?[]^$")
+def _is_column_pattern(value: str) -> bool:
+    return any(character in value for character in "*?[]^$")
 
-        # Check column_metrics rules. These are the main way users target
-        # columns, and they went entirely unvalidated - a config naming a
-        # column that doesn't exist was reported as fully valid.
-        rule_cols: list[str] = []
-        for rule in task.column_metrics or []:
-            rule_cols.extend(rule.cols or [])
 
-        missing_rule_cols = [
-            c for c in rule_cols if not is_regex(c) and c not in schema.names()
+def _validate_task_columns(
+    task: AnalysisTask,
+    dataset_schemas: dict[str, pl.Schema],
+    issues: list[ValidationIssue],
+) -> bool:
+    if task.data_source_name not in dataset_schemas:
+        return True
+
+    schema = dataset_schemas[task.data_source_name]
+    names = schema.names()
+    valid = True
+    rule_columns = [
+        column for rule in task.column_metrics or [] for column in (rule.cols or [])
+    ]
+    missing_rule_columns = [
+        column
+        for column in rule_columns
+        if not _is_column_pattern(column) and column not in names
+    ]
+    if missing_rule_columns:
+        msg = (
+            f"Task '{task.name}' column_metrics reference missing columns: "
+            f"{missing_rule_columns}"
+        )
+        logger.error(f"  [FAIL] {msg}")
+        issues.append(
+            ValidationIssue(
+                code=ValidationErrorCode.SCHEMA_MISMATCH,
+                message=msg,
+                context={"task": task.name, "missing": missing_rule_columns},
+                suggestion="Verify column names in the dataset schema or correct the configuration.",
+            )
+        )
+        valid = False
+
+    columns = (task.scope_options or {}).get("columns")
+    if isinstance(columns, str):
+        columns = [column.strip() for column in columns.split(",")]
+    if isinstance(columns, list):
+        missing_columns = [
+            column
+            for column in columns
+            if not _is_column_pattern(column) and column not in names
         ]
-        if missing_rule_cols:
+        if missing_columns:
             msg = (
-                f"Task '{task.name}' column_metrics reference missing columns: "
-                f"{missing_rule_cols}"
+                f"Task '{task.name}' view options reference missing columns: "
+                f"{missing_columns}"
             )
             logger.error(f"  [FAIL] {msg}")
             issues.append(
                 ValidationIssue(
                     code=ValidationErrorCode.SCHEMA_MISMATCH,
                     message=msg,
-                    context={"task": task.name, "missing": missing_rule_cols},
+                    context={"task": task.name, "missing": missing_columns},
                     suggestion="Verify column names in the dataset schema or correct the configuration.",
                 )
             )
-            task_valid = False
+            valid = False
+    return valid
 
-        # Check 'columns' option if present (common in many strategies)
-        if "columns" in view_opts:
-            cols = view_opts["columns"]
-            if isinstance(cols, str):
-                cols = [c.strip() for c in cols.split(",")]
 
-            if isinstance(cols, list):
-                missing_cols = [
-                    c for c in cols if not is_regex(c) and c not in schema.names()
-                ]
-
-                if missing_cols:
-                    msg = f"Task '{task.name}' view options reference missing columns: {missing_cols}"
-                    logger.error(f"  [FAIL] {msg}")
-                    issues.append(
-                        ValidationIssue(
-                            code=ValidationErrorCode.SCHEMA_MISMATCH,
-                            message=msg,
-                            context={"task": task.name, "missing": missing_cols},
-                            suggestion="Verify column names in the dataset schema or correct the configuration.",
-                        )
-                    )
-                    task_valid = False
+def validate_analysis_task(
+    task: AnalysisTask,
+    dataset_schemas: dict[str, pl.Schema],
+    all_data_source_names: list[str],
+    issues: list[ValidationIssue],
+) -> bool:
+    """Validate one analysis task and append each discovered issue."""
+    logger.info(f"Validating task '{task.name}'...")
+    task_valid = all(
+        (
+            _validate_task_source(task, dataset_schemas, all_data_source_names, issues),
+            _validate_task_references(task, all_data_source_names, issues),
+            _validate_task_metrics(task, issues),
+            _validate_task_columns(task, dataset_schemas, issues),
+        )
+    )
 
     if task_valid:
         logger.info(f"  [OK] Task '{task.name}' is valid.")
