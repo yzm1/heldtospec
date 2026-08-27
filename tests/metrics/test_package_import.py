@@ -223,6 +223,21 @@ class TestTheDistributionShimStillResolves:
 
         assert getattr(shim, name) is getattr(stats, name)
 
+    def test_registry_restore_preserves_every_reexport_identity(self):
+        """Clearing discovery state must not make compatibility imports stale."""
+        import quivra.metrics.distribution as shim
+        import quivra.metrics.stats as stats
+        from quivra.metric_loader import discover_and_load_all_metrics
+        from quivra.registry import clear_registry, get_all_metrics
+
+        before = {name: getattr(stats, name) for name in self.NAMES}
+        clear_registry()
+        discover_and_load_all_metrics()
+
+        assert len(get_all_metrics()) > 50
+        assert {name: getattr(stats, name) for name in self.NAMES} == before
+        assert all(getattr(shim, name) is before[name] for name in self.NAMES)
+
     def test_importing_the_package_registers_nothing_twice(self):
         """The duplication was invisible because identical metadata logs at
         DEBUG; a differing copy is what finally warned."""

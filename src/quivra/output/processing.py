@@ -150,10 +150,7 @@ def sampling_notice(result: Any) -> str | None:
             "These checks did not read the whole dataset."
         )
     sources = ", ".join(sorted(sampling.get("sources") or {}))
-    return (
-        f"Sampled sources: {sources}. "
-        "These checks did not read the whole dataset."
-    )
+    return f"Sampled sources: {sources}. These checks did not read the whole dataset."
 
 
 def _serialize_value(value: Any, metric_name: str) -> Any:

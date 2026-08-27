@@ -55,14 +55,24 @@ outputs:
     )
     completed = subprocess.run(
         [
-            sys.executable, "-m", "quivra", "-c", str(config),
-            "--degradation-mode", "allow_partial",
+            sys.executable,
+            "-m",
+            "quivra",
+            "-c",
+            str(config),
+            "--degradation-mode",
+            "allow_partial",
         ],
-        cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
     )
     assert report.exists(), completed.stdout[-2000:]
-    return completed.returncode, ET.parse(report).getroot(), json.loads(
-        envelope.read_text(encoding="utf-8")
+    return (
+        completed.returncode,
+        ET.parse(report).getroot(),
+        json.loads(envelope.read_text(encoding="utf-8")),
     )
 
 
@@ -106,8 +116,9 @@ def test_the_healthy_task_is_still_reported_as_passing(one_good_one_missing):
         and "DATASOURCE" not in (case.get("classname") or "")
     ]
     assert healthy, "the passing task lost its testcase"
-    assert all(case.find("error") is None and case.find("failure") is None
-               for case in healthy)
+    assert all(
+        case.find("error") is None and case.find("failure") is None for case in healthy
+    )
 
 
 def test_the_two_error_judgements_agree(one_good_one_missing):

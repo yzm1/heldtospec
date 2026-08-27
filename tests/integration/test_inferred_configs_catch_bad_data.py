@@ -70,7 +70,10 @@ def datasets(tmp_path_factory):
 def _run(*argv):
     completed = subprocess.run(
         [sys.executable, "-m", "quivra", *argv],
-        cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
     )
     return completed.returncode, completed.stdout + completed.stderr
 

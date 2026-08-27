@@ -76,7 +76,10 @@ def _run(tmp_path, data, scope):
     )
     completed = subprocess.run(
         [sys.executable, "-m", "quivra", "-c", str(config)],
-        cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
     )
     return completed.returncode, completed.stdout + completed.stderr
 

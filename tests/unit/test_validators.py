@@ -242,6 +242,12 @@ class TestEqualsValidator:
         outcome = validator.validate("count", 101, {})
         assert outcome.status == ValidationStatus.FAILED
 
+    @pytest.mark.parametrize("tolerance", [-0.1, float("nan"), float("inf")])
+    def test_rejects_invalid_tolerance(self, tolerance: float) -> None:
+        """Tolerance must describe a finite, non-negative distance."""
+        with pytest.raises(ValueError, match="finite non-negative"):
+            EqualsValidator(expected=100, tolerance=tolerance)
+
     def test_skips_non_numeric(self) -> None:
         """Non-numeric values should be skipped."""
         validator = EqualsValidator(expected=100)

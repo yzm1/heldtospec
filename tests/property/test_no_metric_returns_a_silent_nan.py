@@ -112,7 +112,7 @@ _values = st.one_of(
     st.none(),
     st.floats(allow_nan=False, allow_infinity=False, width=32),
     st.floats(allow_nan=False, allow_infinity=True, width=32),
-    st.integers(min_value=-10**6, max_value=10**6),
+    st.integers(min_value=-(10**6), max_value=10**6),
 )
 
 # Curated columns, sampled alongside the generated ones.
@@ -124,15 +124,15 @@ _values = st.one_of(
 # as good as the corners its strategy actually reaches, so the corners that are
 # already known to matter are named rather than hoped for.
 _PATHOLOGICAL = [
-    [],                                    # nothing to aggregate
-    [0.0],                                 # single value: no variance
-    [5.0, 5.0, 5.0],                       # constant: no variance (finding 434)
-    [None, None],                          # all null
-    [1.0, None, 3.0],                      # partial null
-    [float("inf"), float("-inf")],         # inf - inf is undefined
-    [float("inf"), 1.0],                   # mixed magnitude
-    [1e308, -1e308],                       # overflow on summation
-    [0.0, -0.0],                           # signed zero
+    [],  # nothing to aggregate
+    [0.0],  # single value: no variance
+    [5.0, 5.0, 5.0],  # constant: no variance (finding 434)
+    [None, None],  # all null
+    [1.0, None, 3.0],  # partial null
+    [float("inf"), float("-inf")],  # inf - inf is undefined
+    [float("inf"), 1.0],  # mixed magnitude
+    [1e308, -1e308],  # overflow on summation
+    [0.0, -0.0],  # signed zero
 ]
 
 _columns = st.one_of(

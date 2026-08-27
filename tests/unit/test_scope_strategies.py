@@ -6,6 +6,7 @@ from polars.testing import assert_frame_equal
 from quivra.capabilities import ScopeCapability
 from quivra.config import AnalysisTask
 from quivra.errors import ConfigError
+from quivra.scopes.helpers import impact, vertical_iter
 from quivra.scopes.strategies import (
     ALL_SCOPES,
     ColumnGlobalScope,
@@ -478,6 +479,80 @@ def test_sampled_strategy(
     task_none = create_task_for_strategy("sampled", {})
     with pytest.raises(ConfigError, match="Must specify either"):
         strategy.get_validated_options(task_none, available_cols_for_strategies)
+
+
+@pytest.mark.parametrize(
+    "options",
+    [{"n": -1}, {"fraction": -0.01}, {"fraction": 1.01}, {"fraction": float("nan")}],
+)
+def test_sampled_strategy_rejects_out_of_range_sizes(options):
+    task = create_task_for_strategy("sampled", options)
+    with pytest.raises(ConfigError):
+        SampledScope().get_validated_options(task, ["value"])
+
+
+def test_grouped_and_partitioned_scopes_keep_null_groups():
+    df = pl.DataFrame(
+        {"group": ["A", None, None], "order": [1, 2, 3], "value": [10, 20, 30]}
+    ).lazy()
+    grouped_task = create_task_for_strategy(
+        "per_group", {"group_by": "group", "order_by": "order"}
+    )
+    grouped = GroupedColumnIterativeScope()
+    grouped_opts = grouped.get_validated_options(
+        grouped_task, ["group", "order", "value"]
+    )
+    grouped_slices = list(grouped.generate_slices(df, grouped_task, grouped_opts))
+    assert {
+        meta["group_value"]: part.collect().height for part, meta in grouped_slices
+    } == {
+        None: 2,
+        "A": 1,
+    }
+
+    partitioned_task = create_task_for_strategy(
+        "partitioned", {"partition_by": "group"}
+    )
+    partitioned = PartitionedScope()
+    partitioned_opts = partitioned.get_validated_options(
+        partitioned_task, ["group", "order", "value"]
+    )
+    partitioned_slices = list(
+        partitioned.generate_slices(df, partitioned_task, partitioned_opts)
+    )
+    assert {
+        meta["partition_value"]: part.collect().height
+        for part, meta in partitioned_slices
+    } == {None: 2, "A": 1}
+
+
+def test_legacy_and_correlation_helpers_keep_null_groups():
+    df = pl.DataFrame(
+        {"group": ["A", None, None], "order": [1, 2, 3], "x": [1, 2, 3], "y": [2, 4, 6]}
+    ).lazy()
+    assert {
+        meta["id"]: part.collect().height
+        for part, meta in vertical_iter(df, "group", "order")
+    } == {
+        None: 2,
+        "A": 1,
+    }
+    assert {
+        meta["group"]: pair[0].collect().height
+        for pair, meta in impact(df, ["x"], ["y"], ["group"])
+    } == {None: 2, "A": 1}
+
+    task = create_task_for_strategy(
+        "correlation",
+        {"predictor_cols": ["x"], "target_cols": ["y"], "group_by": ["group"]},
+    )
+    scope = PredictorTargetCorrelationScope()
+    opts = scope.get_validated_options(task, ["group", "order", "x", "y"])
+    slices = list(scope.generate_slices(df, task, opts))
+    assert {meta["group"]: pair[0].collect().height for pair, meta in slices} == {
+        None: 2,
+        "A": 1,
+    }
 
 
 def test_sampled_strategy_shorthands(

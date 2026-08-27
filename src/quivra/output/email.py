@@ -381,9 +381,7 @@ class EmailOutput(OutputTarget):
             # this message and it can quote the offending value.
             message = v.get("message")
             if message:
-                html_parts.append(
-                    f"        <br>Reason: {html.escape(str(message))}"
-                )
+                html_parts.append(f"        <br>Reason: {html.escape(str(message))}")
 
             html_parts.append("      </div>")
 

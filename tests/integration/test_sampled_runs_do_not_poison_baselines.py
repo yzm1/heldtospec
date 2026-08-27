@@ -64,17 +64,28 @@ def _metric_values(db) -> list[float]:
     which is how this file first failed."""
     with closing(sqlite3.connect(db)) as connection:
         return [
-            row[0] for row in connection.execute("SELECT metric_value FROM metric_results")
+            row[0]
+            for row in connection.execute("SELECT metric_value FROM metric_results")
         ]
 
 
 def _run(config, db, *flags):
     completed = subprocess.run(
         [
-            sys.executable, "-m", "quivra", "-c", str(config),
-            "--store-results", "--db-path", str(db), *flags,
+            sys.executable,
+            "-m",
+            "quivra",
+            "-c",
+            str(config),
+            "--store-results",
+            "--db-path",
+            str(db),
+            *flags,
         ],
-        cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
     )
     assert completed.returncode == 0, completed.stdout[-2000:]
 

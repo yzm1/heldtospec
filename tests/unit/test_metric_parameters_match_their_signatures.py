@@ -59,8 +59,7 @@ def _user_supplied_parameters(metadata):
     positional = [
         p
         for p in _signature_of(metadata).parameters.values()
-        if p.name != "self"
-        and p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)
+        if p.name != "self" and p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)
     ]
     data_arity = 2 if metadata.input_mode is MetricInputMode.PREDICTOR_TARGET else 1
     return {
@@ -79,7 +78,8 @@ def test_every_mandatory_argument_is_declared_required():
     offenders = {}
     for name, metadata in sorted(_REGISTRY.items()):
         mandatory = {
-            param for param, required in _user_supplied_parameters(metadata).items()
+            param
+            for param, required in _user_supplied_parameters(metadata).items()
             if required
         }
         declared = {
@@ -104,7 +104,8 @@ def test_no_metric_declares_a_parameter_it_cannot_accept():
     for name, metadata in sorted(_REGISTRY.items()):
         signature = _signature_of(metadata)
         if any(
-            p.kind is inspect.Parameter.VAR_KEYWORD for p in signature.parameters.values()
+            p.kind is inspect.Parameter.VAR_KEYWORD
+            for p in signature.parameters.values()
         ):
             continue
         accepted = set(signature.parameters) | RUNTIME_INJECTED

@@ -13,9 +13,12 @@ from .registry import register_scope
 
 
 class SampledScopeOptions(BaseScopeOptions):
-    n: int | None = Field(default=None, description="Number of rows to sample.")
+    n: int | None = Field(default=None, ge=0, description="Number of rows to sample.")
     fraction: float | None = Field(
-        default=None, description="Fraction of rows to sample (0.0 to 1.0)."
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description="Fraction of rows to sample (0.0 to 1.0).",
     )
     seed: int | None = Field(
         default=None, description="Random seed for reproducibility."

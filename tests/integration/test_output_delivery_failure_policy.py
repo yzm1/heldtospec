@@ -58,7 +58,10 @@ def _run(tmp_path, data, outputs):
     )
     completed = subprocess.run(
         [sys.executable, "-m", "quivra", "-c", str(config)],
-        cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
     )
     return completed.returncode, completed.stdout + completed.stderr
 
@@ -68,9 +71,7 @@ def test_the_destination_really_is_unwritable(output_type, tmp_path, data):
     """The premise, stated first because the root-permissions version of this
     test passed while writing every file successfully."""
     target = _unwritable(data)
-    _, output = _run(
-        tmp_path, data, f"  - {{type: {output_type}, path: {target}}}"
-    )
+    _, output = _run(tmp_path, data, f"  - {{type: {output_type}, path: {target}}}")
     assert not target.exists()
     assert "not a directory" in output.lower(), output[-800:]
 

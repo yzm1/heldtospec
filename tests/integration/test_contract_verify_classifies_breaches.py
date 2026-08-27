@@ -48,17 +48,26 @@ def workspace(tmp_path_factory):
         {"id": list(range(1, ROWS + 1)), "amount": amounts[:-1] + [999999.0]}
     ).write_parquet(base / "out_of_range.parquet")
     # `amount` renamed: the schema itself no longer matches.
-    pl.DataFrame(
-        {"id": list(range(1, ROWS + 1)), "total": [1.0] * ROWS}
-    ).write_parquet(base / "renamed_column.parquet")
+    pl.DataFrame({"id": list(range(1, ROWS + 1)), "total": [1.0] * ROWS}).write_parquet(
+        base / "renamed_column.parquet"
+    )
 
     contract = base / "contract.yaml"
     completed = subprocess.run(
         [
-            sys.executable, "-m", "quivra", "contract", "init",
-            str(base / "clean.parquet"), "-o", str(contract),
+            sys.executable,
+            "-m",
+            "quivra",
+            "contract",
+            "init",
+            str(base / "clean.parquet"),
+            "-o",
+            str(contract),
         ],
-        cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert contract.exists()
@@ -69,10 +78,18 @@ def _verify(workspace, dataset):
     base, contract = workspace
     completed = subprocess.run(
         [
-            sys.executable, "-m", "quivra", "contract", "verify",
-            str(contract), str(base / f"{dataset}.parquet"),
+            sys.executable,
+            "-m",
+            "quivra",
+            "contract",
+            "verify",
+            str(contract),
+            str(base / f"{dataset}.parquet"),
         ],
-        cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
     )
     return completed.returncode, completed.stdout + completed.stderr
 
@@ -117,7 +134,7 @@ def test_the_diagnostic_detail_survives(workspace):
 
 
 def test_the_failure_reads_as_a_contract_failure(workspace):
-    """"Verification execution failed" describes the tool; "Data does not match
+    """ "Verification execution failed" describes the tool; "Data does not match
     contract" describes the data. Only one of those is true here."""
     _, output = _verify(workspace, "renamed_column")
     assert "does not match contract" in output

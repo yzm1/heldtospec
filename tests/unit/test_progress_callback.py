@@ -52,6 +52,11 @@ class TestProgressInfo:
         info = ProgressInfo(operation="Test", current=150, total=100)
         assert info.percentage == 100.0
 
+    def test_percentage_below_zero(self):
+        """percentage should not contradict its documented lower bound."""
+        info = ProgressInfo(operation="Test", current=-1, total=100)
+        assert info.percentage == 0.0
+
     def test_is_complete_true(self):
         """is_complete should return True when current >= total."""
         info = ProgressInfo(operation="Test", current=10, total=10)

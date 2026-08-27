@@ -109,7 +109,9 @@ class HookManager:
     def _hook_name(hook: "PipelineHook", event: str) -> str:
         return f"hook:{type(hook).__module__}.{type(hook).__qualname__}:{event}"
 
-    def _defer_failure(self, hook: "PipelineHook", event: str, error: Exception) -> None:
+    def _defer_failure(
+        self, hook: "PipelineHook", event: str, error: Exception
+    ) -> None:
         self._deferred_failures.append((self._hook_name(hook, event), str(error)))
 
     def on_pipeline_start(self, config: "RootConfig") -> None:

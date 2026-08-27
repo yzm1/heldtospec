@@ -354,14 +354,23 @@ class TestNoCacheActuallyDisablesCaching:
         path.write_text('title = "after"\n', encoding="utf-8")
         assert _toml_value(path) == first, "the cache is no longer caching"
 
-    def test_the_cli_flag_sets_the_runtime_switch(self):
+    def test_the_cli_flag_sets_the_runtime_switch(self, monkeypatch):
         """Setting the environment variable alone changed nothing, because
         ingest.cache had already read it at import time."""
         import importlib
-        import inspect
+        from types import SimpleNamespace
 
         # `import quivra.cli.main as m` binds the *function* `main` that
         # quivra/cli/__init__.py re-exports, not the module (IC-55).
         main_module = importlib.import_module("quivra.cli.main")
-        source = inspect.getsource(main_module.main)
-        assert "set_caching_disabled" in source
+        calls = []
+        monkeypatch.setattr(
+            "quivra.ingest.cache.set_caching_disabled",
+            calls.append,
+        )
+        monkeypatch.delenv("QUIVRA_FILE_CACHE_SIZE", raising=False)
+
+        main_module._configure_file_cache(SimpleNamespace(no_cache=True))
+
+        assert os.environ["QUIVRA_FILE_CACHE_SIZE"] == "0"
+        assert calls == [True]

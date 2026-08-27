@@ -150,7 +150,9 @@ class SlackOutput(OutputTarget):
             blocks.append(
                 {
                     "type": "context",
-                    "elements": [{"type": "mrkdwn", "text": f":warning: {_mrkdwn(notice)}"}],
+                    "elements": [
+                        {"type": "mrkdwn", "text": f":warning: {_mrkdwn(notice)}"}
+                    ],
                 }
             )
 

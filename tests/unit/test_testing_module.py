@@ -1,5 +1,7 @@
 """Tests for the quivra.testing module."""
 
+import random
+
 import polars as pl
 import pytest
 
@@ -103,12 +105,17 @@ class TestFixtures:
         path = create_temp_config(sources=sources, tasks=tasks, tmp_dir=tmp_path)
 
         assert path.exists()
-        import yaml
+        from quivra.config.loader import ConfigLoader
 
-        with open(path) as f:
-            config = yaml.safe_load(f)
-        assert "sources" in config
-        assert "tasks" in config
+        config = ConfigLoader().load_configs([path])
+        assert config.data_sources[0].name == "data"
+        assert config.analysis_tasks[0].data_source_name == "data"
+        assert config.analysis_tasks[0].default_metrics == ["row_count"]
+
+    @pytest.mark.parametrize("nulls", [-0.1, 1.1])
+    def test_create_sample_dataframe_rejects_invalid_null_fraction(self, nulls):
+        with pytest.raises(ValueError, match="between 0.0 and 1.0"):
+            create_sample_dataframe(rows=10, nulls=nulls)
 
 
 class TestAssertions:
@@ -270,6 +277,38 @@ class TestGenerators:
 
         assert df_with_nulls["a"].null_count() == 2  # 40% of 5 = 2
         assert df_with_nulls["b"].null_count() == 0  # No nulls in 'b'
+
+    @pytest.mark.parametrize(
+        ("generator", "kwargs"),
+        [
+            (generate_numeric_column, {"rows": -1}),
+            (generate_string_column, {"rows": 1, "categories": []}),
+            (
+                generate_categorical_column,
+                {"rows": 1, "categories": ["a", "b"], "distribution": [1.0]},
+            ),
+            (
+                generate_categorical_column,
+                {
+                    "rows": 1,
+                    "categories": ["a", "b"],
+                    "distribution": [float("nan"), float("nan")],
+                },
+            ),
+        ],
+    )
+    def test_generators_reject_invalid_inputs(self, generator, kwargs):
+        with pytest.raises(ValueError):
+            generator("test", **kwargs)
+
+    def test_seeded_generators_do_not_mutate_global_random_state(self):
+        random.seed(8675309)
+        expected = random.random()
+        random.seed(8675309)
+
+        generate_numeric_column("test", rows=5, seed=42)
+
+        assert random.random() == expected
 
 
 class TestHelpers:

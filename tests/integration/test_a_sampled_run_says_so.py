@@ -62,7 +62,10 @@ outputs:
     )
     completed = subprocess.run(
         [sys.executable, "-m", "quivra", "-c", str(config), *flags],
-        cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
     )
     assert output.exists(), f"{label} wrote nothing:\n{completed.stdout[-2000:]}"
     return completed.returncode, json.loads(output.read_text(encoding="utf-8"))
@@ -147,7 +150,10 @@ outputs:
     )
     completed = subprocess.run(
         [sys.executable, "-m", "quivra", "-c", str(config)],
-        cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
     )
     assert output.exists(), completed.stdout[-2000:]
     payload = json.loads(output.read_text(encoding="utf-8"))
@@ -180,7 +186,10 @@ validate:
         )
         return subprocess.run(
             [sys.executable, "-m", "quivra", "-c", str(config), *flags],
-            cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=300,
         ).stdout
 
     def test_the_summary_says_sampled(self, clean_then_dirty, tmp_path):
@@ -213,7 +222,10 @@ validate:
         )
         output = subprocess.run(
             [sys.executable, "-m", "quivra", "-c", str(config)],
-            cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=300,
         ).stdout
         assert "SAMPLED" in output
         assert "s.a" in output
@@ -250,7 +262,10 @@ outputs:
         )
         subprocess.run(
             [sys.executable, "-m", "quivra", "-c", str(config), *flags],
-            cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=300,
         )
         assert report.exists()
         return report

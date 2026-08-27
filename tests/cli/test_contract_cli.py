@@ -25,6 +25,22 @@ def test_lint_contract_success(mock_console, mock_load, tmp_path):
     mock_console.print.assert_called()
 
 
+def test_lint_contract_accepts_optional_owner(tmp_path):
+    path = tmp_path / "contract.yaml"
+    path.write_text(
+        """contract:
+  name: no-owner
+  version: "1"
+  schema:
+    columns:
+      - name: id
+        type: int
+""",
+        encoding="utf-8",
+    )
+    assert lint_contract(path) == ExitCode.SUCCESS
+
+
 @patch("quivra.cli.contract.load_contract")
 @patch("quivra.cli.contract.console")
 def test_lint_contract_failure(mock_console, mock_load, tmp_path):

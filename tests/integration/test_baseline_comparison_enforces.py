@@ -54,10 +54,17 @@ def workspace(tmp_path):
 def _run(workspace, config, *flags):
     completed = subprocess.run(
         [
-            sys.executable, "-m", "quivra",
-            "-c", str(workspace / f"{config}.yaml"), *flags,
+            sys.executable,
+            "-m",
+            "quivra",
+            "-c",
+            str(workspace / f"{config}.yaml"),
+            *flags,
         ],
-        cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
     )
     return completed.returncode, completed.stdout + completed.stderr
 
@@ -89,8 +96,13 @@ def test_a_tolerance_makes_the_deviation_fail_the_run(workspace):
     _seed(workspace, db, 5)
 
     exit_code, _ = _run(
-        workspace, "drifted", "--db-path", str(db),
-        "--compare-to-baseline", "--baseline-tolerance", "5",
+        workspace,
+        "drifted",
+        "--db-path",
+        str(db),
+        "--compare-to-baseline",
+        "--baseline-tolerance",
+        "5",
     )
     assert exit_code == 3
 
@@ -102,8 +114,13 @@ def test_a_deviation_inside_the_tolerance_passes(workspace):
     _seed(workspace, db, 5)
 
     exit_code, _ = _run(
-        workspace, "drifted", "--db-path", str(db),
-        "--compare-to-baseline", "--baseline-tolerance", "100000",
+        workspace,
+        "drifted",
+        "--db-path",
+        str(db),
+        "--compare-to-baseline",
+        "--baseline-tolerance",
+        "100000",
     )
     assert exit_code == 0
 
@@ -115,8 +132,15 @@ def test_the_current_run_is_not_part_of_its_own_baseline(workspace):
     _seed(workspace, db, 1)
 
     exit_code, output = _run(
-        workspace, "drifted", "--db-path", str(db),
-        "--compare-to-baseline", "--baseline-runs", "1", "--baseline-tolerance", "5",
+        workspace,
+        "drifted",
+        "--db-path",
+        str(db),
+        "--compare-to-baseline",
+        "--baseline-runs",
+        "1",
+        "--baseline-tolerance",
+        "5",
     )
     assert exit_code == 3, "a one-run baseline compared the run against itself"
     assert "Baseline=1.0000" in output, output[-700:]
@@ -130,8 +154,13 @@ def test_comparison_without_storing_leaves_history_untouched(workspace):
     _seed(workspace, db, 3)
 
     _run(
-        workspace, "drifted", "--db-path", str(db),
-        "--compare-to-baseline", "--baseline-tolerance", "5",
+        workspace,
+        "drifted",
+        "--db-path",
+        str(db),
+        "--compare-to-baseline",
+        "--baseline-tolerance",
+        "5",
     )
     with closing(sqlite3.connect(db)) as connection:
         stored = connection.execute("SELECT COUNT(*) FROM runs").fetchone()[0]
@@ -146,12 +175,27 @@ def test_the_baseline_rolls_when_a_drifted_run_is_stored(workspace):
     _seed(workspace, db, 1)
 
     first, _ = _run(
-        workspace, "drifted", "--db-path", str(db), "--store-results",
-        "--compare-to-baseline", "--baseline-runs", "1", "--baseline-tolerance", "5",
+        workspace,
+        "drifted",
+        "--db-path",
+        str(db),
+        "--store-results",
+        "--compare-to-baseline",
+        "--baseline-runs",
+        "1",
+        "--baseline-tolerance",
+        "5",
     )
     second, _ = _run(
-        workspace, "drifted", "--db-path", str(db),
-        "--compare-to-baseline", "--baseline-runs", "1", "--baseline-tolerance", "5",
+        workspace,
+        "drifted",
+        "--db-path",
+        str(db),
+        "--compare-to-baseline",
+        "--baseline-runs",
+        "1",
+        "--baseline-tolerance",
+        "5",
     )
     assert first == 3, "the first drifted run should exceed the tolerance"
     assert second == 0, (

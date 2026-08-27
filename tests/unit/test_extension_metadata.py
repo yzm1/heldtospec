@@ -86,6 +86,8 @@ def test_the_extensions_agree_on_author_metadata():
     """Three packages had two conventions. Which one is right is a maintainer's
     call; that they disagree is not, and nothing noticed for as long as nothing
     looked."""
-    shapes = {name: sorted(a.get("name", "") for a in _authors(name)) for name in PACKAGES}
+    shapes = {
+        name: sorted(a.get("name", "") for a in _authors(name)) for name in PACKAGES
+    }
     distinct = {tuple(v) for v in shapes.values()}
     assert len(distinct) == 1, f"extension author metadata disagrees: {shapes}"

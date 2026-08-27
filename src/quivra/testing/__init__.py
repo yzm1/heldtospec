@@ -41,6 +41,7 @@ __all__ = [
     "assert_validation_passed",
     "assert_validation_failed",
     "assert_no_errors",
+    "assert_dataframe_equals",
     # Generators
     "generate_numeric_column",
     "generate_string_column",
@@ -53,4 +54,5 @@ __all__ = [
     "unregister_test_metric",
     "mock_data_source",
     "mock_output_target",
+    "TestMetricBuilder",
 ]

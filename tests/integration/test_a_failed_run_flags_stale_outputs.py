@@ -59,7 +59,10 @@ outputs:
 def _run(config):
     return subprocess.run(
         [sys.executable, "-m", "quivra", "-c", str(config)],
-        cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
     )
 
 

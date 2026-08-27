@@ -47,9 +47,7 @@ def _write(tmp_path, column: str):
 
 
 @pytest.mark.parametrize("codepoint", ILLEGAL)
-def test_an_illegal_control_character_still_produces_parseable_xml(
-    tmp_path, codepoint
-):
+def test_an_illegal_control_character_still_produces_parseable_xml(tmp_path, codepoint):
     target = _write(tmp_path, f"x{chr(codepoint)}y")
     ET.parse(target)  # must not raise
 

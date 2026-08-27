@@ -60,7 +60,7 @@ class ProgressInfo:
         """Calculate progress as a percentage (0.0 to 100.0)."""
         if self.total <= 0:
             return 0.0
-        return min(100.0, (self.current / self.total) * 100.0)
+        return max(0.0, min(100.0, (self.current / self.total) * 100.0))
 
     @property
     def is_complete(self) -> bool:

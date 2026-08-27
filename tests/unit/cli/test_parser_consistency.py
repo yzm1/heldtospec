@@ -82,12 +82,11 @@ class TestHelpMatchesReality:
 class TestEverySubcommandIsWired:
     def test_no_subcommand_is_unreachable(self):
         """A subcommand with no handler parses and then does nothing."""
-        import inspect
+        from importlib import import_module
 
-        from quivra.cli import main as main_mod
+        main_mod = import_module("quivra.cli.main")
 
         parser = create_parser()
-        source = inspect.getsource(main_mod)
         subparsers = next(
             a.choices
             for a in parser._actions
@@ -97,7 +96,7 @@ class TestEverySubcommandIsWired:
         unwired = []
         for name, sub in subparsers.items():
             has_func = "func" in (sub._defaults or {})
-            dispatched = f'args.command == "{name}"' in source
+            dispatched = name in main_mod._DISPATCHED_SUBCOMMANDS
             nested = any(
                 "func" in (s._defaults or {})
                 for a in sub._actions

@@ -54,10 +54,19 @@ def configs(tmp_path_factory):
 def _impact(config, *target):
     completed = subprocess.run(
         [
-            sys.executable, "-m", "quivra", "lineage", "impact",
-            "-c", str(config), *target,
+            sys.executable,
+            "-m",
+            "quivra",
+            "lineage",
+            "impact",
+            "-c",
+            str(config),
+            *target,
         ],
-        cwd=REPO_ROOT, capture_output=True, text=True, timeout=200,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=200,
     )
     return completed.returncode, completed.stdout + completed.stderr
 

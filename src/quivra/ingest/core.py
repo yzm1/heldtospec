@@ -43,6 +43,208 @@ from .utils import (
 )
 
 
+def _validate_file_source_path(source: FileSource) -> None:
+    """Validate a local file path before asking a loader to handle it."""
+    logger.info("Loading file (alias: '%s') from path: '%s'", source.alias, source.path)
+    is_remote = _is_remote_path(source.path)
+    is_glob = _is_glob_pattern(source.path)
+    file_path = pathlib.Path(source.path)
+
+    if not is_remote and not is_glob:
+        if not file_path.exists():
+            suggestions = _suggest_similar_files(file_path)
+            error_msg = f"File not found: {file_path} (alias: '{source.alias}')"
+            if suggestions:
+                error_msg += "\n\nDid you mean one of these?\n  " + "\n  ".join(
+                    suggestions
+                )
+            raise FileNotFoundError_(error_msg)
+        extension = _get_extension(source.path)
+        table_directory = file_path.is_dir() and extension in {
+            ".delta",
+            ".iceberg",
+        }
+        if not file_path.is_file() and not table_directory:
+            raise FileNotFoundError_(
+                f"Path is not a file: {file_path} (alias: '{source.alias}')"
+            )
+    elif is_glob and not is_remote:
+        logger.debug(
+            "Path '%s' contains glob wildcards; skipping direct file existence check.",
+            source.path,
+        )
+
+
+def _load_initial_frame(
+    source: FileSource | DatabaseSource,
+    plugin: Any,
+    cancellation_token: CancellationToken | None,
+    retry_policy: RetryPolicy | None,
+) -> pl.LazyFrame:
+    """Load a source through its plugin and force deferred I/O inside retries."""
+
+    def load_and_resolve_schema() -> pl.LazyFrame:
+        # A remote LazyFrame can defer all I/O until schema resolution. Keeping
+        # that operation in the retried body makes retry policy meaningful.
+        if cancellation_token:
+            cancellation_token.raise_if_cancelled()
+        loaded = cast(pl.LazyFrame, plugin.load(source))
+        loaded.collect_schema()
+        return loaded
+
+    try:
+        if retry_policy:
+            frame = execute_with_retry(
+                load_and_resolve_schema,
+                retry_policy,
+                context_msg=f"Loading source '{source.alias}'",
+            )
+        else:
+            frame = load_and_resolve_schema()
+
+        if isinstance(source, FileSource) and source.data_path:
+            frame = _apply_data_path(frame, source.data_path)
+        return frame
+    except (FileNotFoundError, ConfigError, DataIngestError):
+        raise
+    except PolarsError as error:
+        path = getattr(source, "path", "unknown")
+        raise DataIngestError(
+            f"Polars error processing {path} ('{source.alias}'): {error}"
+        ) from error
+    except Exception as error:
+        path = getattr(source, "path", "unknown")
+        raise DataIngestError(
+            f"Unexpected error loading {path} ('{source.alias}'): {error}"
+        ) from error
+
+
+def _select_requested_columns(
+    frame: pl.LazyFrame,
+    source: FileSource | DatabaseSource,
+    original_schema: pl.Schema,
+) -> pl.LazyFrame:
+    """Apply an explicit column selection, rejecting silently missing names."""
+    if source.cols == "All":
+        return frame
+    if source.cols == "None":
+        return pl.LazyFrame()
+
+    requested = source.cols if isinstance(source.cols, list) else []
+    if not requested:
+        logger.warning(
+            "No columns specified for selection in alias '%s'. Selecting all.",
+            source.alias,
+        )
+        return frame
+
+    valid = [column for column in requested if column in original_schema]
+    if len(valid) == len(requested):
+        return frame.select(valid)
+
+    missing = [column for column in requested if column not in original_schema]
+    available = list(original_schema.names())
+    suggestions = []
+    for name in missing:
+        close = difflib.get_close_matches(name, available, n=1, cutoff=0.6)
+        suggestions.append(
+            f"'{name}' (did you mean '{close[0]}'?)" if close else f"'{name}'"
+        )
+    raise DataIngestError(
+        f"Alias '{source.alias}': requested column(s) not present in "
+        f"{getattr(source, 'path', 'the source')}: {', '.join(suggestions)}. "
+        f"Available: {', '.join(available)}"
+    )
+
+
+def _normalize_json_columns(frame: pl.LazyFrame, source: FileSource) -> pl.LazyFrame:
+    """Expand the first valid configured JSON object and join it by row key."""
+    columns = source.json_columns_to_normalize
+    if not columns:
+        return frame
+
+    logger.debug("Alias '%s': Normalizing JSON columns: %s", source.alias, columns)
+    current_schema = frame.collect_schema()
+    potential_keys = list(current_schema.keys())
+    if not potential_keys:
+        raise DataIngestError(
+            f"Cannot normalize JSON in alias '{source.alias}': DataFrame has no columns."
+        )
+
+    join_key = next(
+        (name for name in ("id", "record_id", "key") if name in potential_keys),
+        potential_keys[0],
+    )
+    columns_to_drop: list[str] = []
+    parsing_columns = [join_key]
+    for column in columns:
+        if column not in current_schema:
+            logger.warning(
+                "  Column '%s' for JSON normalization not found. Skipping.", column
+            )
+        elif current_schema[column] != pl.String:
+            logger.warning(
+                "  Column '%s' for JSON normalization is not String type. Skipping.",
+                column,
+            )
+        else:
+            parsing_columns.append(column)
+            columns_to_drop.append(column)
+
+    if not columns_to_drop:
+        return frame
+
+    try:
+        records = frame.select(parsing_columns).collect().rechunk()
+        normalized_data = []
+        join_keys = []
+        discovered_keys: set[str] = set()
+        for record in records.iter_rows(named=True):
+            parsed = next(
+                (
+                    value
+                    for column in columns_to_drop
+                    if (value := _safe_json_loads(record.get(column)))
+                ),
+                None,
+            )
+            if parsed:
+                normalized_data.append(parsed)
+                join_keys.append(record[join_key])
+                discovered_keys.update(parsed.keys())
+
+        if not normalized_data:
+            logger.warning(
+                "  No valid JSON objects found in columns %s after parsing.",
+                columns_to_drop,
+            )
+            return frame.drop(columns_to_drop)
+
+        normalized = pl.DataFrame(
+            normalized_data,
+            schema={key: pl.Unknown for key in discovered_keys},
+        )
+        keys = pl.DataFrame({join_key: join_keys})
+        normalized_with_key = pl.concat([keys, normalized], how="horizontal_extend")
+        return frame.drop(columns_to_drop).join(
+            normalized_with_key.lazy(), on=join_key, how="left"
+        )
+    except Exception as error:
+        logger.error(
+            "Error during JSON normalization for alias '%s': %s",
+            source.alias,
+            error,
+            exc_info=True,
+        )
+        try:
+            return frame.drop(columns_to_drop)
+        except Exception as drop_error:
+            logger.error(
+                "Failed to drop columns after normalization error: %s", drop_error
+            )
+            return frame
+
+
 def load_source(
     source: FileSource | DatabaseSource,
     *,
@@ -89,40 +291,8 @@ def load_source(
     if timeout_ctx is not None:
         timeout_ctx.check()
 
-    lf: pl.LazyFrame | None = None
-
-    # Common validation for FileSource
     if isinstance(source, FileSource):
-        fs = source
-        logger.info("Loading file (alias: '%s') from path: '%s'", fs.alias, fs.path)
-
-        is_remote = _is_remote_path(fs.path)
-        is_glob = _is_glob_pattern(fs.path)
-        file_path = pathlib.Path(fs.path)
-
-        if not is_remote and not is_glob:
-            if not file_path.exists():
-                suggestions = _suggest_similar_files(file_path)
-                error_msg = f"File not found: {file_path} (alias: '{fs.alias}')"
-                if suggestions:
-                    error_msg += "\n\nDid you mean one of these?\n  " + "\n  ".join(
-                        suggestions
-                    )
-                raise FileNotFoundError_(error_msg)
-            extension = _get_extension(fs.path)
-            table_directory = file_path.is_dir() and extension in {
-                ".delta",
-                ".iceberg",
-            }
-            if not file_path.is_file() and not table_directory:
-                raise FileNotFoundError_(
-                    f"Path is not a file: {file_path} (alias: '{fs.alias}')"
-                )
-        elif is_glob and not is_remote:
-            logger.debug(
-                "Path '%s' contains glob wildcards; skipping direct file existence check.",
-                fs.path,
-            )
+        _validate_file_source_path(source)
 
     # Find a plugin to handle the source
     plugin = registry.get_plugin(source)
@@ -135,65 +305,7 @@ def load_source(
         else:
             raise ConfigError(f"Unknown source type: {type(source)}")
 
-    def _do_load() -> pl.LazyFrame:
-        # Inner function to wrap with retry logic.
-        #
-        # `collect_schema()` is called *here*, inside the retried body, and not
-        # left to the caller. `plugin.load()` returns a LazyFrame - for a remote
-        # source `pl.scan_parquet("s3://...")` builds a plan and touches nothing
-        # - so retrying it retried an operation that cannot fail, while the
-        # actual network I/O happened at `lf.collect_schema()` further down,
-        # outside the retry.
-        #
-        # Measured before the fix, against a nonexistent S3 bucket:
-        #
-        #   max_attempts=1  ->  2.08s
-        #   max_attempts=4  ->  1.60s      (identical; no retries occurred)
-        #
-        # `--retry-attempts` therefore did nothing for exactly the case the
-        # parameter documents itself as being for ("mostly for remote sources").
-        # Same lazy-versus-eager shape as finding 395, where `scan_iceberg`
-        # deferred a missing table past the try/except meant to catch it.
-        if cancellation_token:
-            cancellation_token.raise_if_cancelled()
-        loaded = plugin.load(source)
-        loaded.collect_schema()  # force the I/O the retry is supposed to cover
-        return loaded
-
-    try:
-        # --- Initial Load via Plugin (with Retry) ---
-        if retry_policy:
-            lf = execute_with_retry(
-                _do_load, retry_policy, context_msg=f"Loading source '{source.alias}'"
-            )
-        else:
-            lf = _do_load()
-
-        # --- Apply Data Path (if applicable) ---
-        if isinstance(source, FileSource) and source.data_path:
-            lf = _apply_data_path(lf, source.data_path)
-
-    except FileNotFoundError:
-        raise
-    except ConfigError:
-        raise
-    except DataIngestError:
-        raise
-    except PolarsError as e:
-        alias = source.alias if hasattr(source, "alias") else "unknown"
-        path = source.path if hasattr(source, "path") else "unknown"
-        raise DataIngestError(f"Polars error processing {path} ('{alias}'): {e}") from e
-    except Exception as e:
-        alias = source.alias if hasattr(source, "alias") else "unknown"
-        path = source.path if hasattr(source, "path") else "unknown"
-        raise DataIngestError(
-            f"Unexpected error loading {path} ('{alias}'): {e}"
-        ) from e
-
-    if lf is None:
-        raise DataIngestError(
-            f"Internal error: LazyFrame is None after initial load for '{source.alias}'."
-        )
+    lf = _load_initial_frame(source, plugin, cancellation_token, retry_policy)
 
     original_schema = lf.collect_schema()
 
@@ -208,48 +320,7 @@ def load_source(
     # --- Column Name Validation ---
     _validate_column_names(list(original_schema.names()), source.alias)
 
-    # --- Column Selection ---
-    if source.cols != "All":
-        if source.cols == "None":
-            return pl.LazyFrame()  # Empty frame
-        cols_to_select = source.cols if isinstance(source.cols, list) else []
-        if not cols_to_select:
-            logger.warning(
-                "No columns specified for selection in alias '%s'. Selecting all.",
-                source.alias,
-            )
-        else:
-            valid_cols = [c for c in cols_to_select if c in original_schema]
-            if len(valid_cols) < len(cols_to_select):
-                # `cols` is an explicit request, and quietly honouring part of
-                # it is the failure this tool exists to catch. A column renamed
-                # upstream used to produce a WARNING and a green run:
-                #
-                #   WARNING Alias 'main': Specified columns not found:
-                #     {'revenue'}. Selecting available: ['id', 'amount']
-                #   columns actually checked: ['amount', 'id']
-                #   exit code: 0 | passed: True
-                #
-                # so the very drift quivra is pointed at was the drift that
-                # silenced it. `validate_config` was silent about it too.
-                # `degradation.continue_on_error` remains the way to tolerate
-                # partial failures deliberately.
-                missing = [c for c in cols_to_select if c not in original_schema]
-                available = list(original_schema.names())
-                suggestions = []
-                for name in missing:
-                    close = difflib.get_close_matches(name, available, n=1, cutoff=0.6)
-                    suggestions.append(
-                        f"'{name}' (did you mean '{close[0]}'?)"
-                        if close
-                        else f"'{name}'"
-                    )
-                raise DataIngestError(
-                    f"Alias '{source.alias}': requested column(s) not present in "
-                    f"{getattr(source, 'path', 'the source')}: "
-                    f"{', '.join(suggestions)}. Available: {', '.join(available)}"
-                )
-            lf = lf.select(valid_cols)
+    lf = _select_requested_columns(lf, source, original_schema)
 
     # --- Column Renaming ---
     if source.rename:
@@ -258,111 +329,7 @@ def load_source(
     # --- FileSource Specific Processing ---
     if isinstance(source, FileSource):
         fs = source
-        # --- JSON Column Normalization ---
-        if fs.json_columns_to_normalize:
-            logger.debug(
-                "Alias '%s': Normalizing JSON columns: %s",
-                fs.alias,
-                fs.json_columns_to_normalize,
-            )
-
-            current_schema_after_select_rename = lf.collect_schema()
-            potential_keys = list(current_schema_after_select_rename.keys())
-            if not potential_keys:
-                raise DataIngestError(
-                    f"Cannot normalize JSON in alias '{fs.alias}': DataFrame has no columns."
-                )
-
-            # Determine join key
-            join_key_col = potential_keys[0]
-            for key_candidate in ["id", "record_id", "key"]:
-                if key_candidate in potential_keys:
-                    join_key_col = key_candidate
-                    break
-
-            original_cols_to_drop_after_norm: list[str] = []
-            cols_for_parsing_selection: list[str] = [join_key_col]
-            for col_name_to_norm in fs.json_columns_to_normalize:
-                if col_name_to_norm in current_schema_after_select_rename:
-                    if (
-                        current_schema_after_select_rename[col_name_to_norm]
-                        == pl.String
-                    ):
-                        cols_for_parsing_selection.append(col_name_to_norm)
-                        original_cols_to_drop_after_norm.append(col_name_to_norm)
-                    else:
-                        logger.warning(
-                            "  Column '%s' for JSON normalization is not String type. Skipping.",
-                            col_name_to_norm,
-                        )
-                else:
-                    logger.warning(
-                        "  Column '%s' for JSON normalization not found. Skipping.",
-                        col_name_to_norm,
-                    )
-
-            if original_cols_to_drop_after_norm:
-                try:
-                    df_to_parse = lf.select(cols_for_parsing_selection).collect()
-                    # Optimize memory layout after collection
-                    df_to_parse = df_to_parse.rechunk()
-                    all_normalized_data = []
-                    all_join_keys = []
-                    all_discovered_keys: set[str] = set()
-
-                    for record in df_to_parse.iter_rows(named=True):
-                        join_key_value = record[join_key_col]
-                        parsed_dict = None
-                        for json_col_name in original_cols_to_drop_after_norm:
-                            json_string = record.get(json_col_name)
-                            parsed_dict = _safe_json_loads(json_string)
-                            if parsed_dict:
-                                break
-                        if parsed_dict:
-                            all_normalized_data.append(parsed_dict)
-                            all_join_keys.append(join_key_value)
-                            all_discovered_keys.update(parsed_dict.keys())
-
-                    if not all_normalized_data:
-                        logger.warning(
-                            "  No valid JSON objects found in columns %s after parsing.",
-                            original_cols_to_drop_after_norm,
-                        )
-                        lf = lf.drop(original_cols_to_drop_after_norm)
-                    else:
-                        schema_for_norm = {
-                            key: pl.Unknown for key in all_discovered_keys
-                        }
-                        normalized_df_eager = pl.DataFrame(
-                            all_normalized_data,
-                            schema=schema_for_norm,
-                        )
-                        keys_df = pl.DataFrame({join_key_col: all_join_keys})
-                        # `horizontal_extend` names the unequal-height behavior
-                        # that Polars historically supplied for `horizontal`.
-                        normalized_df_with_key = pl.concat(
-                            [keys_df, normalized_df_eager], how="horizontal_extend"
-                        )
-                        lf = lf.drop(original_cols_to_drop_after_norm)
-                        lf = lf.join(
-                            normalized_df_with_key.lazy(), on=join_key_col, how="left"
-                        )
-
-                except Exception as e:
-                    logger.error(
-                        "Error during JSON normalization for alias '%s': %s",
-                        fs.alias,
-                        e,
-                        exc_info=True,
-                    )
-                    if original_cols_to_drop_after_norm:
-                        try:
-                            lf = lf.drop(original_cols_to_drop_after_norm)
-                        except Exception as drop_e:
-                            logger.error(
-                                "Failed to drop columns after normalization error: %s",
-                                drop_e,
-                            )
+        lf = _normalize_json_columns(lf, fs)
 
         # --- Row Filtering ---
         # Note: 'row_query' is aliased to 'row_filter' in the model

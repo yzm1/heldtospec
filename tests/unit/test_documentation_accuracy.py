@@ -298,9 +298,7 @@ def test_every_documented_exit_code_is_actually_produced() -> None:
         if path.name != "errors.py"
     )
     unused = sorted(
-        member.name
-        for member in ExitCode
-        if f"ExitCode.{member.name}" not in sources
+        member.name for member in ExitCode if f"ExitCode.{member.name}" not in sources
     )
     assert not unused, f"exit codes defined and documented but never returned: {unused}"
 

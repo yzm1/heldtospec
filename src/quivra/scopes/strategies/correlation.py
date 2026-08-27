@@ -83,7 +83,7 @@ class PredictorTargetCorrelationScope(Scope):
                 )
                 filter_expr = pl.lit(True)
                 for i, key_col in enumerate(opts.group_by):
-                    filter_expr &= pl.col(key_col) == current_group_keys[i]
+                    filter_expr &= pl.col(key_col).eq_missing(current_group_keys[i])
 
                 grp_df = df.filter(filter_expr)
                 # Optimize memory layout after filtering

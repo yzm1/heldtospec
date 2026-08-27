@@ -47,7 +47,10 @@ SUBCOMMANDS = [
 def _run(*args, cwd=None):
     completed = subprocess.run(
         [sys.executable, "-m", "quivra", *args],
-        cwd=cwd or REPO_ROOT, capture_output=True, text=True, timeout=200,
+        cwd=cwd or REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=200,
     )
     return completed.returncode, completed.stdout + completed.stderr
 
@@ -162,8 +165,11 @@ class TestInitNeedsATerminal:
     def test_a_non_interactive_stdin_gets_a_message_not_a_traceback(self, tmp_path):
         completed = subprocess.run(
             [sys.executable, "-m", "quivra", "init"],
-            cwd=tmp_path, capture_output=True, text=True,
-            stdin=subprocess.DEVNULL, timeout=200,
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            timeout=200,
         )
         output = completed.stdout + completed.stderr
         assert "Traceback" not in output, output[-900:]
@@ -174,8 +180,11 @@ class TestInitNeedsATerminal:
         """An error that does not say what to do next is only half an error."""
         completed = subprocess.run(
             [sys.executable, "-m", "quivra", "init"],
-            cwd=tmp_path, capture_output=True, text=True,
-            stdin=subprocess.DEVNULL, timeout=200,
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            timeout=200,
         )
         assert "--non-interactive" in completed.stdout + completed.stderr
 
@@ -185,11 +194,19 @@ class TestInitNeedsATerminal:
         target = tmp_path / "generated.yaml"
         completed = subprocess.run(
             [
-                sys.executable, "-m", "quivra", "init",
-                "--non-interactive", "-o", str(target),
+                sys.executable,
+                "-m",
+                "quivra",
+                "init",
+                "--non-interactive",
+                "-o",
+                str(target),
             ],
-            cwd=tmp_path, capture_output=True, text=True,
-            stdin=subprocess.DEVNULL, timeout=200,
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            timeout=200,
         )
         assert completed.returncode == 0, completed.stdout + completed.stderr
         assert target.exists()
@@ -201,11 +218,19 @@ class TestInitNeedsATerminal:
         target = tmp_path / "generated.yaml"
         subprocess.run(
             [
-                sys.executable, "-m", "quivra", "init",
-                "--non-interactive", "-o", str(target),
+                sys.executable,
+                "-m",
+                "quivra",
+                "init",
+                "--non-interactive",
+                "-o",
+                str(target),
             ],
-            cwd=tmp_path, capture_output=True, text=True,
-            stdin=subprocess.DEVNULL, timeout=200,
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            timeout=200,
         )
         parsed = yaml.safe_load(target.read_text(encoding="utf-8"))
         assert isinstance(parsed, dict) and parsed, parsed

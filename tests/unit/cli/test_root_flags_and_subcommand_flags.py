@@ -107,8 +107,7 @@ def test_the_format_shadowing_is_still_what_the_docstring_says(command):
     assert actions, f"{command} no longer declares --format"
     assert all(action.default is not argparse.SUPPRESS for action in actions)
     assert all(action.default in action.choices for action in actions), (
-        "a default outside its own choices is what test_parser_consistency.py "
-        "forbids"
+        "a default outside its own choices is what test_parser_consistency.py forbids"
     )
 
 

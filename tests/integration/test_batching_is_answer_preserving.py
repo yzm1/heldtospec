@@ -115,7 +115,10 @@ outputs:
     )
     completed = subprocess.run(
         [sys.executable, "-m", "quivra", "-c", str(config), *flags],
-        cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
     )
     assert output.exists(), f"{label} wrote no output:\n{completed.stdout[-2000:]}"
     payload = json.loads(output.read_text(encoding="utf-8"))

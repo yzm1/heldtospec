@@ -95,9 +95,7 @@ def _runnable_column_metrics():
         name
         for name, meta in _REGISTRY.items()
         if meta.input_mode is MetricInputMode.COLUMN
-        and not any(
-            spec.get("required") for spec in (meta.parameters or {}).values()
-        )
+        and not any(spec.get("required") for spec in (meta.parameters or {}).values())
     )
 
 

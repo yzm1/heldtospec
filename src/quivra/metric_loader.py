@@ -6,6 +6,7 @@ import pkgutil
 import sys
 from collections.abc import Iterable
 from pathlib import Path
+from types import ModuleType
 
 from . import registry
 from .config import RootConfig
@@ -24,18 +25,137 @@ def _has_registered_metrics(package_or_module: str) -> bool:
     )
 
 
+def _restore_or_reload(module: ModuleType) -> None:
+    restored = registry._restore_module_registrations(module)
+    if restored:
+        logger.debug(
+            "Restored %d metric registration(s) from cached module %s",
+            restored,
+            module.__name__,
+        )
+        return
+    logger.debug("Reloading cached module %s to restore its registrations", module)
+    importlib.reload(module)
+
+
+def _import_metric_module(
+    module_name: str,
+    cached_modules: set[str],
+    restore_cached_registration: bool,
+) -> None:
+    if module_name in cached_modules and restore_cached_registration:
+        _restore_or_reload(sys.modules[module_name])
+    elif module_name in sys.modules:
+        logger.debug("Module %s already loaded, skipping reload", module_name)
+    else:
+        logger.debug("Importing module %s", module_name)
+        importlib.import_module(module_name)
+
+
+def _optional_dependency(error: ImportError) -> str | None:
+    message = str(error).lower()
+    if "sklearn" in message:
+        return "scikit-learn (install packages/quivra-ml)"
+    if "openai" in message:
+        return "openai (install packages/quivra-llm[openai])"
+    return None
+
+
+def _walk_metric_package(
+    name: str,
+    imported: ModuleType,
+    path: Iterable[str],
+    cached_modules: set[str],
+    restore_cached_registration: bool,
+    *,
+    strict: bool,
+) -> None:
+    prefix = imported.__name__ + "."
+    logger.debug("Walking package: %s from %s", imported.__name__, path)
+    loaded_count = 0
+    walked: list[str] = []
+    for module_info in pkgutil.walk_packages(
+        path=path,
+        prefix=prefix,
+        onerror=lambda failed: logger.warning(
+            "Error accessing module %s in package %s", failed, name
+        ),
+    ):
+        walked.append(module_info.name)
+        if module_info.ispkg:
+            logger.debug(
+                "Skipping subpackage import during metric scan: %s", module_info.name
+            )
+            continue
+        try:
+            logger.debug(
+                "Attempting import to register metrics from module: %s",
+                module_info.name,
+            )
+            _import_metric_module(
+                module_info.name, cached_modules, restore_cached_registration
+            )
+            logger.debug("Successfully imported submodule: %s", module_info.name)
+            loaded_count += 1
+        except ImportError as error:
+            dependency = _optional_dependency(error)
+            if dependency:
+                logger.warning(
+                    "Skipping import of '%s': Optional dependency '%s' likely missing.",
+                    module_info.name,
+                    dependency,
+                )
+            else:
+                logger.error(
+                    "Import error in '%s' while scanning '%s': %s",
+                    module_info.name,
+                    name,
+                    error,
+                    exc_info=False,
+                )
+            if strict:
+                raise PluginLoadError(
+                    f"Failed to import metric module '{module_info.name}' "
+                    f"from '{name}': {error}",
+                    entry_point=f"quivra.metrics:{name}",
+                ) from error
+        except Exception as error:
+            logger.error(
+                "Failed to import/register metrics from '%s' while scanning '%s': %s",
+                module_info.name,
+                name,
+                error,
+                exc_info=True,
+            )
+            if strict:
+                raise PluginLoadError(
+                    f"Failed to register metrics from '{module_info.name}' "
+                    f"in '{name}': {error}",
+                    entry_point=f"quivra.metrics:{name}",
+                ) from error
+
+    logger.debug(
+        "Finished walking package '%s'. Found modules: %s. Imported for metrics: %s",
+        name,
+        walked,
+        loaded_count,
+    )
+    if loaded_count == 0 and walked:
+        logger.debug(
+            "No metric modules were successfully imported by walking package '%s'.",
+            name,
+        )
+    elif not walked:
+        logger.debug("No modules found within package '%s' path: %s", name, path)
+
+
 def _load_metrics_from_package_or_module(
     name_to_load: str,
     package_path_override: Iterable[str] | None = None,
     *,
     strict: bool = False,
 ) -> None:
-    """
-    Helper function to load metrics from a given package or module name.
-    It iterates through modules in the package (if it's a package)
-    and imports them, which should trigger any @register decorators.
-    If it's a module, it just imports that module.
-    """
+    """Import a metric module or every immediate module in a metric package."""
     logger.debug("Attempting to load metrics from package/module: '%s'", name_to_load)
     try:
         cached_modules = set(sys.modules)
@@ -45,21 +165,16 @@ def _load_metrics_from_package_or_module(
         imported_object = importlib.import_module(name_to_load)
         logger.debug("Successfully imported '%s'.", name_to_load)
 
-        # Determine the path to walk for modules within the package
         path_to_walk = package_path_override
-        if path_to_walk is None:  # If no override, get path from imported object
+        if path_to_walk is None:
             if not hasattr(imported_object, "__path__"):
                 if restore_cached_registration and name_to_load in sys.modules:
-                    # Importing a cached module is a no-op. If its registrations
-                    # were cleared (common in test isolation and supported by
-                    # the public clear_registry helper), execute that module's
-                    # decorators again instead of reporting a false success.
-                    importlib.reload(imported_object)
+                    _restore_or_reload(imported_object)
                 logger.debug(
                     "'%s' is a module, not a package. Assuming metrics registered on its import.",
                     name_to_load,
                 )
-                return  # Nothing more to do if it's just a module
+                return
             path_to_walk = getattr(imported_object, "__path__", None)
 
         if not path_to_walk:
@@ -69,110 +184,14 @@ def _load_metrics_from_package_or_module(
             )
             return
 
-        prefix = imported_object.__name__ + "."
-        logger.debug(
-            "Walking package: %s from %s", imported_object.__name__, path_to_walk
-        )
-        modules_loaded_count = 0
-        modules_walked = []
-
-        for module_info in pkgutil.walk_packages(
-            path=path_to_walk,  # Use the determined path
-            prefix=prefix,
-            onerror=lambda name_err: logger.warning(
-                "Error accessing module %s in package %s", name_err, name_to_load
-            ),
-        ):
-            modules_walked.append(module_info.name)
-            if module_info.ispkg:
-                logger.debug(
-                    "Skipping subpackage import during metric scan: %s",
-                    module_info.name,
-                )
-                continue
-            try:
-                logger.debug(
-                    "Attempting import to register metrics from module: %s",
-                    module_info.name,
-                )
-                if module_info.name in cached_modules and restore_cached_registration:
-                    logger.debug(
-                        "Reloading cached module %s to restore its registrations",
-                        module_info.name,
-                    )
-                    importlib.reload(sys.modules[module_info.name])
-                elif module_info.name in sys.modules:
-                    # Module already imported — skip reload to avoid expensive
-                    # re-execution of module-level code (e.g. numpy, polars).
-                    # Metrics registered by @register decorators persist in
-                    # _REGISTRY across calls, so re-registration is not needed.
-                    logger.debug(
-                        "Module %s already loaded, skipping reload", module_info.name
-                    )
-                else:
-                    logger.debug("Importing module %s", module_info.name)
-                    importlib.import_module(module_info.name)
-                logger.debug("Successfully imported submodule: %s", module_info.name)
-                modules_loaded_count += 1
-            except ImportError as ie:
-                missing_pkg_dep = None
-                if "sklearn" in str(ie).lower():
-                    missing_pkg_dep = "scikit-learn (install packages/quivra-ml)"
-                elif "openai" in str(ie).lower():
-                    missing_pkg_dep = "openai (install packages/quivra-llm[openai])"
-
-                if missing_pkg_dep:
-                    logger.warning(
-                        "Skipping import of '%s': Optional dependency '%s' likely missing.",
-                        module_info.name,
-                        missing_pkg_dep,
-                    )
-                else:
-                    logger.error(
-                        "Import error in '%s' while scanning '%s': %s",
-                        module_info.name,
-                        name_to_load,
-                        ie,
-                        exc_info=False,
-                    )
-                if strict:
-                    raise PluginLoadError(
-                        f"Failed to import metric module '{module_info.name}' "
-                        f"from '{name_to_load}': {ie}",
-                        entry_point=f"quivra.metrics:{name_to_load}",
-                    ) from ie
-            except Exception as e:
-                logger.error(
-                    "Failed to import/register metrics from '%s' while scanning '%s': %s",
-                    module_info.name,
-                    name_to_load,
-                    e,
-                    exc_info=True,
-                )
-                if strict:
-                    raise PluginLoadError(
-                        f"Failed to register metrics from '{module_info.name}' "
-                        f"in '{name_to_load}': {e}",
-                        entry_point=f"quivra.metrics:{name_to_load}",
-                    ) from e
-        logger.debug(
-            "Finished walking package '%s'. Found modules: %s. Imported for metrics: %s",
+        _walk_metric_package(
             name_to_load,
-            modules_walked,
-            modules_loaded_count,
+            imported_object,
+            path_to_walk,
+            cached_modules,
+            restore_cached_registration,
+            strict=strict,
         )
-        if modules_loaded_count == 0 and modules_walked:
-            logger.debug(
-                "No metric modules were successfully imported by walking package '%s'. Check for import errors above.",
-                name_to_load,
-            )
-        elif not modules_walked:
-            logger.debug(
-                "No modules found within package '%s' path: %s",
-                name_to_load,
-                path_to_walk,
-            )
-
     except PluginLoadError:
         raise
     except ModuleNotFoundError as error:

@@ -209,325 +209,341 @@ class PipelineExecutor:
         planned_source_errors: Mapping[str, str] | None = None,
     ) -> RunResult:
         start_time = time.time()
-
-        # Notify Start
         self.hook_manager.on_pipeline_start(cfg)
-
         tasks_results: list[TaskResult] = []
         global_errors: list[str] = []
         data_sources_cache: dict[str, pl.LazyFrame] = {}
         data_source_timings: dict[str, float] = {}
 
-        # 1. Setup Resilience
         policy = cfg.degradation.model_copy()
         if self.mode == DegradationMode.STRICT:
             policy.continue_on_error = False
         elif self.mode == DegradationMode.ALLOW_PARTIAL:
             policy.continue_on_error = True
+        resilient_executor = ResilientExecutor(policy)
 
-        res_exec = ResilientExecutor(policy)
-
-        # 2. Build Data Sources
-        ds_list = cfg.data_sources or []
-        res_exec.total_count += len(ds_list)
-
-        for ds_def in ds_list:
-            if cancellation_token:
-                cancellation_token.raise_if_cancelled()
-            if timeout_ctx:
-                timeout_ctx.check()
-
-            start_ds = time.time()
-            try:
-                if planned_sources is not None:
-                    try:
-                        lf, duration = planned_sources[ds_def.name]
-                    except KeyError as error:
-                        detail = (
-                            planned_source_errors.get(ds_def.name)
-                            if planned_source_errors is not None
-                            else None
-                        )
-                        raise RuntimeError(
-                            detail
-                            or f"Execution plan has no resolved source '{ds_def.name}'"
-                        ) from error
-                else:
-                    lf = build_dataset(
-                        ds_def,
-                        executor=executor,
-                        retry_policy=retry_policy,
-                        sampling_config=sampling_config,
-                        degradation_policy=policy,
-                    )
-                    duration = time.time() - start_ds
-                data_sources_cache[ds_def.name] = lf
-                data_source_timings[ds_def.name] = duration
-
-                # Notify Data Source Loaded
-                self.hook_manager.on_data_source_loaded(ds_def.name, lf, duration)
-
-                # Print query plan if explain mode is enabled
-                if self.explain:
-                    try:
-                        plan = lf.explain(optimized=False)
-                        print(f"\n=== Logical Query Plan for '{ds_def.name}' ===")
-                        print(plan)
-                        print("=" * 40)
-                        sys.stdout.flush()
-                    except Exception as e:
-                        logger.warning(
-                            f"Could not generate logical explain plan for '{ds_def.name}': {e}"
-                        )
-
-                if self.explain_optimized:
-                    try:
-                        plan = lf.explain(optimized=True)
-                        print(f"\n=== Optimized Query Plan for '{ds_def.name}' ===")
-                        print(plan)
-                        print("=" * 40)
-                        sys.stdout.flush()
-                    except Exception as e:
-                        logger.warning(
-                            f"Could not generate optimized explain plan for '{ds_def.name}': {e}"
-                        )
-
-                res_exec.record_result(True)
-            except Exception as e:
-                msg = f"Failed to build source '{ds_def.name}': {e}"
-                logger.error(msg)
-                global_errors.append(msg)
-                try:
-                    res_exec.record_result(False, e, ds_def.name)
-                except Exception:
-                    # Policy abort triggered
-                    abort_result = RunResult(
-                        status=ExecutionStatus.FAILURE,
-                        tasks=[],
-                        global_errors=global_errors,
-                        start_time=start_time,
-                        end_time=time.time(),
-                    )
-                    return abort_result
-
-        # 3. Run Tasks
-        task_list = cfg.analysis_tasks or []
-        res_exec.total_count += len(task_list)
-
-        for task_config in task_list:
-            if cancellation_token:
-                cancellation_token.raise_if_cancelled()
-            if timeout_ctx:
-                timeout_ctx.check()
-
-            # Check dependency
-            if task_config.data_source_name not in data_sources_cache:
-                # Two different situations, previously conflated. A dataset that
-                # is DEFINED but failed to load is a degradation decision, and
-                # skipping is right. A dataset name that appears nowhere in the
-                # config is a typo: skipping it silently meant every task could
-                # be skipped and the run still exited 0, having computed nothing.
-                defined_sources = {ds.name for ds in (cfg.data_sources or [])}
-                if task_config.data_source_name not in defined_sources:
-                    msg = (
-                        f"Task '{task_config.name}' references unknown data source "
-                        f"'{task_config.data_source_name}'. "
-                        f"Defined data sources: {sorted(defined_sources)}."
-                    )
-                    logger.error(msg)
-                    global_errors.append(msg)
-                    tasks_results.append(
-                        TaskResult(
-                            task_name=task_config.name,
-                            status=ExecutionStatus.FAILURE,
-                            error=msg,
-                        )
-                    )
-                    continue
-
-                msg = f"Skipping task '{task_config.name}': DataSource '{task_config.data_source_name}' not available."
-                logger.warning(msg)
-                tasks_results.append(
-                    TaskResult(
-                        task_name=task_config.name,
-                        status=ExecutionStatus.SKIPPED,
-                        error=msg,
-                    )
-                )
-                # Skipped tasks don't count towards success OR failure, separate bucket?
-                # For now reducing total count so percentage logic works on attempted tasks
-                res_exec.total_count -= 1
-                continue
-
-            # Notify Task Start
-            self.hook_manager.on_task_start(task_config)
-
-            try:
-                task_result = self._run_single_task(
-                    task_config,
-                    data_sources_cache,
-                    cancellation_token,
-                    timeout_ctx,
-                    executor,
-                    on_progress,
-                )
-                tasks_results.append(task_result)
-
-                if (
-                    task_result.is_success
-                    or task_result.status == ExecutionStatus.PARTIAL
-                ):
-                    self.hook_manager.on_task_success(task_config, task_result)
-                else:
-                    self.hook_manager.on_task_error(
-                        task_config, Exception(task_result.error or "Unknown failure")
-                    )
-
-                # Consider PARTIAL as success for movement, but degradation for accounting?
-                # If PARTIAL, we want to continue.
-                # If STRICT mode, continue_on_error is False.
-                # If PARTIAL status + STRICT mode -> record_result(False) -> Abort. Correct.
-                # If PARTIAL status + PARTIAL mode -> record_result(False) -> Log & Continue. Correct.
-
-                # Should we treat violations as hard failures? check_thresholds returns exit code THRESHOLD_VIOLATION.
-                # _run_single_task sets status=FAILURE if threshold violation.
-                # So violations count as failures.
-
-                # Threshold violations are a *validation* outcome, not an
-                # execution failure: the task ran fine, the data failed its
-                # gate. Counting them as execution failures makes strict mode
-                # abort the run on the tool's own normal output - so a config
-                # with a violated threshold reported METRIC_ERROR instead of
-                # THRESHOLD_VIOLATION. The final exit code is still derived
-                # from the violations themselves further down.
-                has_metric_errors = any(is_error_record(r) for r in task_result.records)
-                executed_ok = (
-                    task_result.is_success
-                    or task_result.status == ExecutionStatus.PARTIAL
-                    or (bool(task_result.violations) and not has_metric_errors)
-                )
-                res_exec.record_result(
-                    executed_ok,
-                    task_result.error,
-                    task_config.name,
-                )
-            except Exception as e:
-                # Catch Abort or Unexpected Error.
-                # In STRICT mode ResilientExecutor._handle_failure re-raises the
-                # *original* error rather than a RuntimeError("Aborting: ..."),
-                # so matching on the message alone missed it and fell through to
-                # the generic handler below - which appended a SECOND TaskResult
-                # for a task already recorded, duplicating its error row in the
-                # results. Treat "already recorded" as the reliable signal.
-                # A timeout or cancellation ends the run and must reach the CLI
-                # to be mapped to exit 8 or 9. Recorded as a task failure it
-                # became exit 4 with "Pipeline completed with metric execution
-                # errors" - the wrong code and the wrong story.
-                if isinstance(e, TimeoutExpiredError | OperationCancelledError):
-                    raise
-
-                already_recorded = any(
-                    t.task_name == task_config.name for t in tasks_results
-                )
-                is_abort = (
-                    isinstance(e, RuntimeError) and "Aborting" in str(e)
-                ) or already_recorded
-                if is_abort:
-                    abort_result = RunResult(
-                        status=ExecutionStatus.FAILURE,
-                        tasks=tasks_results,
-                        global_errors=global_errors,
-                        start_time=start_time,
-                        end_time=time.time(),
-                    )
-                    return abort_result
-
-                # Unexpected error during execution (that wasn't caught in _run_single_task)
-                # _run_single_task catches most, so this is rare.
-                # Or if record_result raised a different exception?
-                tasks_results.append(
-                    TaskResult(
-                        task_name=task_config.name,
-                        status=ExecutionStatus.ERROR,
-                        error=str(e),
-                    )
-                )
-                try:
-                    res_exec.record_result(False, e, task_config.name)
-                except Exception:
-                    return RunResult(
-                        status=ExecutionStatus.FAILURE,
-                        tasks=tasks_results,
-                        global_errors=global_errors,
-                        start_time=start_time,
-                        end_time=time.time(),
-                    )
-
-        # 4. Run hierarchical document checks. These use the same TaskResult
-        # and violation contracts as tabular analysis, so output targets,
-        # history, hooks at pipeline end, and exit policy need no second result
-        # shape.
-        document_tasks = getattr(cfg, "document", None) or []
-        res_exec.total_count += len(document_tasks)
-        for document_task in document_tasks:
-            if cancellation_token:
-                cancellation_token.raise_if_cancelled()
-            if timeout_ctx:
-                timeout_ctx.check()
-
-            try:
-                task_result = validate_document(document_task)
-                tasks_results.append(task_result)
-                # A failed assertion is a validation outcome, exactly like a
-                # threshold violation: execution succeeded and strict
-                # degradation must not turn it into a metric/runtime error.
-                res_exec.record_result(True, task_result.error, document_task.name)
-            except Exception as exc:
-                logger.error("Document task '%s' failed: %s", document_task.name, exc)
-                tasks_results.append(
-                    TaskResult(
-                        task_name=document_task.name,
-                        status=ExecutionStatus.ERROR,
-                        error=str(exc),
-                    )
-                )
-                try:
-                    res_exec.record_result(False, exc, document_task.name)
-                except Exception:
-                    return RunResult(
-                        status=ExecutionStatus.FAILURE,
-                        tasks=tasks_results,
-                        global_errors=global_errors,
-                        start_time=start_time,
-                        end_time=time.time(),
-                    )
-
-        # Determine final status
-        overall_status = ExecutionStatus.SUCCESS
-        has_failures = global_errors or any(
-            not t.is_success and t.status != ExecutionStatus.SKIPPED
-            for t in tasks_results
+        aborted = self._build_sources(
+            cfg,
+            resilient_executor,
+            data_sources_cache,
+            data_source_timings,
+            global_errors,
+            start_time,
+            cancellation_token,
+            timeout_ctx,
+            executor,
+            retry_policy,
+            sampling_config,
+            planned_sources,
+            planned_source_errors,
         )
+        if aborted is not None:
+            return aborted
 
-        if has_failures:
-            overall_status = ExecutionStatus.PARTIAL
-            # If everything failed?
-            # Rough check:
-            if res_exec.success_count == 0 and res_exec.failure_count > 0:
-                overall_status = ExecutionStatus.FAILURE
+        aborted = self._run_analysis_tasks(
+            cfg,
+            resilient_executor,
+            data_sources_cache,
+            tasks_results,
+            global_errors,
+            start_time,
+            cancellation_token,
+            timeout_ctx,
+            executor,
+            on_progress,
+        )
+        if aborted is not None:
+            return aborted
+
+        aborted = self._run_document_tasks(
+            cfg,
+            resilient_executor,
+            tasks_results,
+            global_errors,
+            start_time,
+            cancellation_token,
+            timeout_ctx,
+        )
+        if aborted is not None:
+            return aborted
 
         if self.profile_timing:
             self._print_timing_summary(data_source_timings, tasks_results)
-
-        run_result = RunResult(
-            status=overall_status,
+        return RunResult(
+            status=self._overall_status(
+                resilient_executor, tasks_results, global_errors
+            ),
             tasks=tasks_results,
             global_errors=global_errors,
             start_time=start_time,
             end_time=time.time(),
         )
 
-        return run_result
+    @staticmethod
+    def _check_runtime_limits(
+        cancellation_token: CancellationToken | None,
+        timeout_ctx: TimeoutContext | None,
+    ) -> None:
+        if cancellation_token:
+            cancellation_token.raise_if_cancelled()
+        if timeout_ctx:
+            timeout_ctx.check()
+
+    @staticmethod
+    def _abort_result(
+        tasks: list[TaskResult], global_errors: list[str], start_time: float
+    ) -> RunResult:
+        return RunResult(
+            status=ExecutionStatus.FAILURE,
+            tasks=tasks,
+            global_errors=global_errors,
+            start_time=start_time,
+            end_time=time.time(),
+        )
+
+    def _print_query_plans(self, name: str, frame: pl.LazyFrame) -> None:
+        for enabled, optimized, label in (
+            (self.explain, False, "Logical"),
+            (self.explain_optimized, True, "Optimized"),
+        ):
+            if not enabled:
+                continue
+            try:
+                plan = frame.explain(optimized=optimized)
+                print(f"\n=== {label} Query Plan for '{name}' ===")
+                print(plan)
+                print("=" * 40)
+                sys.stdout.flush()
+            except Exception as error:
+                logger.warning(
+                    "Could not generate %s explain plan for '%s': %s",
+                    label.lower(),
+                    name,
+                    error,
+                )
+
+    def _build_sources(
+        self,
+        cfg: RootConfig,
+        resilient_executor: ResilientExecutor,
+        cache: dict[str, pl.LazyFrame],
+        timings: dict[str, float],
+        global_errors: list[str],
+        start_time: float,
+        cancellation_token: CancellationToken | None,
+        timeout_ctx: TimeoutContext | None,
+        executor: Executor | None,
+        retry_policy: RetryPolicy | None,
+        sampling_config: SamplingConfig | None,
+        planned_sources: Mapping[str, tuple[pl.LazyFrame, float]] | None,
+        planned_source_errors: Mapping[str, str] | None,
+    ) -> RunResult | None:
+        sources = cfg.data_sources or []
+        resilient_executor.total_count += len(sources)
+        for source in sources:
+            self._check_runtime_limits(cancellation_token, timeout_ctx)
+            started = time.time()
+            try:
+                if planned_sources is None:
+                    frame = build_dataset(
+                        source,
+                        executor=executor,
+                        retry_policy=retry_policy,
+                        sampling_config=sampling_config,
+                        degradation_policy=resilient_executor.policy,
+                    )
+                    duration = time.time() - started
+                else:
+                    try:
+                        frame, duration = planned_sources[source.name]
+                    except KeyError as error:
+                        detail = (
+                            planned_source_errors.get(source.name)
+                            if planned_source_errors is not None
+                            else None
+                        )
+                        raise RuntimeError(
+                            detail
+                            or f"Execution plan has no resolved source '{source.name}'"
+                        ) from error
+                cache[source.name] = frame
+                timings[source.name] = duration
+                self.hook_manager.on_data_source_loaded(source.name, frame, duration)
+                self._print_query_plans(source.name, frame)
+                resilient_executor.record_result(True)
+            except Exception as error:
+                message = f"Failed to build source '{source.name}': {error}"
+                logger.error(message)
+                global_errors.append(message)
+                try:
+                    resilient_executor.record_result(False, error, source.name)
+                except Exception:
+                    return self._abort_result([], global_errors, start_time)
+        return None
+
+    def _unavailable_source_result(
+        self,
+        task: AnalysisTask,
+        cfg: RootConfig,
+        resilient_executor: ResilientExecutor,
+        global_errors: list[str],
+    ) -> TaskResult:
+        defined_sources = {source.name for source in (cfg.data_sources or [])}
+        if task.data_source_name not in defined_sources:
+            message = (
+                f"Task '{task.name}' references unknown data source "
+                f"'{task.data_source_name}'. Defined data sources: "
+                f"{sorted(defined_sources)}."
+            )
+            logger.error(message)
+            global_errors.append(message)
+            return TaskResult(
+                task_name=task.name,
+                status=ExecutionStatus.FAILURE,
+                error=message,
+            )
+        message = (
+            f"Skipping task '{task.name}': DataSource "
+            f"'{task.data_source_name}' not available."
+        )
+        logger.warning(message)
+        resilient_executor.total_count -= 1
+        return TaskResult(
+            task_name=task.name,
+            status=ExecutionStatus.SKIPPED,
+            error=message,
+        )
+
+    def _record_task_result(
+        self,
+        task: AnalysisTask,
+        result: TaskResult,
+        resilient_executor: ResilientExecutor,
+    ) -> None:
+        if result.is_success or result.status == ExecutionStatus.PARTIAL:
+            self.hook_manager.on_task_success(task, result)
+        else:
+            self.hook_manager.on_task_error(
+                task, Exception(result.error or "Unknown failure")
+            )
+        has_metric_errors = any(is_error_record(row) for row in result.records)
+        executed_ok = (
+            result.is_success
+            or result.status == ExecutionStatus.PARTIAL
+            or (bool(result.violations) and not has_metric_errors)
+        )
+        resilient_executor.record_result(executed_ok, result.error, task.name)
+
+    def _run_analysis_tasks(
+        self,
+        cfg: RootConfig,
+        resilient_executor: ResilientExecutor,
+        cache: dict[str, pl.LazyFrame],
+        results: list[TaskResult],
+        global_errors: list[str],
+        start_time: float,
+        cancellation_token: CancellationToken | None,
+        timeout_ctx: TimeoutContext | None,
+        executor: Executor | None,
+        on_progress: ProgressCallback | None,
+    ) -> RunResult | None:
+        tasks = cfg.analysis_tasks or []
+        resilient_executor.total_count += len(tasks)
+        for task in tasks:
+            self._check_runtime_limits(cancellation_token, timeout_ctx)
+            if task.data_source_name not in cache:
+                results.append(
+                    self._unavailable_source_result(
+                        task, cfg, resilient_executor, global_errors
+                    )
+                )
+                continue
+
+            self.hook_manager.on_task_start(task)
+            try:
+                result = self._run_single_task(
+                    task,
+                    cache,
+                    cancellation_token,
+                    timeout_ctx,
+                    executor,
+                    on_progress,
+                )
+                results.append(result)
+                self._record_task_result(task, result, resilient_executor)
+            except (TimeoutExpiredError, OperationCancelledError):
+                raise
+            except Exception as error:
+                already_recorded = any(item.task_name == task.name for item in results)
+                is_abort = (
+                    isinstance(error, RuntimeError) and "Aborting" in str(error)
+                ) or already_recorded
+                if is_abort:
+                    return self._abort_result(results, global_errors, start_time)
+                results.append(
+                    TaskResult(
+                        task_name=task.name,
+                        status=ExecutionStatus.ERROR,
+                        error=str(error),
+                    )
+                )
+                try:
+                    resilient_executor.record_result(False, error, task.name)
+                except Exception:
+                    return self._abort_result(results, global_errors, start_time)
+        return None
+
+    def _run_document_tasks(
+        self,
+        cfg: RootConfig,
+        resilient_executor: ResilientExecutor,
+        results: list[TaskResult],
+        global_errors: list[str],
+        start_time: float,
+        cancellation_token: CancellationToken | None,
+        timeout_ctx: TimeoutContext | None,
+    ) -> RunResult | None:
+        document_tasks = getattr(cfg, "document", None) or []
+        resilient_executor.total_count += len(document_tasks)
+        for task in document_tasks:
+            self._check_runtime_limits(cancellation_token, timeout_ctx)
+            try:
+                result = validate_document(task)
+                results.append(result)
+                resilient_executor.record_result(True, result.error, task.name)
+            except Exception as error:
+                logger.error("Document task '%s' failed: %s", task.name, error)
+                results.append(
+                    TaskResult(
+                        task_name=task.name,
+                        status=ExecutionStatus.ERROR,
+                        error=str(error),
+                    )
+                )
+                try:
+                    resilient_executor.record_result(False, error, task.name)
+                except Exception:
+                    return self._abort_result(results, global_errors, start_time)
+        return None
+
+    @staticmethod
+    def _overall_status(
+        resilient_executor: ResilientExecutor,
+        tasks: list[TaskResult],
+        global_errors: list[str],
+    ) -> ExecutionStatus:
+        has_failures = global_errors or any(
+            not task.is_success and task.status != ExecutionStatus.SKIPPED
+            for task in tasks
+        )
+        if not has_failures:
+            return ExecutionStatus.SUCCESS
+        if (
+            resilient_executor.success_count == 0
+            and resilient_executor.failure_count > 0
+        ):
+            return ExecutionStatus.FAILURE
+        return ExecutionStatus.PARTIAL
 
     def _run_single_task(
         self,

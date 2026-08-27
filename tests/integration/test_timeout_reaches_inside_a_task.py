@@ -50,9 +50,9 @@ def data(tmp_path_factory):
 
     rng = np.random.default_rng(0)
     path = tmp_path_factory.mktemp("timeout") / "big.parquet"
-    pl.DataFrame(
-        {f"c{i}": rng.random(ROWS) for i in range(COLUMNS)}
-    ).write_parquet(path)
+    pl.DataFrame({f"c{i}": rng.random(ROWS) for i in range(COLUMNS)}).write_parquet(
+        path
+    )
     return path
 
 
@@ -99,9 +99,16 @@ def _run(config, *flags):
     started = time.time()
     completed = subprocess.run(
         [sys.executable, "-m", "quivra", "-c", str(config), *flags],
-        cwd=REPO_ROOT, capture_output=True, text=True, timeout=600,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=600,
     )
-    return completed.returncode, time.time() - started, completed.stdout + completed.stderr
+    return (
+        completed.returncode,
+        time.time() - started,
+        completed.stdout + completed.stderr,
+    )
 
 
 def test_the_work_really_outlives_the_budget(tmp_path, data, budget):
@@ -119,7 +126,9 @@ def test_the_work_really_outlives_the_budget(tmp_path, data, budget):
 
 
 def test_a_single_task_run_times_out(tmp_path, data, budget):
-    exit_code, _, output = _run(_config(tmp_path, data, tasks=1), "--timeout", str(budget))
+    exit_code, _, output = _run(
+        _config(tmp_path, data, tasks=1), "--timeout", str(budget)
+    )
     assert exit_code == 8, f"expected TIMEOUT_ERROR, got {exit_code}"
     assert "timed out" in output.lower()
 
@@ -127,7 +136,9 @@ def test_a_single_task_run_times_out(tmp_path, data, budget):
 def test_a_multi_task_run_still_times_out(tmp_path, data, budget):
     """The path that already worked, pinned so the new checkpoint cannot break
     it."""
-    exit_code, _, output = _run(_config(tmp_path, data, tasks=4), "--timeout", str(budget))
+    exit_code, _, output = _run(
+        _config(tmp_path, data, tasks=4), "--timeout", str(budget)
+    )
     assert exit_code == 8
     assert "timed out" in output.lower()
 
@@ -144,6 +155,8 @@ def test_the_timeout_is_not_reported_as_a_metric_error(tmp_path, data, budget):
     """The regression the propagation fix exists for. Exit 4 and "metric
     execution errors" tells a CI job the data is broken when the truth is the
     run ran long."""
-    exit_code, _, output = _run(_config(tmp_path, data, tasks=1), "--timeout", str(budget))
+    exit_code, _, output = _run(
+        _config(tmp_path, data, tasks=1), "--timeout", str(budget)
+    )
     assert exit_code != 4
     assert "metric execution errors" not in output

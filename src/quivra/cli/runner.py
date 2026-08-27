@@ -3,6 +3,7 @@ from collections.abc import Iterable
 from concurrent.futures import Executor
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 import polars as pl
 
@@ -20,9 +21,9 @@ from ..health import HealthStatus
 from ..history import HistoricalMetricResult, HistoricalRun, ResultStore
 from ..log import logger
 from ..pipeline_executor import PipelineExecutor
-from ..planning import build_execution_plan
+from ..planning import ExecutionPlan, build_execution_plan
 from ..progress import ProgressCallback
-from ..results import DegradationMode, ExecutionStatus, TaskResult
+from ..results import DegradationMode, ExecutionStatus, RunResult, TaskResult
 from ..retry import RetryPolicy
 from ..sampling import SamplingConfig
 from ..timeout import NullTimeoutContext, TimeoutContext
@@ -51,6 +52,395 @@ RUN_STATUS_BY_EXIT_CODE = {
     ExitCode.PARTIAL_SUCCESS: "partial",
     ExitCode.THRESHOLD_VIOLATION: "partial",
 }
+
+
+def _resolve_result_actions(
+    cfg: RootConfig,
+    result_actions: Iterable[ResultAction],
+    *,
+    execute_configured_outputs: bool,
+    validate_only: bool,
+) -> tuple[ResultAction, ...]:
+    declared = tuple(result_actions)
+    if not all(isinstance(action, ResultAction) for action in declared):
+        raise TypeError("result_actions must contain only ResultAction instances")
+    configured = configured_output_actions(cfg.outputs)
+    if execute_configured_outputs and not validate_only:
+        return declared + configured
+    return declared
+
+
+def _empty_config_result(
+    cfg: RootConfig, actions: tuple[ResultAction, ...]
+) -> ValidationResult:
+    """Return an explicit configuration failure for a run with no checks."""
+    message = "Configuration defines no validation tasks"
+    frame = results_to_dataframe(
+        [
+            {
+                "task_name": "__pipeline__",
+                "dataset": None,
+                "scope": None,
+                "column": None,
+                "metric": "TASK_CONFIG_ERROR",
+                "value": message,
+                "error": message,
+                "duration_ms": 0.0,
+            }
+        ]
+    )
+    result = ValidationResult.from_pipeline(
+        frame,
+        ExitCode.CONFIG_ERROR,
+        config=cfg,
+        metadata={"config_only": False},
+        task_outcomes=[
+            {
+                "name": "__pipeline__",
+                "status": "config_error",
+                "record_count": 1,
+                "violation_count": 0,
+                "duration_seconds": 0.0,
+                "error": message,
+            }
+        ],
+    )
+    execute_result_actions(result, actions)
+    return result
+
+
+def _validated_config_result(
+    config: RootConfig,
+    original_tasks: list[Any],
+    plan: ExecutionPlan,
+) -> ValidationResult:
+    """Build the canonical result for a data-free configuration validation."""
+    logger.info("Config validated successfully (no metrics executed).")
+    task_names = [
+        *(task.name for task in original_tasks),
+        *(task.name for task in config.document),
+    ]
+    return ValidationResult.from_pipeline(
+        results_to_dataframe([]),
+        ExitCode.SUCCESS,
+        config=config,
+        metadata={"config_only": True, "plan_id": plan.plan_id},
+        task_outcomes=[
+            {
+                "name": name,
+                "status": "validated",
+                "record_count": 0,
+                "violation_count": 0,
+                "duration_seconds": 0.0,
+                "error": None,
+            }
+            for name in task_names
+        ],
+    )
+
+
+def _execute_plan(
+    plan: ExecutionPlan,
+    config: RootConfig,
+    *,
+    degradation_mode: str,
+    explain: bool,
+    explain_optimized: bool,
+    streaming: bool,
+    profile_timing: bool,
+    batch_metrics: bool,
+    cancellation_token: CancellationToken | None,
+    timeout_ctx: TimeoutContext | NullTimeoutContext | None,
+    executor: Executor | None,
+    retry_policy: RetryPolicy | None,
+    sampling_config: SamplingConfig | None,
+    on_progress: ProgressCallback | None,
+    health: HealthStatus,
+    started_at: float,
+) -> tuple[PipelineExecutor, RunResult]:
+    """Execute a verified plan and keep health state accurate on interruption."""
+    logger.info("Initializing pipeline executor from plan %s...", plan.plan_id)
+    pipeline_executor = PipelineExecutor(
+        mode=DegradationMode(degradation_mode),
+        explain=explain,
+        explain_optimized=explain_optimized,
+        streaming=streaming,
+        profile_timing=profile_timing,
+        batch_metrics=batch_metrics,
+        defer_terminal_hooks=True,
+        planned_hooks=plan.hook_implementations(),
+    )
+    plan.verify_implementations()
+    try:
+        result = pipeline_executor.execute(
+            config,
+            cancellation_token=cancellation_token,
+            timeout_ctx=timeout_ctx,
+            executor=executor,
+            retry_policy=retry_policy,
+            sampling_config=sampling_config,
+            on_progress=on_progress,
+            planned_sources=plan.source_frames(),
+            planned_source_errors=plan.source_errors(),
+        )
+    except BaseException:
+        health.record_run_complete(
+            duration_ms=(time.perf_counter() - started_at) * 1000,
+            success=False,
+        )
+        raise
+    return pipeline_executor, result
+
+
+def _flatten_run_result(
+    result: RunResult,
+    task_sources: dict[str, str],
+) -> tuple[list[dict[str, Any]], list[ThresholdViolation], ExitCode]:
+    """Flatten task-domain results and derive their initial process status."""
+    exit_code = ExitCode.SUCCESS
+    if result.status == ExecutionStatus.FAILURE:
+        exit_code = ExitCode.METRIC_ERROR
+    elif result.status == ExecutionStatus.PARTIAL:
+        exit_code = ExitCode.PARTIAL_SUCCESS
+
+    records: list[dict[str, Any]] = []
+    violations: list[ThresholdViolation] = []
+    for task in result.tasks:
+        logger.info(
+            "Processing task %s with %d records", task.task_name, len(task.records)
+        )
+        for record in task.records:
+            record["task_name"] = task.task_name
+            record["dataset"] = task_sources.get(task.task_name, record.get("dataset"))
+        records.extend(task.records)
+        violations.extend(task.violations)
+
+        has_metric_errors = any(is_error_record(record) for record in task.records)
+        if task.error and (not task.records or has_metric_errors):
+            records.append(
+                {
+                    "task_name": task.task_name,
+                    "dataset": task_sources.get(task.task_name),
+                    "metric": (
+                        "TASK_EXECUTION_ERROR"
+                        if has_metric_errors
+                        else "DATASOURCE_ERROR"
+                    ),
+                    "value": task.error,
+                    "error": task.error,
+                    "column": None,
+                    "scope": None,
+                }
+            )
+
+    if result.global_errors and exit_code != ExitCode.PARTIAL_SUCCESS:
+        exit_code = ExitCode.DATA_ERROR
+    if violations and exit_code in (ExitCode.SUCCESS, ExitCode.PARTIAL_SUCCESS):
+        has_actual_errors = any(is_error_record(record) for record in records)
+        if not has_actual_errors or exit_code == ExitCode.SUCCESS:
+            exit_code = ExitCode.THRESHOLD_VIOLATION
+    return records, violations, exit_code
+
+
+def _ensure_checks_executed(
+    records: list[dict[str, Any]], exit_code: ExitCode
+) -> tuple[pl.DataFrame, ExitCode]:
+    """Turn an otherwise-green empty execution into an explicit failure."""
+    frame = results_to_dataframe(records)
+    if not frame.is_empty() or exit_code != ExitCode.SUCCESS:
+        return frame, exit_code
+    message = "Pipeline completed without executing any metric checks"
+    records.append(
+        {
+            "task_name": "__pipeline__",
+            "dataset": None,
+            "scope": None,
+            "column": None,
+            "metric": "NO_CHECKS_EXECUTED",
+            "value": message,
+            "error": message,
+            "duration_ms": 0.0,
+        }
+    )
+    return results_to_dataframe(records), ExitCode.CONFIG_ERROR
+
+
+def _baseline_observation(
+    record: dict[str, Any], store: ResultStore, baseline_runs: int
+) -> tuple[str, str | None, float] | None:
+    """Return a baseline log message and absolute percentage change."""
+    if is_error_record(record):
+        return None
+    task_name = str(record.get("task_name", "unknown"))
+    metric_name = str(record.get("metric", "unknown"))
+    column = record.get("column")
+    baseline = store.get_baseline_metric(
+        source_name=task_name,
+        metric_name=metric_name,
+        column_name=column,
+        limit=baseline_runs,
+    )
+    if not baseline:
+        return None
+
+    try:
+        value = record.get("value")
+        if value is None:
+            raise TypeError("metric value is missing")
+        if hasattr(value, "item"):
+            value = value.item()
+        numeric_value = float(value)
+    except (ValueError, TypeError):
+        return None
+
+    average = sum(baseline) / len(baseline)
+    if average == 0:
+        percentage = 0.0 if numeric_value == 0 else float("inf")
+    else:
+        percentage = ((numeric_value - average) / average) * 100
+    label = f"Metric {metric_name} ({task_name}"
+    if column:
+        label += f", col={column}"
+    label += (
+        f"): Current={numeric_value:.4f}, Baseline={average:.4f} "
+        f"(Delta: {percentage:+.2f}%)"
+    )
+    return label, column, abs(percentage)
+
+
+def _apply_baseline_comparison(
+    frame: pl.DataFrame,
+    records: list[dict[str, Any]],
+    violations: list[ThresholdViolation],
+    exit_code: ExitCode,
+    *,
+    enabled: bool,
+    db_path: str,
+    baseline_runs: int,
+    tolerance: float | None,
+) -> tuple[pl.DataFrame, ExitCode, ResultStore | None]:
+    """Compare before saving so a run never becomes part of its own baseline."""
+    if not enabled:
+        return frame, exit_code, None
+    try:
+        store = ResultStore(db_path)
+        logger.info("Comparing results against %d-run baseline...", baseline_runs)
+        for record in records:
+            observation = _baseline_observation(record, store, baseline_runs)
+            if observation is None:
+                continue
+            message, column, absolute_change = observation
+            if tolerance is None or absolute_change <= tolerance:
+                logger.info(message)
+                continue
+            logger.warning("%s - exceeds tolerance", message)
+            violations.append(
+                ThresholdViolation(
+                    metric=f"{record.get('metric', 'unknown')}:baseline_deviation_pct",
+                    column=column,
+                    value=round(absolute_change, 4),
+                    threshold_type="max",
+                    threshold=tolerance,
+                )
+            )
+            if exit_code in (ExitCode.SUCCESS, ExitCode.PARTIAL_SUCCESS):
+                exit_code = ExitCode.THRESHOLD_VIOLATION
+        return frame, exit_code, store
+    except Exception as error:
+        logger.error("History operation failed: %s", error)
+        records.append(
+            {
+                "task_name": "__pipeline__",
+                "dataset": None,
+                "scope": None,
+                "column": None,
+                "metric": "HISTORY_BASELINE_ERROR",
+                "value": str(error),
+                "error": str(error),
+                "duration_ms": 0.0,
+            }
+        )
+        return results_to_dataframe(records), ExitCode.DATA_ERROR, None
+
+
+def _terminal_actions(
+    result: ValidationResult,
+    *,
+    history_store: ResultStore | None,
+    store_results: bool,
+    db_path: str,
+    stream_output_path: Path | None,
+    post_run_actions: tuple[ResultAction, ...],
+) -> list[ResultAction]:
+    """Build ordered persistence, streaming, and output actions."""
+    actions: list[ResultAction] = []
+    if store_results:
+        history_metric_count = sum(
+            1 for record in result.records if record["status"] != "error"
+        )
+
+        def persist_history(canonical_result: ValidationResult) -> None:
+            store = history_store if history_store is not None else ResultStore(db_path)
+            count = _persist_history(canonical_result, store)
+            logger.info("Persisted %d metric results to %s", count, db_path)
+
+        actions.append(
+            ResultAction(
+                name="history",
+                callback=persist_history,
+                details={"path": db_path, "metric_count": history_metric_count},
+            )
+        )
+
+    if stream_output_path:
+
+        def write_stream(canonical_result: ValidationResult) -> None:
+            stream_output_path.parent.mkdir(parents=True, exist_ok=True)
+            canonical_result.results.lazy().sink_parquet(stream_output_path)
+            canonical_result.metadata["stream_output_path"] = str(stream_output_path)
+
+        actions.append(
+            ResultAction(
+                name="stream_output",
+                callback=write_stream,
+                required=True,
+                failure_exit_code=ExitCode.DATA_ERROR,
+                details={"path": str(stream_output_path)},
+            )
+        )
+    actions.extend(post_run_actions)
+    return actions
+
+
+def _complete_run(
+    result: ValidationResult,
+    actions: list[ResultAction],
+    health: HealthStatus,
+    pipeline_executor: PipelineExecutor,
+    started_at: float,
+) -> None:
+    """Run terminal effects and hooks while preserving the first interruption."""
+    pending_error: BaseException | None = None
+    try:
+        execute_result_actions(result, actions)
+    except BaseException as error:
+        pending_error = error
+
+    health.record_run_complete(
+        duration_ms=(time.perf_counter() - started_at) * 1000,
+        success=result.passed,
+    )
+    try:
+        pipeline_executor.hook_manager.on_pipeline_end(result)
+    except BaseException as error:
+        if pending_error is None:
+            pending_error = error
+        else:
+            logger.error(
+                "Terminal hook interrupted while another error was active: %s", error
+            )
+    if pending_error is not None:
+        raise pending_error
 
 
 def run_pipeline(
@@ -113,12 +503,11 @@ def run_pipeline(
         ``(results_dataframe, exit_code, violations)`` tuple.
     """
 
-    declared_actions = tuple(result_actions)
-    if not all(isinstance(action, ResultAction) for action in declared_actions):
-        raise TypeError("result_actions must contain only ResultAction instances")
-    resolved_outputs = configured_output_actions(cfg.outputs)
-    post_run_actions = declared_actions + (
-        resolved_outputs if execute_configured_outputs and not validate_only else ()
+    post_run_actions = _resolve_result_actions(
+        cfg,
+        result_actions,
+        execute_configured_outputs=execute_configured_outputs,
+        validate_only=validate_only,
     )
 
     if degradation_mode is None:
@@ -126,41 +515,7 @@ def run_pipeline(
         degradation_mode = "allow_partial" if continue_on_error else "strict"
 
     if not validate_only and not (cfg.analysis_tasks or cfg.document):
-        # A runtime validation with no checks proves nothing. The CLI already
-        # rejects this shape, but the library API reaches this function
-        # directly and previously returned a green, zero-row result.
-        df = results_to_dataframe(
-            [
-                {
-                    "task_name": "__pipeline__",
-                    "dataset": None,
-                    "scope": None,
-                    "column": None,
-                    "metric": "TASK_CONFIG_ERROR",
-                    "value": "Configuration defines no validation tasks",
-                    "error": "Configuration defines no validation tasks",
-                    "duration_ms": 0.0,
-                }
-            ]
-        )
-        public_result = ValidationResult.from_pipeline(
-            df,
-            ExitCode.CONFIG_ERROR,
-            config=cfg,
-            metadata={"config_only": False},
-            task_outcomes=[
-                {
-                    "name": "__pipeline__",
-                    "status": "config_error",
-                    "record_count": 1,
-                    "violation_count": 0,
-                    "duration_seconds": 0.0,
-                    "error": "Configuration defines no validation tasks",
-                }
-            ],
-        )
-        execute_result_actions(public_result, post_run_actions)
-        return public_result
+        return _empty_config_result(cfg, post_run_actions)
 
     run_started_at = time.perf_counter()
     plan = build_execution_plan(
@@ -180,276 +535,47 @@ def run_pipeline(
     original_tasks = list(execution_cfg.analysis_tasks)
 
     if validate_only:
-        logger.info("Config validated successfully (no metrics executed).")
-        return ValidationResult.from_pipeline(
-            results_to_dataframe([]),
-            ExitCode.SUCCESS,
-            config=execution_cfg,
-            metadata={"config_only": True, "plan_id": plan.plan_id},
-            task_outcomes=[
-                {
-                    "name": task_name,
-                    "status": "validated",
-                    "record_count": 0,
-                    "violation_count": 0,
-                    "duration_seconds": 0.0,
-                    "error": None,
-                }
-                for task_name in [
-                    *(task.name for task in original_tasks),
-                    *(task.name for task in execution_cfg.document),
-                ]
-            ],
-        )
+        return _validated_config_result(execution_cfg, original_tasks, plan)
 
     # Health begins only after a valid plan exists. Invalid configuration and
     # unresolved plugins are preflight failures, not partially started runs.
     health = HealthStatus()
     health.record_run_start()
 
-    logger.info("Initializing pipeline executor from plan %s...", plan.plan_id)
-
-    mode = DegradationMode(degradation_mode)
-    pipeline_exec = PipelineExecutor(
-        mode=mode,
+    pipeline_exec, result = _execute_plan(
+        plan,
+        execution_cfg,
+        degradation_mode=degradation_mode,
         explain=explain,
         explain_optimized=explain_optimized,
         streaming=streaming,
         profile_timing=profile_timing,
         batch_metrics=batch_metrics,
-        defer_terminal_hooks=True,
-        planned_hooks=plan.hook_implementations(),
+        cancellation_token=cancellation_token,
+        timeout_ctx=timeout_ctx,
+        executor=executor,
+        retry_policy=retry_policy,
+        sampling_config=sampling_config,
+        on_progress=on_progress,
+        health=health,
+        started_at=run_started_at,
     )
-    plan.verify_implementations()
 
-    try:
-        result = pipeline_exec.execute(
-            execution_cfg,
-            cancellation_token=cancellation_token,
-            timeout_ctx=timeout_ctx,
-            executor=executor,
-            retry_policy=retry_policy,
-            sampling_config=sampling_config,
-            on_progress=on_progress,
-            planned_sources=plan.source_frames(),
-            planned_source_errors=plan.source_errors(),
-        )
-    except BaseException:
-        health.record_run_complete(
-            duration_ms=(time.perf_counter() - run_started_at) * 1000,
-            success=False,
-        )
-        raise
-
-    # Compatibility mapping
-    exit_code = ExitCode.SUCCESS
-
-    if result.status == ExecutionStatus.FAILURE:
-        exit_code = ExitCode.METRIC_ERROR  # General failure
-    elif result.status == ExecutionStatus.PARTIAL:
-        exit_code = ExitCode.PARTIAL_SUCCESS
-
-    # Flatten results
-    all_records = []
-    all_violations = []
     task_sources = {task.name: task.data_source_name for task in original_tasks}
     task_sources.update({task.name: task.source for task in execution_cfg.document})
+    all_records, all_violations, exit_code = _flatten_run_result(result, task_sources)
+    df, exit_code = _ensure_checks_executed(all_records, exit_code)
 
-    for task in result.tasks:
-        # Inject stable run identity into every record. ``watch learn`` and
-        # ``watch run`` key baselines by dataset/task/metric/column, but the
-        # pipeline previously emitted only the latter three. As a result,
-        # Quivra's own ``--format json`` files could not be consumed by its
-        # documented anomaly workflow.
-        logger.info(
-            f"Processing task {task.task_name} with {len(task.records)} records"
-        )
-        for record in task.records:
-            record["task_name"] = task.task_name
-            record["dataset"] = task_sources.get(task.task_name, record.get("dataset"))
-        all_records.extend(task.records)
-        all_violations.extend(task.violations)
-
-        # Threshold violations can set TaskResult.error even though the task
-        # produced valid metric records. Do not invent an execution-error row
-        # for those. Genuine metric errors still need their task summary, while
-        # a task with no records represents a failed or unavailable source.
-        has_metric_errors = any(is_error_record(record) for record in task.records)
-        if task.error and (not task.records or has_metric_errors):
-            all_records.append(
-                {
-                    "task_name": task.task_name,
-                    "dataset": task_sources.get(task.task_name),
-                    "metric": (
-                        "TASK_EXECUTION_ERROR"
-                        if has_metric_errors
-                        else "DATASOURCE_ERROR"
-                    ),
-                    "value": task.error,
-                    "error": task.error,
-                    "column": None,
-                    "scope": None,
-                }
-            )
-
-    if result.global_errors and exit_code != ExitCode.PARTIAL_SUCCESS:
-        # A data-source failure with surviving successful work is precisely the
-        # degradation contract represented by PARTIAL_SUCCESS. Preserve that
-        # semantic result instead of collapsing it to total DATA_ERROR.
-        exit_code = ExitCode.DATA_ERROR
-
-    if all_violations and exit_code in (ExitCode.SUCCESS, ExitCode.PARTIAL_SUCCESS):
-        # Violations found, upgrade success/partial to THRESHOLD_VIOLATION?
-        # Typically threshold violation is distinct from crash.
-        # If we had partial success (some crashes), PARTIAL_SUCCESS might be more informative than THRESHOLD_VIOLATION?
-        # Or maybe PARTIAL_SUCCESS > THRESHOLD_VIOLATION?
-        # Convention: Threshold violation is code 3. Partial is 6.
-        # If we have crashes AND violations => PARTIAL_SUCCESS is probably better to indicate system instability vs data quality.
-        # But if we just look at priority: METRIC_ERROR (4) > THRESHOLD (3).
-        # PARTIAL (6) suggests "Some things worked, some broke".
-        #
-        # Key distinction:
-        # - If there are actual metric execution errors (ERROR: prefix in values), keep PARTIAL_SUCCESS
-        # - If the only "failures" are threshold violations, use THRESHOLD_VIOLATION
-        has_actual_errors = any(is_error_record(r) for r in all_records)
-        if not has_actual_errors or exit_code == ExitCode.SUCCESS:
-            exit_code = ExitCode.THRESHOLD_VIOLATION
-
-    # Convert records to DataFrame using proper serialization
-    df = results_to_dataframe(all_records)
-    if df.is_empty() and exit_code == ExitCode.SUCCESS:
-        message = "Pipeline completed without executing any metric checks"
-        all_records.append(
-            {
-                "task_name": "__pipeline__",
-                "dataset": None,
-                "scope": None,
-                "column": None,
-                "metric": "NO_CHECKS_EXECUTED",
-                "value": message,
-                "error": message,
-                "duration_ms": 0.0,
-            }
-        )
-        df = results_to_dataframe(all_records)
-        exit_code = ExitCode.CONFIG_ERROR
-
-    history_store: ResultStore | None = None
-    if compare_to_baseline:
-        try:
-            history_store = ResultStore(db_path)
-
-            # The comparison runs BEFORE the save. It used to run after, so
-            # `get_baseline_metric` returned the current run as part of its own
-            # baseline and the reported deviation was diluted by exactly one
-            # sample. For a metric that doubled:
-            #
-            #   --baseline-runs 1: baseline=[200.0]              reported  +0.00%
-            #   --baseline-runs 2: baseline=[200.0, 100.0]       reported +33.33%
-            #   --baseline-runs 5: baseline=[200.0, 100.0, ...]  reported +60.00%
-            #
-            # against a true +100.00% in every case - and at a one-run window the
-            # check compared the value against itself and reported no change.
-            if compare_to_baseline:
-                logger.info(
-                    f"Comparing results against {baseline_runs}-run baseline..."
-                )
-                # Iterate over records and check against store
-                for record in all_records:
-                    if is_error_record(record):
-                        continue
-
-                    t_name = record.get("task_name", "unknown")
-                    m_name = record.get("metric", "unknown")
-                    col = record.get("column")
-
-                    # Retrieve baseline values
-                    baseline_values = history_store.get_baseline_metric(
-                        source_name=t_name,
-                        metric_name=m_name,
-                        column_name=col,
-                        limit=baseline_runs,
-                    )
-
-                    if baseline_values:
-                        avg_baseline = sum(baseline_values) / len(baseline_values)
-                        val = record.get("value")
-                        try:
-                            # If value is numeric string or number
-                            if val is None:
-                                raise TypeError("metric value is missing")
-                            if hasattr(val, "item"):
-                                val = val.item()
-                            val_f = float(val)
-
-                            delta = val_f - avg_baseline
-                            if avg_baseline == 0:
-                                # A zero-to-nonzero transition is the largest
-                                # possible relative change, not no change. The
-                                # old fallback reported 0%, so even a zero
-                                # tolerance could not catch it.
-                                pct_change = 0.0 if val_f == 0 else float("inf")
-                            else:
-                                pct_change = (delta / avg_baseline) * 100
-
-                            log_msg = f"Metric {m_name} ({t_name}"
-                            if col:
-                                log_msg += f", col={col}"
-                            log_msg += f"): Current={val_f:.4f}, Baseline={avg_baseline:.4f} (Delta: {pct_change:+.2f}%)"
-
-                            # "just log for now" is what the removed comment
-                            # said, and the flag's help text said "Enforce
-                            # checks against historical baseline". Nothing was
-                            # enforced: no exit code, no violation, so a
-                            # drifted metric could not fail a build.
-                            #
-                            # Enforcement is opt-in via --baseline-tolerance so
-                            # that no existing pipeline changes behaviour, and
-                            # the violation is reported in the shape every
-                            # consumer already renders (`max` against a
-                            # numeric limit) rather than a new threshold_type
-                            # that cli/errors.py would print as "below".
-                            if (
-                                baseline_tolerance is not None
-                                and abs(pct_change) > baseline_tolerance
-                            ):
-                                logger.warning("%s - exceeds tolerance", log_msg)
-                                all_violations.append(
-                                    ThresholdViolation(
-                                        metric=f"{m_name}:baseline_deviation_pct",
-                                        column=col,
-                                        value=round(abs(pct_change), 4),
-                                        threshold_type="max",
-                                        threshold=baseline_tolerance,
-                                    )
-                                )
-                                if exit_code in (
-                                    ExitCode.SUCCESS,
-                                    ExitCode.PARTIAL_SUCCESS,
-                                ):
-                                    exit_code = ExitCode.THRESHOLD_VIOLATION
-                            else:
-                                logger.info(log_msg)
-                        except (ValueError, TypeError):
-                            pass
-
-        except Exception as e:
-            logger.error(f"History operation failed: {e}")
-            if compare_to_baseline:
-                all_records.append(
-                    {
-                        "task_name": "__pipeline__",
-                        "dataset": None,
-                        "scope": None,
-                        "column": None,
-                        "metric": "HISTORY_BASELINE_ERROR",
-                        "value": str(e),
-                        "error": str(e),
-                        "duration_ms": 0.0,
-                    }
-                )
-                df = results_to_dataframe(all_records)
-                exit_code = ExitCode.DATA_ERROR
+    df, exit_code, history_store = _apply_baseline_comparison(
+        df,
+        all_records,
+        all_violations,
+        exit_code,
+        enabled=compare_to_baseline,
+        db_path=db_path,
+        baseline_runs=baseline_runs,
+        tolerance=baseline_tolerance,
+    )
 
     public_result = _build_public_result(
         df,
@@ -460,85 +586,16 @@ def run_pipeline(
         run_started_at,
     )
     public_result.metadata["plan_id"] = plan.plan_id
-    # Record that only part of the data was examined.
-    #
-    # A sampled run and a full run were indistinguishable in the result. On a
-    # file of 10,000 clean rows followed by 5 bad ones, the full run exited 3 on
-    # a `column_max` threshold and `--sample --sample-size 100` exited 0 with
-    # `"passed": true` - and nothing in the JSON said the gate had seen 1% of
-    # the data. Sampling appeared only as an INFO log line, which finding 443
-    # established is where nobody looks on a green build.
-    #
-    # `plan_id` and `config_identity` do already differ between the two runs, so
-    # history cannot conflate them; but those are opaque hashes, and a consumer
-    # reading `passed` learns nothing from them. This states it in the same
-    # place `config_only` is stated.
-    # Both routes count: `--sample` applies to the run, and a `sampling:` block
-    # on a file entry applies to that source. The YAML route is the easier one
-    # to forget, because it lives in the config rather than the command line and
-    # so does not appear in whatever CI recorded as the command.
     _record_sampling(public_result, sampling_config, execution_cfg)
-
-    terminal_actions: list[ResultAction] = []
-    if store_results:
-        store = history_store
-        history_metric_count = sum(
-            1 for record in public_result.records if record["status"] != "error"
-        )
-
-        def persist_history(result: ValidationResult) -> None:
-            target_store = store if store is not None else ResultStore(db_path)
-            metric_count = _persist_history(result, target_store)
-            logger.info("Persisted %d metric results to %s", metric_count, db_path)
-
-        terminal_actions.append(
-            ResultAction(
-                name="history",
-                callback=persist_history,
-                details={"path": db_path, "metric_count": history_metric_count},
-            )
-        )
-
-    if stream_output_path:
-
-        def write_stream(result: ValidationResult) -> None:
-            stream_output_path.parent.mkdir(parents=True, exist_ok=True)
-            result.results.lazy().sink_parquet(stream_output_path)
-            result.metadata["stream_output_path"] = str(stream_output_path)
-
-        terminal_actions.append(
-            ResultAction(
-                name="stream_output",
-                callback=write_stream,
-                required=True,
-                failure_exit_code=ExitCode.DATA_ERROR,
-                details={"path": str(stream_output_path)},
-            )
-        )
-
-    terminal_actions.extend(post_run_actions)
-    pending_error: BaseException | None = None
-    try:
-        execute_result_actions(public_result, terminal_actions)
-    except BaseException as error:
-        pending_error = error
-
-    health.record_run_complete(
-        duration_ms=(time.perf_counter() - run_started_at) * 1000,
-        success=public_result.passed,
+    actions = _terminal_actions(
+        public_result,
+        history_store=history_store,
+        store_results=store_results,
+        db_path=db_path,
+        stream_output_path=stream_output_path,
+        post_run_actions=post_run_actions,
     )
-    try:
-        pipeline_exec.hook_manager.on_pipeline_end(public_result)
-    except BaseException as error:
-        if pending_error is None:
-            pending_error = error
-        else:
-            logger.error(
-                "Terminal hook interrupted while another error was active: %s", error
-            )
-
-    if pending_error is not None:
-        raise pending_error
+    _complete_run(public_result, actions, health, pipeline_exec, run_started_at)
     return public_result
 
 

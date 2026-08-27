@@ -73,6 +73,11 @@ class TestTimeoutContext:
         with pytest.raises(ValueError, match="positive"):
             TimeoutContext(seconds=-5.0)
 
+    @pytest.mark.parametrize("seconds", [float("nan"), float("inf"), float("-inf")])
+    def test_creation_with_non_finite_timeout_raises(self, seconds):
+        with pytest.raises(ValueError, match="finite positive"):
+            TimeoutContext(seconds=seconds)
+
     def test_context_manager_basic(self):
         """Test using timeout context as context manager."""
         ctx = TimeoutContext(seconds=10.0)

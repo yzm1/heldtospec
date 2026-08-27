@@ -56,7 +56,10 @@ def configs(tmp_path):
 def _doctor(*argv):
     completed = subprocess.run(
         [sys.executable, "-m", "quivra", *argv],
-        cwd=REPO_ROOT, capture_output=True, text=True, timeout=200,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=200,
     )
     return completed.returncode, completed.stdout + completed.stderr
 

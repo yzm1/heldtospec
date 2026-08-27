@@ -69,7 +69,9 @@ def test_every_example_runs(documented_workspace):
     namespace: dict = {}
     for index, source in enumerate(_blocks()):
         try:
-            exec(compile(source, f"<LIBRARY_USAGE.md block {index}>", "exec"), namespace)
+            exec(
+                compile(source, f"<LIBRARY_USAGE.md block {index}>", "exec"), namespace
+            )
         except Exception as error:  # noqa: BLE001 - the failure is the report
             pytest.fail(
                 f"block {index} of docs/LIBRARY_USAGE.md failed: "

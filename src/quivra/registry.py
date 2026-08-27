@@ -4,6 +4,7 @@ import math
 from dataclasses import dataclass
 from enum import Enum
 from functools import wraps
+from types import ModuleType
 from typing import Any, Callable, TypeVar, cast, overload
 
 from .capabilities import MetricInputMode, ScopeCapability
@@ -140,12 +141,49 @@ class MetricMetadata:
 # Global registry dictionary {metric_name: MetricMetadata}
 _REGISTRY: dict[str, MetricMetadata] = {}
 
+# The decorator leaves the complete registration beside the original object.
+# Discovery can therefore rebuild a deliberately cleared registry without
+# re-executing module code and replacing every function/class object.
+_REGISTRATION_ATTR = "__quivra_metric_metadata__"
+
 _RegisterTarget = TypeVar("_RegisterTarget")
 
 
 def clear_registry() -> None:
     """Clears the metric registry. Useful for testing."""
     _REGISTRY.clear()
+
+
+def _restore_module_registrations(module: ModuleType) -> int:
+    """Restore registrations owned by an already-imported metric module.
+
+    Reloading a module merely to re-run ``@register`` changes the identity of
+    every function and class it defines. Compatibility modules that re-export
+    those objects then retain stale references, and a registry clear followed
+    by discovery becomes order-dependent. The decorator records its finished
+    metadata on the original target, so recovery can preserve both module
+    state and public object identity.
+
+    Imported re-exports are deliberately ignored: their ``__module__`` points
+    at the defining module, which will restore them when discovery reaches it.
+    The return value lets the loader retain reload as a compatibility fallback
+    for third-party modules imported before this metadata protocol existed.
+    """
+    restored = 0
+    seen: set[int] = set()
+    for candidate in vars(module).values():
+        candidate_id = id(candidate)
+        if candidate_id in seen:
+            continue
+        seen.add(candidate_id)
+        if getattr(candidate, "__module__", None) != module.__name__:
+            continue
+        metadata = getattr(candidate, _REGISTRATION_ATTR, None)
+        if not isinstance(metadata, MetricMetadata):
+            continue
+        _REGISTRY[metadata.name] = metadata
+        restored += 1
+    return restored
 
 
 def _validate_parameters(schema: dict[str, dict[str, Any]], metric_name: str) -> None:
@@ -217,7 +255,6 @@ def _validate_parameters(schema: dict[str, dict[str, Any]], metric_name: str) ->
 #: Exceptions that mean "stop", not "this metric produced an error". They must
 #: propagate unchanged rather than being wrapped as MetricError.
 _CONTROL_FLOW_ERRORS = (OperationCancelledError, TimeoutExpiredError)
-
 
 
 def _reject_silent_nan(result: Any, metric_name: str) -> Any:
@@ -335,83 +372,7 @@ def register(
     returns: str = "MetricResult",
     parameters: dict[str, dict[str, Any]] | None = None,
 ) -> Any:
-    """
-    Decorator to register a metric class or function with optional metadata.
-
-    Supports multiple usage patterns:
-        # Without parameters (backward compatible)
-        @register
-        def my_metric(df):
-            ...
-
-        # With description parameter
-        @register(description="Count rows in DataFrame")
-        def row_count(df):
-            ...
-
-        # With category using enum (recommended)
-        @register(
-            category=MetricCategory.COMPLETENESS,
-            description="Percentage of null values",
-            capabilities={ScopeCapability.ITERATES_OVER_COLUMNS}
-        )
-        class ColumnNullPercentage:
-            ...
-
-        # With category as string (backward compatible)
-        @register(
-            category="validity",
-            description="Match regex pattern"
-        )
-        class RegexMatch:
-            ...
-
-        # With parameters schema (for parameterized metrics)
-        @register(
-            category=MetricCategory.VALIDITY,
-            description="Match regex pattern",
-            parameters={
-                "pattern": {
-                    "type": str,
-                    "required": True,
-                    "description": "Regex pattern to match"
-                },
-                "case_sensitive": {
-                    "type": bool,
-                    "required": False,
-                    "default": True,
-                    "description": "Whether matching is case-sensitive"
-                }
-            }
-        )
-        def regex_match(df, column, pattern, case_sensitive=True):
-            ...
-
-    Args:
-        cls_or_fn: The metric class or function to register (when used without parentheses)
-        description: Optional explicit description for the metric
-        category: Metric category. Unspecified core metrics are classified by
-            their built-in module; external metrics default to
-            ``MetricCategory.OTHER``.
-        capabilities: Set of ScopeCapability requirements for the metric
-        input_mode: Input shape for each invocation. Defaults to ``column``;
-            metrics that consume a complete slice or predictor/target pair
-            must declare that mode explicitly.
-        returns: Type description of the metric's return value (default: "MetricResult")
-        parameters: Optional parameter schema for parameterized metrics.
-                   Format: {"param_name": {"type": <type>, "required": bool, ...}}
-
-    Returns:
-        Either the registered class/function or a decorator function
-
-    Notes:
-        - If decorating a class, it must have a `name` attribute and be callable (implement `__call__`).
-        - If decorating a function, it should ideally have a `.name` attribute assigned *after* definition,
-          otherwise its `__name__` will be used.
-        - If description is not provided, falls back to first line of docstring.
-        - If parameters is provided, it will be validated at registration time.
-        - The registered object in the registry will be the wrapped callable (instance or function).
-    """
+    """Register a metric and its discovery, validation, and batching metadata."""
 
     def _decorator(target: Any) -> Any:
         """Internal decorator function that performs the registration."""
@@ -539,7 +500,7 @@ def register(
                 Any, wrapped_callable
             ).expression = metric_obj_instance_or_func.expression
 
-        _REGISTRY[metric_name] = MetricMetadata(
+        metric_metadata = MetricMetadata(
             callable=wrapped_callable,
             name=metric_name,
             description=metric_description,
@@ -550,6 +511,17 @@ def register(
             parameters=parameters,
             can_batch=can_batch,
         )
+        _REGISTRY[metric_name] = metric_metadata
+        try:
+            setattr(target, _REGISTRATION_ATTR, metric_metadata)
+        except (AttributeError, TypeError):
+            # Most supported targets are normal functions/classes and accept
+            # attributes. A callable extension object with slots may not; the
+            # loader will use its existing reload fallback in that rare case.
+            logger.debug(
+                "Metric target '%s' cannot retain registration metadata",
+                metric_name,
+            )
         logger.debug(
             "Registered metric: '%s' [category=%s] with description: '%s'",
             metric_name,

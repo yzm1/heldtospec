@@ -40,7 +40,9 @@ from quivra.registry import _REGISTRY, _reject_silent_nan
 #: Parameters a batchable metric needs before its expression is well defined.
 #: Asserted rather than skipped below - a metric that silently produced no
 #: expression would drop out of the sweep unnoticed.
-PARAMS = {"column_percentile": {"p": 50}}  # `p` is a percentage, per its declared parameter
+PARAMS = {
+    "column_percentile": {"p": 50}
+}  # `p` is a percentage, per its declared parameter
 
 COLUMNS = {
     "plain": [1.0, 2.0, 3.0, 4.0, 5.0],

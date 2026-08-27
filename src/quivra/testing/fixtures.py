@@ -51,7 +51,12 @@ def create_sample_dataframe(
     import random
     from datetime import date, timedelta
 
-    random.seed(seed)
+    if rows < 0:
+        raise ValueError(f"rows must be non-negative, got {rows}")
+    if not 0.0 <= nulls <= 1.0:
+        raise ValueError(f"nulls must be between 0.0 and 1.0, got {nulls}")
+
+    rng = random.Random(seed)
 
     if columns is None:
         columns = {"id": "int", "value": "float", "category": "str"}
@@ -61,18 +66,18 @@ def create_sample_dataframe(
     for col_name, col_type in columns.items():
         vals: list[Any]
         if col_type == "int":
-            vals = [random.randint(1, 1000) for _ in range(rows)]
+            vals = [rng.randint(1, 1000) for _ in range(rows)]
         elif col_type == "float":
-            vals = [random.uniform(0.0, 100.0) for _ in range(rows)]
+            vals = [rng.uniform(0.0, 100.0) for _ in range(rows)]
         elif col_type == "str":
             categories = ["A", "B", "C", "D", "E"]
-            vals = [random.choice(categories) for _ in range(rows)]
+            vals = [rng.choice(categories) for _ in range(rows)]
         elif col_type == "bool":
-            vals = [random.choice([True, False]) for _ in range(rows)]
+            vals = [rng.choice([True, False]) for _ in range(rows)]
         elif col_type == "date":
             start_date = date(2020, 1, 1)
             vals = [
-                start_date + timedelta(days=random.randint(0, 365)) for _ in range(rows)
+                start_date + timedelta(days=rng.randint(0, 365)) for _ in range(rows)
             ]
         else:
             raise ValueError(f"Unsupported column type: {col_type}")
@@ -80,7 +85,7 @@ def create_sample_dataframe(
         # Inject nulls
         if nulls > 0:
             null_count = int(rows * nulls)
-            null_indices = random.sample(range(rows), null_count)
+            null_indices = rng.sample(range(rows), null_count)
             for idx in null_indices:
                 vals[idx] = None
 
@@ -238,13 +243,48 @@ def create_temp_config(
     if tmp_dir is None:
         tmp_dir = Path(tempfile.mkdtemp())
 
-    config: dict[str, Any] = {"sources": sources}
-    if tasks:
-        config["tasks"] = tasks
-    if checks:
-        config["checks"] = checks
-    if outputs:
-        config["outputs"] = outputs
+    from quivra.config import RootConfig
+
+    def normalize_source(name: str, raw: dict[str, Any]) -> dict[str, Any]:
+        source = dict(raw)
+        if "files" in source:
+            source.setdefault("name", name)
+            return source
+
+        # The old helper documented `type: csv`; Quivra infers file type from
+        # the extension and FileSource has never accepted a `type` field.
+        source.pop("type", None)
+        source.setdefault("alias", name)
+        return {"name": name, "files": [source]}
+
+    def normalize_metric(raw: Any) -> Any:
+        if not isinstance(raw, dict) or "metric" not in raw:
+            return raw
+        metric = raw["metric"]
+        parameters = {k: v for k, v in raw.items() if k != "metric"}
+        return {"name": metric, "parameters": parameters} if parameters else metric
+
+    def normalize_task(raw: dict[str, Any]) -> dict[str, Any]:
+        task = dict(raw)
+        if "source" in task and "dataset" not in task:
+            task["dataset"] = task.pop("source")
+        if "metrics" in task and "checks" not in task:
+            task["checks"] = [normalize_metric(m) for m in task.pop("metrics")]
+        task.setdefault("scope", "table")
+        return task
+
+    # `checks` was an undocumented second task list in this helper's legacy
+    # signature. Treat it as such rather than writing an unknown root key.
+    task_specs = [*(tasks or []), *(checks or [])]
+    config = RootConfig.model_validate(
+        {
+            "data_sources": [
+                normalize_source(name, source) for name, source in sources.items()
+            ],
+            "analysis_tasks": [normalize_task(task) for task in task_specs],
+            "outputs": outputs or [],
+        }
+    ).model_dump(by_alias=True, exclude_none=True, mode="json")
 
     filepath = tmp_dir / filename
     with open(filepath, "w") as f:

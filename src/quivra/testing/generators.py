@@ -1,5 +1,6 @@
 """Data generators for testing."""
 
+import math
 import random
 import string
 from datetime import date, timedelta
@@ -39,14 +40,19 @@ def generate_numeric_column(
     pl.Series
         Generated column.
     """
-    if seed is not None:
-        random.seed(seed)
+    if rows < 0:
+        raise ValueError(f"rows must be non-negative, got {rows}")
+    if min_val > max_val:
+        raise ValueError(f"min_val must not exceed max_val: {min_val} > {max_val}")
+    if dtype not in ("int", "float"):
+        raise ValueError(f"dtype must be 'int' or 'float', got {dtype!r}")
+    rng = random.Random(seed)
 
     values: list[int | float]
     if dtype == "int":
-        values = [random.randint(int(min_val), int(max_val)) for _ in range(rows)]
+        values = [rng.randint(int(min_val), int(max_val)) for _ in range(rows)]
     else:
-        values = [random.uniform(min_val, max_val) for _ in range(rows)]
+        values = [rng.uniform(min_val, max_val) for _ in range(rows)]
 
     return pl.Series(name, values)
 
@@ -80,14 +86,19 @@ def generate_string_column(
     pl.Series
         Generated column.
     """
-    if seed is not None:
-        random.seed(seed)
+    if rows < 0:
+        raise ValueError(f"rows must be non-negative, got {rows}")
+    if length < 0:
+        raise ValueError(f"length must be non-negative, got {length}")
+    if categories is not None and not categories:
+        raise ValueError("categories must not be empty")
+    rng = random.Random(seed)
 
-    if categories:
-        values = [random.choice(categories) for _ in range(rows)]
+    if categories is not None:
+        values = [rng.choice(categories) for _ in range(rows)]
     else:
         values = [
-            "".join(random.choices(string.ascii_letters, k=length)) for _ in range(rows)
+            "".join(rng.choices(string.ascii_letters, k=length)) for _ in range(rows)
         ]
 
     return pl.Series(name, values)
@@ -121,18 +132,22 @@ def generate_date_column(
     pl.Series
         Generated column.
     """
-    if seed is not None:
-        random.seed(seed)
+    if rows < 0:
+        raise ValueError(f"rows must be non-negative, got {rows}")
+    rng = random.Random(seed)
 
     if start_date is None:
         start_date = date(2020, 1, 1)
     if end_date is None:
         end_date = date(2025, 12, 31)
+    if start_date > end_date:
+        raise ValueError(
+            f"start_date must not be after end_date: {start_date} > {end_date}"
+        )
 
     days_between = (end_date - start_date).days
     values = [
-        start_date + timedelta(days=random.randint(0, days_between))
-        for _ in range(rows)
+        start_date + timedelta(days=rng.randint(0, days_between)) for _ in range(rows)
     ]
 
     return pl.Series(name, values)
@@ -176,18 +191,23 @@ def generate_categorical_column(
     ...     distribution=[0.7, 0.2, 0.1]  # 70% active, 20% inactive, 10% pending
     ... )
     """
-    if seed is not None:
-        random.seed(seed)
+    if rows < 0:
+        raise ValueError(f"rows must be non-negative, got {rows}")
+    if not categories:
+        raise ValueError("categories must not be empty")
+    rng = random.Random(seed)
 
     if distribution is None:
         distribution = [1.0 / len(categories)] * len(categories)
 
-    assert len(distribution) == len(categories), (
-        "Distribution must match categories length"
-    )
-    assert abs(sum(distribution) - 1.0) < 0.001, "Distribution must sum to 1.0"
+    if len(distribution) != len(categories):
+        raise ValueError("Distribution must match categories length")
+    if any(not math.isfinite(weight) or weight < 0 for weight in distribution):
+        raise ValueError("Distribution weights must be finite and non-negative")
+    if not math.isclose(sum(distribution), 1.0, abs_tol=0.001):
+        raise ValueError("Distribution must sum to 1.0")
 
-    values = random.choices(categories, weights=distribution, k=rows)
+    values = rng.choices(categories, weights=distribution, k=rows)
     return pl.Series(name, values)
 
 
@@ -213,8 +233,11 @@ def generate_null_column(
     pl.Series
         Column with nulls injected.
     """
-    if seed is not None:
-        random.seed(seed)
+    if not 0.0 <= null_fraction <= 1.0:
+        raise ValueError(
+            f"null_fraction must be between 0.0 and 1.0, got {null_fraction}"
+        )
+    rng = random.Random(seed)
 
     if null_fraction <= 0:
         return column
@@ -224,7 +247,7 @@ def generate_null_column(
     null_count = int(rows * null_fraction)
 
     if null_count > 0:
-        null_indices = random.sample(range(rows), null_count)
+        null_indices = rng.sample(range(rows), null_count)
         for idx in null_indices:
             values[idx] = None
 

@@ -297,4 +297,6 @@ class TestRegexPatternsThatWarnBeforeFailing:
     def test_an_ordinary_pattern_still_matches(self):
         """Over-correction guard: valid patterns must keep working."""
         frame = pl.DataFrame({"col": ["a", "b", "1"]}).lazy()
-        assert regex_match(frame, pattern="[a-z]").value == pytest.approx(66.67, abs=0.01)
+        assert regex_match(frame, pattern="[a-z]").value == pytest.approx(
+            66.67, abs=0.01
+        )

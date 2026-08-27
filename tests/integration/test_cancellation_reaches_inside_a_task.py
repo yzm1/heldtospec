@@ -42,7 +42,9 @@ def data(tmp_path_factory):
 
     rng = np.random.default_rng(0)
     path = tmp_path_factory.mktemp("cancel") / "big.parquet"
-    pl.DataFrame({f"c{i}": rng.random(ROWS) for i in range(COLUMNS)}).write_parquet(path)
+    pl.DataFrame({f"c{i}": rng.random(ROWS) for i in range(COLUMNS)}).write_parquet(
+        path
+    )
     return path
 
 
@@ -71,8 +73,11 @@ def _run_and_interrupt(config, signals=1, after=0.4, extra=()):
     """Start a run, wait until it is really working, then SIGINT the group."""
     process = subprocess.Popen(
         [sys.executable, "-m", "quivra", "-c", str(config), *extra],
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-        cwd=REPO_ROOT, start_new_session=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        cwd=REPO_ROOT,
+        start_new_session=True,
     )
     started = time.time()
     seen = []
@@ -104,7 +109,10 @@ def uninterrupted(tmp_path_factory, data):
     started = time.time()
     completed = subprocess.run(
         [sys.executable, "-m", "quivra", "-c", str(_config(tmp_path, data, tasks=1))],
-        cwd=REPO_ROOT, capture_output=True, text=True, timeout=600,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=600,
     )
     elapsed = time.time() - started
     assert completed.returncode == 0
@@ -133,7 +141,9 @@ def test_a_multi_task_run_still_stops(tmp_path, data, uninterrupted):
 def test_a_second_interrupt_forces_the_quit(tmp_path, data, uninterrupted):
     """The documented escape hatch: Ctrl-C twice exits 130 rather than waiting
     for the cooperative stop."""
-    exit_code, _, output = _run_and_interrupt(_config(tmp_path, data, tasks=4), signals=2)
+    exit_code, _, output = _run_and_interrupt(
+        _config(tmp_path, data, tasks=4), signals=2
+    )
     assert exit_code == 130
     assert "force" in output.lower()
 
@@ -143,7 +153,10 @@ def test_an_uninterrupted_run_is_unaffected(tmp_path, data):
     must still finish and report success."""
     completed = subprocess.run(
         [sys.executable, "-m", "quivra", "-c", str(_config(tmp_path, data, tasks=1))],
-        cwd=REPO_ROOT, capture_output=True, text=True, timeout=600,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=600,
     )
     assert completed.returncode == 0
 
@@ -183,11 +196,19 @@ class TestParallelExecutionIsNotAnException:
         out instead of exiting 0."""
         completed = subprocess.run(
             [
-                sys.executable, "-m", "quivra", "-c",
+                sys.executable,
+                "-m",
+                "quivra",
+                "-c",
                 str(_config(tmp_path, data, tasks=1)),
-                "--parallel", "--timeout", "1",
+                "--parallel",
+                "--timeout",
+                "1",
             ],
-            cwd=REPO_ROOT, capture_output=True, text=True, timeout=600,
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=600,
         )
         assert completed.returncode == 8
         assert "timed out" in (completed.stdout + completed.stderr).lower()
@@ -195,9 +216,16 @@ class TestParallelExecutionIsNotAnException:
     def test_an_uninterrupted_parallel_run_still_succeeds(self, tmp_path, data):
         completed = subprocess.run(
             [
-                sys.executable, "-m", "quivra", "-c",
-                str(_config(tmp_path, data, tasks=1)), "--parallel",
+                sys.executable,
+                "-m",
+                "quivra",
+                "-c",
+                str(_config(tmp_path, data, tasks=1)),
+                "--parallel",
             ],
-            cwd=REPO_ROOT, capture_output=True, text=True, timeout=600,
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=600,
         )
         assert completed.returncode == 0
