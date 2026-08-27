@@ -146,6 +146,18 @@ def test_artifact_smoke_matrix_matches_every_supported_python():
     assert workflow["jobs"]["artifact-smoke"]["needs"] == "package"
 
 
+def test_installed_artifacts_execute_and_assert_a_real_quickstart():
+    ci_commands = _run_text(_workflow("ci.yml")["jobs"]["artifact-smoke"])
+    release_commands = _run_text(_workflow("release.yml")["jobs"]["build"])
+
+    for commands in (ci_commands, release_commands):
+        assert "id,name\\n1,Ada\\n2,Grace\\n" in commands
+        assert "-c config.yaml --format json --out results.json" in commands
+        assert 'payload[0]["task_name"] == "row_check"' in commands
+        assert 'payload[0]["metric"] == "row_count"' in commands
+        assert 'payload[0]["value"] == 2' in commands
+
+
 def test_ci_builds_once_then_consumers_download_exact_artifacts():
     workflow = _workflow("ci.yml")
     package = workflow["jobs"]["package"]

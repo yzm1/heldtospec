@@ -340,6 +340,48 @@ jobs:
           python -m pip check
           quivra --version
           python -c "import quivra; print(quivra.__version__)"
+          smoke_dir="$RUNNER_TEMP/quivra-quickstart"
+          mkdir -p "$smoke_dir"
+          python - "$smoke_dir" <<'PY'
+          import sys
+          from pathlib import Path
+
+          root = Path(sys.argv[1])
+          root.joinpath("data.csv").write_text(
+              "id,name\n1,Ada\n2,Grace\n",
+              encoding="utf-8",
+          )
+          root.joinpath("config.yaml").write_text(
+              """sources:
+            - name: sample
+              files:
+                - alias: main
+                  path: data.csv
+          validate:
+            - name: row_check
+              dataset: sample
+              scope: table
+              checks:
+                - row_count
+          """,
+              encoding="utf-8",
+          )
+          PY
+          (
+            cd "$smoke_dir"
+            quivra -c config.yaml --format json --out results.json
+          )
+          python - "$smoke_dir/results.json" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          payload = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          assert len(payload) == 1, payload
+          assert payload[0]["task_name"] == "row_check", payload
+          assert payload[0]["metric"] == "row_count", payload
+          assert payload[0]["value"] == 2, payload
+          PY
 
   plugin-scaffold:
     name: Generated plugin artifact contract
