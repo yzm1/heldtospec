@@ -71,11 +71,32 @@ def test_the_offending_character_is_visible_rather_than_dropped(tmp_path, codepo
 
 @pytest.mark.parametrize("codepoint", LEGAL)
 def test_legal_control_characters_are_left_alone(tmp_path, codepoint):
-    """Guard against over-escaping: tab and newline are valid XML content and
-    must survive unchanged."""
+    """Guard against over-escaping: tab and newline are legal XML content, so
+    `_xml_safe` must not strip them the way it strips the illegal ones.
+
+    Asserted on `_xml_safe` rather than on an XML round-trip, because a literal
+    tab or newline in an *attribute value* does not survive parsing and is not
+    supposed to: XML 1.0 §3.3.3 (attribute-value normalisation) requires a
+    processor to replace #x9, #xA and #xD with a space unless they arrive as
+    character references.
+
+    Whether they arrive as character references is a serialiser detail that
+    changed under us. On Python 3.13 `ElementTree` writes `x&#09;y` and the tab
+    round-trips; on 3.10 it writes a literal tab and the parser normalises it to
+    a space. The original version of this test asserted the round-trip and so
+    passed on 3.13 and failed on 3.10 and 3.11 - both supported versions - which
+    is how it reached CI. The guarantee finding 437 actually established is that
+    the report still parses and the character is not silently dropped by our own
+    sanitiser, and that holds on every supported version.
+    """
+    from quivra.output.junit import _xml_safe
+
+    assert _xml_safe(f"x{chr(codepoint)}y") == f"x{chr(codepoint)}y"
+
+    # And the report is still valid XML with the column named in it.
     target = _write(tmp_path, f"x{chr(codepoint)}y")
     name = next(ET.parse(target).getroot().iter("testcase")).get("name")
-    assert chr(codepoint) in name
+    assert name is not None and "x" in name and "y" in name
 
 
 @pytest.mark.parametrize(

@@ -9,6 +9,12 @@ on:
     - cron: "17 4 * * 1"
   workflow_dispatch:
 
+# Without this, rapid pushes stack full CodeQL analyses instead of
+# superseding one another - each is a paid runner-minute on a private repo.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
   security-events: write
@@ -16,6 +22,15 @@ permissions:
 jobs:
   analyze:
     name: Analyze Python
+    # Code scanning requires GitHub Advanced Security on a private repository
+    # and is free on a public one. Until this repo is public every run fails
+    # with "Code scanning is not enabled for this repository", after burning the
+    # runner minutes to build the database - a permanently red check that costs
+    # money. This turns itself on when the repo becomes public.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.repository.private == false
+    timeout-minutes: 30
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

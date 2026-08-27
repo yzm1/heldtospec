@@ -12,6 +12,12 @@ on:
         options: [none, testpypi, pypi]
         default: none
 
+# Serialise releases without cancelling one in flight: a half-finished
+# publish is worse than a queued one, so cancel-in-progress stays false.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
   id-token: write
