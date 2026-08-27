@@ -1,7 +1,8 @@
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import polars as pl
 import pytest
+from polars.exceptions import ComputeError
 
 from quivra.config import (
     DataSourceDefinition,
@@ -9,7 +10,13 @@ from quivra.config import (
     FileSource,
     JoinRule,
 )
-from quivra.dag import build_dataset
+from quivra.dag import (
+    _base_frame,
+    _execute_join,
+    _missing_right_dependency,
+    _require_join_columns,
+    build_dataset,
+)
 from quivra.errors import ConfigError, DataJoinError
 
 
@@ -120,3 +127,88 @@ def test_build_dataset_success(mock_load_source):
     assert result_df.height == 1  # Inner join on id=1
     assert "val1" in result_df.columns
     assert "val2" in result_df.columns  # No collision, so no suffix
+
+
+def test_base_frame_rejects_a_missing_primary_source():
+    dataset = DataSourceDefinition(
+        name="test_ds",
+        files=[FileSource(alias="primary", path="primary.csv")],
+    )
+
+    with pytest.raises(DataJoinError, match="Primary source 'primary' failed"):
+        _base_frame(
+            dataset,
+            {"secondary": pl.LazyFrame({"id": [1]})},
+            DegradationPolicy(continue_on_error=True),
+        )
+
+
+def test_missing_right_dependency_is_an_error_under_strict_policy():
+    dataset = DataSourceDefinition(
+        name="test_ds",
+        files=[
+            FileSource(alias="left", path="left.csv"),
+            FileSource(alias="right", path="right.csv"),
+        ],
+    )
+
+    with pytest.raises(DataJoinError, match="right dependency 'right' failed"):
+        _missing_right_dependency(
+            dataset,
+            "right",
+            "Join left.id <-> right.id",
+            {"left": pl.LazyFrame({"id": [1]})},
+            DegradationPolicy(continue_on_error=False),
+        )
+
+
+@pytest.mark.parametrize(
+    ("frames", "message"),
+    [
+        ({"right": pl.LazyFrame({"id": [1]})}, "Left alias 'left'"),
+        ({"left": pl.LazyFrame({"id": [1]})}, "Right alias 'right'"),
+    ],
+)
+def test_require_join_columns_rejects_missing_aliases(frames, message):
+    dataset = DataSourceDefinition(name="test_ds", files=[])
+
+    with pytest.raises(DataJoinError, match=message):
+        _require_join_columns(
+            dataset,
+            "configured join",
+            "left",
+            "id",
+            "right",
+            "id",
+            frames,
+        )
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (ComputeError("join failed"), "Polars join operation failed"),
+        (RuntimeError("join failed"), "Unexpected error during join"),
+    ],
+)
+def test_execute_join_translates_backend_errors(error, message):
+    dataset = DataSourceDefinition(name="test_ds", files=[])
+    rule = JoinRule(left="left.id", right="right.id", how="inner")
+    left = MagicMock(spec=pl.LazyFrame)
+    left.join.side_effect = error
+    right = MagicMock(spec=pl.LazyFrame)
+
+    with (
+        patch("quivra.dag._require_join_columns", return_value=(left, right)),
+        pytest.raises(DataJoinError, match=message),
+    ):
+        _execute_join(
+            dataset,
+            rule,
+            "configured join",
+            "left",
+            "id",
+            "right",
+            "id",
+            {},
+        )

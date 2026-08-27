@@ -2,14 +2,18 @@
 import logging
 import sys
 from importlib.metadata import EntryPoint
+from types import ModuleType, SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 
 from quivra import registry
 from quivra.config import RootConfig
-from quivra.errors import PluginRegistrationError
+from quivra.errors import PluginLoadError, PluginRegistrationError
 from quivra.metric_loader import (
     _load_metrics_from_package_or_module,
+    _optional_dependency,
+    _walk_metric_package,
     discover_and_load_all_metrics,
 )
 from quivra.plugin_contract import DiscoveredPlugin
@@ -249,3 +253,91 @@ def test_metric_plugin_cannot_replace_a_registered_name_by_default(
         discover_and_load_all_metrics(builtin_path_override=empty_builtin_path)
 
     assert registry.metric("claimed_name")(None) == "original"
+
+
+@pytest.mark.parametrize(
+    ("message", "dependency"),
+    [
+        ("No module named 'sklearn'", "scikit-learn (install packages/quivra-ml)"),
+        ("No module named 'openai'", "openai (install packages/quivra-llm[openai])"),
+        ("No module named 'ordinary_dependency'", None),
+    ],
+)
+def test_optional_dependency_errors_have_actionable_install_hints(message, dependency):
+    assert _optional_dependency(ImportError(message)) == dependency
+
+
+def test_package_walk_skips_packages_and_tolerates_optional_import_failures(
+    monkeypatch, caplog
+):
+    imported = ModuleType("plugin")
+    modules = [
+        SimpleNamespace(name="plugin.subpackage", ispkg=True),
+        SimpleNamespace(name="plugin.ml_metric", ispkg=False),
+        SimpleNamespace(name="plugin.good_metric", ispkg=False),
+    ]
+    monkeypatch.setattr(
+        "quivra.metric_loader.pkgutil.walk_packages", lambda **_kwargs: modules
+    )
+    load = MagicMock(side_effect=[ImportError("No module named 'sklearn'"), None])
+    monkeypatch.setattr("quivra.metric_loader._import_metric_module", load)
+
+    _walk_metric_package("plugin", imported, ["plugin"], set(), False, strict=False)
+
+    assert "scikit-learn" in caplog.text
+    assert [call.args[0] for call in load.call_args_list] == [
+        "plugin.ml_metric",
+        "plugin.good_metric",
+    ]
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [ImportError("broken dependency"), RuntimeError("registration failed")],
+)
+def test_strict_package_walk_translates_import_and_registration_failures(
+    monkeypatch, failure
+):
+    imported = ModuleType("plugin")
+    monkeypatch.setattr(
+        "quivra.metric_loader.pkgutil.walk_packages",
+        lambda **_kwargs: [SimpleNamespace(name="plugin.metric", ispkg=False)],
+    )
+    monkeypatch.setattr(
+        "quivra.metric_loader._import_metric_module", MagicMock(side_effect=failure)
+    )
+
+    with pytest.raises(PluginLoadError, match="plugin.metric"):
+        _walk_metric_package("plugin", imported, ["plugin"], set(), False, strict=True)
+
+
+def test_cached_plain_module_restores_registration_without_package_walk(monkeypatch):
+    module_name = "cached_plain_metric"
+    module = ModuleType(module_name)
+    monkeypatch.setitem(sys.modules, module_name, module)
+    monkeypatch.setattr(
+        "quivra.metric_loader.importlib.import_module", lambda _name: module
+    )
+    monkeypatch.setattr(
+        "quivra.metric_loader._has_registered_metrics", lambda _name: False
+    )
+    restore = MagicMock()
+    monkeypatch.setattr("quivra.metric_loader._restore_or_reload", restore)
+
+    _load_metrics_from_package_or_module(module_name)
+
+    restore.assert_called_once_with(module)
+
+
+def test_invalid_config_metric_package_is_reported_without_loading(monkeypatch, caplog):
+    config = RootConfig.model_construct(metric_packages=[None])
+    monkeypatch.setattr(
+        "quivra.metric_loader.discover_entry_points", lambda *_args, **_kwargs: ()
+    )
+    monkeypatch.setattr(
+        "quivra.metric_loader._load_metrics_from_package_or_module", MagicMock()
+    )
+
+    discover_and_load_all_metrics(config)
+
+    assert "Invalid package name" in caplog.text

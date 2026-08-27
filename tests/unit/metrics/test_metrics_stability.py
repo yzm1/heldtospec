@@ -2,9 +2,11 @@
 
 import os
 import sys
+from unittest.mock import MagicMock, patch
 
 import polars as pl
 import pytest
+from polars.exceptions import ComputeError
 
 # Add src to path to allow imports
 sys.path.append(
@@ -14,6 +16,9 @@ sys.path.append(
 from quivra.metrics.stability_checks import (
     CrossRunOutputStability,
     ValueAnomalyZScore,
+    _distance,
+    _numeric_series,
+    _safe_distance,
 )
 
 METRICS_STABILITY_AVAILABLE = True
@@ -153,6 +158,42 @@ def test_cross_run_stability_cast_failure():
 
     # Should handle the cast warning and continue
     assert result.value is None
+
+
+def test_numeric_series_handles_polars_cast_failure():
+    frame = MagicMock(spec=pl.LazyFrame)
+    frame.select.side_effect = ComputeError("cannot cast")
+
+    assert _numeric_series(frame, "value") is None
+
+
+def test_distance_rejects_unsupported_values():
+    with pytest.raises(TypeError, match="unsupported value types"):
+        _distance(object(), object(), absolute=False)
+
+
+def test_safe_distance_handles_missing_and_unsupported_values():
+    assert (
+        _safe_distance(None, 1, absolute=False, label="range", column="value") is None
+    )
+    assert (
+        _safe_distance("end", "start", absolute=True, label="drift", column="value")
+        is None
+    )
+
+
+def test_cross_run_stability_contains_unexpected_calculation_errors():
+    frame = pl.LazyFrame({"value": [1.0, 2.0]})
+
+    with patch(
+        "quivra.metrics.stability_checks._numeric_series",
+        side_effect=RuntimeError("calculation failed"),
+    ):
+        result = CrossRunOutputStability()(frame)
+
+    assert result.value is None
+    assert result.error == "Unexpected error: calculation failed"
+    assert result.details["count"] == 0
 
 
 def test_cross_run_stability_all_null_values():

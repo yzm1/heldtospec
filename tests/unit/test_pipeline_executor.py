@@ -4,12 +4,15 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from quivra.config import AnalysisTask, DataSourceDefinition, RootConfig
-from quivra.errors import QuivraError
+from quivra.config.models import DocumentValidation
+from quivra.errors import QuivraError, TimeoutExpiredError
 from quivra.pipeline_executor import PipelineExecutor
+from quivra.resilience import ResilientExecutor
 from quivra.results import (
     DegradationMode,
     ExecutionStatus,
     RunResult,
+    TaskResult,
 )
 
 
@@ -189,3 +192,170 @@ def test_streaming_mode_scopes_polars_engine_affinity(mock_cfg, monkeypatch):
     assert result is expected
     assert observed == ["streaming"]
     assert "POLARS_ENGINE_AFFINITY" not in os.environ
+
+
+def _resilient_executor() -> ResilientExecutor:
+    return ResilientExecutor(RootConfig().degradation)
+
+
+def test_runtime_limit_checks_reach_both_cooperative_controls():
+    cancellation = MagicMock()
+    timeout = MagicMock()
+
+    PipelineExecutor._check_runtime_limits(cancellation, timeout)
+
+    cancellation.raise_if_cancelled.assert_called_once_with()
+    timeout.check.assert_called_once_with()
+
+
+def test_query_plan_output_reports_success_and_explain_failures(capsys, caplog):
+    executor = PipelineExecutor(explain=True, explain_optimized=True)
+    frame = MagicMock()
+    frame.explain.side_effect = ["logical-plan", RuntimeError("unsupported")]
+
+    executor._print_query_plans("source", frame)
+
+    assert "logical-plan" in capsys.readouterr().out
+    assert "Could not generate optimized explain plan" in caplog.text
+
+
+def test_unknown_source_reference_is_a_failure_not_a_skip():
+    executor = PipelineExecutor()
+    resilient = _resilient_executor()
+    errors: list[str] = []
+    task = AnalysisTask(
+        name="task",
+        data_source_name="missing",
+        scope="table",
+        default_metrics=["row_count"],
+    )
+
+    result = executor._unavailable_source_result(task, RootConfig(), resilient, errors)
+
+    assert result.status == ExecutionStatus.FAILURE
+    assert "unknown data source" in (result.error or "")
+    assert errors == [result.error]
+
+
+def test_analysis_task_timeout_is_not_reclassified_as_a_task_error():
+    executor = PipelineExecutor()
+    executor.hook_manager = MagicMock()
+    resilient = _resilient_executor()
+    task = AnalysisTask(
+        name="task",
+        data_source_name="source",
+        scope="table",
+        default_metrics=["row_count"],
+    )
+    config = RootConfig(analysis_tasks=[task])
+    with patch.object(
+        executor, "_run_single_task", side_effect=TimeoutExpiredError("expired")
+    ):
+        with pytest.raises(TimeoutExpiredError):
+            executor._run_analysis_tasks(
+                config,
+                resilient,
+                {"source": MagicMock()},
+                [],
+                [],
+                0.0,
+                None,
+                None,
+                None,
+                None,
+            )
+
+
+@pytest.mark.parametrize("abort_on_record", [False, True])
+def test_unexpected_task_failure_is_recorded_or_aborts_by_policy(abort_on_record):
+    executor = PipelineExecutor()
+    executor.hook_manager = MagicMock()
+    resilient = MagicMock(spec=ResilientExecutor)
+    resilient.total_count = 0
+    if abort_on_record:
+        resilient.record_result.side_effect = RuntimeError("Aborting: policy")
+    task = AnalysisTask(
+        name="task",
+        data_source_name="source",
+        scope="table",
+        default_metrics=["row_count"],
+    )
+    results: list[TaskResult] = []
+    with patch.object(executor, "_run_single_task", side_effect=ValueError("broken")):
+        aborted = executor._run_analysis_tasks(
+            RootConfig(analysis_tasks=[task]),
+            resilient,
+            {"source": MagicMock()},
+            results,
+            [],
+            0.0,
+            None,
+            None,
+            None,
+            None,
+        )
+
+    assert results[0].status == ExecutionStatus.ERROR
+    assert results[0].error == "broken"
+    assert (aborted is not None) is abort_on_record
+
+
+@pytest.mark.parametrize("abort_on_record", [False, True])
+def test_document_failure_is_recorded_or_aborts_by_policy(abort_on_record):
+    executor = PipelineExecutor()
+    resilient = MagicMock(spec=ResilientExecutor)
+    resilient.total_count = 0
+    if abort_on_record:
+        resilient.record_result.side_effect = RuntimeError("Aborting: policy")
+    task = DocumentValidation.model_construct(
+        name="document", source="document.json", checks=[]
+    )
+    config = RootConfig.model_construct(document=[task])
+    results: list[TaskResult] = []
+
+    with patch(
+        "quivra.pipeline_executor.validate_document", side_effect=ValueError("invalid")
+    ):
+        aborted = executor._run_document_tasks(
+            config, resilient, results, [], 0.0, None, None
+        )
+
+    assert results[0].status == ExecutionStatus.ERROR
+    assert results[0].error == "invalid"
+    assert (aborted is not None) is abort_on_record
+
+
+def test_overall_status_is_failure_when_every_recorded_task_failed():
+    resilient = _resilient_executor()
+    resilient.failure_count = 1
+    assert (
+        PipelineExecutor._overall_status(
+            resilient,
+            [TaskResult("task", ExecutionStatus.ERROR, error="broken")],
+            [],
+        )
+        == ExecutionStatus.FAILURE
+    )
+
+
+def test_execute_returns_document_abort_and_prints_profile_when_completed():
+    config = RootConfig()
+    aborted = RunResult(status=ExecutionStatus.FAILURE)
+    executor = PipelineExecutor(profile_timing=True)
+    executor.hook_manager = MagicMock()
+    with (
+        patch.object(executor, "_build_sources", return_value=None),
+        patch.object(executor, "_run_analysis_tasks", return_value=None),
+        patch.object(executor, "_run_document_tasks", return_value=aborted),
+    ):
+        assert executor._execute(config) is aborted
+
+    with (
+        patch.object(executor, "_build_sources", return_value=None),
+        patch.object(executor, "_run_analysis_tasks", return_value=None),
+        patch.object(executor, "_run_document_tasks", return_value=None),
+        patch.object(executor, "_print_timing_summary") as print_timing,
+    ):
+        result = executor._execute(config)
+    assert result.status == ExecutionStatus.SUCCESS
+    print_timing.assert_called_once()

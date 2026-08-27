@@ -4,7 +4,7 @@
 import json
 import logging
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import polars as pl
 import pytest
@@ -12,6 +12,12 @@ import pytest
 from quivra.config import DatabaseSource, FileSource
 from quivra.errors import ConfigError, DataIngestError
 from quivra.ingest import clear_file_cache, load_source
+from quivra.ingest.core import (
+    _load_initial_frame,
+    _normalize_json_columns,
+    _select_requested_columns,
+    _validate_file_source_path,
+)
 from quivra.ingest.json import _read_json_base
 from quivra.ingest.utils import (
     _apply_data_path,
@@ -513,3 +519,83 @@ def test_load_source_database_error(mock_read_db):
         load_source(source)
 
     assert "Database read failed" in str(exc_info.value)
+
+
+def test_local_glob_path_defers_existence_validation(caplog):
+    source = FileSource(alias="glob", path="missing-*.csv")
+    caplog.set_level(logging.DEBUG, logger="quivra")
+
+    _validate_file_source_path(source)
+
+    assert "glob wildcards" in caplog.text
+
+
+def test_initial_load_checks_cancellation_inside_retry_boundary():
+    source = FileSource(alias="source", path="data.csv")
+    plugin = MagicMock()
+    plugin.load.return_value = pl.DataFrame({"value": [1]}).lazy()
+    cancellation = MagicMock()
+    retry_policy = MagicMock()
+
+    with patch(
+        "quivra.ingest.core.execute_with_retry",
+        side_effect=lambda operation, _policy, **_kwargs: operation(),
+    ) as retry:
+        frame = _load_initial_frame(source, plugin, cancellation, retry_policy)
+
+    assert frame.collect().to_dicts() == [{"value": 1}]
+    cancellation.raise_if_cancelled.assert_called_once_with()
+    retry.assert_called_once()
+
+
+def test_empty_explicit_column_list_falls_back_to_all_columns(caplog):
+    source = FileSource.model_construct(alias="source", path="data.csv", cols=[])
+    frame = pl.DataFrame({"value": [1]}).lazy()
+
+    assert _select_requested_columns(frame, source, frame.collect_schema()) is frame
+    assert "No columns specified" in caplog.text
+
+
+def test_json_normalization_rejects_empty_frames_and_skips_unusable_columns(caplog):
+    empty_source = FileSource(
+        alias="source", path="data.csv", json_columns_to_normalize=["payload"]
+    )
+    with pytest.raises(DataIngestError, match="has no columns"):
+        _normalize_json_columns(pl.LazyFrame(), empty_source)
+
+    frame = pl.DataFrame({"id": [1], "amount": [2]}).lazy()
+    assert _normalize_json_columns(frame, empty_source) is frame
+    assert "not found" in caplog.text
+
+
+def test_json_normalization_drops_invalid_json_payload_columns(caplog):
+    source = FileSource(
+        alias="source", path="data.csv", json_columns_to_normalize=["payload"]
+    )
+    frame = pl.DataFrame({"id": [1], "payload": ["not json"]}).lazy()
+
+    result = _normalize_json_columns(frame, source).collect()
+
+    assert result.columns == ["id"]
+    assert "No valid JSON objects" in caplog.text
+
+
+@pytest.mark.parametrize("drop_fails", [False, True])
+def test_json_normalization_recovers_from_collection_errors(drop_fails):
+    source = FileSource(
+        alias="source", path="data.csv", json_columns_to_normalize=["payload"]
+    )
+    frame = MagicMock(spec=pl.LazyFrame)
+    frame.collect_schema.return_value = pl.Schema(
+        {"id": pl.Int64, "payload": pl.String}
+    )
+    frame.select.return_value.collect.side_effect = RuntimeError("decode failed")
+    fallback = MagicMock(spec=pl.LazyFrame)
+    if drop_fails:
+        frame.drop.side_effect = RuntimeError("drop failed")
+    else:
+        frame.drop.return_value = fallback
+
+    result = _normalize_json_columns(frame, source)
+
+    assert result is (frame if drop_fails else fallback)

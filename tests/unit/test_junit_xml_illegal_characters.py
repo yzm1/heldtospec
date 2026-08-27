@@ -19,12 +19,20 @@ correctly; only the control characters did not.
 """
 
 import xml.etree.ElementTree as ET
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import polars as pl
 import pytest
 
 import quivra.output  # noqa: F401 - registers the built-in outputs
 from quivra.api import ValidationResult
+from quivra.output.junit import (
+    _append_sampling_properties,
+    _result_testcase,
+    _success_prefix,
+    _violation_message,
+)
 from quivra.output.registry import output_registry
 
 # XML-illegal, and the two from the same range that are legal.
@@ -78,3 +86,49 @@ def test_ordinary_hostile_names_were_already_safe(tmp_path, hostile):
     escaping cannot quietly break what XML already handled."""
     target = _write(tmp_path, hostile)
     ET.parse(target)
+
+
+def test_sampling_metadata_is_expressed_as_junit_properties():
+    result = ValidationResult.from_pipeline(
+        pl.DataFrame(),
+        0,
+        metadata={
+            "sampling": {
+                "run": {"strategy": "random", "size": 10, "seed": 7},
+                "sources": {"orders": {"strategy": "head", "size": 5}},
+            }
+        },
+    )
+    suite = ET.Element("testsuite")
+
+    _append_sampling_properties(suite, result)
+
+    properties = {
+        item.get("name"): item.get("value") for item in suite.iter("property")
+    }
+    assert properties == {
+        "quivra.sampled": "true",
+        "quivra.sampling.run": "random, 10 rows, seed 7",
+        "quivra.sampling.source.orders": "head, 5 rows",
+    }
+
+
+def test_violation_messages_keep_custom_context_and_missing_metrics_are_skipped():
+    violation = {
+        "metric": "count",
+        "column": None,
+        "value": 5,
+        "threshold_type": "max",
+        "threshold": 3,
+        "message": "expected at most three",
+    }
+    assert _violation_message(violation).endswith(" - expected at most three")
+    assert _result_testcase({"value": 1}, {}) is None
+
+
+def test_success_prefix_falls_back_for_ascii_only_terminals():
+    with patch(
+        "quivra.output.junit.console",
+        SimpleNamespace(file=SimpleNamespace(encoding="ascii")),
+    ):
+        assert _success_prefix() == ""
