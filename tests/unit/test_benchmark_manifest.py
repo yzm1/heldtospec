@@ -28,21 +28,28 @@ def test_every_focused_benchmark_script_has_an_automation_tier() -> None:
 
 def test_manifest_accounts_for_every_profile_workload() -> None:
     manifest = _manifest()
+    profiles = ("pr", "nightly", "connectors", "external")
     profile_names = {
         item.name
-        for profile in ("pr", "nightly")
+        for profile in profiles
         for item in workloads.workloads_for_profile(profile)
     }
     declared = list(manifest["cross_cutting_workloads"])
     for entry in manifest["scripts"].values():
         declared.extend(entry.get("workloads", []))
+    for entry in manifest["extended_profiles"].values():
+        declared.extend(entry["workloads"])
 
     assert set(declared) == profile_names
     assert all(declared.count(name) >= 1 for name in profile_names)
 
 
 def test_workload_names_are_unique_and_resolvable() -> None:
-    cases = workloads.PR_WORKLOADS + workloads.NIGHTLY_WORKLOADS
+    cases = tuple(
+        case
+        for profile in ("pr", "nightly", "connectors", "external")
+        for case in workloads.workloads_for_profile(profile)
+    )
     names = [case.name for case in cases]
 
     assert len(names) == len(set(names))

@@ -28,7 +28,7 @@ from quivra.ingest import load_source
 from quivra.results import ExecutionStatus
 from quivra.sampling import SamplingConfig, SamplingStrategy
 
-Profile = Literal["pr", "nightly"]
+Profile = Literal["pr", "nightly", "connectors", "external"]
 
 
 @dataclass(frozen=True)
@@ -80,12 +80,27 @@ NIGHTLY_WORKLOADS = (
 
 def workloads_for_profile(profile: Profile) -> tuple[Workload, ...]:
     """Return the stable workload contract for an automation profile."""
-    return PR_WORKLOADS if profile == "pr" else NIGHTLY_WORKLOADS
+    from extended_workloads import workloads_for_profile as extended_workloads
+
+    base = (
+        PR_WORKLOADS
+        if profile == "pr"
+        else NIGHTLY_WORKLOADS
+        if profile == "nightly"
+        else ()
+    )
+    return base + extended_workloads(profile)
 
 
 def workload_by_name(name: str) -> Workload:
     """Resolve a worker name across every automation profile."""
-    matches = [item for item in PR_WORKLOADS + NIGHTLY_WORKLOADS if item.name == name]
+    profiles: tuple[Profile, ...] = ("pr", "nightly", "connectors", "external")
+    matches = [
+        item
+        for profile in profiles
+        for item in workloads_for_profile(profile)
+        if item.name == name
+    ]
     if len(matches) != 1:
         raise ValueError(f"unknown or duplicate benchmark workload: {name}")
     return matches[0]
@@ -109,10 +124,19 @@ def prepare_workload(workload: Workload, data_dir: Path) -> None:
         _ensure_config(data_dir)
     elif workload.kind == "grouped":
         _ensure_grouped(workload.rows, data_dir)
+    elif workload.kind == "plugins":
+        # Discovery has no generated input; keeping it in the preparation
+        # dispatcher prevents legacy workloads from falling through to the
+        # extended benchmark module.
+        return
+    else:
+        from extended_workloads import prepare_workload as prepare_extended
+
+        prepare_extended(workload, data_dir)
 
 
-def execute_workload(workload: Workload, data_dir: Path) -> None:
-    """Execute one workload and fail if its semantic output is wrong."""
+def execute_workload(workload: Workload, data_dir: Path) -> float | None:
+    """Execute one workload, returning an optional internal duration."""
     handlers = {
         "ingest": _run_ingest,
         "format": _run_ingest,
@@ -127,11 +151,13 @@ def execute_workload(workload: Workload, data_dir: Path) -> None:
         "sink": _run_sink,
         "grouped": _run_grouped,
     }
-    try:
-        handler = handlers[workload.kind]
-    except KeyError as exc:
-        raise RuntimeError(f"unsupported benchmark kind: {workload.kind}") from exc
-    handler(workload, data_dir)
+    if workload.kind in handlers:
+        handlers[workload.kind](workload, data_dir)
+        return None
+
+    from extended_workloads import execute_workload as execute_extended
+
+    return execute_extended(workload, data_dir)
 
 
 def _standard_path(rows: int, fmt: str, data_dir: Path) -> Path:

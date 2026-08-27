@@ -187,3 +187,39 @@ def test_ci_runner_writes_the_versioned_directional_contract(
     assert len(report["results"]) == len(ci_runner.workloads_for_profile("pr")) * 2
     assert {record["direction"] for record in report["results"]} == {"lower"}
     assert {record["iterations"] for record in report["results"]} == {3}
+
+
+def test_ci_runner_can_select_one_workload_from_a_profile(
+    tmp_path: Path, monkeypatch
+) -> None:
+    observed = []
+    monkeypatch.setattr(ci_runner, "prepare_workload", lambda workload, _path: None)
+    monkeypatch.setattr(
+        ci_runner,
+        "bench_workload",
+        lambda workload, data_dir, *, iterations, warmups: (
+            observed.append(workload.name) or 0.1,
+            1.0,
+        ),
+    )
+
+    assert (
+        ci_runner.main(
+            [
+                "--profile",
+                "connectors",
+                "--workload",
+                "connector_sqlite_100000",
+                "--output",
+                str(tmp_path / "selected.json"),
+                "--data-dir",
+                str(tmp_path / "data"),
+                "--iterations",
+                "1",
+                "--warmups",
+                "0",
+            ]
+        )
+        == 0
+    )
+    assert observed == ["connector_sqlite_100000"]

@@ -12,7 +12,7 @@
     {
       "name": "ingest_csv_10000",
       "unit": "seconds",
-      "value": 1.0161760509945452,
+      "value": 2.2969107899989467,
       "sample": "median",
       "direction": "lower",
       "iterations": 3
@@ -20,7 +20,7 @@
     {
       "name": "ingest_csv_10000_memory",
       "unit": "MiB",
-      "value": 96.7265625,
+      "value": 125.4765625,
       "sample": "median_peak",
       "direction": "lower",
       "iterations": 3
@@ -28,7 +28,7 @@
     {
       "name": "ingest_csv_100000",
       "unit": "seconds",
-      "value": 1.0478734750067815,
+      "value": 2.12685952798347,
       "sample": "median",
       "direction": "lower",
       "iterations": 3
@@ -36,7 +36,7 @@
     {
       "name": "ingest_csv_100000_memory",
       "unit": "MiB",
-      "value": 103.15234375,
+      "value": 131.84375,
       "sample": "median_peak",
       "direction": "lower",
       "iterations": 3
@@ -44,7 +44,7 @@
     {
       "name": "ingest_parquet_10000",
       "unit": "seconds",
-      "value": 0.9819929639925249,
+      "value": 2.226239812996937,
       "sample": "median",
       "direction": "lower",
       "iterations": 3
@@ -52,7 +52,7 @@
     {
       "name": "ingest_parquet_10000_memory",
       "unit": "MiB",
-      "value": 97.9140625,
+      "value": 126.30859375,
       "sample": "median_peak",
       "direction": "lower",
       "iterations": 3
@@ -60,7 +60,7 @@
     {
       "name": "ingest_parquet_100000",
       "unit": "seconds",
-      "value": 1.0867786689777859,
+      "value": 2.2434841500071343,
       "sample": "median",
       "direction": "lower",
       "iterations": 3
@@ -68,7 +68,7 @@
     {
       "name": "ingest_parquet_100000_memory",
       "unit": "MiB",
-      "value": 105.953125,
+      "value": 134.14453125,
       "sample": "median_peak",
       "direction": "lower",
       "iterations": 3
@@ -76,7 +76,7 @@
     {
       "name": "metrics_bundle_100000",
       "unit": "seconds",
-      "value": 1.5300342589907814,
+      "value": 2.5280408609833103,
       "sample": "median",
       "direction": "lower",
       "iterations": 3
@@ -84,7 +84,7 @@
     {
       "name": "metrics_bundle_100000_memory",
       "unit": "MiB",
-      "value": 116.8359375,
+      "value": 132.33203125,
       "sample": "median_peak",
       "direction": "lower",
       "iterations": 3
@@ -92,7 +92,7 @@
     {
       "name": "pipeline_sequential_100000",
       "unit": "seconds",
-      "value": 1.654848676000256,
+      "value": 2.2411354270006996,
       "sample": "median",
       "direction": "lower",
       "iterations": 3
@@ -100,7 +100,7 @@
     {
       "name": "pipeline_sequential_100000_memory",
       "unit": "MiB",
-      "value": 126.66015625,
+      "value": 133.09765625,
       "sample": "median_peak",
       "direction": "lower",
       "iterations": 3
@@ -108,7 +108,7 @@
     {
       "name": "pipeline_batched_100000",
       "unit": "seconds",
-      "value": 1.7195129189931322,
+      "value": 2.364605336013483,
       "sample": "median",
       "direction": "lower",
       "iterations": 3
@@ -116,7 +116,7 @@
     {
       "name": "pipeline_batched_100000_memory",
       "unit": "MiB",
-      "value": 129.62109375,
+      "value": 135.48046875,
       "sample": "median_peak",
       "direction": "lower",
       "iterations": 3
@@ -124,7 +124,7 @@
     {
       "name": "sampling_full_100000",
       "unit": "seconds",
-      "value": 1.6203581939917058,
+      "value": 2.5201155520044267,
       "sample": "median",
       "direction": "lower",
       "iterations": 3
@@ -132,7 +132,7 @@
     {
       "name": "sampling_full_100000_memory",
       "unit": "MiB",
-      "value": 122.11328125,
+      "value": 127.82421875,
       "sample": "median_peak",
       "direction": "lower",
       "iterations": 3
@@ -140,7 +140,7 @@
     {
       "name": "sampling_head_100000",
       "unit": "seconds",
-      "value": 1.8494981929834466,
+      "value": 2.7123354810173623,
       "sample": "median",
       "direction": "lower",
       "iterations": 3
@@ -148,7 +148,7 @@
     {
       "name": "sampling_head_100000_memory",
       "unit": "MiB",
-      "value": 121.73828125,
+      "value": 127.453125,
       "sample": "median_peak",
       "direction": "lower",
       "iterations": 3
@@ -156,7 +156,7 @@
     {
       "name": "sampling_random_100000",
       "unit": "seconds",
-      "value": 2.1037920220114756,
+      "value": 2.850106516998494,
       "sample": "median",
       "direction": "lower",
       "iterations": 3
@@ -164,7 +164,7 @@
     {
       "name": "sampling_random_100000_memory",
       "unit": "MiB",
-      "value": 128.85546875,
+      "value": 135.3359375,
       "sample": "median_peak",
       "direction": "lower",
       "iterations": 3
@@ -172,7 +172,7 @@
     {
       "name": "join_inner_100000",
       "unit": "seconds",
-      "value": 1.3829127860080916,
+      "value": 2.47538377600722,
       "sample": "median",
       "direction": "lower",
       "iterations": 3
@@ -180,7 +180,7 @@
     {
       "name": "join_inner_100000_memory",
       "unit": "MiB",
-      "value": 107.6796875,
+      "value": 137.2265625,
       "sample": "median_peak",
       "direction": "lower",
       "iterations": 3
@@ -188,7 +188,7 @@
     {
       "name": "glob_parquet_20x5000",
       "unit": "seconds",
-      "value": 1.434345993999159,
+      "value": 2.5306439230043907,
       "sample": "median",
       "direction": "lower",
       "iterations": 3
@@ -196,7 +196,7 @@
     {
       "name": "glob_parquet_20x5000_memory",
       "unit": "MiB",
-      "value": 98.27734375,
+      "value": 127.79296875,
       "sample": "median_peak",
       "direction": "lower",
       "iterations": 3
@@ -204,7 +204,7 @@
     {
       "name": "projection_all_100000x20",
       "unit": "seconds",
-      "value": 1.21403913400718,
+      "value": 2.6046152540075127,
       "sample": "median",
       "direction": "lower",
       "iterations": 3
@@ -212,7 +212,7 @@
     {
       "name": "projection_all_100000x20_memory",
       "unit": "MiB",
-      "value": 116.37890625,
+      "value": 144.875,
       "sample": "median_peak",
       "direction": "lower",
       "iterations": 3
@@ -220,7 +220,7 @@
     {
       "name": "projection_one_100000x20",
       "unit": "seconds",
-      "value": 1.216729160019895,
+      "value": 2.578015452978434,
       "sample": "median",
       "direction": "lower",
       "iterations": 3
@@ -228,7 +228,7 @@
     {
       "name": "projection_one_100000x20_memory",
       "unit": "MiB",
-      "value": 99.734375,
+      "value": 128.390625,
       "sample": "median_peak",
       "direction": "lower",
       "iterations": 3
@@ -236,7 +236,7 @@
     {
       "name": "config_load_25",
       "unit": "seconds",
-      "value": 1.8343575409962796,
+      "value": 2.037379884015536,
       "sample": "median",
       "direction": "lower",
       "iterations": 3
@@ -244,7 +244,7 @@
     {
       "name": "config_load_25_memory",
       "unit": "MiB",
-      "value": 82.83984375,
+      "value": 111.72265625,
       "sample": "median_peak",
       "direction": "lower",
       "iterations": 3
@@ -252,7 +252,7 @@
     {
       "name": "metric_plugin_discovery",
       "unit": "seconds",
-      "value": 1.710893069015583,
+      "value": 2.885960958985379,
       "sample": "median",
       "direction": "lower",
       "iterations": 3
@@ -260,7 +260,137 @@
     {
       "name": "metric_plugin_discovery_memory",
       "unit": "MiB",
-      "value": 96.60546875,
+      "value": 112.140625,
+      "sample": "median_peak",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "steady_ingest_parquet_100000x25",
+      "unit": "seconds",
+      "value": 0.005395594984292984,
+      "sample": "median",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "steady_ingest_parquet_100000x25_memory",
+      "unit": "MiB",
+      "value": 137.92578125,
+      "sample": "median_peak",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "steady_metrics_bundle_100000x15",
+      "unit": "seconds",
+      "value": 0.0021144830097910017,
+      "sample": "median",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "steady_metrics_bundle_100000x15_memory",
+      "unit": "MiB",
+      "value": 130.83203125,
+      "sample": "median_peak",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "steady_pipeline_100000x8",
+      "unit": "seconds",
+      "value": 0.01435427500109654,
+      "sample": "median",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "steady_pipeline_100000x8_memory",
+      "unit": "MiB",
+      "value": 131.7265625,
+      "sample": "median_peak",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "steady_config_load_x100",
+      "unit": "seconds",
+      "value": 0.0005094124935567379,
+      "sample": "median",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "steady_config_load_x100_memory",
+      "unit": "MiB",
+      "value": 111.90625,
+      "sample": "median_peak",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "e2e_outputs_history_hooks_100000",
+      "unit": "seconds",
+      "value": 0.897806141001638,
+      "sample": "median",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "e2e_outputs_history_hooks_100000_memory",
+      "unit": "MiB",
+      "value": 140.3125,
+      "sample": "median_peak",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "control_cancellation_latency",
+      "unit": "seconds",
+      "value": 3.80879791919142e-05,
+      "sample": "median",
+      "direction": "lower",
+      "iterations": 3,
+      "tolerance_percent": 100
+    },
+    {
+      "name": "control_cancellation_latency_memory",
+      "unit": "MiB",
+      "value": 111.83203125,
+      "sample": "median_peak",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "control_timeout_latency",
+      "unit": "seconds",
+      "value": 0.0021925570035818964,
+      "sample": "median",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "control_timeout_latency_memory",
+      "unit": "MiB",
+      "value": 112.2734375,
+      "sample": "median_peak",
+      "direction": "lower",
+      "iterations": 3
+    },
+    {
+      "name": "memory_preflight_overhead_10000",
+      "unit": "seconds",
+      "value": 2.087192400067579e-05,
+      "sample": "median",
+      "direction": "lower",
+      "iterations": 3,
+      "tolerance_percent": 100
+    },
+    {
+      "name": "memory_preflight_overhead_10000_memory",
+      "unit": "MiB",
+      "value": 112.48828125,
       "sample": "median_peak",
       "direction": "lower",
       "iterations": 3

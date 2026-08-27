@@ -5,6 +5,70 @@
     "config_load_25",
     "metric_plugin_discovery"
   ],
+  "extended_profiles": {
+    "pr": {
+      "tier": "pr",
+      "workloads": [
+        "steady_ingest_parquet_100000x25",
+        "steady_metrics_bundle_100000x15",
+        "steady_pipeline_100000x8",
+        "steady_config_load_x100",
+        "e2e_outputs_history_hooks_100000",
+        "control_cancellation_latency",
+        "control_timeout_latency",
+        "memory_preflight_overhead_10000"
+      ]
+    },
+    "nightly": {
+      "tier": "nightly",
+      "workloads": [
+        "scale_ingest_parquet_10000",
+        "scale_ingest_parquet_100000",
+        "scale_ingest_parquet_1000000",
+        "scale_ingest_parquet_10000000",
+        "scale_metrics_bundle_10000",
+        "scale_metrics_bundle_100000",
+        "scale_metrics_bundle_1000000",
+        "scale_metrics_bundle_5000000",
+        "cardinality_groups_10_of_1000000",
+        "cardinality_groups_10000_of_1000000",
+        "cardinality_groups_900000_of_1000000",
+        "cardinality_skewed_1000000",
+        "join_stress_one_to_one_200000",
+        "join_stress_many_to_one_200000",
+        "join_stress_outer_200000",
+        "join_stress_skewed_200000",
+        "join_stress_multi_hop_200000",
+        "join_stress_many_to_many_50000",
+        "wide_schema_10000x100",
+        "wide_schema_10000x500",
+        "wide_schema_10000x1000",
+        "small_files_10x100",
+        "small_files_100x100",
+        "small_files_1000x100",
+        "concurrent_pipelines_1x4",
+        "concurrent_pipelines_2x4",
+        "concurrent_pipelines_4x4",
+        "difficult_nulls_strings_unicode_200000",
+        "difficult_nested_json_50000"
+      ]
+    },
+    "connectors": {
+      "tier": "nightly",
+      "workloads": [
+        "connector_sqlite_100000",
+        "connector_duckdb_100000",
+        "connector_streaming_json_250000"
+      ]
+    },
+    "external": {
+      "tier": "manual",
+      "workloads": [
+        "connector_postgres_external",
+        "connector_s3_external"
+      ]
+    }
+  },
   "scripts": {
     "bench_1brc.py": {
       "tier": "nightly",

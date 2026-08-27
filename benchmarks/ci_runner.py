@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import platform
 import statistics
@@ -24,6 +25,7 @@ from workloads import (
 )
 
 REPORT_SCHEMA_VERSION = "1.0"
+WORKER_RESULT_PREFIX = "QUIVRA_BENCHMARK_RESULT="
 
 
 def bench_workload(
@@ -78,13 +80,26 @@ def _run_isolated(workload: Workload, data_dir: Path) -> tuple[float, float]:
             pass
         time.sleep(0.005)
     stdout, stderr = process.communicate()
-    duration = time.perf_counter() - started
+    duration = _worker_duration(stdout, time.perf_counter() - started)
     if process.returncode != 0:
         raise RuntimeError(
             f"benchmark worker {workload.name} failed with exit "
             f"{process.returncode}: {stderr.strip() or stdout.strip()}"
         )
     return duration, peak_rss / (1024 * 1024)
+
+
+def _worker_duration(stdout: str, wall_duration: float) -> float:
+    """Prefer a workload's internal steady-state timer when it provides one."""
+    for line in reversed(stdout.splitlines()):
+        if not line.startswith(WORKER_RESULT_PREFIX):
+            continue
+        payload = json.loads(line.removeprefix(WORKER_RESULT_PREFIX))
+        duration = float(payload["duration_seconds"])
+        if not math.isfinite(duration) or duration < 0:
+            raise RuntimeError("benchmark worker returned an invalid duration")
+        return duration
+    return wall_duration
 
 
 def _positive_int(value: str) -> int:
@@ -98,7 +113,7 @@ def create_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--profile",
-        choices=("pr", "nightly"),
+        choices=("pr", "nightly", "connectors", "external"),
         default="pr",
         help="Workload profile to run (default: pr)",
     )
@@ -125,6 +140,11 @@ def create_parser() -> argparse.ArgumentParser:
         type=int,
         default=1,
         help="Untimed warm-up iterations per workload (default: 1)",
+    )
+    parser.add_argument(
+        "--workload",
+        action="append",
+        help="Run only this workload from the selected profile (repeatable)",
     )
     parser.add_argument("--worker-workload", help=argparse.SUPPRESS)
     return parser
@@ -156,12 +176,30 @@ def main(argv: list[str] | None = None) -> int:
     args = create_parser().parse_args(argv)
     if args.worker_workload:
         worker_environment()
-        execute_workload(workload_by_name(args.worker_workload), args.data_dir)
+        duration = execute_workload(
+            workload_by_name(args.worker_workload), args.data_dir
+        )
+        if duration is not None:
+            print(
+                WORKER_RESULT_PREFIX
+                + json.dumps({"duration_seconds": duration}, sort_keys=True)
+            )
         return 0
     if args.warmups < 0:
         raise SystemExit("--warmups cannot be negative")
 
     workloads = workloads_for_profile(args.profile)
+    if args.workload:
+        requested = set(args.workload)
+        available = {workload.name for workload in workloads}
+        unknown = sorted(requested - available)
+        if unknown:
+            raise SystemExit(
+                f"workloads do not belong to profile {args.profile!r}: {unknown}"
+            )
+        workloads = tuple(
+            workload for workload in workloads if workload.name in requested
+        )
     args.data_dir.mkdir(parents=True, exist_ok=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     records: list[dict[str, object]] = []
