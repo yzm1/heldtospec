@@ -110,6 +110,25 @@ def test_dependency_audit_covers_every_shipped_project_and_keeps_evidence():
     }
 
 
+def test_secret_scan_covers_full_history_with_verified_tooling():
+    workflow = _workflow("ci.yml")
+    job = workflow["jobs"]["secrets"]
+    commands = _run_text(job)
+    checkout = next(
+        step for step in job["steps"] if _uses_action(step, "actions/checkout")
+    )
+
+    assert checkout["with"]["fetch-depth"] == "0"
+    assert 'GITLEAKS_VERSION: "8.30.0"' in (
+        WORKFLOWS.joinpath("ci.yml").read_text(encoding="utf-8")
+    )
+    assert "79a3ab579b53f71efd634f3aaf7e04a0fa0cf206b7ed434638d1547a2470a66e" in str(
+        job
+    )
+    assert "sha256sum --check" in commands
+    assert 'gitleaks" git . --redact=100 --verbose' in commands
+
+
 def test_artifact_smoke_matrix_matches_every_supported_python():
     with (REPO_ROOT / "pyproject.toml").open("rb") as stream:
         project = tomllib.load(stream)["project"]

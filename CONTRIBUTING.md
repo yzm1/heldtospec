@@ -46,6 +46,17 @@ python -m twine check dist/*
 Use `ruff format .` and `ruff check --fix .` for mechanical formatting and safe
 lint fixes. Review automated changes before committing them.
 
+Changes that add credentials, authentication examples, or generated fixtures
+should also run the full-history secret scan after installing Gitleaks 8.30.0:
+
+```bash
+gitleaks git . --redact=100 --verbose
+```
+
+The repository's `.gitleaksignore` contains fingerprint-specific exceptions
+for reviewed synthetic fixtures. Do not replace them with path-wide or
+rule-wide exclusions.
+
 Install both local hook stages once per checkout:
 
 ```bash
@@ -97,6 +108,8 @@ python -m quivra -c examples/ex_basic.yaml --validate-config
 - Regenerate the Boundver lock only for an intentional public-boundary change,
   and explain the compatibility impact in the pull request.
 - Do not weaken or skip a failing quality gate to make a change pass.
+- Never commit live credentials, customer data, or other private material,
+  including in examples or commits that are later deleted.
 
 By submitting a contribution, you represent that you have the right to submit
 it and agree that it will be licensed under the project's

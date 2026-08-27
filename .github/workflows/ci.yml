@@ -572,6 +572,34 @@ jobs:
           path: dependency-audit/
           if-no-files-found: error
 
+  secrets:
+    name: Full-history secret scan
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      # Gitleaks scans every reachable commit, so a shallow checkout is not
+      # sufficient even when the pull-request diff itself looks clean.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Install checksum-verified Gitleaks
+        env:
+          GITLEAKS_VERSION: "8.30.0"
+          GITLEAKS_LINUX_X64_SHA256: "79a3ab579b53f71efd634f3aaf7e04a0fa0cf206b7ed434638d1547a2470a66e"
+        run: |
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl --fail --location --silent --show-error \
+            --output "$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_LINUX_X64_SHA256}  ${archive}" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" version
+
+      - name: Scan every reachable commit
+        run: |
+          "$RUNNER_TEMP/gitleaks" git . --redact=100 --verbose
+
   benchmark:
     name: Performance regression
     timeout-minutes: 30

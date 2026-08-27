@@ -44,3 +44,11 @@ will publish an advisory and release notes describing the impact and resolution
 without exposing unnecessary exploit details.
 
 Thank you for helping keep Quivra and its users safe.
+
+## Repository secret scanning
+
+Continuous integration scans the complete reachable Git history with Gitleaks,
+not only the current checkout. The committed exceptions are limited to exact
+fingerprints for reviewed synthetic fixtures. A secret remains recoverable from
+Git history even after its file is changed or deleted; if a real secret is ever
+committed, revoke it immediately before considering any history rewrite.

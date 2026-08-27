@@ -97,3 +97,22 @@ def test_sensitive_repository_files_have_an_owner():
     assert "* @yzm1" in codeowners
     assert "/.github/ @yzm1" in codeowners
     assert "/SECURITY.md @yzm1" in codeowners
+
+
+def test_secret_scan_exceptions_are_exact_reviewed_fingerprints():
+    ignore_file = REPO_ROOT / ".gitleaksignore"
+    entries = {
+        line
+        for line in ignore_file.read_text(encoding="utf-8").splitlines()
+        if line and not line.startswith("#")
+    }
+
+    assert entries == {
+        "468ead6d232013acb97c60e5598b2b3a5317a9ee:tests/unit/test_redaction.py:generic-api-key:23",
+        "553e5aace6af8db25e220f080adf4c9d14ca8106:docs/AUDIT_BY_FILE.md:generic-api-key:852",
+        "553e5aace6af8db25e220f080adf4c9d14ca8106:docs/AUDIT_BY_FILE.md:generic-api-key:853",
+        "553e5aace6af8db25e220f080adf4c9d14ca8106:tests/unit/test_credential_masking.py:generic-api-key:21",
+        "3dd23d6d244342d9bfb9068bc5598f0e61f129b0:examples/custom_providers/vault.py:generic-api-key:210",
+        "e2f26e17203d5e566f4c0c601687cfa7d92adf0d:tests/unit/test_redaction.py:generic-api-key:40",
+        "089c04faa5514b6d5575f18335a93a8ddb0ecde9:docs/plans/PLAN_log_redaction.md:generic-api-key:75",
+    }
