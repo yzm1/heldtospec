@@ -68,6 +68,20 @@ def test_source_manifest_includes_community_files():
         assert f"include {relative}" in manifest
 
 
+def test_release_readiness_tracks_every_pinned_tool_profile():
+    checker = (REPO_ROOT / "tools" / "verify_release_readiness.py").read_text(
+        encoding="utf-8"
+    )
+
+    for relative in (
+        "requirements/ci-tools.txt",
+        "requirements/quality-tools.txt",
+        "requirements/release-tools.txt",
+    ):
+        assert (REPO_ROOT / relative).is_file(), f"missing {relative}"
+        assert f'"{relative}"' in checker
+
+
 def test_issue_entry_points_route_support_and_security_safely():
     config = yaml.safe_load(
         (REPO_ROOT / ".github/ISSUE_TEMPLATE/config.yml").read_text(encoding="utf-8")

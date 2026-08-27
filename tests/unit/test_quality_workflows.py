@@ -97,6 +97,8 @@ def test_dependency_audit_covers_every_shipped_project_and_keeps_evidence():
     assert '--requirement "$requirements"' in commands
     assert "|| status=1" in commands
     assert 'exit "$status"' in commands
+    assert "requirements/ci-tools.txt" in commands
+    assert "pip install pip-audit" not in commands
 
     upload = next(
         step for step in job["steps"] if _uses_action(step, "actions/upload-artifact")
@@ -258,6 +260,23 @@ def test_coverage_job_enforces_all_documented_dimensions():
     assert "diff-cover coverage.xml" in commands
     assert "--fail-under=95" in commands
     assert "-W error" in commands
+    assert "requirements/ci-tools.txt" in commands
+    assert "pip install pytest-cov diff-cover" not in commands
+
+
+def test_ci_executables_are_exactly_pinned():
+    requirements = (
+        REPO_ROOT.joinpath("requirements", "ci-tools.txt")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    )
+    pins = {line for line in requirements if line and not line.startswith("#")}
+
+    assert pins == {
+        "diff-cover==10.5.1",
+        "pip-audit==2.10.1",
+        "pytest-cov==7.1.0",
+    }
 
 
 def test_release_publishing_is_manual_protected_and_uses_verified_files():

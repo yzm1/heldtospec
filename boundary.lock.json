@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/yzm1/boundver/v0.13.0/spec/boundary.lock.schema.json",
   "schema": "boundary-lock/v3",
   "config_contract": "boundver-semantic-config/v2",
-  "config_digest": "2e1885218fa4f1f55de0425c08c8af79234056b0471176c4bc8ca2f01c2ee732",
+  "config_digest": "7b9535729baebe86431de7ad62a30f6e20daebce0ff278a7a5f4fd34be029388",
   "project": "quivra",
   "components": {
     "quivra": {
@@ -229,9 +229,9 @@
       ],
       "external_consumers": [],
       "fingerprints": {
-        "exact": "258f2fa9cd3f2e821b816adb61484bb5449adeea71614fbc94471aedb2aac825",
+        "exact": "4c802c9bb9544fafa3f125bbb6511ae79e7ac8f6b2e22f0d3c49b205b3fe2fe9",
         "behavior": null,
-        "boundary": "537ebf01ec582baf8cd97d52058cb08ffc2f78c9f3befd33b033a27e284a9499",
+        "boundary": "ac53f30334b5e9bfa0939c611c217b8a881efe1c6f6ac958b139fcf1ef0d29f5",
         "compat": null
       },
       "semver": {
@@ -251,9 +251,9 @@
       ],
       "external_consumers": [],
       "fingerprints": {
-        "exact": "698c518dc87a500270c36489009cb2c9f0353b223c98ec2ced1b8d451f9512b6",
+        "exact": "5412a4b06d68bc8495b9e71a46288b390f79bb0c58ff1c9a901cac3368a7ee8a",
         "behavior": null,
-        "boundary": "f56e2b2c979cae92c64d2c14767de05f1e6061955c7c26498d9c68164bde1479",
+        "boundary": "91b3747368be63a24ec29e26d0071c1b7e889b6659dc3cb222101080d572cc9e",
         "compat": null
       },
       "semver": {
@@ -273,9 +273,9 @@
         "project-maintainers"
       ],
       "fingerprints": {
-        "exact": "935d0d1157f2aa97e0ffb11339c549703e2af677d3beb428a847fd4ecbc78561",
+        "exact": "0e4e362a4f4329f06875d83287746ec391fa79db62eb11f47a11c28b41bbe4c6",
         "behavior": null,
-        "boundary": "e0be7f075f50819871edea762f74c247d14cbf52ecf9e14d457393f92ccd52aa",
+        "boundary": "3878c7109174201171acdec73c4ec9eebec1501b180050ce82458c3a34e93b60",
         "compat": null
       },
       "semver": {
@@ -391,12 +391,12 @@
         "quality-tooling",
         "release-automation"
       ],
-      "fingerprint": "4010a628cfa36a63a2875ef083a6b9177246beb2a7415b69f95fe3239c58d939",
+      "fingerprint": "7aad0ab029fea07ca087085a982383eb97a3eafdb2ddfd6b00c6b13014da9dd3",
       "component_digests": {
         "benchmark-contract": "f15146b238dd65d9b655c412ef72b386bb5f8798ced41a60e23d558b4e52c3e0",
-        "ci-tool-profile": "698c518dc87a500270c36489009cb2c9f0353b223c98ec2ced1b8d451f9512b6",
-        "quality-tooling": "258f2fa9cd3f2e821b816adb61484bb5449adeea71614fbc94471aedb2aac825",
-        "release-automation": "935d0d1157f2aa97e0ffb11339c549703e2af677d3beb428a847fd4ecbc78561"
+        "ci-tool-profile": "5412a4b06d68bc8495b9e71a46288b390f79bb0c58ff1c9a901cac3368a7ee8a",
+        "quality-tooling": "4c802c9bb9544fafa3f125bbb6511ae79e7ac8f6b2e22f0d3c49b205b3fe2fe9",
+        "release-automation": "0e4e362a4f4329f06875d83287746ec391fa79db62eb11f47a11c28b41bbe4c6"
       }
     }
   }

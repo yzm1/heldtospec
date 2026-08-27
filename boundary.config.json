@@ -229,7 +229,7 @@
       "consumers": ["release-automation"],
       "boundary": {
         "provider": "path-hash",
-        "paths": ["quality-tools.txt", "release-tools.txt"]
+        "paths": ["ci-tools.txt", "quality-tools.txt", "release-tools.txt"]
       }
     },
     "release-automation": {

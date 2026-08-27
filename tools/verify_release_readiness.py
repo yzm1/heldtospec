@@ -89,6 +89,7 @@ def _profile_failures(root: Path) -> list[str]:
     failures: list[str] = []
     for relative in (
         "requirements/quality-tools.txt",
+        "requirements/ci-tools.txt",
         "requirements/release-tools.txt",
     ):
         path = root / relative
