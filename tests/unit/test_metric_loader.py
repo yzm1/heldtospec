@@ -1,4 +1,5 @@
 # tests/unit/test_metric_loader.py
+import importlib
 import logging
 import sys
 from importlib.metadata import EntryPoint
@@ -316,13 +317,28 @@ def test_cached_plain_module_restores_registration_without_package_walk(monkeypa
     module = ModuleType(module_name)
     monkeypatch.setitem(sys.modules, module_name, module)
     monkeypatch.setattr(
-        "quivra.metric_loader.importlib.import_module", lambda _name: module
-    )
-    monkeypatch.setattr(
         "quivra.metric_loader._has_registered_metrics", lambda _name: False
     )
     restore = MagicMock()
     monkeypatch.setattr("quivra.metric_loader._restore_or_reload", restore)
+
+    # Replace the `importlib` *binding inside metric_loader*, not
+    # `importlib.import_module` itself.
+    #
+    # `quivra.metric_loader.importlib` is the one shared `importlib` module
+    # object, so patching its `import_module` attribute swaps the function
+    # process-wide - including for pytest's own monkeypatch machinery. The next
+    # `setattr` then resolved "quivra" through the stub, got this test's fake
+    # module back, and failed with
+    #   AttributeError: 'module' object at quivra.metric_loader
+    #                   has no attribute 'metric_loader'
+    # which reads as a problem with metric_loader and is really this test
+    # sawing off the branch it is sitting on. Patching the attribute on the
+    # module under test confines the stub to it, and is order-independent.
+    monkeypatch.setattr(
+        "quivra.metric_loader.importlib",
+        SimpleNamespace(import_module=lambda _name: module, reload=importlib.reload),
+    )
 
     _load_metrics_from_package_or_module(module_name)
 

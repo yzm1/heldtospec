@@ -1,4 +1,5 @@
 # tests/conftest.py
+import logging
 import os
 import sys
 
@@ -577,3 +578,63 @@ def st_valid_config(draw):
         ],
     }
     return config
+
+
+@pytest.fixture(autouse=True)
+def _restore_logging_state():
+    """Undo any logging reconfiguration a test performs.
+
+    `quivra.log.configure_logging` sets `logger.propagate = False` and installs
+    its own handlers with `basicConfig(force=True)`. That is correct for the CLI
+    - it stops double-logging through root - and poisonous for a test session:
+    `caplog` attaches to the *root* logger, so once a test has run the CLI's
+    logging setup, every later test asserting on a warning sees nothing and
+    fails on an assertion about a message that was in fact emitted.
+
+    The failures were order-dependent, which is why they looked mysterious: 38 of
+    them under `-p no:randomly` locally, a different 4 under the random ordering
+    CI uses, and every one of them passing when run alone. Restoring state per
+    test fixes the whole class rather than whichever test happened to be the
+    poisoner today.
+    """
+    quivra_logger = logging.getLogger("quivra")
+    root = logging.getLogger()
+    saved = (
+        quivra_logger.handlers[:],
+        quivra_logger.propagate,
+        quivra_logger.level,
+        quivra_logger.disabled,
+        root.handlers[:],
+        root.level,
+    )
+    # Force propagation *on* rather than merely restoring it. Test modules are
+    # all imported during collection, so a module-level call to
+    # `configure_logging` sets `propagate = False` before any fixture runs -
+    # and a fixture that only saves-and-restores then faithfully preserves the
+    # broken state. `caplog` attaches to the root logger, so without
+    # propagation its `.text` is empty and every warning assertion fails.
+    # Both of these are forced, not merely restored. A save-and-restore fixture
+    # preserves whatever state it first observed, and by the time any fixture
+    # runs the damage is already done - test modules are all imported during
+    # collection, and `configure_logging` runs at import in some of them.
+    #
+    # Measured across a full run: `propagate` was False and, more subtly, the
+    # logger's own level had been raised to 40 (ERROR). A WARNING record is
+    # dropped at the logger before it can propagate anywhere, so `caplog.text`
+    # came back empty and 35 assertions about warnings that *were* emitted
+    # failed. Level and propagation both have to be permissive; `caplog` and its
+    # `at_level` then decide what is actually captured.
+    quivra_logger.propagate = True
+    quivra_logger.setLevel(logging.DEBUG)
+    quivra_logger.disabled = False
+    try:
+        yield
+    finally:
+        (
+            quivra_logger.handlers[:],
+            quivra_logger.propagate,
+            quivra_logger.level,
+            quivra_logger.disabled,
+            root.handlers[:],
+            root.level,
+        ) = saved
