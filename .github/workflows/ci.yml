@@ -648,6 +648,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # The comparison commit must be available locally so both sides can
+          # run on this exact runner instead of comparing unlike machines.
+          fetch-depth: 0
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
@@ -659,10 +663,38 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[memory]"
 
-      - name: Run benchmark gate
+      - name: Resolve the comparison commit
+        env:
+          EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          python benchmarks/ci_runner.py --profile pr --output benchmark_results.json
-          python benchmarks/check_regression.py --current benchmark_results.json --baseline benchmarks/benchmark_baseline.json --tolerance-percent 35
+          base_sha="$EVENT_BASE_SHA"
+          if [[ -z "$base_sha" || "$base_sha" =~ ^0+$ ]]; then
+            base_sha=$(git rev-parse HEAD^)
+          fi
+          git cat-file -e "${base_sha}^{commit}"
+          git worktree add --detach "$GITHUB_WORKSPACE/.benchmark-base" "$base_sha"
+
+      - name: Measure the comparison commit on this runner
+        run: |
+          export PYTHONPATH="$GITHUB_WORKSPACE/.benchmark-base/src"
+          python -c "import pathlib, quivra; assert pathlib.Path(quivra.__file__).is_relative_to(pathlib.Path('$PYTHONPATH'))"
+          python benchmarks/ci_runner.py \
+            --profile pr \
+            --data-dir "$RUNNER_TEMP/quivra-benchmark-data" \
+            --output benchmark_base_results.json
+
+      - name: Measure and gate the proposed commit on this runner
+        run: |
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          python -c "import pathlib, quivra; assert pathlib.Path(quivra.__file__).is_relative_to(pathlib.Path('$PYTHONPATH'))"
+          python benchmarks/ci_runner.py \
+            --profile pr \
+            --data-dir "$RUNNER_TEMP/quivra-benchmark-data" \
+            --output benchmark_results.json
+          python benchmarks/check_regression.py \
+            --current benchmark_results.json \
+            --baseline benchmark_base_results.json \
+            --tolerance-percent 35
 
       - name: Upload benchmark report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -670,4 +702,6 @@ jobs:
         with:
           retention-days: 14
           name: benchmark-results
-          path: benchmark_results.json
+          path: |
+            benchmark_base_results.json
+            benchmark_results.json

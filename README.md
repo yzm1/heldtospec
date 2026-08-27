@@ -70,7 +70,7 @@ For more details, see [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
 | **Extensible plug-ins** | Add metrics, sources, scopes, hooks, and outputs without patching core. |
 | **Flexible scopes** | Run per-column, grouped, row, table, range, window, sample, partition, and correlation checks. |
 | **Automation contract** | Use versioned structured results and documented exit codes in CI and orchestrated jobs. |
-| **Measured regressions** | Compare committed performance baselines in blocking and scheduled benchmark suites. |
+| **Measured regressions** | Compare base and proposed commits on the same CI runner; scheduled suites retain longitudinal histories. |
 
 ## Is Quivra a fit?
 

@@ -49,6 +49,9 @@ gate and a TestPyPI rehearsal pass; no release date is committed.
   core.
 - Documentation examples, CLI inventories, config schema, metric inventory,
   plugin scaffold, and public imports are checked against the implementation.
+- Blocking performance checks compare the base and proposed commits on the
+  same runner, dependency environment, generated inputs, and filesystem rather
+  than treating a machine-specific snapshot as a portable performance budget.
 - Obsolete implementation plans and internal audit transcripts were removed;
   the repository now ships only current guides and accepted decision records.
 

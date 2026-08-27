@@ -160,6 +160,31 @@ def test_installed_artifacts_execute_and_assert_a_real_quickstart():
         assert 'payload[0]["value"] == 2' in commands
 
 
+def test_pr_benchmarks_compare_base_and_current_on_the_same_runner():
+    job = _workflow("ci.yml")["jobs"]["benchmark"]
+    commands = _run_text(job)
+    checkout = next(
+        step for step in job["steps"] if _uses_action(step, "actions/checkout")
+    )
+    upload = next(
+        step for step in job["steps"] if _uses_action(step, "actions/upload-artifact")
+    )
+
+    assert checkout["with"]["fetch-depth"] == "0"
+    assert "github.event.pull_request.base.sha || github.event.before" in str(job)
+    assert "git worktree add --detach" in commands
+    assert 'git worktree add --detach "$GITHUB_WORKSPACE/.benchmark-base"' in commands
+    assert 'export PYTHONPATH="$GITHUB_WORKSPACE/.benchmark-base/src"' in commands
+    assert 'export PYTHONPATH="$GITHUB_WORKSPACE/src"' in commands
+    assert commands.count("assert pathlib.Path(quivra.__file__).is_relative_to") == 2
+    assert "--baseline benchmark_base_results.json" in commands
+    assert "benchmarks/benchmark_baseline.json" not in commands
+    assert set(upload["with"]["path"].splitlines()) == {
+        "benchmark_base_results.json",
+        "benchmark_results.json",
+    }
+
+
 def test_ci_builds_once_then_consumers_download_exact_artifacts():
     workflow = _workflow("ci.yml")
     package = workflow["jobs"]["package"]

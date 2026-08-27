@@ -54,12 +54,19 @@ focused and extended workload in `benchmark_manifest.json`; a unit test rejects
 an unassigned new script or unknown workload.
 
 The profiles generate inputs under `benchmarks/data/`, print timing and
-peak-memory measurements, and write a versioned JSON report. Only the PR
-profile is compared with the committed machine-specific baseline at
-`benchmarks/benchmark_baseline.json`. Scheduled profiles also compare against
-the previous successful run on the same runner class with a wider tolerance.
+peak-memory measurements, and write a versioned JSON report. CI runs the PR
+profile once against the pull request's base commit and once against the
+proposed commit on the same runner, with the same dependency environment and
+generated inputs. This paired comparison avoids treating differences between a
+developer machine and a GitHub-hosted runner as code regressions. On a push to
+`main`, the comparison commit is the prior revision. Scheduled profiles compare
+against the previous successful run on the same runner class with a wider
+tolerance.
 
-Compare that output with the committed baseline:
+The committed `benchmark_baseline.json` remains a complete local reference and
+guards the metric contract, but it is not CI's performance comparator. A local
+comparison is useful only when the current run and snapshot came from a
+meaningfully equivalent environment:
 
 ```bash
 python benchmarks/check_regression.py
@@ -199,5 +206,7 @@ For results intended to update a baseline:
 6. Treat timing and peak memory as lower-is-better measurements; explicitly
    mark any throughput measurement as higher-is-better.
 
-Do not copy a result between unlike runners. Establish or refresh a baseline
-on the same runner class used for the blocking regression job.
+Do not copy a result between unlike runners. For a durable local reference,
+establish or refresh a baseline on the same runner class and dependency
+environment. The blocking CI gate enforces this automatically with paired
+base/current runs.
