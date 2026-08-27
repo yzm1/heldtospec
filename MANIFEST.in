@@ -13,7 +13,10 @@ include NOTICE
 # Community and contribution files
 include CODE_OF_CONDUCT.md
 include CONTRIBUTING.md
+include GOVERNANCE.md
 include SECURITY.md
+include SUPPORT.md
+include CITATION.cff
 
 # Example configuration files
 recursive-include examples *.yaml *.json *.csv

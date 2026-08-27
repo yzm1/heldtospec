@@ -4,6 +4,11 @@ Thanks for helping improve Quivra. Changes should preserve the public API,
 configuration schema, CLI behavior, and plugin contracts unless the change is
 an intentional, documented compatibility break.
 
+Before starting work, search the existing issues and pull requests. Use the
+repository's issue forms for bugs, feature proposals, and questions. Discuss a
+significant feature, architecture change, or compatibility break in an issue
+before investing in an implementation.
+
 ## Development setup
 
 Quivra supports Python 3.10 through 3.14. Create an isolated environment and
@@ -93,9 +98,15 @@ python -m quivra -c examples/ex_basic.yaml --validate-config
   and explain the compatibility impact in the pull request.
 - Do not weaken or skip a failing quality gate to make a change pass.
 
+By submitting a contribution, you represent that you have the right to submit
+it and agree that it will be licensed under the project's
+[Apache License 2.0](LICENSE).
+
 See the [development guide](docs/DEVELOPMENT.md) for architecture and extension
 details and the [quality standard](docs/QUALITY_STANDARD.md) for release
-invariants.
+invariants. [GOVERNANCE.md](GOVERNANCE.md) explains how project decisions and
+maintainer responsibilities work, and [SUPPORT.md](SUPPORT.md) routes help
+requests.
 
 ## Reporting bugs and security issues
 

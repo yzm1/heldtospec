@@ -10,6 +10,9 @@ readme = "README.md"
 authors = [
   { name = "Yali Zak-Malkin / Horizon Scanning Lab", email = "yalizakmalkin@gmail.com" },
 ]
+maintainers = [
+  { name = "Yali Zak-Malkin", email = "yalizakmalkin@gmail.com" },
+]
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.10"
@@ -168,6 +171,9 @@ dev = [
 
 [project.urls]
 Homepage = "https://github.com/yzm1/quivra"
+Changelog = "https://github.com/yzm1/quivra/blob/main/CHANGELOG.md"
+Documentation = "https://github.com/yzm1/quivra/tree/main/docs"
+Issues = "https://github.com/yzm1/quivra/issues"
 Repository = "https://github.com/yzm1/quivra"
 
 [project.scripts]

@@ -69,7 +69,10 @@ def test_documentation_files_in_sdist():
         "CHANGELOG.md",
         "CODE_OF_CONDUCT.md",
         "CONTRIBUTING.md",
+        "GOVERNANCE.md",
         "SECURITY.md",
+        "SUPPORT.md",
+        "CITATION.cff",
     ]
 
     # Check sdist contents
@@ -162,6 +165,11 @@ def test_manifest_in_exists():
     assert "include NOTICE" in content, "MANIFEST.in should include NOTICE"
     assert "include README.md" in content, "MANIFEST.in should include README.md"
     assert "include CHANGELOG.md" in content, "MANIFEST.in should include CHANGELOG.md"
+    assert "include GOVERNANCE.md" in content, (
+        "MANIFEST.in should include GOVERNANCE.md"
+    )
+    assert "include SUPPORT.md" in content, "MANIFEST.in should include SUPPORT.md"
+    assert "include CITATION.cff" in content, "MANIFEST.in should include CITATION.cff"
 
     # Check for examples
     assert "recursive-include examples" in content, (

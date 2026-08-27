@@ -1,12 +1,17 @@
 # Quivra  
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+[![CI](https://github.com/yzm1/quivra/actions/workflows/ci.yml/badge.svg)](https://github.com/yzm1/quivra/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://www.python.org/)
 [![Status](https://img.shields.io/badge/status-development-orange)](https://github.com/yzm1/quivra)
 
 *Aim fast. Measure true.*
 
 > **Quivra** bundles every file, join, and metric you need into one lightning-fast quality-scoring pipeline—powered by [Polars](https://www.pola.rs/) and declared in plain YAML.
+
+> Quivra is pre-1.0 software under active development. Install it from source
+> using the quick start below and expect compatibility changes to be documented
+> in the [changelog](CHANGELOG.md).
 
 ---
 
@@ -323,12 +328,22 @@ validate:
 
 ## Contributing
 
-1. Fork & clone: `git clone https://github.com/yzm1/quivra.git`
-2. Install dev dependencies: `pip install -e ".[dev]"`
-3. Run tests: `pytest`
-4. Submit a PR
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the full
+development setup, required checks, compatibility expectations, and pull-request
+process.
 
 We use **Ruff** for formatting and linting.
+
+---
+
+## Community and project policies
+
+- [Support](SUPPORT.md)
+- [Contributing](CONTRIBUTING.md)
+- [Governance](GOVERNANCE.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Security](SECURITY.md)
+- [Citation](CITATION.cff)
 
 ---
 

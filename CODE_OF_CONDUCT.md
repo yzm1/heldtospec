@@ -26,7 +26,15 @@ This code of conduct applies to project spaces (issues, pull requests, discussio
 
 If you experience or witness unacceptable behavior, please report it privately.
 
-- Preferred contact: open a **private** security report as described in [SECURITY.md](SECURITY.md), and include “Code of Conduct” in the subject.
+- Email [yalizakmalkin@gmail.com](mailto:yalizakmalkin@gmail.com?subject=%5BQuivra%20Code%20of%20Conduct%5D)
+  with a subject beginning `[Quivra Code of Conduct]`.
+- Include links or screenshots, the relevant dates, and any witnesses when it is
+  safe to do so.
+
+Reports will be handled as confidentially as practical. If a report involves a
+maintainer, it should be reviewed by an uninvolved maintainer when one is
+available. Security vulnerabilities should follow [SECURITY.md](SECURITY.md)
+instead.
 
 ## Enforcement
 
