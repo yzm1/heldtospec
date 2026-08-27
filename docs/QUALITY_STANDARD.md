@@ -129,10 +129,13 @@ an architecture change, not a way to make the percentage move.
 
 ## CI topology
 
-- **Every pull request and push to `main`:** lint/format, typing, docs,
-  schema/API compatibility, the full test matrix, coverage, reproducible core
-  and satellite builds, installed-artifact smoke tests on every supported
-  Python, strict dependency audits, and the small performance regression suite.
+- **Every pull request and push to `main`:** Linux lint/format, typing, docs,
+  schema/API compatibility, the full supported-Python test matrix, coverage,
+  reproducible core and satellite builds, installed-artifact smoke tests on
+  every supported Python, strict dependency audits, and the small performance
+  regression suite. Windows/macOS endpoint coverage runs for public repositories
+  and on manual dispatch so private-repository billing does not multiply every
+  push.
 - **Nightly:** the warning-clean suite with all optional connectors, expanded
   property campaigns, a large streaming-memory regression run, comprehensive
   scale/stress/difficult-data families, and local SQLite, DuckDB, and streaming

@@ -103,6 +103,7 @@ def test_dependency_audit_covers_every_shipped_project_and_keeps_evidence():
     )
     assert upload["if"] == "always()"
     assert upload["with"] == {
+        "retention-days": "14",
         "name": "dependency-audit-evidence-${{ matrix.python-version }}",
         "path": "dependency-audit/",
         "if-no-files-found": "error",
@@ -395,13 +396,19 @@ def test_quality_standard_ci_topology_matches_workflows():
     nightly_commands = "\n".join(_run_text(job) for job in nightly["jobs"].values())
 
     assert {"push", "pull_request"} <= set(ci["on"])
-    assert all("if" not in job for job in ci["jobs"].values())
+    conditional = {name for name, job in ci["jobs"].items() if "if" in job}
+    assert conditional == {"cross-platform"}
+    assert (
+        "github.event_name == 'workflow_dispatch'" in ci["jobs"]["cross-platform"]["if"]
+    )
     assert "Every pull request and push to `main`" in normalized_topology
     assert "satellite builds" in normalized_topology
     assert "every supported Python" in normalized_topology
 
     claims_prerelease_audit = "dependency pre-release compatibility" in topology
-    implements_prerelease_audit = "--pre" in nightly_commands
+    implements_prerelease_audit = bool(
+        re.search(r"(?:^|\s)--pre(?:\s|$)", nightly_commands)
+    )
     assert claims_prerelease_audit == implements_prerelease_audit
     assert "all optional connectors" in normalized_topology
     assert ".[dev,all]" in nightly_commands
