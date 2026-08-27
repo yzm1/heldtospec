@@ -12,8 +12,8 @@ body:
     id: what-happened
     attributes:
       label: What happened?
-      description: What did you observe?
-      placeholder: Describe the bug and expected behavior.
+      description: Describe the observed behavior and the behavior you expected.
+      placeholder: Tell us what went wrong and what should have happened instead.
     validations:
       required: true
 
@@ -30,6 +30,13 @@ body:
       required: true
 
   - type: textarea
+    id: minimal-config
+    attributes:
+      label: Minimal configuration or sample
+      description: Paste the smallest safe configuration or synthetic data that reproduces the problem. Remove all secrets and private data.
+      render: yaml
+
+  - type: textarea
     id: logs
     attributes:
       label: Logs / stack traces
@@ -40,22 +47,37 @@ body:
     id: version
     attributes:
       label: Quivra version
-      placeholder: e.g. 0.1.0
+      description: Run `quivra --version`, or provide the commit SHA for a source checkout.
+      placeholder: e.g. 0.3.0 or abc1234
+    validations:
+      required: true
 
   - type: input
     id: python
     attributes:
       label: Python version
       placeholder: e.g. 3.12
+    validations:
+      required: true
 
   - type: input
     id: os
     attributes:
       label: OS
       placeholder: e.g. Debian 13, macOS 14, Windows 11
+    validations:
+      required: true
 
   - type: textarea
     id: additional
     attributes:
       label: Additional context
       description: Anything else that might help.
+
+  - type: checkboxes
+    id: conduct
+    attributes:
+      label: Code of Conduct
+      options:
+        - label: I agree to follow this project's Code of Conduct.
+          required: true

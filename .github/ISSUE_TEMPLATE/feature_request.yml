@@ -20,6 +20,12 @@ body:
       required: true
 
   - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility impact
+      description: Could this change an existing API, CLI command, configuration, plugin, output, or performance contract?
+
+  - type: textarea
     id: alternatives
     attributes:
       label: Alternatives
@@ -30,3 +36,11 @@ body:
     attributes:
       label: Additional context
       description: Links, screenshots, examples, etc.
+
+  - type: checkboxes
+    id: conduct
+    attributes:
+      label: Code of Conduct
+      options:
+        - label: I agree to follow this project's Code of Conduct.
+          required: true

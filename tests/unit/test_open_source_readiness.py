@@ -58,3 +58,42 @@ def test_source_manifest_includes_community_files():
 
     for relative in COMMUNITY_FILES:
         assert f"include {relative}" in manifest
+
+
+def test_issue_entry_points_route_support_and_security_safely():
+    config = yaml.safe_load(
+        (REPO_ROOT / ".github/ISSUE_TEMPLATE/config.yml").read_text(encoding="utf-8")
+    )
+
+    assert config["blank_issues_enabled"] is False
+    contact_urls = {link["url"] for link in config["contact_links"]}
+    assert "https://github.com/yzm1/quivra/security/policy" in contact_urls
+    assert "https://github.com/yzm1/quivra/blob/main/SUPPORT.md" in contact_urls
+
+
+def test_issue_forms_are_parseable_and_require_conduct_acknowledgement():
+    template_root = REPO_ROOT / ".github/ISSUE_TEMPLATE"
+    forms = sorted(template_root.glob("*.yml"))
+
+    assert {path.name for path in forms} == {
+        "bug_report.yml",
+        "config.yml",
+        "feature_request.yml",
+        "question.yml",
+    }
+    for path in forms:
+        if path.name == "config.yml":
+            continue
+        form = yaml.safe_load(path.read_text(encoding="utf-8"))
+        assert {"name", "description", "body"} <= set(form)
+        ids = [item["id"] for item in form["body"] if "id" in item]
+        assert len(ids) == len(set(ids)), f"duplicate field ID in {path.name}"
+        assert "conduct" in ids
+
+
+def test_sensitive_repository_files_have_an_owner():
+    codeowners = (REPO_ROOT / ".github/CODEOWNERS").read_text(encoding="utf-8")
+
+    assert "* @yzm1" in codeowners
+    assert "/.github/ @yzm1" in codeowners
+    assert "/SECURITY.md @yzm1" in codeowners

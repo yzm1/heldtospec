@@ -1,0 +1,8 @@
+# The maintainer reviews all changes while the project has a single-owner team.
+* @yzm1
+
+# Keep repository policy and automation changes explicitly owned.
+/.github/ @yzm1
+/CODE_OF_CONDUCT.md @yzm1
+/GOVERNANCE.md @yzm1
+/SECURITY.md @yzm1

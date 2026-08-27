@@ -16,3 +16,17 @@ body:
     attributes:
       label: Context
       description: What have you tried? Include config snippets or commands if relevant.
+
+  - type: input
+    id: version
+    attributes:
+      label: Quivra version
+      description: Run `quivra --version`, or provide the commit SHA for a source checkout.
+
+  - type: checkboxes
+    id: conduct
+    attributes:
+      label: Code of Conduct
+      options:
+        - label: I agree to follow this project's Code of Conduct.
+          required: true
