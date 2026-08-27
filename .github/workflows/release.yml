@@ -33,7 +33,7 @@ jobs:
           cache: "pip"
 
       - name: Verify release readiness
-        run: python tools/verify_release_readiness.py
+        run: python tools/verify_release_readiness.py --candidate
 
       - name: Build the candidate and an independent reproduction
         run: |

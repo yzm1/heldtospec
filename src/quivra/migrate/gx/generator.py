@@ -106,13 +106,8 @@ def generate_config(
         check_def = ExpectationMapper.map(exp.type, exp.kwargs)
         if check_def is None:
             unsupported.append(exp)
-            # Unsupported expectations are tracked here and reported by the
-            # CLI, but deliberately not written into the config: a plain
-            # dict -> yaml.dump cannot carry comments, so the `# TODO: Manual
-            # migration needed for: ...` line that
-            # docs/plans/PLAN_gx_migration.md section 4.3 asked for would need
-            # a round-trip YAML library or post-processing. The user sees the
-            # list on stdout instead. Recorded as IC-75.
+            # Report unsupported expectations instead of writing lossy
+            # comments into the generated configuration.
             continue
 
         supported.append(exp)

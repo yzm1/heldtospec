@@ -34,6 +34,12 @@ def test_release_tag_must_match_the_project_version():
     assert "does not match project version" in result.stderr
 
 
+def test_candidate_requires_unreleased_notes_to_be_promoted():
+    result = _run("--allow-dirty", "--candidate")
+    assert result.returncode == 1
+    assert "still has Unreleased entries" in result.stderr
+
+
 def test_tool_profiles_are_exactly_pinned():
     assert not readiness._profile_failures(REPO_ROOT)
 

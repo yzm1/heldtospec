@@ -28,7 +28,7 @@ Neither workflow uses a long-lived package-index token.
    input. From the clean checkout, run:
 
    ```bash
-   python tools/verify_release_readiness.py
+   python tools/verify_release_readiness.py --candidate
    ```
 
 5. Push the candidate commit and wait for every required CI job to pass.

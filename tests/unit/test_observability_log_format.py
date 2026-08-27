@@ -1,10 +1,7 @@
 """`setup_logging` was a second, dead way to configure logging - and a trap.
 
-Nothing called it. An ast scan across `src/` and `tests/` found zero call
-sites; its only references were its own `def`, the `__init__` re-export, and
-`docs/plans/PLAN_logging_handlers.md:47` - *"Call `setup_logging` in
-`src/quivra/cli/main.py`"* - a plan step never carried out. `cli/log.py`
-grew the real implementation instead.
+Nothing called it. An ast scan across `src/` and `tests/` found zero runtime
+call sites; `cli/log.py` had grown the real implementation instead.
 
 Dead code alone would be a tidy-up. What made it a defect is that the two had
 diverged, and the dead one had none of the fixes the live one had earned. It

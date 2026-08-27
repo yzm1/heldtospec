@@ -33,14 +33,7 @@ def _current_markdown_files() -> list[Path]:
     for root in ("docs", "examples", "packages"):
         files.extend((REPO_ROOT / root).rglob("*.md"))
 
-    excluded_parts = {"plans", "archive"}
-    return [
-        path
-        for path in files
-        if not excluded_parts.intersection(path.parts)
-        and path.name != "AUDIT_BY_FILE.md"
-        and "ADR" not in path.parts
-    ]
+    return [path for path in files if "ADR" not in path.parts]
 
 
 def _accepted_adr_files() -> list[Path]:
@@ -183,59 +176,6 @@ print('__QUIVRA_INPUTS__' + json.dumps({
 
     assert documented_slice == expected_slice
     assert documented_predictor == expected_predictor
-
-
-def test_audit_inventory_matches_the_current_source_tree() -> None:
-    completed = subprocess.run(
-        ["git", "ls-files", "src/quivra/*.py", "src/quivra/**/*.py"],
-        cwd=REPO_ROOT,
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    tracked = {path for path in completed.stdout.splitlines() if path}
-    # Counted from HEAD rather than from the index (`git show :path`). The index
-    # is developer-local mutable state: anything staged - or, in a shared
-    # checkout, an index left behind by another session - makes this disagree
-    # with the committed tree the document describes. It did exactly that here,
-    # reporting 44,726 against a HEAD of 44,828 and a worktree of 44,897, so the
-    # gate failed while the document was correct.
-    #
-    # HEAD is deterministic, matches what the document is committed alongside,
-    # and is identical to the index in CI, where the checkout is clean.
-    committed = subprocess.run(
-        ["git", "show", *(f"HEAD:{path}" for path in sorted(tracked))],
-        cwd=REPO_ROOT,
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    line_count = committed.stdout.count("\n")
-
-    text = (REPO_ROOT / "docs" / "AUDIT_BY_FILE.md").read_text(encoding="utf-8")
-    markers = set(re.findall(r"\*\*Codex rescan — `(src/quivra/[^`]+\.py)`:.*", text))
-    historical = {"src/quivra/builder/utils/prompts.py"}
-    finding_numbers = {
-        int(number)
-        for number in re.findall(r"^\*\*Finding (\d+)\b", text, flags=re.MULTILINE)
-    }
-
-    assert markers - historical == tracked
-    assert historical <= markers
-    assert f"{len(tracked)} tracked files ({line_count:,} lines)" in text
-    assert (
-        f"{len(tracked)} tracked Python files under `src/quivra`, {line_count:,} LOC"
-        in text
-    )
-    assert f"| Current tracked source paths | {len(tracked)} |" in text
-    assert (
-        f"| Current paths with an inline rescan marker | {len(tracked)} of {len(tracked)} |"
-        in text
-    )
-    assert (
-        f"| Numbered findings recorded chronologically | {max(finding_numbers)} |"
-        in text
-    )
 
 
 def test_cli_reference_lists_every_root_option_and_subcommand() -> None:
@@ -838,23 +778,6 @@ def test_current_relative_markdown_links_resolve() -> None:
             if not target:
                 continue
             if not (path.parent / target).resolve().exists():
-                line = text.count("\n", 0, match.start()) + 1
-                missing.append(f"{path.relative_to(REPO_ROOT)}:{line}: {raw_target}")
-    assert not missing
-
-
-def test_archived_relative_markdown_links_resolve() -> None:
-    """Historical status may be stale by design; broken navigation is not."""
-    missing = []
-    pattern = re.compile(r"(?<!!)\[[^]]+\]\(([^)]+)\)")
-    for path in sorted((REPO_ROOT / "docs" / "archive").rglob("*.md")):
-        text = path.read_text(encoding="utf-8")
-        for match in pattern.finditer(text):
-            raw_target = match.group(1).strip().split()[0].strip("<>")
-            if raw_target.startswith(("http://", "https://", "mailto:", "#")):
-                continue
-            target = raw_target.split("#", 1)[0]
-            if target and not (path.parent / target).resolve().exists():
                 line = text.count("\n", 0, match.start()) + 1
                 missing.append(f"{path.relative_to(REPO_ROOT)}:{line}: {raw_target}")
     assert not missing

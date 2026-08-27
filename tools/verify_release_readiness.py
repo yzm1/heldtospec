@@ -20,6 +20,8 @@ _FORBIDDEN_PARTS = {
     "build",
     "dist",
 }
+_INTERNAL_DOC_PREFIXES = ("docs/archive/", "docs/plans/", "plans/")
+_INTERNAL_DOCS = {"docs/AUDIT_BY_FILE.md", "docs/README_DOCS.md"}
 
 
 def _git(root: Path, *args: str) -> list[str]:
@@ -44,7 +46,9 @@ def _project_version(root: Path) -> str:
     return match.group(1)
 
 
-def _identity_failures(root: Path, tag: str | None) -> list[str]:
+def _identity_failures(
+    root: Path, tag: str | None, *, candidate: bool = False
+) -> list[str]:
     version = _project_version(root)
     failures: list[str] = []
     changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
@@ -52,6 +56,18 @@ def _identity_failures(root: Path, tag: str | None) -> list[str]:
         failures.append(f"CHANGELOG.md has no release section for {version}")
     if tag and tag != f"v{version}":
         failures.append(f"tag {tag!r} does not match project version v{version}")
+    if candidate:
+        unreleased = changelog.split("## [Unreleased]", 1)[-1].split("\n## [", 1)[0]
+        entries = [
+            line
+            for line in unreleased.splitlines()
+            if line.strip() and not line.startswith("### ")
+        ]
+        if entries:
+            failures.append(
+                "CHANGELOG.md still has Unreleased entries; move them into the "
+                f"{version} release section"
+            )
     return failures
 
 
@@ -107,10 +123,14 @@ def _hygiene_failures(root: Path) -> list[str]:
             or any(part.endswith(".egg-info") for part in path.parts)
         ):
             failures.append(f"generated artifact is tracked: {raw}")
+        if raw in _INTERNAL_DOCS or raw.startswith(_INTERNAL_DOC_PREFIXES):
+            failures.append(f"maintainer-only document is tracked: {raw}")
     return failures
 
 
-def verify(root: Path, *, tag: str | None, allow_dirty: bool) -> list[str]:
+def verify(
+    root: Path, *, tag: str | None, allow_dirty: bool, candidate: bool = False
+) -> list[str]:
     failures: list[str] = []
     required = (
         "CHANGELOG.md",
@@ -130,7 +150,7 @@ def verify(root: Path, *, tag: str | None, allow_dirty: bool) -> list[str]:
     if failures:
         return failures
 
-    failures.extend(_identity_failures(root, tag))
+    failures.extend(_identity_failures(root, tag, candidate=candidate))
     failures.extend(_boundary_failures(root))
     failures.extend(_profile_failures(root))
     failures.extend(_hygiene_failures(root))
@@ -149,6 +169,11 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Skip only the clean-checkout assertion for local development",
     )
+    parser.add_argument(
+        "--candidate",
+        action="store_true",
+        help="Also require Unreleased changelog entries to be promoted",
+    )
     return parser
 
 
@@ -159,7 +184,12 @@ def main(argv: list[str]) -> int:
     if tag is None and os.environ.get("GITHUB_REF_TYPE") == "tag":
         tag = os.environ.get("GITHUB_REF_NAME")
     try:
-        failures = verify(root, tag=tag, allow_dirty=args.allow_dirty)
+        failures = verify(
+            root,
+            tag=tag,
+            allow_dirty=args.allow_dirty,
+            candidate=args.candidate,
+        )
     except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as error:
         failures = [str(error)]
     if failures:

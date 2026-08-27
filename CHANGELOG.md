@@ -29,6 +29,10 @@ Current milestone: **0.3.0** → TestPyPI validation → **1.0.0** stable produc
 - Blocking line, branch, and changed-line coverage gates; reproducible package
   builds; installed-artifact smoke tests; API-boundary checks; SBOM and
   provenance generation; and scheduled streaming-memory tests.
+- A structural maintainability gate for module size, function size, and branch
+  density, enforced locally and in CI.
+- Boundver v3 behavior, boundary, compatibility, and exact release-integrity
+  slices, plus separate trusted-publishing paths for TestPyPI and PyPI.
 
 ### Changed
 
@@ -42,6 +46,8 @@ Current milestone: **0.3.0** → TestPyPI validation → **1.0.0** stable produc
   core.
 - Documentation examples, CLI inventories, config schema, metric inventory,
   plugin scaffold, and public imports are checked against the implementation.
+- Obsolete implementation plans and internal audit transcripts were removed;
+  the repository now ships only current guides and accepted decision records.
 
 ### Fixed
 
@@ -50,6 +56,8 @@ Current milestone: **0.3.0** → TestPyPI validation → **1.0.0** stable produc
   configured outputs, history, and generated test data.
 - Output renderers now consume the canonical result shape and preserve hostile
   or unusual user values without markup injection or secret disclosure.
+- Help and version commands no longer emit empty-cleanup diagnostics, and
+  config-only validation points users to the real `--validate` option.
 
 ### Security
 

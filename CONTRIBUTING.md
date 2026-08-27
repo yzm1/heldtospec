@@ -30,7 +30,7 @@ request, run the complete local gate:
 python -m ruff check .
 python -m ruff format --check .
 python -m mypy src/
-python -m pytest tests/
+python -m pytest tests/ -W error
 python tools/check_todos.py
 python tools/check_maintainability.py
 python -m mkdocs build --strict
@@ -40,6 +40,13 @@ python -m twine check dist/*
 
 Use `ruff format .` and `ruff check --fix .` for mechanical formatting and safe
 lint fixes. Review automated changes before committing them.
+
+Install both local hook stages once per checkout:
+
+```bash
+pre-commit install --install-hooks
+pre-commit install --hook-type pre-push
+```
 
 ### Tox
 

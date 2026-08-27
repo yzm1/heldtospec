@@ -161,21 +161,23 @@ the live parser reference.
 Public exports are locked by Boundver. Run:
 
 ```bash
-boundver validate-config
-boundver verify --source working-tree --facets boundary
+python -m boundver validate-config
+python -m boundver verify --source working-tree --transitive
 ```
 
-For an intentional API change, update the compatibility documentation and
-regenerate the lock using the instruction in `.github/workflows/ci.yml`.
+The working-tree profile is for local iteration. The pre-commit hook verifies
+the staged index, the pre-push hook verifies `HEAD`, and CI verifies the same
+committed snapshot with `--source head`. For an intentional contract change,
+update the compatibility documentation and regenerate with:
+
+```bash
+python -m boundver generate --source working-tree
+python -m boundver verify --source working-tree --transitive
+```
 
 ## Release verification
 
-Before tagging a release:
-
-1. Run the required checks in `CONTRIBUTING.md` on a clean tree.
-2. Verify the config schema and public-boundary tests.
-3. Build both wheel and sdist with `python -m build`.
-4. Run `python -m twine check dist/*` and install each artifact into a fresh
-   environment for an import and CLI smoke test.
-5. Update `CHANGELOG.md`, then create the tag that matches the version in
-   `pyproject.toml`.
+Use the complete [release runbook](RELEASING.md). It covers the clean-checkout
+gate, reproducible artifacts, installed-candidate smoke tests, TestPyPI
+rehearsal, protected production publishing, attestations, and post-release
+verification.

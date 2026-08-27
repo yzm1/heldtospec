@@ -202,16 +202,6 @@ nav:
       - License: https://github.com/yzm1/quivra/blob/main/LICENSE
       - Changelog: https://github.com/yzm1/quivra/blob/main/CHANGELOG.md
 
-# Keep proposals, archives and maintainer-only notes out of the published site.
-# Without this every file under docs/ is built and search-indexed even when it
-# isn't in the nav, so searching (say) "dbt" returned unimplemented proposals
-# alongside real documentation, with nothing marking which was which.
-exclude_docs: |
-  plans/
-  archive/
-  AUDIT_BY_FILE.md
-  README_DOCS.md
-
 # Validation
 strict: true
 validation:
