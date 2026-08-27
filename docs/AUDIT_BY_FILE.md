@@ -113,7 +113,7 @@ Turning off silent key-dropping exposed defects that had been invisible:
 | Current tracked source paths | 252 |
 | Current paths with an inline rescan marker | 252 of 252 |
 | Historical marker for a deleted path | 1 (`builder/utils/prompts.py`) |
-| Numbered findings recorded chronologically | 478 |
+| Numbered findings recorded chronologically | 479 |
 
 An earlier depth-first pass temporarily left 49 files, the CLI, and
 `evaluator.py` in its queue. The independent rescan subsequently covered every
@@ -16307,3 +16307,31 @@ real schema change is still caught.
 property a caller actually needs — same, differs and broken must be three
 answers, not two. Two cover `--schema-only` in both directions, since a flag that
 never changes the verdict and a flag that hides real changes are both defects.
+
+
+**Finding 479 — VERIFIED CLEAN, no coverage added: `quivra profile` is correct
+and already tested.** Swept the same way as `diff` and `lineage`:
+
+* Failure modes are right — a missing file and an unreadable file both exit 2,
+  matching the loaders (finding 464); an empty dataset exits 0 and is reported as
+  empty, which is a profile, not a failure.
+* `--minimal` genuinely narrows the output rather than being decoration: 1,481
+  characters against 938 for the same dataset, with different content.
+* Every warning category fires on data built to trigger it — constant column,
+  all-null, 90% null, unique candidate key, 81% zeros, and the table-level
+  "Table is empty".
+
+**Nothing was added, and that is the finding.** `tests/profile/test_insights.py`
+already asserts the warning text, `test_cli_profile_safety.py` already covers a
+missing file, an unsupported file, hostile column names and hostile dataset
+names, and `test_analyzers.py`/`test_core.py` cover the statistics. Writing a
+fourth file restating those would be motion, not coverage. Four consecutive
+sweeps have now found this module class in good order (465, 471, 472, 473), and
+recording a clean result plainly is more useful than manufacturing a test to
+have something to commit.
+
+**One harness error worth noting**, because it briefly looked like a defect: a
+`python - <<'PY'` heredoc placed at the end of a pipeline consumed *stdin from
+the heredoc*, not from the pipe, so `quivra profile --format json | python -` read
+nothing and reported the JSON as unparseable. The command had exited 0 with valid
+JSON throughout. Re-running through a file showed it immediately.
