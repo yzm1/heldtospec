@@ -75,3 +75,47 @@ def test_the_check_would_notice_a_wrong_case_path(tmp_path):
     by_lower = {path.lower(): path for path in known}
     assert "docs/adr" not in known
     assert by_lower.get("docs/adr") == "docs/ADR"
+
+
+def test_no_two_tracked_paths_differ_only_in_case():
+    """Two such paths cannot both exist in a Windows or macOS checkout.
+
+    Git stores them as distinct entries and a case-insensitive filesystem can
+    only hold one, so the clone silently loses a file or reports a permanently
+    dirty tree. Unlike a documented path, this one is decided entirely by what
+    git tracks, so there is no ambiguity about how to resolve it.
+    """
+    listing = subprocess.run(
+        ["git", "ls-files"], cwd=REPO_ROOT, capture_output=True, text=True
+    ).stdout.split()
+    assert listing, "git ls-files returned nothing"
+
+    seen: dict[str, str] = {}
+    collisions = []
+    for entry in listing:
+        lowered = entry.lower()
+        if lowered in seen and seen[lowered] != entry:
+            collisions.append((seen[lowered], entry))
+        seen[lowered] = entry
+
+    assert collisions == [], (
+        f"paths differing only in case cannot coexist in a case-insensitive "
+        f"checkout: {collisions}"
+    )
+
+
+def test_module_filenames_are_lowercase():
+    """A module stored as `Foo.py` and imported as `foo` resolves here and
+    raises ModuleNotFoundError on Linux."""
+    listing = subprocess.run(
+        ["git", "ls-files", "*.py"], cwd=REPO_ROOT, capture_output=True, text=True
+    ).stdout.split()
+    assert listing, "git ls-files found no Python files"
+
+    mixed = sorted(
+        entry
+        for entry in listing
+        if pathlib.PurePosixPath(entry).name.lower()
+        != pathlib.PurePosixPath(entry).name
+    )
+    assert mixed == [], f"module filenames with uppercase letters: {mixed}"
