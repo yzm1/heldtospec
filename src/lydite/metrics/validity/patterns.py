@@ -54,6 +54,25 @@ def regex_match(
     so switching would break patterns that work. The cost is the price of the
     dialect.
 
+    **That dialect also buys catastrophic backtracking.** Polars' Rust regex
+    is linear in the input; Python's `re` is not, so a pattern like
+    `^(a+)+$` against a non-matching string costs 4x per two added
+    characters -- measured through this metric on one row: 0.118s at 22
+    characters, 0.470s at 24, 1.903s at 26, 7.606s at 28. A 41-character
+    value takes hours.
+
+    `--timeout` does not save you here. It is cooperative (see
+    `TimeoutContext`) and is checked *between* metrics, so it fires
+    correctly across a multi-metric run but cannot interrupt one match in
+    progress: a single metric with `--timeout 3` was measured exiting 0
+    after 9 seconds. Nor can SIGTERM -- `re` does not yield to signals
+    mid-match, so `timeout 90` fails to kill the process too.
+
+    The pattern comes from the config and the values come from the data, so
+    treat both as trusted input. Bounding this properly needs a design
+    decision -- a length cap, a pattern-complexity guard, or running metrics
+    somewhere killable -- rather than a change here.
+
     Both metrics here return a **percentage from 0 to 100** where higher is
     better, so the rule is ``min:``. They disagreed about a slice with nothing
     in it: `regex_match` returned **0.0** and `date_format_consistency`
