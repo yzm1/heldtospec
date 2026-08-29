@@ -1,0 +1,149 @@
+"""A written result must be able to say the run failed.
+
+`result.results` carries what each metric measured and nothing about whether it
+satisfied its threshold, and the tabular writers serialised exactly that. So a
+csv written from a failing run was byte-identical to one written from a passing
+run apart from timing jitter:
+
+    failing: quarter_match,main,regex_match,code,25.0,...,each_column,3.381
+    passing: quarter_match,main,regex_match,code,25.0,...,each_column,2.924
+
+junit and json could both express the failure - json's `records` carry
+`"status": "failed"` for these very rows - so the information existed and never
+reached csv, parquet, stdout, the webhook body or the S3 object. Those are the
+artifacts consumed away from the console, where the violation log that does
+report it is not present.
+"""
+
+from contextlib import suppress
+
+import polars as pl
+import pytest
+
+from lydite.api import ValidationResult
+from lydite.errors import ExitCode
+from lydite.output.processing import results_with_status
+
+FRAME = pl.DataFrame(
+    {
+        "task_name": ["t", "t"],
+        "dataset": ["main", "main"],
+        "metric": ["regex_match", "column_null_percentage"],
+        "column": ["code", "code"],
+        "value": [25.0, 0.0],
+        "scope": ["each_column", "each_column"],
+        "duration_ms": [1.0, 1.0],
+    }
+)
+
+VIOLATION = {
+    "metric": "regex_match",
+    "column": "code",
+    "value": 25.0,
+    "threshold_type": "min",
+    "threshold": 95.0,
+}
+
+
+def _result(violations):
+    return ValidationResult(
+        passed=not violations,
+        results=FRAME,
+        violations=list(violations),
+        exit_code=ExitCode.THRESHOLD_VIOLATION if violations else ExitCode.SUCCESS,
+    )
+
+
+def test_a_violating_row_is_labelled_failed():
+    labelled = results_with_status(_result([VIOLATION]))
+    by_metric = dict(zip(labelled["metric"], labelled["status"], strict=True))
+
+    assert by_metric["regex_match"] == "failed"
+    # Guard: the labelling must be per row, not a run-wide verdict smeared
+    # across every row of a failing run.
+    assert by_metric["column_null_percentage"] == "passed"
+
+
+def test_a_clean_run_labels_every_row_passed():
+    labelled = results_with_status(_result([]))
+    assert set(labelled["status"]) == {"passed"}
+
+
+def test_the_two_runs_are_distinguishable():
+    """The finding itself: these files used to be identical."""
+    failing = results_with_status(_result([VIOLATION]))
+    passing = results_with_status(_result([]))
+    assert failing.write_csv() != passing.write_csv()
+
+
+def test_the_original_columns_are_untouched():
+    """`status` is appended, so a consumer reading the old columns still works."""
+    labelled = results_with_status(_result([VIOLATION]))
+    assert labelled.columns == [*FRAME.columns, "status"]
+    assert labelled.drop("status").equals(FRAME)
+
+
+def test_it_agrees_with_the_status_json_reports():
+    """One rule, not two: the label must match `ValidationResult.records`."""
+    result = _result([VIOLATION])
+    assert list(results_with_status(result)["status"]) == [
+        record["status"] for record in result.records
+    ]
+
+
+def test_an_empty_frame_is_returned_unchanged():
+    empty = ValidationResult(
+        passed=True,
+        results=pl.DataFrame(),
+        violations=[],
+        exit_code=ExitCode.SUCCESS,
+    )
+    assert results_with_status(empty).is_empty()
+
+
+def test_labelling_twice_does_not_add_a_second_column():
+    once = results_with_status(_result([VIOLATION]))
+    twice = results_with_status(
+        ValidationResult(
+            passed=False,
+            results=once,
+            violations=[VIOLATION],
+            exit_code=ExitCode.THRESHOLD_VIOLATION,
+        )
+    )
+    assert twice.columns == once.columns
+
+
+# Each writer needs enough config to get as far as reading the frame; the
+# webhook rejects a missing url before it looks at the results at all.
+MINIMAL_CONFIG = {
+    "csv": {},
+    "parquet": {},
+    "stdout": {},
+    "webhook": {"url": "http://127.0.0.1:1/unused", "timeout": 0.01},
+}
+
+
+@pytest.mark.parametrize("target", sorted(MINIMAL_CONFIG))
+def test_every_tabular_writer_asks_for_the_labelled_frame(target, monkeypatch):
+    """Derive-don't-list: the writers must go through the shared helper.
+
+    Named individually because a writer added later that reaches for
+    `result.results` directly would reintroduce exactly this defect.
+    """
+    import lydite.output.plugins as plugins
+
+    seen = []
+
+    def spy(result):
+        seen.append(target)
+        return results_with_status(result)
+
+    monkeypatch.setattr(plugins, "results_with_status", spy)
+    from lydite.output import output_registry
+
+    writer_cls = output_registry.get(target)
+    assert writer_cls is not None, f"{target} is not registered"
+    with suppress(Exception):
+        writer_cls().write(_result([VIOLATION]), MINIMAL_CONFIG[target])
+    assert seen == [target], f"{target} did not go through results_with_status"

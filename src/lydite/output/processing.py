@@ -1,7 +1,7 @@
 """Processing utilities for metric results."""
 
 import json
-from typing import Any
+from typing import Any, cast
 
 import polars as pl
 
@@ -124,6 +124,50 @@ def results_to_dataframe(results: list[dict[str, Any]]) -> pl.DataFrame:
         df = df.select(columns_order)
 
     return df
+
+
+def results_with_status(result: Any) -> pl.DataFrame:
+    """`result.results` plus the pass/fail that json already reports per row.
+
+    The metrics frame carries what each metric measured and nothing about
+    whether it satisfied its threshold, so a csv or parquet written from a
+    failing run was byte-identical to one written from a passing run - the
+    same eight columns, the same 25.0, differing only in `duration_ms`:
+
+        r.csv  failing: ...,regex_match,code,25.0,...,3.381
+        r.csv  passing: ...,regex_match,code,25.0,...,2.924
+
+    An artifact that cannot express failure is the one thing a validation
+    tool's output must be able to do. junit and json both could - json's
+    `records` carry `"status": "failed"` for exactly these rows - so the
+    information existed and simply never reached the tabular writers.
+
+    Built through `api.build_metric_records`, the same function behind
+    `ValidationResult.records`, because a second implementation of "did this
+    row violate its threshold" is a second implementation that can disagree
+    with the first. It yields one entry per frame row, in order, so the
+    alignment holds by construction.
+    """
+    frame = result.results
+    if frame.is_empty() or "status" in frame.columns:
+        return cast(pl.DataFrame, frame)
+
+    from ..api import build_metric_records
+
+    records = build_metric_records(frame, getattr(result, "violations", []) or [])
+    statuses = [record.get("status") for record in records]
+    if len(statuses) != frame.height:  # pragma: no cover - defensive
+        logger.warning(
+            "Cannot label results with pass/fail: %d records for %d rows.",
+            len(statuses),
+            frame.height,
+        )
+        return cast(pl.DataFrame, frame)
+
+    return cast(
+        pl.DataFrame,
+        frame.with_columns(pl.Series("status", statuses, dtype=pl.String)),
+    )
 
 
 def sampling_notice(result: Any) -> str | None:

@@ -12,6 +12,7 @@ from rich.text import Text
 from ..api import ValidationResult
 from ..errors import _redact_url
 from .base import OutputTarget
+from .processing import results_with_status
 from .registry import register_output
 
 console = Console()
@@ -118,7 +119,7 @@ class CsvOutput(OutputTarget):
     """
 
     def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
-        df = result.results
+        df = results_with_status(result)
         output_path = config.get("path")
         compression: TextCompression = config.get("compression", "none")
         include_header = config.get("include_header", True)
@@ -164,7 +165,7 @@ class ParquetOutput(OutputTarget):
     """
 
     def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
-        df = result.results
+        df = results_with_status(result)
         output_path = config.get("path")
 
         if not output_path:
@@ -194,7 +195,7 @@ class ParquetOutput(OutputTarget):
 @register_output("stdout")
 class StdoutOutput(OutputTarget):
     def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
-        df = result.results
+        df = results_with_status(result)
 
         # Sort columns to put task_name, metric, column, value, passed first
         desired_order = ["task_name", "metric", "column", "value", "passed"]
@@ -302,7 +303,7 @@ class HttpOutput(OutputTarget):
         timeout = config.get("timeout", 10)
 
         # Convert results to JSON-serializable list of dicts
-        df = result.results
+        df = results_with_status(result)
         data = {
             "metadata": getattr(result, "metadata", {}),
             "passed": getattr(result, "passed", False),

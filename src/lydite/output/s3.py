@@ -5,6 +5,7 @@ from typing import Any
 from ..api import ValidationResult
 from ..errors import _mask_credentials
 from .base import OutputTarget
+from .processing import results_with_status
 from .registry import register_output
 
 logger = logging.getLogger(__name__)
@@ -54,7 +55,7 @@ class S3Output(OutputTarget):
             storage_options["endpoint_url"] = config["endpoint_url"]
 
         # Serialize content
-        df = result.results
+        df = results_with_status(result)
 
         if output_format == "json":
             if result.metadata:
