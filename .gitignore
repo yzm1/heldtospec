@@ -216,8 +216,6 @@ Thumbs.db
 *.swp
 *.swo
 .lydite/
-# Ignore pre-rename local state so an existing checkout stays clean.
-.quivra/
 
 # Temporary workspace files
 .tmp/
