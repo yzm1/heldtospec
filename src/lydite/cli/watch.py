@@ -354,7 +354,11 @@ def run_detection(args: Namespace) -> NoReturn:
 
 def register_watch_commands(subparsers: argparse._SubParsersAction) -> None:
     """Register watch subcommands."""
-    watch_parser = subparsers.add_parser("watch", help="Anomaly detection commands")
+    watch_parser = subparsers.add_parser(
+        "watch",
+        help="Anomaly detection commands",
+        description="Learn a baseline from past runs and flag results that depart from it. `learn` records a baseline, `run` validates and compares against one, and `status` reports what is currently stored.",
+    )
     watch_subparsers = watch_parser.add_subparsers(
         dest="watch_command",
         # required=True, as `migrate` has. Without it, bare `lydite watch`

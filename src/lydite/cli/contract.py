@@ -243,7 +243,11 @@ def register_contract_commands(subparsers: Any) -> None:
     """
     Register contract-related subcommands.
     """
-    contract_parser = subparsers.add_parser("contract", help="Manage data contracts")
+    contract_parser = subparsers.add_parser(
+        "contract",
+        help="Manage data contracts",
+        description="Manage data contracts: lint one for correctness, scaffold a new one, verify a dataset against it, or render it as documentation. A contract states declaratively what a dataset must look like, which Lydite compiles into validation checks.",
+    )
     contract_subparsers = contract_parser.add_subparsers(
         dest="contract_command", required=True
     )

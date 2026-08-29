@@ -14,7 +14,9 @@ from lydite.registry import get_all_metrics
 
 def register_lineage_commands(subparsers: argparse._SubParsersAction) -> None:
     lineage_parser = subparsers.add_parser(
-        "lineage", help="Lineage and impact analysis"
+        "lineage",
+        help="Lineage and impact analysis",
+        description="Trace how datasets, columns and checks depend on one another: what a config touches, what a change would affect, and whether the declared relationships hold.",
     )
     lineage_subparsers = lineage_parser.add_subparsers(
         dest="lineage_command", required=True

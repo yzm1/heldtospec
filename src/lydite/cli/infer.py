@@ -17,7 +17,9 @@ if TYPE_CHECKING:
 
 def register_infer_commands(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
-        "infer", help="Infer schema and generate config from data"
+        "infer",
+        help="Infer schema and generate config from data",
+        description="Read a dataset and write a starting config for it, with checks and thresholds derived from what the data currently looks like. Review the result before trusting it: it describes the sample it saw, not a specification.",
     )
     parser.add_argument("path", help="Path to the dataset")
     parser.add_argument(

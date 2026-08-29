@@ -188,7 +188,9 @@ def run_doctor(config_path: str | None = None, quiet: bool = False) -> int:
 def register_doctor_commands(subparsers: argparse._SubParsersAction) -> None:
     """Register the doctor command."""
     parser = subparsers.add_parser(
-        "doctor", help="Diagnose environment and configuration issues."
+        "doctor",
+        help="Diagnose environment and configuration issues.",
+        description="Report what Lydite can see: interpreter, installed optional dependencies and their versions, LYDITE_* environment variables, and - with `-c` - whether a config loads and validates. Run this first when something behaves unexpectedly.",
     )
     parser.add_argument(
         "-c",

@@ -10,7 +10,11 @@ from lydite.profile.core import profile_table
 
 
 def register_profile_commands(subparsers: argparse._SubParsersAction) -> None:
-    parser = subparsers.add_parser("profile", help="Profile a dataset")
+    parser = subparsers.add_parser(
+        "profile",
+        help="Profile a dataset",
+        description="Summarise a dataset - types, null rates, cardinality and distributions - to understand data you have not validated yet. Read-only; it writes no config.",
+    )
     parser.add_argument("path", help="Path to the dataset")
     parser.add_argument(
         "--minimal", action="store_true", help="Skip expensive statistics"

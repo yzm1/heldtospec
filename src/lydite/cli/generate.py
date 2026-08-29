@@ -16,7 +16,11 @@ if TYPE_CHECKING:
 
 
 def register_generate_commands(subparsers: argparse._SubParsersAction) -> None:
-    parser = subparsers.add_parser("generate", help="Generate synthetic test data")
+    parser = subparsers.add_parser(
+        "generate",
+        help="Generate synthetic test data",
+        description="Generate synthetic data that satisfies a config's own checks, so a pipeline can be exercised without real data. Column types, bounds and uniqueness are inferred from the metrics and thresholds the config declares.",
+    )
     parser.add_argument(
         "-c", "--config", required=True, help="Path to config file(s)", nargs="+"
     )

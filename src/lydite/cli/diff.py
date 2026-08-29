@@ -12,7 +12,11 @@ from lydite.errors import ExitCode
 
 
 def register_diff_commands(subparsers: argparse._SubParsersAction) -> None:
-    parser = subparsers.add_parser("diff", help="Compare two datasets")
+    parser = subparsers.add_parser(
+        "diff",
+        help="Compare two datasets",
+        description="Compare two datasets and report what changed: rows added or removed, columns gained or lost, and values that differ. Useful for reviewing the effect of a pipeline change before it ships.",
+    )
     parser.add_argument("old", help="Path to the original dataset")
     parser.add_argument("new", help="Path to the new dataset")
     parser.add_argument(
