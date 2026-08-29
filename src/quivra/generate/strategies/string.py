@@ -4,8 +4,8 @@ from typing import Any
 
 import rstr
 
-from quivra.generate.models import ColumnSpec
-from quivra.generate.strategies import draw_unique
+from quivra.generate.models import ColumnSpec, DistributionType
+from quivra.generate.strategies import draw_unique, warn_unsupported
 
 
 class StringGenerator:
@@ -16,6 +16,18 @@ class StringGenerator:
     def generate(self, count: int) -> list[Any]:
         data = []
         unique = self.spec.unique
+
+        # The boolean and temporal strategies both announce a distribution they
+        # cannot honour; this one was silent, so `distribution: normal` on a
+        # string column produced plain uniform random strings and said nothing -
+        # the exact substitution `warn_unsupported` exists to prevent.
+        allowed = self.spec.allowed_values
+        warn_unsupported(
+            self.spec,
+            {DistributionType.CATEGORICAL} if allowed else set(),
+            "string",
+            handles_allowed_values=bool(allowed),
+        )
 
         if self.spec.allowed_values:
             # Categorical

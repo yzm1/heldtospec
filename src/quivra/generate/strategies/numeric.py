@@ -87,7 +87,16 @@ class NumericGenerator:
                     f"Cannot generate {count} unique integers in range "
                     f"[{min_val}, {max_val}]"
                 )
-            if self.spec.distribution != DistributionType.NORMAL:
+            if self.spec.distribution == DistributionType.UNIFORM:
+                # Naming the one distribution this shortcut *is*, rather than
+                # the one it is known to break. Excluding only NORMAL let
+                # EXPONENTIAL through, and a uniform sample is not exponential:
+                # with `unique: true` an exponential integer column came back
+                # element-for-element identical to a uniform one, which is the
+                # very substitution the block above says it was fixing. Written
+                # as an allow-list, a distribution added later cannot silently
+                # inherit the wrong draw.
+                #
                 # `np.arange(min, max + 1)` materialised the whole range to pick
                 # a handful of values out of it - 385 MiB to draw 5 integers
                 # from [1, 50_000_000], and roughly 8 GB for a 32-bit id range.

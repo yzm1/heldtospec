@@ -155,6 +155,14 @@ and `datetime` columns.
 | `sequence` | Increment numeric or temporal values | `start`, `step` |
 | `categorical` | Draw from `allowed_values` | optional `weights` |
 
+A `date` or `datetime` column with no `min_value`/`max_value` is generated in a
+fixed default window of 2020-01-01 to 2021-01-01. The window is deliberately not
+relative to the current time, so that a seeded run reproduces its values on any
+day; a config that wants recent timestamps declares the bounds it wants.
+
+A distribution a strategy does not implement is logged as a warning and falls
+back to uniform, rather than being substituted silently.
+
 `null_probability` is a fraction from 0.0 to 1.0 and is applied only when
 `nullable` is true. A column requested as both unique and nullable is generated
 without nulls so its uniqueness contract is preserved.

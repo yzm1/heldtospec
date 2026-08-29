@@ -5,6 +5,21 @@ from typing import Any
 from quivra.generate.models import ColumnSpec, DataType, DistributionType
 from quivra.generate.strategies import draw_unique, warn_unsupported
 
+# A temporal column with no declared bounds used to default to "the year up to
+# `datetime.now()`", which makes the wall clock a hidden input to generation.
+# Two seeded runs a moment apart produced different data:
+#
+#   run1: 2026-04-19 15:40:12.753045
+#   run2: 2026-04-19 15:40:12.763187
+#
+# breaking what the docs promise of `--seed` - "a fixed seed reproduces their
+# values" - and the product standard that "the same config, inputs, plugin set,
+# and seed produce the same ordered result". Every other strategy derives its
+# default window from the spec alone, so this one now does too. A config that
+# wants recent timestamps says so with `min_value`/`max_value`.
+DEFAULT_WINDOW_START = datetime(2020, 1, 1)
+DEFAULT_WINDOW_END = datetime(2021, 1, 1)
+
 
 class TemporalGenerator:
     def __init__(self, spec: ColumnSpec, seed: int | None = None):
@@ -32,11 +47,12 @@ class TemporalGenerator:
             weights = self.spec.distribution_params.get("weights")
             return self.rng.choices(values, weights=weights, k=count)
 
-        now = datetime.now()
         min_val = self._resolve_bound(
-            self.spec.min_value, now - timedelta(days=365), "min_value"
+            self.spec.min_value, DEFAULT_WINDOW_START, "min_value"
         )
-        max_val = self._resolve_bound(self.spec.max_value, now, "max_value")
+        max_val = self._resolve_bound(
+            self.spec.max_value, DEFAULT_WINDOW_END, "max_value"
+        )
 
         # Ensure min <= max
         if min_val > max_val:
