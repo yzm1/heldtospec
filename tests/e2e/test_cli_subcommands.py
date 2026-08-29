@@ -1,5 +1,5 @@
 # tests/e2e/test_cli_subcommands.py
-"""End-to-end tests for Quivra CLI subcommands.
+"""End-to-end tests for Lydite CLI subcommands.
 
 Tests all major CLI subcommands with realistic usage scenarios.
 """
@@ -93,8 +93,8 @@ validate:
     return config_path
 
 
-def run_quivra_cli(*args, input_text=None, timeout=30, cwd=None, env=None):
-    """Run quivra CLI and return result.
+def run_lydite_cli(*args, input_text=None, timeout=30, cwd=None, env=None):
+    """Run lydite CLI and return result.
 
     Args:
         *args: CLI arguments
@@ -108,7 +108,7 @@ def run_quivra_cli(*args, input_text=None, timeout=30, cwd=None, env=None):
     """
     import os
 
-    cmd = [sys.executable, "-m", "quivra.cli"] + list(args)
+    cmd = [sys.executable, "-m", "lydite.cli"] + list(args)
     run_env = os.environ.copy()
     run_env["PYTHONIOENCODING"] = "utf-8"
     run_env["NO_COLOR"] = "1"  # Prevent Rich LegacyWindowsTerm encoding errors
@@ -134,7 +134,7 @@ def run_quivra_cli(*args, input_text=None, timeout=30, cwd=None, env=None):
 
 def test_profile_basic(sample_csv_file):
     """Test profile command generates statistics."""
-    result = run_quivra_cli("profile", str(sample_csv_file))
+    result = run_lydite_cli("profile", str(sample_csv_file))
 
     assert result.returncode == 0, f"Profile failed: {result.stderr}"
     output = result.stdout
@@ -155,7 +155,7 @@ def test_profile_basic(sample_csv_file):
 
 def test_profile_json_output(sample_csv_file, temp_test_dir):
     """Test profile with JSON output format."""
-    result = run_quivra_cli(
+    result = run_lydite_cli(
         "profile",
         str(sample_csv_file),
         "--format",
@@ -172,7 +172,7 @@ def test_profile_json_output(sample_csv_file, temp_test_dir):
 
 def test_profile_with_sample(sample_csv_file):
     """Test profile with minimal option for faster execution."""
-    result = run_quivra_cli("profile", str(sample_csv_file), "--minimal")
+    result = run_lydite_cli("profile", str(sample_csv_file), "--minimal")
 
     assert result.returncode == 0, f"Profile with minimal failed: {result.stderr}"
     # Should still produce valid output
@@ -186,7 +186,7 @@ def test_profile_with_sample(sample_csv_file):
 
 def test_diff_basic(sample_csv_file, sample_csv_file_v2):
     """Test diff command compares two datasets."""
-    result = run_quivra_cli("diff", str(sample_csv_file), str(sample_csv_file_v2))
+    result = run_lydite_cli("diff", str(sample_csv_file), str(sample_csv_file_v2))
 
     assert result.returncode == 0, f"Diff failed: {result.stderr}"
     output = result.stdout
@@ -201,7 +201,7 @@ def test_diff_basic(sample_csv_file, sample_csv_file_v2):
 
 def test_diff_json_output(sample_csv_file, sample_csv_file_v2, temp_test_dir):
     """Test diff with JSON output."""
-    result = run_quivra_cli(
+    result = run_lydite_cli(
         "diff",
         str(sample_csv_file),
         str(sample_csv_file_v2),
@@ -224,7 +224,7 @@ def test_diff_json_output(sample_csv_file, sample_csv_file_v2, temp_test_dir):
 def test_migrate_config(v1_config_file, temp_test_dir):
     """Test migrate command upgrades v0.1 to v0.2."""
     output_file = temp_test_dir / "config_migrated.yaml"
-    result = run_quivra_cli(
+    result = run_lydite_cli(
         "migrate", "config", str(v1_config_file), "--output", str(output_file)
     )
 
@@ -241,7 +241,7 @@ def test_migrate_config(v1_config_file, temp_test_dir):
 
 def test_migrate_already_v2(v2_config_file):
     """Test migrate with already-migrated config."""
-    result = run_quivra_cli("migrate", "config", str(v2_config_file))
+    result = run_lydite_cli("migrate", "config", str(v2_config_file))
 
     # Should either succeed (no-op) or indicate already migrated
     assert (
@@ -258,7 +258,7 @@ def test_migrate_already_v2(v2_config_file):
 
 def test_infer_schema(sample_csv_file):
     """Test infer command generates schema from data."""
-    result = run_quivra_cli("infer", str(sample_csv_file))
+    result = run_lydite_cli("infer", str(sample_csv_file))
 
     assert result.returncode == 0, f"Infer failed: {result.stderr}"
     output = result.stdout
@@ -271,7 +271,7 @@ def test_infer_schema(sample_csv_file):
 def test_infer_generate_config(sample_csv_file, temp_test_dir):
     """Test infer generates a valid config file."""
     output_file = temp_test_dir / "inferred_config.yaml"
-    result = run_quivra_cli("infer", str(sample_csv_file), "--output", str(output_file))
+    result = run_lydite_cli("infer", str(sample_csv_file), "--output", str(output_file))
 
     assert result.returncode == 0, f"Infer failed: {result.stderr}"
     assert output_file.is_file()
@@ -286,7 +286,7 @@ def test_infer_generate_config(sample_csv_file, temp_test_dir):
 
 def test_lineage_basic(v2_config_file):
     """Test lineage command analyzes data dependencies."""
-    result = run_quivra_cli("lineage", "show", "-c", str(v2_config_file))
+    result = run_lydite_cli("lineage", "show", "-c", str(v2_config_file))
 
     assert result.returncode == 0, f"Lineage failed: {result.stderr}"
     assert "graph LR" in result.stdout
@@ -300,7 +300,7 @@ def test_lineage_basic(v2_config_file):
 
 def test_plugins_list():
     """Test plugins command lists registered plugins."""
-    result = run_quivra_cli("plugins", "list")
+    result = run_lydite_cli("plugins", "list")
 
     assert result.returncode == 0, f"Plugins list failed: {result.stderr}"
 
@@ -311,7 +311,7 @@ def test_plugins_list():
 
 def test_plugins_list_metrics():
     """Test plugins command lists metrics specifically."""
-    result = run_quivra_cli("plugins", "list")
+    result = run_lydite_cli("plugins", "list")
 
     # Accept success or reasonable exit codes
     assert result.returncode in [0, 1, 2], (
@@ -332,7 +332,7 @@ def test_plugins_list_metrics():
 def test_init_command(temp_test_dir):
     """Test init command creates a usable non-interactive config."""
     output_file = temp_test_dir / "initialized.yaml"
-    result = run_quivra_cli("init", "--non-interactive", "--output", str(output_file))
+    result = run_lydite_cli("init", "--non-interactive", "--output", str(output_file))
 
     assert result.returncode == 0, f"Init failed: {result.stderr}"
     assert output_file.is_file()
@@ -363,7 +363,7 @@ validate:
         metrics: [column_mean]
 """)
     output_dir = temp_test_dir / "generated"
-    result = run_quivra_cli(
+    result = run_lydite_cli(
         "generate",
         "-c",
         str(config_file),
@@ -390,7 +390,7 @@ validate:
 
 def test_watch_command(temp_test_dir):
     """Test the watch status command against an isolated empty store."""
-    result = run_quivra_cli("watch", "status", cwd=temp_test_dir)
+    result = run_lydite_cli("watch", "status", cwd=temp_test_dir)
 
     assert result.returncode == 0, f"Watch failed: {result.stderr}"
     assert "No baselines found" in result.stdout
@@ -403,7 +403,7 @@ def test_watch_command(temp_test_dir):
 
 def test_invalid_subcommand():
     """Test error handling for invalid subcommand."""
-    result = run_quivra_cli("nonexistent_command_xyz")
+    result = run_lydite_cli("nonexistent_command_xyz")
 
     assert result.returncode != 0, "Should fail with invalid subcommand"
     error_output = result.stderr + result.stdout
@@ -413,7 +413,7 @@ def test_invalid_subcommand():
 def test_subcommand_help_flags():
     """Test help flags work for subcommands."""
     for subcommand in ["profile", "diff", "migrate", "infer", "plugins"]:
-        result = run_quivra_cli(subcommand, "--help")
+        result = run_lydite_cli(subcommand, "--help")
         assert result.returncode == 0, f"{subcommand} --help failed"
         assert "usage" in result.stdout.lower() or "help" in result.stdout.lower()
 
@@ -421,7 +421,7 @@ def test_subcommand_help_flags():
 def test_missing_required_argument():
     """Test error handling when required args are missing."""
     # Profile requires a file path
-    result = run_quivra_cli("profile")
+    result = run_lydite_cli("profile")
 
     assert result.returncode != 0, "Should fail without required file argument"
     error_output = result.stderr + result.stdout

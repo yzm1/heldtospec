@@ -1,0 +1,78 @@
+# Example Lydite Plugin Package Template
+# 
+# This is a minimal template for creating a Lydite plugin package.
+# Copy this directory and customize for your organization.
+#
+# To install locally for development:
+#   pip install -e examples/plugin-template
+#
+# To publish to PyPI:
+#   pip install build twine
+#   python -m build
+#   twine upload dist/*
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lydite-example-plugin"
+version = "0.1.0"
+description = "Example Lydite plugin with custom metrics, loaders, and outputs"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+    { name = "Your Name", email = "your.email@example.com" }
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+keywords = ["lydite", "plugin", "data-quality", "validation"]
+
+# Core dependency on lydite
+# Pin to the Lydite minor version series tested by this template
+# See docs/PLUGIN_API_VERSIONING.md for versioning strategy
+dependencies = [
+    "lydite>=0.3.0,<0.4.0",
+]
+
+# Optional dependencies for development
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov",
+]
+
+# Entry points register your plugin components with Lydite
+[project.entry-points."lydite.metrics"]
+# Format: "bundle_name" = "module.path"
+# The module is imported, and @register decorated functions are discovered
+example_metrics = "lydite_example_plugin.metrics"
+
+[project.entry-points."lydite.loaders"]
+# Format: ".extension" = "module.path:function_name"
+# The function receives a file path and returns a pl.LazyFrame
+".xyz" = "lydite_example_plugin.loaders:read_xyz"
+
+[project.entry-points."lydite.outputs"]
+# Format: "type_name" = "module.path:ClassName"
+# The class must implement the OutputTarget protocol
+"example_webhook" = "lydite_example_plugin.outputs:ExampleWebhookOutput"
+
+[project.urls]
+Homepage = "https://github.com/yourorg/lydite-example-plugin"
+Documentation = "https://github.com/yourorg/lydite-example-plugin#readme"
+Repository = "https://github.com/yourorg/lydite-example-plugin"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lydite_example_plugin"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

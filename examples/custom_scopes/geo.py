@@ -39,12 +39,12 @@ from typing import Any, Iterator
 import polars as pl
 from pydantic import Field, field_validator
 
-from quivra.capabilities import ScopeCapability
-from quivra.config import AnalysisTask, BaseScopeOptions
-from quivra.errors import ConfigError
-from quivra.log import logger
-from quivra.scopes import register_scope
-from quivra.scopes.strategies.base import Scope
+from lydite.capabilities import ScopeCapability
+from lydite.config import AnalysisTask, BaseScopeOptions
+from lydite.errors import ConfigError
+from lydite.log import logger
+from lydite.scopes import register_scope
+from lydite.scopes.strategies.base import Scope
 
 
 class GeoBoundingBoxOptions(BaseScopeOptions):

@@ -1,7 +1,7 @@
 # examples/analysis_tasks_showcase.yaml
 # Demonstrates different data view strategies.
 # Assumes 'sample_basic.csv' (created by tests/conftest.py) is in a 'data/' subdirectory
-# relative to where you run Quivra, or adjust path.
+# relative to where you run Lydite, or adjust path.
 # For simplicity, let's assume it's: examples/data/sample_basic.csv
 
 sources:

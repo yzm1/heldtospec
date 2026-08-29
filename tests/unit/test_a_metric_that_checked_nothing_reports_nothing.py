@@ -26,9 +26,9 @@ looks real - expressed as something checkable across the whole registry.
 import polars as pl
 import pytest
 
-from quivra.capabilities import MetricInputMode
-from quivra.metric_loader import discover_and_load_all_metrics
-from quivra.registry import _REGISTRY
+from lydite.capabilities import MetricInputMode
+from lydite.metric_loader import discover_and_load_all_metrics
+from lydite.registry import _REGISTRY
 
 discover_and_load_all_metrics()
 

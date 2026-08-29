@@ -6,9 +6,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from quivra.anomaly.baseline import BaselineStore
-from quivra.anomaly.models import Baseline, BaselineStats, MetricIdentity
-from quivra.cli.watch import run_detection
+from lydite.anomaly.baseline import BaselineStore
+from lydite.anomaly.models import Baseline, BaselineStats, MetricIdentity
+from lydite.cli.watch import run_detection
 
 
 def _describe_tree(root: str) -> str:
@@ -55,7 +55,7 @@ class TestWatchConfig(unittest.TestCase):
         assert self.baselines_dir.is_dir(), _describe_tree(self.test_dir)
 
         # Patch BaselineStore to use temp dir
-        self.patcher = patch("quivra.cli.watch.BaselineStore")
+        self.patcher = patch("lydite.cli.watch.BaselineStore")
         self.MockStore = self.patcher.start()
 
         # Create a real store instance but pointing to our temp dir
@@ -72,8 +72,8 @@ class TestWatchConfig(unittest.TestCase):
                 f"temp tree stopped being a tree: {exc}\n{_describe_tree(self.test_dir)}"
             ) from exc
 
-    @patch("quivra.cli.main.run_pipeline")
-    @patch("quivra.config.loader.ConfigLoader")
+    @patch("lydite.cli.main.run_pipeline")
+    @patch("lydite.config.loader.ConfigLoader")
     def test_run_detection_config_override(self, MockConfigLoader, mock_run_pipeline):
         # Setup baseline
         identity = MetricIdentity(dataset="ds1", check_name="t1", metric_name="m1")

@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import polars as pl
 import pytest
 
-from quivra.metrics.table_checks import (
+from lydite.metrics.table_checks import (
     PrimaryKeyValid,
     column_order_check,
     freshness_check,
@@ -206,7 +206,7 @@ class TestPrimaryKeyValidCountsRowsNotTwice:
     """
 
     def _invalid(self, ids):
-        from quivra.metrics.table_checks import PrimaryKeyValid
+        from lydite.metrics.table_checks import PrimaryKeyValid
 
         frame = pl.LazyFrame({"id": ids}, schema={"id": pl.Int64})
         return PrimaryKeyValid()(frame, key_columns=["id"])
@@ -244,8 +244,8 @@ class TestPrimaryKeyValidCountsRowsNotTwice:
 
     def test_a_clean_key_stays_quiet(self):
         """The case that must not move."""
-        from quivra.config import ThresholdRule
-        from quivra.validation.thresholds import check_thresholds
+        from lydite.config import ThresholdRule
+        from lydite.validation.thresholds import check_thresholds
 
         value = self._invalid([1, 2, 3]).value
         assert not check_thresholds(
@@ -255,8 +255,8 @@ class TestPrimaryKeyValidCountsRowsNotTwice:
         )
 
     def test_a_broken_key_trips_a_max_rule(self):
-        from quivra.config import ThresholdRule
-        from quivra.validation.thresholds import check_thresholds
+        from lydite.config import ThresholdRule
+        from lydite.validation.thresholds import check_thresholds
 
         value = self._invalid([None, None, 1]).value
         assert check_thresholds(
@@ -266,7 +266,7 @@ class TestPrimaryKeyValidCountsRowsNotTwice:
         )
 
     def test_a_composite_key_is_unaffected(self):
-        from quivra.metrics.table_checks import PrimaryKeyValid
+        from lydite.metrics.table_checks import PrimaryKeyValid
 
         frame = pl.LazyFrame({"a": [1, 1, 2], "b": ["x", "y", "x"]})
         assert PrimaryKeyValid()(frame, key_columns=["a", "b"]).value == 0
@@ -274,7 +274,7 @@ class TestPrimaryKeyValidCountsRowsNotTwice:
 
 class TestPartitionBalanceRangeIsWhatItSays:
     def _balance(self, groups):
-        from quivra.metrics.table_checks import partition_balance
+        from lydite.metrics.table_checks import partition_balance
 
         return partition_balance(pl.LazyFrame({"p": groups}), partition_cols=["p"])
 
@@ -315,7 +315,7 @@ class TestTheFourMetricsDisagreeAboutWhatTheirValueMeans:
     def test_each_docstring_states_its_rule(self):
         import inspect
 
-        from quivra.metrics.table_checks import (
+        from lydite.metrics.table_checks import (
             PrimaryKeyValid,
             column_order_check,
             freshness_check,
@@ -334,7 +334,7 @@ class TestTheFourMetricsDisagreeAboutWhatTheirValueMeans:
             assert "``min:" in doc or "``max:" in doc, obj
 
     def test_the_two_conventions_really_do_disagree(self):
-        from quivra.metrics.table_checks import PrimaryKeyValid, column_order_check
+        from lydite.metrics.table_checks import PrimaryKeyValid, column_order_check
 
         good_order = column_order_check(
             pl.LazyFrame({"a": [1], "b": [2]}), expected_columns=["a", "b"]

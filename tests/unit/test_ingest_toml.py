@@ -4,9 +4,9 @@ import sys
 import polars as pl
 import pytest
 
-from quivra.config import FileSource
-from quivra.ingest.core import load_source
-from quivra.ingest.toml import read_toml
+from lydite.config import FileSource
+from lydite.ingest.core import load_source
+from lydite.ingest.toml import read_toml
 
 # Skip tests if tomli is not installed on Python < 3.11
 if sys.version_info < (3, 11):

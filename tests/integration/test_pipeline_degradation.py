@@ -1,9 +1,9 @@
 import pytest
 
-from quivra.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
-from quivra.metric_loader import discover_and_load_all_metrics
-from quivra.pipeline_executor import PipelineExecutor
-from quivra.results import DegradationMode, ExecutionStatus
+from lydite.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
+from lydite.metric_loader import discover_and_load_all_metrics
+from lydite.pipeline_executor import PipelineExecutor
+from lydite.results import DegradationMode, ExecutionStatus
 
 
 @pytest.fixture(autouse=True)

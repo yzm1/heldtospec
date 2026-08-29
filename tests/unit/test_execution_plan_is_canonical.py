@@ -3,10 +3,10 @@
 import ast
 from pathlib import Path
 
-from quivra.dry_run import PlanDiagnostic
-from quivra.planning import ExecutionPlan
+from lydite.dry_run import PlanDiagnostic
+from lydite.planning import ExecutionPlan
 
-SRC = Path(__file__).resolve().parents[2] / "src" / "quivra"
+SRC = Path(__file__).resolve().parents[2] / "src" / "lydite"
 
 
 def test_only_the_runtime_planner_defines_execution_plan():

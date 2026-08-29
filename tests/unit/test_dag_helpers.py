@@ -1,7 +1,7 @@
 import pytest
 
-from quivra.dag import _split_join_key  # Use quivra path
-from quivra.errors import ConfigError
+from lydite.dag import _split_join_key  # Use lydite path
+from lydite.errors import ConfigError
 
 
 def test_split_join_key_valid():

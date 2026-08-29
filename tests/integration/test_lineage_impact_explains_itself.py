@@ -9,7 +9,7 @@ the data *and* is genuinely checked still gets:
 which is true, unhelpful, and indistinguishable from the message for a column
 that does not exist at all. The user is told their real column is missing and
 given nowhere to go - the half-an-error that finding 468 records for
-`quivra init`.
+`lydite init`.
 
 The precondition is now stated with the error. The rest of the lineage sweep
 found nothing: all four subcommands answer `--help` with exit 0, `show` and
@@ -56,7 +56,7 @@ def _impact(config, *target):
         [
             sys.executable,
             "-m",
-            "quivra",
+            "lydite",
             "lineage",
             "impact",
             "-c",

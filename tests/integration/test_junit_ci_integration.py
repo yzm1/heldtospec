@@ -1,6 +1,6 @@
 """Integration tests for JUnit XML output with CI systems.
 
-This module tests that JUnit XML output from Quivra validation is compatible
+This module tests that JUnit XML output from Lydite validation is compatible
 with common CI systems like GitHub Actions, Jenkins, GitLab CI, etc.
 """
 
@@ -49,7 +49,7 @@ validate:
             [
                 sys.executable,
                 "-m",
-                "quivra",
+                "lydite",
                 "-c",
                 str(config_path),
                 "--format",
@@ -158,7 +158,7 @@ validate:
             [
                 sys.executable,
                 "-m",
-                "quivra",
+                "lydite",
                 "-c",
                 str(config_path),
                 "--format",
@@ -237,7 +237,7 @@ validate:
             [
                 sys.executable,
                 "-m",
-                "quivra",
+                "lydite",
                 "-c",
                 str(config_path),
                 "--format",
@@ -296,7 +296,7 @@ validate:
             [
                 sys.executable,
                 "-m",
-                "quivra",
+                "lydite",
                 "-c",
                 str(config_path),
                 "--format",
@@ -309,7 +309,7 @@ validate:
             cwd=tmpdir,
         )
         assert _run.returncode == 0, (
-            f"quivra failed (rc={_run.returncode}): {_run.stderr}"
+            f"lydite failed (rc={_run.returncode}): {_run.stderr}"
         )
 
         # Verify XML is well-formed using xmllint (if available)
@@ -368,7 +368,7 @@ validate:
             [
                 sys.executable,
                 "-m",
-                "quivra",
+                "lydite",
                 "-c",
                 str(config_path),
                 "--format",

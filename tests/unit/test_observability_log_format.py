@@ -13,7 +13,7 @@ began by removing every existing handler, which throws away the
 
     {"level": "ERROR", "message": "connecting with password=hunter2 token=abc123"}
 
-It also hardcoded the logger name `"quivra"` where `quivra.log.LOGGER_NAME`
+It also hardcoded the logger name `"lydite"` where `lydite.log.LOGGER_NAME`
 already holds it, and formatted text records differently from the live path.
 
 Deleting it left `LogFormat` with no consumer at all, which is the other half
@@ -36,15 +36,15 @@ SRC = ROOT / "src"
 class TestTheDeadEntryPointIsGone:
     def test_setup_logging_is_not_importable(self):
         with pytest.raises(ImportError):
-            from quivra.observability import setup_logging  # noqa: F401
+            from lydite.observability import setup_logging  # noqa: F401
 
     def test_the_module_is_gone(self):
-        assert not (SRC / "quivra" / "observability" / "setup.py").exists()
+        assert not (SRC / "lydite" / "observability" / "setup.py").exists()
 
     def test_the_package_still_exports_what_it_defines(self):
-        import quivra.observability as observability
+        import lydite.observability as observability
 
-        assert observability.__all__ == ["LogFormat", "QuivraJsonFormatter"]
+        assert observability.__all__ == ["LogFormat", "LyditeJsonFormatter"]
         assert all(hasattr(observability, name) for name in observability.__all__)
 
 
@@ -72,9 +72,9 @@ class TestEveryExportedNameHasAConsumer:
     def test_the_scan_finds_references_at_all(self):
         """Guard: a scan that finds nothing would pass the test below for the
         wrong reason."""
-        assert self._references_outside_the_package("QuivraJsonFormatter")
+        assert self._references_outside_the_package("LyditeJsonFormatter")
 
-    @pytest.mark.parametrize("name", ["LogFormat", "QuivraJsonFormatter"])
+    @pytest.mark.parametrize("name", ["LogFormat", "LyditeJsonFormatter"])
     def test_it_is_used_somewhere_outside_observability(self, name):
         references = self._references_outside_the_package(name)
         assert references, f"{name} is exported but nothing in src/ uses it"
@@ -88,8 +88,8 @@ class TestTheCliChoicesComeFromTheEnum:
     def test_the_parser_offers_exactly_the_enum_values(self):
         import argparse
 
-        from quivra.cli.parser import create_parser
-        from quivra.observability.types import LogFormat
+        from lydite.cli.parser import create_parser
+        from lydite.observability.types import LogFormat
 
         parser = create_parser()
         action = next(
@@ -106,7 +106,7 @@ class TestTheCliChoicesComeFromTheEnum:
 
     def test_the_json_branch_is_selected_by_the_enum_value(self):
         """`log_format == LogFormat.JSON.value`, not a bare literal."""
-        source = (SRC / "quivra" / "cli" / "log.py").read_text(encoding="utf-8")
+        source = (SRC / "lydite" / "cli" / "log.py").read_text(encoding="utf-8")
         assert "LogFormat.JSON.value" in source
         assert 'log_format == "json"' not in source
 
@@ -115,7 +115,7 @@ class TestTheCliStillAcceptsBothFormats:
     @pytest.mark.parametrize("fmt", ["text", "json"])
     def test_a_valid_format_is_accepted(self, fmt):
         result = subprocess.run(
-            [sys.executable, "-m", "quivra.cli.main", "--log-format", fmt, "--version"],
+            [sys.executable, "-m", "lydite.cli.main", "--log-format", fmt, "--version"],
             capture_output=True,
             text=True,
             timeout=300,
@@ -127,7 +127,7 @@ class TestTheCliStillAcceptsBothFormats:
             [
                 sys.executable,
                 "-m",
-                "quivra.cli.main",
+                "lydite.cli.main",
                 "--log-format",
                 "yaml",
                 "--version",

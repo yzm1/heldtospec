@@ -1,6 +1,6 @@
 # GX Migration Example
 
-This directory contains examples for migrating from Great Expectations to Quivra.
+This directory contains examples for migrating from Great Expectations to Lydite.
 
 ## Resources
 
@@ -11,9 +11,9 @@ This directory contains examples for migrating from Great Expectations to Quivra
 Run the following command from the repository root:
 
 ```bash
-quivra migrate gx examples/migrate/gx/example_suite.json -o examples/migrate/gx/converted_config.yaml
+lydite migrate gx examples/migrate/gx/example_suite.json -o examples/migrate/gx/converted_config.yaml
 ```
 
-This will produce a Quivra configuration file with the equivalent checks.
+This will produce a Lydite configuration file with the equivalent checks.
 
 > **Note**: After migration, don't forget to update the `REPLACE_WITH_DATA_PATH` in the generated YAML to point to your actual data.

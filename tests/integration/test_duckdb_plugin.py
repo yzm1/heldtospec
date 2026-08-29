@@ -2,8 +2,8 @@ import duckdb
 import polars as pl
 import pytest
 
-from quivra.config import DatabaseSource, FileSource
-from quivra.ingest import load_source
+from lydite.config import DatabaseSource, FileSource
+from lydite.ingest import load_source
 
 
 @pytest.fixture

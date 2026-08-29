@@ -9,7 +9,7 @@
 # - Numeric range validation
 #
 # Run (from repo root):
-#   quivra -c examples/real-world/data-lake/config.yaml
+#   lydite -c examples/real-world/data-lake/config.yaml
 #
 # The sample data intentionally contains quality issues:
 # - ORD007: References CUST999 (customer doesn't exist in customers.csv)

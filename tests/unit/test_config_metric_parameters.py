@@ -4,17 +4,17 @@
 import pytest
 import yaml
 
-from quivra.config import AnalysisTask, ParameterizedMetric, RootConfig
-from quivra.config.utils import get_all_metrics_from_task, parse_metric_spec
-from quivra.errors import ConfigError
-from quivra.registry import register
-from quivra.validator import validate_metric_parameters
+from lydite.config import AnalysisTask, ParameterizedMetric, RootConfig
+from lydite.config.utils import get_all_metrics_from_task, parse_metric_spec
+from lydite.errors import ConfigError
+from lydite.registry import register
+from lydite.validator import validate_metric_parameters
 
 
 @pytest.fixture(autouse=True)
 def clear_registry():
     """Clear registry before each test."""
-    from quivra import registry
+    from lydite import registry
 
     saved = registry._REGISTRY.copy()
     registry._REGISTRY.clear()

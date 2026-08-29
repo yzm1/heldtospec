@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Enforce Quivra's overall and core line/branch coverage contract."""
+"""Enforce Lydite's overall and core line/branch coverage contract."""
 
 from __future__ import annotations
 
@@ -9,12 +9,12 @@ from pathlib import Path
 from typing import Any
 
 CORE_RUNTIME_FILES = (
-    "src/quivra/actions.py",
-    "src/quivra/api.py",
-    "src/quivra/evaluator.py",
-    "src/quivra/planning.py",
-    "src/quivra/pipeline_executor.py",
-    "src/quivra/results.py",
+    "src/lydite/actions.py",
+    "src/lydite/api.py",
+    "src/lydite/evaluator.py",
+    "src/lydite/planning.py",
+    "src/lydite/pipeline_executor.py",
+    "src/lydite/results.py",
 )
 
 

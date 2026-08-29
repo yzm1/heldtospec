@@ -1,12 +1,12 @@
 {
   "$schema": "https://raw.githubusercontent.com/yzm1/boundver/v0.14.0/boundary.config.schema.json",
-  "project": "quivra",
+  "project": "lydite",
   "defaults": {
     "compat_mode": "semver_major_minor",
     "verify_facets": ["boundary"]
   },
   "components": {
-    "quivra": {
+    "lydite": {
       "path": "src",
       "ecosystem": "python",
       "note": "Core distribution source. The root manifest cannot be a component-local version source, so releases verify its version separately.",
@@ -15,42 +15,42 @@
       "consumers": [
         "plugin-template",
         "public-docs",
-        "quivra-cli",
-        "quivra-llm",
-        "quivra-metrics",
-        "quivra-ml",
-        "quivra-stats",
+        "lydite-cli",
+        "lydite-llm",
+        "lydite-metrics",
+        "lydite-ml",
+        "lydite-stats",
         "release-automation"
       ],
       "external_consumers": ["python-api-users"],
       "boundary": {
         "provider": "python-exports",
-        "paths": ["quivra/__init__.py", "quivra/api.py", "quivra/stable.py"],
+        "paths": ["lydite/__init__.py", "lydite/api.py", "lydite/stable.py"],
         "note": "Documented Python API facade. Internal modules remain outside the boundary fingerprint."
       },
       "behavior": {
         "paths": [
-          "quivra/__init__.py",
-          "quivra/actions.py",
-          "quivra/api.py",
-          "quivra/capabilities.py",
-          "quivra/config/**/*.py",
-          "quivra/errors.py",
-          "quivra/metric_result.py",
-          "quivra/plugin_contract.py",
-          "quivra/registry.py",
-          "quivra/results.py",
-          "quivra/stable.py",
-          "quivra/validation/**/*.py"
+          "lydite/__init__.py",
+          "lydite/actions.py",
+          "lydite/api.py",
+          "lydite/capabilities.py",
+          "lydite/config/**/*.py",
+          "lydite/errors.py",
+          "lydite/metric_result.py",
+          "lydite/plugin_contract.py",
+          "lydite/registry.py",
+          "lydite/results.py",
+          "lydite/stable.py",
+          "lydite/validation/**/*.py"
         ]
       }
     },
-    "quivra-metrics": {
-      "path": "src/quivra/metrics",
+    "lydite-metrics": {
+      "path": "src/lydite/metrics",
       "ecosystem": "python",
       "verify_facets": ["behavior", "boundary"],
       "version_source": null,
-      "consumers": ["public-docs", "quivra-cli"],
+      "consumers": ["public-docs", "lydite-cli"],
       "external_consumers": ["metric-api-users"],
       "boundary": {
         "provider": "python-exports",
@@ -60,8 +60,8 @@
         "paths": ["**/*.py"]
       }
     },
-    "quivra-cli": {
-      "path": "src/quivra/cli",
+    "lydite-cli": {
+      "path": "src/lydite/cli",
       "ecosystem": "python",
       "verify_facets": ["behavior", "boundary"],
       "version_source": null,
@@ -77,7 +77,7 @@
       }
     },
     "plugin-template": {
-      "path": "src/quivra/cli/templates/plugin",
+      "path": "src/lydite/cli/templates/plugin",
       "ecosystem": "python",
       "verify_facets": ["behavior", "boundary", "compat"],
       "version_source": {
@@ -90,15 +90,15 @@
         "paths": [
           "README.md",
           "pyproject.toml",
-          "src/quivra_example_plugin/__init__.py"
+          "src/lydite_example_plugin/__init__.py"
         ]
       },
       "behavior": {
         "paths": ["README.md", "pyproject.toml", "src/**/*.py", "tests/**/*.py"]
       }
     },
-    "quivra-llm": {
-      "path": "packages/quivra-llm",
+    "lydite-llm": {
+      "path": "packages/lydite-llm",
       "ecosystem": "python",
       "verify_facets": ["behavior", "boundary", "compat"],
       "version_source": {
@@ -108,14 +108,14 @@
       "external_consumers": ["llm-extension-users"],
       "boundary": {
         "provider": "python-exports",
-        "paths": ["src/quivra_llm/__init__.py"]
+        "paths": ["src/lydite_llm/__init__.py"]
       },
       "behavior": {
         "paths": ["pyproject.toml", "src/**/*.py"]
       }
     },
-    "quivra-ml": {
-      "path": "packages/quivra-ml",
+    "lydite-ml": {
+      "path": "packages/lydite-ml",
       "ecosystem": "python",
       "verify_facets": ["behavior", "boundary", "compat"],
       "version_source": {
@@ -125,14 +125,14 @@
       "external_consumers": ["ml-extension-users"],
       "boundary": {
         "provider": "python-exports",
-        "paths": ["src/quivra_ml/__init__.py"]
+        "paths": ["src/lydite_ml/__init__.py"]
       },
       "behavior": {
         "paths": ["pyproject.toml", "src/**/*.py"]
       }
     },
-    "quivra-stats": {
-      "path": "packages/quivra-stats",
+    "lydite-stats": {
+      "path": "packages/lydite-stats",
       "ecosystem": "python",
       "verify_facets": ["behavior", "boundary", "compat"],
       "version_source": {
@@ -142,7 +142,7 @@
       "external_consumers": ["statistics-extension-users"],
       "boundary": {
         "provider": "python-exports",
-        "paths": ["src/quivra_stats/__init__.py"]
+        "paths": ["src/lydite_stats/__init__.py"]
       },
       "behavior": {
         "paths": ["pyproject.toml", "src/**/*.py"]
@@ -157,7 +157,7 @@
         "provider": "path-hash",
         "paths": [
           "API_VERSIONING.md",
-          "CHOOSING_QUIVRA.md",
+          "CHOOSING_LYDITE.md",
           "CLI.md",
           "CONFIG_REFERENCE.md",
           "CONTRACTS.md",
@@ -170,7 +170,7 @@
           "PLUGIN_API_VERSIONING.md",
           "PRIVACY.md",
           "SECURITY.md",
-          "quivra-config-schema.json"
+          "lydite-config-schema.json"
         ]
       }
     },
@@ -253,22 +253,22 @@
     "core-boundary": {
       "description": "Public Python, metric, and CLI contract surfaces.",
       "mode": "boundary",
-      "components": ["quivra", "quivra-cli", "quivra-metrics"]
+      "components": ["lydite", "lydite-cli", "lydite-metrics"]
     },
     "core-behavior": {
       "description": "Runtime files that define core observable behavior.",
       "mode": "behavior",
-      "components": ["quivra", "quivra-cli", "quivra-metrics"]
+      "components": ["lydite", "lydite-cli", "lydite-metrics"]
     },
     "satellite-compat": {
       "description": "Compatibility families for separately versioned extension packages.",
       "mode": "compat",
-      "components": ["quivra-llm", "quivra-ml", "quivra-stats"]
+      "components": ["lydite-llm", "lydite-ml", "lydite-stats"]
     },
     "satellite-behavior": {
       "description": "Observable implementations of separately distributed extensions.",
       "mode": "behavior",
-      "components": ["quivra-llm", "quivra-ml", "quivra-stats"]
+      "components": ["lydite-llm", "lydite-ml", "lydite-stats"]
     },
     "plugin-contract": {
       "description": "The generated plugin project copied by plugin authors.",
@@ -281,12 +281,12 @@
       "components": [
         "plugin-template",
         "public-docs",
-        "quivra",
-        "quivra-cli",
-        "quivra-llm",
-        "quivra-metrics",
-        "quivra-ml",
-        "quivra-stats"
+        "lydite",
+        "lydite-cli",
+        "lydite-llm",
+        "lydite-metrics",
+        "lydite-ml",
+        "lydite-stats"
       ]
     },
     "release-integrity": {

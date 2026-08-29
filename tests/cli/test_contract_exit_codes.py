@@ -1,4 +1,4 @@
-"""`quivra contract` must report what actually happened.
+"""`lydite contract` must report what actually happened.
 
 Two defects.
 
@@ -20,8 +20,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from quivra.cli.contract import handle_contract_command, verify_contract
-from quivra.errors import ExitCode
+from lydite.cli.contract import handle_contract_command, verify_contract
+from lydite.errors import ExitCode
 
 
 @pytest.fixture
@@ -36,14 +36,14 @@ def verify_args(tmp_path):
 def _run_verify(pipeline_exit_code, checks=("check1",)):
     """Drive verify through the handler with a stubbed pipeline."""
     with (
-        patch("quivra.cli.contract.load_contract") as mock_load,
-        patch("quivra.cli.contract.contract_to_checks", return_value=list(checks)),
-        patch("quivra.cli.contract.checks_to_v1_config", return_value=MagicMock()),
+        patch("lydite.cli.contract.load_contract") as mock_load,
+        patch("lydite.cli.contract.contract_to_checks", return_value=list(checks)),
+        patch("lydite.cli.contract.checks_to_v1_config", return_value=MagicMock()),
         patch(
-            "quivra.cli.main.run_pipeline",
+            "lydite.cli.main.run_pipeline",
             return_value=(MagicMock(), pipeline_exit_code, []),
         ),
-        patch("quivra.cli.contract.console"),
+        patch("lydite.cli.contract.console"),
     ):
         mock_load.return_value = MagicMock()
         yield mock_load
@@ -62,11 +62,11 @@ class TestExitCodesSurviveTheHandler:
     )
     def test_verify_reports_the_pipeline_code(self, verify_args, code):
         with (
-            patch("quivra.cli.contract.load_contract") as mock_load,
-            patch("quivra.cli.contract.contract_to_checks", return_value=["c"]),
-            patch("quivra.cli.contract.checks_to_v1_config", return_value=MagicMock()),
-            patch("quivra.cli.main.run_pipeline", return_value=(MagicMock(), code, [])),
-            patch("quivra.cli.contract.console"),
+            patch("lydite.cli.contract.load_contract") as mock_load,
+            patch("lydite.cli.contract.contract_to_checks", return_value=["c"]),
+            patch("lydite.cli.contract.checks_to_v1_config", return_value=MagicMock()),
+            patch("lydite.cli.main.run_pipeline", return_value=(MagicMock(), code, [])),
+            patch("lydite.cli.contract.console"),
         ):
             mock_load.return_value = MagicMock()
             assert handle_contract_command(verify_args) == code
@@ -74,14 +74,14 @@ class TestExitCodesSurviveTheHandler:
     def test_a_threshold_breach_is_not_a_config_error(self, verify_args):
         """The distinction CI depends on."""
         with (
-            patch("quivra.cli.contract.load_contract") as mock_load,
-            patch("quivra.cli.contract.contract_to_checks", return_value=["c"]),
-            patch("quivra.cli.contract.checks_to_v1_config", return_value=MagicMock()),
+            patch("lydite.cli.contract.load_contract") as mock_load,
+            patch("lydite.cli.contract.contract_to_checks", return_value=["c"]),
+            patch("lydite.cli.contract.checks_to_v1_config", return_value=MagicMock()),
             patch(
-                "quivra.cli.main.run_pipeline",
+                "lydite.cli.main.run_pipeline",
                 return_value=(MagicMock(), ExitCode.THRESHOLD_VIOLATION, []),
             ),
-            patch("quivra.cli.contract.console"),
+            patch("lydite.cli.contract.console"),
         ):
             mock_load.return_value = MagicMock()
             result = handle_contract_command(verify_args)
@@ -92,10 +92,10 @@ class TestExitCodesSurviveTheHandler:
         args = argparse.Namespace(contract_command="lint", path=tmp_path / "c.yaml")
         with (
             patch(
-                "quivra.cli.contract.lint_contract",
+                "lydite.cli.contract.lint_contract",
                 return_value=ExitCode.UNEXPECTED_ERROR,
             ),
-            patch("quivra.cli.contract.console"),
+            patch("lydite.cli.contract.console"),
         ):
             assert handle_contract_command(args) == ExitCode.UNEXPECTED_ERROR
 
@@ -105,24 +105,24 @@ class TestExitCodesSurviveTheHandler:
         )
         with (
             patch(
-                "quivra.cli.contract.generate_contract_docs",
+                "lydite.cli.contract.generate_contract_docs",
                 return_value=ExitCode.UNEXPECTED_ERROR,
             ),
-            patch("quivra.cli.contract.console"),
+            patch("lydite.cli.contract.console"),
         ):
             assert handle_contract_command(args) == ExitCode.UNEXPECTED_ERROR
 
     def test_success_is_still_success(self, verify_args):
         """The risk of this change is turning passing runs into failures."""
         with (
-            patch("quivra.cli.contract.load_contract") as mock_load,
-            patch("quivra.cli.contract.contract_to_checks", return_value=["c"]),
-            patch("quivra.cli.contract.checks_to_v1_config", return_value=MagicMock()),
+            patch("lydite.cli.contract.load_contract") as mock_load,
+            patch("lydite.cli.contract.contract_to_checks", return_value=["c"]),
+            patch("lydite.cli.contract.checks_to_v1_config", return_value=MagicMock()),
             patch(
-                "quivra.cli.main.run_pipeline",
+                "lydite.cli.main.run_pipeline",
                 return_value=(MagicMock(), ExitCode.SUCCESS, []),
             ),
-            patch("quivra.cli.contract.console"),
+            patch("lydite.cli.contract.console"),
         ):
             mock_load.return_value = MagicMock()
             assert handle_contract_command(verify_args) == ExitCode.SUCCESS
@@ -131,9 +131,9 @@ class TestExitCodesSurviveTheHandler:
 class TestNothingCheckedIsNotSuccess:
     def test_a_contract_yielding_no_checks_fails(self, verify_args):
         with (
-            patch("quivra.cli.contract.load_contract") as mock_load,
-            patch("quivra.cli.contract.contract_to_checks", return_value=[]),
-            patch("quivra.cli.contract.console"),
+            patch("lydite.cli.contract.load_contract") as mock_load,
+            patch("lydite.cli.contract.contract_to_checks", return_value=[]),
+            patch("lydite.cli.contract.console"),
         ):
             mock_load.return_value = MagicMock()
             result = verify_contract(verify_args.contract_path, verify_args.data_path)
@@ -145,9 +145,9 @@ class TestNothingCheckedIsNotSuccess:
 
     def test_the_message_says_nothing_was_verified(self, verify_args):
         with (
-            patch("quivra.cli.contract.load_contract") as mock_load,
-            patch("quivra.cli.contract.contract_to_checks", return_value=[]),
-            patch("quivra.cli.contract.console") as mock_console,
+            patch("lydite.cli.contract.load_contract") as mock_load,
+            patch("lydite.cli.contract.contract_to_checks", return_value=[]),
+            patch("lydite.cli.contract.console") as mock_console,
         ):
             mock_load.return_value = MagicMock()
             verify_contract(verify_args.contract_path, verify_args.data_path)
@@ -164,10 +164,10 @@ class TestNothingCheckedIsNotSuccess:
 
     def test_the_pipeline_is_never_run_with_no_checks(self, verify_args):
         with (
-            patch("quivra.cli.contract.load_contract") as mock_load,
-            patch("quivra.cli.contract.contract_to_checks", return_value=[]),
-            patch("quivra.cli.main.run_pipeline") as mock_run,
-            patch("quivra.cli.contract.console"),
+            patch("lydite.cli.contract.load_contract") as mock_load,
+            patch("lydite.cli.contract.contract_to_checks", return_value=[]),
+            patch("lydite.cli.main.run_pipeline") as mock_run,
+            patch("lydite.cli.contract.console"),
         ):
             mock_load.return_value = MagicMock()
             verify_contract(verify_args.contract_path, verify_args.data_path)

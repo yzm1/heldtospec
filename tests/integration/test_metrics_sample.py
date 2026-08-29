@@ -4,10 +4,10 @@
 import polars as pl
 import pytest
 
-from quivra.metric_result import MetricResult
+from lydite.metric_result import MetricResult
 
 try:
-    from quivra.metrics.stability_checks import (
+    from lydite.metrics.stability_checks import (
         CrossRunOutputStability,
         ValueAnomalyZScore,
     )

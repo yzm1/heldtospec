@@ -9,7 +9,7 @@
 # - Train/test split labeling
 #
 # Run (from repo root):
-#   quivra -c examples/real-world/ml-pipeline/config.yaml
+#   lydite -c examples/real-world/ml-pipeline/config.yaml
 #
 # The sample data intentionally contains quality issues:
 # - F008: Missing credit_score (null value in numeric feature)

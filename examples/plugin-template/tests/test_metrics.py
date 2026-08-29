@@ -1,11 +1,10 @@
 """Tests for the example plugin metrics."""
 
+# Import the metrics module which registers metrics on import
+import lydite_example_plugin.metrics  # noqa: F401
 import polars as pl
 
-# Import the metrics module which registers metrics on import
-import quivra_example_plugin.metrics  # noqa: F401
-
-from quivra.registry import metric
+from lydite.registry import metric
 
 
 class TestMeanDeviation:

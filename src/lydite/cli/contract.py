@@ -1,0 +1,307 @@
+import logging
+from pathlib import Path
+from typing import Any
+
+from rich.console import Console
+from rich.panel import Panel
+
+from lydite.api import ValidationResult
+from lydite.cli.contract_init import handle_contract_init
+from lydite.contracts.docs_generator import generate_markdown
+from lydite.contracts.mapper import checks_to_v1_config, contract_to_checks
+from lydite.contracts.parser import load_contract
+from lydite.errors import ConfigError, ExitCode
+
+logger = logging.getLogger(__name__)
+console = Console()
+
+
+def lint_contract(contract_path: Path) -> int:
+    """
+    Validate a contract file syntax and structure.
+    """
+    logger.info(f"Linting contract file: {contract_path}")
+
+    try:
+        contract_file = load_contract(contract_path)
+
+        # If we get here, basic validation passed
+        console.print(
+            Panel(
+                f"[green]✓ Contract '{contract_file.contract.name}' (v{contract_file.contract.version}) is valid.[/green]\n"
+                f"Owner: {contract_file.contract.owner.team if contract_file.contract.owner else 'not specified'}\n"
+                f"Columns: {len(contract_file.contract.data_schema.columns)}",
+                title="Contract Lint Success",
+                border_style="green",
+            )
+        )
+        return ExitCode.SUCCESS
+
+    except ConfigError as e:
+        console.print(
+            Panel(
+                f"[red]✗ Contract validation failed:[/red]\n{e}",
+                title="Contract Lint Error",
+                border_style="red",
+            )
+        )
+        return ExitCode.CONFIG_ERROR
+    except FileNotFoundError as e:
+        # A missing contract file is not an internal error. The message already
+        # said "Contract file not found: missing.yaml" while the panel called it
+        # "Unexpected error" and the command exited 5 - the code docs/CLI.md
+        # documents as "Unexpected internal error", inviting a bug report. Every
+        # other path in lydite treats an absent file as the user's problem: the
+        # main run exits 1 for a missing config, and all six data loaders exit 2
+        # for a missing data file (finding 464).
+        console.print(
+            Panel(
+                f"[red]✗ {e}[/red]",
+                title="Contract Lint Error",
+                border_style="red",
+            )
+        )
+        return ExitCode.CONFIG_ERROR
+    except Exception as e:
+        console.print(
+            Panel(
+                f"[red]✗ Unexpected error:[/red]\n{e}",
+                title="Contract Lint Error",
+                border_style="red",
+            )
+        )
+        return ExitCode.UNEXPECTED_ERROR
+
+
+def verify_contract(contract_path: Path, data_path: Path) -> int:
+    """
+    Verify a dataset against a contract.
+    """
+    logger.info(f"Verifying contract {contract_path} against data {data_path}")
+
+    try:
+        contract_file = load_contract(contract_path)
+    except ConfigError as e:
+        console.print(Panel(f"[red]Contract load failed:[/red] {e}", style="red"))
+        return ExitCode.CONFIG_ERROR
+
+    # Generate checks
+    # Use a generic dataset name since we are verifying a single file
+    dataset_name = "verified_dataset"
+    checks = contract_to_checks(contract_file.contract, dataset_name=dataset_name)
+
+    if not checks:
+        # Not success. "Verified" has to mean something was verified, and a
+        # contract that produces no checks verifies nothing - either it is
+        # empty or the mapper could not turn any of it into a check. Reporting
+        # SUCCESS here told the user their data matched a contract that had
+        # not been applied to it.
+        console.print(
+            Panel(
+                f"[red]✗ Contract '{contract_file.contract.name}' produced no "
+                f"checks, so nothing was verified.[/red]\n"
+                f"Add column constraints or an SLA to the contract, or check "
+                f"that its schema section is populated.",
+                title="Contract Verification Error",
+                border_style="red",
+            )
+        )
+        return ExitCode.CONFIG_ERROR
+
+    # Convert to v1 config
+    config = checks_to_v1_config(checks, data_path)
+
+    # Run pipeline
+    try:
+        # Import here to avoid circular import - main.py imports contract.py
+        from lydite.cli.main import run_pipeline
+
+        pipeline_result = run_pipeline(config)
+        if isinstance(pipeline_result, ValidationResult):
+            exit_code = ExitCode(pipeline_result.exit_code)
+        else:
+            # Compatibility for embedded runners and test doubles that still
+            # expose the historical tuple contract.
+            _, legacy_exit_code, _ = pipeline_result
+            exit_code = ExitCode(legacy_exit_code)
+
+        if exit_code == ExitCode.SUCCESS:
+            console.print(
+                Panel(
+                    f"[green]✓ Data matches contract '{contract_file.contract.name}'[/green]",
+                    title="Contract Verification Success",
+                    border_style="green",
+                )
+            )
+        else:
+            console.print(
+                Panel(
+                    "[red]✗ Data failed contract verification[/red]",
+                    title="Contract Verification Failed",
+                    border_style="red",
+                )
+            )
+
+        return exit_code
+
+    except ConfigError as e:
+        # Data that does not match the contract is the situation this command
+        # exists to detect, not a bug in lydite. A contract naming a column the
+        # data no longer has raises ConfigError out of planning:
+        #
+        #   Task 'contract_check_3' column pattern 'amount' matches no resolved
+        #   column. Available: ['id', 'total']
+        #
+        # which the blanket handler below reported as exit 5, UNEXPECTED_ERROR -
+        # "This may be a bug. Please report it." A renamed or dropped column is
+        # the most ordinary contract breach there is, and it is a violation:
+        # exit 3, the same code the out-of-range case already returns.
+        console.print(
+            Panel(
+                f"[red]✗ Data does not match contract "
+                f"'{contract_file.contract.name}'[/red]\n\n{e}",
+                title="Contract Verification Failed",
+                border_style="red",
+            )
+        )
+        return ExitCode.THRESHOLD_VIOLATION
+
+    except Exception as e:
+        console.print(
+            Panel(f"[red]Verification execution failed:[/red] {e}", style="red")
+        )
+        return ExitCode.UNEXPECTED_ERROR
+
+
+def generate_contract_docs(contract_path: Path, output_path: Path | None = None) -> int:
+    """
+    Generate markdown documentation from a contract file.
+
+    Args:
+        contract_path: Path to the contract YAML file
+        output_path: Optional output path for the markdown file (defaults to stdout)
+
+    Returns:
+        Exit code (0 for success, non-zero for error)
+    """
+    logger.info(f"Generating documentation for contract: {contract_path}")
+
+    try:
+        contract_file = load_contract(contract_path)
+
+        if output_path:
+            with open(output_path, "w", encoding="utf-8") as f:
+                generate_markdown(contract_file.contract, f)
+
+            console.print(
+                Panel(
+                    f"[green]✓ Documentation generated:[/green]\n{output_path}",
+                    title="Contract Documentation",
+                    border_style="green",
+                )
+            )
+        else:
+            # Write to stdout
+            import sys
+
+            generate_markdown(contract_file.contract, sys.stdout)
+
+        return ExitCode.SUCCESS
+
+    except FileNotFoundError as e:
+        # See the lint handler above: a missing file is the user's problem, not
+        # an internal error.
+        console.print(
+            Panel(
+                f"[red]✗ {e}[/red]",
+                title="Documentation Error",
+                border_style="red",
+            )
+        )
+        return ExitCode.CONFIG_ERROR
+    except ConfigError as e:
+        console.print(
+            Panel(
+                f"[red]✗ Contract load failed:[/red]\n{e}",
+                title="Documentation Error",
+                border_style="red",
+            )
+        )
+        return ExitCode.CONFIG_ERROR
+    except Exception as e:
+        console.print(
+            Panel(
+                f"[red]✗ Unexpected error:[/red]\n{e}",
+                title="Documentation Error",
+                border_style="red",
+            )
+        )
+        return ExitCode.UNEXPECTED_ERROR
+
+
+def register_contract_commands(subparsers: Any) -> None:
+    """
+    Register contract-related subcommands.
+    """
+    contract_parser = subparsers.add_parser("contract", help="Manage data contracts")
+    contract_subparsers = contract_parser.add_subparsers(
+        dest="contract_command", required=True
+    )
+
+    # lint command
+    lint_parser = contract_subparsers.add_parser(
+        "lint", help="Validate contract syntax"
+    )
+    lint_parser.add_argument("path", type=Path, help="Path to the contract YAML file")
+
+    # init command
+    init_parser = contract_subparsers.add_parser(
+        "init", help="Initialize a contract from data"
+    )
+    init_parser.add_argument("path", help="Path to data file")
+    init_parser.add_argument("--name", help="Contract name", default="dataset")
+    init_parser.add_argument("--output", "-o", help="Output file")
+
+    # verify command
+    verify_parser = contract_subparsers.add_parser(
+        "verify", help="Verify data against a contract"
+    )
+    verify_parser.add_argument(
+        "contract_path", type=Path, help="Path to the contract YAML file"
+    )
+    verify_parser.add_argument(
+        "data_path", type=Path, help="Path to the data file (CSV, Parquet, JSON)"
+    )
+
+    # docs command
+    docs_parser = contract_subparsers.add_parser(
+        "docs", help="Generate markdown documentation from contract"
+    )
+    docs_parser.add_argument(
+        "contract_path", type=Path, help="Path to the contract YAML file"
+    )
+    docs_parser.add_argument(
+        "--output", "-o", type=Path, help="Output markdown file (defaults to stdout)"
+    )
+
+
+def handle_contract_command(args: Any) -> int:
+    """Dispatch a `lydite contract ...` subcommand and return its exit code.
+
+    Every branch used to end `return ExitCode.SUCCESS if result == 0 else
+    ExitCode.CONFIG_ERROR`, which threw away the code the callee had just
+    worked out. `verify_contract` returns the pipeline's own exit code -
+    THRESHOLD_VIOLATION when the data breached a threshold, DATA_ERROR when it
+    could not be read, METRIC_ERROR when a metric blew up - and all of them
+    were reported as CONFIG_ERROR. A CI job could not tell "your contract file
+    is broken" from "your data failed its quality checks".
+    """
+    if args.contract_command == "lint":
+        return lint_contract(args.path)
+    elif args.contract_command == "verify":
+        return verify_contract(args.contract_path, args.data_path)
+    elif args.contract_command == "init":
+        return handle_contract_init(args)
+    elif args.contract_command == "docs":
+        return generate_contract_docs(args.contract_path, args.output)
+    return ExitCode.CONFIG_ERROR

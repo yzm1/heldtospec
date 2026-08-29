@@ -1,9 +1,9 @@
 import polars as pl
 import pytest
 
-from quivra import registry
-from quivra.config import AnalysisTask
-from quivra.evaluator import _evaluate_iterative_column_metrics, _metrics_for_col
+from lydite import registry
+from lydite.config import AnalysisTask
+from lydite.evaluator import _evaluate_iterative_column_metrics, _metrics_for_col
 
 
 @pytest.fixture(autouse=True)

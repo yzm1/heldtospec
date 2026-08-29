@@ -4,8 +4,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from quivra.cli.main import load_configs_from_paths
-from quivra.config.versioning import ConfigMigrator, SchemaVersion
+from lydite.cli.main import load_configs_from_paths
+from lydite.config.versioning import ConfigMigrator, SchemaVersion
 
 
 @pytest.fixture
@@ -127,7 +127,7 @@ class TestTheDeclaredTargetMatchesWhatIsProduced:
 
     def test_the_chain_does_not_skip_a_later_migration(self):
         """The failure the mismatch causes, with a second migration present."""
-        from quivra.config.versioning import (
+        from lydite.config.versioning import (
             ALL_MIGRATIONS,
             Migration,
             register_migration,
@@ -161,13 +161,13 @@ class TestTheDeclaredTargetMatchesWhatIsProduced:
 
 class TestOneSourceOfTruthForTheTarget:
     def test_the_default_target_is_the_module_constant(self):
-        from quivra.config.versioning import CURRENT_CONFIG_VERSION
+        from lydite.config.versioning import CURRENT_CONFIG_VERSION
 
         assert ConfigMigrator().target_version == CURRENT_CONFIG_VERSION
 
     def test_an_up_to_date_config_is_not_rewritten(self, tmp_path, caplog):
         """It used to back up and rewrite the file on every run."""
-        from quivra.cli.migrate import migrate_config
+        from lydite.cli.migrate import migrate_config
 
         config = tmp_path / "ok.yaml"
         original = 'version: "0.2"\nsources: []\n'
@@ -183,7 +183,7 @@ class TestOneSourceOfTruthForTheTarget:
 
 class TestModernConfigsAreNotCalledLegacy:
     def test_an_unversioned_modern_config_is_current(self):
-        from quivra.config.versioning import CURRENT_CONFIG_VERSION
+        from lydite.config.versioning import CURRENT_CONFIG_VERSION
 
         detected = ConfigMigrator().detect_version({"sources": [], "validate": []})
         assert detected == CURRENT_CONFIG_VERSION

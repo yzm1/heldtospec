@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from quivra.contracts.models import ContractDefinition, ContractFile
+from lydite.contracts.models import ContractDefinition, ContractFile
 
 
 def test_basic_contract():
@@ -147,20 +147,20 @@ class TestPercentageFieldsAreBounded:
         """0-1, not 0-100. Unbounded it became a limit of 5000."""
         from pydantic import ValidationError
 
-        from quivra.contracts.models import CompletenessSLA
+        from lydite.contracts.models import CompletenessSLA
 
         with _pytest.raises(ValidationError):
             CompletenessSLA(max_null_percentage=50)
 
     def test_a_fraction_is_accepted(self):
-        from quivra.contracts.models import CompletenessSLA
+        from lydite.contracts.models import CompletenessSLA
 
         assert CompletenessSLA(max_null_percentage=0.5).max_null_percentage == 0.5
 
     def test_min_validity_is_bounded(self):
         from pydantic import ValidationError
 
-        from quivra.contracts.models import QualitySLA
+        from lydite.contracts.models import QualitySLA
 
         with _pytest.raises(ValidationError):
             QualitySLA(min_validity=99)
@@ -168,7 +168,7 @@ class TestPercentageFieldsAreBounded:
     def test_negative_min_rows_is_rejected(self):
         from pydantic import ValidationError
 
-        from quivra.contracts.models import CompletenessSLA
+        from lydite.contracts.models import CompletenessSLA
 
         with _pytest.raises(ValidationError):
             CompletenessSLA(min_rows=-1)

@@ -10,13 +10,13 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from quivra.metrics.basic_stats import (
+from lydite.metrics.basic_stats import (
     ColumnMax,
     ColumnMean,
     ColumnMin,
     ColumnNullPercentage,
 )
-from quivra.metrics.validity_checks import enum_check, range_check, regex_match
+from lydite.metrics.validity_checks import enum_check, range_check, regex_match
 
 # Strategy for generating lists of optional floats (including None, NaN, Inf)
 # Restrict magnitude to avoid overflow issues during summation in tests

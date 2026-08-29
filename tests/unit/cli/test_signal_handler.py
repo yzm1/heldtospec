@@ -5,8 +5,8 @@ import signal
 
 import pytest
 
-from quivra.cancellation import CancellationToken
-from quivra.cli.signals import SignalHandler
+from lydite.cancellation import CancellationToken
+from lydite.cli.signals import SignalHandler
 
 
 class TestSignalHandler:
@@ -194,8 +194,8 @@ class TestHandlerIsAlwaysRestored:
         """signal.signal() returns None for a handler set outside Python."""
         import signal as signal_mod
 
-        from quivra.cancellation import CancellationToken
-        from quivra.cli.signals import SignalHandler
+        from lydite.cancellation import CancellationToken
+        from lydite.cli.signals import SignalHandler
 
         original = signal_mod.getsignal(signal_mod.SIGINT)
         try:
@@ -216,8 +216,8 @@ class TestHandlerIsAlwaysRestored:
     def test_an_ordinary_handler_is_restored_exactly(self):
         import signal as signal_mod
 
-        from quivra.cancellation import CancellationToken
-        from quivra.cli.signals import SignalHandler
+        from lydite.cancellation import CancellationToken
+        from lydite.cli.signals import SignalHandler
 
         original = signal_mod.getsignal(signal_mod.SIGINT)
         try:
@@ -233,8 +233,8 @@ class TestHandlerIsAlwaysRestored:
         """The consequence of the leak: the next install saves our handler."""
         import signal as signal_mod
 
-        from quivra.cancellation import CancellationToken
-        from quivra.cli.signals import SignalHandler
+        from lydite.cancellation import CancellationToken
+        from lydite.cli.signals import SignalHandler
 
         original = signal_mod.getsignal(signal_mod.SIGINT)
         try:
@@ -253,8 +253,8 @@ def test_the_documented_token_method_exists():
     a method on CancellationToken - the example would AttributeError."""
     import inspect
 
-    from quivra.cancellation import CancellationToken
-    from quivra.cli.signals import SignalHandler
+    from lydite.cancellation import CancellationToken
+    from lydite.cli.signals import SignalHandler
 
     assert not hasattr(CancellationToken, "check")
     assert hasattr(CancellationToken, "raise_if_cancelled")

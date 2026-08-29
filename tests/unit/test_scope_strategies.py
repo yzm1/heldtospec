@@ -3,11 +3,11 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from quivra.capabilities import ScopeCapability
-from quivra.config import AnalysisTask
-from quivra.errors import ConfigError
-from quivra.scopes.helpers import impact, vertical_iter
-from quivra.scopes.strategies import (
+from lydite.capabilities import ScopeCapability
+from lydite.config import AnalysisTask
+from lydite.errors import ConfigError
+from lydite.scopes.helpers import impact, vertical_iter
+from lydite.scopes.strategies import (
     ALL_SCOPES,
     ColumnGlobalScope,
     ColumnGlobalScopeOptions,

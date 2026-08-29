@@ -6,10 +6,10 @@ from unittest.mock import patch
 import polars as pl
 import pytest
 
-from quivra.config import FileSource
-from quivra.ingest import load_source
-from quivra.ingest.csv import read_csv
-from quivra.schema_cache import SchemaCache
+from lydite.config import FileSource
+from lydite.ingest import load_source
+from lydite.ingest.csv import read_csv
+from lydite.schema_cache import SchemaCache
 
 
 @pytest.fixture
@@ -31,8 +31,8 @@ def test_schema_cache_lifecycle(temp_cache_dir, tmp_path):
     # with it removed, the CSV loader that actually runs reads SCHEMA_CACHE from
     # `ingest.csv`.
     with (
-        patch("quivra.ingest.core.SCHEMA_CACHE", cache),
-        patch("quivra.ingest.csv.SCHEMA_CACHE", cache),
+        patch("lydite.ingest.core.SCHEMA_CACHE", cache),
+        patch("lydite.ingest.csv.SCHEMA_CACHE", cache),
     ):
         fs = FileSource(alias="test", path=str(csv_path))
 

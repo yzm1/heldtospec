@@ -30,7 +30,7 @@ HOSTILE = [
 
 
 def _graph(labels):
-    from quivra.lineage.models import LineageGraph, Node, NodeType
+    from lydite.lineage.models import LineageGraph, Node, NodeType
 
     graph = LineageGraph()
     for index, label in enumerate(labels):
@@ -47,7 +47,7 @@ def _dot_label(line: str) -> str | None:
 class TestDotEscaping:
     @pytest.mark.parametrize("label", HOSTILE)
     def test_the_whole_label_survives_parsing(self, label):
-        from quivra.lineage.renderers.dot import DotRenderer
+        from lydite.lineage.renderers.dot import DotRenderer
 
         output = DotRenderer(_graph([label])).render()
         line = next(
@@ -61,13 +61,13 @@ class TestDotEscaping:
         assert parsed.replace('\\"', '"').replace("\\\\", "\\") == label
 
     def test_an_ordinary_label_is_not_mangled(self):
-        from quivra.lineage.renderers.dot import DotRenderer
+        from lydite.lineage.renderers.dot import DotRenderer
 
         output = DotRenderer(_graph(["customer_events"])).render()
         assert 'label="customer_events"' in output
 
     def test_a_backslash_is_escaped(self):
-        from quivra.lineage.renderers.dot import DotRenderer
+        from lydite.lineage.renderers.dot import DotRenderer
 
         output = DotRenderer(_graph([r"c:\path\to"])).render()
         line = next(
@@ -81,7 +81,7 @@ class TestDotEscaping:
 class TestMermaidEscaping:
     @pytest.mark.parametrize("label", HOSTILE)
     def test_the_label_is_quoted(self, label):
-        from quivra.lineage.renderers.mermaid import MermaidRenderer
+        from lydite.lineage.renderers.mermaid import MermaidRenderer
 
         output = MermaidRenderer(_graph([label])).render()
         line = next(
@@ -92,7 +92,7 @@ class TestMermaidEscaping:
         assert line.strip().startswith('n0[("'), line
 
     def test_a_quote_becomes_the_documented_entity(self):
-        from quivra.lineage.renderers.mermaid import MermaidRenderer
+        from lydite.lineage.renderers.mermaid import MermaidRenderer
 
         output = MermaidRenderer(_graph(['ds "quoted"'])).render()
         assert "#quot;" in output
@@ -104,7 +104,7 @@ class TestMermaidEscaping:
         assert '"' not in inner
 
     def test_an_ordinary_label_is_not_mangled(self):
-        from quivra.lineage.renderers.mermaid import MermaidRenderer
+        from lydite.lineage.renderers.mermaid import MermaidRenderer
 
         output = MermaidRenderer(_graph(["customer_events"])).render()
         assert 'n0[("customer_events")]' in output
@@ -112,7 +112,7 @@ class TestMermaidEscaping:
     @pytest.mark.parametrize("label", HOSTILE)
     def test_the_node_count_is_unchanged(self, label):
         """A label that closes its node early would produce stray tokens."""
-        from quivra.lineage.renderers.mermaid import MermaidRenderer
+        from lydite.lineage.renderers.mermaid import MermaidRenderer
 
         output = MermaidRenderer(_graph([label, "second"])).render()
         node_lines = [
@@ -147,7 +147,7 @@ validate:
             [
                 sys.executable,
                 "-m",
-                "quivra.cli.main",
+                "lydite.cli.main",
                 "lineage",
                 "show",
                 "-c",

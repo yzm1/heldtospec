@@ -9,8 +9,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from quivra.results import ExecutionStatus
-from quivra.sampling import SamplingConfig
+from lydite.results import ExecutionStatus
+from lydite.sampling import SamplingConfig
 
 BENCHMARK_DIR = Path(__file__).resolve().parents[2] / "benchmarks"
 sys.path.insert(0, str(BENCHMARK_DIR))

@@ -1,12 +1,12 @@
 # Prefect Integration Examples
 
-This directory contains examples of integrating Quivra with Prefect for data quality validation in modern Python data pipelines.
+This directory contains examples of integrating Lydite with Prefect for data quality validation in modern Python data pipelines.
 
 ## Overview
 
-[Prefect](https://www.prefect.io/) is a modern workflow orchestration framework designed for dataflow automation. These examples demonstrate how to use Quivra for data quality validation within Prefect flows, following best practices for production data pipelines.
+[Prefect](https://www.prefect.io/) is a modern workflow orchestration framework designed for dataflow automation. These examples demonstrate how to use Lydite for data quality validation within Prefect flows, following best practices for production data pipelines.
 
-### Why Prefect + Quivra?
+### Why Prefect + Lydite?
 
 - **Python-native**: Both tools are pure Python, no YAML DAGs
 - **Type safety**: Full IDE support and type checking
@@ -18,7 +18,7 @@ This directory contains examples of integrating Quivra with Prefect for data qua
 
 - Python 3.10+
 - Prefect 2.14.x
-- Quivra 0.3.0+
+- Lydite 0.3.0+
 
 ## Installation
 
@@ -28,7 +28,7 @@ This directory contains examples of integrating Quivra with Prefect for data qua
 cd examples/orchestration/prefect
 pip install -r requirements.txt
 
-# Install Quivra from repository root (for local development)
+# Install Lydite from repository root (for local development)
 pip install -e ../../..
 ```
 
@@ -43,7 +43,7 @@ pip install -e ../../..
 
 ```bash
 prefect version
-python -c "import quivra; print(quivra.__version__)"
+python -c "import lydite; print(lydite.__version__)"
 ```
 
 ## Quick Start
@@ -62,7 +62,7 @@ Expected output:
 Starting ETL pipeline with validation
 Extracting data from data/orders_raw.csv
 Transforming data...
-Running Quivra validation with config: config/orders_validation.yaml
+Running Lydite validation with config: config/orders_validation.yaml
 Validation status: PASSED
 Total metrics evaluated: 5
 Loading data from data/orders.csv
@@ -93,7 +93,7 @@ Access UI at: http://localhost:4200
 This demonstrates the basic pattern:
 - **extract_data**: Simulated data extraction
 - **transform_data**: Data transformation logic
-- **validate_data**: Quivra validation as a quality gate
+- **validate_data**: Lydite validation as a quality gate
 - **load_data**: Load to destination (only runs if validation passed)
 
 **Key Features:**
@@ -156,12 +156,12 @@ Then view the markdown artifacts in the Prefect UI for detailed validation repor
 
 ```python
 from prefect import task
-from quivra import validate
+from lydite import validate
 
 
 @task(name="validate_data")
 def validate_data(config_path: str) -> dict:
-    """Run Quivra validation as a Prefect task."""
+    """Run Lydite validation as a Prefect task."""
     result = validate(config_path)
 
     # Fail task if validation fails
@@ -437,7 +437,7 @@ load_data(val_result)  # Waits for validation
 
 - [Prefect Documentation](https://docs.prefect.io/)
 - [Prefect Cloud](https://www.prefect.io/cloud/)
-- [Quivra Documentation](../../../docs/)
+- [Lydite Documentation](../../../docs/)
 - [Task Runners](https://docs.prefect.io/concepts/task-runners/)
 - [Deployments Guide](https://docs.prefect.io/concepts/deployments/)
 
@@ -445,5 +445,5 @@ load_data(val_result)  # Waits for validation
 
 - [Airflow Integration](../airflow/) - Traditional task-based orchestration
 - [Dagster Integration](../dagster/) - Asset-based orchestration
-- [Quivra CLI Usage](../../../docs/CLI.md)
+- [Lydite CLI Usage](../../../docs/CLI.md)
 - [Custom Metrics](../../../docs/CUSTOM_METRICS.md)

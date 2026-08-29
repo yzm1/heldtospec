@@ -1,7 +1,7 @@
 from dataclasses import asdict
 from datetime import datetime
 
-from quivra.validation import (
+from lydite.validation import (
     ConfigValidationReport,
     MetricValidationResult,
     ValidationErrorCode,

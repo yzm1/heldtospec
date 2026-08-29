@@ -16,14 +16,14 @@ a key candidate.
 import polars as pl
 import pytest
 
-from quivra.infer.uniqueness import analyze_uniqueness
-from quivra.metric_loader import discover_and_load_all_metrics
+from lydite.infer.uniqueness import analyze_uniqueness
+from lydite.metric_loader import discover_and_load_all_metrics
 
 
 @pytest.fixture(scope="module")
 def uniqueness_metric():
     discover_and_load_all_metrics()
-    from quivra.registry import _REGISTRY
+    from lydite.registry import _REGISTRY
 
     return _REGISTRY["column_uniqueness_percentage"].callable
 

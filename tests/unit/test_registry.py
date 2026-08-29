@@ -4,8 +4,8 @@ import logging
 import polars as pl
 import pytest
 
-from quivra import registry
-from quivra.errors import ConfigError, MetricError
+from lydite import registry
+from lydite.errors import ConfigError, MetricError
 
 
 @pytest.fixture(autouse=True)
@@ -75,7 +75,7 @@ def test_wrapper_success(caplog):
     def success_metric(_df):
         return 10
 
-    target_logger = logging.getLogger("quivra")
+    target_logger = logging.getLogger("lydite")
     with caplog.at_level(logging.DEBUG, logger=target_logger.name):
         result = registry.metric("success_metric")(pl.DataFrame())
         assert result == 10
@@ -93,7 +93,7 @@ def test_wrapper_failure(caplog):
     def fail_metric(_df):
         raise ValueError("Broke")
 
-    target_logger = logging.getLogger("quivra")
+    target_logger = logging.getLogger("lydite")
     with caplog.at_level(logging.ERROR, logger=target_logger.name):
         with pytest.raises(MetricError, match="Metric 'fail_metric' failed: Broke"):
             registry.metric("fail_metric")(pl.DataFrame())
@@ -573,7 +573,7 @@ def test_register_same_metric_twice_warns(caplog):
     def duplicate_name(_df):
         return 1
 
-    target_logger = logging.getLogger("quivra")
+    target_logger = logging.getLogger("lydite")
 
     # Register another metric with same name
     with caplog.at_level(logging.WARNING, logger=target_logger.name):
@@ -606,7 +606,7 @@ def test_get_metric_metadata_not_found():
 
 def test_register_with_category_and_capabilities():
     """Test registering metric with category and capabilities fields."""
-    from quivra.capabilities import ScopeCapability
+    from lydite.capabilities import ScopeCapability
 
     @registry.register(
         description="Test metric with metadata",
@@ -636,7 +636,7 @@ def test_register_default_category():
 
 def test_register_capabilities_from_class_attribute():
     """Test that capabilities can be inferred from class attribute."""
-    from quivra.capabilities import ScopeCapability
+    from lydite.capabilities import ScopeCapability
 
     @registry.register(category="validity")
     class MetricWithCapabilities:
@@ -663,8 +663,8 @@ def test_cancellation_propagates_through_the_metric_wrapper():
     degradation policy, keeps going - so a cancellation could fail to stop the
     run.
     """
-    from quivra.errors import MetricError, OperationCancelledError
-    from quivra.registry import _catch_and_log_metric
+    from lydite.errors import MetricError, OperationCancelledError
+    from lydite.registry import _catch_and_log_metric
 
     def cancels(*_a, **_k):
         raise OperationCancelledError("stop now")
@@ -682,8 +682,8 @@ def test_cancellation_propagates_through_the_metric_wrapper():
 
 
 def test_timeout_propagates_through_the_metric_wrapper():
-    from quivra.errors import TimeoutExpiredError
-    from quivra.registry import _catch_and_log_metric
+    from lydite.errors import TimeoutExpiredError
+    from lydite.registry import _catch_and_log_metric
 
     def times_out(*_a, **_k):
         raise TimeoutExpiredError("deadline")
@@ -694,8 +694,8 @@ def test_timeout_propagates_through_the_metric_wrapper():
 
 def test_ordinary_errors_are_still_wrapped():
     """The wrapper must keep converting real failures into MetricError."""
-    from quivra.errors import MetricError
-    from quivra.registry import _catch_and_log_metric
+    from lydite.errors import MetricError
+    from lydite.registry import _catch_and_log_metric
 
     def boom(*_a, **_k):
         raise ValueError("bad data")
@@ -705,7 +705,7 @@ def test_ordinary_errors_are_still_wrapped():
 
 
 def test_successful_metric_is_unaffected():
-    from quivra.registry import _catch_and_log_metric
+    from lydite.registry import _catch_and_log_metric
 
     assert _catch_and_log_metric(lambda *_a, **_k: 42, "m")(None) == 42
 
@@ -725,8 +725,8 @@ class TestParameterTypeErrorNamesTheMistake:
     def test_the_bad_value_is_quoted(self):
         import pytest
 
-        from quivra.errors import ConfigError
-        from quivra.registry import register
+        from lydite.errors import ConfigError
+        from lydite.registry import register
 
         with pytest.raises(ConfigError) as exc:
 
@@ -739,7 +739,7 @@ class TestParameterTypeErrorNamesTheMistake:
         assert "not its name as a string" in message
 
     def test_the_correct_spelling_is_still_accepted(self):
-        from quivra.registry import get_metric_metadata, register
+        from lydite.registry import get_metric_metadata, register
 
         @register(parameters={"threshold": {"type": float, "required": True}})
         def good_type_metric(df, threshold: float) -> float:

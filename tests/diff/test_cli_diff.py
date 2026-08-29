@@ -4,7 +4,7 @@ from unittest.mock import patch
 import polars as pl
 import pytest
 
-from quivra.cli.main import main
+from lydite.cli.main import main
 
 
 def test_cli_diff_command(tmp_path):
@@ -18,7 +18,7 @@ def test_cli_diff_command(tmp_path):
     df1.write_parquet(p1)
     df2.write_parquet(p2)
 
-    test_args = ["quivra", "diff", str(p1), str(p2)]
+    test_args = ["lydite", "diff", str(p1), str(p2)]
 
     with patch.object(sys, "argv", test_args):
         with pytest.raises(SystemExit) as cm:
@@ -36,7 +36,7 @@ def test_cli_diff_schema_only(tmp_path):
     df1.write_csv(p1)
     df2.write_csv(p2)
 
-    test_args = ["quivra", "diff", str(p1), str(p2), "--schema-only"]
+    test_args = ["lydite", "diff", str(p1), str(p2), "--schema-only"]
 
     with patch.object(sys, "argv", test_args):
         with pytest.raises(SystemExit) as cm:

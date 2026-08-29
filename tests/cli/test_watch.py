@@ -5,9 +5,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from quivra.anomaly.baseline import BaselineStore
-from quivra.anomaly.models import Baseline, BaselineStats, MetricIdentity
-from quivra.cli.watch import learn_baselines, run_detection
+from lydite.anomaly.baseline import BaselineStore
+from lydite.anomaly.models import Baseline, BaselineStats, MetricIdentity
+from lydite.cli.watch import learn_baselines, run_detection
 
 
 class TestWatchCLI(unittest.TestCase):
@@ -18,7 +18,7 @@ class TestWatchCLI(unittest.TestCase):
         self.baselines_dir = Path(self.test_dir) / "baselines"
 
         # Patch BaselineStore to use temp dir
-        self.patcher = patch("quivra.cli.watch.BaselineStore")
+        self.patcher = patch("lydite.cli.watch.BaselineStore")
         self.MockStore = self.patcher.start()
 
         # Create a real store instance but pointing to our temp dir
@@ -59,8 +59,8 @@ class TestWatchCLI(unittest.TestCase):
         self.assertEqual(b.stats.sample_count, 3)
         self.assertAlmostEqual(b.stats.mean, 11.0)
 
-    @patch("quivra.cli.main.run_pipeline")
-    @patch("quivra.config.loader.ConfigLoader")
+    @patch("lydite.cli.main.run_pipeline")
+    @patch("lydite.config.loader.ConfigLoader")
     def test_run_detection_normal(self, MockConfigLoader, mock_run_pipeline):
         # Setup config mock
         mock_loader_instance = MockConfigLoader.return_value
@@ -119,8 +119,8 @@ class TestWatchCLI(unittest.TestCase):
 
         self.assertEqual(cm.exception.code, 1)
 
-    @patch("quivra.cli.main.run_pipeline")
-    @patch("quivra.config.loader.ConfigLoader")
+    @patch("lydite.cli.main.run_pipeline")
+    @patch("lydite.config.loader.ConfigLoader")
     def test_run_detection_anomaly(self, MockConfigLoader, mock_run_pipeline):
         # Setup config mock
         mock_loader_instance = MockConfigLoader.return_value

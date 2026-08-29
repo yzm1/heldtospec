@@ -5,8 +5,8 @@ from http.client import HTTPConnection
 
 import pytest
 
-from quivra.health.server import HealthServer
-from quivra.health.status import HealthStatus, ServiceState
+from lydite.health.server import HealthServer
+from lydite.health.status import HealthStatus, ServiceState
 
 
 @pytest.fixture
@@ -59,7 +59,7 @@ def test_health_status_timestamps_are_utc_aware(health_status):
 
 
 def test_failed_initialization_does_not_poison_the_singleton(monkeypatch):
-    import quivra.health.status as status_module
+    import lydite.health.status as status_module
 
     real_state = status_module._HealthStatusState
     attempts = 0
@@ -128,7 +128,7 @@ def test_health_server_endpoints(health_server, health_status):
     resp = conn.getresponse()
     assert resp.status == 200
     text = resp.read().decode()
-    assert "quivra_run_count" in text
+    assert "lydite_run_count" in text
 
     # 4. /status
     conn.request("GET", "/status")
@@ -147,22 +147,22 @@ def test_health_server_endpoints(health_server, health_status):
 #
 #     /ready   -> 503  Starting
 #     /status  -> {"state": "starting", "metrics": {"run_count": 0, ...}}
-#     /metrics -> quivra_run_count 0
+#     /metrics -> lydite_run_count 0
 #
-# A Kubernetes readiness probe pointed at quivra would never have passed, and a
+# A Kubernetes readiness probe pointed at lydite would never have passed, and a
 # Prometheus scrape would have reported constant zeros forever.
 #
 # Separately, HealthServer bound its socket inside run() - on the background
 # thread - under `except Exception` that only logged, so `start()` could not
 # tell the caller the port was taken. With the default 8080 that is a routine
-# collision, and the result is a liveness probe pointed at nothing while quivra
+# collision, and the result is a liveness probe pointed at nothing while lydite
 # reports no problem.
 
 
 @pytest.fixture
 def fresh_status():
     """The status is a process-wide singleton; reset it around each test."""
-    from quivra.health.status import HealthStatus, _HealthStatusState
+    from lydite.health.status import HealthStatus, _HealthStatusState
 
     status = HealthStatus()
     saved = status._data
@@ -175,8 +175,8 @@ class TestAPipelineRunUpdatesTheStatus:
     def _run_a_pipeline(self, tmp_path):
         import polars as pl
 
-        from quivra.cli.config_loader import load_configs_from_paths
-        from quivra.cli.runner import run_pipeline
+        from lydite.cli.config_loader import load_configs_from_paths
+        from lydite.cli.runner import run_pipeline
 
         pl.DataFrame({"v": [1, 2, 3]}).write_csv(tmp_path / "x.csv")
         cfg = tmp_path / "c.yaml"
@@ -195,7 +195,7 @@ validate:
         return run_pipeline(cfg=load_configs_from_paths([cfg]))
 
     def test_the_state_leaves_starting(self, tmp_path, fresh_status):
-        from quivra.health.status import ServiceState
+        from lydite.health.status import ServiceState
 
         assert fresh_status.state == ServiceState.STARTING
         self._run_a_pipeline(tmp_path)
@@ -212,8 +212,8 @@ validate:
     def test_a_failing_run_is_counted_as_an_error(self, tmp_path, fresh_status):
         import polars as pl
 
-        from quivra.cli.config_loader import load_configs_from_paths
-        from quivra.cli.runner import run_pipeline
+        from lydite.cli.config_loader import load_configs_from_paths
+        from lydite.cli.runner import run_pipeline
 
         pl.DataFrame({"v": [1, 2, 3]}).write_csv(tmp_path / "x.csv")
         cfg = tmp_path / "c.yaml"
@@ -238,7 +238,7 @@ class TestAFailedBindReachesTheCaller:
     def test_a_taken_port_raises_from_start(self):
         import socket
 
-        from quivra.health import HealthServer
+        from lydite.health import HealthServer
 
         blocker = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         blocker.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -255,7 +255,7 @@ class TestAFailedBindReachesTheCaller:
         import socket
         import urllib.request
 
-        from quivra.health import HealthServer
+        from lydite.health import HealthServer
 
         probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         probe.bind(("127.0.0.1", 0))

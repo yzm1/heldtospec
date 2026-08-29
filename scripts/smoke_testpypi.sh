@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# smoke_testpypi.sh - Test installation of quivra from TestPyPI across Python versions
+# smoke_testpypi.sh - Test installation of lydite from TestPyPI across Python versions
 #
 # This script creates isolated virtual environments for multiple Python versions
-# and verifies that quivra can be installed and basic functionality works.
+# and verifies that lydite can be installed and basic functionality works.
 #
 # Usage:
 #   ./scripts/smoke_testpypi.sh [VERSION]
 #
 # Arguments:
-#   VERSION - Optional quivra version to test (e.g., "0.2.0"). If omitted, tests latest.
+#   VERSION - Optional lydite version to test (e.g., "0.2.0"). If omitted, tests latest.
 #
 # Requirements:
 #   - Python 3.10, 3.11, 3.12, 3.13, 3.14 available on PATH as python3.10, python3.11, etc.
@@ -25,15 +25,15 @@ NC='\033[0m' # No Color
 # Configuration
 PYTHON_VERSIONS=("3.10" "3.11" "3.12" "3.13" "3.14")
 TESTPYPI_URL="https://test.pypi.org/simple/"
-PACKAGE_NAME="quivra"
+PACKAGE_NAME="lydite"
 VERSION="${1:-}"
 
 # Temporary directory for test environments
-TEMP_DIR=$(mktemp -d -t quivra-smoke-XXXXXX)
+TEMP_DIR=$(mktemp -d -t lydite-smoke-XXXXXX)
 trap "rm -rf ${TEMP_DIR}" EXIT
 
 echo "============================================"
-echo "Quivra TestPyPI Smoke Test"
+echo "Lydite TestPyPI Smoke Test"
 echo "============================================"
 echo "Package: ${PACKAGE_NAME}"
 echo "Version: ${VERSION:-latest}"
@@ -87,8 +87,8 @@ for py_version in "${PYTHON_VERSIONS[@]}"; do
         continue
     fi
     
-    # Install quivra from TestPyPI
-    echo "  Installing quivra from TestPyPI..."
+    # Install lydite from TestPyPI
+    echo "  Installing lydite from TestPyPI..."
     if [ -n "${VERSION}" ]; then
         install_spec="${PACKAGE_NAME}==${VERSION}"
     else
@@ -106,9 +106,9 @@ for py_version in "${PYTHON_VERSIONS[@]}"; do
     # Verify installation
     echo "  Verifying installation..."
     
-    # Check that quivra can be imported
-    if ! python -c "import quivra; print(f'  Installed version: {quivra.__version__}')"; then
-        echo -e "${RED}  ✗ Failed to import quivra${NC}"
+    # Check that lydite can be imported
+    if ! python -c "import lydite; print(f'  Installed version: {lydite.__version__}')"; then
+        echo -e "${RED}  ✗ Failed to import lydite${NC}"
         deactivate
         ((FAILED++))
         echo ""
@@ -116,8 +116,8 @@ for py_version in "${PYTHON_VERSIONS[@]}"; do
     fi
     
     # Check CLI is available
-    if ! command -v quivra &> /dev/null; then
-        echo -e "${RED}  ✗ quivra CLI not available${NC}"
+    if ! command -v lydite &> /dev/null; then
+        echo -e "${RED}  ✗ lydite CLI not available${NC}"
         deactivate
         ((FAILED++))
         echo ""
@@ -126,8 +126,8 @@ for py_version in "${PYTHON_VERSIONS[@]}"; do
     
     # Test basic CLI functionality
     echo "  Testing CLI --version..."
-    if ! quivra --version > /dev/null; then
-        echo -e "${RED}  ✗ quivra --version failed${NC}"
+    if ! lydite --version > /dev/null; then
+        echo -e "${RED}  ✗ lydite --version failed${NC}"
         deactivate
         ((FAILED++))
         echo ""
@@ -135,8 +135,8 @@ for py_version in "${PYTHON_VERSIONS[@]}"; do
     fi
     
     echo "  Testing CLI --help..."
-    if ! quivra --help > /dev/null; then
-        echo -e "${RED}  ✗ quivra --help failed${NC}"
+    if ! lydite --help > /dev/null; then
+        echo -e "${RED}  ✗ lydite --help failed${NC}"
         deactivate
         ((FAILED++))
         echo ""
@@ -145,8 +145,8 @@ for py_version in "${PYTHON_VERSIONS[@]}"; do
     
     # Test list-metrics command
     echo "  Testing list-metrics..."
-    if ! quivra list-metrics > /dev/null; then
-        echo -e "${RED}  ✗ quivra list-metrics failed${NC}"
+    if ! lydite list-metrics > /dev/null; then
+        echo -e "${RED}  ✗ lydite list-metrics failed${NC}"
         deactivate
         ((FAILED++))
         echo ""

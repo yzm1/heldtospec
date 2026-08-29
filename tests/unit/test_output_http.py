@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 import polars as pl
 import pytest
 
-from quivra.output.plugins import HttpOutput
+from lydite.output.plugins import HttpOutput
 
 
 class MockValidationResult:

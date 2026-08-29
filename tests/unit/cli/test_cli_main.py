@@ -4,16 +4,16 @@ from unittest.mock import MagicMock, patch
 import polars as pl
 import pytest
 
-from quivra.capabilities import MetricInputMode, ScopeCapability
-from quivra.cli.config_loader import load_configs_from_paths
-from quivra.cli.introspection import (
+from lydite.capabilities import MetricInputMode, ScopeCapability
+from lydite.cli.config_loader import load_configs_from_paths
+from lydite.cli.introspection import (
     validate_metric_capabilities as _validate_metric_capabilities,
 )
-from quivra.cli.main import main
-from quivra.cli.runner import run_pipeline
-from quivra.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
-from quivra.errors import ConfigError, ExitCode
-from quivra.registry import MetricMetadata
+from lydite.cli.main import main
+from lydite.cli.runner import run_pipeline
+from lydite.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
+from lydite.errors import ConfigError, ExitCode
+from lydite.registry import MetricMetadata
 
 # --- load_configs_from_paths tests ---
 
@@ -33,13 +33,13 @@ def test_load_configs_empty_file(tmp_path, caplog):
     p.touch()
 
     # Ensure propagation is enabled so caplog can catch it
-    from quivra.log import logger
+    from lydite.log import logger
 
     old_propagate = logger.propagate
     logger.propagate = True
 
     try:
-        caplog.set_level("WARNING", logger="quivra")
+        caplog.set_level("WARNING", logger="lydite")
         cfg = load_configs_from_paths([p])
         assert isinstance(cfg, RootConfig)
         assert "is empty" in caplog.text
@@ -95,7 +95,7 @@ def test_load_configs_invalid_model(tmp_path):
 # --- _validate_metric_capabilities tests ---
 
 
-# These two mocked `quivra.registry.metric` and set `requires_capabilities` on
+# These two mocked `lydite.registry.metric` and set `requires_capabilities` on
 # the mock - the attribute the capability check used to read. `register()`
 # never sets that attribute; capabilities live on the registry metadata. So
 # the check saw None for every metric and skipped it, and these tests passed
@@ -105,7 +105,7 @@ def test_load_configs_invalid_model(tmp_path):
 
 @pytest.fixture
 def isolated_registry():
-    from quivra import registry as registry_mod
+    from lydite import registry as registry_mod
 
     saved = registry_mod._REGISTRY.copy()
     yield registry_mod
@@ -115,7 +115,7 @@ def isolated_registry():
 
 def test_validate_metric_capabilities_skip_no_reqs(isolated_registry):
     """A metric that declares no capabilities is always compatible."""
-    from quivra.metric_result import MetricResult
+    from lydite.metric_result import MetricResult
 
     @isolated_registry.register()
     def no_caps_metric(df):
@@ -129,8 +129,8 @@ def test_validate_metric_capabilities_skip_no_reqs(isolated_registry):
 
 def test_validate_metric_capabilities_compatible(isolated_registry):
     """Requirements satisfied by the scope must be accepted."""
-    from quivra.capabilities import ScopeCapability
-    from quivra.metric_result import MetricResult
+    from lydite.capabilities import ScopeCapability
+    from lydite.metric_result import MetricResult
 
     @isolated_registry.register(capabilities={ScopeCapability.ITERATES_OVER_COLUMNS})
     def needs_columns(df):
@@ -146,9 +146,9 @@ def test_validate_metric_capabilities_compatible(isolated_registry):
 
 def test_validate_metric_capabilities_rejects_missing(isolated_registry):
     """The case the check exists for - and never once caught."""
-    from quivra.capabilities import ScopeCapability
-    from quivra.errors import ConfigError
-    from quivra.metric_result import MetricResult
+    from lydite.capabilities import ScopeCapability
+    from lydite.errors import ConfigError
+    from lydite.metric_result import MetricResult
 
     @isolated_registry.register(capabilities={ScopeCapability.ITERATES_OVER_COLUMNS})
     def needs_columns_strict(df):
@@ -171,7 +171,7 @@ def test_validate_metric_capabilities_rejects_unknown_metric(isolated_registry):
     check runs beside it, this path has no companion check - so swallowing it
     silently stopped configs naming a nonexistent metric from failing at all.
     """
-    from quivra.errors import ConfigError
+    from lydite.errors import ConfigError
 
     task = AnalysisTask(
         name="t1", dataset="d1", default_metrics=["not_registered"], view="columns"
@@ -230,8 +230,8 @@ def test_main_version(capsys):
     It was hardcoded to "0.2.0" while the package shipped 0.3.0; the previous
     version of this test mocked the parser out and asserted nothing.
     """
-    from quivra import __version__
-    from quivra.cli.parser import create_parser
+    from lydite import __version__
+    from lydite.cli.parser import create_parser
 
     parser = create_parser()
     with pytest.raises(SystemExit) as exc:
@@ -241,11 +241,11 @@ def test_main_version(capsys):
     assert __version__ in capsys.readouterr().out
 
 
-@patch("quivra.cli.main.cleanup_registry")
-@patch("quivra.cli.main.configure_logging")
-@patch("quivra.cli.main.create_parser")
-@patch("quivra.cli.main.discover_and_load_all_metrics")
-@patch("quivra.registry.get_all_metadata")
+@patch("lydite.cli.main.cleanup_registry")
+@patch("lydite.cli.main.configure_logging")
+@patch("lydite.cli.main.create_parser")
+@patch("lydite.cli.main.discover_and_load_all_metrics")
+@patch("lydite.registry.get_all_metadata")
 def test_main_list_metrics(
     mock_get_all,
     mock_discover,
@@ -268,9 +268,9 @@ def test_main_list_metrics(
     assert "No metrics registered" in captured.out
 
 
-@patch("quivra.cli.main.cleanup_registry")
-@patch("quivra.cli.main.configure_logging")
-@patch("quivra.cli.main.create_parser")
+@patch("lydite.cli.main.cleanup_registry")
+@patch("lydite.cli.main.configure_logging")
+@patch("lydite.cli.main.create_parser")
 def test_main_no_config(mock_create_parser, mock_configure_logging, mock_cleanup):
     mock_parser = MagicMock()
     mock_create_parser.return_value = mock_parser
@@ -287,7 +287,7 @@ def test_main_no_config(mock_create_parser, mock_configure_logging, mock_cleanup
 
 
 def test_run_pipeline_success(tmp_path, isolated_registry):
-    from quivra.metric_result import MetricResult
+    from lydite.metric_result import MetricResult
 
     @isolated_registry.register(input_mode=MetricInputMode.SLICE)
     def m1(df):
@@ -333,10 +333,10 @@ def test_run_pipeline_with_a_task_but_no_checks_fails_preflight(tmp_path):
 
 # --- _print_available_metrics tests ---
 
-from quivra.cli.introspection import print_available_metrics as _print_available_metrics
+from lydite.cli.introspection import print_available_metrics as _print_available_metrics
 
 
-@patch("quivra.registry.get_all_metadata")
+@patch("lydite.registry.get_all_metadata")
 def test_print_available_metrics(mock_get_all, capsys):
     mock_metadata = MetricMetadata(
         callable=lambda: None,
@@ -359,10 +359,10 @@ def test_print_available_metrics(mock_get_all, capsys):
     assert "slice" in captured.out
 
 
-@patch("quivra.builder.interactive.run_interactive_builder")
-@patch("quivra.cli.main.cleanup_registry")
-@patch("quivra.cli.main.configure_logging")
-@patch("quivra.cli.main.create_parser")
+@patch("lydite.builder.interactive.run_interactive_builder")
+@patch("lydite.cli.main.cleanup_registry")
+@patch("lydite.cli.main.configure_logging")
+@patch("lydite.cli.main.create_parser")
 def test_main_build_config(
     mock_create_parser, mock_configure_logging, mock_cleanup, mock_builder, capsys
 ):
@@ -377,10 +377,10 @@ def test_main_build_config(
     mock_builder.assert_called_once()
 
 
-@patch("quivra.cli.main.cleanup_registry")
-@patch("quivra.cli.main.configure_logging")
-@patch("quivra.cli.main.create_parser")
-@patch("quivra.cli.main.load_configs_from_paths")
+@patch("lydite.cli.main.cleanup_registry")
+@patch("lydite.cli.main.configure_logging")
+@patch("lydite.cli.main.create_parser")
+@patch("lydite.cli.main.load_configs_from_paths")
 def test_main_config_error(
     mock_load, mock_create_parser, mock_configure_logging, mock_cleanup
 ):
@@ -394,10 +394,10 @@ def test_main_config_error(
     assert exc.value.code == ExitCode.CONFIG_ERROR
 
 
-@patch("quivra.cli.main.cleanup_registry")
-@patch("quivra.cli.main.configure_logging")
-@patch("quivra.cli.main.create_parser")
-@patch("quivra.cli.main.load_configs_from_paths")
+@patch("lydite.cli.main.cleanup_registry")
+@patch("lydite.cli.main.configure_logging")
+@patch("lydite.cli.main.create_parser")
+@patch("lydite.cli.main.load_configs_from_paths")
 def test_main_unexpected_error(
     mock_load, mock_create_parser, mock_configure_logging, mock_cleanup
 ):
@@ -411,11 +411,11 @@ def test_main_unexpected_error(
     assert exc.value.code == ExitCode.CONFIG_ERROR
 
 
-@patch("quivra.cli.main.cleanup_registry")
-@patch("quivra.cli.main.discover_and_load_all_metrics")
-@patch("quivra.cli.main.configure_logging")
-@patch("quivra.cli.main.create_parser")
-@patch("quivra.cli.main.load_configs_from_paths")
+@patch("lydite.cli.main.cleanup_registry")
+@patch("lydite.cli.main.discover_and_load_all_metrics")
+@patch("lydite.cli.main.configure_logging")
+@patch("lydite.cli.main.create_parser")
+@patch("lydite.cli.main.load_configs_from_paths")
 def test_main_applies_runtime_logging_config(
     mock_load,
     mock_create_parser,
@@ -424,7 +424,7 @@ def test_main_applies_runtime_logging_config(
     mock_cleanup,
 ):
     """Explicit runtime logging values must reach the logging subsystem."""
-    from quivra.config.models import RuntimeConfig
+    from lydite.config.models import RuntimeConfig
 
     mock_create_parser.return_value.parse_args.return_value = create_mock_args(
         config=["c.yaml"], show_resolved=True, log_format=None
@@ -442,11 +442,11 @@ def test_main_applies_runtime_logging_config(
     assert mock_configure_logging.call_args.kwargs["log_format"] == "json"
 
 
-@patch("quivra.cli.main.cleanup_registry")
-@patch("quivra.cli.main.discover_and_load_all_metrics")
-@patch("quivra.cli.main.configure_logging")
-@patch("quivra.cli.main.create_parser")
-@patch("quivra.cli.main.load_configs_from_paths")
+@patch("lydite.cli.main.cleanup_registry")
+@patch("lydite.cli.main.discover_and_load_all_metrics")
+@patch("lydite.cli.main.configure_logging")
+@patch("lydite.cli.main.create_parser")
+@patch("lydite.cli.main.load_configs_from_paths")
 def test_main_cli_logging_overrides_runtime_logging(
     mock_load,
     mock_create_parser,
@@ -455,7 +455,7 @@ def test_main_cli_logging_overrides_runtime_logging(
     mock_cleanup,
 ):
     """Explicit CLI logging choices take precedence over the config file."""
-    from quivra.config.models import RuntimeConfig
+    from lydite.config.models import RuntimeConfig
 
     mock_create_parser.return_value.parse_args.return_value = create_mock_args(
         config=["c.yaml"],
@@ -477,7 +477,7 @@ def test_main_cli_logging_overrides_runtime_logging(
 
 def _config_with_one_task() -> RootConfig:
     """The smallest config that is not "nothing to check"."""
-    from quivra.config.models import AnalysisTask
+    from lydite.config.models import AnalysisTask
 
     return RootConfig(
         analysis_tasks=[
@@ -486,12 +486,12 @@ def _config_with_one_task() -> RootConfig:
     )
 
 
-@patch("quivra.cli.main.cleanup_registry")
-@patch("quivra.cli.main.discover_and_load_all_metrics")
-@patch("quivra.cli.main.configure_logging")
-@patch("quivra.cli.main.create_parser")
-@patch("quivra.cli.main.load_configs_from_paths")
-@patch("quivra.cli.main.DryRunExecutor")
+@patch("lydite.cli.main.cleanup_registry")
+@patch("lydite.cli.main.discover_and_load_all_metrics")
+@patch("lydite.cli.main.configure_logging")
+@patch("lydite.cli.main.create_parser")
+@patch("lydite.cli.main.load_configs_from_paths")
+@patch("lydite.cli.main.DryRunExecutor")
 def test_main_validate_success(
     mock_executor_cls,
     mock_load,
@@ -521,12 +521,12 @@ def test_main_validate_success(
     assert exc.value.code == 0
 
 
-@patch("quivra.cli.main.cleanup_registry")
-@patch("quivra.cli.main.discover_and_load_all_metrics")
-@patch("quivra.cli.main.configure_logging")
-@patch("quivra.cli.main.create_parser")
-@patch("quivra.cli.main.load_configs_from_paths")
-@patch("quivra.cli.main.DryRunExecutor")
+@patch("lydite.cli.main.cleanup_registry")
+@patch("lydite.cli.main.discover_and_load_all_metrics")
+@patch("lydite.cli.main.configure_logging")
+@patch("lydite.cli.main.create_parser")
+@patch("lydite.cli.main.load_configs_from_paths")
+@patch("lydite.cli.main.DryRunExecutor")
 def test_main_validate_fail(
     mock_executor_cls,
     mock_load,
@@ -558,8 +558,8 @@ def test_main_validate_fail(
 
 # --- Added by the cli/main.py audit ---------------------------------------
 #
-# The top-level `except QuivraError` called sys.exit(ExitCode.CONFIG_ERROR)
-# for every quivra error, so a cancelled run, an expired timeout, a plugin
+# The top-level `except LyditeError` called sys.exit(ExitCode.CONFIG_ERROR)
+# for every lydite error, so a cancelled run, an expired timeout, a plugin
 # failure and an unreadable file were all reported as "your config is broken".
 # ExitCode.TIMEOUT_ERROR, ExitCode.CANCELLED and ExitCode.PLUGIN_ERROR were
 # documented in the exit-code table and used nowhere in src/ - a grep for each
@@ -572,22 +572,22 @@ class TestExitCodeMapping:
         [
             (
                 lambda: __import__(
-                    "quivra.errors", fromlist=["x"]
+                    "lydite.errors", fromlist=["x"]
                 ).OperationCancelledError(),
                 "CANCELLED",
             ),
             (
-                lambda: __import__("quivra.errors", fromlist=["x"]).TimeoutExpiredError(
+                lambda: __import__("lydite.errors", fromlist=["x"]).TimeoutExpiredError(
                     "t"
                 ),
                 "TIMEOUT_ERROR",
             ),
             (
-                lambda: __import__("quivra.errors", fromlist=["x"]).PluginError("p"),
+                lambda: __import__("lydite.errors", fromlist=["x"]).PluginError("p"),
                 "PLUGIN_ERROR",
             ),
             (
-                lambda: __import__("quivra.errors", fromlist=["x"]).DataIngestError(
+                lambda: __import__("lydite.errors", fromlist=["x"]).DataIngestError(
                     "d"
                 ),
                 "DATA_ERROR",
@@ -595,35 +595,35 @@ class TestExitCodeMapping:
         ],
     )
     def test_specific_errors_get_their_own_code(self, error_factory, expected_name):
-        from quivra.cli.main import _exit_code_for
-        from quivra.errors import ExitCode
+        from lydite.cli.main import _exit_code_for
+        from lydite.errors import ExitCode
 
         assert _exit_code_for(error_factory()) == getattr(ExitCode, expected_name)
 
     def test_a_config_error_is_still_a_config_error(self):
-        from quivra.cli.main import _exit_code_for
-        from quivra.errors import ConfigError, ExitCode
+        from lydite.cli.main import _exit_code_for
+        from lydite.errors import ConfigError, ExitCode
 
         assert _exit_code_for(ConfigError("bad")) == ExitCode.CONFIG_ERROR
 
     def test_an_unmapped_error_keeps_the_previous_behaviour(self):
         """This change should only narrow wrong answers, never widen them."""
-        from quivra.cli.main import _exit_code_for
-        from quivra.errors import ExitCode, MetricError
+        from lydite.cli.main import _exit_code_for
+        from lydite.errors import ExitCode, MetricError
 
         assert _exit_code_for(MetricError("boom")) == ExitCode.CONFIG_ERROR
 
     def test_subclasses_resolve_to_the_nearest_mapping(self):
-        from quivra.cli.main import _exit_code_for
-        from quivra.errors import ExitCode, S3Error
+        from lydite.cli.main import _exit_code_for
+        from lydite.errors import ExitCode, S3Error
 
         # S3Error derives from RemoteSourceError -> DataIngestError
         assert _exit_code_for(S3Error("net")) == ExitCode.DATA_ERROR
 
     def test_the_documented_codes_are_now_reachable(self):
         """All three were dead constants before."""
-        from quivra.cli.main import _ERROR_EXIT_CODES
-        from quivra.errors import ExitCode
+        from lydite.cli.main import _ERROR_EXIT_CODES
+        from lydite.errors import ExitCode
 
         reachable = {code for _, code in _ERROR_EXIT_CODES}
         for name in ("CANCELLED", "TIMEOUT_ERROR", "PLUGIN_ERROR"):
@@ -631,7 +631,7 @@ class TestExitCodeMapping:
 
 
 def test_version_metadata_is_not_hardcoded():
-    """`quivra_version` was the literal "0.3.0" - the only such string in src/.
+    """`lydite_version` was the literal "0.3.0" - the only such string in src/.
 
     It happened to match `__version__` at the time, so this was latent rather
     than live: it would have started reporting the wrong version at the next
@@ -639,11 +639,11 @@ def test_version_metadata_is_not_hardcoded():
     """
     import inspect
 
-    import quivra
-    from quivra.cli import runner as runner_mod
+    import lydite
+    from lydite.cli import runner as runner_mod
 
     source = inspect.getsource(runner_mod._build_public_result)
-    assert f'"quivra_version": "{quivra.__version__}"' not in source, (
-        "the version is hardcoded next to quivra_version"
+    assert f'"lydite_version": "{lydite.__version__}"' not in source, (
+        "the version is hardcoded next to lydite_version"
     )
-    assert '"quivra_version": __version__' in source
+    assert '"lydite_version": __version__' in source

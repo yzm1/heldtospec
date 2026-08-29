@@ -6,8 +6,8 @@ from unittest.mock import patch
 import polars as pl
 import pytest
 
-from quivra.config import FileSource
-from quivra.ingest.json_streaming import (
+from lydite.config import FileSource
+from lydite.ingest.json_streaming import (
     BATCH_SIZE,
     get_ijson_backend,
     infer_json_prefix,
@@ -19,7 +19,7 @@ from quivra.ingest.json_streaming import (
 # Skip all tests if ijson not installed
 pytestmark = pytest.mark.skipif(
     not is_streaming_available(),
-    reason="ijson not installed (pip install quivra[streaming])",
+    reason="ijson not installed (pip install lydite[streaming])",
 )
 
 
@@ -54,7 +54,7 @@ class TestShouldUseStreaming:
 
         assert should_use_streaming(str(small_file)) is False
 
-    @patch("quivra.ingest.json_streaming.STREAMING_THRESHOLD_BYTES", 100)
+    @patch("lydite.ingest.json_streaming.STREAMING_THRESHOLD_BYTES", 100)
     def test_large_file_streams_automatically(self, tmp_path):
         """Files exceeding threshold should stream automatically."""
         large_file = tmp_path / "large.json"
@@ -66,7 +66,7 @@ class TestShouldUseStreaming:
         assert large_file.stat().st_size > 100
 
         # Re-import to pick up patched threshold
-        from quivra.ingest import json_streaming
+        from lydite.ingest import json_streaming
 
         assert json_streaming.should_use_streaming(str(large_file)) is True
 
@@ -191,7 +191,7 @@ class TestJsonPluginIntegration:
 
     def test_plugin_uses_streaming_with_prefix(self, tmp_path):
         """JsonPlugin uses streaming when json_prefix is set."""
-        from quivra.ingest.plugins import JsonPlugin
+        from lydite.ingest.plugins import JsonPlugin
 
         json_file = tmp_path / "data.json"
         data = [{"id": i} for i in range(10)]
@@ -213,7 +213,7 @@ class TestJsonPluginIntegration:
 
     def test_plugin_falls_back_to_eager(self, tmp_path):
         """JsonPlugin uses eager loading for small files without prefix."""
-        from quivra.ingest.plugins import JsonPlugin
+        from lydite.ingest.plugins import JsonPlugin
 
         json_file = tmp_path / "small.json"
         json_file.write_text('[{"id": 1}, {"id": 2}]')
@@ -290,7 +290,7 @@ class TestASparseFieldSurvivesTheBatchBoundary:
         return path
 
     def test_streaming_does_not_raise(self, tmp_path):
-        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+        from lydite.ingest.json_streaming import stream_json_to_lazyframe
 
         path = self._sparse(tmp_path)
         frame = stream_json_to_lazyframe(str(path), "item", batch_size=3).collect()
@@ -301,7 +301,7 @@ class TestASparseFieldSurvivesTheBatchBoundary:
         it happens to fall."""
         import polars as pl
 
-        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+        from lydite.ingest.json_streaming import stream_json_to_lazyframe
 
         path = self._sparse(tmp_path)
         streamed = stream_json_to_lazyframe(str(path), "item", batch_size=3).collect()
@@ -309,7 +309,7 @@ class TestASparseFieldSurvivesTheBatchBoundary:
         assert streamed.to_dicts() == whole.to_dicts()
 
     def test_the_missing_key_becomes_null(self, tmp_path):
-        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+        from lydite.ingest.json_streaming import stream_json_to_lazyframe
 
         path = self._sparse(tmp_path)
         rows = stream_json_to_lazyframe(str(path), "item", batch_size=3).collect()
@@ -319,7 +319,7 @@ class TestASparseFieldSurvivesTheBatchBoundary:
         """The mirror case: present early, absent later."""
         import json
 
-        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+        from lydite.ingest.json_streaming import stream_json_to_lazyframe
 
         path = tmp_path / "vanishing.json"
         rows = [{"id": i, "extra": "x"} for i in range(3)] + [
@@ -331,14 +331,14 @@ class TestASparseFieldSurvivesTheBatchBoundary:
 
     def test_a_single_batch_is_unaffected(self, tmp_path):
         """The guard: the common case must keep working."""
-        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+        from lydite.ingest.json_streaming import stream_json_to_lazyframe
 
         path = self._sparse(tmp_path)
         out = stream_json_to_lazyframe(str(path), "item", batch_size=1000).collect()
         assert out.height == 6
 
     def test_explicit_columns_still_prune(self, tmp_path):
-        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+        from lydite.ingest.json_streaming import stream_json_to_lazyframe
 
         path = self._sparse(tmp_path)
         out = stream_json_to_lazyframe(
@@ -363,16 +363,16 @@ class TestARequestedColumnThatNeverAppears:
         return str(path)
 
     def test_a_column_present_in_no_record_is_refused(self, tmp_path):
-        from quivra.errors import DataIngestError
-        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+        from lydite.errors import DataIngestError
+        from lydite.ingest.json_streaming import stream_json_to_lazyframe
 
         path = self._write(tmp_path, "m.json", [{"id": i} for i in range(4)])
         with pytest.raises(DataIngestError, match="present in none"):
             stream_json_to_lazyframe(path, "item", columns=("id", "extra")).collect()
 
     def test_the_message_names_the_column_and_what_was_found(self, tmp_path):
-        from quivra.errors import DataIngestError
-        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+        from lydite.errors import DataIngestError
+        from lydite.ingest.json_streaming import stream_json_to_lazyframe
 
         path = self._write(tmp_path, "m.json", [{"id": i} for i in range(4)])
         with pytest.raises(DataIngestError) as exc:
@@ -382,7 +382,7 @@ class TestARequestedColumnThatNeverAppears:
 
     def test_a_column_present_in_only_some_records_is_fine(self, tmp_path):
         """The guard: sparse is legitimate, absent is a typo."""
-        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+        from lydite.ingest.json_streaming import stream_json_to_lazyframe
 
         rows = [{"id": 0}, {"id": 1, "extra": "x"}]
         path = self._write(tmp_path, "s.json", rows)
@@ -400,10 +400,10 @@ class TestARequestedColumnThatNeverAppears:
         full frame to `ingest/core.py`, which raises the same diagnostic every
         other format raises.
         """
-        from quivra.config import FileSource
-        from quivra.errors import DataIngestError
-        from quivra.ingest import load_source
-        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+        from lydite.config import FileSource
+        from lydite.errors import DataIngestError
+        from lydite.ingest import load_source
+        from lydite.ingest.json_streaming import stream_json_to_lazyframe
 
         path = self._write(tmp_path, "m.json", [{"id": i} for i in range(4)])
         with pytest.raises(DataIngestError):
@@ -414,14 +414,14 @@ class TestARequestedColumnThatNeverAppears:
             stream_json_to_lazyframe(path, "item", columns=("id", "extra")).collect()
 
     def test_no_columns_requested_is_unaffected(self, tmp_path):
-        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+        from lydite.ingest.json_streaming import stream_json_to_lazyframe
 
         path = self._write(tmp_path, "m.json", [{"id": i} for i in range(4)])
         assert stream_json_to_lazyframe(path, "item").collect().height == 4
 
     def test_an_empty_file_does_not_trip_the_guard(self, tmp_path):
         """No records means nothing to conclude about the columns."""
-        from quivra.ingest.json_streaming import stream_json_to_lazyframe
+        from lydite.ingest.json_streaming import stream_json_to_lazyframe
 
         path = self._write(tmp_path, "e.json", [])
         assert (

@@ -55,7 +55,7 @@ outputs:
 
 def _show_resolved(config, *flags) -> str:
     result = subprocess.run(
-        [sys.executable, "-m", "quivra", "-c", str(config), "--show-resolved", *flags],
+        [sys.executable, "-m", "lydite", "-c", str(config), "--show-resolved", *flags],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,

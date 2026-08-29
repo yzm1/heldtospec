@@ -4,7 +4,7 @@ from unittest.mock import patch
 import polars as pl
 import pytest
 
-from quivra.cli.main import main
+from lydite.cli.main import main
 
 
 def test_cli_generate_command(tmp_path):
@@ -37,7 +37,7 @@ analysis_tasks:
 
     # Mock sys.argv
     test_args = [
-        "quivra",
+        "lydite",
         "generate",
         "-c",
         str(config_path),
@@ -79,7 +79,7 @@ analysis_tasks:
 
 import argparse
 
-from quivra.errors import ExitCode
+from lydite.errors import ExitCode
 
 
 def _args(config, tmp_path, rows="10", **kwargs):
@@ -124,24 +124,24 @@ class TestRowSpecParsing:
     def test_bad_row_specs_are_reported(
         self, generatable, tmp_path, capsys, spec, expected_fragment
     ):
-        from quivra.cli.generate import handle_generate_command
+        from lydite.cli.generate import handle_generate_command
 
         result = handle_generate_command(_args(generatable, tmp_path, rows=spec))
         assert result != ExitCode.SUCCESS, f"{spec!r} was accepted"
         assert expected_fragment in capsys.readouterr().out
 
     def test_a_bare_count_applies_to_every_source(self, generatable, tmp_path):
-        from quivra.cli.generate import _parse_row_counts
+        from lydite.cli.generate import _parse_row_counts
 
         assert _parse_row_counts("10", {"a", "b"}) == {"a": 10, "b": 10}
 
     def test_pairs_are_parsed(self, generatable, tmp_path):
-        from quivra.cli.generate import _parse_row_counts
+        from lydite.cli.generate import _parse_row_counts
 
         assert _parse_row_counts("a:3, b:4", {"a", "b"}) == {"a": 3, "b": 4}
 
     def test_a_negative_count_is_rejected(self):
-        from quivra.cli.generate import _parse_row_counts
+        from lydite.cli.generate import _parse_row_counts
 
         with pytest.raises(ValueError, match="negative"):
             _parse_row_counts("a:-1", {"a"})
@@ -149,7 +149,7 @@ class TestRowSpecParsing:
 
 class TestExitCodes:
     def test_an_invalid_config_is_reported(self, tmp_path, capsys):
-        from quivra.cli.generate import handle_generate_command
+        from lydite.cli.generate import handle_generate_command
 
         bad = tmp_path / "bad.yaml"
         bad.write_text("sources:\n  - name: d\n    bogus_field: 1\n", encoding="utf-8")
@@ -158,7 +158,7 @@ class TestExitCodes:
 
     def test_generating_nothing_is_not_success(self, tmp_path, capsys):
         """A config with no determinable columns made an empty dir and exited 0."""
-        from quivra.cli.generate import handle_generate_command
+        from lydite.cli.generate import handle_generate_command
 
         cfg = tmp_path / "nocols.yaml"
         cfg.write_text(
@@ -175,7 +175,7 @@ class TestExitCodes:
 
     def test_a_real_generation_still_succeeds(self, generatable, tmp_path):
         """The risk of these checks is failing runs that were fine."""
-        from quivra.cli.generate import handle_generate_command
+        from lydite.cli.generate import handle_generate_command
 
         out = tmp_path / "out"
         assert (
@@ -187,7 +187,7 @@ class TestExitCodes:
         assert len(written[0].read_text(encoding="utf-8").splitlines()) == 11  # +header
 
     def test_preview_succeeds_without_writing(self, generatable, tmp_path, capsys):
-        from quivra.cli.generate import handle_generate_command
+        from lydite.cli.generate import handle_generate_command
 
         out = tmp_path / "unused"
         result = handle_generate_command(
@@ -236,13 +236,13 @@ class TestAContradictoryColumnIsReportedNotRaised:
         return cfg
 
     def test_it_returns_a_config_error_code(self, tmp_path):
-        from quivra.cli.generate import handle_generate_command
+        from lydite.cli.generate import handle_generate_command
 
         result = handle_generate_command(_args(self._contradictory(tmp_path), tmp_path))
         assert result == ExitCode.CONFIG_ERROR
 
     def test_it_prints_the_reason(self, tmp_path, capsys):
-        from quivra.cli.generate import handle_generate_command
+        from lydite.cli.generate import handle_generate_command
 
         handle_generate_command(_args(self._contradictory(tmp_path), tmp_path))
         out = capsys.readouterr().out
@@ -275,7 +275,7 @@ class TestAContradictoryColumnIsReportedNotRaised:
 
     def test_the_numeric_path_is_reported_too(self, tmp_path, capsys):
         """This is the one that used to raise rather than return."""
-        from quivra.cli.generate import handle_generate_command
+        from lydite.cli.generate import handle_generate_command
 
         result = handle_generate_command(
             _args(self._numeric_contradiction(tmp_path), tmp_path)
@@ -284,7 +284,7 @@ class TestAContradictoryColumnIsReportedNotRaised:
         assert "Cannot generate" in capsys.readouterr().out
 
     def test_it_writes_nothing(self, tmp_path):
-        from quivra.cli.generate import handle_generate_command
+        from lydite.cli.generate import handle_generate_command
 
         out = tmp_path / "out"
         handle_generate_command(

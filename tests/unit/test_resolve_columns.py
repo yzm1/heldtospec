@@ -4,7 +4,7 @@
 import polars as pl
 import pytest
 
-from quivra.scopes.strategies import ColumnGlobalScope
+from lydite.scopes.strategies import ColumnGlobalScope
 
 
 @pytest.fixture

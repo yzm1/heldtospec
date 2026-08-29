@@ -2,7 +2,7 @@
 
 import polars as pl
 
-from quivra.metrics.stability_checks import volume_anomaly
+from lydite.metrics.stability_checks import volume_anomaly
 
 
 class TestVolumeAnomaly:

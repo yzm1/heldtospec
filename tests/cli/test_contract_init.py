@@ -4,7 +4,7 @@ import polars as pl
 import pytest
 import yaml
 
-from quivra.cli.contract_init import handle_contract_init
+from lydite.cli.contract_init import handle_contract_init
 
 
 @pytest.fixture

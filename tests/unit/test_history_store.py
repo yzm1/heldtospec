@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from quivra.history import HistoricalMetricResult, HistoricalRun, ResultStore
+from lydite.history import HistoricalMetricResult, HistoricalRun, ResultStore
 
 
 @pytest.fixture

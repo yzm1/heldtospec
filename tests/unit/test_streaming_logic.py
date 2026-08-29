@@ -2,13 +2,13 @@ from unittest.mock import patch
 
 import polars as pl
 
-from quivra.config import AnalysisTask
-from quivra.evaluator import (
+from lydite.config import AnalysisTask
+from lydite.evaluator import (
     _evaluate_iterative_column_metrics,
     _evaluate_slice_aggregate,
 )
-from quivra.execution.runner import execute_metric
-from quivra.metric_result import MetricResult
+from lydite.execution.runner import execute_metric
+from lydite.metric_result import MetricResult
 
 
 def test_streaming_injection_slice_aggregate():
@@ -21,8 +21,8 @@ def test_streaming_injection_slice_aggregate():
 
     # Mock execute_metric and get_metric_funcs
     with (
-        patch("quivra.evaluator.execute_metric") as mock_exec,
-        patch("quivra.evaluator.get_metric_funcs") as mock_get_funcs,
+        patch("lydite.evaluator.execute_metric") as mock_exec,
+        patch("lydite.evaluator.get_metric_funcs") as mock_get_funcs,
     ):
         mock_exec.return_value = (MetricResult(value=3), 1.0)
         mock_get_funcs.return_value = [lambda x: x]
@@ -46,8 +46,8 @@ def test_streaming_injection_iterative_column():
     meta = {}
 
     with (
-        patch("quivra.evaluator.execute_metric") as mock_exec,
-        patch("quivra.evaluator.get_metric_funcs") as mock_get_funcs,
+        patch("lydite.evaluator.execute_metric") as mock_exec,
+        patch("lydite.evaluator.get_metric_funcs") as mock_get_funcs,
     ):
         mock_exec.return_value = (MetricResult(value=3), 1.0)
         mock_get_funcs.return_value = [lambda x: x]

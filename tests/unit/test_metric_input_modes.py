@@ -18,12 +18,12 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from quivra.capabilities import MetricInputMode
-from quivra.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
-from quivra.errors import ConfigError, ExitCode
-from quivra.metric_loader import discover_and_load_all_metrics
-from quivra.planning import build_execution_plan
-from quivra.registry import get_metric_metadata, register
+from lydite.capabilities import MetricInputMode
+from lydite.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
+from lydite.errors import ConfigError, ExitCode
+from lydite.metric_loader import discover_and_load_all_metrics
+from lydite.planning import build_execution_plan
+from lydite.registry import get_metric_metadata, register
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -81,12 +81,12 @@ def test_registration_rejects_an_unknown_input_mode():
     ("package", "expected"),
     [
         (
-            "quivra_stats",
+            "lydite_stats",
             {"ks_test": "slice", "population_stability_index": "slice"},
         ),
-        ("quivra_ml", {"linreg_r2": "predictor_target"}),
+        ("lydite_ml", {"linreg_r2": "predictor_target"}),
         (
-            "quivra_llm",
+            "lydite_llm",
             {
                 "reasoning_quality_assessment_llm": "column",
                 "reasoning_consistency_heuristic": "slice",
@@ -102,9 +102,9 @@ def test_optional_package_metrics_declare_their_input_modes(package, expected):
     )
     code = f"""
 import json
-import quivra.metrics
+import lydite.metrics
 import {package}
-from quivra.registry import get_metric_metadata
+from lydite.registry import get_metric_metadata
 expected = {expected!r}
 print('__INPUT_MODES__' + json.dumps({{
     name: get_metric_metadata(name).input_mode.value for name in expected
@@ -131,9 +131,9 @@ print('__INPUT_MODES__' + json.dumps({{
 
 
 def test_stats_compatibility_package_does_not_shadow_core_metrics():
-    package_root = REPO_ROOT / "packages" / "quivra-stats"
+    package_root = REPO_ROOT / "packages" / "lydite-stats"
     package_config = (package_root / "pyproject.toml").read_text(encoding="utf-8")
-    assert '[project.entry-points."quivra.metrics"]' not in package_config
+    assert '[project.entry-points."lydite.metrics"]' not in package_config
 
     package_source = package_root / "src"
     environment = os.environ.copy()
@@ -142,14 +142,14 @@ def test_stats_compatibility_package_does_not_shadow_core_metrics():
     )
     code = """
 import json
-import quivra.metrics
-from quivra.registry import get_metric_metadata
+import lydite.metrics
+from lydite.registry import get_metric_metadata
 
 before = {
     name: get_metric_metadata(name).callable.__module__
     for name in ("ks_test", "population_stability_index")
 }
-import quivra_stats
+import lydite_stats
 after = {
     name: get_metric_metadata(name).callable.__module__
     for name in ("ks_test", "population_stability_index")
@@ -172,14 +172,14 @@ print("__ORIGINS__" + json.dumps({"before": before, "after": after}))
     )
     origins = json.loads(payload)
     expected = {
-        "ks_test": "quivra.metrics.stats",
-        "population_stability_index": "quivra.metrics.stats",
+        "ks_test": "lydite.metrics.stats",
+        "population_stability_index": "lydite.metrics.stats",
     }
     assert origins == {"before": expected, "after": expected}
 
 
 def test_windowed_slice_metric_runs_once_per_window(window_source):
-    from quivra.cli import run_pipeline
+    from lydite.cli import run_pipeline
 
     result = run_pipeline(
         _config(
@@ -199,7 +199,7 @@ def test_windowed_slice_metric_runs_once_per_window(window_source):
 def test_windowed_mixed_modes_keep_column_fanout_only_for_column_metrics(
     window_source,
 ):
-    from quivra.cli import run_pipeline
+    from lydite.cli import run_pipeline
 
     result = run_pipeline(
         _config(window_source, checks=["row_count", "column_null_percentage"])

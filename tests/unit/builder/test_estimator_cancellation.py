@@ -15,8 +15,8 @@ Ctrl-C produced an estimator with no metrics at all rather than aborting.
 
 import pytest
 
-from quivra.builder.steps import analysistask
-from quivra.config import RootConfig
+from lydite.builder.steps import analysistask
+from lydite.config import RootConfig
 
 
 class _Script:
@@ -54,7 +54,7 @@ def config():
 @pytest.fixture
 def script(monkeypatch):
     def _install(answers):
-        from quivra.builder.steps import metrics as metrics_step
+        from lydite.builder.steps import metrics as metrics_step
 
         fake = _Script(answers)
         monkeypatch.setattr(analysistask, "questionary", fake)

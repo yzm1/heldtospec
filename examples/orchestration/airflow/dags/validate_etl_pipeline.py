@@ -1,7 +1,7 @@
 """
-Simple ETL pipeline with Quivra validation gate.
+Simple ETL pipeline with Lydite validation gate.
 
-This DAG demonstrates basic integration: run Quivra validation
+This DAG demonstrates basic integration: run Lydite validation
 and fail the task if validation fails.
 """
 
@@ -30,8 +30,8 @@ def transform_data():
 
 
 def validate_orders(**context):
-    """Run Quivra validation on orders data."""
-    from quivra import validate
+    """Run Lydite validation on orders data."""
+    from lydite import validate
 
     config_path = Path(__file__).parent.parent / "config" / "orders_validation.yaml"
     logger.info(f"Running validation with config: {config_path}")
@@ -101,11 +101,11 @@ default_args = {
 with DAG(
     "validate_etl_pipeline",
     default_args=default_args,
-    description="ETL pipeline with Quivra validation gate",
+    description="ETL pipeline with Lydite validation gate",
     schedule_interval="@daily",
     start_date=datetime(2024, 1, 1),
     catchup=False,
-    tags=["data-quality", "quivra", "example"],
+    tags=["data-quality", "lydite", "example"],
 ) as dag:
     extract = PythonOperator(
         task_id="extract",

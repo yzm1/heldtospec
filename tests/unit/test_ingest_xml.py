@@ -1,9 +1,9 @@
 import polars as pl
 import pytest
 
-from quivra.config import FileSource
-from quivra.ingest.core import load_source
-from quivra.ingest.xml import _element_to_dict, read_xml
+from lydite.config import FileSource
+from lydite.ingest.core import load_source
+from lydite.ingest.xml import _element_to_dict, read_xml
 
 try:
     from lxml import etree

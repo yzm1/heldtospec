@@ -75,7 +75,7 @@ def run_validate_config(config_path):
         [
             sys.executable,
             "-m",
-            "quivra.cli.main",
+            "lydite.cli.main",
             "-c",
             str(config_path),
             "--validate-config",

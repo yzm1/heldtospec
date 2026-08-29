@@ -1,11 +1,11 @@
 # tests/unit/test_api.py
-"""Tests for the Quivra Python API."""
+"""Tests for the Lydite Python API."""
 
 import polars as pl
 import pytest
 
-from quivra import ValidationResult, validate, validate_config
-from quivra.errors import ConfigError
+from lydite import ValidationResult, validate, validate_config
+from lydite.errors import ConfigError
 
 
 class TestValidationResult:
@@ -136,7 +136,7 @@ class TestValidationResult:
             "error": None,
             "metric_identity": {
                 "name": "row_count",
-                "plugin": "quivra",
+                "plugin": "lydite",
                 "module": record["metric_identity"]["module"],
             },
         }

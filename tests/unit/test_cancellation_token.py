@@ -6,10 +6,10 @@ import time
 
 import pytest
 
-import quivra
-from quivra.cancellation import CancellationToken, OperationCancelledError
-from quivra.errors import QuivraError
-from quivra.retry import RetryPolicy, execute_with_retry
+import lydite
+from lydite.cancellation import CancellationToken, OperationCancelledError
+from lydite.errors import LyditeError
+from lydite.retry import RetryPolicy, execute_with_retry
 
 
 class TestCancellationToken:
@@ -214,32 +214,32 @@ class TestOperationCancelledError:
 # `cancellation/token.py` also declared a second OperationCancelledError
 # alongside the one in errors.py, so the exported class users are told to
 # catch was not the class raise_if_cancelled() raised - and the duplicate sat
-# outside the QuivraError hierarchy, slipping past retry._NEVER_RETRY too.
+# outside the LyditeError hierarchy, slipping past retry._NEVER_RETRY too.
 #
 # `on_cancel` invoked its callback while holding a non-reentrant Lock.
 
 
 class TestOneExceptionClass:
     def test_the_package_and_errors_module_agree(self):
-        import quivra.errors
+        import lydite.errors
 
-        assert OperationCancelledError is quivra.errors.OperationCancelledError
-        assert OperationCancelledError is quivra.OperationCancelledError
+        assert OperationCancelledError is lydite.errors.OperationCancelledError
+        assert OperationCancelledError is lydite.OperationCancelledError
 
-    def test_a_cancellation_is_a_quivra_error(self):
-        assert issubclass(OperationCancelledError, QuivraError)
+    def test_a_cancellation_is_a_lydite_error(self):
+        assert issubclass(OperationCancelledError, LyditeError)
 
     def test_raise_if_cancelled_raises_the_exported_class(self):
         token = CancellationToken()
         token.cancel()
-        with pytest.raises(quivra.OperationCancelledError):
+        with pytest.raises(lydite.OperationCancelledError):
             token.raise_if_cancelled()
 
-    def test_a_cancellation_is_catchable_as_quivra_error(self):
-        """What `quivra.stable`'s `except QuivraError:` promises."""
+    def test_a_cancellation_is_catchable_as_lydite_error(self):
+        """What `lydite.stable`'s `except LyditeError:` promises."""
         token = CancellationToken()
         token.cancel()
-        with pytest.raises(QuivraError):
+        with pytest.raises(LyditeError):
             token.raise_if_cancelled()
 
 
@@ -325,9 +325,9 @@ class TestEndToEnd:
         """The headline defect: this ran all five tasks to completion."""
         import polars as pl
 
-        from quivra.config import RootConfig
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.pipeline_executor import PipelineExecutor
+        from lydite.config import RootConfig
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.pipeline_executor import PipelineExecutor
 
         discover_and_load_all_metrics()
         monkeypatch.chdir(tmp_path)
@@ -359,9 +359,9 @@ class TestEndToEnd:
         """The risk of this fix is cancelling runs that were never cancelled."""
         import polars as pl
 
-        from quivra.config import RootConfig
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.pipeline_executor import PipelineExecutor
+        from lydite.config import RootConfig
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.pipeline_executor import PipelineExecutor
 
         discover_and_load_all_metrics()
         monkeypatch.chdir(tmp_path)

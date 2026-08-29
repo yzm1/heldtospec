@@ -2,8 +2,8 @@ import polars as pl
 import pytest
 import yaml
 
-from quivra.errors import DataIngestError
-from quivra.ingest.yaml import read_yaml
+from lydite.errors import DataIngestError
+from lydite.ingest.yaml import read_yaml
 
 
 def test_read_yaml_list(tmp_path):

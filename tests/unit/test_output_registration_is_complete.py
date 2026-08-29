@@ -25,7 +25,7 @@ from pathlib import Path
 
 import pytest
 
-PACKAGE = Path(__file__).resolve().parents[2] / "src" / "quivra" / "output"
+PACKAGE = Path(__file__).resolve().parents[2] / "src" / "lydite" / "output"
 
 
 def _modules_defining_plugins() -> dict[str, list[str]]:
@@ -80,7 +80,7 @@ class TestEveryDeclaredNameIsActuallyReachable:
     `outputs:` block resolves to a class."""
 
     def test_every_name_in_the_source_is_in_the_registry(self):
-        from quivra.output import output_registry
+        from lydite.output import output_registry
 
         declared = {
             name for names in _modules_defining_plugins().values() for name in names
@@ -92,19 +92,19 @@ class TestEveryDeclaredNameIsActuallyReachable:
 
     @pytest.mark.parametrize("name", ["email", "teams"])
     def test_the_two_that_had_gone_missing_are_reachable(self, name):
-        from quivra.output import output_registry
+        from lydite.output import output_registry
 
         assert output_registry.get(name) is not None
 
     def test_every_registered_name_resolves_to_something_with_write(self):
-        from quivra.output import output_registry
+        from lydite.output import output_registry
 
         for name in output_registry.list_available():
             target = output_registry.get(name)
             assert callable(getattr(target, "write", None)), f"{name} has no write()"
 
     def test_an_unknown_name_raises_and_says_what_is_available(self):
-        from quivra.output import output_registry
+        from lydite.output import output_registry
 
         with pytest.raises(KeyError) as exc:
             output_registry.get("no_such_output")
@@ -116,9 +116,9 @@ class TestEntryPointDiscovery:
     if it had::
 
         try:
-            eps = entry_points(group="quivra.outputs")     # 3.10+ selection API
+            eps = entry_points(group="lydite.outputs")     # 3.10+ selection API
         except TypeError:
-            eps = entry_points().get("quivra.outputs", [])  # "Python < 3.10"
+            eps = entry_points().get("lydite.outputs", [])  # "Python < 3.10"
 
     `requires-python` is `>=3.10`, so the `except` branch was unreachable on
     every supported interpreter - and on 3.12+ `EntryPoints` dropped the dict
@@ -133,7 +133,7 @@ class TestEntryPointDiscovery:
         was load-bearing after all."""
         from importlib.metadata import entry_points
 
-        assert entry_points(group="quivra.outputs") is not None
+        assert entry_points(group="lydite.outputs") is not None
 
     def test_the_dict_interface_the_fallback_used_is_gone(self):
         """Why it could not have worked. Guarded rather than asserted from
@@ -150,7 +150,7 @@ class TestEntryPointDiscovery:
     def test_no_unreachable_fallback_remains(self):
         import inspect
 
-        from quivra.output.registry import OutputRegistry
+        from lydite.output.registry import OutputRegistry
 
         source = inspect.getsource(OutputRegistry.load_plugins)
         code = "\n".join(
@@ -158,17 +158,17 @@ class TestEntryPointDiscovery:
         )
         assert "except TypeError" not in code
         assert "discover_entry_points(" in code
-        assert '"quivra.outputs"' in code
+        assert '"lydite.outputs"' in code
 
     def test_discovery_is_only_attempted_once(self):
         """`_plugins_loaded` guards it - a lookup must not re-scan every time."""
-        from quivra.output.registry import OutputRegistry
+        from lydite.output.registry import OutputRegistry
 
         OutputRegistry.load_plugins()
         assert OutputRegistry._plugins_loaded is True
 
     def test_reregistering_the_exact_output_is_idempotent(self):
-        from quivra.output.registry import OutputRegistry
+        from lydite.output.registry import OutputRegistry
 
         existing = OutputRegistry.get("json")
         OutputRegistry.register("json", existing)
@@ -177,8 +177,8 @@ class TestEntryPointDiscovery:
     def test_a_different_duplicate_requires_explicit_override(self):
         import pytest
 
-        from quivra.errors import PluginRegistrationError
-        from quivra.output.registry import OutputRegistry
+        from lydite.errors import PluginRegistrationError
+        from lydite.output.registry import OutputRegistry
 
         existing = OutputRegistry.get("json")
 

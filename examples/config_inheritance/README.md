@@ -1,6 +1,6 @@
 # Config Inheritance Examples
 
-This directory demonstrates Quivra's config inheritance and composition features.
+This directory demonstrates Lydite's config inheritance and composition features.
 
 ## Files
 
@@ -66,10 +66,10 @@ Later configs override earlier ones.
 
 ```bash
 # Validate schema and metric names without loading the placeholder data paths
-quivra -c production.yaml --validate-config
+lydite -c production.yaml --validate-config
 
 # See the fully resolved config
-quivra --config production.yaml --show-resolved
+lydite --config production.yaml --show-resolved
 ```
 
 This will display the complete merged configuration, showing:

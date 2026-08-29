@@ -75,7 +75,7 @@ def _run(tmp_path, data, scope):
         encoding="utf-8",
     )
     completed = subprocess.run(
-        [sys.executable, "-m", "quivra", "-c", str(config)],
+        [sys.executable, "-m", "lydite", "-c", str(config)],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
@@ -87,7 +87,7 @@ def _run(tmp_path, data, scope):
 def test_the_sweep_covers_every_registered_scope():
     """Derived from the registry, so a new scope is noticed here rather than
     going unswept - findings 449 and 462."""
-    from quivra.scopes.strategies import _SCOPE_REGISTRY
+    from lydite.scopes.strategies import _SCOPE_REGISTRY
 
     covered = set(NEEDS_OPTIONS) | set(NEEDS_NOTHING)
     assert set(_SCOPE_REGISTRY) == covered, (

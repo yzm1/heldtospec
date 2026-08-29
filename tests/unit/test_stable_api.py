@@ -1,15 +1,15 @@
-"""Tests for quivra.stable module - Forward-compatible API."""
+"""Tests for lydite.stable module - Forward-compatible API."""
 
 import enum
 
 import polars as pl
 import pytest
 
-from quivra.stable import (
+from lydite.stable import (
     STABLE_API_VERSION,
     ExitCode,
+    LyditeError,
     MetricResult,
-    QuivraError,
     RootConfig,
     ValidationResult,
     register,
@@ -27,7 +27,7 @@ class TestStableAPI:
 
     def test_stable_api_exports(self):
         """Test that all expected symbols are exported."""
-        from quivra import stable
+        from lydite import stable
 
         expected_exports = {
             "STABLE_API_VERSION",
@@ -35,7 +35,7 @@ class TestStableAPI:
             "validate_config",
             "ValidationResult",
             "RootConfig",
-            "QuivraError",
+            "LyditeError",
             "ExitCode",
             "MetricResult",
             "register",
@@ -50,7 +50,7 @@ class TestStableAPI:
         assert validate_config is not None
         assert ValidationResult is not None
         assert RootConfig is not None
-        assert QuivraError is not None
+        assert LyditeError is not None
         assert ExitCode is not None
         assert MetricResult is not None
         assert register is not None
@@ -249,10 +249,10 @@ class TestRegisterDecorator:
 class TestErrorTypes:
     """Test stable error type interfaces."""
 
-    def test_quivra_error(self):
-        """Test QuivraError is available."""
-        with pytest.raises(QuivraError):
-            raise QuivraError("Test error")
+    def test_lydite_error(self):
+        """Test LyditeError is available."""
+        with pytest.raises(LyditeError):
+            raise LyditeError("Test error")
 
     def test_exit_code_enum(self):
         """Test ExitCode enum values."""
@@ -266,8 +266,8 @@ class TestBackwardCompatibility:
 
     def test_stable_api_matches_main_api(self):
         """Test that stable API wraps main API correctly."""
-        from quivra import api as main_api
-        from quivra import metric_result, stable
+        from lydite import api as main_api
+        from lydite import metric_result, stable
 
         # Functions are wrappers that call the main API
         assert callable(stable.validate)
@@ -289,11 +289,11 @@ class TestDocumentation:
 
     def test_module_docstring(self):
         """Test module has comprehensive docstring."""
-        import quivra.stable
+        import lydite.stable
 
-        assert quivra.stable.__doc__ is not None
-        assert "Stable API" in quivra.stable.__doc__
-        assert "STABLE_API_VERSION" in quivra.stable.__doc__
+        assert lydite.stable.__doc__ is not None
+        assert "Stable API" in lydite.stable.__doc__
+        assert "STABLE_API_VERSION" in lydite.stable.__doc__
 
     def test_function_docstrings(self):
         """Test all functions have docstrings."""
@@ -313,23 +313,23 @@ class TestDocumentation:
         now, so ``__doc__`` is the real type's, and the per-name stability
         contract lives in the module docstring where a facade belongs.
         """
-        import quivra.stable
+        import lydite.stable
 
-        for name in quivra.stable.__all__:
-            obj = getattr(quivra.stable, name)
+        for name in lydite.stable.__all__:
+            obj = getattr(lydite.stable, name)
             if isinstance(obj, type) or callable(obj):
                 assert obj.__doc__, f"{name} has no docstring"
 
-        module_doc = quivra.stable.__doc__
+        module_doc = lydite.stable.__doc__
         assert "Stability:" in module_doc
-        for name in ("ValidationResult", "MetricResult", "QuivraError", "ExitCode"):
+        for name in ("ValidationResult", "MetricResult", "LyditeError", "ExitCode"):
             assert name in module_doc, f"{name} stability not documented"
 
     def test_stability_guarantees_documented(self):
         """Test that stability guarantees are clearly documented."""
-        import quivra.stable
+        import lydite.stable
 
-        module_doc = quivra.stable.__doc__
+        module_doc = lydite.stable.__doc__
 
         # Should mention breaking changes
         assert "breaking" in module_doc.lower() or "compatibility" in module_doc.lower()
@@ -368,14 +368,14 @@ validate:
 
         # This should work as per documentation
         # Using validate_config_only to keep test fast
-        from quivra.stable import ValidationResult, validate
+        from lydite.stable import ValidationResult, validate
 
         result = validate(str(config_path), validate_config_only=True)
         assert isinstance(result, ValidationResult)
 
     def test_metric_registration_example(self):
         """Test custom metric registration example."""
-        from quivra.stable import MetricResult, register
+        from lydite.stable import MetricResult, register
 
         @register(description="Count rows")
         def count_rows(df: pl.LazyFrame) -> MetricResult:
@@ -391,11 +391,11 @@ validate:
 
 
 class TestStableTypesAreTheRealTypes:
-    """The stable API must export the types Quivra actually uses.
+    """The stable API must export the types Lydite actually uses.
 
     These were declared as subclasses of the internal types
     (``class ValidationResult(_ValidationResult): pass``), which inverts the
-    relationship a facade needs. Quivra raises and returns the *internal*
+    relationship a facade needs. Lydite raises and returns the *internal*
     types, so a subclass declared in `stable` matches none of them - every
     user who followed the module's own documented usage got error handling
     that silently never fired and `isinstance` checks that were always False.
@@ -405,29 +405,29 @@ class TestStableTypesAreTheRealTypes:
     """
 
     def test_exports_are_the_internal_types_not_subclasses(self):
-        import quivra.api
-        import quivra.config
-        import quivra.errors
-        import quivra.metric_result
-        import quivra.stable as stable
+        import lydite.api
+        import lydite.config
+        import lydite.errors
+        import lydite.metric_result
+        import lydite.stable as stable
 
-        assert stable.ValidationResult is quivra.api.ValidationResult
-        assert stable.RootConfig is quivra.config.RootConfig
-        assert stable.QuivraError is quivra.errors.QuivraError
-        assert stable.ExitCode is quivra.errors.ExitCode
-        assert stable.MetricResult is quivra.metric_result.MetricResult
+        assert stable.ValidationResult is lydite.api.ValidationResult
+        assert stable.RootConfig is lydite.config.RootConfig
+        assert stable.LyditeError is lydite.errors.LyditeError
+        assert stable.ExitCode is lydite.errors.ExitCode
+        assert stable.MetricResult is lydite.metric_result.MetricResult
 
-    def test_except_quivra_error_catches_every_error_quivra_defines(self):
-        """`except QuivraError:` written against the stable API must work.
+    def test_except_lydite_error_catches_every_error_lydite_defines(self):
+        """`except LyditeError:` written against the stable API must work.
 
-        Enumerates quivra.errors rather than naming a few, so a new error
-        class that fails to derive from QuivraError is caught here too.
+        Enumerates lydite.errors rather than naming a few, so a new error
+        class that fails to derive from LyditeError is caught here too.
         """
         import inspect
 
-        import quivra.errors as errors
+        import lydite.errors as errors
 
-        internal_base = errors.QuivraError
+        internal_base = errors.LyditeError
         error_types = [
             obj
             for _, obj in inspect.getmembers(errors, inspect.isclass)
@@ -441,15 +441,15 @@ class TestStableTypesAreTheRealTypes:
         for exc_type in error_types:
             try:
                 raise exc_type("boom")
-            except QuivraError:
+            except LyditeError:
                 pass
             except Exception:
                 escaped.append(exc_type.__name__)
-        assert not escaped, f"escaped stable.QuivraError: {escaped}"
+        assert not escaped, f"escaped stable.LyditeError: {escaped}"
 
     def test_config_error_from_validate_is_catchable(self, tmp_path):
         """End-to-end: the documented `Raises: ConfigError` must be catchable."""
-        with pytest.raises(QuivraError):
+        with pytest.raises(LyditeError):
             validate(str(tmp_path / "does_not_exist.yaml"))
 
     def test_validate_returns_an_instance_of_the_exported_type(self, tmp_path):

@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-from quivra.resources import (
+from lydite.resources import (
     CleanupPriority,
     ManagedTempFile,
     cleanup_registry,

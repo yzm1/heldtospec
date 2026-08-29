@@ -16,8 +16,8 @@ import json
 
 import pytest
 
-from quivra.evaluator import _process_metric_result, _serialize_metric_value
-from quivra.metric_result import MetricResult
+from lydite.evaluator import _process_metric_result, _serialize_metric_value
+from lydite.metric_result import MetricResult
 
 
 def _reject_constants(_c):

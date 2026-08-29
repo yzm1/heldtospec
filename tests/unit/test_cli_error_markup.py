@@ -12,7 +12,7 @@ were merely misrendered: `[red]bad[/red] value` printed as `bad value`.
 
 `print_error` has five call sites in `main.py`. `format_threshold_violation`
 and `print_threshold_violations` have none in `src/` and are not exported from
-`quivra.cli.__all__`, so those two are dead-code hygiene rather than a live
+`lydite.cli.__all__`, so those two are dead-code hygiene rather than a live
 defect - fixed together because it is one mistake in one file.
 """
 
@@ -22,14 +22,14 @@ from dataclasses import dataclass
 import pytest
 from rich.console import Console
 
-import quivra.cli.errors as errors_mod
-from quivra.cli.errors import (
-    QuivraUserError,
+import lydite.cli.errors as errors_mod
+from lydite.cli.errors import (
+    LyditeUserError,
     format_config_error,
     format_metric_error,
     print_error,
 )
-from quivra.errors import ConfigError
+from lydite.errors import ConfigError
 
 HOSTILE = [
     "a[/b]c",
@@ -68,17 +68,17 @@ class TestPrintErrorSurvivesItsInput:
         assert "boom" in _flat(captured)
 
     def test_a_suggestion_with_brackets_does_not_raise(self, captured):
-        print_error(QuivraUserError(title="T", message="m", suggestion="a[/b]c"))
+        print_error(LyditeUserError(title="T", message="m", suggestion="a[/b]c"))
         assert "m" in _flat(captured)
 
     def test_available_options_with_brackets_do_not_raise(self, captured):
         print_error(
-            QuivraUserError(title="T", message="m", available_options=["a[/b]c", "ok"])
+            LyditeUserError(title="T", message="m", available_options=["a[/b]c", "ok"])
         )
         assert "ok" in _flat(captured)
 
     def test_a_title_with_brackets_does_not_raise(self, captured):
-        print_error(QuivraUserError(title="a[/b]c", message="m"))
+        print_error(LyditeUserError(title="a[/b]c", message="m"))
         assert "m" in _flat(captured)
 
     @pytest.mark.parametrize("payload", HOSTILE)
@@ -125,21 +125,21 @@ class TestThresholdFormatting:
 
     @pytest.mark.parametrize("payload", HOSTILE)
     def test_violations_table_renders_hostile_column_names(self, captured, payload):
-        from quivra.cli.errors import print_threshold_violations
+        from lydite.cli.errors import print_threshold_violations
 
         print_threshold_violations([_Violation("row_count", payload, 5, 10, "min")])
         assert payload in captured.getvalue()
 
     @pytest.mark.parametrize("payload", HOSTILE)
     def test_single_violation_renders_literally(self, captured, payload):
-        from quivra.cli.errors import format_threshold_violation
+        from lydite.cli.errors import format_threshold_violation
 
         line = format_threshold_violation(_Violation("m", payload, 1, 2, "min"))
         errors_mod.console.print(line)
         assert payload in captured.getvalue()
 
     def test_an_ordinary_violation_still_reads_normally(self, captured):
-        from quivra.cli.errors import print_threshold_violations
+        from lydite.cli.errors import print_threshold_violations
 
         print_threshold_violations(
             [_Violation("row_count", "customer_id", 5, 10, "min")]

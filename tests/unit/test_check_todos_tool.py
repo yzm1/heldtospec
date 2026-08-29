@@ -49,12 +49,12 @@ def test_the_no_argument_run_actually_scans_the_tree():
         sys.path.pop(0)
     files = _tracked_python_files()
     assert len(files) > 100, f"only {len(files)} files would be scanned"
-    assert any(f.startswith("src/quivra/") for f in files)
+    assert any(f.startswith("src/lydite/") for f in files)
 
 
 def test_a_todo_in_a_tracked_file_fails_the_no_argument_run(tmp_path):
     """End to end through the real entry point, on a genuinely tracked file."""
-    target = REPO_ROOT / "src" / "quivra" / "log.py"
+    target = REPO_ROOT / "src" / "lydite" / "log.py"
     original = target.read_text(encoding="utf-8")
     try:
         target.write_text(original + "\n# TODO: planted by a test\n", encoding="utf-8")

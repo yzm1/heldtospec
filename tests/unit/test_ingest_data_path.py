@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from quivra.ingest.utils import _apply_data_path
+from lydite.ingest.utils import _apply_data_path
 
 
 def test_apply_data_path_simple():
@@ -38,7 +38,7 @@ def test_apply_data_path_invalid():
         correct data_path  -> (0, {('column_cardinality', 'id'): 3})
         typo'd data_path   -> (0, {('column_cardinality', 'results'): 1})
     """
-    from quivra.errors import DataIngestError
+    from lydite.errors import DataIngestError
 
     df = pl.DataFrame([{"a": 1}])
 
@@ -78,7 +78,7 @@ NESTED = {"results": {"items": [{"id": 1}, {"id": 2}, {"id": 3}]}}
 def _run(tmp_path, data_path):
     import json
 
-    import quivra
+    import lydite
 
     (tmp_path / "f.json").write_text(json.dumps(NESTED), encoding="utf-8")
     config = tmp_path / "c.yaml"
@@ -94,12 +94,12 @@ validate:
 """,
         encoding="utf-8",
     )
-    return quivra.validate(config)
+    return lydite.validate(config)
 
 
 class TestAnUnresolvableDataPathStops:
     def test_a_typo_does_not_produce_a_green_run(self, tmp_path):
-        from quivra.errors import DataIngestError
+        from lydite.errors import DataIngestError
 
         with pytest.raises(DataIngestError, match="results.itemss"):
             _run(tmp_path, "results.itemss")
@@ -117,8 +117,8 @@ class TestAnUnresolvableDataPathStops:
 
         import polars as pl
 
-        from quivra.errors import DataIngestError
-        from quivra.ingest.utils import _apply_data_path
+        from lydite.errors import DataIngestError
+        from lydite.ingest.utils import _apply_data_path
 
         frame = pl.DataFrame({"results": [json.dumps(NESTED["results"])]}).lazy()
         with pytest.raises(DataIngestError) as exc:
@@ -130,8 +130,8 @@ class TestAnUnresolvableDataPathStops:
     def test_a_path_into_a_non_struct_stops(self, tmp_path):
         import polars as pl
 
-        from quivra.errors import DataIngestError
-        from quivra.ingest.utils import _apply_data_path
+        from lydite.errors import DataIngestError
+        from lydite.ingest.utils import _apply_data_path
 
         frame = pl.DataFrame({"a": [1, 2, 3]}).lazy()
         with pytest.raises(DataIngestError):

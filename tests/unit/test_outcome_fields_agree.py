@@ -14,8 +14,8 @@ consistent fields. This pins the relationships so they stay that way.
 import polars as pl
 import pytest
 
-from quivra.api import ValidationResult
-from quivra.errors import ExitCode
+from lydite.api import ValidationResult
+from lydite.errors import ExitCode
 
 OUTCOMES = [
     ExitCode.SUCCESS,

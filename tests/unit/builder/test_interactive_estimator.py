@@ -1,13 +1,13 @@
 from unittest.mock import MagicMock, patch
 
-from quivra.builder.steps.analysistask import prompt_estimator
-from quivra.config import AnalysisTask, DataSourceDefinition, RootConfig
+from lydite.builder.steps.analysistask import prompt_estimator
+from lydite.config import AnalysisTask, DataSourceDefinition, RootConfig
 
 
-@patch("quivra.builder.steps.metrics.questionary")
-@patch("quivra.builder.steps.analysistask.questionary")
-@patch("quivra.builder.steps.analysistask.get_all_metrics")
-@patch("quivra.builder.steps.metrics.get_metric_metadata")
+@patch("lydite.builder.steps.metrics.questionary")
+@patch("lydite.builder.steps.analysistask.questionary")
+@patch("lydite.builder.steps.analysistask.get_all_metrics")
+@patch("lydite.builder.steps.metrics.get_metric_metadata")
 def test_prompt_estimator_success(
     mock_get_metadata, mock_get_all_metrics, mock_q_task, mock_q_metrics
 ):
@@ -56,7 +56,7 @@ def test_prompt_estimator_success(
 
     # Mock _get_available_columns_for_estimator to return empty list
     with patch(
-        "quivra.builder.steps.analysistask._get_available_columns_for_estimator",
+        "lydite.builder.steps.analysistask._get_available_columns_for_estimator",
         return_value=[],
     ):
         result = prompt_estimator(config)

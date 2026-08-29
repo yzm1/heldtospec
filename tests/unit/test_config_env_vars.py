@@ -1,7 +1,7 @@
 import pytest
 
-from quivra.config.utils import substitute_env_vars
-from quivra.errors import ConfigError
+from lydite.config.utils import substitute_env_vars
+from lydite.errors import ConfigError
 
 
 def test_substitute_env_vars_simple(monkeypatch):
@@ -96,7 +96,7 @@ def test_substitute_env_vars_with_special_chars(monkeypatch):
 # --- Added by the config/utils.py audit ------------------------------------
 #
 # `${VAR:-default}` borrows the shell's `:-`, which means "unset **or empty**".
-# quivra treated it as "unset" only, so a variable set to the empty string beat
+# lydite treated it as "unset" only, so a variable set to the empty string beat
 # its own default:
 #
 #   DATA_PATH unset          -> path = '/data/real.csv'
@@ -111,19 +111,19 @@ def test_substitute_env_vars_with_special_chars(monkeypatch):
 
 class TestDefaultAppliesToEmptyValues:
     def test_empty_value_uses_the_default(self, monkeypatch):
-        from quivra.config.utils import substitute_env_vars
+        from lydite.config.utils import substitute_env_vars
 
         monkeypatch.setenv("MAYBE_EMPTY", "")
         assert substitute_env_vars("${MAYBE_EMPTY:-fallback}") == "fallback"
 
     def test_unset_still_uses_the_default(self, monkeypatch):
-        from quivra.config.utils import substitute_env_vars
+        from lydite.config.utils import substitute_env_vars
 
         monkeypatch.delenv("MAYBE_EMPTY", raising=False)
         assert substitute_env_vars("${MAYBE_EMPTY:-fallback}") == "fallback"
 
     def test_a_real_value_still_wins(self, monkeypatch):
-        from quivra.config.utils import substitute_env_vars
+        from lydite.config.utils import substitute_env_vars
 
         monkeypatch.setenv("MAYBE_EMPTY", "real")
         assert substitute_env_vars("${MAYBE_EMPTY:-fallback}") == "real"
@@ -132,7 +132,7 @@ class TestDefaultAppliesToEmptyValues:
         """The operator is borrowed, so the semantics should be too."""
         import subprocess
 
-        from quivra.config.utils import substitute_env_vars
+        from lydite.config.utils import substitute_env_vars
 
         for value, script in (
             (None, 'unset X; echo "${X:-fallback}"'),
@@ -147,12 +147,12 @@ class TestDefaultAppliesToEmptyValues:
                 ["bash", "-c", script], capture_output=True, text=True
             ).stdout.strip()
             assert substitute_env_vars("${X:-fallback}") == shell, (
-                f"X={value!r}: quivra and bash disagree"
+                f"X={value!r}: lydite and bash disagree"
             )
 
     def test_the_plain_form_is_unchanged(self, monkeypatch):
         """With no default there is nothing to fall back to: empty stays empty."""
-        from quivra.config.utils import substitute_env_vars
+        from lydite.config.utils import substitute_env_vars
 
         monkeypatch.setenv("MAYBE_EMPTY", "")
         assert substitute_env_vars("value: '${MAYBE_EMPTY}'") == "value: ''"
@@ -161,7 +161,7 @@ class TestDefaultAppliesToEmptyValues:
         self, tmp_path, monkeypatch
     ):
         """The reachable path: the run used to die on a path nobody wrote."""
-        from quivra.cli.config_loader import load_configs_from_paths
+        from lydite.cli.config_loader import load_configs_from_paths
 
         data = tmp_path / "real.csv"
         data.write_text("v\n1\n2\n3\n", encoding="utf-8")

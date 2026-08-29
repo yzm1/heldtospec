@@ -1,6 +1,6 @@
 # Data Lake Star Schema Validation Example
 
-This example demonstrates data quality validation for a data lake with multiple related tables using Quivra.
+This example demonstrates data quality validation for a data lake with multiple related tables using Lydite.
 
 ## Overview
 
@@ -75,10 +75,10 @@ From the repository root:
 
 ```bash
 # Run validation
-quivra -c examples/real-world/data-lake/config.yaml
+lydite -c examples/real-world/data-lake/config.yaml
 
 # Output detailed JSON report
-quivra -c examples/real-world/data-lake/config.yaml --format json --out results.json
+lydite -c examples/real-world/data-lake/config.yaml --format json --out results.json
 ```
 
 ## Expected Results

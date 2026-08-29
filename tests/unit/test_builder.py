@@ -2,11 +2,11 @@ import ast
 import inspect
 from unittest.mock import MagicMock, patch
 
-from quivra.builder.steps.datasource import prompt_dataset, prompt_file_spec
-from quivra.config import DataSourceDefinition, FileSource
+from lydite.builder.steps.datasource import prompt_dataset, prompt_file_spec
+from lydite.config import DataSourceDefinition, FileSource
 
 
-@patch("quivra.builder.steps.datasource.questionary")
+@patch("lydite.builder.steps.datasource.questionary")
 def test_prompt_file_spec_success(mock_questionary, tmp_path):
     # Setup mock file
     data_file = tmp_path / "data.csv"
@@ -28,7 +28,7 @@ def test_prompt_file_spec_success(mock_questionary, tmp_path):
 
     # Mock inspect_file_schema to return some columns
     with patch(
-        "quivra.builder.steps.datasource.inspect_file_schema",
+        "lydite.builder.steps.datasource.inspect_file_schema",
         return_value=["col1", "col2"],
     ):
         result = prompt_file_spec([])
@@ -39,7 +39,7 @@ def test_prompt_file_spec_success(mock_questionary, tmp_path):
     assert result.cols == "All"
 
 
-@patch("quivra.builder.steps.datasource.questionary")
+@patch("lydite.builder.steps.datasource.questionary")
 def test_prompt_dataset_success(mock_questionary, tmp_path):
     # Mock dataset name
     mock_questionary.text.return_value.ask.return_value = "my_dataset"
@@ -54,7 +54,7 @@ def test_prompt_dataset_success(mock_questionary, tmp_path):
     dummy_file = FileSource(alias="f1", path="dummy.csv")
 
     with patch(
-        "quivra.builder.steps.datasource.prompt_file_spec", return_value=dummy_file
+        "lydite.builder.steps.datasource.prompt_file_spec", return_value=dummy_file
     ):
         result = prompt_dataset([])
 

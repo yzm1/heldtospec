@@ -16,7 +16,7 @@ and 33.33 for `referential_integrity_legacy`, which divides by distinct FK
 values - the same key name, in the same file, over a different denominator.
 
 Two registered descriptions also said "percentage" for a value that is a
-ratio, and the description is what `quivra plugins list` prints: someone
+ratio, and the description is what `lydite plugins list` prints: someone
 writing `max: 5` on `foreign_key_null_rate` meaning five percent was writing
 five hundred percent.
 
@@ -35,7 +35,7 @@ PARENT_KEYS = [1, 2, 3, 4, 5]
 
 
 def _call(name):
-    from quivra.metrics.cross_table import (
+    from lydite.metrics.cross_table import (
         lookup_coverage,
         orphan_count,
         orphan_rows,
@@ -80,7 +80,7 @@ class TestTheContractTableHolds:
         """Guards the parametrised tests against silently losing a metric."""
         import inspect
 
-        from quivra.metrics.cross_table import integrity
+        from lydite.metrics.cross_table import integrity
 
         registered = {
             name
@@ -131,7 +131,7 @@ class TestEachDirectionIsPinned:
     """Degrade the data and check each value moves the documented way."""
 
     def _worse(self, name):
-        from quivra.metrics.cross_table import (
+        from lydite.metrics.cross_table import (
             orphan_count,
             referential_integrity,
             referential_integrity_legacy,
@@ -173,7 +173,7 @@ class TestEachDirectionIsPinned:
         assert self._worse(metric).value > CONTRACT[metric]
 
     def test_perfect_data_sits_at_the_good_end_of_each_scale(self):
-        from quivra.metrics.cross_table import (
+        from lydite.metrics.cross_table import (
             orphan_count,
             referential_integrity,
             referential_integrity_legacy,
@@ -189,7 +189,7 @@ class TestEachDirectionIsPinned:
 
 
 class TestADescriptionDoesNotCallARatioAPercentage:
-    """`quivra plugins list` prints the registered description, and two of them
+    """`lydite plugins list` prints the registered description, and two of them
     said "percentage" for a value between 0 and 1."""
 
     RATIO_VALUED = ["referential_integrity", "lookup_coverage", "foreign_key_null_rate"]
@@ -197,8 +197,8 @@ class TestADescriptionDoesNotCallARatioAPercentage:
 
     @pytest.mark.parametrize("metric", RATIO_VALUED)
     def test_a_ratio_valued_metric_says_ratio(self, metric):
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.registry import get_metric_metadata
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.registry import get_metric_metadata
 
         discover_and_load_all_metrics()
         description = get_metric_metadata(metric).description.lower()
@@ -207,15 +207,15 @@ class TestADescriptionDoesNotCallARatioAPercentage:
 
     @pytest.mark.parametrize("metric", PERCENT_VALUED)
     def test_a_percentage_valued_metric_says_percentage(self, metric):
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.registry import get_metric_metadata
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.registry import get_metric_metadata
 
         discover_and_load_all_metrics()
         assert "percentage" in get_metric_metadata(metric).description.lower()
 
     def test_the_ratio_valued_metrics_really_do_return_ratios(self):
         """The half of the claim that is about the code, not the prose."""
-        from quivra.metrics.cross_table import foreign_key_null_rate
+        from lydite.metrics.cross_table import foreign_key_null_rate
 
         assert 0.0 <= _call("referential_integrity").value <= 1.0
         assert 0.0 <= _call("lookup_coverage").value <= 1.0

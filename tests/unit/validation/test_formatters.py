@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 import pytest
 import yaml
 
-from quivra.validation import (
+from lydite.validation import (
     ConfigValidationReport,
     JsonFormatter,
     JunitFormatter,

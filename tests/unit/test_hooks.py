@@ -2,14 +2,14 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from quivra.actions import ResultAction
-from quivra.api import ValidationResult
-from quivra.cli.runner import run_pipeline
-from quivra.config import AnalysisTask, DataSourceDefinition, RootConfig
-from quivra.hooks.base import PipelineHook
-from quivra.hooks.manager import HookManager
-from quivra.pipeline_executor import PipelineExecutor
-from quivra.results import ExecutionStatus, RunResult, TaskResult
+from lydite.actions import ResultAction
+from lydite.api import ValidationResult
+from lydite.cli.runner import run_pipeline
+from lydite.config import AnalysisTask, DataSourceDefinition, RootConfig
+from lydite.hooks.base import PipelineHook
+from lydite.hooks.manager import HookManager
+from lydite.pipeline_executor import PipelineExecutor
+from lydite.results import ExecutionStatus, RunResult, TaskResult
 
 
 class MockHook(PipelineHook):
@@ -51,8 +51,8 @@ def clean_executor():
     return PipelineExecutor()
 
 
-@patch("quivra.pipeline_executor.build_dataset")
-@patch("quivra.pipeline_executor.run_analysis_task")
+@patch("lydite.pipeline_executor.build_dataset")
+@patch("lydite.pipeline_executor.run_analysis_task")
 def test_hooks_lifecycle(mock_run_task, mock_build_ds, clean_executor):
     # Setup mocks
     mock_build_ds.return_value = MagicMock()
@@ -108,8 +108,8 @@ def test_hooks_lifecycle(mock_run_task, mock_build_ds, clean_executor):
     assert hook.last_run_result.task_outcomes[0]["name"] == result.tasks[0].task_name
 
 
-@patch("quivra.pipeline_executor.build_dataset")
-@patch("quivra.pipeline_executor.run_analysis_task")
+@patch("lydite.pipeline_executor.build_dataset")
+@patch("lydite.pipeline_executor.run_analysis_task")
 def test_hooks_on_error(mock_run_task, mock_build_ds, clean_executor):
     mock_build_ds.return_value = MagicMock()
 
@@ -161,7 +161,7 @@ def test_hooks_on_error(mock_run_task, mock_build_ds, clean_executor):
 #     no failure                     -> ['start', 'task_start', 'end']
 #     hook raises KeyboardInterrupt  -> ['start', 'task_start']
 #
-# quivra treats cancellation as a first-class path (cancellation.py,
+# lydite treats cancellation as a first-class path (cancellation.py,
 # cli/signals.py), so this is how a long run is expected to end.
 
 
@@ -200,9 +200,9 @@ def runnable_config():
 def _run(executor, cfg, hook):
     executor.hook_manager.register(hook)
     with (
-        patch("quivra.pipeline_executor.build_dataset", return_value=MagicMock()),
+        patch("lydite.pipeline_executor.build_dataset", return_value=MagicMock()),
         patch(
-            "quivra.pipeline_executor.run_analysis_task",
+            "lydite.pipeline_executor.run_analysis_task",
             return_value=([{"metric": "m", "value": 1}], 0, []),
         ),
     ):
@@ -262,10 +262,10 @@ class TestEveryStartGetsAnEnd:
         for _ in range(2):
             with (
                 patch(
-                    "quivra.pipeline_executor.build_dataset", return_value=MagicMock()
+                    "lydite.pipeline_executor.build_dataset", return_value=MagicMock()
                 ),
                 patch(
-                    "quivra.pipeline_executor.run_analysis_task",
+                    "lydite.pipeline_executor.run_analysis_task",
                     return_value=([{"metric": "m", "value": 1}], 0, []),
                 ),
             ):
@@ -277,7 +277,7 @@ class TestEveryStartGetsAnEnd:
 class TestHooksCanBeRegisteredInProcess:
     """Entry points were the only way in, so `tests/unit/test_hooks.py` reached
     into `manager.hooks` directly - twice. Every other extension point in
-    quivra has a `register`."""
+    lydite has a `register`."""
 
     def test_a_registered_hook_receives_events(self, clean_executor, runnable_config):
         hook = _Recording()
@@ -329,8 +329,8 @@ def test_runner_terminal_hook_receives_the_exact_public_result_instance():
     plan.materialize_config.return_value = cfg.model_copy(deep=True)
     plan.source_frames.return_value = {}
     with (
-        patch("quivra.cli.runner.PipelineExecutor", return_value=pipeline_executor),
-        patch("quivra.cli.runner.build_execution_plan", return_value=plan),
+        patch("lydite.cli.runner.PipelineExecutor", return_value=pipeline_executor),
+        patch("lydite.cli.runner.build_execution_plan", return_value=plan),
     ):
         result = run_pipeline(
             cfg,

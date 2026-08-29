@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from quivra.capabilities import ScopeCapability
+from lydite.capabilities import ScopeCapability
 
 DOCS = Path(__file__).resolve().parents[2] / "docs" / "CUSTOM_SCOPES.md"
 
@@ -62,7 +62,7 @@ def test_capability_error_message_is_deterministic():
     Sets iterate in a per-process order, so building a message straight from a
     set produced a different string on each run.
     """
-    from quivra.validation.capabilities import (  # noqa: PLC0415
+    from lydite.validation.capabilities import (  # noqa: PLC0415
         validate_metric_capabilities,
     )
 

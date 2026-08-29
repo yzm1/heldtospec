@@ -1,10 +1,10 @@
 import polars as pl
 import pytest
 
-from quivra.config import AnalysisTask
-from quivra.evaluator import run_analysis_task
-from quivra.metric_result import MetricResult
-from quivra.registry import clear_registry, register
+from lydite.config import AnalysisTask
+from lydite.evaluator import run_analysis_task
+from lydite.metric_result import MetricResult
+from lydite.registry import clear_registry, register
 
 # --- Custom Metrics ---
 
@@ -32,7 +32,7 @@ def error_metric(lf: pl.LazyFrame) -> MetricResult:
 @pytest.fixture
 def setup_registry():
     """Registers custom metrics for testing."""
-    from quivra.registry import _REGISTRY
+    from lydite.registry import _REGISTRY
 
     saved = _REGISTRY.copy()
     clear_registry()

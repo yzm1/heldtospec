@@ -4,9 +4,9 @@ import polars as pl
 import pytest
 
 # Force import of basic metrics to register them
-import quivra.metrics.basic_stats  # noqa: F401
-from quivra.config import AnalysisTask
-from quivra.evaluator import (
+import lydite.metrics.basic_stats  # noqa: F401
+from lydite.config import AnalysisTask
+from lydite.evaluator import (
     _evaluate_batched_metrics,
     _evaluate_iterative_column_metrics,
 )
@@ -91,7 +91,7 @@ class TestBatchExecution:
 
         # We need to spy on _evaluate_batched_metrics to ensure it was called
         with patch(
-            "quivra.evaluator._evaluate_batched_metrics",
+            "lydite.evaluator._evaluate_batched_metrics",
             wraps=_evaluate_batched_metrics,
         ) as mock_batch:
             results = _evaluate_iterative_column_metrics(
@@ -140,7 +140,7 @@ class TestNoBatchMetricsReachesTheSequentialPath:
     """
 
     def _config(self):
-        from quivra.config.models import (
+        from lydite.config.models import (
             AnalysisTask,
             DataSourceDefinition,
             FileSource,
@@ -163,9 +163,9 @@ class TestNoBatchMetricsReachesTheSequentialPath:
     def _observed_flag(self, tmp_path, monkeypatch, requested):
         import polars as pl
 
-        import quivra.evaluator as evaluator
-        from quivra.cli.runner import run_pipeline
-        from quivra.metric_loader import discover_and_load_all_metrics
+        import lydite.evaluator as evaluator
+        from lydite.cli.runner import run_pipeline
+        from lydite.metric_loader import discover_and_load_all_metrics
 
         discover_and_load_all_metrics()
         pl.DataFrame({"a": [1, 2, 3]}).write_csv(tmp_path / "d.csv")

@@ -6,7 +6,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from quivra.output.junit import JunitOutput
+from lydite.output.junit import JunitOutput
 
 
 @dataclass
@@ -102,7 +102,7 @@ class TestTheJunitFileIsWrittenAsUtf8:
 
     SCRIPT = (
         "import polars as pl, sys, locale\n"
-        "from quivra.output.junit import JunitOutput\n"
+        "from lydite.output.junit import JunitOutput\n"
         "print('LOCALE=' + locale.getpreferredencoding(False))\n"
         "class R:\n"
         "    passed = False\n"
@@ -174,14 +174,14 @@ class TestThePathDoesNotReachRichsMarkupParser:
         return Result()
 
     def test_a_bracketed_path_does_not_raise(self, tmp_path):
-        from quivra.output.junit import JunitOutput
+        from lydite.output.junit import JunitOutput
 
         target = tmp_path / "a[/green]b.xml"
         JunitOutput().write(self._result(), {"path": str(target)})
         assert target.exists()
 
     def test_an_ordinary_path_still_works(self, tmp_path):
-        from quivra.output.junit import JunitOutput
+        from lydite.output.junit import JunitOutput
 
         target = tmp_path / "results.xml"
         JunitOutput().write(self._result(), {"path": str(target)})
@@ -199,7 +199,7 @@ class TestXmlEscapingIsHandledByTheBuilder:
 
         import polars as pl
 
-        from quivra.output.junit import JunitOutput
+        from lydite.output.junit import JunitOutput
 
         hostile = '</testcase><testcase name="pwned"/>'
 

@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=80.3.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lydite-ml"
+version = "0.1.0"
+description = "Machine Learning metrics for Lydite"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [
+    {name = "Lydite Contributors"}
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+dependencies = [
+    "lydite>=0.2.0",
+    "scikit-learn>=1.0.0",
+    "polars>=0.19.0",
+]
+
+[project.entry-points."lydite.metrics"]
+lydite_ml = "lydite_ml"

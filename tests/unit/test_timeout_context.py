@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from quivra.timeout import (
+from lydite.timeout import (
     NullTimeoutContext,
     TimeoutContext,
     TimeoutExpiredError,

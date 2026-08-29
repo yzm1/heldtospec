@@ -2,10 +2,10 @@ from datetime import date, datetime
 
 import polars as pl
 
-from quivra.profile.analyzers.boolean import analyze_boolean
-from quivra.profile.analyzers.numeric import analyze_numeric
-from quivra.profile.analyzers.string import analyze_string
-from quivra.profile.analyzers.temporal import analyze_temporal
+from lydite.profile.analyzers.boolean import analyze_boolean
+from lydite.profile.analyzers.numeric import analyze_numeric
+from lydite.profile.analyzers.string import analyze_string
+from lydite.profile.analyzers.temporal import analyze_temporal
 
 
 def test_analyze_numeric():

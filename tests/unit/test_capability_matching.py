@@ -1,10 +1,10 @@
 import pytest
 
-from quivra import registry
-from quivra.capabilities import ScopeCapability
-from quivra.config import AnalysisTask
-from quivra.errors import ConfigError
-from quivra.validator import validate_metric_capabilities
+from lydite import registry
+from lydite.capabilities import ScopeCapability
+from lydite.config import AnalysisTask
+from lydite.errors import ConfigError
+from lydite.validator import validate_metric_capabilities
 
 
 @pytest.fixture(autouse=True)

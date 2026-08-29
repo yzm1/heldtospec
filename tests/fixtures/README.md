@@ -42,7 +42,7 @@ FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
 def test_basic_config():
     config_path = FIXTURES_DIR / "configs" / "minimal.yaml"
-    result = run_quivra(config_path)
+    result = run_lydite(config_path)
     assert result.exit_code == 0
 
 

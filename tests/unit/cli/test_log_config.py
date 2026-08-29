@@ -3,12 +3,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from quivra.cli.log import LOGGER_NAME, configure_logging
+from lydite.cli.log import LOGGER_NAME, configure_logging
 
 
 @pytest.fixture
 def mock_logger():
-    with patch("quivra.cli.log.logging.getLogger") as mock_get:
+    with patch("lydite.cli.log.logging.getLogger") as mock_get:
         # Create a dict of mocks to distinguish calls to different loggers
         loggers = {}
 
@@ -24,7 +24,7 @@ def mock_logger():
 
 @pytest.fixture
 def mock_basic_config():
-    with patch("quivra.cli.log.logging.basicConfig") as mock_basic:
+    with patch("lydite.cli.log.logging.basicConfig") as mock_basic:
         yield mock_basic
 
 
@@ -36,9 +36,9 @@ def test_configure_logging_defaults(mock_basic_config, mock_logger):
     assert call_kwargs["level"] == logging.INFO
     assert call_kwargs["force"] is True
 
-    # Check quivra logger
-    quivra_logger = mock_logger(LOGGER_NAME)
-    quivra_logger.setLevel.assert_called_with(logging.INFO)
+    # Check lydite logger
+    lydite_logger = mock_logger(LOGGER_NAME)
+    lydite_logger.setLevel.assert_called_with(logging.INFO)
 
     # Check polars logger (silenced)
     polars_logger = mock_logger("polars")
@@ -51,8 +51,8 @@ def test_configure_logging_verbose(mock_basic_config, mock_logger):
     call_kwargs = mock_basic_config.call_args.kwargs
     assert call_kwargs["level"] == logging.DEBUG
 
-    quivra_logger = mock_logger(LOGGER_NAME)
-    quivra_logger.setLevel.assert_called_with(logging.DEBUG)
+    lydite_logger = mock_logger(LOGGER_NAME)
+    lydite_logger.setLevel.assert_called_with(logging.DEBUG)
 
 
 def test_configure_logging_quiet(mock_basic_config, mock_logger):
@@ -61,8 +61,8 @@ def test_configure_logging_quiet(mock_basic_config, mock_logger):
     call_kwargs = mock_basic_config.call_args.kwargs
     assert call_kwargs["level"] == logging.ERROR
 
-    quivra_logger = mock_logger(LOGGER_NAME)
-    quivra_logger.setLevel.assert_called_with(logging.ERROR)
+    lydite_logger = mock_logger(LOGGER_NAME)
+    lydite_logger.setLevel.assert_called_with(logging.ERROR)
 
 
 def test_configure_logging_explicit_level(mock_basic_config, mock_logger):
@@ -71,8 +71,8 @@ def test_configure_logging_explicit_level(mock_basic_config, mock_logger):
     call_kwargs = mock_basic_config.call_args.kwargs
     assert call_kwargs["level"] == logging.WARNING
 
-    quivra_logger = mock_logger(LOGGER_NAME)
-    quivra_logger.setLevel.assert_called_with(logging.WARNING)
+    lydite_logger = mock_logger(LOGGER_NAME)
+    lydite_logger.setLevel.assert_called_with(logging.WARNING)
 
 
 def test_configure_logging_explicit_invalid(mock_basic_config, mock_logger):

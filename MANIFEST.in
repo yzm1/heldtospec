@@ -28,7 +28,7 @@ recursive-include docs *.md
 # The plugin scaffold is package data, including its own tests. Keep this
 # directive before the global exclusions so local bytecode can never leak into
 # an sdist when a developer has executed the generated scaffold in place.
-recursive-include src/quivra/cli/templates *
+recursive-include src/lydite/cli/templates *
 
 # Exclude development and build artifacts
 global-exclude __pycache__

@@ -3,10 +3,10 @@ from unittest.mock import patch
 import polars as pl
 import pytest
 
-from quivra.config import DatabaseSource
-from quivra.errors import DataIngestError
-from quivra.ingest import load_source
-from quivra.ingest.db import _read_database, _validate_db_uri
+from lydite.config import DatabaseSource
+from lydite.errors import DataIngestError
+from lydite.ingest import load_source
+from lydite.ingest.db import _read_database, _validate_db_uri
 
 
 def test_validate_db_uri_success():
@@ -38,7 +38,7 @@ def test_read_database_missing_dependency():
     """Test _read_database raises helpful error when connectorx is missing."""
     with patch("polars.read_database_uri", side_effect=ImportError("connectorx")):
         with pytest.raises(
-            DataIngestError, match=r"Please install it with: pip install 'quivra\[db\]'"
+            DataIngestError, match=r"Please install it with: pip install 'lydite\[db\]'"
         ):
             _read_database("postgres://localhost/db", "SELECT 1")
 
@@ -81,7 +81,7 @@ def test_load_source_database():
 
     mock_df = pl.DataFrame({"a": [1, 2], "b": [3, 4]})
 
-    with patch("quivra.ingest.plugins._read_database") as mock_read_db:
+    with patch("lydite.ingest.plugins._read_database") as mock_read_db:
         mock_read_db.return_value = mock_df.lazy()
 
         lf = load_source(source)
@@ -106,7 +106,7 @@ def test_load_source_database_rename():
 
     mock_df = pl.DataFrame({"a": [1, 2]})
 
-    with patch("quivra.ingest.plugins._read_database") as mock_read_db:
+    with patch("lydite.ingest.plugins._read_database") as mock_read_db:
         mock_read_db.return_value = mock_df.lazy()
 
         lf = load_source(source)
@@ -134,7 +134,7 @@ def test_load_source_database_rename():
 # And `cols` was pasted into a SELECT unquoted, under a comment reading "simple
 # quoting might be needed, but assuming clear names for now":
 #
-#     SELECT id, x"; DROP TABLE users; -- FROM (SELECT * FROM t) AS _quivra_sub
+#     SELECT id, x"; DROP TABLE users; -- FROM (SELECT * FROM t) AS _lydite_sub
 
 
 SECRET = "sup3rs3cret"
@@ -142,24 +142,24 @@ SECRET = "sup3rs3cret"
 
 class TestConnectionStringsDoNotLeak:
     def test_a_malformed_uri_does_not_echo_the_password(self):
-        from quivra.errors import DataIngestError
-        from quivra.ingest.db import _read_database
+        from lydite.errors import DataIngestError
+        from lydite.ingest.db import _read_database
 
         with pytest.raises(DataIngestError) as exc:
             _read_database(f"postgres:/user:{SECRET}@host/db", "SELECT 1")
         assert SECRET not in str(exc.value)
 
     def test_a_uri_with_no_colon_does_not_echo_it(self):
-        from quivra.errors import DataIngestError
-        from quivra.ingest.db import _read_database
+        from lydite.errors import DataIngestError
+        from lydite.ingest.db import _read_database
 
         with pytest.raises(DataIngestError) as exc:
             _read_database(SECRET, "SELECT 1")
         assert SECRET not in str(exc.value)
 
     def test_an_unsupported_scheme_does_not_echo_the_password(self):
-        from quivra.errors import DataIngestError
-        from quivra.ingest.db import _read_database
+        from lydite.errors import DataIngestError
+        from lydite.ingest.db import _read_database
 
         with pytest.raises(DataIngestError) as exc:
             _read_database(f"mongodb://user:{SECRET}@host/db", "SELECT 1")
@@ -168,14 +168,14 @@ class TestConnectionStringsDoNotLeak:
 
     def test_the_masker_handles_a_single_slash(self):
         """It required '://', so a hand-typed 'postgres:/...' went unmasked."""
-        from quivra.errors import _mask_credentials
+        from lydite.errors import _mask_credentials
 
         assert SECRET not in _mask_credentials(f"postgres:/user:{SECRET}@host/db")
         assert SECRET not in _mask_credentials(f"postgres://user:{SECRET}@host/db")
 
     def test_the_masker_still_handles_an_at_sign_in_the_password(self):
         """Guarding an earlier fix: the password is matched to the LAST '@'."""
-        from quivra.errors import _mask_credentials
+        from lydite.errors import _mask_credentials
 
         assert SECRET not in _mask_credentials(f"mysql://admin:p@ss{SECRET}@host/db")
 
@@ -194,12 +194,12 @@ class TestColumnNamesCannotInjectSql:
             captured["query"] = query
             raise RuntimeError("stop before execution")
 
-        module = types.ModuleType("quivra.ingest.duckdb")
+        module = types.ModuleType("lydite.ingest.duckdb")
         module.read_duckdb = fake_read_duckdb
-        saved = sys.modules.get("quivra.ingest.duckdb")
-        sys.modules["quivra.ingest.duckdb"] = module
+        saved = sys.modules.get("lydite.ingest.duckdb")
+        sys.modules["lydite.ingest.duckdb"] = module
         try:
-            from quivra.ingest.db import _read_database
+            from lydite.ingest.db import _read_database
 
             # The sentinel RuntimeError from the fake loader means we got as
             # far as executing, which is exactly what we want to observe.
@@ -207,19 +207,19 @@ class TestColumnNamesCannotInjectSql:
                 _read_database("duckdb:///tmp/x.db", "SELECT * FROM t", cols=cols)
         finally:
             if saved is not None:
-                sys.modules["quivra.ingest.duckdb"] = saved
+                sys.modules["lydite.ingest.duckdb"] = saved
             else:
-                sys.modules.pop("quivra.ingest.duckdb", None)
+                sys.modules.pop("lydite.ingest.duckdb", None)
         return captured.get("query", "")
 
     def test_a_hostile_column_name_is_refused(self):
-        from quivra.errors import DataIngestError
+        from lydite.errors import DataIngestError
 
         with pytest.raises(DataIngestError, match="plain identifiers"):
             self._generated_sql(["id", 'x"; DROP TABLE users; --'])
 
     def test_a_name_with_spaces_is_refused(self):
-        from quivra.errors import DataIngestError
+        from lydite.errors import DataIngestError
 
         with pytest.raises(DataIngestError):
             self._generated_sql(["order date"])
@@ -229,12 +229,12 @@ class TestColumnNamesCannotInjectSql:
         sql = self._generated_sql(["id", "amount_usd", "_private"])
         assert (
             sql
-            == "SELECT id, amount_usd, _private FROM (SELECT * FROM t) AS _quivra_sub "
+            == "SELECT id, amount_usd, _private FROM (SELECT * FROM t) AS _lydite_sub "
         )
 
     def test_no_sql_is_generated_for_a_refused_name(self):
         """The guard must run before the query is built, not after."""
-        from quivra.errors import DataIngestError
+        from lydite.errors import DataIngestError
 
         with pytest.raises(DataIngestError):
             self._generated_sql(["id", "x; DROP TABLE users"])
@@ -249,7 +249,7 @@ def test_every_supported_scheme_is_actually_accepted():
     out. The length assertion keeps that from going vacuous: an empty set would
     otherwise make the loop below pass having accepted nothing.
     """
-    from quivra.ingest.db import SUPPORTED_SCHEMES
+    from lydite.ingest.db import SUPPORTED_SCHEMES
 
     assert len(SUPPORTED_SCHEMES) >= 5, (
         f"SUPPORTED_SCHEMES looks truncated: {sorted(SUPPORTED_SCHEMES)}"
@@ -281,7 +281,7 @@ EXPECTED_SCHEMES = frozenset(
 def test_the_supported_scheme_set_is_the_reviewed_one():
     """Catches a scheme quietly dropped or added. Widening the set is a
     deliberate act - update this and the docs together."""
-    from quivra.ingest.db import SUPPORTED_SCHEMES
+    from lydite.ingest.db import SUPPORTED_SCHEMES
 
     assert set(SUPPORTED_SCHEMES) == EXPECTED_SCHEMES, {
         "newly accepted": sorted(set(SUPPORTED_SCHEMES) - EXPECTED_SCHEMES),
@@ -292,7 +292,7 @@ def test_the_supported_scheme_set_is_the_reviewed_one():
 def test_the_rejection_message_lists_what_is_accepted():
     """The message is built from the same set the check uses, so it cannot
     advertise a scheme the validator would reject - but nothing pinned that."""
-    from quivra.ingest.db import SUPPORTED_SCHEMES
+    from lydite.ingest.db import SUPPORTED_SCHEMES
 
     with pytest.raises(DataIngestError) as raised:
         _validate_db_uri("notarealscheme://host/db")

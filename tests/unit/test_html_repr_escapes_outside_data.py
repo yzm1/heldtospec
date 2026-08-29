@@ -17,8 +17,8 @@ others, so this was an omission rather than a decision.
 
 import pytest
 
-from quivra.results import ExecutionStatus, RunResult, TaskResult
-from quivra.validation.thresholds import ThresholdViolation
+from lydite.results import ExecutionStatus, RunResult, TaskResult
+from lydite.validation.thresholds import ThresholdViolation
 
 PAYLOAD = '<img src=x onerror="alert(1)">'
 ESCAPED = "&lt;img src=x onerror="

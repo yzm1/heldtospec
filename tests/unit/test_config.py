@@ -2,7 +2,7 @@
 import pytest
 import yaml
 
-from quivra.config import (
+from lydite.config import (
     AnalysisTask,
     DataSourceDefinition,
     FileSource,

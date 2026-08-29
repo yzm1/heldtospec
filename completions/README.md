@@ -1,13 +1,13 @@
 # Shell Completion Scripts
 
-This directory contains shell completion scripts for the Quivra CLI.
+This directory contains shell completion scripts for the Lydite CLI.
 
 ## Installation
 
 ### Automatic (Recommended)
 
 ```bash
-quivra --install-completion
+lydite --install-completion
 ```
 
 This will automatically detect your shell and install the completion script to the appropriate location.
@@ -18,11 +18,11 @@ This will automatically detect your shell and install the completion script to t
 
 ```bash
 # Copy to bash completion directory
-sudo cp quivra.bash /usr/share/bash-completion/completions/quivra
+sudo cp lydite.bash /usr/share/bash-completion/completions/lydite
 
 # Or for user-only installation
 mkdir -p ~/.local/share/bash-completion/completions
-cp quivra.bash ~/.local/share/bash-completion/completions/quivra
+cp lydite.bash ~/.local/share/bash-completion/completions/lydite
 
 # Reload
 source ~/.bashrc
@@ -33,7 +33,7 @@ source ~/.bashrc
 ```bash
 # Copy to zsh completion directory
 mkdir -p ~/.zsh/completions
-cp _quivra ~/.zsh/completions/
+cp _lydite ~/.zsh/completions/
 
 # Add to ~/.zshrc if not already present:
 fpath=(~/.zsh/completions $fpath)
@@ -48,7 +48,7 @@ source ~/.zshrc
 ```bash
 # Copy to fish completion directory
 mkdir -p ~/.config/fish/completions
-cp quivra.fish ~/.config/fish/completions/
+cp lydite.fish ~/.config/fish/completions/
 
 # Fish will automatically load completions
 ```
@@ -57,26 +57,26 @@ cp quivra.fish ~/.config/fish/completions/
 
 These completion scripts provide:
 
-- **Command completion**: All quivra subcommands (run, validate, profile, diff, etc.)
+- **Command completion**: All lydite subcommands (run, validate, profile, diff, etc.)
 - **Option completion**: Common flags like --config, --format, --out
 - **File completion**: Automatic .yaml/.yml file completion for --config
 - **Format completion**: Available output formats for --format
 
 ## Updating
 
-When new commands or options are added to Quivra, regenerate these scripts:
+When new commands or options are added to Lydite, regenerate these scripts:
 
 ```bash
 # From the repository root
-python -c "from quivra.cli.completion import BASH_COMPLETION; print(BASH_COMPLETION)" > completions/quivra.bash
-python -c "from quivra.cli.completion import ZSH_COMPLETION; print(ZSH_COMPLETION)" > completions/_quivra
-python -c "from quivra.cli.completion import FISH_COMPLETION; print(FISH_COMPLETION)" > completions/quivra.fish
+python -c "from lydite.cli.completion import BASH_COMPLETION; print(BASH_COMPLETION)" > completions/lydite.bash
+python -c "from lydite.cli.completion import ZSH_COMPLETION; print(ZSH_COMPLETION)" > completions/_lydite
+python -c "from lydite.cli.completion import FISH_COMPLETION; print(FISH_COMPLETION)" > completions/lydite.fish
 ```
 
 Or use the built-in command:
 
 ```bash
-quivra --show-completion > completions/quivra.<shell>
+lydite --show-completion > completions/lydite.<shell>
 ```
 
 ## Troubleshooting

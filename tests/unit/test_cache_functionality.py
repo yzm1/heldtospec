@@ -7,10 +7,10 @@ import sys
 import polars as pl
 import pytest
 
-from quivra.ingest import clear_file_cache
-from quivra.ingest.csv import read_csv
-from quivra.ingest.json import _read_json_base
-from quivra.ingest.parquet import read_parquet
+from lydite.ingest import clear_file_cache
+from lydite.ingest.csv import read_csv
+from lydite.ingest.json import _read_json_base
+from lydite.ingest.parquet import read_parquet
 
 
 class TestCacheEviction:
@@ -19,11 +19,11 @@ class TestCacheEviction:
     def test_cache_respects_maxsize(self, tmp_path):
         """Test that cache eviction occurs when maxsize is exceeded."""
         # Set a small cache size for testing
-        os.environ["QUIVRA_FILE_CACHE_SIZE"] = "2"
+        os.environ["LYDITE_FILE_CACHE_SIZE"] = "2"
 
         # Clear cache and reimport to pick up new cache size
         # Note: This test shows cache size is set at import time
-        # For production, cache size should be set before importing quivra
+        # For production, cache size should be set before importing lydite
 
         # Create test CSV files
         files = []
@@ -154,7 +154,7 @@ analysis_tasks:
             [
                 sys.executable,
                 "-m",
-                "quivra.cli",
+                "lydite.cli",
                 "-c",
                 str(config_file),
                 "--no-cache",
@@ -172,7 +172,7 @@ analysis_tasks:
     def test_no_cache_with_list_metrics(self):
         """Test that --no-cache works with --list-metrics."""
         result = subprocess.run(
-            [sys.executable, "-m", "quivra.cli", "--list-metrics", "--no-cache"],
+            [sys.executable, "-m", "lydite.cli", "--list-metrics", "--no-cache"],
             capture_output=True,
             text=True,
             timeout=60,
@@ -185,27 +185,27 @@ analysis_tasks:
 
 
 class TestCacheSizeEnvironmentVariable:
-    """Tests for QUIVRA_FILE_CACHE_SIZE environment variable."""
+    """Tests for LYDITE_FILE_CACHE_SIZE environment variable."""
 
     def test_default_cache_size(self):
         """The default file-cache size is 32 when the env var is unset."""
         import importlib
 
-        import quivra.ingest.cache as cache_mod
+        import lydite.ingest.cache as cache_mod
 
-        monkey = os.environ.pop("QUIVRA_FILE_CACHE_SIZE", None)
+        monkey = os.environ.pop("LYDITE_FILE_CACHE_SIZE", None)
         try:
             importlib.reload(cache_mod)
             assert cache_mod.CACHE_SIZE == 32
         finally:
             if monkey is not None:
-                os.environ["QUIVRA_FILE_CACHE_SIZE"] = monkey
+                os.environ["LYDITE_FILE_CACHE_SIZE"] = monkey
             importlib.reload(cache_mod)
 
     def test_custom_cache_size_via_env_var(self, tmp_path):
         """Test that custom cache size can be set via environment variable."""
         # Set custom cache size
-        os.environ["QUIVRA_FILE_CACHE_SIZE"] = "5"
+        os.environ["LYDITE_FILE_CACHE_SIZE"] = "5"
 
         # Create test files
         csv_file = tmp_path / "test.csv"
@@ -219,8 +219,8 @@ class TestCacheSizeEnvironmentVariable:
         assert lf is not None
 
         # Cleanup
-        if "QUIVRA_FILE_CACHE_SIZE" in os.environ:
-            del os.environ["QUIVRA_FILE_CACHE_SIZE"]
+        if "LYDITE_FILE_CACHE_SIZE" in os.environ:
+            del os.environ["LYDITE_FILE_CACHE_SIZE"]
 
 
 if __name__ == "__main__":
@@ -236,7 +236,7 @@ if __name__ == "__main__":
 #
 #     RESULT before=[{'title': 'before'}] after_clear=[{'title': 'before'}] verdict=STALE
 #
-# And `--no-cache` did nothing whatsoever. It set QUIVRA_FILE_CACHE_SIZE=0 from
+# And `--no-cache` did nothing whatsoever. It set LYDITE_FILE_CACHE_SIZE=0 from
 # cli/main.py, long after ingest.cache had read that variable into CACHE_SIZE
 # and the @lru_cache decorators had consumed it:
 #
@@ -247,8 +247,8 @@ if __name__ == "__main__":
 
 
 def _toml_value(path):
-    from quivra.config.models import FileSource
-    from quivra.ingest import load_source
+    from lydite.config.models import FileSource
+    from lydite.ingest import load_source
 
     return load_source(FileSource(alias="t", path=str(path))).collect().to_dicts()
 
@@ -256,7 +256,7 @@ def _toml_value(path):
 class TestClearFileCacheClearsEverything:
     def test_a_changed_file_is_re_read_after_clearing(self, tmp_path):
         """Uses TOML, whose loader was one of the eleven never cleared."""
-        from quivra.ingest import clear_file_cache
+        from lydite.ingest import clear_file_cache
 
         path = tmp_path / "f.toml"
         path.write_text('title = "before"\n', encoding="utf-8")
@@ -273,7 +273,7 @@ class TestClearFileCacheClearsEverything:
         import importlib
         import pkgutil
 
-        import quivra.ingest as ingest_package
+        import lydite.ingest as ingest_package
 
         cached = []
         for module_info in pkgutil.iter_modules(ingest_package.__path__):
@@ -296,8 +296,8 @@ class TestClearFileCacheClearsEverything:
         import importlib
         import pkgutil
 
-        import quivra.ingest as ingest_package
-        from quivra.ingest import clear_file_cache
+        import lydite.ingest as ingest_package
+        from lydite.ingest import clear_file_cache
 
         # Populate a few different loaders.
         (tmp_path / "f.toml").write_text('title = "x"\n', encoding="utf-8")
@@ -327,7 +327,7 @@ class TestClearFileCacheClearsEverything:
 
 class TestNoCacheActuallyDisablesCaching:
     def test_a_changed_file_is_re_read_when_caching_is_disabled(self, tmp_path):
-        from quivra.ingest.cache import set_caching_disabled
+        from lydite.ingest.cache import set_caching_disabled
 
         path = tmp_path / "f.toml"
         path.write_text('title = "before"\n', encoding="utf-8")
@@ -344,7 +344,7 @@ class TestNoCacheActuallyDisablesCaching:
 
     def test_caching_is_on_by_default(self, tmp_path):
         """The risk of the fix is disabling the cache for everyone."""
-        from quivra.ingest.cache import is_caching_disabled
+        from lydite.ingest.cache import is_caching_disabled
 
         assert is_caching_disabled() is False
 
@@ -360,17 +360,17 @@ class TestNoCacheActuallyDisablesCaching:
         import importlib
         from types import SimpleNamespace
 
-        # `import quivra.cli.main as m` binds the *function* `main` that
-        # quivra/cli/__init__.py re-exports, not the module (IC-55).
-        main_module = importlib.import_module("quivra.cli.main")
+        # `import lydite.cli.main as m` binds the *function* `main` that
+        # lydite/cli/__init__.py re-exports, not the module (IC-55).
+        main_module = importlib.import_module("lydite.cli.main")
         calls = []
         monkeypatch.setattr(
-            "quivra.ingest.cache.set_caching_disabled",
+            "lydite.ingest.cache.set_caching_disabled",
             calls.append,
         )
-        monkeypatch.delenv("QUIVRA_FILE_CACHE_SIZE", raising=False)
+        monkeypatch.delenv("LYDITE_FILE_CACHE_SIZE", raising=False)
 
         main_module._configure_file_cache(SimpleNamespace(no_cache=True))
 
-        assert os.environ["QUIVRA_FILE_CACHE_SIZE"] == "0"
+        assert os.environ["LYDITE_FILE_CACHE_SIZE"] == "0"
         assert calls == [True]

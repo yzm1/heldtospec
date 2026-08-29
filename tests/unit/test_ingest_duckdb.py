@@ -7,12 +7,12 @@ import tempfile
 import polars as pl
 import pytest
 
-from quivra.errors import DataIngestError
+from lydite.errors import DataIngestError
 
 # Skip all tests if duckdb not installed
 pytest.importorskip("duckdb")
 
-from quivra.ingest.duckdb import read_duckdb
+from lydite.ingest.duckdb import read_duckdb
 
 
 @pytest.fixture
@@ -167,7 +167,7 @@ def test_duckdb_not_installed_error(monkeypatch, sample_duckdb):
         return real_import(name, *args, **kwargs)
 
     monkeypatch.setattr(builtins, "__import__", import_without_duckdb)
-    with pytest.raises(DataIngestError, match=r"quivra\[duckdb\]"):
+    with pytest.raises(DataIngestError, match=r"lydite\[duckdb\]"):
         read_duckdb(sample_duckdb, table="sales")
 
 
@@ -205,29 +205,29 @@ def test_read_duckdb_query_with_parameters(sample_duckdb):
 
 class TestTableNamesCannotInjectSql:
     def test_a_hostile_table_name_is_refused(self):
-        from quivra.errors import DataIngestError
-        from quivra.ingest.duckdb import _get_duckdb_query
+        from lydite.errors import DataIngestError
+        from lydite.ingest.duckdb import _get_duckdb_query
 
         with pytest.raises(DataIngestError, match="plain identifiers"):
             _get_duckdb_query("/tmp/x.duckdb", table='t"; DROP TABLE users; --')
 
     def test_a_semicolon_is_refused(self):
-        from quivra.errors import DataIngestError
-        from quivra.ingest.duckdb import _get_duckdb_query
+        from lydite.errors import DataIngestError
+        from lydite.ingest.duckdb import _get_duckdb_query
 
         with pytest.raises(DataIngestError):
             _get_duckdb_query("/tmp/x.duckdb", table="t; DROP TABLE users")
 
     def test_a_plain_table_name_still_works(self):
         """The risk of the guard is refusing names that were fine."""
-        from quivra.ingest.duckdb import _get_duckdb_query
+        from lydite.ingest.duckdb import _get_duckdb_query
 
         assert _get_duckdb_query("/tmp/x.duckdb", table="events") == (
             "SELECT * FROM events"
         )
 
     def test_a_schema_qualified_name_still_works(self):
-        from quivra.ingest.duckdb import _get_duckdb_query
+        from lydite.ingest.duckdb import _get_duckdb_query
 
         assert _get_duckdb_query("/tmp/x.duckdb", table="main.events") == (
             "SELECT * FROM main.events"
@@ -235,7 +235,7 @@ class TestTableNamesCannotInjectSql:
 
     def test_an_explicit_query_is_left_alone(self):
         """`query` is a SQL fragment by design."""
-        from quivra.ingest.duckdb import _get_duckdb_query
+        from lydite.ingest.duckdb import _get_duckdb_query
 
         sql = "SELECT a, b FROM t WHERE x > 1"
         assert _get_duckdb_query("/tmp/x.duckdb", query=sql) == sql

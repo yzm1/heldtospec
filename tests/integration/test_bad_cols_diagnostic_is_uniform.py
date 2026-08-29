@@ -2,7 +2,7 @@
 
 The loaders are ten implementations of one contract, so the honest test is the
 sweep rather than ten separate cases: write the same two-column table in every
-format quivra can read, ask each for a column that is not there, and require
+format lydite can read, ask each for a column that is not there, and require
 the same diagnostic. Nine formats gave it. `.json` pruned inside its own
 reader, so `ingest/core.py` never saw the file's real schema and polars'
 wording reached the user instead:
@@ -15,9 +15,9 @@ wording reached the user instead:
 import polars as pl
 import pytest
 
-from quivra.config import FileSource
-from quivra.errors import DataIngestError
-from quivra.ingest import load_source
+from lydite.config import FileSource
+from lydite.errors import DataIngestError
+from lydite.ingest import load_source
 
 FRAME = pl.DataFrame({"id": [1, 2, 3], "name": ["a", "b", "c"]})
 

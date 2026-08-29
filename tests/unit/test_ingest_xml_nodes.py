@@ -15,7 +15,7 @@ import pytest
 
 pytest.importorskip("lxml", reason="XML support is an optional extra")
 
-from quivra.ingest.xml import read_xml  # noqa: E402
+from lydite.ingest.xml import read_xml  # noqa: E402
 
 
 def _write(tmp_path, name, body):
@@ -89,7 +89,7 @@ class TestExternalEntitiesAreNotResolved:
             f'<!DOCTYPE root [ <!ENTITY xxe SYSTEM "file://{secret}"> ]>\n'
             "<root><row><name>&xxe;</name></row></root>",
         )
-        from quivra.errors import DataIngestError
+        from lydite.errors import DataIngestError
 
         with pytest.raises(DataIngestError) as exc:
             read_xml(path).collect()

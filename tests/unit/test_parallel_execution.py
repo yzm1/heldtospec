@@ -1,17 +1,17 @@
 from concurrent.futures import Executor
 from unittest.mock import MagicMock, patch
 
-from quivra.config import RootConfig
-from quivra.pipeline_executor import PipelineExecutor
-from quivra.results import DegradationMode
+from lydite.config import RootConfig
+from lydite.pipeline_executor import PipelineExecutor
+from lydite.results import DegradationMode
 
 # Mock the model classes if they are hard to instantiate or just use MagicMock with specs
 # Assuming RootConfig, DataSourceDef, AnalysisTask are available
 # In unit tests, we often mock them completely
 
 
-@patch("quivra.pipeline_executor.build_dataset")
-@patch("quivra.pipeline_executor.run_analysis_task")
+@patch("lydite.pipeline_executor.build_dataset")
+@patch("lydite.pipeline_executor.run_analysis_task")
 def test_pipeline_passes_executor(mock_run_task, mock_build_ds):
     """Test that PipelineExecutor.execute passes the executor down to helpers."""
 

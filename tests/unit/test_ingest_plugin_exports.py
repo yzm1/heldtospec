@@ -1,9 +1,9 @@
-"""Every data-source plugin must be importable from `quivra.ingest`.
+"""Every data-source plugin must be importable from `lydite.ingest`.
 
 `DuckDBFilePlugin` was the one plugin of eight that `ingest/__init__.py` never
 re-exported: it was registered and worked through `load_source`, but
 
-    from quivra.ingest import DuckDBFilePlugin
+    from lydite.ingest import DuckDBFilePlugin
 
 raised ImportError while all seven of its siblings imported fine. Nothing
 referenced it, so nothing noticed.
@@ -13,8 +13,8 @@ ninth plugin that is added without being exported fails this test instead of
 repeating the omission silently.
 """
 
-import quivra.ingest as ingest
-import quivra.ingest.plugins as plugins
+import lydite.ingest as ingest
+import lydite.ingest.plugins as plugins
 
 
 def _defined_plugins() -> set[str]:
@@ -39,13 +39,13 @@ def test_every_plugin_is_exported_from_the_package() -> None:
 
     missing = sorted(defined - set(ingest.__all__))
     assert not missing, (
-        f"plugins declared in plugins.py but absent from quivra.ingest.__all__: {missing}"
+        f"plugins declared in plugins.py but absent from lydite.ingest.__all__: {missing}"
     )
 
 
 def test_every_exported_plugin_name_actually_resolves() -> None:
     """`__all__` entries must be importable - a listed-but-absent name is worse
-    than an omission, because `from quivra.ingest import *` then raises."""
+    than an omission, because `from lydite.ingest import *` then raises."""
     defined = _defined_plugins()
     # Without this, a broken detector returning nothing would make the loop
     # below iterate zero times and the test pass having checked nothing. The

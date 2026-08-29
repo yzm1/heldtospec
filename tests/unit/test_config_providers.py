@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import pytest
 
-from quivra.config.providers import (
+from lydite.config.providers import (
     ConfigProvider,
     EnvVarProvider,
     ProviderRegistry,
@@ -17,8 +17,8 @@ from quivra.config.providers import (
     register_provider,
     reset_registry,
 )
-from quivra.config.utils import substitute_env_vars
-from quivra.errors import ConfigError
+from lydite.config.utils import substitute_env_vars
+from lydite.errors import ConfigError
 
 if TYPE_CHECKING:
     pass
@@ -461,7 +461,7 @@ class TestUsableProvidersAreAccepted:
     """The risk of a stricter check is rejecting providers that were fine."""
 
     def test_the_protocol_shape_from_the_module_docstring(self):
-        from quivra.config.providers import ProviderRegistry
+        from lydite.config.providers import ProviderRegistry
 
         class VaultProvider:
             @property
@@ -477,7 +477,7 @@ class TestUsableProvidersAreAccepted:
         ProviderRegistry().register(VaultProvider(), priority=10)
 
     def test_name_as_a_plain_attribute(self):
-        from quivra.config.providers import ProviderRegistry
+        from lydite.config.providers import ProviderRegistry
 
         class Plain:
             name = "plain"
@@ -493,7 +493,7 @@ class TestUsableProvidersAreAccepted:
         assert registry.get("ANY") == "v"
 
     def test_var_args(self):
-        from quivra.config.providers import ProviderRegistry
+        from lydite.config.providers import ProviderRegistry
 
         class Flexible:
             name = "flex"
@@ -510,7 +510,7 @@ class TestUsableProvidersAreAccepted:
 class TestBrokenProvidersAreRejectedAtRegistration:
     @staticmethod
     def _register(provider):
-        from quivra.config.providers import ProviderRegistry
+        from lydite.config.providers import ProviderRegistry
 
         ProviderRegistry().register(provider, priority=10)
 
@@ -564,7 +564,7 @@ class TestBrokenProvidersAreRejectedAtRegistration:
     def test_the_failure_is_not_deferred_to_config_loading(self, tmp_path, monkeypatch):
         """The point of the check: the bug must not surface as a ConfigError
         naming the user's YAML file."""
-        from quivra.config.providers import register_provider, reset_registry
+        from lydite.config.providers import register_provider, reset_registry
 
         class Slip:
             name = "vault"

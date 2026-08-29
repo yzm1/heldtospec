@@ -18,7 +18,7 @@ import logging
 
 import pytest
 
-from quivra.redaction import RedactingFilter
+from lydite.redaction import RedactingFilter
 
 SECRET = "sUp3rS3cr3tV4lue"
 
@@ -101,13 +101,13 @@ def test_filter_always_returns_true(flt):
 
 def test_end_to_end_through_a_handler(caplog):
     """The realistic path: filter attached to a handler."""
-    logger = logging.getLogger("quivra.test.redaction")
+    logger = logging.getLogger("lydite.test.redaction")
     logger.setLevel(logging.INFO)
     handler = logging.StreamHandler()
     handler.addFilter(RedactingFilter())
     logger.addHandler(handler)
     try:
-        with caplog.at_level(logging.INFO, logger="quivra.test.redaction"):
+        with caplog.at_level(logging.INFO, logger="lydite.test.redaction"):
             logger.info("connecting with password=%s", SECRET)
         # The filter mutates the record, so the captured message is redacted.
         assert SECRET not in caplog.text

@@ -7,15 +7,15 @@ from unittest.mock import MagicMock, patch
 import polars as pl
 import pytest
 
-from quivra.actions import ResultAction
-from quivra.cli.runner import (
+from lydite.actions import ResultAction
+from lydite.cli.runner import (
     _apply_baseline_comparison,
     _baseline_observation,
     _ensure_checks_executed,
     _resolve_result_actions,
 )
-from quivra.config import RootConfig
-from quivra.errors import ExitCode
+from lydite.config import RootConfig
+from lydite.errors import ExitCode
 
 
 def action(name: str) -> ResultAction:
@@ -35,7 +35,7 @@ def test_result_actions_reject_untyped_callbacks_and_append_configured_outputs()
     configured = action("configured")
     declared = action("declared")
     with patch(
-        "quivra.cli.runner.configured_output_actions", return_value=(configured,)
+        "lydite.cli.runner.configured_output_actions", return_value=(configured,)
     ):
         assert _resolve_result_actions(
             config,
@@ -106,9 +106,9 @@ def test_baseline_comparison_skips_absent_observations_and_enforces_tolerance():
     violations = []
     store = MagicMock()
     with (
-        patch("quivra.cli.runner.ResultStore", return_value=store),
+        patch("lydite.cli.runner.ResultStore", return_value=store),
         patch(
-            "quivra.cli.runner._baseline_observation",
+            "lydite.cli.runner._baseline_observation",
             side_effect=[None, ("changed", "id", 25.0)],
         ),
     ):
@@ -132,7 +132,7 @@ def test_baseline_comparison_skips_absent_observations_and_enforces_tolerance():
 
 def test_baseline_store_failure_becomes_a_machine_readable_data_error():
     records: list[dict] = []
-    with patch("quivra.cli.runner.ResultStore", side_effect=OSError("locked")):
+    with patch("lydite.cli.runner.ResultStore", side_effect=OSError("locked")):
         frame, exit_code, store = _apply_baseline_comparison(
             pl.DataFrame(),
             records,

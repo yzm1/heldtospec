@@ -1,6 +1,6 @@
 # ML Pipeline Feature Store Validation Example
 
-This example demonstrates data quality validation for ML feature stores using Quivra.
+This example demonstrates data quality validation for ML feature stores using Lydite.
 
 ## Overview
 
@@ -39,10 +39,10 @@ From the repository root:
 
 ```bash
 # Run validation
-quivra -c examples/real-world/ml-pipeline/config.yaml
+lydite -c examples/real-world/ml-pipeline/config.yaml
 
 # Output detailed JSON report
-quivra -c examples/real-world/ml-pipeline/config.yaml --format json --out results.json
+lydite -c examples/real-world/ml-pipeline/config.yaml --format json --out results.json
 ```
 
 ## Expected Results

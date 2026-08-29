@@ -1,6 +1,6 @@
 import pytest
 
-from quivra.resources import ManagedFsspecFile, cleanup_registry
+from lydite.resources import ManagedFsspecFile, cleanup_registry
 
 
 class TestManagedFsspecFile:

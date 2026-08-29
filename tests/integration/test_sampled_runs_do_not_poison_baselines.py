@@ -74,7 +74,7 @@ def _run(config, db, *flags):
         [
             sys.executable,
             "-m",
-            "quivra",
+            "lydite",
             "-c",
             str(config),
             "--store-results",
@@ -126,7 +126,7 @@ def test_the_stored_run_records_that_it_was_sampled(history):
 
 def test_the_baseline_excludes_the_sampled_run(history):
     sys.path.insert(0, str(REPO_ROOT / "src"))
-    from quivra.history.store import ResultStore
+    from lydite.history.store import ResultStore
 
     series = ResultStore(str(history)).get_baseline_metric("t", "row_count", limit=10)
     assert series == [float(ROWS)] * 3, (
@@ -145,7 +145,7 @@ def test_rows_predating_the_marker_count_as_full_runs(tmp_path, config):
     has no marker on any run; those must stay in the baseline rather than
     vanishing from it."""
     sys.path.insert(0, str(REPO_ROOT / "src"))
-    from quivra.history.store import ResultStore
+    from lydite.history.store import ResultStore
 
     db = tmp_path / "old.db"
     _run(config, db)

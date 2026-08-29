@@ -3,8 +3,8 @@
 
 import pytest
 
-from quivra.config.loader import ConfigLoader
-from quivra.errors import ConfigError
+from lydite.config.loader import ConfigLoader
+from lydite.errors import ConfigError
 
 
 def test_load_single_config(tmp_path):

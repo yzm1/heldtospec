@@ -1,12 +1,12 @@
 import polars as pl
 import pytest
 
-from quivra.metrics.cross_table import (
+from lydite.metrics.cross_table import (
     cardinality_match,
     cardinality_violations,
     join_cardinality,
 )
-from quivra.metrics.cross_table.cardinality import _get_cardinality
+from lydite.metrics.cross_table.cardinality import _get_cardinality
 
 
 # Helpers to create LazyFrames
@@ -156,7 +156,7 @@ class TestTheViolationCountIsNotTheSampleSize:
     def _run(self, sample_size, distinct_keys=50):
         import polars as pl
 
-        from quivra.metrics.cross_table import cardinality_violations
+        from lydite.metrics.cross_table import cardinality_violations
 
         child = pl.DataFrame({"fk": sorted(list(range(distinct_keys)) * 2)})
         parent = pl.DataFrame({"id": list(range(distinct_keys))})
@@ -189,7 +189,7 @@ class TestTheViolationCountIsNotTheSampleSize:
         """The case that must stay quiet."""
         import polars as pl
 
-        from quivra.metrics.cross_table import cardinality_violations
+        from lydite.metrics.cross_table import cardinality_violations
 
         result = cardinality_violations(
             pl.DataFrame({"fk": list(range(50))}).lazy(),
@@ -209,7 +209,7 @@ class TestTheViolationCountIsNotTheSampleSize:
         being counted at all."""
         import polars as pl
 
-        from quivra.metrics.cross_table import cardinality_violations
+        from lydite.metrics.cross_table import cardinality_violations
 
         child = pl.DataFrame({"fk": sorted(list(range(20)) * 2)})
         parent = pl.DataFrame({"id": sorted(list(range(20)) * 3)})
@@ -234,7 +234,7 @@ class TestAnUnknownExpectedCardinalityIsAConfigError:
     def _match(self, expected):
         import polars as pl
 
-        from quivra.metrics.cross_table import cardinality_match
+        from lydite.metrics.cross_table import cardinality_match
 
         return cardinality_match(
             pl.DataFrame({"fk": [1, 2]}).lazy(),
@@ -263,7 +263,7 @@ class TestAnUnknownExpectedCardinalityIsAConfigError:
         """The case that must stay as it was."""
         import polars as pl
 
-        from quivra.metrics.cross_table import cardinality_match
+        from lydite.metrics.cross_table import cardinality_match
 
         result = cardinality_match(
             pl.DataFrame({"fk": [1, 1, 2]}).lazy(),
@@ -280,7 +280,7 @@ class TestAnUnknownExpectedCardinalityIsAConfigError:
     def test_violations_rejects_an_unknown_expected_too(self):
         import polars as pl
 
-        from quivra.metrics.cross_table import cardinality_violations
+        from lydite.metrics.cross_table import cardinality_violations
 
         result = cardinality_violations(
             pl.DataFrame({"fk": [1, 2]}).lazy(),
@@ -303,7 +303,7 @@ class TestTheRatioNeverFallsBetweenZeroAndOne:
     def _ratio(self, child_fks, parent_ids):
         import polars as pl
 
-        from quivra.metrics.cross_table import cardinality_ratio
+        from lydite.metrics.cross_table import cardinality_ratio
 
         return cardinality_ratio(
             pl.DataFrame({"fk": child_fks}, schema={"fk": pl.Int64}).lazy(),

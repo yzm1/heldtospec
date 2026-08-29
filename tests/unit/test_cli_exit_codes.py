@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from quivra.errors import ExitCode
+from lydite.errors import ExitCode
 
 
 @pytest.fixture
@@ -67,9 +67,9 @@ analysis_tasks:
 
 def test_exit_code_success(temp_config_success):
     """Test that successful pipeline execution returns exit code 0."""
-    # Run quivra CLI as subprocess
+    # Run lydite CLI as subprocess
     result = subprocess.run(
-        [sys.executable, "-m", "quivra.cli", "-c", str(temp_config_success)],
+        [sys.executable, "-m", "lydite.cli", "-c", str(temp_config_success)],
         capture_output=True,
         text=True,
     )
@@ -83,7 +83,7 @@ def test_exit_code_success(temp_config_success):
 def test_exit_code_config_error_bad_yaml(temp_config_bad_yaml):
     """Test that invalid YAML returns CONFIG_ERROR exit code."""
     result = subprocess.run(
-        [sys.executable, "-m", "quivra.cli", "-c", str(temp_config_bad_yaml)],
+        [sys.executable, "-m", "lydite.cli", "-c", str(temp_config_bad_yaml)],
         capture_output=True,
         text=True,
     )
@@ -102,7 +102,7 @@ def test_exit_code_data_error_missing_file(temp_config_missing_file):
     The pipeline continues with available data sources.
     """
     result = subprocess.run(
-        [sys.executable, "-m", "quivra.cli", "-c", str(temp_config_missing_file)],
+        [sys.executable, "-m", "lydite.cli", "-c", str(temp_config_missing_file)],
         capture_output=True,
         text=True,
     )
@@ -143,7 +143,7 @@ analysis_tasks:
     config_file.write_text(config_content)
 
     result = subprocess.run(
-        [sys.executable, "-m", "quivra.cli", "-c", str(config_file)],
+        [sys.executable, "-m", "lydite.cli", "-c", str(config_file)],
         capture_output=True,
         text=True,
     )
@@ -184,7 +184,7 @@ analysis_tasks:
 
     # Run CLI
     result = subprocess.run(
-        [sys.executable, "-m", "quivra.cli.main", "-c", str(config_file)],
+        [sys.executable, "-m", "lydite.cli.main", "-c", str(config_file)],
         capture_output=True,
         text=True,
     )
@@ -201,7 +201,7 @@ def test_exit_code_validate_only_success(temp_config_success):
         [
             sys.executable,
             "-m",
-            "quivra.cli",
+            "lydite.cli",
             "-c",
             str(temp_config_success),
             "--validate",
@@ -222,7 +222,7 @@ def test_exit_code_validate_only_error(temp_config_bad_yaml):
         [
             sys.executable,
             "-m",
-            "quivra.cli",
+            "lydite.cli",
             "-c",
             str(temp_config_bad_yaml),
             "--validate",
@@ -272,7 +272,7 @@ analysis_tasks:
 
     # Run CLI
     result = subprocess.run(
-        [sys.executable, "-m", "quivra.cli.main", "-c", str(config_file)],
+        [sys.executable, "-m", "lydite.cli.main", "-c", str(config_file)],
         capture_output=True,
         text=True,
     )

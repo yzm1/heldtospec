@@ -20,10 +20,10 @@ behaviour is, and five of six events did not have it.
 import polars as pl
 import pytest
 
-from quivra.api import ValidationResult
-from quivra.errors import ExitCode
-from quivra.hooks.base import PipelineHook
-from quivra.hooks.manager import HookManager
+from lydite.api import ValidationResult
+from lydite.errors import ExitCode
+from lydite.hooks.base import PipelineHook
+from lydite.hooks.manager import HookManager
 
 
 class BreaksEverywhere(PipelineHook):

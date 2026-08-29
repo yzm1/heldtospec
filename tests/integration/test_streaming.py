@@ -1,13 +1,13 @@
 import polars as pl
 import pytest
 
-import quivra
+import lydite
 
-print(f"DEBUG: quivra file: {quivra.__file__}")
-from quivra.cli import run_pipeline
-from quivra.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
-from quivra.errors import ConfigError, ExitCode
-from quivra.metric_loader import discover_and_load_all_metrics
+print(f"DEBUG: lydite file: {lydite.__file__}")
+from lydite.cli import run_pipeline
+from lydite.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
+from lydite.errors import ConfigError, ExitCode
+from lydite.metric_loader import discover_and_load_all_metrics
 
 
 @pytest.fixture

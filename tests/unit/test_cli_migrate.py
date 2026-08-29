@@ -1,7 +1,7 @@
 import pytest
 import yaml
 
-from quivra.cli.migrate import migrate_config
+from lydite.cli.migrate import migrate_config
 
 
 @pytest.fixture

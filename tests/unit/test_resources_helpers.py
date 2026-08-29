@@ -1,7 +1,7 @@
 import os
 from unittest.mock import MagicMock
 
-from quivra.resources import (
+from lydite.resources import (
     ManagedDBConnection,
     ManagedFileHandle,
     ManagedTempFile,

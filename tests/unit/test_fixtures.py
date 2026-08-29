@@ -101,7 +101,7 @@ class TestRegistryCleanupFixture:
 
     def test_registry_cleanup_isolates_tests(self, registry_cleanup):
         """Test that registry_cleanup fixture isolates metric registry state."""
-        from quivra.registry import _REGISTRY, register
+        from lydite.registry import _REGISTRY, register
 
         # Get initial registry size
         initial_size = len(_REGISTRY)
@@ -119,7 +119,7 @@ class TestRegistryCleanupFixture:
 
     def test_registry_state_after_cleanup(self):
         """Test that registry state is restored after previous test."""
-        from quivra.registry import _REGISTRY
+        from lydite.registry import _REGISTRY
 
         # Verify the temporary metric from previous test is NOT in registry
         assert "test_temporary_metric" not in _REGISTRY

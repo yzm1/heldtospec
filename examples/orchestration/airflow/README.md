@@ -1,17 +1,17 @@
 # Airflow Integration Examples
 
-This directory contains examples of integrating Quivra with Apache Airflow for data quality validation in production pipelines.
+This directory contains examples of integrating Lydite with Apache Airflow for data quality validation in production pipelines.
 
 ## Prerequisites
 
 - Python 3.10+
 - Apache Airflow 2.5+
-- Quivra 0.3.x
+- Lydite 0.3.x
 
 ## Installation
 
 ```bash
-# Install Airflow and Quivra from the repository checkout
+# Install Airflow and Lydite from the repository checkout
 pip install apache-airflow
 pip install -e ../../..
 
@@ -141,13 +141,13 @@ Store config paths as Airflow Variables for easier management:
 ```python
 from airflow.models import Variable
 
-config_path = Variable.get("quivra_orders_config")
+config_path = Variable.get("lydite_orders_config")
 results = validate(config_path)
 ```
 
 Set variable:
 ```bash
-airflow variables set quivra_orders_config /path/to/orders.yaml
+airflow variables set lydite_orders_config /path/to/orders.yaml
 ```
 
 ## Sample Data
@@ -157,7 +157,7 @@ The `data/` directory contains sample CSV files:
 - **orders.csv**: 10 sample orders with order_id, customer_id, product, quantity, price, order_date, status
 - **customers.csv**: 10 sample customers with customer_id, name, email, signup_date, country, lifetime_value
 
-The `config/` directory contains Quivra validation configs:
+The `config/` directory contains Lydite validation configs:
 
 - **orders_validation.yaml**: Validates order completeness, uniqueness, value ranges, status values
 - **customers_validation.yaml**: Validates customer completeness, email format, uniqueness
@@ -210,11 +210,11 @@ config_path = Path(__file__).parent.parent / "config" / "orders_validation.yaml"
 config_path = "/opt/airflow/config/orders_validation.yaml"
 ```
 
-### Issue: Import errors for quivra
-**Solution**: Ensure quivra is installed in Airflow's Python environment:
+### Issue: Import errors for lydite
+**Solution**: Ensure lydite is installed in Airflow's Python environment:
 ```bash
 # Check installed packages
-pip list | grep quivra
+pip list | grep lydite
 
 # Install the repository checkout if missing (from this example directory)
 pip install -e ../../..
@@ -225,7 +225,7 @@ pip install -e ../../..
 ```python
 import logging
 
-logging.getLogger("quivra").setLevel(logging.DEBUG)
+logging.getLogger("lydite").setLevel(logging.DEBUG)
 ```
 
 ### Issue: XCom not passing validation results
@@ -274,7 +274,7 @@ with DAG("parallel_validation", ...) as dag:
 
 ### Production Use
 
-Wrap `quivra.validate(...)` in a `PythonOperator`, raise when the result does
+Wrap `lydite.validate(...)` in a `PythonOperator`, raise when the result does
 not pass, and pass a compact serializable summary through XCom. The DAGs in
 this directory demonstrate that supported integration pattern.
 
@@ -286,8 +286,8 @@ this directory demonstrate that supported integration pattern.
 
 ## References
 
-- [Quivra Documentation](../../../docs/)
-- [Quivra Python API](../../../docs/LIBRARY_USAGE.md)
+- [Lydite Documentation](../../../docs/)
+- [Lydite Python API](../../../docs/LIBRARY_USAGE.md)
 - [Airflow Documentation](https://airflow.apache.org/docs/)
 - [Airflow Best Practices](https://airflow.apache.org/docs/apache-airflow/stable/best-practices.html)
 - [ADR 0019: Orchestrator Integration](../../../docs/ADR/0019-orchestrator-integration.md)
@@ -295,7 +295,7 @@ this directory demonstrate that supported integration pattern.
 ## Contributing
 
 Found an issue or have an improvement? Please open an issue or PR at:
-https://github.com/yzm1/quivra
+https://github.com/yzm1/lydite
 
 ## License
 

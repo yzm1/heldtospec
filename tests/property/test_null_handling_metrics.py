@@ -4,7 +4,7 @@ import polars as pl
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from quivra.metrics.basic_stats import (
+from lydite.metrics.basic_stats import (
     ColumnMax,
     ColumnMean,
     ColumnMedian,

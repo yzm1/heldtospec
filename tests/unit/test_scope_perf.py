@@ -3,7 +3,7 @@ import time
 import polars as pl
 import pytest
 
-from quivra.scopes.helpers import vertical_iter
+from lydite.scopes.helpers import vertical_iter
 
 # ScopeSpec doesn't exist, vertical_iter takes args directly
 

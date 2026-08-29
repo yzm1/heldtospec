@@ -1,11 +1,11 @@
-"""`quivra -c config.yaml doctor` must actually validate that config.
+"""`lydite -c config.yaml doctor` must actually validate that config.
 
 It did not. The `doctor` subparser declared its own `-c/--config`, and argparse
 applies a subparser's defaults *after* the parent has parsed - so the
 subparser's `default=None` overwrote the value the root `-c` had already stored:
 
-    quivra -c config.yaml doctor  ->  args.config = None   (silently ignored)
-    quivra doctor -c config.yaml  ->  args.config = "..."  (worked)
+    lydite -c config.yaml doctor  ->  args.config = None   (silently ignored)
+    lydite doctor -c config.yaml  ->  args.config = "..."  (worked)
 
 The first form then printed "No configuration file provided to validate" and
 exited **0**, for a configuration file it had been handed. A broken config
@@ -55,7 +55,7 @@ def configs(tmp_path):
 
 def _doctor(*argv):
     completed = subprocess.run(
-        [sys.executable, "-m", "quivra", *argv],
+        [sys.executable, "-m", "lydite", *argv],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,

@@ -1,17 +1,17 @@
-"""Tests for the interactive CLI builder (quivra init)."""
+"""Tests for the interactive CLI builder (lydite init)."""
 
 import argparse
 from unittest.mock import patch
 
 import pytest
 
-from quivra.cli.init import handle_init_command, register_init_commands
+from lydite.cli.init import handle_init_command, register_init_commands
 
 
 @pytest.fixture
 def mock_args():
     return argparse.Namespace(
-        output="quivra.yaml", non_interactive=False, template="basic"
+        output="lydite.yaml", non_interactive=False, template="basic"
     )
 
 
@@ -22,10 +22,10 @@ def test_register_init_commands():
     assert "init" in subparsers.choices
 
 
-@patch("quivra.cli.init.Confirm")
-@patch("quivra.cli.init.Console")
+@patch("lydite.cli.init.Confirm")
+@patch("lydite.cli.init.Console")
 def test_handle_init_interactive_abort_overwrite(mock_console, mock_confirm, tmp_path):
-    output = tmp_path / "quivra.yaml"
+    output = tmp_path / "lydite.yaml"
     output.touch()
     args = argparse.Namespace(
         output=str(output), non_interactive=False, template="basic"
@@ -39,7 +39,7 @@ def test_handle_init_interactive_abort_overwrite(mock_console, mock_confirm, tmp
     mock_console.return_value.print.assert_any_call("[dim]Aborted.[/dim]")
 
 
-@patch("quivra.cli.init._generate_template")
+@patch("lydite.cli.init._generate_template")
 def test_handle_init_non_interactive(mock_gen, tmp_path):
     output = tmp_path / "test.yaml"
     args = argparse.Namespace(
@@ -53,8 +53,8 @@ def test_handle_init_non_interactive(mock_gen, tmp_path):
     mock_gen.assert_called_with("minimal")
 
 
-@patch("quivra.cli.init._interactive_wizard")
-@patch("quivra.cli.init.Console")
+@patch("lydite.cli.init._interactive_wizard")
+@patch("lydite.cli.init.Console")
 def test_handle_init_wizard_success(mock_console, mock_wizard, tmp_path):
     output = tmp_path / "wizard.yaml"
     args = argparse.Namespace(
@@ -71,7 +71,7 @@ def test_handle_init_wizard_success(mock_console, mock_wizard, tmp_path):
     )
 
 
-@patch("quivra.cli.init._interactive_wizard")
+@patch("lydite.cli.init._interactive_wizard")
 def test_handle_init_wizard_cancel(mock_wizard, tmp_path):
     output = tmp_path / "wizard.yaml"
     args = argparse.Namespace(
@@ -87,7 +87,7 @@ def test_handle_init_wizard_cancel(mock_wizard, tmp_path):
 
 # --- Added by the cli/init.py audit ---------------------------------------
 #
-# `quivra init` - the first command a new user runs - produced configs quivra
+# `lydite init` - the first command a new user runs - produced configs lydite
 # refused to load. The templates and both wizards described a config language
 # that does not exist: `sources` as a mapping rather than a list, a top-level
 # `tasks` key instead of `validate`, source/metric/threshold instead of
@@ -97,11 +97,11 @@ def test_handle_init_wizard_cancel(mock_wizard, tmp_path):
 #     sources: Input should be a valid list
 #     tasks: unknown option 'tasks' (valid here: analysis_tasks, ...)
 #
-# It also told the user to run `quivra validate <file>`, which exits 2.
+# It also told the user to run `lydite validate <file>`, which exits 2.
 
 import yaml
 
-from quivra.config import RootConfig
+from lydite.config import RootConfig
 
 TEMPLATES = ["minimal", "basic", "comprehensive"]
 
@@ -109,17 +109,17 @@ TEMPLATES = ["minimal", "basic", "comprehensive"]
 class TestTemplatesAreLoadable:
     @pytest.mark.parametrize("template", TEMPLATES)
     def test_the_template_loads(self, template):
-        """The whole point of a template: quivra must accept it."""
-        from quivra.cli.init import _generate_template
+        """The whole point of a template: lydite must accept it."""
+        from lydite.cli.init import _generate_template
 
         RootConfig.model_validate(_generate_template(template))
 
     @pytest.mark.parametrize("template", TEMPLATES)
     def test_template_metrics_are_registered(self, template):
         """`null_ratio`, `distinct_ratio` and `column_count` never existed."""
-        from quivra.cli.init import _generate_template
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.registry import get_all_metrics
+        from lydite.cli.init import _generate_template
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.registry import get_all_metrics
 
         discover_and_load_all_metrics()
         known = set(get_all_metrics())
@@ -136,7 +136,7 @@ class TestTemplatesAreLoadable:
 
     @pytest.mark.parametrize("template", TEMPLATES)
     def test_the_written_file_round_trips(self, template, tmp_path):
-        from quivra.cli.init import _format_config, _generate_template
+        from lydite.cli.init import _format_config, _generate_template
 
         path = tmp_path / "c.yaml"
         path.write_text(_format_config(_generate_template(template)), encoding="utf-8")
@@ -145,7 +145,7 @@ class TestTemplatesAreLoadable:
 
 class TestWizardOutputIsLoadable:
     def test_a_table_task_builds_a_valid_config(self):
-        from quivra.cli.init import _build_config
+        from lydite.cli.init import _build_config
 
         cfg = _build_config(
             {"main": {"path": "data/sample.csv"}},
@@ -156,7 +156,7 @@ class TestWizardOutputIsLoadable:
         assert cfg["validate"][0]["checks"] == ["row_count"]
 
     def test_a_column_task_uses_column_metrics(self):
-        from quivra.cli.init import _build_config
+        from lydite.cli.init import _build_config
 
         cfg = _build_config(
             {"main": {"path": "d.csv"}},
@@ -177,7 +177,7 @@ class TestWizardOutputIsLoadable:
         "operator,field", [(">=", "min"), ("<=", "max"), ("==", "eq")]
     )
     def test_thresholds_map_to_rule_fields(self, operator, field):
-        from quivra.cli.init import _build_config
+        from lydite.cli.init import _build_config
 
         cfg = _build_config(
             {"main": {"path": "d.csv"}},
@@ -195,7 +195,7 @@ class TestWizardOutputIsLoadable:
 
     def test_an_inexpressible_operator_is_dropped_not_emitted(self):
         """`>` has no ThresholdRule equivalent; emitting it would not load."""
-        from quivra.cli.init import _build_config
+        from lydite.cli.init import _build_config
 
         cfg = _build_config(
             {"main": {"path": "d.csv"}},
@@ -212,7 +212,7 @@ class TestWizardOutputIsLoadable:
         assert "thresholds" not in cfg["validate"][0]
 
     def test_output_config_becomes_outputs(self):
-        from quivra.cli.init import _build_config
+        from lydite.cli.init import _build_config
 
         cfg = _build_config(
             {"main": {"path": "d.csv"}},
@@ -224,14 +224,14 @@ class TestWizardOutputIsLoadable:
 
 
 def test_next_steps_do_not_name_a_command_that_does_not_exist():
-    """init told users to run `quivra validate <file>`, which exits 2."""
+    """init told users to run `lydite validate <file>`, which exits 2."""
     import inspect
 
-    from quivra.cli import init as init_mod
+    from lydite.cli import init as init_mod
 
     source = inspect.getsource(init_mod)
-    assert "quivra validate " not in source, (
-        "init still tells the user to run `quivra validate`, which is not a subcommand"
+    assert "lydite validate " not in source, (
+        "init still tells the user to run `lydite validate`, which is not a subcommand"
     )
 
 
@@ -247,7 +247,7 @@ def test_the_template_list_matches_what_the_cli_accepts():
     """
     import argparse
 
-    from quivra.cli.init import register_init_commands
+    from lydite.cli.init import register_init_commands
 
     parser = argparse.ArgumentParser()
     register_init_commands(parser.add_subparsers(dest="command"))

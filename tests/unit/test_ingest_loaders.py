@@ -3,11 +3,11 @@ from unittest.mock import Mock, patch
 import polars as pl
 import pytest
 
-from quivra.config import FileSource
-from quivra.errors import PluginLoadError
-from quivra.ingest import loaders
-from quivra.ingest.plugins import GenericFilePlugin
-from quivra.plugin_contract import DiscoveredPlugin
+from lydite.config import FileSource
+from lydite.errors import PluginLoadError
+from lydite.ingest import loaders
+from lydite.ingest.plugins import GenericFilePlugin
+from lydite.plugin_contract import DiscoveredPlugin
 
 
 def _plugin(name, loaded=None, error=None):
@@ -16,12 +16,12 @@ def _plugin(name, loaded=None, error=None):
     if error is not None:
         entry_point.load.side_effect = error
     return DiscoveredPlugin(
-        group="quivra.loaders",
+        group="lydite.loaders",
         name=name,
         value=f"test:{name}",
         distribution="test-plugin",
         distribution_version="1.0",
-        quivra_requirement="quivra>=0.3,<0.4",
+        lydite_requirement="lydite>=0.3,<0.4",
         entry_point=entry_point,
     )
 
@@ -79,7 +79,7 @@ def test_load_plugins():
     """Test dynamic plugin loading via entry points."""
     plugin = _plugin("custom", loaded=lambda x: pl.LazyFrame({"a": [1]}))
 
-    with patch("quivra.ingest.loaders.discover_entry_points", return_value=(plugin,)):
+    with patch("lydite.ingest.loaders.discover_entry_points", return_value=(plugin,)):
         loader = loaders.get_loader(".custom")
 
         assert loader is not None
@@ -97,7 +97,7 @@ def test_load_plugins_fail_closed_on_a_broken_plugin():
     good = _plugin("good", loaded=lambda x: x)
     bad = _plugin("bad", error=ImportError("Missing dependency"))
 
-    with patch("quivra.ingest.loaders.discover_entry_points", return_value=(good, bad)):
+    with patch("lydite.ingest.loaders.discover_entry_points", return_value=(good, bad)):
         with pytest.raises(PluginLoadError, match="bad.*Missing dependency"):
             loaders.load_plugins()
 
@@ -111,7 +111,7 @@ def test_generic_file_plugin_supports_legacy_path_only_loaders():
         return pl.LazyFrame({"path": [path]})
 
     source = FileSource(alias="input", path="data.custom", cols=["path"])
-    with patch("quivra.ingest.plugins.get_loader", return_value=path_only_loader):
+    with patch("lydite.ingest.plugins.get_loader", return_value=path_only_loader):
         result = GenericFilePlugin().load(source).collect()
 
     assert result["path"].to_list() == ["data.custom"]
@@ -125,7 +125,7 @@ def test_generic_file_plugin_does_not_retry_an_internal_type_error():
         raise TypeError("loader implementation failed")
 
     source = FileSource(alias="input", path="data.custom", cols=["id"])
-    with patch("quivra.ingest.plugins.get_loader", return_value=broken_loader):
+    with patch("lydite.ingest.plugins.get_loader", return_value=broken_loader):
         with pytest.raises(TypeError, match="loader implementation failed"):
             GenericFilePlugin().load(source)
 

@@ -6,10 +6,10 @@ from unittest.mock import patch
 import polars as pl
 import pytest
 
-from quivra.config import FileSource
-from quivra.errors import DataIngestError
-from quivra.ingest.core import load_source
-from quivra.ingest.delta import read_delta
+from lydite.config import FileSource
+from lydite.errors import DataIngestError
+from lydite.ingest.core import load_source
+from lydite.ingest.delta import read_delta
 
 
 @pytest.fixture
@@ -65,8 +65,8 @@ def test_remote_delta_uri_is_not_rejected_by_a_local_exists_check():
     read_delta.cache_clear()
 
     with (
-        patch("quivra.ingest.delta.os.path.exists") as exists,
-        patch("quivra.ingest.delta.pl.scan_delta", return_value=expected) as scan,
+        patch("lydite.ingest.delta.os.path.exists") as exists,
+        patch("lydite.ingest.delta.pl.scan_delta", return_value=expected) as scan,
     ):
         actual = read_delta("s3://bucket/table.delta")
 

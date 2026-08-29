@@ -3,9 +3,9 @@
 With `--degradation-mode allow_partial`, a source that fails to load leaves its
 tasks unrun and the pipeline exits 6. The junit report said:
 
-    <testsuite name="quivra-validation" tests="2" failures="0" errors="0">
-      <testcase classname="quivra.row_count" name="row_count"/>
-      <testcase classname="quivra.DATASOURCE_ERROR" name="DATASOURCE_ERROR"/>
+    <testsuite name="lydite-validation" tests="2" failures="0" errors="0">
+      <testcase classname="lydite.row_count" name="row_count"/>
+      <testcase classname="lydite.DATASOURCE_ERROR" name="DATASOURCE_ERROR"/>
 
 A green suite - and the data-source failure rendered as a *passing* test.
 
@@ -57,7 +57,7 @@ outputs:
         [
             sys.executable,
             "-m",
-            "quivra",
+            "lydite",
             "-c",
             str(config),
             "--degradation-mode",
@@ -126,7 +126,7 @@ def test_the_two_error_judgements_agree(one_good_one_missing):
     envelope) both classify result rows. They disagreed about this record: one
     read `error`, the other sniffed a string prefix."""
     sys.path.insert(0, str(REPO_ROOT / "src"))
-    from quivra.evaluator import is_error_record
+    from lydite.evaluator import is_error_record
 
     record = {"metric": "DATASOURCE_ERROR", "value": "boom", "error": "boom"}
     assert is_error_record(record) is True

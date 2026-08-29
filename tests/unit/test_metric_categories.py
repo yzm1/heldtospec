@@ -1,7 +1,7 @@
 """The built-in category column must carry useful registry metadata."""
 
-from quivra.metric_loader import discover_and_load_all_metrics
-from quivra.registry import MetricCategory, get_all_metadata
+from lydite.metric_loader import discover_and_load_all_metrics
+from lydite.registry import MetricCategory, get_all_metadata
 
 
 def test_every_core_metric_has_a_specific_category():
@@ -9,7 +9,7 @@ def test_every_core_metric_has_a_specific_category():
     core = {
         name: metadata
         for name, metadata in get_all_metadata().items()
-        if metadata.callable.__module__.startswith("quivra.metrics.")
+        if metadata.callable.__module__.startswith("lydite.metrics.")
     }
 
     assert len(core) == 83

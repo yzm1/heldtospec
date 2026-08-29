@@ -12,10 +12,10 @@ things wrong for config-supplied values:
 
 import pytest
 
-from quivra import registry
-from quivra.errors import ConfigError
-from quivra.metric_result import MetricResult
-from quivra.validator import validate_metric_capabilities, validate_metric_parameters
+from lydite import registry
+from lydite.errors import ConfigError
+from lydite.metric_result import MetricResult
+from lydite.validator import validate_metric_capabilities, validate_metric_parameters
 
 
 @pytest.fixture(autouse=True)
@@ -112,7 +112,7 @@ class TestUnknownMetricInCapabilityCheck:
     dedicated existence check that reports it with a suggestion."""
 
     def test_unknown_metric_does_not_raise_from_the_capability_check(self):
-        from quivra.config import AnalysisTask
+        from lydite.config import AnalysisTask
 
         task = AnalysisTask(
             name="t",

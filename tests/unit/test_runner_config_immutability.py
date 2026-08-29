@@ -4,8 +4,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from quivra.cli.runner import run_pipeline
-from quivra.config import AnalysisTask, RootConfig
+from lydite.cli.runner import run_pipeline
+from lydite.config import AnalysisTask, RootConfig
 
 
 def _task(name: str) -> AnalysisTask:
@@ -29,9 +29,9 @@ def test_executor_failure_cannot_mutate_the_callers_config_snapshot():
     plan.source_frames.return_value = {}
 
     with (
-        patch("quivra.cli.runner.build_execution_plan", return_value=plan),
+        patch("lydite.cli.runner.build_execution_plan", return_value=plan),
         patch(
-            "quivra.cli.runner.PipelineExecutor.execute",
+            "lydite.cli.runner.PipelineExecutor.execute",
             side_effect=RuntimeError("executor failed"),
         ) as execute,
     ):

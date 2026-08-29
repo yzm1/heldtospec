@@ -18,10 +18,10 @@ not switch off the statement that the metrics covered a subset.
 import polars as pl
 import pytest
 
-from quivra.api import ValidationResult
-from quivra.errors import ExitCode
-from quivra.output.processing import sampling_notice
-from quivra.output.registry import output_registry
+from lydite.api import ValidationResult
+from lydite.errors import ExitCode
+from lydite.output.processing import sampling_notice
+from lydite.output.registry import output_registry
 
 CLAIM = "did not read the whole dataset"
 SAMPLING = {

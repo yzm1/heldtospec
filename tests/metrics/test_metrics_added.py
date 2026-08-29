@@ -1,6 +1,6 @@
 import polars as pl
 
-from quivra.metrics.basic_stats import ColumnMaxLength, ColumnMinLength, ColumnSum
+from lydite.metrics.basic_stats import ColumnMaxLength, ColumnMinLength, ColumnSum
 
 
 def test_column_sum():

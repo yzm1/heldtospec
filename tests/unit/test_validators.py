@@ -4,15 +4,15 @@ from __future__ import annotations
 
 import pytest
 
-from quivra.config import ThresholdRule
-from quivra.validation.builtin_validators import (
+from lydite.config import ThresholdRule
+from lydite.validation.builtin_validators import (
     EqualsValidator,
     MaxValidator,
     MinValidator,
     RangeValidator,
     ThresholdRuleValidator,
 )
-from quivra.validation.validators import (
+from lydite.validation.validators import (
     ValidationOutcome,
     ValidationStatus,
     Validator,

@@ -13,7 +13,7 @@ Pipeline:
 from prefect import flow, get_run_logger, task
 from prefect.artifacts import create_markdown_artifact
 
-from quivra import validate
+from lydite import validate
 
 
 @task(name="extract_customers", retries=2)

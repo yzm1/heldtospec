@@ -31,7 +31,7 @@ repos:
         always_run: true
       - id: mypy
         name: Type-check the public implementation
-        entry: python -m mypy src/quivra
+        entry: python -m mypy src/lydite
         language: system
         pass_filenames: false
         always_run: true

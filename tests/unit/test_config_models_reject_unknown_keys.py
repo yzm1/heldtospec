@@ -11,7 +11,7 @@ Every config model declares `forbid` today. Nothing enforced it, so a model
 added without a `model_config` would inherit Pydantic's silent default and no
 test would notice.
 
-Deliberately scoped to `quivra.config.models`. Fifteen other models in the
+Deliberately scoped to `lydite.config.models`. Fifteen other models in the
 package carry no explicit policy, and were checked one by one: all but
 `anomaly.models.Baseline` are constructed in code rather than validated from
 external data, so `extra` never comes into play. `Baseline` *is* read back from
@@ -25,7 +25,7 @@ import inspect
 import pytest
 from pydantic import BaseModel, ValidationError
 
-import quivra.config.models as config_models
+import lydite.config.models as config_models
 
 #: Models allowed to accept unknown keys, with the reason.
 DELIBERATELY_OPEN = {

@@ -6,8 +6,8 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from quivra.cli.main import load_configs_from_paths, run_pipeline
-from quivra.metric_loader import discover_and_load_all_metrics
+from lydite.cli.main import load_configs_from_paths, run_pipeline
+from lydite.metric_loader import discover_and_load_all_metrics
 
 
 @pytest.fixture
@@ -110,7 +110,7 @@ def test_cross_table_validation_with_metric(temp_dir, cross_table_test_data):
     test_metric_py = temp_dir / "test_cross_metric.py"
     test_metric_py.write_text("""
 import polars as pl
-from quivra.registry import register
+from lydite.registry import register
 
 @register(
     description="Test metric that uses references",
@@ -238,7 +238,7 @@ analysis_tasks:
     config_path.write_text(config_yaml)
 
     # This should fail validation
-    from quivra.validator import validate_config
+    from lydite.validator import validate_config
 
     config = load_configs_from_paths([config_path])
     is_valid = validate_config(config)

@@ -1,6 +1,6 @@
-"""A contract breach is a verification failure, not a quivra bug.
+"""A contract breach is a verification failure, not a lydite bug.
 
-`quivra contract verify` compares data against a contract. Data that has drifted
+`lydite contract verify` compares data against a contract. Data that has drifted
 away from the contract is the whole point of the command. Three kinds of drift
 were classified three different ways:
 
@@ -57,7 +57,7 @@ def workspace(tmp_path_factory):
         [
             sys.executable,
             "-m",
-            "quivra",
+            "lydite",
             "contract",
             "init",
             str(base / "clean.parquet"),
@@ -80,7 +80,7 @@ def _verify(workspace, dataset):
         [
             sys.executable,
             "-m",
-            "quivra",
+            "lydite",
             "contract",
             "verify",
             str(contract),
@@ -110,7 +110,7 @@ def test_out_of_range_values_are_a_violation(workspace):
 def test_a_missing_column_is_a_violation_not_an_internal_error(workspace):
     exit_code, _ = _verify(workspace, "renamed_column")
     assert exit_code == 3, (
-        f"a renamed column exited {exit_code}; 5 means quivra reported its own "
+        f"a renamed column exited {exit_code}; 5 means lydite reported its own "
         "bug for a contract breach"
     )
 
@@ -153,7 +153,7 @@ class TestAMissingFileIsNotAnInternalError:
     reported it under the code `docs/CLI.md` documents as "Unexpected internal
     error", which invites a bug report.
 
-    Every other path in quivra treats an absent file as the user's problem: the
+    Every other path in lydite treats an absent file as the user's problem: the
     main run exits 1 for a missing config, and all six data loaders exit 2 for a
     missing data file (finding 464). Found while waiting for a test run, by
     asking the *other* contract subcommands the same question that produced
@@ -167,7 +167,7 @@ class TestAMissingFileIsNotAnInternalError:
         base, _ = workspace
         absent = base / "not_here.yaml"
         assert not absent.exists()
-        argv = [sys.executable, "-m", "quivra", "contract", subcommand, str(absent)]
+        argv = [sys.executable, "-m", "lydite", "contract", subcommand, str(absent)]
         if subcommand == "verify":
             argv.append(str(base / "clean.parquet"))
         if subcommand == "docs":
@@ -207,7 +207,7 @@ class TestAMissingFileIsNotAnInternalError:
         base, _ = workspace
         broken = base / "not_a_contract.yaml"
         broken.write_text("not: a contract\n", encoding="utf-8")
-        argv = [sys.executable, "-m", "quivra", "contract", subcommand, str(broken)]
+        argv = [sys.executable, "-m", "lydite", "contract", subcommand, str(broken)]
         if subcommand == "docs":
             argv += ["-o", str(base / "out2.md")]
         completed = subprocess.run(

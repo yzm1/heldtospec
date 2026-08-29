@@ -3,8 +3,8 @@
 import polars as pl
 import pytest
 
-from quivra.config import AnalysisTask, BaseScopeOptions
-from quivra.scopes.strategies import ColumnGlobalScope, SliceColumnIterativeScope
+from lydite.config import AnalysisTask, BaseScopeOptions
+from lydite.scopes.strategies import ColumnGlobalScope, SliceColumnIterativeScope
 
 
 class TestColumnFilteringUtilities:
@@ -232,7 +232,7 @@ class TestSliceColumnIterativeScopeFiltering:
 
     def test_slice_column_with_filters(self):
         """Test SliceColumnIterativeScope applies filters after column_range."""
-        from quivra.scopes.strategies import SliceColumnIterativeScopeOptions
+        from lydite.scopes.strategies import SliceColumnIterativeScopeOptions
 
         df = pl.LazyFrame(
             {
@@ -263,7 +263,7 @@ class TestSliceColumnIterativeScopeFiltering:
 
     def test_slice_column_no_filters(self):
         """Test SliceColumnIterativeScope without filters."""
-        from quivra.scopes.strategies import SliceColumnIterativeScopeOptions
+        from lydite.scopes.strategies import SliceColumnIterativeScopeOptions
 
         df = pl.LazyFrame(
             {
@@ -404,7 +404,7 @@ class TestEdgeCases:
 
     def test_column_range_inclusive_bounds(self):
         """Test column range selection with inclusive bounds (Task 4.2.8)."""
-        from quivra.scopes.strategies import SliceColumnIterativeScopeOptions
+        from lydite.scopes.strategies import SliceColumnIterativeScopeOptions
 
         df = pl.LazyFrame(
             {
@@ -426,7 +426,7 @@ class TestEdgeCases:
 
     def test_column_range_single_column(self):
         """Test column range when start == end (Task 4.2.8)."""
-        from quivra.scopes.strategies import SliceColumnIterativeScopeOptions
+        from lydite.scopes.strategies import SliceColumnIterativeScopeOptions
 
         df = pl.LazyFrame(
             {
@@ -447,7 +447,7 @@ class TestEdgeCases:
 
     def test_column_range_full_range(self):
         """Test column range from first to last column (Task 4.2.8)."""
-        from quivra.scopes.strategies import SliceColumnIterativeScopeOptions
+        from lydite.scopes.strategies import SliceColumnIterativeScopeOptions
 
         df = pl.LazyFrame(
             {
@@ -474,8 +474,8 @@ class TestEdgeCases:
 
     def test_column_range_invalid_start(self):
         """Test column range with invalid start column (Task 4.2.8)."""
-        from quivra.errors import ConfigError
-        from quivra.scopes.strategies import SliceColumnIterativeScopeOptions
+        from lydite.errors import ConfigError
+        from lydite.scopes.strategies import SliceColumnIterativeScopeOptions
 
         df = pl.LazyFrame(
             {
@@ -494,8 +494,8 @@ class TestEdgeCases:
 
     def test_column_range_invalid_end(self):
         """Test column range with invalid end column (Task 4.2.8)."""
-        from quivra.errors import ConfigError
-        from quivra.scopes.strategies import SliceColumnIterativeScopeOptions
+        from lydite.errors import ConfigError
+        from lydite.scopes.strategies import SliceColumnIterativeScopeOptions
 
         df = pl.LazyFrame(
             {

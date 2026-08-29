@@ -1,4 +1,4 @@
-"""`quivra.testing`'s assertions treated violations as the only failure channel.
+"""`lydite.testing`'s assertions treated violations as the only failure channel.
 
 `assert_no_errors` asserted `result.passed`, and `passed` is about *thresholds*.
 So a clean run whose data merely broke a gate was reported as having errors, and
@@ -22,10 +22,10 @@ import pathlib
 import polars as pl
 import pytest
 
-import quivra
-from quivra.metric_loader import discover_and_load_all_metrics
-from quivra.metric_result import MetricResult
-from quivra.testing.assertions import (
+import lydite
+from lydite.metric_loader import discover_and_load_all_metrics
+from lydite.metric_result import MetricResult
+from lydite.testing.assertions import (
     assert_no_errors,
     assert_validation_failed,
     assert_validation_passed,
@@ -53,7 +53,7 @@ def _config(tmp_path: pathlib.Path, csv: pathlib.Path, name: str, body: str):
 @pytest.fixture
 def violation_only(tmp_path, data):
     """Nothing errored; the data simply broke a threshold."""
-    return quivra.validate(
+    return lydite.validate(
         _config(
             tmp_path,
             data,
@@ -68,7 +68,7 @@ def violation_only(tmp_path, data):
 @pytest.fixture
 def setup_error(tmp_path, data, monkeypatch):
     """Return a metric failure with zero threshold violations."""
-    from quivra.evaluator import EVALUATION_HANDLERS
+    from lydite.evaluator import EVALUATION_HANDLERS
 
     def fail_metric(*_args, **_kwargs):
         return [
@@ -81,7 +81,7 @@ def setup_error(tmp_path, data, monkeypatch):
         ]
 
     monkeypatch.setitem(EVALUATION_HANDLERS, "table", fail_metric)
-    return quivra.validate(
+    return lydite.validate(
         _config(
             tmp_path,
             data,
@@ -93,7 +93,7 @@ def setup_error(tmp_path, data, monkeypatch):
 
 @pytest.fixture
 def clean(tmp_path, data):
-    return quivra.validate(
+    return lydite.validate(
         _config(
             tmp_path,
             data,
@@ -162,6 +162,6 @@ class TestMetricResultsAreUnaffected:
             assert_no_errors(object())
 
     def test_a_none_metric_value_can_be_asserted(self):
-        from quivra.testing.assertions import assert_metric_result
+        from lydite.testing.assertions import assert_metric_result
 
         assert_metric_result(MetricResult(value=None), expected_value=None)

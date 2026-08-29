@@ -1,4 +1,4 @@
-"""`quivra profile` must read what quivra reads, and survive what it prints.
+"""`lydite profile` must read what lydite reads, and survive what it prints.
 
 `profile.py` kept its own format list with a "try parquet, then try CSV"
 fallback. CSV does not fail on non-tabular input, so the fallback laundered
@@ -7,7 +7,7 @@ anything into a plausible frame::
     d.jsonl (4 rows)  -> profile reported Rows: 3   (line 1 eaten as header)
     notes.txt (prose) -> profile reported Rows: 0, Columns: 1, exit 0
 
-A profile of a file quivra cannot read is worse than an error, because it
+A profile of a file lydite cannot read is worse than an error, because it
 looks like an answer.
 
 `profile_renderer.py` interpolated the dataset name and column names into Rich
@@ -23,14 +23,14 @@ import polars as pl
 import pytest
 from rich.console import Console
 
-from quivra.cli.profile import handle_profile_command
+from lydite.cli.profile import handle_profile_command
 
 # `_load_dataframe` is new, so it is imported inside the tests that need it:
 # a module-scope import of a newly added symbol turns every teeth check
 # into a collection error and hides which behaviours actually regressed.
-from quivra.cli.profile_renderer import render_profile
-from quivra.errors import ExitCode
-from quivra.profile.core import profile_table
+from lydite.cli.profile_renderer import render_profile
+from lydite.errors import ExitCode
+from lydite.profile.core import profile_table
 
 
 @pytest.fixture
@@ -53,19 +53,19 @@ def _args(path, **kwargs):
 class TestLoading:
     def test_jsonl_row_count_is_right(self, datasets):
         """Off by one before: the first JSON line became a CSV header."""
-        from quivra.cli.profile import _load_dataframe
+        from lydite.cli.profile import _load_dataframe
 
         assert _load_dataframe(datasets / "d.jsonl").height == 4
 
     @pytest.mark.parametrize("name", ["d.csv", "d.jsonl", "d.parquet"])
     def test_supported_formats_load(self, datasets, name):
-        from quivra.cli.profile import _load_dataframe
+        from lydite.cli.profile import _load_dataframe
 
         assert _load_dataframe(datasets / name).height >= 3
 
     def test_an_unsupported_file_is_an_error(self, datasets, capsys):
         result = handle_profile_command(_args(datasets / "notes.txt"))
-        assert result != ExitCode.SUCCESS, "profiled a file quivra cannot read"
+        assert result != ExitCode.SUCCESS, "profiled a file lydite cannot read"
         assert "Unsupported file type" in capsys.readouterr().out
 
     def test_a_missing_file_is_an_error(self, datasets):

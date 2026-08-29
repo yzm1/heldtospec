@@ -176,7 +176,7 @@ def test_pr_benchmarks_compare_base_and_current_on_the_same_runner():
     assert 'git worktree add --detach "$GITHUB_WORKSPACE/.benchmark-base"' in commands
     assert 'export PYTHONPATH="$GITHUB_WORKSPACE/.benchmark-base/src"' in commands
     assert 'export PYTHONPATH="$GITHUB_WORKSPACE/src"' in commands
-    assert commands.count("assert pathlib.Path(quivra.__file__).is_relative_to") == 2
+    assert commands.count("assert pathlib.Path(lydite.__file__).is_relative_to") == 2
     assert "--baseline benchmark_base_results.json" in commands
     assert "benchmarks/benchmark_baseline.json" not in commands
     assert set(upload["with"]["path"].splitlines()) == {
@@ -227,19 +227,19 @@ def test_extension_smoke_contract_matches_each_package_manifest():
     commands = _run_text(job)
 
     assert set(packages) == {
-        "quivra-llm",
-        "quivra-ml",
-        "quivra-stats",
+        "lydite-llm",
+        "lydite-ml",
+        "lydite-stats",
     }
     expected_plugins = {
-        "quivra-llm": ["quivra_llm"],
-        "quivra-ml": ["quivra_ml"],
-        "quivra-stats": [],
+        "lydite-llm": ["lydite_llm"],
+        "lydite-ml": ["lydite_ml"],
+        "lydite-stats": [],
     }
     for package in packages:
         with (REPO_ROOT / "packages" / package / "pyproject.toml").open("rb") as stream:
             project = tomllib.load(stream)["project"]
-        registered = project.get("entry-points", {}).get("quivra.metrics", {})
+        registered = project.get("entry-points", {}).get("lydite.metrics", {})
         assert sorted(registered) == expected_plugins[package]
 
     assert '["${{ matrix.package }}"]' in commands
@@ -340,7 +340,7 @@ def test_release_publishing_is_manual_protected_and_uses_verified_files():
     assert "boundver verify --source head --transitive" in build_commands
     assert "verify_release_readiness.py --candidate" in build_commands
     assert 'test "$INSTALLED_VERSION" = "$EXPECTED_VERSION"' in build_commands
-    assert 'test "$CLI_VERSION" = "quivra $EXPECTED_VERSION"' in build_commands
+    assert 'test "$CLI_VERSION" = "lydite $EXPECTED_VERSION"' in build_commands
     assert "RootConfig.model_json_schema" in build_commands
     assert "documented_result_version = match.group(1)" in build_commands
     assert (

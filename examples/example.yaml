@@ -1,7 +1,7 @@
 # examples/example.yaml (Minimal - Updated)
 #
 # Run:
-#   quivra -c examples/example.yaml
+#   lydite -c examples/example.yaml
 #
 # Uses the repo's shipped sample data so it validates out-of-the-box.
 

@@ -1,8 +1,8 @@
 import polars as pl
 import pytest
 
-from quivra.ingest.arrow import read_arrow
-from quivra.ingest.loaders import get_loader
+from lydite.ingest.arrow import read_arrow
+from lydite.ingest.loaders import get_loader
 
 
 def test_read_arrow_simple(tmp_path):

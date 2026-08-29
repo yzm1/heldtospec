@@ -1,6 +1,6 @@
 import polars as pl
 
-from quivra.profile.core import profile_table
+from lydite.profile.core import profile_table
 
 
 def test_profile_table_basic():

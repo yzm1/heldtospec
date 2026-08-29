@@ -22,8 +22,8 @@ import sqlite3
 
 import pytest
 
-from quivra.config import FileSource
-from quivra.ingest.core import load_source
+from lydite.config import FileSource
+from lydite.ingest.core import load_source
 
 
 @pytest.fixture
@@ -49,7 +49,7 @@ def sqlite_db(tmp_path):
 
 class TestDuckDbMagicBytes:
     def test_a_real_duckdb_file_is_detected(self, duck_db):
-        from quivra.ingest.duckdb import _is_duckdb_file
+        from lydite.ingest.duckdb import _is_duckdb_file
 
         assert _is_duckdb_file(str(duck_db)) is True
 
@@ -59,13 +59,13 @@ class TestDuckDbMagicBytes:
         assert header[8:12] == b"DUCK", header
 
     def test_a_real_sqlite_file_is_not_duckdb(self, sqlite_db):
-        from quivra.ingest.duckdb import _is_duckdb_file
+        from lydite.ingest.duckdb import _is_duckdb_file
 
         assert _is_duckdb_file(str(sqlite_db)) is False
 
     def test_something_else_entirely_is_still_refused(self, tmp_path):
-        from quivra.errors import DataIngestError
-        from quivra.ingest.duckdb import _is_duckdb_file
+        from lydite.errors import DataIngestError
+        from lydite.ingest.duckdb import _is_duckdb_file
 
         path = tmp_path / "not_a_db.db"
         path.write_bytes(b"just some bytes that are not a database at all")
@@ -75,32 +75,32 @@ class TestDuckDbMagicBytes:
 
 class TestTheDbExtensionResolvesToTheDetector:
     def test_db_is_served_by_the_auto_detector(self):
-        import quivra.ingest.plugins  # noqa: F401 - forces registration
-        from quivra.ingest.loaders import get_loader
+        import lydite.ingest.plugins  # noqa: F401 - forces registration
+        from lydite.ingest.loaders import get_loader
 
         loader = get_loader(".db")
         assert loader is not None
         assert "read_db_auto_detect" in loader.__qualname__, loader.__qualname__
 
     def test_sqlite_keeps_its_own_extensions(self):
-        import quivra.ingest.plugins  # noqa: F401
-        from quivra.ingest.loaders import get_loader
-        from quivra.ingest.sqlite import read_sqlite
+        import lydite.ingest.plugins  # noqa: F401
+        from lydite.ingest.loaders import get_loader
+        from lydite.ingest.sqlite import read_sqlite
 
         for ext in (".sqlite", ".sqlite3"):
             assert get_loader(ext) is read_sqlite, ext
 
     def test_a_duckdb_file_loads_through_db(self, duck_db):
-        import quivra.ingest.plugins  # noqa: F401
-        from quivra.ingest.loaders import get_loader
+        import lydite.ingest.plugins  # noqa: F401
+        from lydite.ingest.loaders import get_loader
 
         rows = get_loader(".db")(str(duck_db), table="t").collect().to_dicts()
         assert rows == [{"id": 1, "name": "alice"}]
 
     def test_a_sqlite_file_still_loads_through_db(self, sqlite_db):
         """The guard: handing `.db` to the detector must not break SQLite."""
-        import quivra.ingest.plugins  # noqa: F401
-        from quivra.ingest.loaders import get_loader
+        import lydite.ingest.plugins  # noqa: F401
+        from lydite.ingest.loaders import get_loader
 
         rows = get_loader(".db")(str(sqlite_db), table="t").collect().to_dicts()
         assert rows == [{"id": 2, "name": "bob"}]
@@ -126,8 +126,8 @@ class TestRegistrationIsNotSilentlyDuplicated:
     def test_replacing_a_loader_requires_explicit_override(self, caplog):
         import pytest
 
-        from quivra.errors import PluginRegistrationError
-        from quivra.ingest.loaders import _LOADER_REGISTRY, register_loader
+        from lydite.errors import PluginRegistrationError
+        from lydite.ingest.loaders import _LOADER_REGISTRY, register_loader
 
         original = _LOADER_REGISTRY.get(".csv")
         try:
@@ -148,7 +148,7 @@ class TestRegistrationIsNotSilentlyDuplicated:
         assert "Explicitly replacing loader" in caplog.text
 
     def test_registering_the_same_function_again_is_silent(self, caplog):
-        from quivra.ingest.loaders import _LOADER_REGISTRY, register_loader
+        from lydite.ingest.loaders import _LOADER_REGISTRY, register_loader
 
         existing = _LOADER_REGISTRY[".csv"]
         with caplog.at_level("WARNING"):
@@ -161,7 +161,7 @@ class TestRegistrationIsNotSilentlyDuplicated:
         losers still pruned columns before core read the schema (finding 375),
         so an import-order change would have reintroduced cache poisoning."""
         claims: dict[str, list[str]] = {}
-        for path in sorted(pathlib.Path("src/quivra/ingest").glob("*.py")):
+        for path in sorted(pathlib.Path("src/lydite/ingest").glob("*.py")):
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
                 if not isinstance(node, ast.FunctionDef):
@@ -182,7 +182,7 @@ class TestRegistrationIsNotSilentlyDuplicated:
 
     def test_loaders_py_no_longer_defines_the_shadowed_copies(self):
         tree = ast.parse(
-            pathlib.Path("src/quivra/ingest/loaders.py").read_text(encoding="utf-8")
+            pathlib.Path("src/lydite/ingest/loaders.py").read_text(encoding="utf-8")
         )
         names = {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
         assert "read_csv" not in names

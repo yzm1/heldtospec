@@ -1,8 +1,8 @@
 import polars as pl
 import pytest
 
-from quivra.config import AnalysisTask, ParameterizedMetric
-from quivra.metrics.validity_checks import expr_check
+from lydite.config import AnalysisTask, ParameterizedMetric
+from lydite.metrics.validity_checks import expr_check
 
 
 def test_expr_check_boolean_pass():
@@ -77,7 +77,7 @@ class TestTheModeParameterIsValidated:
     FRAME = pl.LazyFrame({"a": [1, 2, 3, 4]})
 
     def _check(self, **kwargs):
-        from quivra.metrics.validity.constraints import expr_check
+        from lydite.metrics.validity.constraints import expr_check
 
         return expr_check(self.FRAME, expression="a > 2", **kwargs)
 
@@ -113,7 +113,7 @@ class TestAutoModeDoesNotGuessOnAOneRowSlice:
     """
 
     def _check(self, values, expression, **kwargs):
-        from quivra.metrics.validity.constraints import expr_check
+        from lydite.metrics.validity.constraints import expr_check
 
         return expr_check(pl.LazyFrame({"a": values}), expression=expression, **kwargs)
 
@@ -143,7 +143,7 @@ class TestAutoModeDoesNotGuessOnAOneRowSlice:
 
 class TestBooleanModeCountsNullsAgainstYou:
     def test_nulls_land_in_the_denominator(self):
-        from quivra.metrics.validity.constraints import expr_check
+        from lydite.metrics.validity.constraints import expr_check
 
         frame = pl.LazyFrame({"a": [1, None, 3, None]}, schema={"a": pl.Int64})
         result = expr_check(frame, expression="a > 0", mode="boolean")
@@ -151,7 +151,7 @@ class TestBooleanModeCountsNullsAgainstYou:
         assert result.details == {"passed": 2, "total": 4, "null_count": 2}
 
     def test_a_clean_column_reports_no_nulls(self):
-        from quivra.metrics.validity.constraints import expr_check
+        from lydite.metrics.validity.constraints import expr_check
 
         frame = pl.LazyFrame({"a": [1, 2, 3]})
         result = expr_check(frame, expression="a > 0", mode="boolean")
@@ -166,7 +166,7 @@ class TestNothingToCheckIsAnsweredOneWay:
     column. Three answers to one question."""
 
     def _unique(self, frame, columns):
-        from quivra.metrics.validity.constraints import unique_key_check
+        from lydite.metrics.validity.constraints import unique_key_check
 
         return unique_key_check(frame, columns=columns)
 
@@ -188,7 +188,7 @@ class TestNothingToCheckIsAnsweredOneWay:
         assert "nope" in result.error
 
     def test_expr_check_agrees_about_an_empty_slice(self):
-        from quivra.metrics.validity.constraints import expr_check
+        from lydite.metrics.validity.constraints import expr_check
 
         frame = pl.LazyFrame({"a": []}, schema={"a": pl.Int64})
         for kwargs in ({"mode": "boolean"}, {}):
@@ -210,7 +210,7 @@ class TestNoDeprecatedPolarsCallsRemain:
         the last one in the codebase (IC-68)."""
         import warnings
 
-        from quivra.metrics.validity.constraints import expr_check
+        from lydite.metrics.validity.constraints import expr_check
 
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
@@ -226,9 +226,9 @@ class TestNoDeprecatedPolarsCallsRemain:
         """Stated over the tree, so a new one cannot creep back in."""
         import pathlib
 
-        import quivra
+        import lydite
 
-        root = pathlib.Path(quivra.__file__).parent
+        root = pathlib.Path(lydite.__file__).parent
         offenders = [
             str(path.relative_to(root))
             for path in root.rglob("*.py")

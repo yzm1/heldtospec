@@ -1,6 +1,6 @@
 """An exported dbt schema must say which checks did not survive the export.
 
-`export-dbt` maps Quivra metrics onto dbt tests. Some have no equivalent, and
+`export-dbt` maps Lydite metrics onto dbt tests. Some have no equivalent, and
 those were dropped from the output. The warning said
 
     Found 3 unmappable metrics. See output comments for details.
@@ -56,10 +56,19 @@ validate:
     out = tmp_path / "schema.yml"
     completed = subprocess.run(
         [
-            sys.executable, "-m", "quivra", "export-dbt",
-            "-c", str(config), "-o", str(out),
+            sys.executable,
+            "-m",
+            "lydite",
+            "export-dbt",
+            "-c",
+            str(config),
+            "-o",
+            str(out),
         ],
-        cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
     return out, completed.stdout + completed.stderr
@@ -83,12 +92,12 @@ def test_the_dropped_checks_are_named_in_the_file(exported):
 
 def test_the_file_says_dbt_will_not_check_them(exported):
     """Naming them is not enough - a reader needs to know the checks still run
-    in Quivra and simply are not represented here, or they may assume the
+    in Lydite and simply are not represented here, or they may assume the
     coverage is gone entirely."""
     out, _ = exported
     text = out.read_text(encoding="utf-8")
     assert "NOT represented" in text
-    assert "Quivra" in text
+    assert "Lydite" in text
 
 
 def test_the_output_is_still_valid_dbt_yaml(exported):
@@ -132,9 +141,18 @@ validate:
     out = tmp_path / "clean.yml"
     subprocess.run(
         [
-            sys.executable, "-m", "quivra", "export-dbt",
-            "-c", str(config), "-o", str(out),
+            sys.executable,
+            "-m",
+            "lydite",
+            "export-dbt",
+            "-c",
+            str(config),
+            "-o",
+            str(out),
         ],
-        cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
     )
     assert "NOT represented" not in out.read_text(encoding="utf-8")

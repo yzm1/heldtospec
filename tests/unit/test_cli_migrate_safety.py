@@ -1,4 +1,4 @@
-"""`quivra migrate` must not destroy the input, and must emit loadable configs.
+"""`lydite migrate` must not destroy the input, and must emit loadable configs.
 
 `migrate config my.yaml` overwrote the input in place, and `--backup` defaulted
 to off, so the original was gone::
@@ -7,7 +7,7 @@ to off, so the original was gone::
     original preserved: NO - OVERWRITTEN
 
 `migrate gx` reported "Supported Expectations: 3" and exit 0 while writing a
-config quivra refuses to load - the same `{metric_name: {...}}` shorthand
+config lydite refuses to load - the same `{metric_name: {...}}` shorthand
 found in infer/generator.py and the builder, this being the third generator
 with it.
 """
@@ -17,7 +17,7 @@ import json
 import pytest
 import yaml
 
-from quivra.config import RootConfig
+from lydite.config import RootConfig
 
 V02_CONFIG = """version: "0.2"
 sources:
@@ -51,7 +51,7 @@ def config_file(tmp_path):
 
 class TestMigrateDoesNotDestroyTheInput:
     def test_in_place_migration_keeps_a_backup(self, config_file):
-        from quivra.cli.migrate import migrate_config
+        from lydite.cli.migrate import migrate_config
 
         original = config_file.read_text(encoding="utf-8")
         assert migrate_config(config_file) == 0
@@ -61,14 +61,14 @@ class TestMigrateDoesNotDestroyTheInput:
         assert backup.read_text(encoding="utf-8") == original
 
     def test_no_backup_opts_out(self, config_file):
-        from quivra.cli.migrate import migrate_config
+        from lydite.cli.migrate import migrate_config
 
         assert migrate_config(config_file, no_backup=True) == 0
         assert not config_file.with_suffix(".yaml.bak").exists()
 
     def test_output_path_leaves_the_input_alone(self, config_file, tmp_path):
         """Nothing is destroyed, so nothing needs backing up."""
-        from quivra.cli.migrate import migrate_config
+        from lydite.cli.migrate import migrate_config
 
         original = config_file.read_text(encoding="utf-8")
         out = tmp_path / "new.yaml"
@@ -79,7 +79,7 @@ class TestMigrateDoesNotDestroyTheInput:
         assert not config_file.with_suffix(".yaml.bak").exists()
 
     def test_dry_run_writes_nothing(self, config_file):
-        from quivra.cli.migrate import migrate_config
+        from lydite.cli.migrate import migrate_config
 
         original = config_file.read_text(encoding="utf-8")
         assert migrate_config(config_file, dry_run=True) == 0
@@ -89,7 +89,7 @@ class TestMigrateDoesNotDestroyTheInput:
 
 class TestMigratedConfigsLoad:
     def test_a_migrated_config_still_loads(self, config_file):
-        from quivra.cli.migrate import migrate_config
+        from lydite.cli.migrate import migrate_config
 
         assert migrate_config(config_file) == 0
         RootConfig.model_validate(
@@ -97,9 +97,9 @@ class TestMigratedConfigsLoad:
         )
 
     def test_gx_migration_produces_a_loadable_config(self, tmp_path):
-        """It reported success while writing something quivra refuses to load."""
-        from quivra.migrate.gx.generator import generate_config
-        from quivra.migrate.gx.parser import GXParser
+        """It reported success while writing something lydite refuses to load."""
+        from lydite.migrate.gx.generator import generate_config
+        from lydite.migrate.gx.parser import GXParser
 
         suite_path = tmp_path / "suite.json"
         suite_path.write_text(
@@ -126,8 +126,8 @@ class TestMigratedConfigsLoad:
         RootConfig.model_validate(result.config)  # must not raise
 
     def test_gx_checks_use_the_documented_form(self, tmp_path):
-        from quivra.migrate.gx.generator import generate_config
-        from quivra.migrate.gx.parser import GXParser
+        from lydite.migrate.gx.generator import generate_config
+        from lydite.migrate.gx.parser import GXParser
 
         suite_path = tmp_path / "suite.json"
         suite_path.write_text(

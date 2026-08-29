@@ -5,7 +5,7 @@ an output entry. The prometheus plugin alone read `file_path` while json, csv,
 parquet, junit and s3 all read `path`. A config saying
 
     outputs:
-      - {type: prometheus, path: /var/lib/node_exporter/quivra.prom}
+      - {type: prometheus, path: /var/lib/node_exporter/lydite.prom}
 
 exited 0, wrote no file, and reported it only as a WARNING among the INFO lines
 of a normal run. In CI that reads as a passing run whose metrics export had
@@ -22,8 +22,8 @@ import inspect
 import polars as pl
 import pytest
 
-from quivra.api import ValidationResult
-from quivra.output.registry import output_registry
+from lydite.api import ValidationResult
+from lydite.output.registry import output_registry
 
 pytest.importorskip("prometheus_client")
 
@@ -51,7 +51,7 @@ def test_prometheus_accepts_path(result, tmp_path):
     target = tmp_path / "q.prom"
     output_registry.get("prometheus")().write(result, {"path": str(target)})
     assert target.exists(), "`path` was accepted but nothing was written"
-    assert "quivra" in target.read_text(encoding="utf-8")
+    assert "lydite" in target.read_text(encoding="utf-8")
 
 
 def test_prometheus_still_accepts_file_path(result, tmp_path):

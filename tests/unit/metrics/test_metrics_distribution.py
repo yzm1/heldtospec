@@ -1,6 +1,6 @@
 import polars as pl
 
-from quivra.metrics.distribution import (
+from lydite.metrics.distribution import (
     ZeroVarianceCheck,
     correlation_bounds,
     outlier_count,
@@ -129,7 +129,7 @@ class TestTheOutlierThresholdFollowsTheMethod:
         return pl.LazyFrame({"v": [random.gauss(0, 1) for _ in range(n)]})
 
     def test_zscore_defaults_to_three(self):
-        from quivra.metrics.stats import outlier_count
+        from lydite.metrics.stats import outlier_count
 
         result = outlier_count(self._normal(), method="zscore")
         assert result.details["threshold_used"] == 3.0
@@ -137,18 +137,18 @@ class TestTheOutlierThresholdFollowsTheMethod:
 
     def test_iqr_still_defaults_to_one_point_five(self):
         """The case that must not move."""
-        from quivra.metrics.stats import outlier_count
+        from lydite.metrics.stats import outlier_count
 
         result = outlier_count(self._normal(), method="iqr")
         assert result.details["threshold_used"] == 1.5
 
     def test_the_classic_iqr_fixture_is_unchanged(self):
-        from quivra.metrics.stats import outlier_count
+        from lydite.metrics.stats import outlier_count
 
         assert outlier_count(pl.LazyFrame({"a": [1, 2, 3, 4, 100]})).value == 1
 
     def test_an_explicit_threshold_still_wins(self):
-        from quivra.metrics.stats import outlier_count
+        from lydite.metrics.stats import outlier_count
 
         result = outlier_count(self._normal(), method="zscore", threshold=1.5)
         assert result.details["threshold_used"] == 1.5
@@ -156,12 +156,12 @@ class TestTheOutlierThresholdFollowsTheMethod:
 
     def test_the_two_defaults_really_do_differ(self):
         """The property: one shared number cannot be right for both methods."""
-        from quivra.metrics.stats import DEFAULT_OUTLIER_THRESHOLDS
+        from lydite.metrics.stats import DEFAULT_OUTLIER_THRESHOLDS
 
         assert DEFAULT_OUTLIER_THRESHOLDS["iqr"] != DEFAULT_OUTLIER_THRESHOLDS["zscore"]
 
     def test_an_unknown_method_is_an_error_before_any_work(self):
-        from quivra.metrics.stats import outlier_count
+        from lydite.metrics.stats import outlier_count
 
         result = outlier_count(self._normal(), method="ZSCORE")
         assert result.value is None
@@ -170,9 +170,9 @@ class TestTheOutlierThresholdFollowsTheMethod:
     def test_the_registered_default_matches_the_signature(self):
         import inspect
 
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.metrics.stats import outlier_count
-        from quivra.registry import get_metric_metadata
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.metrics.stats import outlier_count
+        from lydite.registry import get_metric_metadata
 
         discover_and_load_all_metrics()
         declared = get_metric_metadata("outlier_count").parameters["threshold"]
@@ -184,20 +184,20 @@ class TestTheZeroOneMetricsDisagreeAboutWhatOneMeans:
     """Three metrics in this module return 1.0 or 0.0 and two conventions."""
 
     def test_zero_variance_check_returns_one_for_the_bad_case(self):
-        from quivra.metrics.stats import ZeroVarianceCheck
+        from lydite.metrics.stats import ZeroVarianceCheck
 
         assert ZeroVarianceCheck()(pl.LazyFrame({"v": [5, 5, 5]})).value == 1.0
         assert ZeroVarianceCheck()(pl.LazyFrame({"v": [1, 2, 3]})).value == 0.0
 
     def test_percentile_bounds_returns_one_for_the_good_case(self):
-        from quivra.metrics.stats import percentile_bounds
+        from lydite.metrics.stats import percentile_bounds
 
         frame = pl.LazyFrame({"v": [1, 2, 3, 4]})
         assert percentile_bounds(frame, percentile=0.5, max_value=10).value == 1.0
         assert percentile_bounds(frame, percentile=0.5, min_value=100).value == 0.0
 
     def test_correlation_bounds_returns_one_for_the_good_case(self):
-        from quivra.metrics.stats import correlation_bounds
+        from lydite.metrics.stats import correlation_bounds
 
         frame = pl.LazyFrame({"a": [1, 2, 3, 4], "b": [1, 2, 3, 4]})
         assert correlation_bounds(frame, min_correlation=0.9).value == 1.0
@@ -205,7 +205,7 @@ class TestTheZeroOneMetricsDisagreeAboutWhatOneMeans:
 
     def test_the_same_healthy_column_scores_zero_and_one_on_the_two_scales(self):
         """Stated as the contradiction a reader has to hold in their head."""
-        from quivra.metrics.stats import ZeroVarianceCheck, percentile_bounds
+        from lydite.metrics.stats import ZeroVarianceCheck, percentile_bounds
 
         healthy = pl.LazyFrame({"v": [1, 2, 3, 4]})
         assert ZeroVarianceCheck()(healthy).value == 0.0

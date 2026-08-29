@@ -4,8 +4,8 @@ import tempfile
 import polars as pl
 import pytest
 
-from quivra.errors import DataIngestError
-from quivra.ingest.iceberg import read_iceberg
+from lydite.errors import DataIngestError
+from lydite.ingest.iceberg import read_iceberg
 
 try:
     import pyarrow as pa

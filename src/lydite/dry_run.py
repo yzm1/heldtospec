@@ -1,0 +1,246 @@
+"""
+Dry-run execution capabilities for Lydite.
+"""
+
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import TYPE_CHECKING, Any
+
+from .config import RootConfig
+from .errors import ConfigError
+from .redaction import redact_text
+
+if TYPE_CHECKING:
+    pass
+
+
+class DryRunLevel(str, Enum):
+    """
+    Level of dryness for the run.
+    """
+
+    CONFIG = "config"  # Only parse and validate configuration
+    SOURCES = "sources"  # Check existence of data sources + config validation
+    PLAN = "plan"  # Resolve full execution plan (metrics, views) + sources + config
+
+
+@dataclass
+class DryRunConfig:
+    """
+    Configuration for dry-run execution.
+    """
+
+    level: DryRunLevel = DryRunLevel.PLAN
+    check_source_paths: bool = True
+    check_metric_resolvability: bool = True
+
+
+@dataclass
+class PlanStep:
+    """A single step in the execution plan."""
+
+    id: str
+    description: str
+    type: str  # "load", "compute", "report"
+    depends_on: list[str] = field(default_factory=list)
+
+
+@dataclass
+class PlanDiagnostic:
+    """Human-facing dry-run diagnostics, never an executable runtime plan.
+
+    The sole executable plan is the immutable ``lydite.planning.ExecutionPlan``.
+    This mutable accumulator exists so a dry run can collect several independent
+    configuration issues before producing ``ConfigValidationReport``.
+    """
+
+    sources: list[str] = field(default_factory=list)
+    tasks: list[str] = field(default_factory=list)
+    metric_count: int = 0
+    steps: list[PlanStep] = field(default_factory=list)
+    valid: bool = True
+    issues: list[Any] = field(
+        default_factory=list
+    )  # Any to avoid circular import issues at runtime
+
+
+class DryRunExecutor:
+    """
+    Executes a dry run based on the configuration level.
+    """
+
+    def __init__(self, config: RootConfig, dry_run_config: DryRunConfig):
+        self.config = config
+        self.dry_config = dry_run_config
+
+    def create_plan(self) -> PlanDiagnostic:
+        """
+        Generates an execution plan without running heavy computations.
+        """
+        plan = PlanDiagnostic()
+
+        # 1. Config Level (Implicit in having the object, but we can re-validate)
+        # Assuming config is already loaded and structurally valid Pydantic model
+
+        # 2. Source Level
+        if self.dry_config.level in (DryRunLevel.SOURCES, DryRunLevel.PLAN):
+            self._plan_sources(plan)
+
+        # 3. Plan Level (Metrics resolution)
+        if self.dry_config.level == DryRunLevel.PLAN:
+            self._plan_tasks(plan)
+
+        if self.dry_config.level in (DryRunLevel.SOURCES, DryRunLevel.PLAN):
+            self._plan_documents(plan)
+
+        return plan
+
+    def _plan_sources(self, plan: PlanDiagnostic) -> None:
+        from .validator import validate_data_source
+
+        for ds in self.config.data_sources:
+            plan.sources.append(ds.name)
+
+            paths = []
+            for f in ds.files:
+                if hasattr(f, "path"):
+                    paths.append(f.path)
+                elif hasattr(f, "connection_uri"):
+                    # The plan is printed to a terminal and pasted into bug
+                    # reports; a connection URI carries its password inline.
+                    # `redact_text` masks the password and keeps the host, so
+                    # the step stays diagnosable.
+                    paths.append(f"DB:{redact_text(f.connection_uri)}")
+
+            desc = f"Load data source '{ds.name}'"
+            if paths:
+                desc += f" from {', '.join(paths)}"
+
+            step_id = f"load_{ds.name}"
+            plan.steps.append(
+                PlanStep(
+                    id=step_id,
+                    description=desc,
+                    type="load",
+                )
+            )
+
+            if self.dry_config.check_source_paths:
+                # We reuse the validator which checks partial file existence via lazy load
+                schema = validate_data_source(ds, plan.issues)
+                if not schema:
+                    plan.valid = False
+
+    def _plan_tasks(self, plan: PlanDiagnostic) -> None:
+        from .config.utils import get_all_metrics_from_task
+        from .registry import get_metric_metadata
+        from .validation.models import ValidationErrorCode, ValidationIssue
+
+        known_sources = {ds.name for ds in self.config.data_sources}
+
+        for task in self.config.analysis_tasks:
+            plan.tasks.append(task.name)
+            source_step_id = f"load_{task.data_source_name}"
+
+            # A task pointing at a data source that isn't defined can never run,
+            # yet the plan was reported valid and the compute step was given a
+            # dangling `depends_on` referencing a load step that does not exist.
+            if task.data_source_name not in known_sources:
+                plan.valid = False
+                plan.issues.append(
+                    ValidationIssue(
+                        code=ValidationErrorCode.UNKNOWN_SOURCE,
+                        message=(
+                            f"Task '{task.name}' references unknown data source "
+                            f"'{task.data_source_name}'"
+                        ),
+                        context={
+                            "task": task.name,
+                            "dataset": task.data_source_name,
+                        },
+                        suggestion=(
+                            f"Known data sources: {sorted(known_sources)}"
+                            if known_sources
+                            else "No data sources are defined in this config."
+                        ),
+                    )
+                )
+
+            # Resolve metrics
+            metric_specs = get_all_metrics_from_task(task)
+            plan.metric_count += len(metric_specs)
+
+            # Add compute step
+            plan.steps.append(
+                PlanStep(
+                    id=f"compute_{task.name}",
+                    description=f"Run analysis task '{task.name}' ({len(metric_specs)} metrics)",
+                    type="compute",
+                    depends_on=[source_step_id],
+                )
+            )
+
+            if self.dry_config.check_metric_resolvability:
+                for metric_name, _ in metric_specs:
+                    try:
+                        get_metric_metadata(metric_name)
+                    except (ConfigError, KeyError):
+                        # get_metric_metadata raises ConfigError, not KeyError,
+                        # so this never caught anything: the first unknown metric
+                        # aborted the whole dry run instead of being collected.
+                        # The point of --plan is to report every problem at once.
+                        plan.valid = False
+                        plan.issues.append(
+                            ValidationIssue(
+                                code=ValidationErrorCode.UNKNOWN_METRIC,
+                                message=f"Unknown metric type '{metric_name}' in task '{task.name}'",
+                                context={"task": task.name, "metric": metric_name},
+                                suggestion="Check available metrics with `lydite list-metrics`",
+                            )
+                        )
+
+    def _plan_documents(self, plan: PlanDiagnostic) -> None:
+        from .document import _parse_json_path, load_document
+        from .validation.models import ValidationErrorCode, ValidationIssue
+
+        for task in self.config.document:
+            plan.sources.append(task.source)
+            plan.tasks.append(task.name)
+            plan.metric_count += len(task.checks)
+            load_step = f"load_document_{task.name}"
+            plan.steps.append(
+                PlanStep(
+                    id=load_step,
+                    description=f"Load document '{task.source}'",
+                    type="load",
+                )
+            )
+            plan.steps.append(
+                PlanStep(
+                    id=f"compute_document_{task.name}",
+                    description=(
+                        f"Run document task '{task.name}' ({len(task.checks)} checks)"
+                    ),
+                    type="compute",
+                    depends_on=[load_step],
+                )
+            )
+
+            try:
+                for check in task.checks:
+                    _parse_json_path(check.path)
+                if self.dry_config.check_source_paths:
+                    load_document(task.source)
+            except Exception as exc:
+                plan.valid = False
+                plan.issues.append(
+                    ValidationIssue(
+                        code=ValidationErrorCode.CONFIG_INVALID,
+                        message=f"Document task '{task.name}' is invalid: {exc}",
+                        context={"task": task.name, "source": task.source},
+                        suggestion=(
+                            "Use a readable .json, .yaml, .yml, or .toml source "
+                            "and a supported path selector."
+                        ),
+                    )
+                )

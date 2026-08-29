@@ -10,7 +10,7 @@ except ModuleNotFoundError:  # pragma: no cover - Python 3.10 compatibility
     import tomli as tomllib
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-PACKAGES = ("quivra-llm", "quivra-ml", "quivra-stats")
+PACKAGES = ("lydite-llm", "lydite-ml", "lydite-stats")
 
 
 @pytest.mark.parametrize("name", PACKAGES)
@@ -67,7 +67,7 @@ def _authors(name: str) -> list[dict]:
 
 @pytest.mark.parametrize("name", PACKAGES)
 def test_no_extension_ships_a_placeholder_contact_address(name):
-    """`quivra-stats` shipped `maintainers@quivra.dev` while its two siblings
+    """`lydite-stats` shipped `maintainers@lydite.dev` while its two siblings
     carried no address at all. PyPI renders that field, so a placeholder is an
     invitation to write somewhere nobody reads.
 
@@ -77,7 +77,7 @@ def test_no_extension_ships_a_placeholder_contact_address(name):
     """
     for author in _authors(name):
         email = author.get("email", "")
-        assert not email.endswith("@quivra.dev"), (
+        assert not email.endswith("@lydite.dev"), (
             f"{name} ships a placeholder contact address: {email}"
         )
 

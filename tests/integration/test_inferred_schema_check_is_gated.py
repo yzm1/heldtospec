@@ -1,4 +1,4 @@
-"""The schema check `quivra infer` writes must be able to fail.
+"""The schema check `lydite infer` writes must be able to fail.
 
 `infer` emits an `inferred_schema_check` task running `schema_match` with the
 observed dtypes. It emitted no threshold, so the metric computed a verdict that
@@ -44,8 +44,11 @@ def workspace(tmp_path_factory):
 
     config = base / "inferred.yaml"
     completed = subprocess.run(
-        [sys.executable, "-m", "quivra", "infer", str(typed), "-o", str(config)],
-        cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+        [sys.executable, "-m", "lydite", "infer", str(typed), "-o", str(config)],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
     return base, config, typed, retyped
@@ -53,8 +56,11 @@ def workspace(tmp_path_factory):
 
 def _run(config):
     completed = subprocess.run(
-        [sys.executable, "-m", "quivra", "-c", str(config)],
-        cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+        [sys.executable, "-m", "lydite", "-c", str(config)],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
     )
     return completed.returncode, completed.stdout + completed.stderr
 
@@ -77,9 +83,7 @@ def test_the_config_emits_a_threshold_for_the_schema_check(workspace):
 
     _, config, _, _ = workspace
     parsed = yaml.safe_load(config.read_text(encoding="utf-8"))
-    tasks = [
-        t for t in parsed["validate"] if t["name"] == "inferred_schema_check"
-    ]
+    tasks = [t for t in parsed["validate"] if t["name"] == "inferred_schema_check"]
     assert tasks, "infer no longer emits a schema task"
 
     # Checked on *this task's* thresholds, not by grepping the file. The first

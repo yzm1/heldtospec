@@ -10,8 +10,8 @@ sys.path.append(
     os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../src"))
 )
 
-from quivra.errors import MetricError
-from quivra.metrics.consistency_checks import JudgeExpertScoreConsistency
+from lydite.errors import MetricError
+from lydite.metrics.consistency_checks import JudgeExpertScoreConsistency
 
 
 @pytest.fixture
@@ -95,7 +95,7 @@ class TestTheMetricCanActuallyGate:
     """
 
     def test_the_value_is_the_mean_absolute_difference(self, judge_expert_data_lf):
-        from quivra.metrics.consistency_checks import JudgeExpertScoreConsistency
+        from lydite.metrics.consistency_checks import JudgeExpertScoreConsistency
 
         result = JudgeExpertScoreConsistency()(judge_expert_data_lf)
         assert result.value == pytest.approx(result.details["mean_abs_diff"])
@@ -103,13 +103,13 @@ class TestTheMetricCanActuallyGate:
 
     def test_the_signed_mean_would_have_understated_it(self, judge_expert_data_lf):
         """The reason for choosing the absolute one, stated as a test."""
-        from quivra.metrics.consistency_checks import JudgeExpertScoreConsistency
+        from lydite.metrics.consistency_checks import JudgeExpertScoreConsistency
 
         details = JudgeExpertScoreConsistency()(judge_expert_data_lf).details
         assert details["mean_diff"] < details["mean_abs_diff"]
 
     def test_all_four_numbers_are_still_in_details(self, judge_expert_data_lf):
-        from quivra.metrics.consistency_checks import JudgeExpertScoreConsistency
+        from lydite.metrics.consistency_checks import JudgeExpertScoreConsistency
 
         details = JudgeExpertScoreConsistency()(judge_expert_data_lf).details
         assert set(details) == {
@@ -120,7 +120,7 @@ class TestTheMetricCanActuallyGate:
         }
 
     def test_a_perfect_judge_scores_zero(self):
-        from quivra.metrics.consistency_checks import JudgeExpertScoreConsistency
+        from lydite.metrics.consistency_checks import JudgeExpertScoreConsistency
 
         frame = pl.LazyFrame(
             {"judge_score": [5.0, 6.0], "mean_expert_score": [5.0, 6.0]}
@@ -129,9 +129,9 @@ class TestTheMetricCanActuallyGate:
 
     def test_lower_is_better_so_a_max_rule_fires(self):
         """Pins the direction, the way IC-65 taught."""
-        from quivra.config import ThresholdRule
-        from quivra.metrics.consistency_checks import JudgeExpertScoreConsistency
-        from quivra.validation.thresholds import check_thresholds
+        from lydite.config import ThresholdRule
+        from lydite.metrics.consistency_checks import JudgeExpertScoreConsistency
+        from lydite.validation.thresholds import check_thresholds
 
         frame = pl.LazyFrame(
             {"judge_score": [5.0, 9.0], "mean_expert_score": [6.0, 6.0]}
@@ -152,7 +152,7 @@ class TestPolarsCountIsNotUsed:
         """`pl.count()` has warned on every call since Polars 0.20.5."""
         import warnings
 
-        from quivra.metrics.consistency_checks import JudgeExpertScoreConsistency
+        from lydite.metrics.consistency_checks import JudgeExpertScoreConsistency
 
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")

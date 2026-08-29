@@ -5,9 +5,9 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from quivra.api import ValidationResult
-from quivra.cli.output import OutputFormat, output_results
-from quivra.errors import ConfigError
+from lydite.api import ValidationResult
+from lydite.cli.output import OutputFormat, output_results
+from lydite.errors import ConfigError
 
 
 @pytest.fixture
@@ -217,8 +217,8 @@ def test_output_results_with_string_path(sample_df, tmp_path):
 
 
 def test_output_plugins_receive_the_public_validation_result(sample_df, monkeypatch):
-    from quivra import ValidationResult
-    from quivra.output.registry import output_registry
+    from lydite import ValidationResult
+    from lydite.output.registry import output_registry
 
     received = []
 
@@ -237,8 +237,8 @@ def test_output_plugins_receive_the_public_validation_result(sample_df, monkeypa
 
 def test_output_plugins_receive_the_exact_result_instance(sample_df, monkeypatch):
     """CLI rendering must not replace a failed result with ``passed=True``."""
-    from quivra import ValidationResult
-    from quivra.output.registry import output_registry
+    from lydite import ValidationResult
+    from lydite.output.registry import output_registry
 
     received = []
 

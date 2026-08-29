@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from quivra.metrics.string_checks import (
+from lydite.metrics.string_checks import (
     EmailFormatCheck,
     EncodingCheck,
     JsonParseableCheck,
@@ -120,8 +120,8 @@ NAMES = [
 
 
 def _metric(name):
-    from quivra.metric_loader import discover_and_load_all_metrics
-    from quivra.registry import get_all_metrics
+    from lydite.metric_loader import discover_and_load_all_metrics
+    from lydite.registry import get_all_metrics
 
     discover_and_load_all_metrics()
     return get_all_metrics()[name]
@@ -204,8 +204,8 @@ class TestTheConstructorKnobsAreReachableFromAConfig:
     US_PHONE = "(555) 555-5555"
 
     def test_both_parameters_are_registered(self):
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.registry import get_metric_metadata
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.registry import get_metric_metadata
 
         discover_and_load_all_metrics()
         assert "version" in (get_metric_metadata("uuid_format").parameters or {})
@@ -231,7 +231,7 @@ class TestTheConstructorKnobsAreReachableFromAConfig:
 
     def test_the_constructor_form_still_works(self):
         """An existing test builds `PhoneFormatCheck(country="US")` directly."""
-        from quivra.metrics.string_checks import PhoneFormatCheck
+        from lydite.metrics.string_checks import PhoneFormatCheck
 
         frame = pl.LazyFrame({"v": [self.US_PHONE]})
         assert PhoneFormatCheck(country="US")(frame).value == 1.0
@@ -239,13 +239,13 @@ class TestTheConstructorKnobsAreReachableFromAConfig:
 
 class TestTheDescriptionsSayRatioNotPercentage:
     """Each summary line said "percentage" and the next line said "score
-    between 0.0 and 1.0". The registered description is what `quivra plugins
+    between 0.0 and 1.0". The registered description is what `lydite plugins
     list` prints, so `max: 5` meaning five percent meant five hundred."""
 
     @pytest.mark.parametrize("name", NAMES)
     def test_no_description_calls_a_ratio_a_percentage(self, name):
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.registry import get_metric_metadata
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.registry import get_metric_metadata
 
         discover_and_load_all_metrics()
         description = get_metric_metadata(name).description.lower()

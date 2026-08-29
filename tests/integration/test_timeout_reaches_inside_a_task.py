@@ -98,7 +98,7 @@ def budget(tmp_path_factory, data):
 def _run(config, *flags):
     started = time.time()
     completed = subprocess.run(
-        [sys.executable, "-m", "quivra", "-c", str(config), *flags],
+        [sys.executable, "-m", "lydite", "-c", str(config), *flags],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,

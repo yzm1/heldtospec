@@ -8,15 +8,15 @@ from unittest.mock import MagicMock, patch
 import pytest
 from pydantic import ValidationError as PydanticValidationError
 
-from quivra.builder.steps import analysistask, datasource
-from quivra.config import (
+from lydite.builder.steps import analysistask, datasource
+from lydite.config import (
     AnalysisTask,
     DataSourceDefinition,
     FileSource,
     ParameterizedMetric,
     RootConfig,
 )
-from quivra.errors import ConfigError
+from lydite.errors import ConfigError
 
 
 class PromptQueue:

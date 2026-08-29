@@ -1,15 +1,15 @@
-from quivra.config.models import (
+from lydite.config.models import (
     AnalysisTask,
     DataSourceDefinition,
     FileSource,
     RootConfig,
     ThresholdRule,
 )
-from quivra.generate.models import DataType, DistributionType
-from quivra.generate.planner import GenerationPlanner
+from lydite.generate.models import DataType, DistributionType
+from lydite.generate.planner import GenerationPlanner
 
 # NOTE: these two fixtures used `"min"` and `"max"` as metric names. Neither is
-# a metric quivra has - the validator rejects such a config outright with
+# a metric lydite has - the validator rejects such a config outright with
 # "Task 'check_age' references unknown metric 'min'" - so they built configs
 # that could never occur, and passed only because the planner matched the same
 # fictional names. Updated to the real ones (`column_min`, `column_max`).
@@ -152,20 +152,20 @@ def test_planner_multiple_tasks_merge():
 # --- Added by the generate/planner.py audit ---------------------------------
 #
 # The planner matched on metric names that do not exist. `mean`, `std`, `sum`,
-# `min`, `max` and `unique` are not metrics quivra has - the real names are all
+# `min`, `max` and `unique` are not metrics lydite has - the real names are all
 # prefixed (`column_mean`, `column_stddev`, `column_uniqueness_percentage`) -
 # so eight of the ten comparisons were dead. A column declared with
 # column_mean/column_min/column_max plus numeric thresholds planned as:
 #
 #     amount   type=string   min=None max=None regex=None
 #
-# and `quivra generate` then produced random strings for it, which failed the
+# and `lydite generate` then produced random strings for it, which failed the
 # very config the data was generated from.
 
 
 def _plan_from(yaml_text: str, tmp_path):
-    from quivra.cli.config_loader import load_configs_from_paths
-    from quivra.generate.planner import GenerationPlanner
+    from lydite.cli.config_loader import load_configs_from_paths
+    from lydite.generate.planner import GenerationPlanner
 
     cfg_path = tmp_path / "c.yaml"
     cfg_path.write_text(yaml_text, encoding="utf-8")
@@ -240,9 +240,9 @@ class TestTheMetricNameListsCannotDriftSilently:
     """The whole defect was a hardcoded list that stopped matching reality."""
 
     def test_every_numeric_metric_name_exists(self):
-        from quivra.generate.planner import NUMERIC_METRICS
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.registry import get_all_metrics
+        from lydite.generate.planner import NUMERIC_METRICS
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.registry import get_all_metrics
 
         discover_and_load_all_metrics()
         missing = sorted(NUMERIC_METRICS - set(get_all_metrics()))
@@ -251,9 +251,9 @@ class TestTheMetricNameListsCannotDriftSilently:
         )
 
     def test_every_uniqueness_metric_name_exists(self):
-        from quivra.generate.planner import UNIQUENESS_METRICS
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.registry import get_all_metrics
+        from lydite.generate.planner import UNIQUENESS_METRICS
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.registry import get_all_metrics
 
         discover_and_load_all_metrics()
         missing = sorted(UNIQUENESS_METRICS - set(get_all_metrics()))
@@ -264,8 +264,8 @@ class TestTheMetricNameListsCannotDriftSilently:
     def test_the_metric_names_matched_inline_exist_too(self):
         """`regex_match`, `allowed_values`, `value_range` and the two threshold
         keys are matched as literals in the planner body."""
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.registry import get_all_metrics
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.registry import get_all_metrics
 
         discover_and_load_all_metrics()
         known = set(get_all_metrics())
@@ -283,9 +283,9 @@ def test_generated_data_satisfies_the_config_it_came_from(tmp_path):
     """The round trip: plan -> generate -> validate."""
     import polars as pl
 
-    from quivra.cli.config_loader import load_configs_from_paths
-    from quivra.generate.generators import DataGenerator
-    from quivra.generate.planner import GenerationPlanner
+    from lydite.cli.config_loader import load_configs_from_paths
+    from lydite.generate.generators import DataGenerator
+    from lydite.generate.planner import GenerationPlanner
 
     cfg_path = tmp_path / "c.yaml"
     cfg_path.write_text(
@@ -421,9 +421,9 @@ validate:
 
     def test_every_temporal_metric_name_exists(self):
         """The same drift guard the other two name lists carry."""
-        from quivra.generate.planner import TEMPORAL_METRICS
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.registry import get_all_metrics
+        from lydite.generate.planner import TEMPORAL_METRICS
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.registry import get_all_metrics
 
         discover_and_load_all_metrics()
         missing = sorted(TEMPORAL_METRICS - set(get_all_metrics()))
@@ -438,9 +438,9 @@ def test_a_unique_column_generates_data_that_is_actually_unique(tmp_path):
     Nothing checked the data, and only the numeric strategy read the flag - so
     the plan said `unique=True` and the generated key column had duplicates.
     """
-    from quivra.cli.config_loader import load_configs_from_paths
-    from quivra.generate.generators import DataGenerator
-    from quivra.generate.planner import GenerationPlanner
+    from lydite.cli.config_loader import load_configs_from_paths
+    from lydite.generate.generators import DataGenerator
+    from lydite.generate.planner import GenerationPlanner
 
     cfg_path = tmp_path / "c.yaml"
     cfg_path.write_text(
@@ -488,7 +488,7 @@ class TestEveryGenerateModelForbidsUnknownFields:
 
         from pydantic import BaseModel
 
-        from quivra.generate import models
+        from lydite.generate import models
 
         return [
             (name, obj)
@@ -515,7 +515,7 @@ class TestEveryGenerateModelForbidsUnknownFields:
         import pytest as _pytest
         from pydantic import ValidationError
 
-        from quivra.generate.models import ColumnSpec, DataType
+        from lydite.generate.models import ColumnSpec, DataType
 
         with _pytest.raises(ValidationError):
             ColumnSpec(name="c", data_type=DataType.STRING, nulable=True)

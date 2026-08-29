@@ -14,17 +14,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY . /app
 
 # Install the core package, or a comma-separated set of optional extras passed
-# as `--build-arg QUIVRA_EXTRAS=s3,db`.
-ARG QUIVRA_EXTRAS=""
-RUN if [ -n "$QUIVRA_EXTRAS" ]; then \
-        pip install --no-cache-dir -e ".[${QUIVRA_EXTRAS}]"; \
+# as `--build-arg LYDITE_EXTRAS=s3,db`.
+ARG LYDITE_EXTRAS=""
+RUN if [ -n "$LYDITE_EXTRAS" ]; then \
+        pip install --no-cache-dir -e ".[${LYDITE_EXTRAS}]"; \
     else \
         pip install --no-cache-dir -e .; \
     fi
 
 # Run the help command to verify installation
-RUN quivra --help
+RUN lydite --help
 
-# Run quivra when the container launches
-ENTRYPOINT ["quivra"]
+# Run lydite when the container launches
+ENTRYPOINT ["lydite"]
 CMD ["--help"]

@@ -1,8 +1,8 @@
 import polars as pl
 import pytest
 
-from quivra.ingest.loaders import get_loader
-from quivra.ingest.parquet import read_parquet
+from lydite.ingest.loaders import get_loader
+from lydite.ingest.parquet import read_parquet
 
 
 def test_read_parquet_simple(tmp_path):

@@ -4,9 +4,9 @@ import logging
 import polars as pl
 import pytest
 
-from quivra.config import AnalysisTask, ColumnMetricRule, ThresholdRule
-from quivra.errors import ExitCode
-from quivra.evaluator import (
+from lydite.config import AnalysisTask, ColumnMetricRule, ThresholdRule
+from lydite.errors import ExitCode
+from lydite.evaluator import (
     _evaluate_iterative_column_metrics,
     _evaluate_predictor_target,
     _evaluate_slice_aggregate,
@@ -14,9 +14,9 @@ from quivra.evaluator import (
     _serialize_metric_value,
     run_analysis_task,
 )
-from quivra.execution.runner import execute_metric
-from quivra.log import logger as quivra_logger  # Import the logger instance
-from quivra.validation.thresholds import (
+from lydite.execution.runner import execute_metric
+from lydite.log import logger as lydite_logger  # Import the logger instance
+from lydite.validation.thresholds import (
     _coerce_numeric_value,
     check_thresholds,
 )
@@ -91,7 +91,7 @@ def test_metrics_for_col_malformed_regex(
     # Test that a malformed regex in a rule is skipped and doesn't break processing.
     # The function should log an error and proceed (e.g., fall back to default or next rule).
     with caplog.at_level(
-        logging.ERROR, logger=quivra_logger.name
+        logging.ERROR, logger=lydite_logger.name
     ):  # Use the imported logger instance's name
         # This column name would match the malformed regex if it were valid
         result = _metrics_for_col(
@@ -287,7 +287,7 @@ def test_serialize_metric_value_non_json_serializable_dict(caplog):
         pass
 
     value = {"key": NonSerializable()}
-    with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
+    with caplog.at_level(logging.ERROR, logger=lydite_logger.name):
         result = _serialize_metric_value("test_metric", "test_task", value)
 
     # Should fall back to str() representation
@@ -301,7 +301,7 @@ def test_serialize_metric_value_unusual_type(caplog):
             return "custom_representation"
 
     value = CustomType()
-    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
+    with caplog.at_level(logging.WARNING, logger=lydite_logger.name):
         result = _serialize_metric_value("test_metric", "test_task", value)
 
     assert result == "custom_representation"
@@ -351,7 +351,7 @@ def testexecute_metric_rejects_a_parameter_the_metric_cannot_accept(caplog):
         return 100
 
     lf = pl.LazyFrame({"a": [1, 2, 3]})
-    with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
+    with caplog.at_level(logging.ERROR, logger=lydite_logger.name):
         result, duration_ms = execute_metric(
             "old_metric", old_metric, lf, {"param": "value"}, "test_task"
         )
@@ -388,7 +388,7 @@ def testexecute_metric_typeerror_retry_fails(caplog):
         raise TypeError("Something fundamentally wrong")
 
     lf = pl.LazyFrame({"a": [1, 2, 3]})
-    with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
+    with caplog.at_level(logging.ERROR, logger=lydite_logger.name):
         result, duration_ms = execute_metric(
             "broken_metric", broken_metric, lf, {}, "test_task"
         )
@@ -403,7 +403,7 @@ def testexecute_metric_unexpected_exception(caplog):
         raise ValueError("Unexpected failure")
 
     lf = pl.LazyFrame({"a": [1, 2, 3]})
-    with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
+    with caplog.at_level(logging.ERROR, logger=lydite_logger.name):
         result, duration_ms = execute_metric(
             "failing_metric", failing_metric, lf, {}, "test_task"
         )
@@ -443,7 +443,7 @@ def test_evaluate_slice_aggregate_no_default_metrics(caplog):
     )
     lf = pl.LazyFrame({"a": [1, 2, 3]})
 
-    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
+    with caplog.at_level(logging.WARNING, logger=lydite_logger.name):
         results = _evaluate_slice_aggregate(lf, task, {})
 
     assert len(results) == 0
@@ -464,7 +464,7 @@ def test_evaluate_iterative_column_metrics_no_columns(caplog):
     )
     lf = pl.LazyFrame()  # Empty DataFrame
 
-    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
+    with caplog.at_level(logging.WARNING, logger=lydite_logger.name):
         results = _evaluate_iterative_column_metrics(lf, task, {})
 
     assert len(results) == 0
@@ -484,7 +484,7 @@ def test_evaluate_predictor_target_no_default_metrics(caplog):
     X = pl.LazyFrame({"feature": [1, 2, 3]})
     y = pl.Series("target", [10, 20, 30])
 
-    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
+    with caplog.at_level(logging.WARNING, logger=lydite_logger.name):
         results = _evaluate_predictor_target((X, y), task, {"target_column": "target"})
 
     assert len(results) == 0
@@ -496,7 +496,7 @@ def test_evaluate_predictor_target_no_default_metrics(caplog):
 
 def test_run_analysis_task_empty_lazyframe(caplog, registry_cleanup):
     """Test that empty LazyFrame slices are skipped."""
-    from quivra.registry import register
+    from lydite.registry import register
 
     @register
     def test_metric_for_empty(lf):
@@ -515,7 +515,7 @@ def test_run_analysis_task_empty_lazyframe(caplog, registry_cleanup):
     def iterator():
         yield empty_lf, {"slice_id": 1}
 
-    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
+    with caplog.at_level(logging.WARNING, logger=lydite_logger.name):
         results, exit_code, _ = run_analysis_task(task, empty_lf, iterator())
 
     assert [result["metric"] for result in results] == ["EVALUATOR_SETUP_ERROR"]
@@ -527,7 +527,7 @@ def test_run_analysis_task_empty_lazyframe(caplog, registry_cleanup):
 
 def test_run_analysis_task_empty_predictor_target(caplog, registry_cleanup):
     """Test that empty predictor-target tuples are skipped."""
-    from quivra.registry import register
+    from lydite.registry import register
 
     @register
     def test_correlation_metric(X, y):
@@ -547,7 +547,7 @@ def test_run_analysis_task_empty_predictor_target(caplog, registry_cleanup):
     def iterator():
         yield (empty_X, empty_y), {"target_column": "target"}
 
-    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
+    with caplog.at_level(logging.WARNING, logger=lydite_logger.name):
         results, exit_code, _ = run_analysis_task(task, empty_X, iterator())
 
     assert [result["metric"] for result in results] == ["EVALUATOR_SETUP_ERROR"]
@@ -569,7 +569,7 @@ def test_run_analysis_task_empty_predictor_target_modern_scope(
     empty_x = pl.LazyFrame(schema={"feature": pl.Int64})
     empty_y = pl.Series("target", [], dtype=pl.Float64)
 
-    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
+    with caplog.at_level(logging.WARNING, logger=lydite_logger.name):
         results, exit_code, _ = run_analysis_task(
             task,
             empty_x,
@@ -584,7 +584,7 @@ def test_run_analysis_task_empty_predictor_target_modern_scope(
 
 
 def test_metric_error_takes_precedence_over_threshold_violation(registry_cleanup):
-    from quivra.registry import register
+    from lydite.registry import register
 
     @register
     def codex_success(df):
@@ -611,7 +611,7 @@ def test_metric_error_takes_precedence_over_threshold_violation(registry_cleanup
 
 def test_run_analysis_task_unknown_strategy(caplog, registry_cleanup):
     """Test that unknown strategies generate EVALUATOR_SETUP_ERROR."""
-    from quivra.registry import register
+    from lydite.registry import register
 
     @register
     def test_metric_unknown(lf):
@@ -629,7 +629,7 @@ def test_run_analysis_task_unknown_strategy(caplog, registry_cleanup):
     def iterator():
         yield lf, {"slice_id": 1}
 
-    with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
+    with caplog.at_level(logging.ERROR, logger=lydite_logger.name):
         results, exit_code, _ = run_analysis_task(task, lf, iterator())
 
     assert len(results) == 1
@@ -644,7 +644,7 @@ def test_run_analysis_task_slice_evaluation_exception(caplog, registry_cleanup):
     import unittest.mock
     from unittest.mock import patch
 
-    from quivra.registry import register
+    from lydite.registry import register
 
     @register
     def test_metric_exception(lf):
@@ -663,13 +663,13 @@ def test_run_analysis_task_slice_evaluation_exception(caplog, registry_cleanup):
         yield lf, {"slice_id": 1}
 
     # Mock EVALUATION_HANDLERS to use a mock function that raises exception
-    with patch.dict("quivra.evaluator.EVALUATION_HANDLERS") as mock_handlers:
+    with patch.dict("lydite.evaluator.EVALUATION_HANDLERS") as mock_handlers:
         mock_eval = unittest.mock.Mock(
             side_effect=RuntimeError("Slice evaluation failed")
         )
         mock_handlers["table"] = mock_eval
 
-        with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
+        with caplog.at_level(logging.ERROR, logger=lydite_logger.name):
             results, exit_code, _ = run_analysis_task(task, lf, iterator())
 
     assert len(results) == 1
@@ -684,7 +684,7 @@ def test_run_analysis_task_slice_evaluation_exception(caplog, registry_cleanup):
 
 def test_run_analysis_task_threshold_violation(caplog, registry_cleanup):
     """Test threshold violation detection and exit code."""
-    from quivra.registry import register
+    from lydite.registry import register
 
     @register
     def test_metric_threshold(lf):
@@ -703,7 +703,7 @@ def test_run_analysis_task_threshold_violation(caplog, registry_cleanup):
     def iterator():
         yield lf, {"slice_id": 1}
 
-    with caplog.at_level(logging.ERROR, logger=quivra_logger.name):
+    with caplog.at_level(logging.ERROR, logger=lydite_logger.name):
         results, exit_code, _ = run_analysis_task(task, lf, iterator())
 
     assert len(results) == 1
@@ -718,7 +718,7 @@ def test_run_analysis_task_threshold_violation(caplog, registry_cleanup):
 
 def test_run_analysis_task_no_slices(caplog, registry_cleanup):
     """Test warning when iterator yields no slices."""
-    from quivra.registry import register
+    from lydite.registry import register
 
     @register
     def test_metric_no_slices(lf):
@@ -737,7 +737,7 @@ def test_run_analysis_task_no_slices(caplog, registry_cleanup):
         return
         yield  # Generator that yields nothing
 
-    with caplog.at_level(logging.WARNING, logger=quivra_logger.name):
+    with caplog.at_level(logging.WARNING, logger=lydite_logger.name):
         results, exit_code, _ = run_analysis_task(task, lf, iterator())
 
     assert [result["metric"] for result in results] == ["EVALUATOR_SETUP_ERROR"]
@@ -762,8 +762,8 @@ class TestAThresholdThatCannotBeEvaluatedSaysSo:
     def _run(self, value, caplog):
         import logging
 
-        from quivra.config import ThresholdRule
-        from quivra.validation.thresholds import check_thresholds
+        from lydite.config import ThresholdRule
+        from lydite.validation.thresholds import check_thresholds
 
         with caplog.at_level(logging.WARNING):
             violations = check_thresholds(
@@ -804,7 +804,7 @@ class TestAThresholdThatCannotBeEvaluatedSaysSo:
         """Most rows have no threshold at all; those must stay quiet."""
         import logging
 
-        from quivra.validation.thresholds import check_thresholds
+        from lydite.validation.thresholds import check_thresholds
 
         with caplog.at_level(logging.WARNING):
             violations = check_thresholds(
@@ -816,8 +816,8 @@ class TestAThresholdThatCannotBeEvaluatedSaysSo:
     def test_the_warning_names_every_bound_that_was_set(self, caplog):
         import logging
 
-        from quivra.config import ThresholdRule
-        from quivra.validation.thresholds import check_thresholds
+        from lydite.config import ThresholdRule
+        from lydite.validation.thresholds import check_thresholds
 
         with caplog.at_level(logging.WARNING):
             check_thresholds(

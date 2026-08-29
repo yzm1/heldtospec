@@ -17,7 +17,7 @@ import time
 
 import pytest
 
-from quivra.resources import cleanup_registry
+from lydite.resources import cleanup_registry
 
 
 @pytest.fixture(autouse=True)

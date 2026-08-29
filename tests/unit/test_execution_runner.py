@@ -28,8 +28,8 @@ import pytest
 @pytest.fixture
 def scaled_count():
     """A metric whose only parameter is optional - the dangerous shape."""
-    from quivra.metric_loader import discover_and_load_all_metrics
-    from quivra.registry import get_all_metrics, register
+    from lydite.metric_loader import discover_and_load_all_metrics
+    from lydite.registry import get_all_metrics, register
 
     discover_and_load_all_metrics()
 
@@ -50,7 +50,7 @@ def frame():
 
 class TestAMistypedParameterIsNotSilentlyIgnored:
     def test_the_correct_name_is_used(self, scaled_count, frame):
-        from quivra.execution.runner import execute_metric
+        from lydite.execution.runner import execute_metric
 
         result, _ = execute_metric(
             "demo_scaled_count_for_test", scaled_count, frame, {"factor": 10.0}, "t"
@@ -61,7 +61,7 @@ class TestAMistypedParameterIsNotSilentlyIgnored:
     def test_a_mistyped_name_does_not_return_a_default_computed_value(
         self, scaled_count, frame
     ):
-        from quivra.execution.runner import execute_metric
+        from lydite.execution.runner import execute_metric
 
         result, _ = execute_metric(
             "demo_scaled_count_for_test", scaled_count, frame, {"factr": 10.0}, "t"
@@ -73,7 +73,7 @@ class TestAMistypedParameterIsNotSilentlyIgnored:
         assert result.error is not None
 
     def test_the_error_names_the_offending_parameter(self, scaled_count, frame):
-        from quivra.execution.runner import execute_metric
+        from lydite.execution.runner import execute_metric
 
         result, _ = execute_metric(
             "demo_scaled_count_for_test", scaled_count, frame, {"factr": 10.0}, "t"
@@ -83,7 +83,7 @@ class TestAMistypedParameterIsNotSilentlyIgnored:
 
     def test_passing_no_parameters_still_works(self, scaled_count, frame):
         """Metrics with all-optional parameters must still run bare."""
-        from quivra.execution.runner import execute_metric
+        from lydite.execution.runner import execute_metric
 
         result, _ = execute_metric(
             "demo_scaled_count_for_test", scaled_count, frame, {}, "t"
@@ -94,9 +94,9 @@ class TestAMistypedParameterIsNotSilentlyIgnored:
 
 class TestOneWrongNameDoesNotDiscardTheCorrectOnes:
     def test_the_error_names_the_unknown_parameter_not_the_known_one(self):
-        from quivra.execution.runner import execute_metric
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.registry import get_all_metrics
+        from lydite.execution.runner import execute_metric
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.registry import get_all_metrics
 
         discover_and_load_all_metrics()
         result, _ = execute_metric(
@@ -110,9 +110,9 @@ class TestOneWrongNameDoesNotDiscardTheCorrectOnes:
         assert "missing 1 required positional argument" not in result.error
 
     def test_a_metric_taking_no_parameters_rejects_them(self):
-        from quivra.execution.runner import execute_metric
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.registry import get_all_metrics
+        from lydite.execution.runner import execute_metric
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.registry import get_all_metrics
 
         discover_and_load_all_metrics()
         result, _ = execute_metric(
@@ -127,7 +127,7 @@ class TestOneWrongNameDoesNotDiscardTheCorrectOnes:
 
     def test_a_metric_with_var_kwargs_accepts_anything(self):
         """**kwargs means the metric opted into unknown names."""
-        from quivra.execution.runner import execute_metric
+        from lydite.execution.runner import execute_metric
 
         def flexible(df, **kwargs):
             return float(len(kwargs))

@@ -1,4 +1,4 @@
-"""`quivra diff` must read the formats quivra ingests, and be gateable in CI.
+"""`lydite diff` must read the formats lydite ingests, and be gateable in CI.
 
 `_load_dataset` dispatched on the suffix by hand - `.csv`, `.parquet`,
 `.json` - and fell back to "try parquet, then try CSV" for anything else. CSV
@@ -12,7 +12,7 @@ Both sides produced the same bogus column, so the report said "No schema
 changes detected" over wrong row counts - worse than an error, because it
 looks like an answer.
 
-Separately, `quivra diff` exited 0 whether or not anything differed, so CI had
+Separately, `lydite diff` exited 0 whether or not anything differed, so CI had
 nothing to gate on. `--exit-code` follows `git diff --exit-code`; it is opt-in
 so existing pipelines keep their exit codes.
 """
@@ -22,8 +22,8 @@ import argparse
 import polars as pl
 import pytest
 
-from quivra.cli.diff import _load_dataset, handle_diff_command
-from quivra.errors import ExitCode
+from lydite.cli.diff import _load_dataset, handle_diff_command
+from lydite.errors import ExitCode
 
 
 @pytest.fixture

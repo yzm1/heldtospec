@@ -1,7 +1,7 @@
 import json
 
-from quivra.anomaly.baseline import BaselineStore
-from quivra.anomaly.models import Baseline, BaselineStats, MetricIdentity
+from lydite.anomaly.baseline import BaselineStore
+from lydite.anomaly.models import Baseline, BaselineStats, MetricIdentity
 
 
 def test_metric_identity_key_is_injective_across_separator_boundaries():

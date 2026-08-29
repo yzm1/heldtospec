@@ -1,6 +1,6 @@
 import polars as pl
 
-from quivra.infer.patterns import detect_common_pattern
+from lydite.infer.patterns import detect_common_pattern
 
 
 def test_detect_uuid():

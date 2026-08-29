@@ -1,12 +1,12 @@
-"""Tests for the quivra.testing module."""
+"""Tests for the lydite.testing module."""
 
 import random
 
 import polars as pl
 import pytest
 
-from quivra.metric_result import MetricResult
-from quivra.testing import (
+from lydite.metric_result import MetricResult
+from lydite.testing import (
     TestMetricBuilder,
     assert_dataframe_equals,
     assert_metric_result,
@@ -105,7 +105,7 @@ class TestFixtures:
         path = create_temp_config(sources=sources, tasks=tasks, tmp_dir=tmp_path)
 
         assert path.exists()
-        from quivra.config.loader import ConfigLoader
+        from lydite.config.loader import ConfigLoader
 
         config = ConfigLoader().load_configs([path])
         assert config.data_sources[0].name == "data"
@@ -323,7 +323,7 @@ class TestHelpers:
         register_test_metric("test_metric_123", my_metric)
 
         # Check registered
-        from quivra.registry import _REGISTRY as METRICS_REGISTRY
+        from lydite.registry import _REGISTRY as METRICS_REGISTRY
 
         assert "test_metric_123" in METRICS_REGISTRY
 
@@ -341,7 +341,7 @@ class TestHelpers:
         real definition the mock returned False for every input. Using the real
         models is what makes this test able to fail.
         """
-        from quivra.config.models import FileSource
+        from lydite.config.models import FileSource
 
         test_df = pl.DataFrame({"id": [1, 2, 3], "value": [10, 20, 30]})
         source = mock_data_source("my_source", test_df)

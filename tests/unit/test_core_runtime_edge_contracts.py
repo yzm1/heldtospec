@@ -5,12 +5,12 @@ from unittest.mock import patch
 import polars as pl
 import pytest
 
-from quivra.actions import ResultAction, configured_output_actions
-from quivra.api import ValidationResult, validate
-from quivra.config import RootConfig
-from quivra.errors import ConfigError, ExitCode
-from quivra.results import ExecutionStatus, TaskResult
-from quivra.validation.thresholds import ThresholdViolation
+from lydite.actions import ResultAction, configured_output_actions
+from lydite.api import ValidationResult, validate
+from lydite.config import RootConfig
+from lydite.errors import ConfigError, ExitCode
+from lydite.results import ExecutionStatus, TaskResult
+from lydite.validation.thresholds import ThresholdViolation
 
 
 def test_action_identity_cannot_be_blank():
@@ -97,9 +97,9 @@ def test_validate_adapts_legacy_runner_tuples_to_the_canonical_result():
     config = RootConfig()
 
     with (
-        patch("quivra.api.discover_and_load_all_metrics"),
+        patch("lydite.api.discover_and_load_all_metrics"),
         patch(
-            "quivra.cli.main.run_pipeline",
+            "lydite.cli.main.run_pipeline",
             return_value=(frame, ExitCode.SUCCESS, []),
         ),
     ):

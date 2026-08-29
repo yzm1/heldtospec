@@ -1,10 +1,10 @@
-"""`import quivra.metrics` must register every built-in metric.
+"""`import lydite.metrics` must register every built-in metric.
 
 The package's own comment said it existed to "ensure @register decorators are
 executed when the 'metrics' package is imported", above a hand-written list of
 modules that had drifted to 66 of the 82 metrics that exist::
 
-    import quivra.metrics            -> 66 registered
+    import lydite.metrics            -> 66 registered
     discover_and_load_all_metrics()  -> 82 registered
 
     missing: ResearchSourceUrlValidity, business_hours_check,
@@ -50,7 +50,7 @@ class TestThePackageImportsAllOfItself:
         """Stated without naming any of them, so a new module is covered."""
         missing = _in_a_fresh_interpreter(
             "import pkgutil, sys\n"
-            "import quivra.metrics as m\n"
+            "import lydite.metrics as m\n"
             "found = [i.name for i in pkgutil.walk_packages(m.__path__, m.__name__ + '.')]\n"
             "print(sorted(n for n in found if n not in sys.modules))\n"
         )
@@ -58,10 +58,10 @@ class TestThePackageImportsAllOfItself:
 
     def test_the_package_import_registers_what_discovery_registers(self):
         both = _in_a_fresh_interpreter(
-            "import quivra.metrics\n"
-            "from quivra.registry import get_all_metrics\n"
+            "import lydite.metrics\n"
+            "from lydite.registry import get_all_metrics\n"
             "package = set(get_all_metrics())\n"
-            "from quivra.metric_loader import discover_and_load_all_metrics\n"
+            "from lydite.metric_loader import discover_and_load_all_metrics\n"
             "discover_and_load_all_metrics()\n"
             "full = set(get_all_metrics())\n"
             "print((len(package), sorted(full - package)))\n"
@@ -86,15 +86,15 @@ class TestThePackageImportsAllOfItself:
     )
     def test_a_metric_from_each_missing_module_is_registered(self, metric):
         """One from each of the five modules that were absent."""
-        import quivra.metrics  # noqa: F401
-        from quivra.registry import get_all_metrics
+        import lydite.metrics  # noqa: F401
+        from lydite.registry import get_all_metrics
 
         assert metric in get_all_metrics()
 
     def test_the_modules_are_still_reachable_as_attributes(self):
         """The old file bound each submodule as a package attribute; code
-        outside may rely on `quivra.metrics.basic_stats` resolving."""
-        import quivra.metrics
+        outside may rely on `lydite.metrics.basic_stats` resolving."""
+        import lydite.metrics
 
         for name in (
             "basic_stats",
@@ -113,7 +113,7 @@ class TestThePackageImportsAllOfItself:
             "validity",
             "validity_checks",
         ):
-            assert hasattr(quivra.metrics, name), f"quivra.metrics.{name} is gone"
+            assert hasattr(lydite.metrics, name), f"lydite.metrics.{name} is gone"
 
 
 class TestNoTwoModulesClaimTheSameMetricName:
@@ -140,10 +140,10 @@ class TestNoTwoModulesClaimTheSameMetricName:
         import ast
         import pathlib
 
-        import quivra.metrics
+        import lydite.metrics
 
         owners: dict[str, list[str]] = {}
-        root = pathlib.Path(quivra.metrics.__file__).parent
+        root = pathlib.Path(lydite.metrics.__file__).parent
         for path in sorted(root.rglob("*.py")):
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
@@ -188,8 +188,8 @@ class TestNoTwoModulesClaimTheSameMetricName:
 
     def test_the_registry_agrees_with_the_source(self):
         """Every name the source claims must be the name that registered."""
-        import quivra.metrics  # noqa: F401
-        from quivra.registry import get_all_metrics
+        import lydite.metrics  # noqa: F401
+        from lydite.registry import get_all_metrics
 
         registered = set(get_all_metrics())
         claimed = set(self._claims_by_module())
@@ -212,23 +212,23 @@ class TestTheDistributionShimStillResolves:
 
     @pytest.mark.parametrize("name", NAMES)
     def test_each_name_is_importable(self, name):
-        import quivra.metrics.distribution as shim
+        import lydite.metrics.distribution as shim
 
         assert hasattr(shim, name)
 
     @pytest.mark.parametrize("name", NAMES)
     def test_it_is_the_same_object_stats_defines(self, name):
-        import quivra.metrics.distribution as shim
-        import quivra.metrics.stats as stats
+        import lydite.metrics.distribution as shim
+        import lydite.metrics.stats as stats
 
         assert getattr(shim, name) is getattr(stats, name)
 
     def test_registry_restore_preserves_every_reexport_identity(self):
         """Clearing discovery state must not make compatibility imports stale."""
-        import quivra.metrics.distribution as shim
-        import quivra.metrics.stats as stats
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.registry import clear_registry, get_all_metrics
+        import lydite.metrics.distribution as shim
+        import lydite.metrics.stats as stats
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.registry import clear_registry, get_all_metrics
 
         before = {name: getattr(stats, name) for name in self.NAMES}
         clear_registry()
@@ -249,7 +249,7 @@ class TestTheDistributionShimStillResolves:
                 sys.executable,
                 "-c",
                 "import logging; logging.basicConfig(level=logging.WARNING)\n"
-                "import quivra.metrics",
+                "import lydite.metrics",
             ],
             capture_output=True,
             text=True,

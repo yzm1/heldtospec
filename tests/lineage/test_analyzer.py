@@ -1,13 +1,13 @@
 import pytest
 
-from quivra.config.models import (
+from lydite.config.models import (
     AnalysisTask,
     DataSourceDefinition,
     FileSource,
     RootConfig,
 )
-from quivra.lineage.analyzer import ImpactAnalyzer
-from quivra.lineage.builder import LineageBuilder
+from lydite.lineage.analyzer import ImpactAnalyzer
+from lydite.lineage.builder import LineageBuilder
 
 
 @pytest.fixture
@@ -161,9 +161,9 @@ class TestValidateCatchesReferencesTheRunWillReject:
     and nothing downstream notices; and the graph gains a metric node for any
     string at all, so a typo rendered as a perfectly ordinary metric::
 
-        $ quivra lineage validate -c dangling.yaml
+        $ lydite lineage validate -c dangling.yaml
         Lineage validation passed. No issues found.          exit 0
-        $ quivra -c dangling.yaml
+        $ lydite -c dangling.yaml
         ERROR Task 't2' references unknown data source 'NO_SUCH_DATASET'.
               Defined data sources: ['sales'].                exit 2
 
@@ -250,8 +250,8 @@ class TestValidateCatchesReferencesTheRunWillReject:
         ]
 
     def test_a_real_metric_is_not_reported(self):
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.registry import get_all_metrics
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.registry import get_all_metrics
 
         discover_and_load_all_metrics()
         graph = self._graph(

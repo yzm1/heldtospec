@@ -11,7 +11,7 @@ never applied:
     validators:
       column_null_percentage: {type: max, params: {max_value: 0}}
 
-    $ quivra -c v1.yaml   ->  exit 0
+    $ lydite -c v1.yaml   ->  exit 0
 
 The field's own description promises "Validators override thresholds if both are
 specified for the same metric", which also could not happen.
@@ -20,12 +20,12 @@ specified for the same metric", which also could not happen.
 import polars as pl
 import pytest
 
-from quivra.cli import run_pipeline
-from quivra.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
-from quivra.config.models import ThresholdRule, ValidatorConfig
-from quivra.errors import ExitCode
-from quivra.metric_loader import discover_and_load_all_metrics
-from quivra.validation.thresholds import ThresholdViolation, apply_validators
+from lydite.cli import run_pipeline
+from lydite.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
+from lydite.config.models import ThresholdRule, ValidatorConfig
+from lydite.errors import ExitCode
+from lydite.metric_loader import discover_and_load_all_metrics
+from lydite.validation.thresholds import ThresholdViolation, apply_validators
 
 METRIC = "column_null_percentage"
 
@@ -185,7 +185,7 @@ class TestTheDocumentedTemplateRuns:
     def test_the_module_docstring_example_executes(self):
         import textwrap
 
-        import quivra.validation.validators as module
+        import lydite.validation.validators as module
 
         # Slice from the *start of the line* so dedent has a common prefix to
         # strip; slicing at the "@" leaves line one unindented and dedent no-ops.
@@ -209,12 +209,12 @@ class TestTheDocumentedTemplateRuns:
         assert v.validate("m", 200, {}).status.value == "failed"
 
     def test_the_dead_module_level_registry_is_gone(self):
-        import quivra.validation.validators as module
+        import lydite.validation.validators as module
 
         assert not hasattr(module, "_VALIDATOR_REGISTRY")
 
     def test_register_no_longer_promises_a_raise_it_never_performs(self):
-        from quivra.validation.validators import ValidatorRegistry
+        from lydite.validation.validators import ValidatorRegistry
 
         lines = (ValidatorRegistry.register.__doc__ or "").splitlines()
         assert not any(line.strip().startswith("Raises:") for line in lines), (
@@ -287,20 +287,20 @@ class TestBooleanMetricsGateOnBothPaths:
     """
 
     def test_a_true_value_fails_a_max_of_zero(self):
-        from quivra.validation.builtin_validators import MaxValidator
+        from lydite.validation.builtin_validators import MaxValidator
 
         outcome = MaxValidator(max_value=0).validate("volume_anomaly", True, {})
         assert outcome.status.value == "failed"
 
     def test_a_false_value_passes_a_max_of_zero(self):
-        from quivra.validation.builtin_validators import MaxValidator
+        from lydite.validation.builtin_validators import MaxValidator
 
         outcome = MaxValidator(max_value=0).validate("volume_anomaly", False, {})
         assert outcome.status.value == "passed"
 
     def test_the_two_gate_paths_agree_about_booleans(self):
-        from quivra.validation.builtin_validators import _coerce_numeric
-        from quivra.validation.thresholds import _coerce_numeric_value
+        from lydite.validation.builtin_validators import _coerce_numeric
+        from lydite.validation.thresholds import _coerce_numeric_value
 
         for value in (True, False):
             assert _coerce_numeric(value) == _coerce_numeric_value(value)
@@ -325,47 +325,47 @@ class TestADegenerateBoundIsRefused:
 
     @pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
     def test_a_non_finite_min_is_refused(self, bad):
-        from quivra.validation.builtin_validators import MinValidator
+        from lydite.validation.builtin_validators import MinValidator
 
         with pytest.raises(ValueError, match="finite"):
             MinValidator(min_value=bad)
 
     @pytest.mark.parametrize("bad", [float("nan"), float("inf")])
     def test_a_non_finite_max_is_refused(self, bad):
-        from quivra.validation.builtin_validators import MaxValidator
+        from lydite.validation.builtin_validators import MaxValidator
 
         with pytest.raises(ValueError, match="finite"):
             MaxValidator(max_value=bad)
 
     def test_a_non_numeric_bound_is_refused(self):
-        from quivra.validation.builtin_validators import MinValidator
+        from lydite.validation.builtin_validators import MinValidator
 
         with pytest.raises(ValueError, match="must be a number"):
             MinValidator(min_value="abc")
 
     def test_a_boolean_bound_is_refused(self):
         """`True` is an int in Python, and `min_value: true` is a config typo."""
-        from quivra.validation.builtin_validators import MaxValidator
+        from lydite.validation.builtin_validators import MaxValidator
 
         with pytest.raises(ValueError, match="must be a number"):
             MaxValidator(max_value=True)
 
     def test_a_range_with_crossed_bounds_is_refused(self):
-        from quivra.validation.builtin_validators import RangeValidator
+        from lydite.validation.builtin_validators import RangeValidator
 
         with pytest.raises(ValueError, match="no value can satisfy"):
             RangeValidator(min_value=10, max_value=1)
 
     def test_the_threshold_validator_guards_its_bounds_too(self):
         """Reachable from a config as `type: threshold`."""
-        from quivra.validation.builtin_validators import ThresholdRuleValidator
+        from lydite.validation.builtin_validators import ThresholdRuleValidator
 
         with pytest.raises(ValueError, match="finite"):
             ThresholdRuleValidator(min_value=float("nan"))
 
     def test_ordinary_bounds_still_build(self):
         """The risk of the guard is refusing configs that were fine."""
-        from quivra.validation.builtin_validators import (
+        from lydite.validation.builtin_validators import (
             MaxValidator,
             MinValidator,
             RangeValidator,

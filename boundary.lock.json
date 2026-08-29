@@ -3,9 +3,9 @@
   "schema": "boundary-lock/v3",
   "config_contract": "boundver-semantic-config/v2",
   "config_digest": "7b9535729baebe86431de7ad62a30f6e20daebce0ff278a7a5f4fd34be029388",
-  "project": "quivra",
+  "project": "lydite",
   "components": {
-    "quivra": {
+    "lydite": {
       "version": null,
       "path": "src",
       "boundary_provider": "python-exports",
@@ -14,11 +14,11 @@
       "consumers": [
         "plugin-template",
         "public-docs",
-        "quivra-cli",
-        "quivra-llm",
-        "quivra-metrics",
-        "quivra-ml",
-        "quivra-stats",
+        "lydite-cli",
+        "lydite-llm",
+        "lydite-metrics",
+        "lydite-ml",
+        "lydite-stats",
         "release-automation"
       ],
       "external_consumers": [
@@ -36,15 +36,15 @@
         "exact_version": null
       }
     },
-    "quivra-metrics": {
+    "lydite-metrics": {
       "version": null,
-      "path": "src/quivra/metrics",
+      "path": "src/lydite/metrics",
       "boundary_provider": "python-exports",
       "boundary_provider_version": "3",
       "boundary_status": "ok",
       "consumers": [
         "public-docs",
-        "quivra-cli"
+        "lydite-cli"
       ],
       "external_consumers": [
         "metric-api-users"
@@ -61,9 +61,9 @@
         "exact_version": null
       }
     },
-    "quivra-cli": {
+    "lydite-cli": {
       "version": null,
-      "path": "src/quivra/cli",
+      "path": "src/lydite/cli",
       "boundary_provider": "path-hash",
       "boundary_provider_version": "3",
       "boundary_status": "ok",
@@ -88,7 +88,7 @@
     },
     "plugin-template": {
       "version": "0.1.0",
-      "path": "src/quivra/cli/templates/plugin",
+      "path": "src/lydite/cli/templates/plugin",
       "boundary_provider": "path-hash",
       "boundary_provider_version": "3",
       "boundary_status": "ok",
@@ -108,9 +108,9 @@
         "exact_version": "0.1.0"
       }
     },
-    "quivra-llm": {
+    "lydite-llm": {
       "version": "0.1.0",
-      "path": "packages/quivra-llm",
+      "path": "packages/lydite-llm",
       "boundary_provider": "python-exports",
       "boundary_provider_version": "3",
       "boundary_status": "ok",
@@ -130,9 +130,9 @@
         "exact_version": "0.1.0"
       }
     },
-    "quivra-ml": {
+    "lydite-ml": {
       "version": "0.1.0",
-      "path": "packages/quivra-ml",
+      "path": "packages/lydite-ml",
       "boundary_provider": "python-exports",
       "boundary_provider_version": "3",
       "boundary_status": "ok",
@@ -152,9 +152,9 @@
         "exact_version": "0.1.0"
       }
     },
-    "quivra-stats": {
+    "lydite-stats": {
       "version": "0.1.0",
-      "path": "packages/quivra-stats",
+      "path": "packages/lydite-stats",
       "boundary_provider": "python-exports",
       "boundary_provider_version": "3",
       "boundary_status": "ok",
@@ -290,60 +290,60 @@
       "description": "Public Python, metric, and CLI contract surfaces.",
       "mode": "boundary",
       "components": [
-        "quivra",
-        "quivra-cli",
-        "quivra-metrics"
+        "lydite",
+        "lydite-cli",
+        "lydite-metrics"
       ],
       "fingerprint": "b86ed6dbd954591a27f0b8bb9879c5330a47334d35f7692733cde84cfef4bf48",
       "component_digests": {
-        "quivra": "0e698d759525fd7f1406711739129142f05807f68b29552e18627f3ab51e2b56",
-        "quivra-cli": "582e1b8a3748e261768c49e99e3d7a3a4e33160bc9868693ed2354b4f0392714",
-        "quivra-metrics": "1b9bcdad66bf769b54b66b7406e3753d594dc6e36f080a0ab3de63a360a69a67"
+        "lydite": "0e698d759525fd7f1406711739129142f05807f68b29552e18627f3ab51e2b56",
+        "lydite-cli": "582e1b8a3748e261768c49e99e3d7a3a4e33160bc9868693ed2354b4f0392714",
+        "lydite-metrics": "1b9bcdad66bf769b54b66b7406e3753d594dc6e36f080a0ab3de63a360a69a67"
       }
     },
     "core-behavior": {
       "description": "Runtime files that define core observable behavior.",
       "mode": "behavior",
       "components": [
-        "quivra",
-        "quivra-cli",
-        "quivra-metrics"
+        "lydite",
+        "lydite-cli",
+        "lydite-metrics"
       ],
       "fingerprint": "13bc099534999fe406347c153de102dbdf1cb31811e84c8bac0b32004eee5b5f",
       "component_digests": {
-        "quivra": "0b286d5ac458b64f560f2750f04f9461d66d8431493d0f53618e4e2535310205",
-        "quivra-cli": "58795abeff7bcfeefed2a258009fb606d98b87e7d7fdd6f472fbac9d612c0182",
-        "quivra-metrics": "fdffb95e553dddafe2279fb55e40344d2fcf62194d891d19ae979b31d1b98c4a"
+        "lydite": "0b286d5ac458b64f560f2750f04f9461d66d8431493d0f53618e4e2535310205",
+        "lydite-cli": "58795abeff7bcfeefed2a258009fb606d98b87e7d7fdd6f472fbac9d612c0182",
+        "lydite-metrics": "fdffb95e553dddafe2279fb55e40344d2fcf62194d891d19ae979b31d1b98c4a"
       }
     },
     "satellite-compat": {
       "description": "Compatibility families for separately versioned extension packages.",
       "mode": "compat",
       "components": [
-        "quivra-llm",
-        "quivra-ml",
-        "quivra-stats"
+        "lydite-llm",
+        "lydite-ml",
+        "lydite-stats"
       ],
       "fingerprint": "c7bdefd8fe9a3df32a8f42a215ed781ada3213571f8b5aad124bdc8b79d54d03",
       "component_digests": {
-        "quivra-llm": "bf2316229446c61e801947298ea567039ce23dc5406e82aef4cac1b6982c46af",
-        "quivra-ml": "34a990407924c681db8401d2a54d2ab83831b75effa75c6ab364796b1054fdf4",
-        "quivra-stats": "85d248aa948d7adde6746d839142567faec452b81ac0b27b23e4feee10dd1718"
+        "lydite-llm": "bf2316229446c61e801947298ea567039ce23dc5406e82aef4cac1b6982c46af",
+        "lydite-ml": "34a990407924c681db8401d2a54d2ab83831b75effa75c6ab364796b1054fdf4",
+        "lydite-stats": "85d248aa948d7adde6746d839142567faec452b81ac0b27b23e4feee10dd1718"
       }
     },
     "satellite-behavior": {
       "description": "Observable implementations of separately distributed extensions.",
       "mode": "behavior",
       "components": [
-        "quivra-llm",
-        "quivra-ml",
-        "quivra-stats"
+        "lydite-llm",
+        "lydite-ml",
+        "lydite-stats"
       ],
       "fingerprint": "0487dbf5e09d4f55424536334b4860580ced4b7bc3715651a561600fdab3af1f",
       "component_digests": {
-        "quivra-llm": "e6186a5cd9cca66613be83fa2e06543939b41e118afea17ccf6c870baf5ab506",
-        "quivra-ml": "a56b2af518e370b4967d7fd22c8a6b1fd6e7c12f726f9788982d77f7a5c31ad2",
-        "quivra-stats": "6c7c8e6c0aa46f37ac1fd52bebec66c4e063e7beb10838c4b230958c3601c3d6"
+        "lydite-llm": "e6186a5cd9cca66613be83fa2e06543939b41e118afea17ccf6c870baf5ab506",
+        "lydite-ml": "a56b2af518e370b4967d7fd22c8a6b1fd6e7c12f726f9788982d77f7a5c31ad2",
+        "lydite-stats": "6c7c8e6c0aa46f37ac1fd52bebec66c4e063e7beb10838c4b230958c3601c3d6"
       }
     },
     "plugin-contract": {
@@ -363,23 +363,23 @@
       "components": [
         "plugin-template",
         "public-docs",
-        "quivra",
-        "quivra-cli",
-        "quivra-llm",
-        "quivra-metrics",
-        "quivra-ml",
-        "quivra-stats"
+        "lydite",
+        "lydite-cli",
+        "lydite-llm",
+        "lydite-metrics",
+        "lydite-ml",
+        "lydite-stats"
       ],
       "fingerprint": "8e46a4894d4ae2a4e5a7cf11739fdb666cfad4ff4e2b15bfd35409dc1cab776b",
       "component_digests": {
         "plugin-template": "c7578fa3db97128cf1403a47ef22086d534f12f391af4665539d5486b235a293",
         "public-docs": "2da2443430fdf77971a3c31a05d0a027e867d0a7ca296a0fa80e2ce8eafe574c",
-        "quivra": "0e698d759525fd7f1406711739129142f05807f68b29552e18627f3ab51e2b56",
-        "quivra-cli": "582e1b8a3748e261768c49e99e3d7a3a4e33160bc9868693ed2354b4f0392714",
-        "quivra-llm": "a775fa0f2c245200fe08c44b994874efea1e1dd3d76ae5566a29e8860d46e836",
-        "quivra-metrics": "1b9bcdad66bf769b54b66b7406e3753d594dc6e36f080a0ab3de63a360a69a67",
-        "quivra-ml": "ba7c8b65bf5c9d883c7d03ca7b88fd6159be5068720be0a31607cb27909508fd",
-        "quivra-stats": "3e8dc2f743103108884480f85064e7b4ee11118c0ff179910032280320783fc3"
+        "lydite": "0e698d759525fd7f1406711739129142f05807f68b29552e18627f3ab51e2b56",
+        "lydite-cli": "582e1b8a3748e261768c49e99e3d7a3a4e33160bc9868693ed2354b4f0392714",
+        "lydite-llm": "a775fa0f2c245200fe08c44b994874efea1e1dd3d76ae5566a29e8860d46e836",
+        "lydite-metrics": "1b9bcdad66bf769b54b66b7406e3753d594dc6e36f080a0ab3de63a360a69a67",
+        "lydite-ml": "ba7c8b65bf5c9d883c7d03ca7b88fd6159be5068720be0a31607cb27909508fd",
+        "lydite-stats": "3e8dc2f743103108884480f85064e7b4ee11118c0ff179910032280320783fc3"
       }
     },
     "release-integrity": {

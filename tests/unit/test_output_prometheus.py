@@ -8,7 +8,7 @@ import pytest
 # or that we are in environment where we can install it.
 # Since we updated pyproject.toml, it might not be installed in the environment yet unless we run pip install.
 # We will mock it entirely for the unit test to rely on the logic.
-from quivra.output.prometheus import PrometheusOutput
+from lydite.output.prometheus import PrometheusOutput
 
 
 class MockValidationResult:
@@ -19,11 +19,11 @@ class MockValidationResult:
 @pytest.fixture
 def mock_prometheus():
     with (
-        patch("quivra.output.prometheus.push_to_gateway") as mock_push,
-        patch("quivra.output.prometheus.write_to_textfile") as mock_write,
-        patch("quivra.output.prometheus.CollectorRegistry") as mock_registry,
-        patch("quivra.output.prometheus.Gauge") as mock_gauge,
-        patch("quivra.output.prometheus.PROMETHEUS_AVAILABLE", True),
+        patch("lydite.output.prometheus.push_to_gateway") as mock_push,
+        patch("lydite.output.prometheus.write_to_textfile") as mock_write,
+        patch("lydite.output.prometheus.CollectorRegistry") as mock_registry,
+        patch("lydite.output.prometheus.Gauge") as mock_gauge,
+        patch("lydite.output.prometheus.PROMETHEUS_AVAILABLE", True),
     ):
         # Setup Gauge mock to return a gauge instance
         gauge_instance = MagicMock()
@@ -57,7 +57,7 @@ def test_prometheus_output_write_file(mock_prometheus):
 
     # Verify Gauge creation
     mock_prometheus["gauge"].assert_any_call(
-        "quivra_check_value",
+        "lydite_check_value",
         "Value measured by the validation check",
         ["source", "task", "scope", "column", "metric"],
         registry=mock_prometheus["registry"].return_value,
@@ -134,14 +134,14 @@ class TestLabelsComeFromColumnsThatExist:
     Prometheus an identical label set *is* one series. Two tasks measuring
     row_count exported a single sample::
 
-        quivra_check_value{column="",metric="row_count",scope="table",
+        lydite_check_value{column="",metric="row_count",scope="table",
                            source="unknown",task="unknown"} 200.0
 
     task_a's 100.0 silently overwritten. That is data loss in the monitoring
     export, not a cosmetic label problem.
 
     It also read `row.get("passed")`, and there is no `passed` column either -
-    so `quivra_check_passed`, the gauge an operator would actually alert on, did
+    so `lydite_check_passed`, the gauge an operator would actually alert on, did
     not appear in the exported file at all.
     """
 
@@ -165,7 +165,7 @@ class TestLabelsComeFromColumnsThatExist:
         return Result()
 
     def _export(self, result, tmp_path):
-        from quivra.output.prometheus import PrometheusOutput
+        from lydite.output.prometheus import PrometheusOutput
 
         target = tmp_path / "metrics.prom"
         PrometheusOutput().write(result, {"file_path": str(target)})
@@ -186,8 +186,8 @@ class TestLabelsComeFromColumnsThatExist:
 
     def test_two_tasks_do_not_collapse_into_one_series(self, tmp_path):
         text = self._export(self._result(), tmp_path)
-        assert text.count("quivra_check_value{") == 2, text
-        assert self._by_task(text, "quivra_check_value") == {
+        assert text.count("lydite_check_value{") == 2, text
+        assert self._by_task(text, "lydite_check_value") == {
             "task_a": "100.0",
             "task_b": "200.0",
         }
@@ -198,7 +198,7 @@ class TestLabelsComeFromColumnsThatExist:
 
     def test_the_passed_gauge_is_exported_at_all(self, tmp_path):
         text = self._export(self._result(), tmp_path)
-        assert "quivra_check_passed{" in text, text
+        assert "lydite_check_passed{" in text, text
 
     def test_a_violated_task_is_zero_and_its_sibling_is_one(self, tmp_path):
         violation = {
@@ -209,7 +209,7 @@ class TestLabelsComeFromColumnsThatExist:
             "threshold": 150.0,
         }
         text = self._export(self._result([violation]), tmp_path)
-        assert self._by_task(text, "quivra_check_passed") == {
+        assert self._by_task(text, "lydite_check_passed") == {
             "task_a": "0.0",
             "task_b": "1.0",
         }
@@ -224,14 +224,14 @@ class TestLabelsComeFromColumnsThatExist:
             "threshold": 150.0,
         }
         text = self._export(self._result([violation]), tmp_path)
-        assert self._by_task(text, "quivra_check_passed") == {
+        assert self._by_task(text, "lydite_check_passed") == {
             "task_a": "1.0",
             "task_b": "0.0",
         }
 
     def test_no_violations_means_everything_passes(self, tmp_path):
         text = self._export(self._result([]), tmp_path)
-        assert set(self._by_task(text, "quivra_check_passed").values()) == {"1.0"}
+        assert set(self._by_task(text, "lydite_check_passed").values()) == {"1.0"}
 
     def test_an_explicit_passed_column_still_wins(self, tmp_path):
         """A caller supplying `passed` directly is honoured, unchanged."""
@@ -253,14 +253,14 @@ class TestLabelsComeFromColumnsThatExist:
             )
 
         text = self._export(Result(), tmp_path)
-        assert self._by_task(text, "quivra_check_passed") == {"t": "0.0"}
+        assert self._by_task(text, "lydite_check_passed") == {"t": "0.0"}
 
 
 class TestThePushGatewayUrlIsMasked:
     def test_credentials_are_not_logged_on_failure(self, caplog, tmp_path):
         import logging
 
-        from quivra.output.prometheus import PrometheusOutput
+        from lydite.output.prometheus import PrometheusOutput
 
         class Result:
             passed = True
@@ -289,7 +289,7 @@ class TestThePushGatewayUrlIsMasked:
     def test_the_masker_is_called_by_this_module(self):
         import inspect
 
-        import quivra.output.prometheus as module
+        import lydite.output.prometheus as module
 
         source = inspect.getsource(module)
         code = "\n".join(
@@ -315,6 +315,6 @@ class TestTheOptionalDependencyIsDeclared:
     def test_the_warning_names_that_extra(self):
         import inspect
 
-        from quivra.output.prometheus import PrometheusOutput
+        from lydite.output.prometheus import PrometheusOutput
 
-        assert "quivra[observability]" in inspect.getsource(PrometheusOutput.write)
+        assert "lydite[observability]" in inspect.getsource(PrometheusOutput.write)

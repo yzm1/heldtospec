@@ -3,9 +3,9 @@ import json
 import polars as pl
 import pytest
 
-from quivra import ValidationResult
-from quivra.output.plugins import CsvOutput, JsonOutput, ParquetOutput, StdoutOutput
-from quivra.output.registry import output_registry
+from lydite import ValidationResult
+from lydite.output.plugins import CsvOutput, JsonOutput, ParquetOutput, StdoutOutput
+from lydite.output.registry import output_registry
 
 
 @pytest.fixture
@@ -107,7 +107,7 @@ class TestTheRichTableDoesNotParseUserData:
 
         from rich.console import Console
 
-        import quivra.output.plugins as plugins
+        import lydite.output.plugins as plugins
 
         buffer = io.StringIO()
         original = plugins.console
@@ -147,21 +147,21 @@ class TestOutputPathsDoNotReachTheMarkupParser:
         )
 
     def test_json_accepts_a_bracketed_path(self, tmp_path):
-        from quivra.output.plugins import JsonOutput
+        from lydite.output.plugins import JsonOutput
 
         target = tmp_path / "a[/green]b.json"
         JsonOutput().write(self._result(), {"path": str(target)})
         assert target.exists()
 
     def test_csv_accepts_a_bracketed_path(self, tmp_path):
-        from quivra.output.plugins import CsvOutput
+        from lydite.output.plugins import CsvOutput
 
         target = tmp_path / "a[/green]b.csv"
         CsvOutput().write(self._result(), {"path": str(target)})
         assert target.exists()
 
     def test_parquet_accepts_a_bracketed_path(self, tmp_path):
-        from quivra.output.plugins import ParquetOutput
+        from lydite.output.plugins import ParquetOutput
 
         target = tmp_path / "a[/green]b.parquet"
         ParquetOutput().write(self._result(), {"path": str(target)})
@@ -197,7 +197,7 @@ class TestTheWebhookUrlIsNotPrinted:
 
         from rich.console import Console
 
-        import quivra.output.plugins as plugins
+        import lydite.output.plugins as plugins
 
         buffer = io.StringIO()
         original_console = plugins.console
@@ -244,7 +244,7 @@ class TestTheWebhookUrlIsNotPrinted:
         the webhook handler - other handlers may legitimately want one."""
         import inspect
 
-        from quivra.output.plugins import HttpOutput
+        from lydite.output.plugins import HttpOutput
 
         source = inspect.getsource(HttpOutput.write)
         # Comments stripped: the fix's own explanatory comment mentions
@@ -273,14 +273,14 @@ class TestUrlRedaction:
         ],
     )
     def test_only_scheme_and_host_survive(self, url, expected):
-        from quivra.output.plugins import _redact_url
+        from lydite.output.plugins import _redact_url
 
         assert _redact_url(url) == expected
 
     def test_mask_credentials_alone_would_not_have_helped(self):
         """Why a local helper rather than `errors._mask_credentials`: the secret
         is a *path segment*, which that function does not match. See IC-79."""
-        from quivra.errors import _mask_credentials
+        from lydite.errors import _mask_credentials
 
         url = "https://hooks.slack.com/services/T0/B0/XXXXsecretTOKENxxxx"
         assert _mask_credentials(url) == url

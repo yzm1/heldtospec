@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from quivra.cli.output import OutputFormat, output_results, results_to_dataframe
-from quivra.metric_result import MetricResult
+from lydite.cli.output import OutputFormat, output_results, results_to_dataframe
+from lydite.metric_result import MetricResult
 
 
 class TestJSONOutputWithMetricResult:

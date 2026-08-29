@@ -1,6 +1,6 @@
 """`load_configs_from_paths` should not leak internals on a bad argument.
 
-It is exported from `quivra.cli.__all__` and annotated `list[Path]`. Two
+It is exported from `lydite.cli.__all__` and annotated `list[Path]`. Two
 ordinary mistakes both surfaced as the same unhelpful error, raised deep
 inside `config/loader.py` and naming neither the argument nor a file::
 
@@ -13,8 +13,8 @@ inside `config/loader.py` and naming neither the argument nor a file::
 
 import pytest
 
-from quivra.cli import load_configs_from_paths
-from quivra.errors import ConfigError
+from lydite.cli import load_configs_from_paths
+from lydite.errors import ConfigError
 
 
 @pytest.fixture
@@ -45,7 +45,7 @@ def test_a_bare_path_is_rejected_clearly(config_file, as_str):
 
     message = str(exc.value)
     assert "list of paths" in message
-    assert "quivra" not in message.lower() or "resolve" not in message
+    assert "lydite" not in message.lower() or "resolve" not in message
     assert str(config_file) in message, "the message should show what was passed"
 
 

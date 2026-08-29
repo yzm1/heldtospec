@@ -1,4 +1,4 @@
-"""`quivra generate` must honour what `quivra infer` writes.
+"""`lydite generate` must honour what `lydite infer` writes.
 
 `infer` describes a numeric column with `range_check` (`parameters: min, max`)
 and pins its type with `schema_match`'s `expected_schema`. The planner read
@@ -10,7 +10,7 @@ round-trip `infer -> generate -> validate` could not pass.
 
 import polars as pl
 
-from quivra.config.models import (
+from lydite.config.models import (
     AnalysisTask,
     ColumnMetricRule,
     DataSourceDefinition,
@@ -18,9 +18,9 @@ from quivra.config.models import (
     ParameterizedMetric,
     RootConfig,
 )
-from quivra.generate.generators import DataGenerator
-from quivra.generate.models import DataType
-from quivra.generate.planner import GenerationPlanner
+from lydite.generate.generators import DataGenerator
+from lydite.generate.models import DataType
+from lydite.generate.planner import GenerationPlanner
 
 
 def _config(*tasks: AnalysisTask) -> RootConfig:
@@ -28,9 +28,7 @@ def _config(*tasks: AnalysisTask) -> RootConfig:
         data_sources=[
             DataSourceDefinition(
                 name="ds1",
-                files=[
-                    FileSource(alias="f1", path="data.csv", cols=["id", "amount"])
-                ],
+                files=[FileSource(alias="f1", path="data.csv", cols=["id", "amount"])],
             )
         ],
         analysis_tasks=list(tasks),
@@ -116,9 +114,9 @@ def test_declared_schema_wins_from_the_columns_mapping_too():
             ]
         },
     )
-    plan = GenerationPlanner(
-        _config(_schema_task({"id": "Int64"}), task)
-    ).plan({"ds1": 10})
+    plan = GenerationPlanner(_config(_schema_task({"id": "Int64"}), task)).plan(
+        {"ds1": 10}
+    )
 
     assert _column(plan, "id").data_type is DataType.INTEGER
     assert _column(plan, "id").min_value == -8

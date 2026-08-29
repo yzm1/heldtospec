@@ -33,7 +33,7 @@ def test_license_and_notice_in_wheel():
 
     # Find the wheel file
     dist_dir = Path(__file__).parent.parent.parent / "dist"
-    wheels = list(dist_dir.glob("quivra-*.whl"))
+    wheels = list(dist_dir.glob("lydite-*.whl"))
     assert len(wheels) > 0, "No wheel file found in dist/"
 
     wheel_path = wheels[0]
@@ -63,7 +63,7 @@ def test_documentation_files_in_sdist():
 
     # Find the source distribution
     dist_dir = Path(__file__).parent.parent.parent / "dist"
-    sdists = list(dist_dir.glob("quivra-*.tar.gz"))
+    sdists = list(dist_dir.glob("lydite-*.tar.gz"))
     assert len(sdists) > 0, "No source distribution found in dist/"
 
     sdist_path = sdists[0]
@@ -85,7 +85,7 @@ def test_documentation_files_in_sdist():
     # Check sdist contents
     with tarfile.open(sdist_path, "r:gz") as tf:
         names = tf.getnames()
-        # Extract just the filenames (remove quivra-x.y.z/ prefix)
+        # Extract just the filenames (remove lydite-x.y.z/ prefix)
         files_in_root = [
             name.split("/", 1)[1]
             for name in names
@@ -101,7 +101,7 @@ def test_documentation_files_in_sdist():
 def test_python_caches_are_excluded_from_sdist():
     """Release artifacts must not ship local bytecode or cache directories."""
     dist_dir = Path(__file__).parent.parent.parent / "dist"
-    sdists = list(dist_dir.glob("quivra-*.tar.gz"))
+    sdists = list(dist_dir.glob("lydite-*.tar.gz"))
     assert sdists, "No source distribution found"
 
     # The documentation test immediately above creates a fresh archive. Using
@@ -122,7 +122,7 @@ def test_examples_in_sdist():
     """Verify example configuration files are included in source distribution."""
     # Find the source distribution
     dist_dir = Path(__file__).parent.parent.parent / "dist"
-    sdists = list(dist_dir.glob("quivra-*.tar.gz"))
+    sdists = list(dist_dir.glob("lydite-*.tar.gz"))
     assert len(sdists) > 0, "No source distribution found"
 
     sdist_path = sdists[0]
@@ -204,7 +204,7 @@ if __name__ == "__main__":
 
 
 class TestTheAllExtraIsComplete:
-    """`quivra[all]` must name every implemented optional extra.
+    """`lydite[all]` must name every implemented optional extra.
 
     The assertion is derived from the metadata so adding a new extra without
     updating the aggregate is caught automatically.
@@ -224,7 +224,7 @@ class TestTheAllExtraIsComplete:
     def _named_in_all(self, extras):
         import re
 
-        return set(re.findall(r"quivra\[(\w+)\]", " ".join(extras["all"])))
+        return set(re.findall(r"lydite\[(\w+)\]", " ".join(extras["all"])))
 
     def test_there_are_extras_to_check(self):
         """Guards the two below against passing because nothing was found."""
@@ -246,8 +246,8 @@ class TestTheAllExtraIsComplete:
         declared = " ".join(
             requirement for group in extras.values() for requirement in group
         )
-        assert "quivra-ml" not in declared
-        assert "quivra-llm" not in declared
+        assert "lydite-ml" not in declared
+        assert "lydite-llm" not in declared
 
     def test_extras_do_not_advertise_unimplemented_warehouse_connectors(self):
         extras = self._extras()

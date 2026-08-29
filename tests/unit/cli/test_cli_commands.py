@@ -1,7 +1,7 @@
 # tests/unit/test_config.py
 import yaml
 
-from quivra.config import (
+from lydite.config import (
     AnalysisTask,
     DataSourceDefinition,
     FileSource,

@@ -25,9 +25,9 @@ lower bound is worse than one that says nothing.
 import polars as pl
 import pytest
 
-from quivra.api import ValidationResult
-from quivra.errors import ExitCode
-from quivra.validation.thresholds import ThresholdViolation, describe_violation
+from lydite.api import ValidationResult
+from lydite.errors import ExitCode
+from lydite.validation.thresholds import ThresholdViolation, describe_violation
 
 REASON = "schema drift detected: column `amount` removed"
 
@@ -93,7 +93,7 @@ def test_junit_reports_the_reason():
     import tempfile
     from pathlib import Path
 
-    from quivra.output.junit import JunitOutput
+    from lydite.output.junit import JunitOutput
 
     with tempfile.TemporaryDirectory() as tmp:
         target = Path(tmp) / "r.xml"
@@ -104,7 +104,7 @@ def test_junit_reports_the_reason():
 
 
 def test_the_cli_does_not_call_a_validator_failure_a_lower_bound():
-    from quivra.cli.errors import format_threshold_violation
+    from lydite.cli.errors import format_threshold_violation
 
     rendered = format_threshold_violation(_validator_violation()).plain
     assert "below" not in rendered
@@ -130,7 +130,7 @@ def test_describe_accepts_both_the_object_and_the_dict():
 
 @pytest.mark.parametrize("output_name", ["slack", "teams"])
 def test_the_chat_outputs_include_the_reason(output_name):
-    from quivra.output.registry import output_registry
+    from lydite.output.registry import output_registry
 
     target = output_registry.get(output_name)()
     builder = getattr(target, "_build_message", None) or getattr(
@@ -143,7 +143,7 @@ def test_the_chat_outputs_include_the_reason(output_name):
 
 
 def test_the_email_bodies_include_the_reason():
-    from quivra.output.registry import output_registry
+    from lydite.output.registry import output_registry
 
     email = output_registry.get("email")()
     result = _result(_validator_violation())
@@ -165,7 +165,7 @@ def test_junit_keeps_its_historical_wording_for_numeric_bounds():
     import tempfile
     from pathlib import Path
 
-    from quivra.output.junit import JunitOutput
+    from lydite.output.junit import JunitOutput
 
     with tempfile.TemporaryDirectory() as tmp:
         target = Path(tmp) / "r.xml"
@@ -185,7 +185,7 @@ class TestBothNormalizationPathsAgree:
     """
 
     def test_a_dict_violation_gains_the_key(self):
-        from quivra.api import _violation_to_dict
+        from lydite.api import _violation_to_dict
 
         normalized = _violation_to_dict(
             {
@@ -199,7 +199,7 @@ class TestBothNormalizationPathsAgree:
         assert normalized["message"] is None
 
     def test_a_dict_that_already_has_one_keeps_it(self):
-        from quivra.api import _violation_to_dict
+        from lydite.api import _violation_to_dict
 
         assert _violation_to_dict({"metric": "m", "message": "kept"})["message"] == (
             "kept"
@@ -209,7 +209,7 @@ class TestBothNormalizationPathsAgree:
         """Derived by running both branches over the same violation rather than
         by listing the keys twice - a list written once and compared to itself
         proves nothing."""
-        from quivra.api import _violation_to_dict
+        from lydite.api import _violation_to_dict
 
         violation = _numeric_violation()
         from_object = _violation_to_dict(violation)

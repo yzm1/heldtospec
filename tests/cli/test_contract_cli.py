@@ -1,11 +1,11 @@
 from unittest.mock import MagicMock, patch
 
-from quivra.cli.contract import lint_contract
-from quivra.errors import ConfigError, ExitCode
+from lydite.cli.contract import lint_contract
+from lydite.errors import ConfigError, ExitCode
 
 
-@patch("quivra.cli.contract.load_contract")
-@patch("quivra.cli.contract.console")
+@patch("lydite.cli.contract.load_contract")
+@patch("lydite.cli.contract.console")
 def test_lint_contract_success(mock_console, mock_load, tmp_path):
     f = tmp_path / "contract.yaml"
     f.touch()
@@ -41,8 +41,8 @@ def test_lint_contract_accepts_optional_owner(tmp_path):
     assert lint_contract(path) == ExitCode.SUCCESS
 
 
-@patch("quivra.cli.contract.load_contract")
-@patch("quivra.cli.contract.console")
+@patch("lydite.cli.contract.load_contract")
+@patch("lydite.cli.contract.console")
 def test_lint_contract_failure(mock_console, mock_load, tmp_path):
     f = tmp_path / "bad.yaml"
     f.touch()
@@ -55,8 +55,8 @@ def test_lint_contract_failure(mock_console, mock_load, tmp_path):
     mock_console.print.assert_called()
 
 
-@patch("quivra.cli.contract.load_contract")
-@patch("quivra.cli.contract.console")
+@patch("lydite.cli.contract.load_contract")
+@patch("lydite.cli.contract.console")
 def test_lint_contract_unexpected_error(mock_console, mock_load, tmp_path):
     f = tmp_path / "error.yaml"
     f.touch()

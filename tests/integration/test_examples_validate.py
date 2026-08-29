@@ -29,7 +29,7 @@ def test_examples_validate_out_of_box(config_path: Path) -> None:
             [
                 sys.executable,
                 "-m",
-                "quivra.cli.main",
+                "lydite.cli.main",
                 "-c",
                 str(config_path),
                 "--validate",

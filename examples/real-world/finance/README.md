@@ -1,6 +1,6 @@
 # Finance Transaction Data Validation Example
 
-This example demonstrates data quality validation for financial transaction data using Quivra.
+This example demonstrates data quality validation for financial transaction data using Lydite.
 
 ## Overview
 
@@ -40,10 +40,10 @@ From the repository root:
 
 ```bash
 # Run validation
-quivra -c examples/real-world/finance/config.yaml
+lydite -c examples/real-world/finance/config.yaml
 
 # Output as JSON for processing
-quivra -c examples/real-world/finance/config.yaml --format json --out results.json
+lydite -c examples/real-world/finance/config.yaml --format json --out results.json
 ```
 
 ## Expected Results

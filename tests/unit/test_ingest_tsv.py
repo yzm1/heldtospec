@@ -1,8 +1,8 @@
 import polars as pl
 import pytest
 
-from quivra.ingest.loaders import get_loader
-from quivra.ingest.tsv import read_tsv
+from lydite.ingest.loaders import get_loader
+from lydite.ingest.tsv import read_tsv
 
 
 def test_read_tsv_simple(tmp_path):

@@ -10,10 +10,10 @@ import logging
 import numpy as np
 import pytest
 
-from quivra.generate.models import ColumnSpec, DataType, DistributionType
-from quivra.generate.strategies.numeric import NumericGenerator
-from quivra.generate.strategies.string import StringGenerator
-from quivra.generate.strategies.temporal import TemporalGenerator
+from lydite.generate.models import ColumnSpec, DataType, DistributionType
+from lydite.generate.strategies.numeric import NumericGenerator
+from lydite.generate.strategies.string import StringGenerator
+from lydite.generate.strategies.temporal import TemporalGenerator
 
 
 def _ints(distribution: DistributionType, *, unique: bool, count: int = 400):
@@ -79,12 +79,10 @@ def test_string_column_announces_a_distribution_it_cannot_honour(caplog):
         data_type=DataType.STRING,
         distribution=DistributionType.NORMAL,
     )
-    with caplog.at_level(logging.WARNING, logger="quivra"):
+    with caplog.at_level(logging.WARNING, logger="lydite"):
         StringGenerator(spec, seed=1).generate(3)
 
-    warnings = [
-        r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING
-    ]
+    warnings = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
     assert any("notes" in m and "normal" in m for m in warnings), warnings
 
 
@@ -103,7 +101,7 @@ def test_string_categorical_stays_quiet():
     records: list[logging.LogRecord] = []
     handler = logging.Handler()
     handler.emit = records.append  # type: ignore[method-assign]
-    logger = logging.getLogger("quivra")
+    logger = logging.getLogger("lydite")
     logger.addHandler(handler)
     try:
         values = StringGenerator(spec, seed=1).generate(5)

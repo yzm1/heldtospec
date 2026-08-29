@@ -2,7 +2,7 @@
 
 `read_tsv` and `read_jsonl` pruned columns before `ingest/core.py` read
 `original_schema`, so core cached a schema that was not the file's. That cache
-lives in `~/.cache/quivra/schemas` and outlives the process:
+lives in `~/.cache/lydite/schemas` and outlives the process:
 
     clean cache, no cols        -> ['id', 'name']
     run 1: cols: [id]           -> exit 0, caches ['id']
@@ -21,7 +21,7 @@ import pytest
 @pytest.fixture
 def isolated_cache(tmp_path, monkeypatch):
     """The cache is global and on disk; give each test its own."""
-    from quivra import schema_cache as sc
+    from lydite import schema_cache as sc
 
     monkeypatch.setattr(sc.SCHEMA_CACHE, "cache_dir", tmp_path / "schemas")
     (tmp_path / "schemas").mkdir(parents=True, exist_ok=True)
@@ -50,7 +50,7 @@ class TestTheLoaderReportsTheFilesRealSchema:
     - core selects afterwards and caches what the loader hands back."""
 
     def test_jsonl_ignores_columns(self, jsonl_file, isolated_cache):
-        from quivra.ingest.jsonl import read_jsonl
+        from lydite.ingest.jsonl import read_jsonl
 
         assert read_jsonl(str(jsonl_file), ("id",)).collect_schema().names() == [
             "id",
@@ -58,7 +58,7 @@ class TestTheLoaderReportsTheFilesRealSchema:
         ]
 
     def test_tsv_ignores_columns(self, tsv_file, isolated_cache):
-        from quivra.ingest.tsv import read_tsv
+        from lydite.ingest.tsv import read_tsv
 
         assert read_tsv(str(tsv_file), ("id",)).collect_schema().names() == [
             "id",
@@ -69,7 +69,7 @@ class TestTheLoaderReportsTheFilesRealSchema:
         self, tsv_file, isolated_cache
     ):
         """core reports it, with the full column list and a suggestion."""
-        from quivra.ingest.tsv import read_tsv
+        from lydite.ingest.tsv import read_tsv
 
         assert read_tsv(str(tsv_file), ("id", "nope")).collect_schema().names() == [
             "id",
@@ -95,14 +95,14 @@ class TestAPrunedRunDoesNotNarrowTheNextOne:
     def test_a_later_run_still_sees_every_column(
         self, request, fixture, tmp_path, isolated_cache
     ):
-        import quivra
+        import lydite
 
         data = request.getfixturevalue(fixture)
         pruned = _config(tmp_path, data, "a.yaml", ", cols: [id]", "id")
         full = _config(tmp_path, data, "b.yaml", "", "name")
 
-        assert quivra.validate(pruned).exit_code == 0
-        second = quivra.validate(full)
+        assert lydite.validate(pruned).exit_code == 0
+        second = lydite.validate(full)
         assert second.exit_code == 0, (
             "a previous run with `cols:` narrowed this one; "
             f"results: {second.results.to_dicts()}"
@@ -112,9 +112,9 @@ class TestAPrunedRunDoesNotNarrowTheNextOne:
     def test_the_cached_schema_is_the_files_own(
         self, jsonl_file, tmp_path, isolated_cache
     ):
-        import quivra
+        import lydite
 
-        quivra.validate(_config(tmp_path, jsonl_file, "a.yaml", ", cols: [id]", "id"))
+        lydite.validate(_config(tmp_path, jsonl_file, "a.yaml", ", cols: [id]", "id"))
         cached = isolated_cache.get(str(jsonl_file))
         if cached is not None:
             assert list(cached.names()) == ["id", "name"], (
@@ -122,7 +122,7 @@ class TestAPrunedRunDoesNotNarrowTheNextOne:
             )
 
 
-class TestABadColsIsReportedByQuivraNotPolars:
+class TestABadColsIsReportedByLyditeNotPolars:
     @pytest.mark.parametrize("fixture", ["jsonl_file", "tsv_file"])
     def test_the_message_names_the_alias_and_the_full_column_list(
         self, request, fixture, tmp_path, isolated_cache, caplog
@@ -131,37 +131,37 @@ class TestABadColsIsReportedByQuivraNotPolars:
         is asserted where it is actually delivered.
 
         Since `572a3e4` moved validation ahead of execution, a bad `cols:` is a
-        preflight failure and propagates out of `quivra.validate()` rather than
+        preflight failure and propagates out of `lydite.validate()` rather than
         being folded into a non-zero `exit_code`. Both properties this test
         exists for survive that move - the run is not green, and the message
         names the alias and the real column list - so they are asserted against
         the raised error as well as the log.
         """
-        import quivra
-        from quivra.errors import QuivraError
+        import lydite
+        from lydite.errors import LyditeError
 
         data = request.getfixturevalue(fixture)
         with caplog.at_level("ERROR"):
-            with pytest.raises(QuivraError) as raised:
-                quivra.validate(
+            with pytest.raises(LyditeError) as raised:
+                lydite.validate(
                     _config(
                         tmp_path, data, "bad.yaml", ", cols: [id, nonexistent]", "id"
                     )
                 )
 
-        # The message must be quivra's, wherever it is delivered.
+        # The message must be lydite's, wherever it is delivered.
         delivered = f"{raised.value}\n{caplog.text}"
         assert "requested column(s) not present" in delivered
         assert "Available: id, name" in delivered
         assert "unable to find column" not in delivered, (
-            "polars' own error pre-empted quivra's"
+            "polars' own error pre-empted lydite's"
         )
 
     def test_a_valid_cols_still_prunes(self, tsv_file, tmp_path, isolated_cache):
         """The guard: deferring selection must not stop it happening."""
-        import quivra
+        import lydite
 
-        result = quivra.validate(
+        result = lydite.validate(
             _config(tmp_path, tsv_file, "ok.yaml", ", cols: [id]", "id")
         )
         assert result.exit_code == 0

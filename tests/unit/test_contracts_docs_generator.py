@@ -19,7 +19,7 @@ import pytest
 
 
 def _render(contract) -> str:
-    from quivra.contracts.docs_generator import generate_markdown
+    from lydite.contracts.docs_generator import generate_markdown
 
     buf = io.StringIO()
     generate_markdown(contract, buf)
@@ -38,7 +38,7 @@ def _cells(row: str) -> int:
 
 
 def _contract(columns):
-    from quivra.contracts.models import (
+    from lydite.contracts.models import (
         ColumnDefinition,
         ContractDefinition,
         SchemaDefinition,
@@ -99,16 +99,16 @@ class TestTheTableStaysWellFormed:
 
 class TestCellHelper:
     def test_a_pipe_becomes_a_markdown_escape(self):
-        from quivra.contracts.docs_generator import _cell
+        from lydite.contracts.docs_generator import _cell
 
         assert _cell("a | pipe") == "a \\| pipe"
 
     def test_none_becomes_empty(self):
-        from quivra.contracts.docs_generator import _cell
+        from lydite.contracts.docs_generator import _cell
 
         assert _cell(None) == ""
 
     def test_newlines_collapse_to_spaces(self):
-        from quivra.contracts.docs_generator import _cell
+        from lydite.contracts.docs_generator import _cell
 
         assert _cell("one\ntwo\r\nthree\rfour") == "one two three four"

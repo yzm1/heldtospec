@@ -1,6 +1,6 @@
 # E-commerce Order Data Validation Example
 
-This example demonstrates how to use Quivra to validate e-commerce order data with real-world data quality requirements.
+This example demonstrates how to use Lydite to validate e-commerce order data with real-world data quality requirements.
 
 ## Scenario
 
@@ -17,13 +17,13 @@ An e-commerce platform exports daily order data that needs validation before bei
 | File | Description |
 |------|-------------|
 | `orders.csv` | Sample order data with intentional quality issues |
-| `config.yaml` | Quivra configuration with validation rules |
+| `config.yaml` | Lydite configuration with validation rules |
 
 ## Running the Example
 
 ```bash
 # From the repository root
-quivra -c examples/real-world/ecommerce/config.yaml
+lydite -c examples/real-world/ecommerce/config.yaml
 ```
 
 ## Expected Output
@@ -39,7 +39,7 @@ The config runs quality metrics on all columns. Key findings in the sample data:
 
 ## Expected Issues
 
-The sample data intentionally contains quality issues that Quivra should detect:
+The sample data intentionally contains quality issues that Lydite should detect:
 
 | Row | Issue | Field | Problem |
 |-----|-------|-------|---------|
@@ -84,7 +84,7 @@ Add this check to your data pipeline:
 # GitHub Actions example
 - name: Validate order data
   run: |
-    quivra -c examples/real-world/ecommerce/config.yaml --format json > results.json
+    lydite -c examples/real-world/ecommerce/config.yaml --format json > results.json
     if grep -q '"passed": false' results.json; then
       echo "Data quality check failed!"
       exit 1

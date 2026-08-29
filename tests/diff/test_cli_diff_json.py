@@ -5,7 +5,7 @@ from unittest.mock import patch
 import polars as pl
 import pytest
 
-from quivra.cli.main import main
+from lydite.cli.main import main
 
 
 def test_cli_diff_json_output(tmp_path, capsys):
@@ -18,7 +18,7 @@ def test_cli_diff_json_output(tmp_path, capsys):
     df1.write_csv(p1)
     df2.write_csv(p2)
 
-    test_args = ["quivra", "diff", str(p1), str(p2), "--format", "json"]
+    test_args = ["lydite", "diff", str(p1), str(p2), "--format", "json"]
 
     with patch.object(sys, "argv", test_args):
         with pytest.raises(SystemExit) as cm:

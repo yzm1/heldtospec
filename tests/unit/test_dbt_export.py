@@ -6,9 +6,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from quivra.cli.dbt import DbtExporter
-from quivra.config import RootConfig
-from quivra.config.models import (
+from lydite.cli.dbt import DbtExporter
+from lydite.config import RootConfig
+from lydite.config.models import (
     AnalysisTask,
     ColumnMetricRule,
     DataSourceDefinition,
@@ -225,7 +225,7 @@ def test_no_column_metrics_returns_none():
 #
 # The mapping table named six metrics - column_not_null, not_null,
 # column_unique, unique, column_accepted_values, accepted_values - and NONE of
-# them is a quivra metric. All 82 registered metrics were therefore
+# them is a lydite metric. All 82 registered metrics were therefore
 # unmappable, so every export produced `models: []` and exited 0. The tests
 # above encoded the same fiction, which is why they passed throughout.
 
@@ -235,8 +235,8 @@ class TestMappedMetricsAreReal:
 
     @staticmethod
     def _registered() -> set[str]:
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.registry import get_all_metrics
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.registry import get_all_metrics
 
         discover_and_load_all_metrics()
         return set(get_all_metrics())
@@ -275,12 +275,12 @@ class TestEmptyExportIsNotSuccess:
         )
 
     def test_nothing_mappable_returns_non_zero(self, tmp_path, monkeypatch):
-        from quivra.cli.dbt import export_dbt_command
+        from lydite.cli.dbt import export_dbt_command
 
         cfg_path = tmp_path / "c.yaml"
         cfg_path.write_text("sources: []\nvalidate: []\n", encoding="utf-8")
         monkeypatch.setattr(
-            "quivra.cli.config_loader.load_configs_from_paths",
+            "lydite.cli.config_loader.load_configs_from_paths",
             lambda _paths: self._config(["email_format", "column_entropy"]),
         )
         out = tmp_path / "schema.yml"
@@ -291,12 +291,12 @@ class TestEmptyExportIsNotSuccess:
 
     def test_a_mappable_config_still_succeeds(self, tmp_path, monkeypatch):
         """The risk of this change is failing exports that were fine."""
-        from quivra.cli.dbt import export_dbt_command
+        from lydite.cli.dbt import export_dbt_command
 
         cfg_path = tmp_path / "c.yaml"
         cfg_path.write_text("sources: []\nvalidate: []\n", encoding="utf-8")
         monkeypatch.setattr(
-            "quivra.cli.config_loader.load_configs_from_paths",
+            "lydite.cli.config_loader.load_configs_from_paths",
             lambda _paths: self._config(["column_null_percentage"]),
         )
         out = tmp_path / "schema.yml"

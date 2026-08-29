@@ -1,15 +1,15 @@
 import sys
 from pathlib import Path
 
-# Add project root to path to import quivra
+# Add project root to path to import lydite
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
 # Import plugins to register them
 import examples.custom_outputs.slack as _slack  # noqa: F401 - registers output
 import examples.custom_outputs.webhook as _webhook  # noqa: F401 - registers output
-from quivra.api import validate
-from quivra.log import logger, set_log_level
+from lydite.api import validate
+from lydite.log import logger, set_log_level
 
 
 def main():
@@ -23,19 +23,19 @@ def main():
     # Since we haven't updated the 'validate' API to handle 'outputs' section automatically yet,
     # we might need to do it manually or update the API.
     # Wait, I updated CLI/Evaluator to use plugins?
-    # I updated `quivra.cli.output.output_results` but `quivra.api.validate` returns a result object.
+    # I updated `lydite.cli.output.output_results` but `lydite.api.validate` returns a result object.
     # The CLI calls `output_results`.
     # The `validate` API just returns the result.
 
     # So this script needs to handle the output part manually using the registry,
-    # OR we update `quivra.api` to handle outputs if configured.
+    # OR we update `lydite.api` to handle outputs if configured.
     # For now, let's simulate what the CLI does or just use the registry directly here.
 
     result = validate(config_path)
 
     # Process configured outputs
     if result.config and result.config.outputs:
-        from quivra.output.registry import output_registry
+        from lydite.output.registry import output_registry
 
         for out_cfg in result.config.outputs:
             out_type = out_cfg.get("type")

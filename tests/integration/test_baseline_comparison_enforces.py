@@ -56,7 +56,7 @@ def _run(workspace, config, *flags):
         [
             sys.executable,
             "-m",
-            "quivra",
+            "lydite",
             "-c",
             str(workspace / f"{config}.yaml"),
             *flags,

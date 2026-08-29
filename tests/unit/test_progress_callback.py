@@ -1,7 +1,7 @@
 # tests/unit/test_progress_callback.py
 """Unit tests for progress callback types."""
 
-from quivra.progress import (
+from lydite.progress import (
     DetailedProgressCallback,
     NullProgressCallback,
     ProgressCallback,

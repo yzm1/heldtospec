@@ -4,8 +4,8 @@ from unittest.mock import patch
 import polars as pl
 import pytest
 
-from quivra.errors import DataIngestError
-from quivra.ingest.sqlite import _get_sqlite_query, read_sqlite
+from lydite.errors import DataIngestError
+from lydite.ingest.sqlite import _get_sqlite_query, read_sqlite
 
 
 @pytest.fixture
@@ -104,19 +104,19 @@ def test_read_sqlite_connectorx_error_propagation(sqlite_db):
 
 class TestTableNamesCannotInjectSql:
     def test_a_hostile_table_name_is_refused(self):
-        from quivra.errors import DataIngestError
-        from quivra.ingest.sqlite import _get_sqlite_query
+        from lydite.errors import DataIngestError
+        from lydite.ingest.sqlite import _get_sqlite_query
 
         with pytest.raises(DataIngestError, match="plain identifiers"):
             _get_sqlite_query('t"; DROP TABLE users; --', None, None)
 
     def test_a_plain_table_name_still_works(self):
-        from quivra.ingest.sqlite import _get_sqlite_query
+        from lydite.ingest.sqlite import _get_sqlite_query
 
         assert _get_sqlite_query("events", None, None) == "SELECT * FROM events"
 
     def test_a_schema_qualified_name_still_works(self):
-        from quivra.ingest.sqlite import _get_sqlite_query
+        from lydite.ingest.sqlite import _get_sqlite_query
 
         assert _get_sqlite_query("main.events", None, None) == (
             "SELECT * FROM main.events"
@@ -124,13 +124,13 @@ class TestTableNamesCannotInjectSql:
 
     def test_a_row_filter_still_applies(self):
         """row_filter is a deliberate SQL fragment and is not an identifier."""
-        from quivra.ingest.sqlite import _get_sqlite_query
+        from lydite.ingest.sqlite import _get_sqlite_query
 
         assert _get_sqlite_query("events", None, "amount > 0") == (
-            "SELECT * FROM (SELECT * FROM events) AS _quivra_sub WHERE amount > 0"
+            "SELECT * FROM (SELECT * FROM events) AS _lydite_sub WHERE amount > 0"
         )
 
     def test_an_explicit_query_is_left_alone(self):
-        from quivra.ingest.sqlite import _get_sqlite_query
+        from lydite.ingest.sqlite import _get_sqlite_query
 
         assert _get_sqlite_query(None, "SELECT 1 FROM t", None) == "SELECT 1 FROM t"

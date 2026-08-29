@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 import polars as pl
 import pytest
 
-from quivra.metrics.validity_checks import (
+from lydite.metrics.validity_checks import (
     AllowedValues,
     ForbiddenValues,
     FutureDateCheck,
@@ -136,7 +136,7 @@ def test_monotonic_check_decreasing():
     assert result.value == 0  # 4->4 is non-increasing
 
 
-from quivra.metrics.validity_checks import date_format_consistency
+from lydite.metrics.validity_checks import date_format_consistency
 
 
 def test_date_format_consistency_valid():
@@ -183,12 +183,12 @@ class TestThePatternMetricsAgreeAboutNothingToCheck:
     """
 
     def _regex(self, frame):
-        from quivra.metrics.validity.patterns import regex_match
+        from lydite.metrics.validity.patterns import regex_match
 
         return regex_match(frame, pattern="^a$")
 
     def _dates(self, frame):
-        from quivra.metrics.validity.patterns import date_format_consistency
+        from lydite.metrics.validity.patterns import date_format_consistency
 
         return date_format_consistency(frame, format="%Y-%m-%d")
 
@@ -223,7 +223,7 @@ class TestThePatternMetricsAgreeAboutNothingToCheck:
 
     def test_real_data_is_unaffected(self):
         """The cases that must not move."""
-        from quivra.metrics.validity.patterns import (
+        from lydite.metrics.validity.patterns import (
             date_format_consistency,
             regex_match,
         )
@@ -242,7 +242,7 @@ class TestThePatternMetricsAgreeAboutNothingToCheck:
 
 class TestRegexMatchSemanticsAreStated:
     def _match(self, values, pattern, **kwargs):
-        from quivra.metrics.validity.patterns import regex_match
+        from lydite.metrics.validity.patterns import regex_match
 
         return regex_match(pl.LazyFrame({"v": values}), pattern=pattern, **kwargs)
 
@@ -307,19 +307,19 @@ class TestTheRangeMetricsDisagreeAndSaySo:
     FRAME = pl.LazyFrame({"v": SHARED_NUMBERS})
 
     def test_range_check_is_a_percentage_inside(self):
-        from quivra.metrics.validity.ranges import range_check
+        from lydite.metrics.validity.ranges import range_check
 
         assert range_check(self.FRAME, min=1, max=10).value == 60.0
 
     def test_value_range_is_a_count_outside(self):
-        from quivra.metrics.validity.ranges import ValueRange
+        from lydite.metrics.validity.ranges import ValueRange
 
         assert ValueRange()(self.FRAME, min_value=1, max_value=10).value == 2
 
     def test_they_move_in_opposite_directions_as_the_data_degrades(self):
         """The property: widening the violation makes one fall and the other
         rise. If a future change flips either, this fails."""
-        from quivra.metrics.validity.ranges import ValueRange, range_check
+        from lydite.metrics.validity.ranges import ValueRange, range_check
 
         worse = pl.LazyFrame({"v": [1, 500, 600, 700, 800]})
         assert (
@@ -332,7 +332,7 @@ class TestTheRangeMetricsDisagreeAndSaySo:
         )
 
     def test_perfect_data_sits_at_the_good_end_of_each_scale(self):
-        from quivra.metrics.validity.ranges import ValueRange, range_check
+        from lydite.metrics.validity.ranges import ValueRange, range_check
 
         clean = pl.LazyFrame({"v": [1, 2, 3]})
         assert range_check(clean, min=1, max=10).value == 100.0
@@ -343,7 +343,7 @@ class TestTheRangeMetricsDisagreeAndSaySo:
         cross-reference."""
         import inspect
 
-        from quivra.metrics.validity.ranges import ValueRange, range_check
+        from lydite.metrics.validity.ranges import ValueRange, range_check
 
         assert set(inspect.signature(range_check).parameters) >= {"min", "max"}
         assert set(inspect.signature(ValueRange().__call__).parameters) >= {
@@ -358,7 +358,7 @@ class TestTheRangeMetricsDisagreeAndSaySo:
     def test_every_docstring_carries_the_table(self, obj_name):
         import inspect
 
-        import quivra.metrics.validity.ranges as ranges
+        import lydite.metrics.validity.ranges as ranges
 
         doc = inspect.getdoc(getattr(ranges, obj_name))
         assert "range_check" in doc and "value_range" in doc, obj_name
@@ -368,7 +368,7 @@ class TestTheRangeMetricsDisagreeAndSaySo:
 class TestValueRangeNeedsABound:
     def test_neither_bound_is_an_error(self):
         """It returned 0 - zero violations of a constraint never stated."""
-        from quivra.metrics.validity.ranges import ValueRange
+        from lydite.metrics.validity.ranges import ValueRange
 
         result = ValueRange()(pl.LazyFrame({"v": SHARED_NUMBERS}))
         assert result.value is None
@@ -385,7 +385,7 @@ class TestValueRangeNeedsABound:
     )
     def test_one_bound_is_enough(self, kwargs, expected):
         """The cases that must not move."""
-        from quivra.metrics.validity.ranges import ValueRange
+        from lydite.metrics.validity.ranges import ValueRange
 
         assert (
             ValueRange()(pl.LazyFrame({"v": SHARED_NUMBERS}), **kwargs).value
@@ -406,14 +406,14 @@ class TestAPercentageOverAnEmptyDenominatorIsUndefined:
     NO_COLUMNS = pl.LazyFrame()
 
     def test_range_check_is_undefined_on_an_all_null_column(self):
-        from quivra.metrics.validity.ranges import range_check
+        from lydite.metrics.validity.ranges import range_check
 
         result = range_check(self.ALL_NULL, min=1, max=10)
         assert result.value is None
         assert result.error
 
     def test_numeric_precision_is_undefined_on_an_all_null_column(self):
-        from quivra.metrics.validity.ranges import numeric_precision
+        from lydite.metrics.validity.ranges import numeric_precision
 
         result = numeric_precision(self.ALL_NULL)
         assert result.value is None
@@ -422,7 +422,7 @@ class TestAPercentageOverAnEmptyDenominatorIsUndefined:
     def test_the_count_metrics_honestly_report_zero(self):
         """Not changed: no rows are outside an empty set, and none violate an
         order that has no pairs."""
-        from quivra.metrics.validity.ranges import ValueRange, monotonic_check
+        from lydite.metrics.validity.ranges import ValueRange, monotonic_check
 
         assert ValueRange()(self.ALL_NULL, min_value=1, max_value=10).value == 0
         assert monotonic_check(self.ALL_NULL).value == 0
@@ -431,7 +431,7 @@ class TestAPercentageOverAnEmptyDenominatorIsUndefined:
         "name", ["range_check", "value_range", "numeric_precision", "monotonic_check"]
     )
     def test_no_columns_is_an_error_everywhere(self, name):
-        from quivra.metrics.validity.ranges import (
+        from lydite.metrics.validity.ranges import (
             ValueRange,
             monotonic_check,
             numeric_precision,
@@ -450,7 +450,7 @@ class TestAPercentageOverAnEmptyDenominatorIsUndefined:
 
 class TestMonotonicCheckSemantics:
     def _violations(self, values, **kwargs):
-        from quivra.metrics.validity.ranges import monotonic_check
+        from lydite.metrics.validity.ranges import monotonic_check
 
         return monotonic_check(pl.LazyFrame({"v": values}), **kwargs).value
 
@@ -471,7 +471,7 @@ class TestMonotonicCheckSemantics:
         assert self._violations(values, **kwargs) == expected
 
     def test_a_bad_direction_is_an_error_not_a_default(self):
-        from quivra.metrics.validity.ranges import monotonic_check
+        from lydite.metrics.validity.ranges import monotonic_check
 
         result = monotonic_check(pl.LazyFrame({"v": [1, 2]}), direction="Increasing")
         assert result.value is None
@@ -485,7 +485,7 @@ class TestNumericPrecisionIsNotFooledByFloats:
     and genuine three-decimal values are correctly flagged."""
 
     def _precision(self, values, decimals=2):
-        from quivra.metrics.validity.ranges import numeric_precision
+        from lydite.metrics.validity.ranges import numeric_precision
 
         return numeric_precision(pl.LazyFrame({"v": values}), decimals=decimals).value
 
@@ -528,7 +528,7 @@ class TestEnumCheckMembershipIsByValueThenText:
     """
 
     def _enum(self, values, allowed):
-        from quivra.metrics.validity.sets import enum_check
+        from lydite.metrics.validity.sets import enum_check
 
         return enum_check(pl.LazyFrame({"v": values}), allowed=allowed)
 
@@ -567,18 +567,18 @@ class TestTheSetMetricsDisagreeAndSaySo:
     FRAME = pl.LazyFrame({"v": ["A", "B", "C", "D", "A"]})
 
     def test_enum_check_is_a_percentage_in_the_set(self):
-        from quivra.metrics.validity.sets import enum_check
+        from lydite.metrics.validity.sets import enum_check
 
         assert enum_check(self.FRAME, allowed=["A", "B"]).value == 60.0
 
     def test_allowed_values_is_a_count_outside_it(self):
-        from quivra.metrics.validity.sets import AllowedValues
+        from lydite.metrics.validity.sets import AllowedValues
 
         assert AllowedValues()(self.FRAME, values=["A", "B"]).value == 2
 
     def test_they_move_in_opposite_directions(self):
         """The property. If a future change flips either, this fails."""
-        from quivra.metrics.validity.sets import AllowedValues, enum_check
+        from lydite.metrics.validity.sets import AllowedValues, enum_check
 
         worse = pl.LazyFrame({"v": ["X", "Y", "Z", "W", "V"]})
         assert (
@@ -593,7 +593,7 @@ class TestTheSetMetricsDisagreeAndSaySo:
     def test_the_parameter_names_really_do_differ(self):
         import inspect
 
-        from quivra.metrics.validity.sets import AllowedValues, enum_check
+        from lydite.metrics.validity.sets import AllowedValues, enum_check
 
         assert "allowed" in inspect.signature(enum_check).parameters
         assert "values" in inspect.signature(AllowedValues().__call__).parameters
@@ -601,9 +601,9 @@ class TestTheSetMetricsDisagreeAndSaySo:
     @pytest.mark.parametrize("name", ["allowed_values", "forbidden_values"])
     def test_the_class_metrics_now_declare_their_parameter(self, name):
         """Both registered `parameters: None` for a metric that requires one,
-        so `quivra plugins list` showed no argument at all."""
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.registry import get_metric_metadata
+        so `lydite plugins list` showed no argument at all."""
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.registry import get_metric_metadata
 
         discover_and_load_all_metrics()
         parameters = get_metric_metadata(name).parameters
@@ -611,7 +611,7 @@ class TestTheSetMetricsDisagreeAndSaySo:
         assert "values" in parameters
 
     def test_forbidden_values_is_the_mirror(self):
-        from quivra.metrics.validity.sets import ForbiddenValues
+        from lydite.metrics.validity.sets import ForbiddenValues
 
         assert ForbiddenValues()(self.FRAME, values=["C", "D"]).value == 2
 
@@ -620,7 +620,7 @@ class TestTheSetMetricsFollowTheEmptyInputRule:
     ALL_NULL = pl.LazyFrame({"v": [None, None]}, schema={"v": pl.String})
 
     def test_the_percentage_is_undefined(self):
-        from quivra.metrics.validity.sets import enum_check
+        from lydite.metrics.validity.sets import enum_check
 
         result = enum_check(self.ALL_NULL, allowed=["A"])
         assert result.value is None
@@ -628,13 +628,13 @@ class TestTheSetMetricsFollowTheEmptyInputRule:
 
     def test_the_counts_honestly_report_zero(self):
         """Not changed: no rows are outside the set, and none are in it."""
-        from quivra.metrics.validity.sets import AllowedValues, ForbiddenValues
+        from lydite.metrics.validity.sets import AllowedValues, ForbiddenValues
 
         assert AllowedValues()(self.ALL_NULL, values=["A"]).value == 0
         assert ForbiddenValues()(self.ALL_NULL, values=["A"]).value == 0
 
     def test_no_columns_carries_an_error_everywhere(self):
-        from quivra.metrics.validity.sets import (
+        from lydite.metrics.validity.sets import (
             AllowedValues,
             ForbiddenValues,
             enum_check,
@@ -652,7 +652,7 @@ class TestTheSetMetricsFollowTheEmptyInputRule:
     def test_an_empty_criterion_list_is_left_alone(self):
         """Unlike `value_range` with no bound at all (Finding 246), an empty
         list is an explicit statement and each answer to it is true."""
-        from quivra.metrics.validity.sets import (
+        from lydite.metrics.validity.sets import (
             AllowedValues,
             ForbiddenValues,
             enum_check,
@@ -673,7 +673,7 @@ class TestTheStringMetricsDoNotAbortTheRun:
     NUMERIC = pl.LazyFrame({"v": [1, 2, 3]})
 
     def _metrics(self):
-        from quivra.metrics.validity.strings import (
+        from lydite.metrics.validity.strings import (
             LeadingTrailingWhitespace,
             StringLengthRange,
         )
@@ -717,7 +717,7 @@ class TestStringLengthRangeNeedsABound:
     FRAME = pl.LazyFrame({"v": ["a", "abc", "abcdefghij"]})
 
     def _lengths(self, **kwargs):
-        from quivra.metrics.validity.strings import StringLengthRange
+        from lydite.metrics.validity.strings import StringLengthRange
 
         return StringLengthRange()(self.FRAME, **kwargs)
 
@@ -743,7 +743,7 @@ class TestStringLengthRangeNeedsABound:
 
     def test_lengths_are_characters_not_bytes(self):
         """Finding 196 settled this across the length metrics."""
-        from quivra.metrics.validity.strings import StringLengthRange
+        from lydite.metrics.validity.strings import StringLengthRange
 
         # "naïve" is 5 characters and 6 bytes.
         frame = pl.LazyFrame({"v": ["naïve"]})
@@ -751,10 +751,10 @@ class TestStringLengthRangeNeedsABound:
         assert StringLengthRange()(frame, min_length=6).value == 1
 
     def test_the_parameters_are_registered(self):
-        """Neither was declared, so `quivra plugins list` showed no arguments
+        """Neither was declared, so `lydite plugins list` showed no arguments
         for a metric that has two."""
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.registry import get_metric_metadata
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.registry import get_metric_metadata
 
         discover_and_load_all_metrics()
         parameters = get_metric_metadata("string_length_range").parameters
@@ -764,7 +764,7 @@ class TestStringLengthRangeNeedsABound:
 
 class TestLeadingTrailingWhitespaceSemantics:
     def _count(self, values):
-        from quivra.metrics.validity.strings import LeadingTrailingWhitespace
+        from lydite.metrics.validity.strings import LeadingTrailingWhitespace
 
         return LeadingTrailingWhitespace()(pl.LazyFrame({"v": values})).value
 
@@ -797,23 +797,23 @@ class TestBothStringMetricsAreCountsSoZeroIsHonest:
     ALL_NULL = pl.LazyFrame({"v": [None, None]}, schema={"v": pl.String})
 
     def test_string_length_range_reports_zero(self):
-        from quivra.metrics.validity.strings import StringLengthRange
+        from lydite.metrics.validity.strings import StringLengthRange
 
         assert StringLengthRange()(self.ALL_NULL, min_length=1, max_length=5).value == 0
 
     def test_leading_trailing_whitespace_reports_zero(self):
-        from quivra.metrics.validity.strings import LeadingTrailingWhitespace
+        from lydite.metrics.validity.strings import LeadingTrailingWhitespace
 
         assert LeadingTrailingWhitespace()(self.ALL_NULL).value == 0
 
     def test_nulls_are_skipped_rather_than_counted(self):
-        from quivra.metrics.validity.strings import LeadingTrailingWhitespace
+        from lydite.metrics.validity.strings import LeadingTrailingWhitespace
 
         frame = pl.LazyFrame({"v": [" a", None, "b"]}, schema={"v": pl.String})
         assert LeadingTrailingWhitespace()(frame).value == 1
 
     def test_no_columns_is_an_error_in_both(self):
-        from quivra.metrics.validity.strings import (
+        from lydite.metrics.validity.strings import (
             LeadingTrailingWhitespace,
             StringLengthRange,
         )
@@ -853,7 +853,7 @@ class TestFutureDateCheckHandlesTheColumnsItIsGiven:
     FUTURE = datetime(2999, 1, 1)
 
     def _check(self, frame, **kwargs):
-        from quivra.metrics.validity.temporal import FutureDateCheck
+        from lydite.metrics.validity.temporal import FutureDateCheck
 
         return FutureDateCheck()(frame, **kwargs)
 
@@ -934,10 +934,10 @@ class TestFutureDateCheckHandlesTheColumnsItIsGiven:
         assert "2500-01-01" in result.details["reference_date"]
 
     def test_the_parameter_is_registered(self):
-        """It was the reproducibility knob and `quivra plugins list` showed no
+        """It was the reproducibility knob and `lydite plugins list` showed no
         way to set it."""
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.registry import get_metric_metadata
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.registry import get_metric_metadata
 
         discover_and_load_all_metrics()
         parameters = get_metric_metadata("future_date_check").parameters

@@ -25,9 +25,9 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from quivra.capabilities import MetricInputMode
-from quivra.metric_loader import discover_and_load_all_metrics
-from quivra.registry import _REGISTRY
+from lydite.capabilities import MetricInputMode
+from lydite.metric_loader import discover_and_load_all_metrics
+from lydite.registry import _REGISTRY
 
 
 def _runnable_metrics():

@@ -11,17 +11,17 @@ sys.path.append(
     os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../src"))
 )
 
-# Explicitly import quivra.metrics to ensure registration
-from quivra.config import RootConfig
-from quivra.metric_loader import discover_and_load_all_metrics
-from quivra.registry import metric
+# Explicitly import lydite.metrics to ensure registration
+from lydite.config import RootConfig
+from lydite.metric_loader import discover_and_load_all_metrics
+from lydite.registry import metric
 
 
 # Discover and load all metrics before running tests
 @pytest.fixture(scope="function", autouse=True)
 def load_metrics():
     """Discover and load all metrics before tests run."""
-    from quivra import registry as _registry
+    from lydite import registry as _registry
 
     # Skip expensive loader if core metrics are already registered
     if "duplicate_row_count" not in _registry.get_all_metrics():
@@ -159,7 +159,7 @@ class TestCompletenessExceptions:
 
     def test_duplicate_row_count_with_exception(self, monkeypatch):
         """Test DuplicateRowCount error handling."""
-        from quivra.metrics.completeness import DuplicateRowCount
+        from lydite.metrics.completeness import DuplicateRowCount
 
         metric_instance = DuplicateRowCount()
 
@@ -177,7 +177,7 @@ class TestCompletenessExceptions:
 
     def test_column_cardinality_with_exception(self, monkeypatch):
         """Test ColumnCardinality error handling."""
-        from quivra.metrics.completeness import ColumnCardinality
+        from lydite.metrics.completeness import ColumnCardinality
 
         metric_instance = ColumnCardinality()
 

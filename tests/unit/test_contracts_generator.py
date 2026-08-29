@@ -4,7 +4,7 @@ Two defects, both producing a contract that disagrees with the data it was
 generated from.
 
 The null tolerance was a constant - 0.0 / 0.01 / 0.05 by strictness - whatever
-the data looked like. So `quivra contract init` on a column that is half null
+the data looked like. So `lydite contract init` on a column that is half null
 wrote the opposite of what it had just measured::
 
     observed null fraction per column: {'id': 0.0, 'amount': 0.5}
@@ -45,8 +45,8 @@ def half_null_frame():
 
 
 def _contract(df, strictness="moderate"):
-    from quivra.contracts.generator import generate_contract
-    from quivra.infer import SchemaInferer
+    from lydite.contracts.generator import generate_contract
+    from lydite.infer import SchemaInferer
 
     return generate_contract(SchemaInferer().infer(df), name="t", strictness=strictness)
 

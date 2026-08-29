@@ -4,25 +4,25 @@ import polars as pl
 import pytest
 from polars.exceptions import ComputeError
 
-from quivra.config import (
+from lydite.config import (
     DataSourceDefinition,
     DegradationPolicy,
     FileSource,
     JoinRule,
 )
-from quivra.dag import (
+from lydite.dag import (
     _base_frame,
     _execute_join,
     _missing_right_dependency,
     _require_join_columns,
     build_dataset,
 )
-from quivra.errors import ConfigError, DataJoinError
+from lydite.errors import ConfigError, DataJoinError
 
 
 @pytest.fixture
 def mock_load_source():
-    with patch("quivra.dag.load_source") as mock:
+    with patch("lydite.dag.load_source") as mock:
         yield mock
 
 
@@ -199,7 +199,7 @@ def test_execute_join_translates_backend_errors(error, message):
     right = MagicMock(spec=pl.LazyFrame)
 
     with (
-        patch("quivra.dag._require_join_columns", return_value=(left, right)),
+        patch("lydite.dag._require_join_columns", return_value=(left, right)),
         pytest.raises(DataJoinError, match=message),
     ):
         _execute_join(

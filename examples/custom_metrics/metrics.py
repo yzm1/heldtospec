@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import polars as pl
 
-from quivra.log import logger
-from quivra.metric_result import MetricResult
-from quivra.registry import register
+from lydite.log import logger
+from lydite.metric_result import MetricResult
+from lydite.registry import register
 
 
 @register

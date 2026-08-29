@@ -3,8 +3,8 @@ from typing import Any
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
-from quivra.log import logger
-from quivra.output import OutputTarget, register_output
+from lydite.log import logger
+from lydite.output import OutputTarget, register_output
 
 
 @register_output("webhook")

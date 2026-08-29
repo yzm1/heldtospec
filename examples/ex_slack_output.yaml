@@ -1,6 +1,6 @@
 # Slack Webhook Output Example
 #
-# This example demonstrates how to send Quivra validation results to
+# This example demonstrates how to send Lydite validation results to
 # Slack channels using incoming webhooks.
 #
 # Prerequisites:

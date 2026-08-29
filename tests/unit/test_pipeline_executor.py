@@ -3,12 +3,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from quivra.config import AnalysisTask, DataSourceDefinition, RootConfig
-from quivra.config.models import DocumentValidation
-from quivra.errors import QuivraError, TimeoutExpiredError
-from quivra.pipeline_executor import PipelineExecutor
-from quivra.resilience import ResilientExecutor
-from quivra.results import (
+from lydite.config import AnalysisTask, DataSourceDefinition, RootConfig
+from lydite.config.models import DocumentValidation
+from lydite.errors import LyditeError, TimeoutExpiredError
+from lydite.pipeline_executor import PipelineExecutor
+from lydite.resilience import ResilientExecutor
+from lydite.results import (
     DegradationMode,
     ExecutionStatus,
     RunResult,
@@ -38,8 +38,8 @@ def mock_cfg():
     return cfg
 
 
-@patch("quivra.pipeline_executor.build_dataset")
-@patch("quivra.pipeline_executor.run_analysis_task")
+@patch("lydite.pipeline_executor.build_dataset")
+@patch("lydite.pipeline_executor.run_analysis_task")
 def test_executor_success(mock_run_task, mock_build_ds, mock_cfg):
     """Test that executor runs successfully when all tasks pass."""
     mock_build_ds.return_value = MagicMock()  # Mock dataframe
@@ -60,11 +60,11 @@ def test_executor_success(mock_run_task, mock_build_ds, mock_cfg):
     assert result.tasks[1].is_success
 
 
-from quivra.config.models import DegradationPolicy
+from lydite.config.models import DegradationPolicy
 
 
-@patch("quivra.pipeline_executor.build_dataset")
-@patch("quivra.pipeline_executor.run_analysis_task")
+@patch("lydite.pipeline_executor.build_dataset")
+@patch("lydite.pipeline_executor.run_analysis_task")
 def test_executor_partial_failure(mock_run_task, mock_build_ds, mock_cfg):
     """Test that executor continues on failure when ALLOW_PARTIAL is set."""
     mock_build_ds.return_value = MagicMock()
@@ -92,7 +92,7 @@ def test_executor_partial_failure(mock_run_task, mock_build_ds, mock_cfg):
     # First task fails, second succeeds
     def side_effect(task_config, *args, **kwargs):
         if task_config.name == "task1":
-            raise QuivraError("Task 1 failed")
+            raise LyditeError("Task 1 failed")
         return ([{"metric": "m1", "value": 1}], 0, [])
 
     mock_run_task.side_effect = side_effect
@@ -118,8 +118,8 @@ def test_executor_partial_failure(mock_run_task, mock_build_ds, mock_cfg):
     assert t2.is_success
 
 
-@patch("quivra.pipeline_executor.build_dataset")
-@patch("quivra.pipeline_executor.run_analysis_task")
+@patch("lydite.pipeline_executor.build_dataset")
+@patch("lydite.pipeline_executor.run_analysis_task")
 def test_executor_strict_failure(mock_run_task, mock_build_ds, mock_cfg):
     """Test that executor stops on failure when STRICT is set."""
     mock_build_ds.return_value = MagicMock()
@@ -127,7 +127,7 @@ def test_executor_strict_failure(mock_run_task, mock_build_ds, mock_cfg):
     # First task fails
     def side_effect(task_config, *args, **kwargs):
         if task_config.name == "task1":
-            raise QuivraError("Task 1 failed")
+            raise LyditeError("Task 1 failed")
         return ([], 0, [])
 
     mock_run_task.side_effect = side_effect
@@ -145,7 +145,7 @@ def test_executor_strict_failure(mock_run_task, mock_build_ds, mock_cfg):
     # For now, just checking status is FAILURE.
 
 
-@patch("quivra.pipeline_executor.build_dataset")
+@patch("lydite.pipeline_executor.build_dataset")
 def test_executor_datasource_failure(mock_build_ds, mock_cfg):
     """Test handling of data source build failure."""
     mock_build_ds.side_effect = Exception("DS Build Failed")
@@ -314,7 +314,7 @@ def test_document_failure_is_recorded_or_aborts_by_policy(abort_on_record):
     results: list[TaskResult] = []
 
     with patch(
-        "quivra.pipeline_executor.validate_document", side_effect=ValueError("invalid")
+        "lydite.pipeline_executor.validate_document", side_effect=ValueError("invalid")
     ):
         aborted = executor._run_document_tasks(
             config, resilient, results, [], 0.0, None, None

@@ -50,7 +50,7 @@ validate:
 
 class TestTheGeneratedTaskAppearsOnce:
     def test_single_file(self, tmp_path, csv):
-        from quivra.cli.config_loader import load_configs_from_paths
+        from lydite.cli.config_loader import load_configs_from_paths
 
         names = [
             t.name
@@ -59,7 +59,7 @@ class TestTheGeneratedTaskAppearsOnce:
         assert names == ["t", "t_table_checks"], names
 
     def test_merge_of_two_files(self, tmp_path, csv):
-        from quivra.cli.config_loader import load_configs_from_paths
+        from lydite.cli.config_loader import load_configs_from_paths
 
         other = tmp_path / "b.yaml"
         other.write_text(
@@ -75,7 +75,7 @@ class TestTheGeneratedTaskAppearsOnce:
         assert names == ["t", "t_table_checks"], names
 
     def test_via_extends(self, tmp_path, csv):
-        from quivra.cli.config_loader import load_configs_from_paths
+        from lydite.cli.config_loader import load_configs_from_paths
 
         _config(tmp_path, csv)
         child = tmp_path / "child.yaml"
@@ -85,28 +85,28 @@ class TestTheGeneratedTaskAppearsOnce:
 
     def test_the_metric_runs_once(self, tmp_path, csv):
         """Names alone would not catch a task that ran twice."""
-        import quivra
+        import lydite
 
-        result = quivra.validate(_config(tmp_path, csv))
+        result = lydite.validate(_config(tmp_path, csv))
         rows = result.results.filter(result.results["metric"] == "row_count")
         assert rows.height == 1, f"row_count produced {rows.height} rows"
 
 
 class TestThresholdsTravelWithTheMetrics:
     def test_a_threshold_on_a_table_metric_is_enforced(self, tmp_path, csv):
-        import quivra
+        import lydite
 
         cfg = _config(tmp_path, csv, "    thresholds: {row_count: {min: 100}}\n")
-        result = quivra.validate(cfg)
+        result = lydite.validate(cfg)
         assert len(result.violations) == 1, (
             "a min threshold of 100 against a row count of 3 did not fire"
         )
 
     def test_it_matches_the_hand_written_equivalent(self, tmp_path, csv):
         """The shorthand must not be a weaker check than writing it out."""
-        import quivra
+        import lydite
 
-        shorthand = quivra.validate(
+        shorthand = lydite.validate(
             _config(tmp_path, csv, "    thresholds: {row_count: {min: 100}}\n")
         )
         hand = tmp_path / "hand.yaml"
@@ -123,17 +123,17 @@ validate:
 """,
             encoding="utf-8",
         )
-        assert len(shorthand.violations) == len(quivra.validate(hand).violations)
-        assert shorthand.exit_code == quivra.validate(hand).exit_code
+        assert len(shorthand.violations) == len(lydite.validate(hand).violations)
+        assert shorthand.exit_code == lydite.validate(hand).exit_code
 
     def test_a_threshold_for_another_metric_stays_with_the_parent(self, tmp_path, csv):
         """Only thresholds naming a `table:` metric move."""
-        import quivra
+        import lydite
 
         cfg = _config(
             tmp_path, csv, "    thresholds: {column_null_percentage: {max: -1}}\n"
         )
-        result = quivra.validate(cfg)
+        result = lydite.validate(cfg)
         assert len(result.violations) == 1
         assert result.violations[0]["metric"] == "column_null_percentage"
 
@@ -147,14 +147,14 @@ class TestValidatorsAreNotSilent:
     fails a `min_value: 100` gate on `row_count`."""
 
     def test_declaring_validators_now_enforces_them(self, tmp_path, csv):
-        import quivra
+        import lydite
 
         cfg = _config(
             tmp_path,
             csv,
             "    validators:\n      row_count: {type: min, params: {min_value: 100}}\n",
         )
-        result = quivra.validate(cfg)
+        result = lydite.validate(cfg)
 
         assert len(result.violations) == 1, (
             "a declared validator gate did not fail a run it should fail"
@@ -165,19 +165,19 @@ class TestValidatorsAreNotSilent:
         assert violation["threshold"] == 100
 
     def test_a_satisfied_validator_leaves_the_run_clean(self, tmp_path, csv):
-        import quivra
+        import lydite
 
         cfg = _config(
             tmp_path,
             csv,
             "    validators:\n      row_count: {type: min, params: {min_value: 1}}\n",
         )
-        assert quivra.validate(cfg).violations == []
+        assert lydite.validate(cfg).violations == []
 
     def test_nothing_claims_validators_are_unapplied_any_more(
         self, tmp_path, csv, caplog
     ):
-        import quivra
+        import lydite
 
         cfg = _config(
             tmp_path,
@@ -185,5 +185,5 @@ class TestValidatorsAreNotSilent:
             "    validators:\n      row_count: {type: min, params: {min_value: 1}}\n",
         )
         with caplog.at_level("WARNING"):
-            quivra.validate(cfg)
+            lydite.validate(cfg)
         assert "NOT applied" not in caplog.text

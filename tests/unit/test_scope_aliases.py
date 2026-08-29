@@ -1,8 +1,8 @@
 import pytest
 from pydantic import ValidationError
 
-from quivra.config import AnalysisTask
-from quivra.scopes.strategies import (
+from lydite.config import AnalysisTask
+from lydite.scopes.strategies import (
     ColumnGlobalScope,
     GroupedColumnIterativeScope,
     PredictorTargetCorrelationScope,

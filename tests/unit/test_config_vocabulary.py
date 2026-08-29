@@ -1,4 +1,4 @@
-from quivra.config.models import RootConfig
+from lydite.config.models import RootConfig
 
 
 def test_new_vocabulary_sources():

@@ -1,4 +1,4 @@
-"""GX `mostly` is a fraction; quivra percentage metrics are 0-100.
+"""GX `mostly` is a fraction; lydite percentage metrics are 0-100.
 
 Every assertion in this file that changed had asserted the defect. `mostly:
 0.9` became a threshold of `0.9` or `0.1` against metrics that return::
@@ -28,7 +28,7 @@ apart - see test_generator.py.
 
 import pytest
 
-from quivra.migrate.gx.mappings import ExpectationMapper
+from lydite.migrate.gx.mappings import ExpectationMapper
 
 
 class TestMostlyIsScaledToAPercentage:
@@ -66,8 +66,8 @@ class TestMostlyIsScaledToAPercentage:
         copied from the mapping."""
         import polars as pl
 
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.registry import get_all_metrics
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.registry import get_all_metrics
 
         discover_and_load_all_metrics()
         # 9 of 10 non-null: GX `mostly: 0.9` is exactly satisfied.
@@ -95,8 +95,8 @@ class TestInSetUsesThePercentageMetric:
         """Pinning the sibling's contract so the two cannot drift apart."""
         import polars as pl
 
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.registry import get_all_metrics
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.registry import get_all_metrics
 
         discover_and_load_all_metrics()
         metrics = get_all_metrics()
@@ -126,8 +126,8 @@ class TestRangeCheckEmitsOnlyDeclaredParameters:
 
     def test_every_emitted_parameter_is_one_the_metric_declares(self):
         """The property, over every mapping in the registry."""
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.registry import get_all_metrics, get_metric_metadata
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.registry import get_all_metrics, get_metric_metadata
 
         discover_and_load_all_metrics()
         registry = get_all_metrics()

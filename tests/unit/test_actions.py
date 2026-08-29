@@ -3,14 +3,14 @@ from dataclasses import FrozenInstanceError
 import polars as pl
 import pytest
 
-from quivra.actions import (
+from lydite.actions import (
     ResultAction,
     configured_output_actions,
     execute_result_actions,
 )
-from quivra.api import ValidationResult
-from quivra.errors import ConfigError, ExitCode, OperationCancelledError
-from quivra.retry import RetryPolicy
+from lydite.api import ValidationResult
+from lydite.errors import ConfigError, ExitCode, OperationCancelledError
+from lydite.retry import RetryPolicy
 
 
 def _result(exit_code: ExitCode = ExitCode.SUCCESS) -> ValidationResult:
@@ -173,7 +173,7 @@ def test_cancellation_is_recorded_promoted_and_propagated():
 
 
 def test_configured_outputs_resolve_before_execution(monkeypatch):
-    from quivra.output.registry import output_registry
+    from lydite.output.registry import output_registry
 
     monkeypatch.setattr(
         output_registry,
@@ -187,7 +187,7 @@ def test_configured_outputs_resolve_before_execution(monkeypatch):
 
 
 def test_configured_output_policy_is_not_leaked_to_the_plugin(monkeypatch):
-    from quivra.output.registry import output_registry
+    from lydite.output.registry import output_registry
 
     observed: list[tuple[ValidationResult, dict[str, object]]] = []
 
@@ -227,7 +227,7 @@ def test_configured_output_policy_is_not_leaked_to_the_plugin(monkeypatch):
     ],
 )
 def test_malformed_configured_output_policy_fails_closed(config, message, monkeypatch):
-    from quivra.output.registry import output_registry
+    from lydite.output.registry import output_registry
 
     monkeypatch.setattr(output_registry, "get", lambda name: object)
     with pytest.raises(ConfigError, match=message):

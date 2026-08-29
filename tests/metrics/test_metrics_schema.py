@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from quivra.metrics.schema_checks import (
+from lydite.metrics.schema_checks import (
     ColumnExistence,
     NoExtraColumns,
     RowCountRange,
@@ -325,7 +325,7 @@ class TestTheDriftScoreStaysInsideItsDocumentedRange:
     def _drift(self, reference, current_columns):
         import polars as pl
 
-        from quivra.metrics.schema_checks import schema_drift
+        from lydite.metrics.schema_checks import schema_drift
 
         frame = pl.LazyFrame({name: [1] for name in current_columns})
         return schema_drift(frame, reference_schema=reference)
@@ -383,7 +383,7 @@ class TestTypeSpellingsThatAConfigWouldReasonablyUse:
     def test_every_reasonable_spelling_of_a_string_column_matches(self, spelling):
         import polars as pl
 
-        from quivra.metrics.schema_checks import SchemaMatch
+        from lydite.metrics.schema_checks import SchemaMatch
 
         frame = pl.LazyFrame({"s": ["x"]})
         assert SchemaMatch()(frame, expected_schema={"s": spelling}).value == 1.0
@@ -394,7 +394,7 @@ class TestTypeSpellingsThatAConfigWouldReasonablyUse:
     def test_every_reasonable_spelling_of_an_int_column_matches(self, spelling):
         import polars as pl
 
-        from quivra.metrics.schema_checks import SchemaMatch
+        from lydite.metrics.schema_checks import SchemaMatch
 
         frame = pl.LazyFrame({"i": [1]})
         assert SchemaMatch()(frame, expected_schema={"i": spelling}).value == 1.0
@@ -405,7 +405,7 @@ class TestTypeSpellingsThatAConfigWouldReasonablyUse:
     def test_every_reasonable_spelling_of_a_float_column_matches(self, spelling):
         import polars as pl
 
-        from quivra.metrics.schema_checks import SchemaMatch
+        from lydite.metrics.schema_checks import SchemaMatch
 
         frame = pl.LazyFrame({"f": [1.0]})
         assert SchemaMatch()(frame, expected_schema={"f": spelling}).value == 1.0
@@ -415,7 +415,7 @@ class TestTypeSpellingsThatAConfigWouldReasonablyUse:
         mismatches."""
         import polars as pl
 
-        from quivra.metrics.schema_checks import SchemaMatch
+        from lydite.metrics.schema_checks import SchemaMatch
 
         result = SchemaMatch()(
             pl.LazyFrame({"i": [1]}), expected_schema={"i": "String"}
@@ -428,7 +428,7 @@ class TestTypeSpellingsThatAConfigWouldReasonablyUse:
         without editing the alias table, because its own name always works."""
         import polars as pl
 
-        from quivra.metrics.schema_checks import _normalize_type
+        from lydite.metrics.schema_checks import _normalize_type
 
         simple = [
             pl.Int8,
@@ -452,7 +452,7 @@ class TestTypeSpellingsThatAConfigWouldReasonablyUse:
 
     def test_an_alias_never_maps_two_different_dtypes_together(self):
         """A table that collapsed Int32 and Int64 would hide real drift."""
-        from quivra.metrics.schema_checks import TYPE_ALIASES, _normalize_type
+        from lydite.metrics.schema_checks import TYPE_ALIASES, _normalize_type
 
         assert _normalize_type("i32") != _normalize_type("i64")
         assert _normalize_type("f32") != _normalize_type("f64")
@@ -465,7 +465,7 @@ class TestSchemaMatchChecksOneDirectionOnly:
         """Documented now: use `no_extra_columns` for the other half."""
         import polars as pl
 
-        from quivra.metrics.schema_checks import SchemaMatch
+        from lydite.metrics.schema_checks import SchemaMatch
 
         frame = pl.LazyFrame({"a": [1], "surprise": [2]})
         assert SchemaMatch()(frame, expected_schema={"a": "Int64"}).value == 1.0
@@ -473,7 +473,7 @@ class TestSchemaMatchChecksOneDirectionOnly:
     def test_no_extra_columns_catches_what_schema_match_ignores(self):
         import polars as pl
 
-        from quivra.metrics.schema_checks import NoExtraColumns
+        from lydite.metrics.schema_checks import NoExtraColumns
 
         frame = pl.LazyFrame({"a": [1], "surprise": [2]})
         result = NoExtraColumns()(frame, allowed_columns=["a"])
@@ -485,7 +485,7 @@ class TestSchemaMatchChecksOneDirectionOnly:
         failure, and both live in this file."""
         import polars as pl
 
-        from quivra.metrics.schema_checks import RowCountRange, SchemaMatch
+        from lydite.metrics.schema_checks import RowCountRange, SchemaMatch
 
         frame = pl.LazyFrame({"a": ["not an int"]})
         assert SchemaMatch()(frame, expected_schema={"a": "Int64"}).value == 0.0

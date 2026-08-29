@@ -6,8 +6,8 @@ import sys
 import pytest
 
 
-def run_quivra_cli(*args, env=None, cwd=None):
-    cmd = [sys.executable, "-m", "quivra"] + list(args)
+def run_lydite_cli(*args, env=None, cwd=None):
+    cmd = [sys.executable, "-m", "lydite"] + list(args)
     # Merge env
     run_env = os.environ.copy()
     run_env["PYTHONIOENCODING"] = "utf-8"
@@ -25,7 +25,7 @@ def test_custom_metric_execution(tmp_path):
     # 1. Create custom metric file
     metric_file = tmp_path / "my_custom_metrics.py"
     metric_file.write_text("""
-from quivra.registry import register
+from lydite.registry import register
 
 @register(description="Returns 42")
 def my_custom_metric(data):
@@ -61,7 +61,7 @@ analysis_tasks:
     # Add tmp_path to PYTHONPATH so my_custom_metrics can be imported
     env = {"PYTHONPATH": str(tmp_path) + os.pathsep + os.environ.get("PYTHONPATH", "")}
 
-    result = run_quivra_cli("-c", str(config_file), "--format", "json", env=env)
+    result = run_lydite_cli("-c", str(config_file), "--format", "json", env=env)
 
     assert result.returncode == 0, f"CLI failed: {result.stderr}"
 

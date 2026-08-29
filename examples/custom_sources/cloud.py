@@ -51,9 +51,9 @@ except ImportError as exc:
         "Install with: pip install fsspec s3fs gcsfs"
     ) from exc
 
-from quivra.config import DataSourceDefinition, FileSource
-from quivra.ingest.registry import register_source
-from quivra.log import logger
+from lydite.config import DataSourceDefinition, FileSource
+from lydite.ingest.registry import register_source
+from lydite.log import logger
 
 
 def _load_from_fsspec(
@@ -237,4 +237,4 @@ analysis_tasks:
     print("  - Wildcard support: *.parquet, data/2024-*/*.csv")
     print("  - Auto format detection from file extension")
     print("  - Multi-file concatenation")
-    print("  - Seamless integration with Quivra pipeline")
+    print("  - Seamless integration with Lydite pipeline")

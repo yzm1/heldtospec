@@ -9,9 +9,9 @@ from unittest.mock import MagicMock
 import polars as pl
 import pytest
 
-from quivra.config import FileSource
-from quivra.errors import DataIngestError, RemoteSourceError
-from quivra.ingest import clear_file_cache, load_source
+from lydite.config import FileSource
+from lydite.errors import DataIngestError, RemoteSourceError
+from lydite.ingest import clear_file_cache, load_source
 
 
 @pytest.fixture(autouse=True)
@@ -20,7 +20,7 @@ def clear_ingest_cache():
     clear_file_cache()
 
     # Disable schema cache for integration tests
-    from quivra.schema_cache import SCHEMA_CACHE
+    from lydite.schema_cache import SCHEMA_CACHE
 
     old_enabled = SCHEMA_CACHE.enabled
     SCHEMA_CACHE.enabled = False

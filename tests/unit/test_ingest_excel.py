@@ -3,9 +3,9 @@ from unittest.mock import patch
 import polars as pl
 import pytest
 
-from quivra.errors import DataIngestError
-from quivra.ingest.excel import read_excel
-from quivra.ingest.loaders import get_loader
+from lydite.errors import DataIngestError
+from lydite.ingest.excel import read_excel
+from lydite.ingest.loaders import get_loader
 
 
 def test_read_excel_simple(tmp_path):
@@ -57,7 +57,7 @@ def test_read_excel_missing_dependency():
             read_excel("test.xlsx")
 
         assert "Missing dependencies" in str(excinfo.value)
-        assert "pip install quivra[excel]" in str(excinfo.value)
+        assert "pip install lydite[excel]" in str(excinfo.value)
 
 
 def test_read_excel_generic_error():

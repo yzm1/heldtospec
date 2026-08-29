@@ -25,9 +25,9 @@ classification from a wrong one - but it makes an *unconsidered* one impossible,
 which is the failure mode that produced 411.
 """
 
-from quivra.capabilities import MetricInputMode
-from quivra.metric_loader import discover_and_load_all_metrics
-from quivra.registry import _REGISTRY, clear_registry, register
+from lydite.capabilities import MetricInputMode
+from lydite.metric_loader import discover_and_load_all_metrics
+from lydite.registry import _REGISTRY, clear_registry, register
 
 # Every metric that consumes a whole slice. Adding a metric to the registry
 # fails the count assertion below; classify it here (or leave it COLUMN

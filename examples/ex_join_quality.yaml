@@ -1,7 +1,7 @@
 # Example: Multi-dataset join quality
 #
 # Run:
-#   quivra -c examples/ex_join_quality.yaml
+#   lydite -c examples/ex_join_quality.yaml
 #
 # This example joins the repo's sample CSV and JSON on `id`.
 

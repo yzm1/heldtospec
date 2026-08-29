@@ -1,10 +1,10 @@
 # Example: Threshold-based quality gates for CI/CD
 #
 # Run:
-#   quivra -c examples/ex_ci_gates.yaml
+#   lydite -c examples/ex_ci_gates.yaml
 #
 # CI usage idea:
-#   quivra -c examples/ex_ci_gates.yaml --format json --out quivra_results.json
+#   lydite -c examples/ex_ci_gates.yaml --format json --out lydite_results.json
 #   echo "Exit code: $?"   # 3 indicates a threshold violation
 
 sources:

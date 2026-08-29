@@ -19,17 +19,17 @@ interrupted.
 import polars as pl
 import pytest
 
-from quivra.cancellation import CancellationToken
-from quivra.config import AnalysisTask
-from quivra.errors import OperationCancelledError, TimeoutExpiredError
-from quivra.evaluator import (
+from lydite.cancellation import CancellationToken
+from lydite.config import AnalysisTask
+from lydite.errors import OperationCancelledError, TimeoutExpiredError
+from lydite.evaluator import (
     EVALUATION_HANDLERS,
     _evaluate_iterative_column_metrics,
     _evaluate_predictor_target,
     _evaluate_slice_aggregate,
 )
-from quivra.metric_loader import discover_and_load_all_metrics
-from quivra.timeout import TimeoutContext
+from lydite.metric_loader import discover_and_load_all_metrics
+from lydite.timeout import TimeoutContext
 
 discover_and_load_all_metrics()
 

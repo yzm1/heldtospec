@@ -57,7 +57,7 @@ def _run(tmp_path, data, outputs):
         encoding="utf-8",
     )
     completed = subprocess.run(
-        [sys.executable, "-m", "quivra", "-c", str(config)],
+        [sys.executable, "-m", "lydite", "-c", str(config)],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,

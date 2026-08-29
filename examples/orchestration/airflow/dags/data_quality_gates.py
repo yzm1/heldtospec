@@ -26,7 +26,7 @@ def extract_source_data():
 
 def validate_source_data():
     """Validate raw data before processing."""
-    from quivra import validate
+    from lydite import validate
 
     config_path = Path(__file__).parent.parent / "config" / "customers_validation.yaml"
     logger.info(f"Validating source data with config: {config_path}")
@@ -67,7 +67,7 @@ def transform_data():
 
 def validate_transformed_data(**context):
     """Validate transformed data and decide next step."""
-    from quivra import validate
+    from lydite import validate
 
     config_path = Path(__file__).parent.parent / "config" / "orders_validation.yaml"
     logger.info(f"Validating transformed data with config: {config_path}")
@@ -148,7 +148,7 @@ with DAG(
     schedule_interval="@daily",
     start_date=datetime(2024, 1, 1),
     catchup=False,
-    tags=["data-quality", "quivra", "example", "advanced"],
+    tags=["data-quality", "lydite", "example", "advanced"],
 ) as dag:
     # Extraction phase
     extract_source = PythonOperator(

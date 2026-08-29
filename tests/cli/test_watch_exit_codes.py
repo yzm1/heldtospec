@@ -1,4 +1,4 @@
-"""`quivra watch` must report what happened through its exit code.
+"""`lydite watch` must report what happened through its exit code.
 
 `learn_baselines` and `show_status` returned None while `main.py` called
 `sys.exit(0)` - the last two of seven dispatch sites that discarded their
@@ -6,7 +6,7 @@ handler's result. So "no history to learn from" reported success, and a script
 running `watch learn` before `watch run` had no way to tell that nothing was
 learned and the later comparison would find nothing.
 
-Bare `quivra watch` also fell past the dispatch into the main pipeline path and
+Bare `lydite watch` also fell past the dispatch into the main pipeline path and
 reported `-c/--config required for pipeline execution` - an error about a flag
 the user never asked for - because its subparsers lacked `required=True`.
 """
@@ -16,8 +16,8 @@ import json
 
 import pytest
 
-from quivra.cli.watch import learn_baselines, show_status
-from quivra.errors import ExitCode
+from lydite.cli.watch import learn_baselines, show_status
+from lydite.errors import ExitCode
 
 
 def _learn_args(history_dir, min_samples=10):
@@ -41,9 +41,9 @@ def _write_history(directory, *, count, metric="row_count", value=lambda i: 100 
 
 @pytest.fixture(autouse=True)
 def isolated_baselines(tmp_path, monkeypatch):
-    """Keep the real ~/.quivra/baselines out of these tests."""
-    import quivra.cli.watch as watch_mod
-    from quivra.anomaly.baseline import BaselineStore
+    """Keep the real ~/.lydite/baselines out of these tests."""
+    import lydite.cli.watch as watch_mod
+    from lydite.anomaly.baseline import BaselineStore
 
     store = BaselineStore(storage_path=str(tmp_path / "baselines"))
     monkeypatch.setattr(watch_mod, "BaselineStore", lambda *a, **k: store)
@@ -121,8 +121,8 @@ class TestStatus:
 
 
 def test_watch_requires_a_subcommand():
-    """Bare `quivra watch` used to report a pipeline flag error instead."""
-    from quivra.cli.parser import create_parser
+    """Bare `lydite watch` used to report a pipeline flag error instead."""
+    from lydite.cli.parser import create_parser
 
     parser = create_parser()
     subparsers = next(

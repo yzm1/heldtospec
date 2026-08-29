@@ -1,6 +1,6 @@
 import pytest
 
-from quivra.config.loader import ConfigLoader
+from lydite.config.loader import ConfigLoader
 
 
 @pytest.fixture

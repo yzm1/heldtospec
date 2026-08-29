@@ -7,7 +7,7 @@
 # - Basic data quality metrics across all columns
 #
 # Run (from repo root):
-#   quivra -c examples/real-world/ecommerce/config.yaml
+#   lydite -c examples/real-world/ecommerce/config.yaml
 #
 # The sample data intentionally contains some quality issues:
 # - Row 11: Missing customer_id (null)

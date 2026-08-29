@@ -12,8 +12,8 @@ markup into the notebook of whoever validates it.
 import polars as pl
 import pytest
 
-from quivra.api import ValidationResult
-from quivra.results import ExecutionStatus, RunResult, TaskResult
+from lydite.api import ValidationResult
+from lydite.results import ExecutionStatus, RunResult, TaskResult
 
 PAYLOAD = "<img src=x onerror=alert(1)>"
 ESCAPED = "&lt;img"

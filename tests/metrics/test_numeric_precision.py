@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from quivra.metrics.validity_checks import numeric_precision
+from lydite.metrics.validity_checks import numeric_precision
 
 
 def test_numeric_precision_basic():

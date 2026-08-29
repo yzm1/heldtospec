@@ -2,7 +2,7 @@
 
 argparse applies a subparser's defaults *after* the parent has parsed, so any
 flag declared in both places has the subparser's default overwrite whatever the
-root already stored. Finding 469 was one instance: `quivra -c config.yaml doctor`
+root already stored. Finding 469 was one instance: `lydite -c config.yaml doctor`
 silently discarded the config and reported a clean bill of health.
 
 This sweeps every such collision so the next one is found by a test rather than
@@ -16,12 +16,12 @@ by a user. There are nine, and they fall into three groups:
   a clear error rather than a wrong answer. Verified, not fixed.
 * **`--format` on `generate`, `diff` and `profile`** — each declares its own with
   narrower choices, and a root `--format` given first is accepted and discarded:
-  `quivra --format json diff a b` renders console output. A real papercut, and
+  `lydite --format json diff a b` renders console output. A real papercut, and
   deliberately **not** fixed. See the audit log; the note below records why.
 
 Why `--format` is left alone. The fix is `default=argparse.SUPPRESS` on all four
 declarations, plus tracking whether the root flag was explicit so a plain
-`quivra diff a b` does not inherit the root default `table` — which no subcommand
+`lydite diff a b` does not inherit the root default `table` — which no subcommand
 here can produce. That was implemented, and
 `tests/unit/cli/test_parser_consistency.py` rejected it: a flag's stated default
 must match the parser's, and a default must be among its choices. `SUPPRESS`
@@ -34,7 +34,7 @@ import argparse
 
 import pytest
 
-from quivra.cli.parser import create_parser
+from lydite.cli.parser import create_parser
 
 
 def _collisions():

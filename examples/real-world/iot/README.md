@@ -1,6 +1,6 @@
 # IoT Sensor Data Validation Example
 
-This example demonstrates data quality validation for IoT/sensor time-series data using Quivra.
+This example demonstrates data quality validation for IoT/sensor time-series data using Lydite.
 
 ## Overview
 
@@ -41,10 +41,10 @@ From the repository root:
 
 ```bash
 # Run validation
-quivra -c examples/real-world/iot/config.yaml
+lydite -c examples/real-world/iot/config.yaml
 
 # Output as JSON
-quivra -c examples/real-world/iot/config.yaml --format json --out results.json
+lydite -c examples/real-world/iot/config.yaml --format json --out results.json
 ```
 
 ## Expected Results

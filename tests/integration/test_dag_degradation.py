@@ -2,10 +2,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from quivra.config import DataSourceDefinition, FileSource, JoinRule
-from quivra.config.models import DegradationPolicy
-from quivra.dag import build_dataset
-from quivra.errors import DataJoinError
+from lydite.config import DataSourceDefinition, FileSource, JoinRule
+from lydite.config.models import DegradationPolicy
+from lydite.dag import build_dataset
+from lydite.errors import DataJoinError
 
 
 def test_build_dataset_sequential_fail_strict(tmp_path):

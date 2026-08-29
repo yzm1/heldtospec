@@ -21,7 +21,7 @@ from hypothesis import strategies as st
 def test_data_dir_session(tmp_path_factory):
     """Session-scoped temporary directory for generating test data."""
     return tmp_path_factory.mktemp(
-        "quivra_test_data_session"
+        "lydite_test_data_session"
     )  # Added _session for clarity
 
 
@@ -303,7 +303,7 @@ def registry_cleanup():
             # Test will automatically clean up after
     """
     # Import here to avoid circular dependencies
-    from quivra.registry import _REGISTRY
+    from lydite.registry import _REGISTRY
 
     # Save current state
     original_registry = _REGISTRY.copy()
@@ -442,7 +442,7 @@ def sample_config_with_views() -> dict:
 @pytest.fixture
 def mock_metric_result():
     """Factory for creating mock MetricResult objects."""
-    from quivra.metric_result import MetricResult
+    from lydite.metric_result import MetricResult
 
     def _create(
         value: float | int | str | bool = 1.0,
@@ -584,7 +584,7 @@ def st_valid_config(draw):
 def _restore_logging_state():
     """Undo any logging reconfiguration a test performs.
 
-    `quivra.log.configure_logging` sets `logger.propagate = False` and installs
+    `lydite.log.configure_logging` sets `logger.propagate = False` and installs
     its own handlers with `basicConfig(force=True)`. That is correct for the CLI
     - it stops double-logging through root - and poisonous for a test session:
     `caplog` attaches to the *root* logger, so once a test has run the CLI's
@@ -597,13 +597,13 @@ def _restore_logging_state():
     test fixes the whole class rather than whichever test happened to be the
     poisoner today.
     """
-    quivra_logger = logging.getLogger("quivra")
+    lydite_logger = logging.getLogger("lydite")
     root = logging.getLogger()
     saved = (
-        quivra_logger.handlers[:],
-        quivra_logger.propagate,
-        quivra_logger.level,
-        quivra_logger.disabled,
+        lydite_logger.handlers[:],
+        lydite_logger.propagate,
+        lydite_logger.level,
+        lydite_logger.disabled,
         root.handlers[:],
         root.level,
     )
@@ -624,17 +624,17 @@ def _restore_logging_state():
     # came back empty and 35 assertions about warnings that *were* emitted
     # failed. Level and propagation both have to be permissive; `caplog` and its
     # `at_level` then decide what is actually captured.
-    quivra_logger.propagate = True
-    quivra_logger.setLevel(logging.DEBUG)
-    quivra_logger.disabled = False
+    lydite_logger.propagate = True
+    lydite_logger.setLevel(logging.DEBUG)
+    lydite_logger.disabled = False
     try:
         yield
     finally:
         (
-            quivra_logger.handlers[:],
-            quivra_logger.propagate,
-            quivra_logger.level,
-            quivra_logger.disabled,
+            lydite_logger.handlers[:],
+            lydite_logger.propagate,
+            lydite_logger.level,
+            lydite_logger.disabled,
             root.handlers[:],
             root.level,
         ) = saved

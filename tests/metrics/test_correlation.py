@@ -3,7 +3,7 @@
 import polars as pl
 import pytest
 
-from quivra.metrics.correlation import pearson_r
+from lydite.metrics.correlation import pearson_r
 
 
 def _xy(x_cols: dict, y_vals: list, y_name: str = "target"):
@@ -82,8 +82,8 @@ def test_min_abs_correlation_gate_passes_strong_relationship():
 
 
 def test_registered_in_metric_registry():
-    from quivra.metric_loader import discover_and_load_all_metrics
-    from quivra.registry import get_metric_metadata
+    from lydite.metric_loader import discover_and_load_all_metrics
+    from lydite.registry import get_metric_metadata
 
     discover_and_load_all_metrics()
     meta = get_metric_metadata("pearson_r")
@@ -143,8 +143,8 @@ class TestTheValueDoesNotDependOnTheShapeOfTheFrame:
             assert details["correlations"]["a"] == pytest.approx(-1.0)
 
     def test_a_min_rule_now_behaves_the_same_either_way(self):
-        from quivra.config import ThresholdRule
-        from quivra.validation.thresholds import check_thresholds
+        from lydite.config import ThresholdRule
+        from lydite.validation.thresholds import check_thresholds
 
         for extra in (None, {"b": [1.0, 9.0, 2.0, 8.0, 3.0]}):
             value, _ = self._value(extra)

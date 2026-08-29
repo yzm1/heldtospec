@@ -6,7 +6,7 @@ webhook URLs. Several common credential forms passed through it untouched:
 
 - `token=`, `api_key=`, `apikey=`, `access_key=` - unhandled entirely.
 - `AccountKey=` / `SharedAccessKey=` - the form Azure storage connection
-  strings use, and quivra ships an `azure` extra.
+  strings use, and lydite ships an `azure` extra.
 - URL passwords containing `@` were only partly masked, because the pattern
   matched `[^@]+` and stopped at the first `@`:
   `mysql://admin:p@ssw0rd@host/db` -> `admin:****@ssw0rd@host/db`.
@@ -16,7 +16,7 @@ webhook URLs. Several common credential forms passed through it untouched:
 
 import pytest
 
-from quivra.errors import _mask_credentials
+from lydite.errors import _mask_credentials
 
 SECRET = "sUp3rS3cr3tV4lue"
 
@@ -76,13 +76,13 @@ def test_empty_string_is_safe():
 )
 def test_teams_webhook_urls_are_masked(url):
     """Both Teams webhook domains are live, and the URL *is* the credential."""
-    from quivra.output.teams import _mask_webhook_url
+    from lydite.output.teams import _mask_webhook_url
 
     assert "SECRETTOKEN" not in _mask_webhook_url(url)
 
 
 def test_slack_webhook_url_is_masked():
-    from quivra.output.slack import _mask_webhook_url
+    from lydite.output.slack import _mask_webhook_url
 
     url = "https://hooks.slack.com/services/T000/B000/SECRETTOKEN"
     assert "SECRETTOKEN" not in _mask_webhook_url(url)
@@ -90,7 +90,7 @@ def test_slack_webhook_url_is_masked():
 
 def test_database_connection_error_masks_its_connection_string():
     """The error detail path is how a real credential would reach a log."""
-    from quivra.errors import DatabaseConnectionError
+    from lydite.errors import DatabaseConnectionError
 
     err = DatabaseConnectionError(
         "could not connect",

@@ -3,15 +3,15 @@ from unittest.mock import MagicMock, patch
 import polars as pl
 import pytest
 
-from quivra.config import (
+from lydite.config import (
     AnalysisTask,
     ColumnMetricRule,
     DataSourceDefinition,
     RootConfig,
 )
-from quivra.errors import DataIngestError
-from quivra.registry import MetricMetadata
-from quivra.validator import validate_config
+from lydite.errors import DataIngestError
+from lydite.registry import MetricMetadata
+from lydite.validator import validate_config
 
 
 @pytest.fixture
@@ -29,9 +29,9 @@ def valid_config():
     )
 
 
-@patch("quivra.validator.build_dataset")
-@patch("quivra.validator.get_all_metrics")
-@patch("quivra.validator.get_metric_metadata")
+@patch("lydite.validator.build_dataset")
+@patch("lydite.validator.get_all_metrics")
+@patch("lydite.validator.get_metric_metadata")
 def test_validate_config_success(
     mock_get_metadata, mock_get_metrics, mock_build, valid_config
 ):
@@ -52,9 +52,9 @@ def test_validate_config_success(
     assert validate_config(valid_config).summary.status == "passed"
 
 
-@patch("quivra.validator.build_dataset")
-@patch("quivra.validator.get_all_metrics")
-@patch("quivra.validator.get_metric_metadata")
+@patch("lydite.validator.build_dataset")
+@patch("lydite.validator.get_all_metrics")
+@patch("lydite.validator.get_metric_metadata")
 def test_validate_config_dataset_fail(
     mock_get_metadata, mock_get_metrics, mock_build, valid_config
 ):
@@ -68,9 +68,9 @@ def test_validate_config_dataset_fail(
     assert validate_config(valid_config).summary.status != "passed"
 
 
-@patch("quivra.validator.build_dataset")
-@patch("quivra.validator.get_all_metrics")
-@patch("quivra.validator.get_metric_metadata")
+@patch("lydite.validator.build_dataset")
+@patch("lydite.validator.get_all_metrics")
+@patch("lydite.validator.get_metric_metadata")
 def test_validate_config_unknown_dataset(
     mock_get_metadata, mock_get_metrics, mock_build, valid_config
 ):
@@ -97,9 +97,9 @@ def test_validate_config_unknown_dataset(
     assert validate_config(valid_config).summary.status != "passed"
 
 
-@patch("quivra.validator.build_dataset")
-@patch("quivra.validator.get_all_metrics")
-@patch("quivra.validator.get_metric_metadata")
+@patch("lydite.validator.build_dataset")
+@patch("lydite.validator.get_all_metrics")
+@patch("lydite.validator.get_metric_metadata")
 def test_validate_config_unknown_metric(
     mock_get_metadata, mock_get_metrics, mock_build, valid_config
 ):
@@ -114,9 +114,9 @@ def test_validate_config_unknown_metric(
     assert validate_config(valid_config).summary.status != "passed"
 
 
-@patch("quivra.validator.build_dataset")
-@patch("quivra.validator.get_all_metrics")
-@patch("quivra.validator.get_metric_metadata")
+@patch("lydite.validator.build_dataset")
+@patch("lydite.validator.get_all_metrics")
+@patch("lydite.validator.get_metric_metadata")
 def test_validate_config_missing_column(
     mock_get_metadata, mock_get_metrics, mock_build, valid_config
 ):

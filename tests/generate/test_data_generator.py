@@ -1,15 +1,15 @@
 import pytest
 
-from quivra.config.models import (
+from lydite.config.models import (
     AnalysisTask,
     DataSourceDefinition,
     FileSource,
     RootConfig,
     ThresholdRule,
 )
-from quivra.generate.generators import DataGenerator
-from quivra.generate.models import DataType
-from quivra.generate.planner import GenerationPlanner
+from lydite.generate.generators import DataGenerator
+from lydite.generate.models import DataType
+from lydite.generate.planner import GenerationPlanner
 
 
 # NOTE: this used the metric names "min", "max" and "unique". None of them
@@ -131,8 +131,8 @@ def test_generate_regex():
 
 
 def _table(seed, names=("a", "b", "c"), rows=5):
-    from quivra.generate.generators import DataGenerator
-    from quivra.generate.models import (
+    from lydite.generate.generators import DataGenerator
+    from lydite.generate.models import (
         ColumnSpec,
         DataType,
         GenerationPlan,
@@ -185,8 +185,8 @@ class TestColumnsAreIndependent:
         import sys
 
         script = (
-            "from quivra.generate.generators import DataGenerator\n"
-            "from quivra.generate.models import ColumnSpec, DataType, GenerationPlan, TableSpec\n"
+            "from lydite.generate.generators import DataGenerator\n"
+            "from lydite.generate.models import ColumnSpec, DataType, GenerationPlan, TableSpec\n"
             "spec = TableSpec(name='t', row_count=4, seed=42, columns=["
             "ColumnSpec(name='a', data_type=DataType.INTEGER, min_value=1, max_value=10000)])\n"
             "df = DataGenerator(GenerationPlan(tables=[spec])).generate()['t']\n"
@@ -222,8 +222,8 @@ class TestColumnsAreIndependent:
 
 
 def _column(data_type, rows=200, seed=3, **kw):
-    from quivra.generate.generators import DataGenerator
-    from quivra.generate.models import (
+    from lydite.generate.generators import DataGenerator
+    from lydite.generate.models import (
         ColumnSpec,
         GenerationPlan,
         TableSpec,
@@ -249,7 +249,7 @@ class TestNullsAreActuallyGenerated:
         ],
     )
     def test_a_nullable_column_gets_nulls(self, data_type, extra):
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         series = _column(
             DataType(data_type), nullable=True, null_probability=0.5, **extra
@@ -257,7 +257,7 @@ class TestNullsAreActuallyGenerated:
         assert series.null_count() > 0, f"{data_type}: asked for 50% nulls, got none"
 
     def test_the_proportion_is_roughly_right(self):
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         series = _column(
             DataType.INTEGER,
@@ -269,7 +269,7 @@ class TestNullsAreActuallyGenerated:
         assert 0.3 < series.null_count() / len(series) < 0.7
 
     def test_a_column_that_is_not_nullable_gets_none(self):
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         series = _column(
             DataType.INTEGER, null_probability=0.5, min_value=1, max_value=10
@@ -277,13 +277,13 @@ class TestNullsAreActuallyGenerated:
         assert series.null_count() == 0
 
     def test_zero_probability_gets_none(self):
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         series = _column(DataType.INTEGER, nullable=True, min_value=1, max_value=10)
         assert series.null_count() == 0
 
     def test_nulls_are_reproducible(self):
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         kw = dict(nullable=True, null_probability=0.3, min_value=1, max_value=99)
         assert (
@@ -293,7 +293,7 @@ class TestNullsAreActuallyGenerated:
 
     def test_a_unique_column_is_left_alone(self, caplog):
         """Nulls would defeat the uniqueness the column asked for."""
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         with caplog.at_level("WARNING"):
             series = _column(
@@ -315,7 +315,7 @@ class TestSpecBoundsAreEnforced:
         """`null_probability: 5` is the natural way to write "5%"."""
         from pydantic import ValidationError
 
-        from quivra.generate.models import ColumnSpec, DataType
+        from lydite.generate.models import ColumnSpec, DataType
 
         with pytest.raises(ValidationError):
             ColumnSpec(name="v", data_type=DataType.INTEGER, null_probability=bad)
@@ -323,7 +323,7 @@ class TestSpecBoundsAreEnforced:
     def test_a_mistyped_field_is_rejected(self):
         from pydantic import ValidationError
 
-        from quivra.generate.models import ColumnSpec, DataType
+        from lydite.generate.models import ColumnSpec, DataType
 
         with pytest.raises(ValidationError, match="nulable"):
             ColumnSpec(name="v", data_type=DataType.INTEGER, nulable=True)
@@ -331,7 +331,7 @@ class TestSpecBoundsAreEnforced:
     def test_negative_row_count_is_rejected(self):
         from pydantic import ValidationError
 
-        from quivra.generate.models import TableSpec
+        from lydite.generate.models import TableSpec
 
         with pytest.raises(ValidationError):
             TableSpec(name="t", row_count=-5, columns=[])

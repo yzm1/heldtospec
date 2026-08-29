@@ -1,4 +1,4 @@
-"""`quivra lineage` must report failures through its exit code.
+"""`lydite lineage` must report failures through its exit code.
 
 All four handlers returned None while `main.py` called `sys.exit(0)`, so every
 path reported success: a config that failed to load, a malformed `--column`,
@@ -15,8 +15,8 @@ import argparse
 import polars as pl
 import pytest
 
-from quivra.cli.lineage import handle_lineage_command
-from quivra.errors import ExitCode
+from lydite.cli.lineage import handle_lineage_command
+from lydite.errors import ExitCode
 
 
 @pytest.fixture
@@ -189,9 +189,9 @@ class TestValidateCatchesWhatTheRunWouldReject:
         """The false-positive that would make this check unusable."""
         monkeypatch.chdir(configs)
         monkeypatch.syspath_prepend(str(configs))
-        (configs / "quivra_custom_metrics_probe").mkdir()
-        (configs / "quivra_custom_metrics_probe" / "__init__.py").write_text(
-            "from quivra.registry import register\n"
+        (configs / "lydite_custom_metrics_probe").mkdir()
+        (configs / "lydite_custom_metrics_probe" / "__init__.py").write_text(
+            "from lydite.registry import register\n"
             "\n"
             "\n"
             '@register(description="probe")\n'
@@ -202,7 +202,7 @@ class TestValidateCatchesWhatTheRunWouldReject:
         name = self._write(
             configs,
             "custom.yaml",
-            "metric_packages: [quivra_custom_metrics_probe]\n"
+            "metric_packages: [lydite_custom_metrics_probe]\n"
             "sources:\n"
             "  - name: d\n"
             "    files: [{alias: main, path: d.csv}]\n"

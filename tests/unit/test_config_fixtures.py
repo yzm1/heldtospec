@@ -34,9 +34,9 @@ def test_the_fixture_directory_is_where_this_test_thinks_it_is():
 
 @pytest.mark.parametrize("name", VALID)
 def test_valid_fixtures_load_and_validate(name):
-    from quivra.cli.config_loader import load_configs_from_paths
-    from quivra.metric_loader import discover_and_load_all_metrics
-    from quivra.validator import validate_config
+    from lydite.cli.config_loader import load_configs_from_paths
+    from lydite.metric_loader import discover_and_load_all_metrics
+    from lydite.validator import validate_config
 
     discover_and_load_all_metrics()
     config = load_configs_from_paths([FIXTURES / name])
@@ -50,10 +50,10 @@ def test_valid_fixtures_load_and_validate(name):
 def test_invalid_fixtures_are_rejected(name):
     """Rejection may happen at load time or at validation time - either counts,
     but silence does not."""
-    from quivra.cli.config_loader import load_configs_from_paths
-    from quivra.errors import ConfigError
-    from quivra.metric_loader import discover_and_load_all_metrics
-    from quivra.validator import validate_config
+    from lydite.cli.config_loader import load_configs_from_paths
+    from lydite.errors import ConfigError
+    from lydite.metric_loader import discover_and_load_all_metrics
+    from lydite.validator import validate_config
 
     discover_and_load_all_metrics()
     try:

@@ -1,10 +1,10 @@
 import polars as pl
 import pytest
 
-from quivra.capabilities import ScopeCapability
-from quivra.config import AnalysisTask
-from quivra.errors import ConfigError
-from quivra.scopes.strategies import PartitionedScope, PartitionedScopeOptions
+from lydite.capabilities import ScopeCapability
+from lydite.config import AnalysisTask
+from lydite.errors import ConfigError
+from lydite.scopes.strategies import PartitionedScope, PartitionedScopeOptions
 
 
 # --- Test Data ---

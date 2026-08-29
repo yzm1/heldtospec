@@ -2,11 +2,11 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-import quivra.scopes.strategies.registry as registry
-from quivra.errors import PluginLoadError
-from quivra.plugin_contract import DiscoveredPlugin
-from quivra.scopes.strategies.base import BaseScopeOptions, Scope
-from quivra.scopes.strategies.registry import _SCOPE_REGISTRY, get_scope
+import lydite.scopes.strategies.registry as registry
+from lydite.errors import PluginLoadError
+from lydite.plugin_contract import DiscoveredPlugin
+from lydite.scopes.strategies.base import BaseScopeOptions, Scope
+from lydite.scopes.strategies.registry import _SCOPE_REGISTRY, get_scope
 
 
 class MockScope(Scope):
@@ -25,12 +25,12 @@ def _plugin(name, loaded):
     entry_point = MagicMock()
     entry_point.load.return_value = loaded
     return DiscoveredPlugin(
-        group="quivra.scopes",
+        group="lydite.scopes",
         name=name,
         value=f"test:{name}",
         distribution="test-plugin",
         distribution_version="1.0",
-        quivra_requirement="quivra>=0.3,<0.4",
+        lydite_requirement="lydite>=0.3,<0.4",
         entry_point=entry_point,
     )
 
@@ -57,7 +57,7 @@ def reset_registry():
 def test_load_plugin_success():
     """Test that a valid plugin is loaded and registered."""
     with patch(
-        "quivra.scopes.strategies.registry.discover_entry_points",
+        "lydite.scopes.strategies.registry.discover_entry_points",
         return_value=(_plugin("mock_scope", MockScope),),
     ):
         scope = get_scope("mock_scope")
@@ -67,7 +67,7 @@ def test_load_plugin_success():
 
 def test_custom_scope_name_is_accepted_by_analysis_task():
     """Registry-provided names must survive config parsing before discovery."""
-    from quivra.config import AnalysisTask
+    from lydite.config import AnalysisTask
 
     task = AnalysisTask(
         name="plugin_scope_task",
@@ -85,7 +85,7 @@ def test_plugin_not_scope_subclass_fails_closed():
         pass
 
     with patch(
-        "quivra.scopes.strategies.registry.discover_entry_points",
+        "lydite.scopes.strategies.registry.discover_entry_points",
         return_value=(_plugin("bad_scope", BadPlugin),),
     ):
         with pytest.raises(PluginLoadError, match="Scope subclass") as exc:

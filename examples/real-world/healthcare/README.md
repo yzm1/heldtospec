@@ -1,6 +1,6 @@
 # Healthcare Patient Records Example
 
-This example demonstrates Quivra's data quality validation for healthcare patient records,
+This example demonstrates Lydite's data quality validation for healthcare patient records,
 with focus on **PII detection/validation**, **date consistency**, and **regulatory compliance patterns**.
 
 ## Scenario
@@ -43,13 +43,13 @@ From the repository root:
 
 ```bash
 # Run all validations
-quivra -c examples/real-world/healthcare/config.yaml
+lydite -c examples/real-world/healthcare/config.yaml
 
 # Get JSON output for integration
-quivra -c examples/real-world/healthcare/config.yaml --format json
+lydite -c examples/real-world/healthcare/config.yaml --format json
 
 # Profile the data first
-quivra profile examples/real-world/healthcare/patients.csv
+lydite profile examples/real-world/healthcare/patients.csv
 ```
 
 ## Validation Checks

@@ -2,19 +2,19 @@ from dataclasses import dataclass
 
 import pytest
 
-from quivra.errors import (
+from lydite.errors import (
     PluginCompatibilityError,
     PluginLoadError,
     PluginRegistrationError,
 )
-from quivra.plugin_contract import DuplicatePolicy, discover_entry_points
+from lydite.plugin_contract import DuplicatePolicy, discover_entry_points
 
 
 @dataclass
 class _Distribution:
-    name: str = "quivra-example"
+    name: str = "lydite-example"
     version: str = "1.2.3"
-    requires: tuple[str, ...] = ("quivra>=0.3,<0.4",)
+    requires: tuple[str, ...] = ("lydite>=0.3,<0.4",)
 
     @property
     def metadata(self):
@@ -31,7 +31,7 @@ class _EntryPoint:
         loaded=None,
         error=None,
     ):
-        self.group = "quivra.outputs"
+        self.group = "lydite.outputs"
         self.name = name
         self.value = value
         self.dist = distribution or _Distribution()
@@ -46,7 +46,7 @@ class _EntryPoint:
 
 def test_discovery_is_sorted_by_group_name_and_value():
     discovered = discover_entry_points(
-        "quivra.outputs",
+        "lydite.outputs",
         candidates=[_EntryPoint("z", "pkg:z"), _EntryPoint("a", "pkg:a")],
         current_version="0.3.7",
     )
@@ -60,7 +60,7 @@ def test_discovery_is_sorted_by_group_name_and_value():
 def test_duplicate_names_fail_by_default():
     with pytest.raises(PluginRegistrationError, match="Duplicate.*same"):
         discover_entry_points(
-            "quivra.outputs",
+            "lydite.outputs",
             candidates=[
                 _EntryPoint("same", "pkg:a"),
                 _EntryPoint("same", "pkg:b"),
@@ -71,7 +71,7 @@ def test_duplicate_names_fail_by_default():
 
 def test_explicit_replace_policy_selects_deterministic_last_value():
     discovered = discover_entry_points(
-        "quivra.outputs",
+        "lydite.outputs",
         duplicate_policy=DuplicatePolicy.REPLACE,
         candidates=[
             _EntryPoint("same", "pkg:b"),
@@ -87,8 +87,8 @@ def test_explicit_replace_policy_selects_deterministic_last_value():
     ("requirements", "message"),
     [
         ((), "must declare exactly one"),
-        (("quivra",), "version specifier"),
-        (("quivra>=0.4,<0.5",), "Incompatible"),
+        (("lydite",), "version specifier"),
+        (("lydite>=0.4,<0.5",), "Incompatible"),
     ],
 )
 def test_missing_unbounded_or_incompatible_dependency_fails(requirements, message):
@@ -100,7 +100,7 @@ def test_missing_unbounded_or_incompatible_dependency_fails(requirements, messag
 
     with pytest.raises(PluginCompatibilityError, match=message):
         discover_entry_points(
-            "quivra.outputs",
+            "lydite.outputs",
             candidates=[entry_point],
             current_version="0.3.2",
         )
@@ -109,15 +109,15 @@ def test_missing_unbounded_or_incompatible_dependency_fails(requirements, messag
 def test_core_distribution_is_compatible_without_a_self_dependency():
     entry_point = _EntryPoint(
         "builtin",
-        "quivra.output:Target",
-        distribution=_Distribution(name="Quivra", version="0.3.2", requires=()),
+        "lydite.output:Target",
+        distribution=_Distribution(name="Lydite", version="0.3.2", requires=()),
     )
 
     discovered = discover_entry_points(
-        "quivra.outputs", candidates=[entry_point], current_version="0.3.2"
+        "lydite.outputs", candidates=[entry_point], current_version="0.3.2"
     )
 
-    assert discovered[0].distribution == "Quivra"
+    assert discovered[0].distribution == "Lydite"
 
 
 def test_load_failure_is_typed_and_attributed():
@@ -125,7 +125,7 @@ def test_load_failure_is_typed_and_attributed():
         "broken", "pkg:broken", error=ImportError("missing dependency")
     )
     discovered = discover_entry_points(
-        "quivra.outputs", candidates=[entry_point], current_version="0.3.2"
+        "lydite.outputs", candidates=[entry_point], current_version="0.3.2"
     )
 
     with pytest.raises(PluginLoadError, match="broken.*missing dependency"):

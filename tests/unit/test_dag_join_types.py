@@ -1,7 +1,7 @@
 """`how: outer` must keep working without tripping Polars' deprecation.
 
 Polars renamed `outer` to `full` in 0.20.29 and warns on every use of the old
-name. Quivra's config schema only accepted `outer`, and `dag.py` passed it
+name. Lydite's config schema only accepted `outer`, and `dag.py` passed it
 straight through, so under `-W error::DeprecationWarning` - which CI commonly
 turns on - an outer join failed outright:
 
@@ -21,8 +21,8 @@ import warnings
 import polars as pl
 import pytest
 
-from quivra.config import DataSourceDefinition, JoinRule
-from quivra.dag import build_dataset
+from lydite.config import DataSourceDefinition, JoinRule
+from lydite.dag import build_dataset
 
 
 @pytest.fixture

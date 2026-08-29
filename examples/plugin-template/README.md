@@ -1,8 +1,8 @@
-# Quivra Example Plugin
+# Lydite Example Plugin
 
-A minimal example demonstrating how to create a Quivra plugin package.
+A minimal example demonstrating how to create a Lydite plugin package.
 
-**Target Quivra series:** 0.3.x
+**Target Lydite series:** 0.3.x
 
 > **📖 Documentation:** See [docs/PLUGIN_API_VERSIONING.md](../../docs/PLUGIN_API_VERSIONING.md) for versioning strategy
 
@@ -10,19 +10,19 @@ A minimal example demonstrating how to create a Quivra plugin package.
 
 This plugin package shows how to:
 
-1. **Register custom metrics** via the `quivra.metrics` entry point
-2. **Add custom file loaders** via the `quivra.loaders` entry point
-3. **Create custom output targets** via the `quivra.outputs` entry point
+1. **Register custom metrics** via the `lydite.metrics` entry point
+2. **Add custom file loaders** via the `lydite.loaders` entry point
+3. **Create custom output targets** via the `lydite.outputs` entry point
 
 ## Requirements
 
 - Python 3.10+
-- Quivra 0.3.x
+- Lydite 0.3.x
 
 ```toml
-# Pin to specific Quivra minor version for stability
+# Pin to specific Lydite minor version for stability
 dependencies = [
-    "quivra>=0.3.0,<0.4.0",
+    "lydite>=0.3.0,<0.4.0",
 ]
 ```
 
@@ -31,13 +31,13 @@ dependencies = [
 For local development:
 
 ```bash
-pip install -e /path/to/quivra-example-plugin
+pip install -e /path/to/lydite-example-plugin
 ```
 
 Once published to PyPI:
 
 ```bash
-pip install quivra-example-plugin
+pip install lydite-example-plugin
 ```
 
 ## Usage
@@ -96,11 +96,11 @@ outputs:
 ## Project Structure
 
 ```
-quivra-example-plugin/
+lydite-example-plugin/
 ├── pyproject.toml          # Package config with entry points
 ├── README.md
 ├── src/
-│   └── quivra_example_plugin/
+│   └── lydite_example_plugin/
 │       ├── __init__.py
 │       ├── metrics.py      # Custom metrics
 │       ├── loaders.py      # Custom file loaders
@@ -113,7 +113,7 @@ quivra-example-plugin/
 ## Creating Your Own Plugin
 
 1. Copy this template directory
-2. Rename `quivra_example_plugin` to your package name
+2. Rename `lydite_example_plugin` to your package name
 3. Update `pyproject.toml` with your details
 4. Add your custom metrics, loaders, and outputs
 5. Register them via entry points in `pyproject.toml`
@@ -121,35 +121,35 @@ quivra-example-plugin/
 
 ## Entry Point Reference
 
-### quivra.metrics
+### lydite.metrics
 
 ```toml
-[project.entry-points."quivra.metrics"]
+[project.entry-points."lydite.metrics"]
 # Bundle name = module path
 my_bundle = "my_plugin.metrics"
 ```
 
 The module is imported and all `@register` decorated functions are discovered.
 
-### quivra.loaders
+### lydite.loaders
 
 ```toml
-[project.entry-points."quivra.loaders"]
+[project.entry-points."lydite.loaders"]
 # Extension = module:function
 ".xyz" = "my_plugin.loaders:read_xyz"
 ```
 
 Function signature: `(path: Path) -> pl.LazyFrame`
 
-### quivra.outputs
+### lydite.outputs
 
 ```toml
-[project.entry-points."quivra.outputs"]
+[project.entry-points."lydite.outputs"]
 # Type name = module:class
 "my_output" = "my_plugin.outputs:MyOutputClass"
 ```
 
-Class must implement the `OutputTarget` protocol from `quivra.outputs`.
+Class must implement the `OutputTarget` protocol from `lydite.outputs`.
 
 ## License
 

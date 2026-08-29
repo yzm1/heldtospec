@@ -3,11 +3,11 @@ from datetime import date
 import polars as pl
 import pytest
 
-from quivra.generate.models import ColumnSpec, DataType, DistributionType
-from quivra.generate.strategies.boolean import BooleanGenerator
-from quivra.generate.strategies.numeric import NumericGenerator
-from quivra.generate.strategies.string import StringGenerator
-from quivra.generate.strategies.temporal import TemporalGenerator
+from lydite.generate.models import ColumnSpec, DataType, DistributionType
+from lydite.generate.strategies.boolean import BooleanGenerator
+from lydite.generate.strategies.numeric import NumericGenerator
+from lydite.generate.strategies.string import StringGenerator
+from lydite.generate.strategies.temporal import TemporalGenerator
 
 
 def test_numeric_strategy_uniform():
@@ -146,8 +146,8 @@ def test_boolean_strategy():
 
 
 def _values(seed=42, rows=5, **kw):
-    from quivra.generate.generators import DataGenerator
-    from quivra.generate.models import ColumnSpec, GenerationPlan, TableSpec
+    from lydite.generate.generators import DataGenerator
+    from lydite.generate.models import ColumnSpec, GenerationPlan, TableSpec
 
     spec = TableSpec(
         name="t", row_count=rows, seed=seed, columns=[ColumnSpec(name="v", **kw)]
@@ -157,13 +157,13 @@ def _values(seed=42, rows=5, **kw):
 
 class TestRegexColumnsHonourTheSeed:
     def test_the_same_seed_reproduces(self):
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         kw = dict(data_type=DataType.STRING, regex_pattern="^[A-Z]{3}$")
         assert _values(**kw) == _values(**kw)
 
     def test_a_different_seed_differs(self):
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         kw = dict(data_type=DataType.STRING, regex_pattern="^[A-Z]{3}$")
         assert _values(seed=1, **kw) != _values(seed=2, **kw)
@@ -171,7 +171,7 @@ class TestRegexColumnsHonourTheSeed:
     def test_the_values_still_match_the_pattern(self):
         import re
 
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         for value in _values(data_type=DataType.STRING, regex_pattern="^[A-Z]{3}$"):
             assert re.fullmatch("[A-Z]{3}", value), value
@@ -180,7 +180,7 @@ class TestRegexColumnsHonourTheSeed:
         """Seeding the global module must not leak into the rest of the process."""
         import random
 
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         random.seed(123)
         before = random.random()
@@ -191,7 +191,7 @@ class TestRegexColumnsHonourTheSeed:
 
 class TestNumericColumnsHonourAllowedValues:
     def test_values_come_from_the_declared_set(self):
-        from quivra.generate.models import DataType, DistributionType
+        from lydite.generate.models import DataType, DistributionType
 
         values = _values(
             rows=8,
@@ -204,7 +204,7 @@ class TestNumericColumnsHonourAllowedValues:
         assert set(values) <= {7, 8, 9}, values
 
     def test_it_is_reproducible(self):
-        from quivra.generate.models import DataType, DistributionType
+        from lydite.generate.models import DataType, DistributionType
 
         kw = dict(
             rows=8,
@@ -217,7 +217,7 @@ class TestNumericColumnsHonourAllowedValues:
         assert _values(**kw) == _values(**kw)
 
     def test_unique_draws_without_replacement(self):
-        from quivra.generate.models import DataType, DistributionType
+        from lydite.generate.models import DataType, DistributionType
 
         values = _values(
             rows=3,
@@ -231,7 +231,7 @@ class TestNumericColumnsHonourAllowedValues:
     def test_asking_for_more_unique_values_than_exist_is_refused(self):
         import pytest as _pytest
 
-        from quivra.generate.models import DataType, DistributionType
+        from lydite.generate.models import DataType, DistributionType
 
         with _pytest.raises(ValueError, match="unique values"):
             _values(
@@ -244,7 +244,7 @@ class TestNumericColumnsHonourAllowedValues:
 
     def test_a_unique_float_column_really_is_unique(self):
         """This was a bare `pass` with a comment that collisions are rare."""
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         values = _values(
             rows=50, data_type=DataType.FLOAT, min_value=0, max_value=1, unique=True
@@ -254,7 +254,7 @@ class TestNumericColumnsHonourAllowedValues:
 
 class TestUnimplementedOptionsAreNotSilent:
     def test_exponential_numeric_distribution_is_skewed_and_bounded(self):
-        from quivra.generate.models import DataType, DistributionType
+        from lydite.generate.models import DataType, DistributionType
 
         values = _values(
             rows=1000,
@@ -269,14 +269,14 @@ class TestUnimplementedOptionsAreNotSilent:
         assert sum(value < 2 for value in values) > 750
 
     def test_a_distribution_on_a_temporal_column_warns(self, caplog):
-        from quivra.generate.models import DataType, DistributionType
+        from lydite.generate.models import DataType, DistributionType
 
         with caplog.at_level("WARNING"):
             _values(data_type=DataType.DATE, distribution=DistributionType.SEQUENCE)
         assert "temporal generator does not implement" in caplog.text
 
     def test_allowed_values_on_a_temporal_column_are_honoured(self, caplog):
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         with caplog.at_level("WARNING"):
             values = _values(
@@ -288,7 +288,7 @@ class TestUnimplementedOptionsAreNotSilent:
         assert "allowed_values" not in caplog.text
 
     def test_unique_temporal_allowed_values_are_sampled_without_replacement(self):
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         values = _values(
             rows=2,
@@ -300,7 +300,7 @@ class TestUnimplementedOptionsAreNotSilent:
 
     def test_the_default_uniform_distribution_is_silent(self, caplog):
         """The warning must not fire for every ordinary column."""
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         with caplog.at_level("WARNING"):
             _values(data_type=DataType.DATE)
@@ -315,13 +315,13 @@ class TestUnimplementedOptionsAreNotSilent:
 #
 # `generate/planner.py` sets `unique=True` for any column carrying
 # `primary_key_valid`, `unique_key_check` or `column_uniqueness_percentage`, so
-# a config asking quivra to generate a key column got no guarantee that it was
-# one - and quivra generated data that failed quivra's own check.
+# a config asking lydite to generate a key column got no guarantee that it was
+# one - and lydite generated data that failed lydite's own check.
 
 
 class TestUniqueIsHonouredByEveryStrategy:
     def test_a_unique_string_column_draws_without_replacement(self):
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         values = _values(
             rows=5,
@@ -332,7 +332,7 @@ class TestUniqueIsHonouredByEveryStrategy:
         assert sorted(values) == ["a", "b", "c", "d", "e"]
 
     def test_a_unique_string_column_from_too_small_a_set_is_refused(self):
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         with pytest.raises(ValueError, match="unique"):
             _values(
@@ -343,14 +343,14 @@ class TestUniqueIsHonouredByEveryStrategy:
             )
 
     def test_a_unique_random_string_column_is_distinct(self):
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         values = _values(rows=200, data_type=DataType.STRING, unique=True)
         assert len(set(values)) == 200
 
     def test_a_unique_random_string_column_with_no_room_is_refused(self):
         """Two one-character strings cannot fill twenty rows."""
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         with pytest.raises(ValueError, match="too small"):
             _values(
@@ -361,7 +361,7 @@ class TestUniqueIsHonouredByEveryStrategy:
             )
 
     def test_a_unique_regex_column_is_distinct(self):
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         values = _values(
             rows=20,
@@ -372,13 +372,13 @@ class TestUniqueIsHonouredByEveryStrategy:
         assert len(set(values)) == 20
 
     def test_a_unique_boolean_column_beyond_two_rows_is_refused(self):
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         with pytest.raises(ValueError, match="only two possible values"):
             _values(rows=20, data_type=DataType.BOOLEAN, unique=True)
 
     def test_a_unique_boolean_column_of_two_rows_is_both_values(self):
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         assert sorted(_values(rows=2, data_type=DataType.BOOLEAN, unique=True)) == [
             False,
@@ -387,7 +387,7 @@ class TestUniqueIsHonouredByEveryStrategy:
 
     def test_a_unique_date_column_over_a_narrow_range_is_refused(self):
         """A two-day span holds three dates, however many rows are asked for."""
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         with pytest.raises(ValueError, match="too small"):
             _values(
@@ -399,7 +399,7 @@ class TestUniqueIsHonouredByEveryStrategy:
             )
 
     def test_a_unique_datetime_column_is_distinct(self):
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         values = _values(
             rows=50,
@@ -414,7 +414,7 @@ class TestUniqueIsHonouredByEveryStrategy:
         """The drift guard: `grep -rn "\\.unique" strategies/` found one file."""
         import pathlib
 
-        root = pathlib.Path("src/quivra/generate/strategies")
+        root = pathlib.Path("src/lydite/generate/strategies")
         blind = [
             path.name
             for path in sorted(root.glob("*.py"))
@@ -436,7 +436,7 @@ class TestUniqueDoesNotFlattenTheDistribution:
     """
 
     def test_a_unique_sequence_is_still_a_sequence(self):
-        from quivra.generate.models import DataType, DistributionType
+        from lydite.generate.models import DataType, DistributionType
 
         values = _values(
             rows=8,
@@ -450,7 +450,7 @@ class TestUniqueDoesNotFlattenTheDistribution:
         assert values == [100, 101, 102, 103, 104, 105, 106, 107]
 
     def test_a_unique_fixed_column_beyond_one_row_is_refused(self):
-        from quivra.generate.models import DataType, DistributionType
+        from lydite.generate.models import DataType, DistributionType
 
         with pytest.raises(ValueError, match="cannot be both"):
             _values(
@@ -466,7 +466,7 @@ class TestUniqueDoesNotFlattenTheDistribution:
     def test_a_unique_normal_column_keeps_its_bell_shape(self):
         import statistics
 
-        from quivra.generate.models import DataType, DistributionType
+        from lydite.generate.models import DataType, DistributionType
 
         kw = dict(
             rows=60,
@@ -484,7 +484,7 @@ class TestUniqueDoesNotFlattenTheDistribution:
         assert statistics.stdev(unique_values) < 200
 
     def test_the_distributions_no_longer_return_identical_arrays(self):
-        from quivra.generate.models import DataType, DistributionType
+        from lydite.generate.models import DataType, DistributionType
 
         sequence = _values(
             rows=6,
@@ -512,10 +512,10 @@ class TestUniqueDrawingTerminates:
         """`while value in seen: redraw` never left this loop.
 
         A config of `column_uniqueness_percentage` with `column_min: {min: 5}`
-        and `column_max: {max: 5}` made `quivra generate` run forever: no
+        and `column_max: {max: 5}` made `lydite generate` run forever: no
         output, no error, no progress.
         """
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         with pytest.raises(ValueError, match="too small"):
             _values(
@@ -527,7 +527,7 @@ class TestUniqueDrawingTerminates:
             )
 
     def test_the_message_says_how_many_it_managed(self):
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         with pytest.raises(ValueError, match="beyond the 1 already drawn"):
             _values(
@@ -542,7 +542,7 @@ class TestSequenceLengthAndBounds:
         A column handing back more rows than the table asked for makes
         `pl.DataFrame` raise a shape error naming neither column nor reason.
         """
-        from quivra.generate.models import DataType, DistributionType
+        from lydite.generate.models import DataType, DistributionType
 
         values = _values(
             rows=3,
@@ -556,7 +556,7 @@ class TestSequenceLengthAndBounds:
 
     def test_a_zero_step_is_refused_with_a_readable_message(self):
         """numpy raised a bare ZeroDivisionError from inside its own code."""
-        from quivra.generate.models import DataType, DistributionType
+        from lydite.generate.models import DataType, DistributionType
 
         with pytest.raises(ValueError, match="non-zero step"):
             _values(
@@ -569,7 +569,7 @@ class TestSequenceLengthAndBounds:
             )
 
     def test_a_sequence_leaving_its_declared_range_says_so(self, caplog):
-        from quivra.generate.models import DataType, DistributionType
+        from lydite.generate.models import DataType, DistributionType
 
         with caplog.at_level("WARNING"):
             values = _values(
@@ -591,7 +591,7 @@ class TestBooleanProbabilityIsValidated:
     which pydantic cannot bound, and made exactly the same mistake."""
 
     def test_a_percentage_written_as_fifty_is_refused(self):
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         with pytest.raises(ValueError, match="write 0.5"):
             _values(
@@ -601,7 +601,7 @@ class TestBooleanProbabilityIsValidated:
             )
 
     def test_a_negative_probability_is_refused(self):
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         with pytest.raises(ValueError, match="between 0 and 1"):
             _values(
@@ -611,7 +611,7 @@ class TestBooleanProbabilityIsValidated:
             )
 
     def test_a_probability_of_one_is_allowed(self):
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         assert (
             _values(
@@ -625,7 +625,7 @@ class TestBooleanProbabilityIsValidated:
     def test_allowed_values_on_a_boolean_column_is_honoured(self):
         """This used to warn that the option was unimplemented. It is how the
         planner recognises a boolean column, so it had to be implemented."""
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         assert (
             _values(rows=6, data_type=DataType.BOOLEAN, allowed_values=[True])
@@ -633,7 +633,7 @@ class TestBooleanProbabilityIsValidated:
         )
 
     def test_a_non_boolean_allowed_value_is_refused(self):
-        from quivra.generate.models import DataType
+        from lydite.generate.models import DataType
 
         with pytest.raises(ValueError, match="boolean column"):
             _values(rows=6, data_type=DataType.BOOLEAN, allowed_values=["yes", "no"])
@@ -645,8 +645,8 @@ class TestUniqueIntegersDoNotMaterialiseTheirRange:
         it - 385 MiB to draw 5 integers from [1, 50_000_000]."""
         import numpy as np
 
-        from quivra.generate.models import ColumnSpec, DataType
-        from quivra.generate.strategies import numeric as numeric_module
+        from lydite.generate.models import ColumnSpec, DataType
+        from lydite.generate.strategies import numeric as numeric_module
 
         real_arange = np.arange
 

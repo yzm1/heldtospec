@@ -3,7 +3,7 @@ from datetime import datetime, time, timedelta, timezone
 import polars as pl
 import pytest
 
-from quivra.metrics.temporal import (
+from lydite.metrics.temporal import (
     DuplicateTimestamps,
     TimestampOrdering,
     business_hours_check,
@@ -370,7 +370,7 @@ class TestSubSecondFrequenciesParse:
     )
 
     def _gaps(self, frequency):
-        from quivra.metrics.temporal import gap_detection
+        from lydite.metrics.temporal import gap_detection
 
         return gap_detection(self.FRAME, frequency=frequency)
 
@@ -404,7 +404,7 @@ class TestNullsAreNotDuplicateTimestamps:
     Finding 230 in `table_checks.py`."""
 
     def _duplicates(self, values):
-        from quivra.metrics.temporal import DuplicateTimestamps
+        from lydite.metrics.temporal import DuplicateTimestamps
 
         frame = pl.LazyFrame({"t": values}, schema={"t": pl.Datetime})
         return DuplicateTimestamps()(frame)
@@ -455,7 +455,7 @@ class TestTimestampOrderingCanNameItsColumns:
     )
 
     def _ordering(self, frame, **kwargs):
-        from quivra.metrics.temporal import TimestampOrdering
+        from lydite.metrics.temporal import TimestampOrdering
 
         return TimestampOrdering()(frame, **kwargs)
 
@@ -469,8 +469,8 @@ class TestTimestampOrderingCanNameItsColumns:
         assert result.value == 0
 
     def test_the_parameters_are_registered(self):
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.registry import get_metric_metadata
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.registry import get_metric_metadata
 
         discover_and_load_all_metrics()
         parameters = get_metric_metadata("timestamp_ordering").parameters
@@ -507,7 +507,7 @@ class TestMaxAgeHoursActuallyGates:
     REFERENCE = "2020-01-05T00:00:00"
 
     def _age(self, max_age_hours=None):
-        from quivra.metrics.temporal import data_age_hours
+        from lydite.metrics.temporal import data_age_hours
 
         return data_age_hours(
             self.FRAME, max_age_hours=max_age_hours, reference_time=self.REFERENCE
@@ -530,7 +530,7 @@ class TestMaxAgeHoursActuallyGates:
         assert result.value == 96.0
 
     def test_is_fresh_is_still_measured_against_twenty_four_hours(self):
-        from quivra.metrics.temporal import DEFAULT_MAX_AGE_HOURS
+        from lydite.metrics.temporal import DEFAULT_MAX_AGE_HOURS
 
         result = self._age()
         assert DEFAULT_MAX_AGE_HOURS == 24.0
@@ -543,9 +543,9 @@ class TestMaxAgeHoursActuallyGates:
     def test_the_registered_default_matches_the_signature(self):
         import inspect
 
-        from quivra.metric_loader import discover_and_load_all_metrics
-        from quivra.metrics.temporal import data_age_hours
-        from quivra.registry import get_metric_metadata
+        from lydite.metric_loader import discover_and_load_all_metrics
+        from lydite.metrics.temporal import data_age_hours
+        from lydite.registry import get_metric_metadata
 
         discover_and_load_all_metrics()
         declared = get_metric_metadata("data_age_hours").parameters["max_age_hours"]
@@ -559,7 +559,7 @@ class TestNothingToCheckIsAnsweredTheSameWay:
     about data that is not there - `min: 100` passed on nothing."""
 
     def _no_columns(self, name):
-        from quivra.metrics.temporal import (
+        from lydite.metrics.temporal import (
             DuplicateTimestamps,
             business_hours_check,
             gap_detection,

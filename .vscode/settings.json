@@ -44,13 +44,13 @@
     "python.languageServer": "Pylance",
     // Link Ruff settings to pyproject.toml
     "ruff.importStrategy": "fromEnvironment",
-    // YAML schema mapping for Quivra config files
+    // YAML schema mapping for Lydite config files
     "yaml.schemas": {
-        "./docs/quivra-config-schema.json": [
+        "./docs/lydite-config-schema.json": [
             "examples/**/*.yaml",
             "examples/**/*.yml",
-            "**/quivra*.yaml",
-            "**/quivra*.yml",
+            "**/lydite*.yaml",
+            "**/lydite*.yml",
             "**/config.yaml",
             "**/config.yml"
         ]

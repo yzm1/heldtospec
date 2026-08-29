@@ -2,8 +2,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from quivra.config import AnalysisTask, DataSourceDefinition, RootConfig
-from quivra.dry_run import DryRunConfig, DryRunExecutor, DryRunLevel, PlanDiagnostic
+from lydite.config import AnalysisTask, DataSourceDefinition, RootConfig
+from lydite.dry_run import DryRunConfig, DryRunExecutor, DryRunLevel, PlanDiagnostic
 
 
 @pytest.fixture
@@ -26,10 +26,10 @@ def test_executor_plan_structure(basic_config):
 
     # Mock validator dependencies
     with (
-        patch("quivra.validator.validate_data_source") as mock_validate_ds,
-        patch("quivra.registry.get_metric_metadata"),
+        patch("lydite.validator.validate_data_source") as mock_validate_ds,
+        patch("lydite.registry.get_metric_metadata"),
         patch(
-            "quivra.config.utils.get_all_metrics_from_task"
+            "lydite.config.utils.get_all_metrics_from_task"
         ) as mock_get_metrics_from_task,
     ):
         # Setup mocks
@@ -56,13 +56,13 @@ def test_executor_invalid_metric(basic_config):
     executor = DryRunExecutor(basic_config, DryRunConfig(level=DryRunLevel.PLAN))
 
     with (
-        patch("quivra.validator.validate_data_source") as mock_validate_ds,
+        patch("lydite.validator.validate_data_source") as mock_validate_ds,
         patch(
-            "quivra.registry.get_metric_metadata",
+            "lydite.registry.get_metric_metadata",
             side_effect=KeyError("metric not found"),
         ),
         patch(
-            "quivra.config.utils.get_all_metrics_from_task"
+            "lydite.config.utils.get_all_metrics_from_task"
         ) as mock_get_metrics_from_task,
     ):
         mock_validate_ds.return_value = MagicMock()
@@ -79,7 +79,7 @@ def test_executor_invalid_metric(basic_config):
 
 
 def _cfg_with(tasks):
-    from quivra.config import DataSourceDefinition, FileSource
+    from lydite.config import DataSourceDefinition, FileSource
 
     return RootConfig(
         data_sources=[
