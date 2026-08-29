@@ -98,7 +98,21 @@ def list_supported_extensions() -> list[str]:
     There are two sources of support: this loader registry and the data-source
     plugins in ``ingest/plugins.py``. Data-source plugins declare their file
     extensions, so callers receive the deterministic union of both registries.
+
+    Both are asked to discover first. This read the registry dict directly and
+    discovered only the data-source side, so an extension registered through a
+    ``lydite.loaders`` entry point was missing until something else happened to
+    call ``get_loader`` - which does discover - earlier in the process::
+
+        before any loader lookup: '.xyz' listed: False
+        get_loader('.xyz') resolves: True
+        after the lookup:  '.xyz' listed: True
+
+    So the answer depended on call order, and `lydite plugins list` told a
+    plugin author their loader had not registered when it had. Discovery is
+    guarded by ``_PLUGINS_LOADED``, so asking again costs nothing.
     """
+    load_plugins()
     extensions = set(_LOADER_REGISTRY.keys())
 
     from .registry import registry
