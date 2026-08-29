@@ -2,7 +2,8 @@ from functools import lru_cache
 
 import polars as pl
 
-from .cache import CACHE_SIZE, INFER_SCHEMA_LENGTH
+from ..log import logger
+from .cache import CACHE_SIZE, INFER_SCHEMA_LENGTH, SCHEMA_CACHE
 from .loaders import register_loader
 
 
@@ -14,7 +15,15 @@ def read_tsv(path: str, columns: tuple[str, ...] | None = None) -> pl.LazyFrame:
 
     Schema inference depth is configurable via QUIVRA_INFER_SCHEMA_LENGTH (default: 1000).
     """
-    lf = pl.scan_csv(path, separator="\t", infer_schema_length=INFER_SCHEMA_LENGTH)
+    # Read back the cached schema the way `csv.py` does - `.tsv` is `scan_csv`
+    # with a different separator, so it pays the same inference cost and earns
+    # the same saving.
+    cached_schema = SCHEMA_CACHE.get(path)
+    if cached_schema:
+        logger.debug("Using cached schema for %s", path)
+        lf = pl.scan_csv(path, separator="\t", schema=cached_schema)
+    else:
+        lf = pl.scan_csv(path, separator="\t", infer_schema_length=INFER_SCHEMA_LENGTH)
     # `columns` is accepted for the loader protocol but deliberately not
     # applied here. `ingest/core.py` selects the same columns immediately
     # afterwards, and it must see the file's *real* schema to do two things

@@ -10,12 +10,28 @@ __all__ = [
     "SchemaCache",
     "clear_file_cache",
     "CACHE_SIZE",
+    "SCHEMA_CACHED_EXTENSIONS",
     "INFER_SCHEMA_LENGTH",
 ]
 
 # Cache configuration: Use environment variable or default to 32 entries
 # Set to 0 to disable caching entirely
 CACHE_SIZE = int(os.environ.get("QUIVRA_FILE_CACHE_SIZE", "32"))
+
+#: The formats whose schema is worth caching: the delimited and line-delimited
+#: text formats, where polars samples rows to infer types. A binary format
+#: carries its schema in the file, so caching it saves nothing.
+#:
+#: Kept here rather than in `ingest/core.py` because the writer and the readers
+#: have to agree, and they did not: core saved for `.csv`, `.jsonl` and
+#: `.ndjson`, `csv.py` and `jsonl.py` read it back, and `.tsv`/`.tab` - which is
+#: `scan_csv` with a tab separator, the same inference cost as `.csv` - was in
+#: neither, while carrying a copied comment about the cache it never touched.
+#: Re-reading a wide file measured:
+#:
+#:   wide.csv  first 26.7 ms, again 3.0 ms   (schema cached)
+#:   wide.tsv  first  7.1 ms, again 7.0 ms   (never cached)
+SCHEMA_CACHED_EXTENSIONS = frozenset({".csv", ".tsv", ".tab", ".jsonl", ".ndjson"})
 
 # Schema inference length: how many rows to sample for type inference
 # Higher values improve accuracy but slow down initial scan

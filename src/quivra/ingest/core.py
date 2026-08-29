@@ -30,7 +30,12 @@ from . import sqlite as sqlite
 from . import toml as toml
 from . import tsv as tsv
 from . import xml as xml
-from .cache import SCHEMA_CACHE, clear_file_cache, is_caching_disabled
+from .cache import (
+    SCHEMA_CACHE,
+    SCHEMA_CACHED_EXTENSIONS,
+    clear_file_cache,
+    is_caching_disabled,
+)
 from .registry import registry
 from .utils import (
     _apply_data_path,
@@ -314,7 +319,7 @@ def load_source(
         fs = source
         file_suffix = _get_extension(fs.path)
         is_remote = _is_remote_path(fs.path)
-        if file_suffix in [".csv", ".jsonl", ".ndjson"] and not is_remote:
+        if file_suffix in SCHEMA_CACHED_EXTENSIONS and not is_remote:
             SCHEMA_CACHE.save(fs.path, original_schema)
 
     # --- Column Name Validation ---
