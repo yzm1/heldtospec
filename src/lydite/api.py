@@ -333,6 +333,22 @@ def validate(
         ConfigError: If the configuration is invalid
         LyditeError: If an error occurs during validation
 
+    Note:
+        A config's ``outputs:`` block is **not** executed here. This function
+        runs the checks and hands back the result; writing that result to a
+        file, a webhook or a chat channel is the CLI's job. The same config
+        that produces ``results.json`` under ``lydite -c`` produces no file
+        through this call, and ``action_outcomes`` comes back empty.
+
+        To dispatch them yourself, resolve each entry against the output
+        registry::
+
+            from lydite.output import output_registry
+
+            result = lydite.validate("config.yaml")
+            for entry in result.config.outputs:
+                output_registry.get(entry["type"])().write(result, entry)
+
     Example:
         >>> result = lydite.validate("config.yaml")
         >>> if not result.passed:

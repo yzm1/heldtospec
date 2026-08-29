@@ -135,6 +135,39 @@ errors = result.results.filter(
 result.results.write_parquet("quality-results.parquet")
 ```
 
+## Configured outputs are the CLI's job
+
+`validate()` runs the checks and returns the result. It does **not** execute a
+config's `outputs:` block. The same config that writes `results.json` under
+`lydite -c config.yaml` writes nothing through the library call, and
+`action_outcomes` comes back empty:
+
+```python
+result = lydite.validate("config.yaml")   # config declares `outputs: [{type: json, path: out.json}]`
+Path("out.json").exists()                 # False
+result.action_outcomes                    # []
+```
+
+This is deliberate: a library call should not write files or contact a webhook
+as a side effect of being asked whether the data is valid. It does mean a config
+written for the CLI behaves differently here, with no warning.
+
+To dispatch them yourself, resolve each entry against the output registry:
+
+```python
+from lydite.output import output_registry
+
+result = lydite.validate("config.yaml")
+if result.config:
+    for entry in result.config.outputs:
+        output_registry.get(entry["type"])().write(result, entry)
+```
+
+`examples/custom_outputs/run_example.py` does exactly this, and is the reason
+that example exists.
+
+---
+
 ## Error handling
 
 Catch public exceptions from the top-level package:
