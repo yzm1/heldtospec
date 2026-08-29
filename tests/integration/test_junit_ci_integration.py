@@ -4,12 +4,12 @@ This module tests that JUnit XML output from Lydite validation is compatible
 with common CI systems like GitHub Actions, Jenkins, GitLab CI, etc.
 """
 
+import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
-
-import pytest
+from xml.etree import ElementTree
 
 
 def test_junit_ci_integration():
@@ -312,18 +312,30 @@ validate:
             f"lydite failed (rc={_run.returncode}): {_run.stderr}"
         )
 
-        # Verify XML is well-formed using xmllint (if available)
+        # Verify the XML is well-formed.
+        #
+        # This used to shell out to `xmllint` and skip when it was absent.
+        # `xmllint` ships in libxml2-utils, is not a Python package, and no CI
+        # workflow here installs it - so the check skipped locally and in CI
+        # alike, and had never run anywhere. The stdlib parser answers exactly
+        # the question the comment asks, needs nothing installed, and therefore
+        # actually runs.
         try:
+            ElementTree.parse(junit_path)
+        except ElementTree.ParseError as error:
+            raise AssertionError(
+                f"lydite wrote malformed JUnit XML to {junit_path}: {error}"
+            ) from error
+
+        # When libxml2 happens to be present, take the stricter reading too.
+        # Absence is not a skip: the assertion above has already run.
+        if shutil.which("xmllint"):
             result = subprocess.run(
                 ["xmllint", "--noout", str(junit_path)],
                 capture_output=True,
                 text=True,
             )
-            # If xmllint is available, it should succeed
             assert result.returncode == 0, f"xmllint validation failed: {result.stderr}"
-        except FileNotFoundError:
-            # xmllint not available, skip this part
-            pytest.skip("xmllint not available")
 
 
 def test_junit_github_actions_compatible():
