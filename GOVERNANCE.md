@@ -22,7 +22,7 @@ expectations.
 Routine changes are decided through issue and pull-request review. Significant
 features, compatibility breaks, and architectural changes should begin with a
 feature issue and, when appropriate, an architecture decision record under
-`docs/adr/`.
+`docs/ADR/`.
 
 The maintainer seeks evidence and contributor input, but retains final
 responsibility for decisions, releases, repository access, and security
