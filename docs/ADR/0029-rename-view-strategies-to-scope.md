@@ -1,4 +1,4 @@
-# ADR 001: Rename View Strategies to Scope
+# 29. Rename View Strategies to Scope
 
 **Status**: Accepted (implemented; aligned 2026-08-25)
 **Date**: 2024-05-23
