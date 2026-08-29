@@ -119,9 +119,13 @@ def test_labelling_twice_does_not_add_a_second_column():
 MINIMAL_CONFIG = {
     "csv": {},
     "parquet": {},
-    "stdout": {},
     "webhook": {"url": "http://127.0.0.1:1/unused", "timeout": 0.01},
 }
+
+#: `stdout` is deliberately absent: it renders a fixed-width terminal table
+#: where an extra column is taken out of the others' width, and it already
+#: reports a violation through an ERROR line and the exit code.
+NOT_LABELLED = {"stdout"}
 
 
 @pytest.mark.parametrize("target", sorted(MINIMAL_CONFIG))
@@ -147,3 +151,26 @@ def test_every_tabular_writer_asks_for_the_labelled_frame(target, monkeypatch):
     with suppress(Exception):
         writer_cls().write(_result([VIOLATION]), MINIMAL_CONFIG[target])
     assert seen == [target], f"{target} did not go through results_with_status"
+
+
+@pytest.mark.parametrize("target", sorted(NOT_LABELLED))
+def test_the_console_table_is_left_plain(target, monkeypatch):
+    """The exclusion must be deliberate, not a writer that was forgotten.
+
+    If `stdout` is ever routed through the helper, this fails and the choice
+    gets made again on purpose.
+    """
+    import lydite.output.plugins as plugins
+
+    seen = []
+    monkeypatch.setattr(
+        plugins, "results_with_status", lambda result: seen.append(target)
+    )
+    from lydite.output import output_registry
+
+    writer_cls = output_registry.get(target)
+    try:
+        writer_cls().write(_result([VIOLATION]), {})
+    except Exception:
+        pass
+    assert seen == []

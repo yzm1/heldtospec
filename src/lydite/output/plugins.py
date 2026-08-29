@@ -195,7 +195,14 @@ class ParquetOutput(OutputTarget):
 @register_output("stdout")
 class StdoutOutput(OutputTarget):
     def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
-        df = results_with_status(result)
+        # The console table keeps the plain frame. It is the one output that
+        # already reports a violation twice by other means - an ERROR line
+        # naming it, and the exit code - so it never had the gap the written
+        # artifacts had. A terminal table is a fixed width: the extra column
+        # takes that width from the others, and `row_count` started rendering
+        # as `row_cou…`. Truncating what the user came to read, to repeat
+        # something already on screen, is a poor trade.
+        df = result.results
 
         # Sort columns to put task_name, metric, column, value, passed first
         desired_order = ["task_name", "metric", "column", "value", "passed"]
