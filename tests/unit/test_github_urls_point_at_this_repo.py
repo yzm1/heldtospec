@@ -1,0 +1,96 @@
+"""Every GitHub link we ship must lead to this project.
+
+The rename from the old name to Lydite rewrote URLs mechanically, and one
+became `https://github.com/lydite/lydite` - correct-looking, wrong owner. It
+was the header of every config `lydite init` scaffolds, so each new user was
+sent to a repository that is not this one. `github.com/lydite` is a real
+organisation holding a different tool, which makes a wrong link worse than a
+dead one: it resolves, and to someone else's product.
+
+The canonical URL is read from `[project.urls] Repository` rather than written
+out here, so the next rename moves both together instead of leaving this test
+asserting a stale name.
+"""
+
+import pathlib
+import re
+import subprocess
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # pragma: no cover - Python 3.10
+    import tomli as tomllib
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+#: Third-party projects we legitimately cite: pre-commit hooks, tools we
+#: compare against, benchmark sources, and a sibling project of the maintainer.
+EXTERNAL = {
+    "github.com/David-OConnor/pyflow",
+    "github.com/astral-sh/ruff-pre-commit",
+    "github.com/github/gitignore",
+    "github.com/gitleaks/gitleaks",
+    "github.com/gunnarmorling/1brc",
+    "github.com/ifnesi/1brc",
+    "github.com/pdm-project/pdm",
+    "github.com/yzm1/boundver",
+}
+
+#: The plugin scaffold ships a pyproject for the *user* to fill in; `yourorg`
+#: is the placeholder they replace, not a link we are claiming.
+PLACEHOLDERS = {"github.com/yourorg/lydite-example-plugin"}
+
+URL = re.compile(r"github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+
+
+def _canonical() -> str:
+    data = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text())
+    repository = data["project"]["urls"]["Repository"]
+    return repository.split("://", 1)[-1].rstrip("/")
+
+
+def _referenced() -> set[str]:
+    listing = subprocess.run(
+        ["git", "grep", "-hoIE", URL.pattern],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    return {line.removesuffix(".git") for line in listing.stdout.split() if line}
+
+
+def test_the_canonical_url_is_declared():
+    """Guard: everything below is measured against this, so it must be real."""
+    canonical = _canonical()
+    assert canonical.startswith("github.com/")
+    assert canonical.count("/") == 2
+
+
+def test_no_link_points_at_another_owners_repository():
+    canonical = _canonical()
+    allowed = EXTERNAL | PLACEHOLDERS | {canonical}
+    stray = sorted(url for url in _referenced() if url not in allowed)
+    assert stray == [], (
+        "GitHub links that are neither this repository nor a known external "
+        f"reference: {stray}"
+    )
+
+
+def test_the_sweep_actually_finds_links():
+    """If `git grep` stops matching, the test above passes on an empty set."""
+    assert _canonical() in _referenced()
+    assert len(_referenced()) > 5
+
+
+def test_every_allowance_is_still_used():
+    """An allowance for a link that no longer exists hides its replacement."""
+    referenced = _referenced()
+    unused = sorted((EXTERNAL | PLACEHOLDERS) - referenced)
+    assert unused == [], f"allow-listed but no longer referenced: {unused}"
+
+
+def test_the_scaffolded_config_header_names_this_repository():
+    """The instance that started this: `lydite init` writes a header comment."""
+    source = (REPO_ROOT / "src" / "lydite" / "cli" / "init.py").read_text()
+    header_urls = {url for url in URL.findall(source)}
+    assert header_urls <= {_canonical()}, header_urls
