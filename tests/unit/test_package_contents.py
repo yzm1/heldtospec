@@ -5,12 +5,15 @@ Tests verify that LICENSE, NOTICE, and other important files are properly
 included in both wheel (.whl) and source distribution (.tar.gz) packages.
 """
 
+import importlib.metadata
+import re
 import subprocess
 import tarfile
 import zipfile
 from pathlib import Path
 
 import pytest
+import tomllib
 
 try:
     import tomllib
@@ -263,3 +266,102 @@ class TestTheAllExtraIsComplete:
         )
         assert "scipy" in declared
         assert "scipy" in " ".join(extras["stats"])
+
+
+#: Copyleft families that would place obligations on anyone shipping Lydite.
+#: LGPL is checked first and permitted: it is standard for a Python package,
+#: which imports rather than links its dependencies. The order matters because
+#: the two spellings behave differently -- "LGPL-3.0-only" matches `GPL-[23]`,
+#: while the classifier "GNU Lesser General Public License" does not match
+#: `GNU General Public` at all, since those words are not adjacent in it. A
+#: single pattern with a "Lesser" exclusion flagged one spelling and cleared
+#: the other.
+_LGPL = re.compile(r"LGPL|Lesser General Public", re.IGNORECASE)
+_COPYLEFT = re.compile(r"AGPL|Affero|GPL-[23]|GNU General Public", re.IGNORECASE)
+
+
+def _is_copyleft(blob: str) -> bool:
+    return not _LGPL.search(blob) and bool(_COPYLEFT.search(blob))
+
+
+def _license_blob(name: str) -> str | None:
+    """Every place a distribution may record its license, joined.
+
+    Packages split across three conventions: PEP 639 `License-Expression`
+    (pydantic, tabulate), the older `License` field (requests, pyyaml) and
+    `License ::` classifiers (polars, rich). Reading only one of them
+    reports most of the tree as unlicensed.
+    """
+    try:
+        metadata = importlib.metadata.distribution(name).metadata
+    except importlib.metadata.PackageNotFoundError:
+        return None
+    classifiers = [
+        entry
+        for entry in (metadata.get_all("Classifier") or [])
+        if entry.startswith("License ::")
+    ]
+    return " ".join(
+        filter(
+            None,
+            [
+                metadata.get("License-Expression") or "",
+                (metadata.get("License") or "")[:200],
+                *classifiers,
+            ],
+        )
+    )
+
+
+def _declared_dependency_names() -> set[str]:
+    """Runtime dependencies plus every extra, which ship to users too."""
+    with (Path(__file__).parent.parent.parent / "pyproject.toml").open("rb") as f:
+        project = tomllib.load(f)["project"]
+    declared = list(project["dependencies"])
+    for extra in project.get("optional-dependencies", {}).values():
+        declared.extend(extra)
+    return {Requirement(item).name for item in declared}
+
+
+def test_no_declared_dependency_is_copyleft():
+    """A GPL or AGPL dependency would impose terms Apache-2.0 does not.
+
+    `test_core_regex_generator_uses_a_permissive_dependency` covers this for
+    exrex, the AGPLv3 package that reached the dependency list once and was
+    replaced with rstr. It names that one package, so the next one would
+    arrive unremarked. This checks the whole declared surface instead.
+    """
+    flagged = {}
+    checked = 0
+    for name in sorted(_declared_dependency_names()):
+        blob = _license_blob(name)
+        if blob is None:
+            continue
+        checked += 1
+        if _is_copyleft(blob):
+            flagged[name] = blob[:120]
+
+    assert checked >= 40, (
+        f"only {checked} declared dependencies were installed to check, so "
+        f"this test is not covering the dependency surface"
+    )
+    assert not flagged, f"copyleft dependencies declared: {flagged}"
+
+
+def test_the_copyleft_detector_recognises_what_it_screens_for():
+    """Guard: a pattern matching nothing would make the test above vacuous."""
+    assert _is_copyleft(
+        "License :: OSI Approved :: GNU Affero General Public License v3"
+    )
+    assert _is_copyleft("AGPLv3+")
+    assert _is_copyleft("GPL-3.0-only")
+    assert _is_copyleft("License :: OSI Approved :: GNU General Public License v2")
+    assert not _is_copyleft("MIT")
+    assert not _is_copyleft("License :: OSI Approved :: BSD License")
+    assert not _is_copyleft("Apache-2.0 OR BSD-2-Clause")
+
+    # Both spellings of LGPL must land on the same side.
+    assert not _is_copyleft("LGPL-3.0-only")
+    assert not _is_copyleft(
+        "License :: OSI Approved :: GNU Lesser General Public License v3"
+    )
