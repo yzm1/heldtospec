@@ -326,10 +326,19 @@ def _catch_and_log_metric(
             # to signal-based interruption.
             raise
         except Exception as exc:
-            # Log the full error details here using the imported logger
-            logger.error(
-                "Metric '%s' FAILED: %s", metric_name_for_log, exc, exc_info=True
-            )
+            # The message carries everything a user can act on - the metric and
+            # the exception text, which for a bad `regex_match` pattern reads
+            # "Invalid regex pattern '[unclosed': unterminated character set at
+            # position 0". The traceback under it was twenty lines of
+            # `re/_parser.py` internals and installation paths, printed by
+            # default, for a mistake in a config file. Every other failure this
+            # CLI reports is a clean message.
+            #
+            # It moves to DEBUG rather than going away: `--log-level DEBUG`
+            # still produces the full chain, and the `MetricError` raised below
+            # keeps the same text either way.
+            logger.error("Metric '%s' FAILED: %s", metric_name_for_log, exc)
+            logger.debug("Metric '%s' traceback", metric_name_for_log, exc_info=True)
             # Raise a specific MetricError, chaining the original exception
             raise MetricError(f"Metric '{metric_name_for_log}' failed: {exc}") from exc
 

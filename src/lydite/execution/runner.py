@@ -151,21 +151,27 @@ def execute_metric(
         # No retry-without-parameters here any more: see the pre-flight check
         # above. Silently recomputing with defaults turned a misconfiguration
         # into a wrong answer.
-        logger.error(
-            f"{log_context}: TypeError during metric execution: {e}",
-            exc_info=True,
-        )
+        # A TypeError here is a misconfigured metric call, which the message
+        # already names. The stack is `inspect`/`functools` internals.
+        logger.error(f"{log_context}: TypeError during metric execution: {e}")
+        logger.debug("%s: TypeError traceback", log_context, exc_info=True)
         duration_ms = (time.perf_counter() - start_time) * 1000
         return MetricResult(value=None, error=f"TypeError: {e}"), duration_ms
     except MetricError as me:  # Raised by the registry's wrapper
-        logger.error(
-            f"{log_context}: MetricError: {me}",
-            exc_info=True,
-        )
+        # The registry's wrapper has already logged this failure with the same
+        # text; this line adds the task, column and metric it happened under.
+        # Printing the stack a second time added eleven lines of installation
+        # paths to a message that was already complete.
+        logger.error(f"{log_context}: MetricError: {me}")
+        logger.debug("%s: MetricError traceback", log_context, exc_info=True)
         duration_ms = (time.perf_counter() - start_time) * 1000
         return MetricResult(value=None, error=str(me)), duration_ms
 
     except Exception as e:
+        # Deliberately keeps its traceback. The two handlers above catch
+        # failures a config caused, where the stack is noise; this one is
+        # reached when something went wrong that nobody predicted, and the
+        # stack is the whole report.
         logger.error(
             f"{log_context}: Unexpected error: {e}",
             exc_info=True,
