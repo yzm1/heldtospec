@@ -34,12 +34,11 @@ def test_read_parquet_extensions(tmp_path):
 
 def test_read_parquet_missing_file():
     """Test reading a missing parquet file raises error (from Polars)."""
-    # Polars raises ComputeError or FileNotFoundError depending on version/context when collecting
-    # But scan_parquet might not raise immediately until collect, or might raise if file doesn't exist.
-    # Let's check behavior.
-
-    # In recent Polars, scan_parquet might check file existence.
-    with pytest.raises(Exception):
+    # `pytest.raises(Exception)` accepted anything, including a NameError from
+    # a typo in the test. All four low-level loaders surface a missing file as
+    # FileNotFoundError; the wrapping into DataIngestError happens a layer up,
+    # in `load_source`.
+    with pytest.raises(FileNotFoundError):
         read_parquet("non_existent_file.parquet").collect()
 
 

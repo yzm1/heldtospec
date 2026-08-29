@@ -41,7 +41,11 @@ def test_read_jsonl_extensions(tmp_path):
 
 def test_read_jsonl_missing_file():
     """Test reading a missing jsonl file raises error."""
-    with pytest.raises(Exception):
+    # `pytest.raises(Exception)` accepted anything, including a NameError from
+    # a typo in the test. All four low-level loaders surface a missing file as
+    # FileNotFoundError; the wrapping into DataIngestError happens a layer up,
+    # in `load_source`.
+    with pytest.raises(FileNotFoundError):
         read_jsonl("non_existent_file.jsonl").collect()
 
 
