@@ -24,12 +24,14 @@ from ..plugin_contract import (
     discover_entry_points,
 )
 from ..registry import get_all_metadata
+from ..scopes.strategies import ALL_SCOPES, get_scope
 
 
 def list_plugins(
     show_metrics: bool = True,
     show_loaders: bool = True,
     show_outputs: bool = True,
+    show_scopes: bool = True,
     verbose: bool = False,
 ) -> int:
     """
@@ -39,6 +41,7 @@ def list_plugins(
         show_metrics: Include metric plugins
         show_loaders: Include loader plugins
         show_outputs: Include output plugins
+        show_scopes: Include scope plugins
         verbose: Show additional details
 
     Returns:
@@ -149,6 +152,40 @@ def list_plugins(
                 f"\n[dim]Total: {len(available_outputs)} output types[/dim]\n"
             )
 
+    # Scopes
+    if show_scopes:
+        # `lydite.scopes` is one of the six plugin entry-point groups, and
+        # `register_scope` is public API, but this command listed metrics,
+        # loaders and outputs only. Someone who wrote a custom scope had no way
+        # to ask whether it had registered - the same gap that once hid `.json`
+        # and `.yaml` from the loader list.
+        available_scopes = sorted(ALL_SCOPES)
+        if available_scopes:
+            found_any = True
+            table = Table(
+                title="Registered Scopes",
+                show_header=True,
+                header_style="bold cyan",
+            )
+            table.add_column("Name", style="green")
+            table.add_column("Source")
+
+            plugin_eps = _get_entry_points("lydite.scopes")
+            for scope_name in available_scopes:
+                scope_cls = type(get_scope(scope_name))
+                if scope_cls.__module__.startswith("lydite.scopes"):
+                    source = "built-in"
+                else:
+                    source = "plugin"
+                    for ep in plugin_eps:
+                        if ep.name == scope_name:
+                            source = f"plugin: {ep.group}"
+                            break
+                table.add_row(Text(str(scope_name)), Text(str(source)))
+
+            console.print(table)
+            console.print(f"\n[dim]Total: {len(available_scopes)} scopes[/dim]\n")
+
     if not found_any:
         console.print("[yellow]No plugins found.[/yellow]")
         console.print(
@@ -219,7 +256,7 @@ def register_plugins_commands(subparsers: argparse._SubParsersAction) -> None:
     """Register the 'plugins' subcommand with the CLI."""
     parser = subparsers.add_parser(
         "plugins",
-        help="List registered plugins (metrics, loaders, outputs)",
+        help="List registered plugins (metrics, loaders, outputs, scopes)",
         description="Discover and list all registered Lydite plugins from entry points and built-in registries.",
     )
 
@@ -253,6 +290,12 @@ def register_plugins_commands(subparsers: argparse._SubParsersAction) -> None:
         help="Show only output targets",
     )
     list_parser.add_argument(
+        "--scopes",
+        "-s",
+        action="store_true",
+        help="Show only scopes",
+    )
+    list_parser.add_argument(
         "--verbose",
         "-v",
         action="store_true",
@@ -261,11 +304,12 @@ def register_plugins_commands(subparsers: argparse._SubParsersAction) -> None:
 
     def list_handler(args: argparse.Namespace) -> int:
         # If no filter specified, show all
-        show_all = not (args.metrics or args.loaders or args.outputs)
+        show_all = not (args.metrics or args.loaders or args.outputs or args.scopes)
         return list_plugins(
             show_metrics=args.metrics or show_all,
             show_loaders=args.loaders or show_all,
             show_outputs=args.outputs or show_all,
+            show_scopes=args.scopes or show_all,
             verbose=args.verbose,
         )
 
