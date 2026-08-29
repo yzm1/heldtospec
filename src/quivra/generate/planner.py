@@ -129,9 +129,63 @@ class GenerationPlanner:
                     cols.update(rule.cols)
         return sorted(list(cols))
 
+    #: Polars dtype names, as `schema_match` records them, mapped to what the
+    #: generator can emit. Prefixes are matched so `Int8`..`Int64`, `UInt*` and
+    #: `Float32/64` all resolve without listing every width.
+    _DECLARED_TYPES: tuple[tuple[str, DataType], ...] = (
+        ("datetime", DataType.DATETIME),
+        ("date", DataType.DATE),
+        ("bool", DataType.BOOLEAN),
+        ("float", DataType.FLOAT),
+        ("decimal", DataType.FLOAT),
+        ("int", DataType.INTEGER),
+        ("uint", DataType.INTEGER),
+        ("utf8", DataType.STRING),
+        ("string", DataType.STRING),
+    )
+
+    def _declared_type(self, dataset_name: str, column_name: str) -> DataType | None:
+        """The dtype a `schema_match` check states for this column, if any.
+
+        The planner otherwise infers a column's type from *which metrics* are
+        attached to it - `column_mean` implies a number, and so on. That is a
+        reasonable fallback and a poor substitute for a declaration: a column
+        carrying only `column_null_percentage` and `column_uniqueness_percentage`
+        matches no numeric metric and planned as a string, so `quivra generate`
+        emitted values like `n3xu47sxet19wIf` for a column the same config
+        declares `Int64`.
+
+        `schema_match`'s `expected_schema` is the strongest type signal a config
+        can carry - an explicit statement rather than an inference - and it was
+        the one source not consulted. An explicit declaration wins over the
+        metric-name heuristic.
+        """
+        for task in self.config.analysis_tasks:
+            if task.data_source_name != dataset_name:
+                continue
+            for check in task.default_metrics or []:
+                params = getattr(check, "parameters", None)
+                if not isinstance(params, dict):
+                    continue
+                declared = params.get("expected_schema")
+                if not isinstance(declared, dict):
+                    continue
+                raw = declared.get(column_name)
+                if not isinstance(raw, str):
+                    continue
+                lowered = raw.strip().lower()
+                for prefix, mapped in self._DECLARED_TYPES:
+                    if lowered.startswith(prefix):
+                        return mapped
+        return None
+
     def _infer_column_spec(self, dataset_name: str, column_name: str) -> ColumnSpec:
-        # Default to String
-        spec = ColumnSpec(name=column_name, data_type=DataType.STRING)
+        # An explicit `schema_match` declaration if there is one, otherwise the
+        # metric-name heuristic below, otherwise String.
+        declared = self._declared_type(dataset_name, column_name)
+        spec = ColumnSpec(
+            name=column_name, data_type=declared or DataType.STRING
+        )
 
         # Iterate over tasks to find constraints
         for task in self.config.analysis_tasks:
@@ -151,6 +205,12 @@ class GenerationPlanner:
                 thresholds = task.column_thresholds[column_name]
                 for metric_name, threshold_rule in thresholds.items():
                     self._apply_threshold(spec, metric_name, threshold_rule)
+
+        # An explicit `schema_match` beats every name-based guess above, and it
+        # is re-applied once here rather than inside one of the three branches
+        # so that it holds whichever of them a column was mentioned by.
+        if declared is not None:
+            spec.data_type = declared
         return spec
 
     def _apply_metrics(self, spec: ColumnSpec, metrics: list[Any]) -> None:
@@ -190,6 +250,22 @@ class GenerationPlanner:
                     spec.min_value = params["min_value"]
                 if params.get("max_value") is not None:
                     spec.max_value = params["max_value"]
+                if spec.data_type == DataType.STRING:
+                    spec.data_type = DataType.FLOAT
+
+            # `range_check` is the bounded-numeric metric quivra actually
+            # registers (`params = min, max`), and the one `quivra infer` emits.
+            # Only `value_range` was handled above - which registers no
+            # parameters at all - so the bounds a generated config declared were
+            # read by nothing, and `quivra generate` produced values far outside
+            # them: `amount` bounded to [-3.9, 54.9] came back as -77.9 and
+            # 471.3. The same shape as the dead `NUMERIC_METRICS` names this
+            # module already records fixing.
+            if name == "range_check":
+                if params.get("min") is not None:
+                    spec.min_value = params["min"]
+                if params.get("max") is not None:
+                    spec.max_value = params["max"]
                 if spec.data_type == DataType.STRING:
                     spec.data_type = DataType.FLOAT
 
