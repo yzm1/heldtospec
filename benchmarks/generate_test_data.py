@@ -42,7 +42,7 @@ def _write(df: pl.DataFrame, out_path: Path, fmt: str) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(
         prog="generate_test_data",
-        description="Generate deterministic synthetic datasets for Quivra benchmarks.",
+        description="Generate deterministic synthetic datasets for Lydite benchmarks.",
     )
     parser.add_argument(
         "--out-dir",

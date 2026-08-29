@@ -1,5 +1,5 @@
 name: Question
-description: Ask a question about using or developing Quivra
+description: Ask a question about using or developing Lydite
 title: "question: "
 labels: [question]
 body:
@@ -20,8 +20,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Quivra version
-      description: Run `quivra --version`, or provide the commit SHA for a source checkout.
+      label: Lydite version
+      description: Run `lydite --version`, or provide the commit SHA for a source checkout.
 
   - type: checkboxes
     id: conduct

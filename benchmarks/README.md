@@ -1,6 +1,6 @@
 # Benchmarks
 
-These scripts measure Quivra ingestion, metric execution, batching, sampling,
+These scripts measure Lydite ingestion, metric execution, batching, sampling,
 streaming, and file-format behavior. They are executable workloads rather than
 pytest tests; run them from the repository root in a development environment.
 
@@ -147,9 +147,9 @@ python benchmarks/soak_runner.py \
 | `bench_streaming.py` | Eager versus streaming execution |
 | `bench_all_formats.py` | Supported fast, medium, and slow file formats |
 | `bench_glob.py` | Native glob scan versus sequential files |
-| `bench_column_pruning.py` | Projection pushdown in Polars and Quivra |
+| `bench_column_pruning.py` | Projection pushdown in Polars and Lydite |
 | `bench_sink_vs_write.py` | Lazy sinks versus eager writers |
-| `bench_1brc.py` | Quivra overhead and equivalent 1BRC-style aggregation |
+| `bench_1brc.py` | Lydite overhead and equivalent 1BRC-style aggregation |
 
 The focused scripts remain useful for local investigation and larger manual
 scales. The scripts that expose options document them through `--help`:

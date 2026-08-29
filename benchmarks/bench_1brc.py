@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """
-One Billion Row Challenge (1BRC) Benchmark for Quivra.
+One Billion Row Challenge (1BRC) Benchmark for Lydite.
 
 This benchmark implements TWO comparison types:
 
-A. OVERHEAD BENCHMARKS - Compare Quivra vs Polars for simple operations:
+A. OVERHEAD BENCHMARKS - Compare Lydite vs Polars for simple operations:
    1. Polars baseline: group_by + min/mean/max (full 1BRC)
-   2. Quivra single metric: row_count (minimal overhead test)
-   3. Quivra multiple metrics: global min/mean/max (no grouping)
+   2. Lydite single metric: row_count (minimal overhead test)
+   3. Lydite multiple metrics: global min/mean/max (no grouping)
 
 B. ACTUAL 1BRC BENCHMARK - Compare equivalent workloads:
    1. Polars: group_by(station).agg(min, mean, max).sort()
-   2. Quivra: Same operation using Quivra's expression system
+   2. Lydite: Same operation using Lydite's expression system
 
-The overhead benchmarks show Quivra's abstraction cost.
+The overhead benchmarks show Lydite's abstraction cost.
 The actual 1BRC benchmark shows equivalent performance.
 
 Reference:
@@ -488,10 +488,10 @@ class BenchmarkResult:
 
 
 def verify_results(
-    polars_df: pl.DataFrame, quivra_df: pl.DataFrame
+    polars_df: pl.DataFrame, lydite_df: pl.DataFrame
 ) -> tuple[bool, str]:
     """
-    Verify that Polars and Quivra produce EXACTLY the same results.
+    Verify that Polars and Lydite produce EXACTLY the same results.
 
     This is critical for correctness - like the original 1BRC challenge,
     we must ensure both implementations produce identical output.
@@ -500,47 +500,47 @@ def verify_results(
         (is_valid, message) tuple
     """
     # Check row counts match
-    if len(polars_df) != len(quivra_df):
+    if len(polars_df) != len(lydite_df):
         return (
             False,
-            f"Row count mismatch: Polars={len(polars_df)}, Quivra={len(quivra_df)}",
+            f"Row count mismatch: Polars={len(polars_df)}, Lydite={len(lydite_df)}",
         )
 
     # Check column names match
-    if polars_df.columns != quivra_df.columns:
+    if polars_df.columns != lydite_df.columns:
         return (
             False,
-            f"Column mismatch: Polars={polars_df.columns}, Quivra={quivra_df.columns}",
+            f"Column mismatch: Polars={polars_df.columns}, Lydite={lydite_df.columns}",
         )
 
     # Sort both by station_name to ensure consistent ordering
     polars_sorted = polars_df.sort("station_name")
-    quivra_sorted = quivra_df.sort("station_name")
+    lydite_sorted = lydite_df.sort("station_name")
 
     # Check station names match exactly
     polars_stations = polars_sorted["station_name"].to_list()
-    quivra_stations = quivra_sorted["station_name"].to_list()
-    if polars_stations != quivra_stations:
-        diff = set(polars_stations).symmetric_difference(set(quivra_stations))
+    lydite_stations = lydite_sorted["station_name"].to_list()
+    if polars_stations != lydite_stations:
+        diff = set(polars_stations).symmetric_difference(set(lydite_stations))
         return False, f"Station name mismatch. Differences: {diff}"
 
     # Check numeric values with tolerance for floating point
     tolerance = 1e-9
     for col in ["min_temp", "mean_temp", "max_temp"]:
         polars_vals = polars_sorted[col].to_numpy()
-        quivra_vals = quivra_sorted[col].to_numpy()
+        lydite_vals = lydite_sorted[col].to_numpy()
 
         # Check for any mismatches beyond tolerance
         import numpy as np
 
-        if not np.allclose(polars_vals, quivra_vals, rtol=tolerance, atol=tolerance):
+        if not np.allclose(polars_vals, lydite_vals, rtol=tolerance, atol=tolerance):
             # Find first mismatch
-            for i, (p, q) in enumerate(zip(polars_vals, quivra_vals, strict=True)):
+            for i, (p, q) in enumerate(zip(polars_vals, lydite_vals, strict=True)):
                 if abs(p - q) > tolerance:
                     station = polars_stations[i]
                     return (
                         False,
-                        f"Value mismatch at station '{station}', column '{col}': Polars={p}, Quivra={q}",
+                        f"Value mismatch at station '{station}', column '{col}': Polars={p}, Lydite={q}",
                     )
 
     return (
@@ -628,20 +628,20 @@ def bench_polars_baseline(file_path: Path, iterations: int = 3) -> BenchmarkResu
 
 
 # =============================================================================
-# OVERHEAD BENCHMARK: Quivra Single Metric
+# OVERHEAD BENCHMARK: Lydite Single Metric
 # =============================================================================
 
 
-def bench_quivra_single_metric(file_path: Path, iterations: int = 3) -> BenchmarkResult:
+def bench_lydite_single_metric(file_path: Path, iterations: int = 3) -> BenchmarkResult:
     """
-    OVERHEAD BENCHMARK: Quivra with a single metric (row_count).
+    OVERHEAD BENCHMARK: Lydite with a single metric (row_count).
 
-    This measures Quivra's minimal overhead for simple operations.
+    This measures Lydite's minimal overhead for simple operations.
     NOTE: This is NOT equivalent to the Polars 1BRC baseline (no grouping).
     """
-    # Import Quivra components
-    import quivra.metrics as _metrics  # noqa: F401 - registers built-in metrics
-    from quivra.registry import get_metric_metadata
+    # Import Lydite components
+    import lydite.metrics as _metrics  # noqa: F401 - registers built-in metrics
+    from lydite.registry import get_metric_metadata
 
     times = []
     result = None
@@ -675,7 +675,7 @@ def bench_quivra_single_metric(file_path: Path, iterations: int = 3) -> Benchmar
     mem_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
 
     return BenchmarkResult(
-        name="quivra_single_metric",
+        name="lydite_single_metric",
         rows=int(row_count),
         time_sec=best_time,
         rows_per_sec=row_count / best_time if best_time > 0 else 0,
@@ -685,21 +685,21 @@ def bench_quivra_single_metric(file_path: Path, iterations: int = 3) -> Benchmar
 
 
 # =============================================================================
-# OVERHEAD BENCHMARK: Quivra Multiple Metrics (no grouping)
+# OVERHEAD BENCHMARK: Lydite Multiple Metrics (no grouping)
 # =============================================================================
 
 
-def bench_quivra_multiple_metrics(
+def bench_lydite_multiple_metrics(
     file_path: Path, iterations: int = 3
 ) -> BenchmarkResult:
     """
-    OVERHEAD BENCHMARK: Quivra with multiple metrics (global aggregations).
+    OVERHEAD BENCHMARK: Lydite with multiple metrics (global aggregations).
 
     Computes global min/mean/max without grouping by station.
     NOTE: This is NOT equivalent to the Polars 1BRC baseline (no group_by).
     """
-    import quivra.metrics as _metrics  # noqa: F401 - registers built-in metrics
-    from quivra.registry import get_metric_metadata
+    import lydite.metrics as _metrics  # noqa: F401 - registers built-in metrics
+    from lydite.registry import get_metric_metadata
 
     times = []
     results = {}
@@ -739,7 +739,7 @@ def bench_quivra_multiple_metrics(
     mem_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
 
     return BenchmarkResult(
-        name="quivra_multiple_metrics",
+        name="lydite_multiple_metrics",
         rows=row_count,
         time_sec=best_time,
         rows_per_sec=row_count / best_time if best_time > 0 else 0,
@@ -749,15 +749,15 @@ def bench_quivra_multiple_metrics(
 
 
 # =============================================================================
-# ACTUAL 1BRC: Quivra Group-By Benchmark (equivalent workload)
+# ACTUAL 1BRC: Lydite Group-By Benchmark (equivalent workload)
 # =============================================================================
 
 
-def bench_quivra_1brc_groupby(file_path: Path, iterations: int = 3) -> BenchmarkResult:
+def bench_lydite_1brc_groupby(file_path: Path, iterations: int = 3) -> BenchmarkResult:
     """
-    ACTUAL 1BRC BENCHMARK: Quivra doing the same work as Polars baseline.
+    ACTUAL 1BRC BENCHMARK: Lydite doing the same work as Polars baseline.
 
-    This performs the actual 1BRC challenge using Quivra:
+    This performs the actual 1BRC challenge using Lydite:
     - Group by station_name
     - Compute min, mean, max temperature per station
     - Sort by station name
@@ -803,7 +803,7 @@ def bench_quivra_1brc_groupby(file_path: Path, iterations: int = 3) -> Benchmark
     mem_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
 
     return BenchmarkResult(
-        name="quivra_1brc_groupby",
+        name="lydite_1brc_groupby",
         rows=row_count,
         time_sec=best_time,
         rows_per_sec=row_count / best_time if best_time > 0 else 0,
@@ -814,30 +814,30 @@ def bench_quivra_1brc_groupby(file_path: Path, iterations: int = 3) -> Benchmark
 
 
 # =============================================================================
-# OVERHEAD BENCHMARK: Quivra Full Pipeline (YAML-based)
+# OVERHEAD BENCHMARK: Lydite Full Pipeline (YAML-based)
 # =============================================================================
 
 
-def bench_quivra_full_pipeline(file_path: Path, iterations: int = 3) -> BenchmarkResult:
+def bench_lydite_full_pipeline(file_path: Path, iterations: int = 3) -> BenchmarkResult:
     """
-    OVERHEAD BENCHMARK: Quivra's full pipeline execution from YAML config.
+    OVERHEAD BENCHMARK: Lydite's full pipeline execution from YAML config.
 
     This measures the complete end-to-end overhead including config loading,
     pipeline execution, and result aggregation.
 
-    Note: Creates a temporary headered CSV since Quivra loaders expect headers.
+    Note: Creates a temporary headered CSV since Lydite loaders expect headers.
     """
     import tempfile
 
     import yaml
 
-    from quivra.config import ConfigLoader
-    from quivra.pipeline_executor import PipelineExecutor
+    from lydite.config import ConfigLoader
+    from lydite.pipeline_executor import PipelineExecutor
 
-    # First, create a headered version of the data for Quivra
+    # First, create a headered version of the data for Lydite
     headered_path = file_path.parent / f"{file_path.stem}_headered.csv"
     if not headered_path.exists():
-        print("    Creating headered file for Quivra pipeline...")
+        print("    Creating headered file for Lydite pipeline...")
         lf = pl.scan_csv(
             file_path,
             separator=";",
@@ -883,7 +883,7 @@ def bench_quivra_full_pipeline(file_path: Path, iterations: int = 3) -> Benchmar
             loader = ConfigLoader()
             config = loader.load_configs([Path(config_path)])
 
-            from quivra.pipeline_executor import PipelineExecutor
+            from lydite.pipeline_executor import PipelineExecutor
 
             executor = PipelineExecutor()
             run_result = executor.execute(config)
@@ -908,7 +908,7 @@ def bench_quivra_full_pipeline(file_path: Path, iterations: int = 3) -> Benchmar
     row_count = lf.select(pl.len()).collect().item()
 
     return BenchmarkResult(
-        name="quivra_full_pipeline",
+        name="lydite_full_pipeline",
         rows=row_count,
         time_sec=best_time,
         rows_per_sec=row_count / best_time if best_time > 0 else 0,
@@ -937,12 +937,12 @@ def print_results(results: list[BenchmarkResult]) -> None:
 
     # Separate actual 1BRC from overhead benchmarks
     actual_1brc = [
-        r for r in results if r.name in ("polars_1brc_baseline", "quivra_1brc_groupby")
+        r for r in results if r.name in ("polars_1brc_baseline", "lydite_1brc_groupby")
     ]
     overhead = [
         r
         for r in results
-        if r.name not in ("polars_1brc_baseline", "quivra_1brc_groupby")
+        if r.name not in ("polars_1brc_baseline", "lydite_1brc_groupby")
     ]
 
     # Print actual 1BRC results (fair comparison)
@@ -966,18 +966,18 @@ def print_results(results: list[BenchmarkResult]) -> None:
             and not actual_1brc[1].error
         ):
             polars_result = actual_1brc[0]
-            quivra_result = actual_1brc[1]
+            lydite_result = actual_1brc[1]
             time_diff_pct = (
-                (quivra_result.time_sec - polars_result.time_sec)
+                (lydite_result.time_sec - polars_result.time_sec)
                 / polars_result.time_sec
             ) * 100
             if time_diff_pct > 0:
                 print(
-                    f"\n  → Quivra is {time_diff_pct:.1f}% SLOWER than Polars (expected - abstraction overhead)"
+                    f"\n  → Lydite is {time_diff_pct:.1f}% SLOWER than Polars (expected - abstraction overhead)"
                 )
             else:
                 print(
-                    f"\n  → Quivra is {-time_diff_pct:.1f}% FASTER than Polars (unexpected!)"
+                    f"\n  → Lydite is {-time_diff_pct:.1f}% FASTER than Polars (unexpected!)"
                 )
 
     # Print overhead benchmark results
@@ -1026,7 +1026,7 @@ def save_results(results: list[BenchmarkResult], output_path: Path) -> None:
 def main() -> int:
     """Main entry point for 1BRC benchmark."""
     parser = argparse.ArgumentParser(
-        description="One Billion Row Challenge benchmark for Quivra",
+        description="One Billion Row Challenge benchmark for Lydite",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
@@ -1142,10 +1142,10 @@ Examples:
             )
         )
 
-    # A2. Quivra 1BRC (same group_by operation)
-    print("\nA2. Quivra 1BRC (group_by + min/mean/max + sort)...")
+    # A2. Lydite 1BRC (same group_by operation)
+    print("\nA2. Lydite 1BRC (group_by + min/mean/max + sort)...")
     try:
-        result = bench_quivra_1brc_groupby(data_path, args.iterations)
+        result = bench_lydite_1brc_groupby(data_path, args.iterations)
         actual_1brc_results.append(result)
         print(f"    {result.rows_per_sec:,.0f} rows/sec | {result.time_sec:.3f}s")
         # Save intermediate results
@@ -1155,7 +1155,7 @@ Examples:
         print(f"    ERROR: {e}")
         actual_1brc_results.append(
             BenchmarkResult(
-                name="quivra_1brc_groupby",
+                name="lydite_1brc_groupby",
                 rows=args.rows,
                 time_sec=0,
                 rows_per_sec=0,
@@ -1172,11 +1172,11 @@ Examples:
 
     if len(actual_1brc_results) >= 2:
         polars_result = actual_1brc_results[0]
-        quivra_result = actual_1brc_results[1]
+        lydite_result = actual_1brc_results[1]
 
-        if polars_result.result_df is not None and quivra_result.result_df is not None:
+        if polars_result.result_df is not None and lydite_result.result_df is not None:
             is_valid, message = verify_results(
-                polars_result.result_df, quivra_result.result_df
+                polars_result.result_df, lydite_result.result_df
             )
             if is_valid:
                 print(f"\n  {message}")
@@ -1202,10 +1202,10 @@ Examples:
     print("OVERHEAD BENCHMARKS (simpler ops - measure abstraction cost)")
     print("-" * 80)
 
-    # B1. Quivra single metric (minimal overhead test)
-    print("\nB1. Quivra Single Metric (row_count only)...")
+    # B1. Lydite single metric (minimal overhead test)
+    print("\nB1. Lydite Single Metric (row_count only)...")
     try:
-        result = bench_quivra_single_metric(data_path, args.iterations)
+        result = bench_lydite_single_metric(data_path, args.iterations)
         overhead_results.append(result)
         print(f"    {result.rows_per_sec:,.0f} rows/sec | {result.time_sec:.3f}s")
         # Save intermediate results
@@ -1215,7 +1215,7 @@ Examples:
         print(f"    ERROR: {e}")
         overhead_results.append(
             BenchmarkResult(
-                name="quivra_single_metric",
+                name="lydite_single_metric",
                 rows=args.rows,
                 time_sec=0,
                 rows_per_sec=0,
@@ -1223,10 +1223,10 @@ Examples:
             )
         )
 
-    # B2. Quivra multiple metrics (global aggregations, no grouping)
-    print("\nB2. Quivra Multiple Metrics (global min/max/mean, NO grouping)...")
+    # B2. Lydite multiple metrics (global aggregations, no grouping)
+    print("\nB2. Lydite Multiple Metrics (global min/max/mean, NO grouping)...")
     try:
-        result = bench_quivra_multiple_metrics(data_path, args.iterations)
+        result = bench_lydite_multiple_metrics(data_path, args.iterations)
         overhead_results.append(result)
         print(f"    {result.rows_per_sec:,.0f} rows/sec | {result.time_sec:.3f}s")
         # Save intermediate results
@@ -1236,7 +1236,7 @@ Examples:
         print(f"    ERROR: {e}")
         overhead_results.append(
             BenchmarkResult(
-                name="quivra_multiple_metrics",
+                name="lydite_multiple_metrics",
                 rows=args.rows,
                 time_sec=0,
                 rows_per_sec=0,
@@ -1244,11 +1244,11 @@ Examples:
             )
         )
 
-    # B3. Quivra full pipeline (optional - highest overhead)
+    # B3. Lydite full pipeline (optional - highest overhead)
     if not args.skip_full_pipeline:
-        print("\nB3. Quivra Full Pipeline (YAML config + file I/O)...")
+        print("\nB3. Lydite Full Pipeline (YAML config + file I/O)...")
         try:
-            result = bench_quivra_full_pipeline(data_path, args.iterations)
+            result = bench_lydite_full_pipeline(data_path, args.iterations)
             overhead_results.append(result)
             print(f"    {result.rows_per_sec:,.0f} rows/sec | {result.time_sec:.3f}s")
             # Save intermediate results
@@ -1258,7 +1258,7 @@ Examples:
             print(f"    ERROR: {e}")
             overhead_results.append(
                 BenchmarkResult(
-                    name="quivra_full_pipeline",
+                    name="lydite_full_pipeline",
                     rows=args.rows,
                     time_sec=0,
                     rows_per_sec=0,

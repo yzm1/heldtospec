@@ -12,12 +12,12 @@ coverage:
         target: 80%
 
 ignore:
-  - "src/quivra/__main__.py" # Entry point
-  - "src/quivra/cli/__main__.py" # Entry point
-  - "src/quivra/cli.py" # Deprecated CLI file (moved to cli/main.py)
-  - "src/quivra/ingest.py" # Deprecated ingest file (moved to ingest/__init__.py)
-  - "src/quivra/views/legacy.py" # Legacy compatibility shim
-  - "src/quivra/builder/**/*" # Interactive builder (tested manually, hard to unit test)
+  - "src/lydite/__main__.py" # Entry point
+  - "src/lydite/cli/__main__.py" # Entry point
+  - "src/lydite/cli.py" # Deprecated CLI file (moved to cli/main.py)
+  - "src/lydite/ingest.py" # Deprecated ingest file (moved to ingest/__init__.py)
+  - "src/lydite/views/legacy.py" # Legacy compatibility shim
+  - "src/lydite/builder/**/*" # Interactive builder (tested manually, hard to unit test)
   - "tests/**/*" # Don't count test files
 
 comment:

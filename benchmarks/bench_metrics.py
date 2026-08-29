@@ -15,11 +15,11 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 
 from memory_utils import MemoryTracker
 
-import quivra.metrics as _metrics  # noqa: F401 - registers built-in metrics
+import lydite.metrics as _metrics  # noqa: F401 - registers built-in metrics
 from benchmarks.generate_test_data import _build_frame, _write
-from quivra.config import FileSource
-from quivra.ingest import load_source
-from quivra.registry import get_metric_metadata
+from lydite.config import FileSource
+from lydite.ingest import load_source
+from lydite.registry import get_metric_metadata
 
 
 def ensure_data(rows: int, fmt: str, out_dir: Path) -> Path:

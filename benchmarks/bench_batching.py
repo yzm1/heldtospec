@@ -12,18 +12,18 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 from generate_test_data import _build_frame, _write
 from memory_utils import MemoryTracker
 
-import quivra.metrics as _metrics  # noqa: F401 - registers built-in metrics
-from quivra.config import (
+import lydite.metrics as _metrics  # noqa: F401 - registers built-in metrics
+from lydite.config import (
     AnalysisTask,
     DataSourceDefinition,
     FileSource,
     ParameterizedMetric,
     RootConfig,
 )
-from quivra.pipeline_executor import PipelineExecutor
+from lydite.pipeline_executor import PipelineExecutor
 
 # Silence extensive logging
-logging.getLogger("quivra").setLevel(logging.ERROR)
+logging.getLogger("lydite").setLevel(logging.ERROR)
 
 
 def ensure_data(rows: int, fmt: str, out_dir: Path) -> Path:

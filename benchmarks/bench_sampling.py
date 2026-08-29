@@ -13,20 +13,20 @@ from generate_test_data import _build_frame, _write
 from memory_utils import MemoryTracker
 
 # Register metrics
-import quivra.metrics as _metrics  # noqa: F401 - registers built-in metrics
-from quivra.config import (
+import lydite.metrics as _metrics  # noqa: F401 - registers built-in metrics
+from lydite.config import (
     AnalysisTask,
     DataSourceDefinition,
     FileSource,
     RootConfig,
 )
-from quivra.metrics import table_checks as _table_checks  # noqa: F401
-from quivra.pipeline_executor import PipelineExecutor
-from quivra.results import ExecutionStatus
-from quivra.sampling import SamplingConfig, SamplingStrategy
+from lydite.metrics import table_checks as _table_checks  # noqa: F401
+from lydite.pipeline_executor import PipelineExecutor
+from lydite.results import ExecutionStatus
+from lydite.sampling import SamplingConfig, SamplingStrategy
 
 # Silence extensive logging
-logging.getLogger("quivra").setLevel(logging.ERROR)
+logging.getLogger("lydite").setLevel(logging.ERROR)
 
 
 def ensure_data(rows: int, fmt: str, out_dir: Path) -> Path:

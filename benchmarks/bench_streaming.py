@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure and gate Quivra streaming memory in isolated worker processes."""
+"""Measure and gate Lydite streaming memory in isolated worker processes."""
 
 from __future__ import annotations
 
@@ -15,10 +15,10 @@ from typing import Any
 
 import polars as pl
 
-from quivra.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
-from quivra.metric_loader import discover_and_load_all_metrics
-from quivra.pipeline_executor import PipelineExecutor
-from quivra.results import DegradationMode, ExecutionStatus
+from lydite.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
+from lydite.metric_loader import discover_and_load_all_metrics
+from lydite.pipeline_executor import PipelineExecutor
+from lydite.results import DegradationMode, ExecutionStatus
 
 REPORT_SCHEMA_VERSION = "1.0"
 
@@ -211,7 +211,7 @@ def main(argv: list[str] | None = None) -> int:
             "python": platform.python_version(),
             "platform": platform.platform(),
             "polars": version("polars"),
-            "quivra": version("quivra"),
+            "lydite": version("lydite"),
         },
         "measurements": [
             {

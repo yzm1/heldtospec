@@ -5,7 +5,7 @@
     "python": "3.13.5",
     "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.36",
     "polars": "1.43.2",
-    "quivra": "0.3.0",
+    "lydite": "0.3.0",
     "warmups": 1
   },
   "results": [

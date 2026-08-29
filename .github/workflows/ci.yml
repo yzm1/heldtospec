@@ -194,7 +194,7 @@ jobs:
 
       - name: Run tests with coverage
         run: |
-          pytest tests/ -W error --cov=src/quivra --cov-branch --cov-report=xml --cov-report=json:coverage.json --cov-report=term-missing
+          pytest tests/ -W error --cov=src/lydite --cov-branch --cov-report=xml --cov-report=json:coverage.json --cov-report=term-missing
           python tools/check_coverage.py coverage.json
 
       - name: Enforce changed-line coverage
@@ -338,9 +338,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install dist/$ARTIFACT_PATTERN
           python -m pip check
-          quivra --version
-          python -c "import quivra; print(quivra.__version__)"
-          smoke_dir="$RUNNER_TEMP/quivra-quickstart"
+          lydite --version
+          python -c "import lydite; print(lydite.__version__)"
+          smoke_dir="$RUNNER_TEMP/lydite-quickstart"
           mkdir -p "$smoke_dir"
           python - "$smoke_dir" <<'PY'
           import sys
@@ -369,7 +369,7 @@ jobs:
           PY
           (
             cd "$smoke_dir"
-            quivra -c config.yaml --format json --out results.json
+            lydite -c config.yaml --format json --out results.json
           )
           python - "$smoke_dir/results.json" <<'PY'
           import json
@@ -409,8 +409,8 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install dist/core/*.whl build==1.5.0
           mkdir -p "$RUNNER_TEMP/generated"
-          quivra create-plugin quivra-ci-plugin --output-dir "$RUNNER_TEMP/generated"
-          python -m build --outdir "$RUNNER_TEMP/plugin-dist" "$RUNNER_TEMP/generated/quivra-ci-plugin"
+          lydite create-plugin lydite-ci-plugin --output-dir "$RUNNER_TEMP/generated"
+          python -m build --outdir "$RUNNER_TEMP/plugin-dist" "$RUNNER_TEMP/generated/lydite-ci-plugin"
 
       - name: Install and exercise the generated plugin artifact
         run: |
@@ -419,15 +419,15 @@ jobs:
           "$RUNNER_TEMP/plugin-smoke/bin/pip" install dist/core/*.whl pytest
           "$RUNNER_TEMP/plugin-smoke/bin/pip" install --no-deps "$RUNNER_TEMP/plugin-dist"/*.whl
           "$RUNNER_TEMP/plugin-smoke/bin/pip" check
-          "$RUNNER_TEMP/plugin-smoke/bin/python" -m pytest -W error -q "$RUNNER_TEMP/generated/quivra-ci-plugin/tests"
-          "$RUNNER_TEMP/plugin-smoke/bin/quivra" plugins entrypoints
+          "$RUNNER_TEMP/plugin-smoke/bin/python" -m pytest -W error -q "$RUNNER_TEMP/generated/lydite-ci-plugin/tests"
+          "$RUNNER_TEMP/plugin-smoke/bin/lydite" plugins entrypoints
           "$RUNNER_TEMP/plugin-smoke/bin/python" - <<'PY'
-          from quivra.plugin_contract import discover_entry_points
+          from lydite.plugin_contract import discover_entry_points
 
           expected = {
-              "quivra.metrics": "example_metrics",
-              "quivra.loaders": ".xyz",
-              "quivra.outputs": "example_webhook",
+              "lydite.metrics": "example_metrics",
+              "lydite.loaders": ".xyz",
+              "lydite.outputs": "example_webhook",
           }
           for group, name in expected.items():
               matches = [plugin for plugin in discover_entry_points(group) if plugin.name == name]
@@ -443,7 +443,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [quivra-llm, quivra-ml, quivra-stats]
+        package: [lydite-llm, lydite-ml, lydite-stats]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -486,7 +486,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [quivra-llm, quivra-ml, quivra-stats]
+        package: [lydite-llm, lydite-ml, lydite-stats]
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
 
     steps:
@@ -516,37 +516,37 @@ jobs:
           "$RUNNER_TEMP/extension-smoke/bin/pip" check
           "$RUNNER_TEMP/extension-smoke/bin/python" -m pytest -W error -q "packages/${{ matrix.package }}/tests"
           "$RUNNER_TEMP/extension-smoke/bin/python" - <<'PY'
-          from quivra.plugin_contract import discover_entry_points
+          from lydite.plugin_contract import discover_entry_points
 
           expected_name = {
-              "quivra-llm": "quivra_llm",
-              "quivra-ml": "quivra_ml",
-              "quivra-stats": "",
+              "lydite-llm": "lydite_llm",
+              "lydite-ml": "lydite_ml",
+              "lydite-stats": "",
           }["${{ matrix.package }}"]
-          plugins = discover_entry_points("quivra.metrics")
+          plugins = discover_entry_points("lydite.metrics")
           matches = [plugin for plugin in plugins if plugin.distribution == "${{ matrix.package }}"]
           assert len(matches) == (1 if expected_name else 0), matches
           if expected_name:
               assert matches[0].name == expected_name, matches[0]
               matches[0].load()
           else:
-              # quivra-stats is a direct-import compatibility package.  Its
+              # lydite-stats is a direct-import compatibility package.  Its
               # configured names belong to core and must remain there after
               # the compatibility classes are imported from the wheel.
-              import quivra.metrics
-              from quivra.registry import get_metric_metadata
+              import lydite.metrics
+              from lydite.registry import get_metric_metadata
 
               names = ("ks_test", "population_stability_index")
               before = {
                   name: get_metric_metadata(name).callable.__module__
                   for name in names
               }
-              import quivra_stats
+              import lydite_stats
               after = {
                   name: get_metric_metadata(name).callable.__module__
                   for name in names
               }
-              expected = {name: "quivra.metrics.stats" for name in names}
+              expected = {name: "lydite.metrics.stats" for name in names}
               assert before == after == expected, (before, after)
           PY
 
@@ -559,9 +559,9 @@ jobs:
           "$RUNNER_TEMP/extension-sdist-smoke/bin/pip" install dist/extension/*.tar.gz
           "$RUNNER_TEMP/extension-sdist-smoke/bin/pip" check
           case "${{ matrix.package }}" in
-            quivra-llm) module_name=quivra_llm ;;
-            quivra-ml) module_name=quivra_ml ;;
-            quivra-stats) module_name=quivra_stats ;;
+            lydite-llm) module_name=lydite_llm ;;
+            lydite-ml) module_name=lydite_ml ;;
+            lydite-stats) module_name=lydite_stats ;;
           esac
           "$RUNNER_TEMP/extension-sdist-smoke/bin/python" -c "import ${module_name}"
 
@@ -677,19 +677,19 @@ jobs:
       - name: Measure the comparison commit on this runner
         run: |
           export PYTHONPATH="$GITHUB_WORKSPACE/.benchmark-base/src"
-          python -c "import pathlib, quivra; assert pathlib.Path(quivra.__file__).is_relative_to(pathlib.Path('$PYTHONPATH'))"
+          python -c "import pathlib, lydite; assert pathlib.Path(lydite.__file__).is_relative_to(pathlib.Path('$PYTHONPATH'))"
           python benchmarks/ci_runner.py \
             --profile pr \
-            --data-dir "$RUNNER_TEMP/quivra-benchmark-data" \
+            --data-dir "$RUNNER_TEMP/lydite-benchmark-data" \
             --output benchmark_base_results.json
 
       - name: Measure and gate the proposed commit on this runner
         run: |
           export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          python -c "import pathlib, quivra; assert pathlib.Path(quivra.__file__).is_relative_to(pathlib.Path('$PYTHONPATH'))"
+          python -c "import pathlib, lydite; assert pathlib.Path(lydite.__file__).is_relative_to(pathlib.Path('$PYTHONPATH'))"
           python benchmarks/ci_runner.py \
             --profile pr \
-            --data-dir "$RUNNER_TEMP/quivra-benchmark-data" \
+            --data-dir "$RUNNER_TEMP/lydite-benchmark-data" \
             --output benchmark_results.json
           python benchmarks/check_regression.py \
             --current benchmark_results.json \

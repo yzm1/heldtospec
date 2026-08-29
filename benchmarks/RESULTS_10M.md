@@ -33,7 +33,7 @@
 3. **Recommendations**:
    - Use Parquet for production workloads with large datasets
    - CSV is acceptable for datasets < 1M rows
-   - Quivra can handle 10M+ row datasets efficiently
+   - Lydite can handle 10M+ row datasets efficiently
 
 ## Test Environment
 

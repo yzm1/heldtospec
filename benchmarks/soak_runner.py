@@ -18,8 +18,8 @@ import psutil
 from extended_workloads import _config, _ensure_metrics, _standard_path
 from generate_test_data import _build_frame
 
-from quivra.pipeline_executor import PipelineExecutor
-from quivra.results import ExecutionStatus
+from lydite.pipeline_executor import PipelineExecutor
+from lydite.results import ExecutionStatus
 
 
 def _nonnegative_float(value: str) -> float:
@@ -94,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-fd-growth", type=_nonnegative_float, default=2)
     args = parser.parse_args(argv)
 
-    logging.getLogger("quivra").setLevel(logging.WARNING)
+    logging.getLogger("lydite").setLevel(logging.WARNING)
     durations, rss_growth, fd_growth = run_soak(
         data_dir=args.data_dir,
         rows=args.rows,
@@ -110,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
             "python": platform.python_version(),
             "platform": platform.platform(),
             "polars": version("polars"),
-            "quivra": version("quivra"),
+            "lydite": version("lydite"),
             "rows": args.rows,
             "duration_seconds": sum(durations),
             "gate_passed": not failed,

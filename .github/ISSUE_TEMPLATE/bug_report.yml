@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a bug in Quivra
+description: Report a bug in Lydite
 title: "bug: "
 labels: [bug]
 body:
@@ -46,8 +46,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Quivra version
-      description: Run `quivra --version`, or provide the commit SHA for a source checkout.
+      label: Lydite version
+      description: Run `lydite --version`, or provide the commit SHA for a source checkout.
       placeholder: e.g. 0.3.0 or abc1234
     validations:
       required: true

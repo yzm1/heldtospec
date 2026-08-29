@@ -15,10 +15,10 @@ import polars as pl
 from generate_test_data import _build_frame
 from workloads import Profile, Workload
 
-from quivra.actions import ResultAction
-from quivra.cancellation import CancellationToken
-from quivra.cli.runner import run_pipeline
-from quivra.config import (
+from lydite.actions import ResultAction
+from lydite.cancellation import CancellationToken
+from lydite.cli.runner import run_pipeline
+from lydite.config import (
     AnalysisTask,
     DatabaseSource,
     DataSourceDefinition,
@@ -26,13 +26,13 @@ from quivra.config import (
     RootConfig,
     ThresholdRule,
 )
-from quivra.errors import OperationCancelledError
-from quivra.hooks.base import PipelineHook
-from quivra.ingest import load_source
-from quivra.memory import check_memory_available
-from quivra.pipeline_executor import PipelineExecutor
-from quivra.results import ExecutionStatus
-from quivra.timeout import TimeoutContext, TimeoutExpiredError
+from lydite.errors import OperationCancelledError
+from lydite.hooks.base import PipelineHook
+from lydite.ingest import load_source
+from lydite.memory import check_memory_available
+from lydite.pipeline_executor import PipelineExecutor
+from lydite.results import ExecutionStatus
+from lydite.timeout import TimeoutContext, TimeoutExpiredError
 
 PR_WORKLOADS = (
     Workload("steady_ingest_parquet_100000x25", "steady", 100_000, "ingest", files=25),
@@ -200,8 +200,8 @@ def _config(path: Path) -> RootConfig:
 
 
 def _ensure_metrics() -> None:
-    import quivra.metrics as _metrics  # noqa: F401
-    from quivra.metrics import table_checks as _table_checks  # noqa: F401
+    import lydite.metrics as _metrics  # noqa: F401
+    from lydite.metrics import table_checks as _table_checks  # noqa: F401
 
 
 def _run_steady(workload: Workload, data_dir: Path) -> float:
@@ -234,7 +234,7 @@ def _steady_ingest(path: Path | None, rows: int) -> None:
 
 def _steady_metrics(path: Path | None, rows: int) -> None:
     assert path is not None
-    from quivra.registry import get_metric_metadata
+    from lydite.registry import get_metric_metadata
 
     frame = load_source(FileSource(alias="steady", path=str(path)))
     values = [
@@ -262,7 +262,7 @@ def _steady_pipeline(path: Path | None) -> None:
 
 
 def _steady_config(data_dir: Path) -> None:
-    from quivra.config import ConfigLoader
+    from lydite.config import ConfigLoader
 
     loaded = ConfigLoader().load_configs([data_dir / "extended_config.yaml"])
     _expect(len(loaded.analysis_tasks) == 1, "steady config task count changed")
@@ -300,7 +300,7 @@ def _run_control(workload: Workload, data_dir: Path) -> float:
             _expect(check_memory_available(0, buffer_mb=0), "memory preflight failed")
         return (time.perf_counter() - started) / workload.rows
 
-    from quivra.config import ConfigLoader
+    from lydite.config import ConfigLoader
 
     _ensure_metrics()
     config = ConfigLoader().load_configs([data_dir / "extended_config.yaml"])
@@ -340,7 +340,7 @@ class _CountingHook(PipelineHook):
 
 def _run_e2e(workload: Workload, data_dir: Path) -> None:
     _ensure_metrics()
-    with tempfile.TemporaryDirectory(prefix="quivra-e2e-") as temp:
+    with tempfile.TemporaryDirectory(prefix="lydite-e2e-") as temp:
         output_dir = Path(temp)
         config = _config(_standard_path(workload.rows, data_dir))
         config.outputs = [
@@ -658,7 +658,7 @@ def _prepare_connector(workload: Workload, data_dir: Path) -> None:
         try:
             import duckdb
         except ImportError as error:  # pragma: no cover - connector job installs it
-            raise RuntimeError("DuckDB benchmark requires quivra[duckdb]") from error
+            raise RuntimeError("DuckDB benchmark requires lydite[duckdb]") from error
         connection = duckdb.connect(str(path))
         try:
             connection.register("source_frame", frame.to_arrow())
@@ -687,18 +687,18 @@ def _run_connector(workload: Workload, data_dir: Path) -> None:
         )
         expected = workload.rows
     elif workload.variant == "postgres":
-        uri = _required_env("QUIVRA_BENCH_POSTGRES_URI")
+        uri = _required_env("LYDITE_BENCH_POSTGRES_URI")
         source = DatabaseSource(
             alias="postgres",
             connection_uri=uri,
             query=os.getenv(
-                "QUIVRA_BENCH_POSTGRES_QUERY", "SELECT * FROM benchmark_data"
+                "LYDITE_BENCH_POSTGRES_QUERY", "SELECT * FROM benchmark_data"
             ),
         )
-        expected = int(_required_env("QUIVRA_BENCH_POSTGRES_ROWS"))
+        expected = int(_required_env("LYDITE_BENCH_POSTGRES_ROWS"))
     else:
-        source = FileSource(alias="s3", path=_required_env("QUIVRA_BENCH_S3_URI"))
-        expected = int(_required_env("QUIVRA_BENCH_S3_ROWS"))
+        source = FileSource(alias="s3", path=_required_env("LYDITE_BENCH_S3_URI"))
+        expected = int(_required_env("LYDITE_BENCH_S3_ROWS"))
     actual = load_source(source).select(pl.len()).collect().item()
     _expect(
         actual == expected,
