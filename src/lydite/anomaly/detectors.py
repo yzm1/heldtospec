@@ -208,13 +208,28 @@ class IQRDetector(AnomalyDetector):
 
         severity: Severity = "low"
         if is_anomaly:
-            dist = min(abs(value - lower_bound), abs(value - upper_bound))
             if iqr > 0:
+                dist = min(abs(value - lower_bound), abs(value - upper_bound))
                 factor = dist / iqr
                 if factor > 1.0:
                     severity = "medium"
                 if factor > 2.0:
                     severity = "high"
+            else:
+                # A collapsed IQR means the baseline never varied, so the
+                # deviation is unbounded - three lines above, this same branch
+                # scores it `inf`. The escalation is guarded by `iqr > 0` to
+                # avoid dividing by zero, and the zero case fell through to the
+                # initialised "low": a metric that had read 5.0 for thirty runs
+                # jumping to 500 was reported as the *least* severe kind of
+                # anomaly, and a 100x jump and a 10% one were graded alike.
+                #
+                #   flat baseline -> 500    zscore high   iqr low   mad high
+                #   flat baseline -> 5.5    zscore high   iqr low   mad high
+                #
+                # Both siblings return "high" from their own constant-baseline
+                # branch. This is the case a stable metric exists to surface.
+                severity = "high"
 
         return AnomalyResult(
             identity=baseline.identity,
