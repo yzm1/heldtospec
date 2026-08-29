@@ -12,7 +12,7 @@ from .config.utils import get_all_metrics_from_task
 from .dag import build_dataset
 from .errors import ConfigError, DataIngestError, DataJoinError
 from .registry import get_all_metrics, get_metric_metadata
-from .scopes.strategies import get_scope
+from .scopes.strategies import ALL_SCOPES, get_scope
 from .validation.codes import ValidationErrorCode
 from .validation.models import (
     ConfigValidationReport,
@@ -127,6 +127,39 @@ def _validate_task_references(
         )
         valid = False
     return valid
+
+
+def _validate_task_scope(task: AnalysisTask, issues: list[ValidationIssue]) -> bool:
+    """Reject a scope name nothing can dispatch.
+
+    An unknown *metric* was caught here; an unknown *scope* was not, so a typo
+    in `scope:` passed `--validate-config` with exit 0 and failed only on the
+    real run - where it is reported as a Configuration Error, the very class
+    this command exists to find before any data is read.
+
+    `get_scope` is asked rather than a list being repeated here, so aliases and
+    scope plugins are honoured and the two cannot disagree about what exists.
+    """
+    scope_name = getattr(task, "scope", None)
+    if not scope_name:
+        return True
+    try:
+        get_scope(scope_name)
+    except ConfigError as exc:
+        logger.error("  [FAIL] Task '%s': %s", task.name, exc)
+        suggestions = get_close_matches(scope_name, sorted(ALL_SCOPES), n=3, cutoff=0.6)
+        issues.append(
+            ValidationIssue(
+                code=ValidationErrorCode.CONFIG_INVALID,
+                message=str(exc),
+                context={"task": task.name, "scope": scope_name},
+                suggestion=f"Did you mean: {', '.join(suggestions)}?"
+                if suggestions
+                else "Check the scope reference in docs/CONFIG_REFERENCE.md.",
+            )
+        )
+        return False
+    return True
 
 
 def _validate_task_metrics(task: AnalysisTask, issues: list[ValidationIssue]) -> bool:
@@ -261,6 +294,7 @@ def validate_analysis_task(
             _validate_task_source(task, dataset_schemas, all_data_source_names, issues),
             _validate_task_references(task, all_data_source_names, issues),
             _validate_task_metrics(task, issues),
+            _validate_task_scope(task, issues),
             _validate_task_columns(task, dataset_schemas, issues),
         )
     )
