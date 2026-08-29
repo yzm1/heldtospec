@@ -142,10 +142,13 @@ config's `outputs:` block. The same config that writes `results.json` under
 `lydite -c config.yaml` writes nothing through the library call, and
 `action_outcomes` comes back empty:
 
-```python
-result = lydite.validate("config.yaml")   # config declares `outputs: [{type: json, path: out.json}]`
-Path("out.json").exists()                 # False
-result.action_outcomes                    # []
+```text
+# given a config declaring: outputs: [{type: json, path: out.json}]
+>>> result = lydite.validate("config.yaml")
+>>> Path("out.json").exists()
+False
+>>> result.action_outcomes
+[]
 ```
 
 This is deliberate: a library call should not write files or contact a webhook
@@ -155,9 +158,10 @@ written for the CLI behaves differently here, with no warning.
 To dispatch them yourself, resolve each entry against the output registry:
 
 ```python
+import lydite
 from lydite.output import output_registry
 
-result = lydite.validate("config.yaml")
+result = lydite.validate("lydite.yaml")
 if result.config:
     for entry in result.config.outputs:
         output_registry.get(entry["type"])().write(result, entry)
