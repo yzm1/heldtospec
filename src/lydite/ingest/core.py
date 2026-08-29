@@ -329,6 +329,26 @@ def load_source(
 
     # --- Column Renaming ---
     if source.rename:
+        # Renaming a column the file does not have used to reach the CLI's
+        # top-level handler, which reports "Unexpected critical error" and
+        # prints a traceback - exit 5, telling CI that Lydite broke when the
+        # config was wrong. Polars says only `"no_such_col" not found`; the
+        # alias, the path and the available columns are what make that
+        # actionable, exactly as the `cols:` check a few lines above does.
+        missing = [name for name in source.rename if name not in original_schema]
+        if missing:
+            available = ", ".join(original_schema.names())
+            suggestions = []
+            for name in missing:
+                close = difflib.get_close_matches(name, available.split(", "), n=1, cutoff=0.6)
+                suggestions.append(
+                    f"'{name}' (did you mean '{close[0]}'?)" if close else f"'{name}'"
+                )
+            raise DataIngestError(
+                f"Alias '{source.alias}': cannot rename column(s) not present in "
+                f"{getattr(source, 'path', 'the source')}: {', '.join(suggestions)}. "
+                f"Available: {available}"
+            )
         lf = lf.rename(source.rename)
 
     # --- FileSource Specific Processing ---
@@ -339,7 +359,17 @@ def load_source(
         # --- Row Filtering ---
         # Note: 'row_query' is aliased to 'row_filter' in the model
         if fs.row_filter:
-            lf = lf.filter(pl.sql_expr(fs.row_filter))
+            # `pl.sql_expr` raises a bare parse error that names neither the
+            # alias nor the setting it came from, and it reached the same
+            # "Unexpected critical error" path.
+            try:
+                filter_expr = pl.sql_expr(fs.row_filter)
+            except Exception as exc:
+                raise DataIngestError(
+                    f"Alias '{fs.alias}': row_filter {fs.row_filter!r} is not a "
+                    f"valid SQL expression ({exc})"
+                ) from exc
+            lf = lf.filter(filter_expr)
 
     # --- Sampling ---
     # Global config overrides source config? Or vice versa?
