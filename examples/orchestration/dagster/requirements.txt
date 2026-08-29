@@ -1,7 +1,7 @@
 # Dagster Integration Example Requirements
 
 # Core Dagster
-dagster==1.6.0
+dagster==1.13.1
 dagster-webserver==1.6.0
 
 # Install Quivra from the repository root after this file:
