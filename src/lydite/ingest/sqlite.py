@@ -77,22 +77,18 @@ def read_sqlite(
         pass
     except Exception as e:
         # If connectorx fails for some reason (e.g. some specific sqlite feature),
-        # we might want to try fallback or just raise.
-        # Usually if it's installed but fails, it's a real error.
-        # But let's be robust and try sqlite3 if it looks like a connection/engine issue?
-        # For now, let's assume if ImportError didn't catch it, it might be a runtime error we should propagate.
-        # However, if the user doesn't have connectorx, ImportError is raised by Polars or we catch it.
-        # Let's check if we can detect if connectorx is missing without try/except on the call.
-        # Actually, pl.read_database_uri might raise ImportError if connectorx is missing.
+        # connectorx is present but the read failed, which is a real error
+        # rather than a missing optional dependency: a missing connectorx
+        # surfaces as ImportError and is handled above. Propagate rather than
+        # falling through to the sqlite3 path, so a genuine query or schema
+        # fault is not silently retried by a different engine.
         raise DataIngestError(f"Error reading SQLite with connectorx: {e}") from e
 
     # 2. Fallback to sqlite3 (standard library)
     try:
-        # We need to manage the connection context
-        # pl.read_database can take a connection object or a callable that returns one.
-        # Using a callable is safer for serialization/pickling if needed, but here we are eager-ish.
-        # Wait, pl.read_database is eager. We turn it to lazy.
-
+        # `pl.read_database` reads eagerly, so the result is wrapped with
+        # `.lazy()` to match the LazyFrame every other loader returns.
+        #
         # A sqlite connection's context manager commits or rolls back but does
         # not close. Wrap it explicitly so fallback reads cannot leak a file
         # descriptor until garbage collection.

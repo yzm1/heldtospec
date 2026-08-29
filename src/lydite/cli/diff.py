@@ -45,12 +45,9 @@ def handle_diff_command(args: argparse.Namespace) -> int:
     new_path = args.new
 
     try:
-        # Load datasets
-        # We can use lydite.ingest.load_file if available, or just pl.read_...
-        # Since load_file is internal/helper, let's try to use it if it handles format detection
-        # But load_file might need a FileSource object.
-        # Let's just use polars auto-detection for now or simple extension check
-
+        # Both sides go through the ingest registry, so `diff` reads exactly
+        # what a validation run would - see `_load_dataset`, which replaced a
+        # hand-maintained suffix list that mis-read .jsonl as CSV.
         df_old = _load_dataset(old_path)
         df_new = _load_dataset(new_path)
 
