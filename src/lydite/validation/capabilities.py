@@ -22,9 +22,9 @@ def validate_metric_capabilities(
             # `requires_capabilities` attribute off the unwrapped callable -
             # an attribute `register()` never sets - so `required_caps` was
             # always None and every metric hit the `continue` below. The check
-            # has therefore never rejected anything in production; only the
-            # copy in validator.py, which no production code calls, read the
-            # metadata and worked.
+            # here has therefore never rejected anything; the copy in
+            # validator.py - the one `planning.py` calls, twice, on every run -
+            # reads the metadata and works.
             # An unknown metric must still raise from here.
             #
             # validator.py deliberately swallows this case (Finding 47),
@@ -53,14 +53,17 @@ def validate_metric_capabilities(
                 continue
             if not required_caps.issubset(strategy_capabilities):
                 missing_caps = required_caps - strategy_capabilities
-                # Format logic from original code
-                required_str = {str(c) for c in required_caps}
-                provided_str = {str(c) for c in strategy_capabilities}
-                missing_str = {str(c) for c in missing_caps}
+                # Sorted, not set-ordered. Set iteration follows string hashes, which
+                # Python randomises per process, so the same failure printed its
+                # capabilities in a different order from one run to the next - against
+                # the project's own rule that the same inputs produce the same result.
+                required_str = sorted(str(c) for c in required_caps)
+                provided_str = sorted(str(c) for c in strategy_capabilities)
+                missing_str = sorted(str(c) for c in missing_caps)
 
                 raise ConfigError(
                     f"Task '{task_config.name}': Metric '{metric_name}' needs {required_str} "
-                    f"not fully by strategy '{task_config.scope}' (provides {provided_str}). "
+                    f"not fully provided by scope '{task_config.scope}' (provides {provided_str}). "
                     f"Missing: {missing_str}."
                 )
         except ConfigError:
