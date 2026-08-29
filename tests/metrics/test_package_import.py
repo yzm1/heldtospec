@@ -59,11 +59,15 @@ class TestThePackageImportsAllOfItself:
     def test_the_package_import_registers_what_discovery_registers(self):
         both = _in_a_fresh_interpreter(
             "import lydite.metrics\n"
-            "from lydite.registry import get_all_metrics\n"
-            "package = set(get_all_metrics())\n"
+            "from lydite.registry import get_all_metadata\n"
+            "def builtins():\n"
+            "    return {name for name, metadata in get_all_metadata().items() "
+            "if (getattr(metadata.callable, '__module__', None) or "
+            "type(metadata.callable).__module__).startswith('lydite.metrics')}\n"
+            "package = builtins()\n"
             "from lydite.metric_loader import discover_and_load_all_metrics\n"
             "discover_and_load_all_metrics()\n"
-            "full = set(get_all_metrics())\n"
+            "full = builtins()\n"
             "print((len(package), sorted(full - package)))\n"
         )
         count, only_after_discovery = eval(both)

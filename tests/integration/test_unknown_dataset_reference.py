@@ -14,6 +14,7 @@ Note this was already fixed for `--plan` (the dry-run path) but not for actual
 execution, so the two disagreed.
 """
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -32,6 +33,7 @@ def _run(tmp_path: Path, config: str) -> subprocess.CompletedProcess:
         capture_output=True,
         text=True,
         cwd=tmp_path,
+        env={**os.environ, "COLUMNS": "300"},
     )
 
 
