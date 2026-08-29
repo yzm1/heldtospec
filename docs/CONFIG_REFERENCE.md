@@ -166,7 +166,7 @@ metric_packages: # Optional: custom metric packages to load
 | `metric_packages` | list[string] | No | - | Python packages/modules containing custom metrics |
 | `runtime` | [RuntimeConfig](#runtime-configuration) | No | - | Health-server and logging configuration |
 | `degradation` | [DegradationPolicy](#degradation-partial-failures) | No | - | Policy for handling partial failures |
-| `outputs` | list[dict] | No | - | Output destinations for validation results |
+| `outputs` | list[[Output](#outputs)] | No | - | Output destinations for validation results |
 
 \* Both lists default to empty because a config may contain only document
 checks or reusable included content. A tabular validation run normally needs
@@ -1116,6 +1116,50 @@ document:
       - path: "$.dependencies"
         type: object
 ```
+
+---
+
+## Outputs
+
+Each entry in `outputs` names a destination and its settings. Three keys are
+read by Lydite itself; every other key is passed to the output plugin.
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `type` | string | Yes | - | Registered output name (`json`, `csv`, `parquet`, `stdout`, `junit`, `webhook`, `slack`, `teams`, `email`, `prometheus`, `s3`) |
+| `required` | bool | No | `false` | Whether a failure of this output fails the run |
+| `retry` | mapping | No | - | Retry policy for this output |
+
+### `required` decides whether a failed output fails the run
+
+**`required` defaults to `false`, so by default a failed output does not change
+the exit code.** The failure is logged, and the process still exits on the
+validation result alone:
+
+```
+ERROR  Action 'configured_output:json' failed: ...
+$ echo $?
+0
+```
+
+That is the right default for a notification - a Slack outage should not fail a
+pipeline whose data was fine. It is the wrong default for a report another job
+consumes, where a green run that wrote nothing is worse than a red one. Mark
+those `required: true`, which promotes the overall exit to plugin error (`7`)
+while leaving `validation_exit_code` reporting what the checks themselves found:
+
+```yaml
+outputs:
+  - type: json
+    path: reports/results.json
+    required: true          # CI depends on this file existing
+  - type: slack
+    webhook_url: ${SLACK_WEBHOOK_URL}
+                            # best-effort; an outage should not fail the build
+```
+
+See [Custom Outputs](CUSTOM_OUTPUTS.md) for retry policies and for writing an
+output plugin, and the [CLI reference](CLI.md) for how exit codes combine.
 
 ---
 
