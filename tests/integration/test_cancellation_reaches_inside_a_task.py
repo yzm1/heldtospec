@@ -68,6 +68,10 @@ def _config(tmp_path, data, tasks):
 #: exercising cancellation at all.
 READY_MARKER = "Metric loading complete"
 
+#: Printed by the signal handler itself on the first interrupt, so its
+#: appearance proves the handler ran and is still installed.
+CANCELLING_MARKER = "Requesting cancellation"
+
 
 def _run_and_interrupt(config, signals=1, after=0.4, extra=()):
     """Start a run, wait until it is really working, then SIGINT the group."""
@@ -91,9 +95,28 @@ def _run_and_interrupt(config, signals=1, after=0.4, extra=()):
                 raise AssertionError("never reached the ready marker")
         # Past startup; give the run a moment to be inside the column loop.
         time.sleep(after)
-        for _ in range(signals):
+        os.killpg(os.getpgid(process.pid), signal.SIGINT)
+
+        # A second signal only means "force the quit" if it arrives while the
+        # handler that would force it is still installed. Sleeping a fixed 50ms
+        # and hoping was a race: when cancellation finished inside that window
+        # the context manager had already restored the default disposition, the
+        # kernel killed the process, and the run exited -SIGINT instead of 130.
+        # It failed about one run in twelve, unloaded.
+        #
+        # Waiting for the first signal's own message is causal rather than
+        # timed: the handler prints it, so seeing it proves the handler ran.
+        for _ in range(signals - 1):
+            for line in process.stdout:
+                seen.append(line)
+                if CANCELLING_MARKER in line:
+                    break
+            else:  # pragma: no cover - the run ended before acknowledging
+                raise AssertionError(
+                    "the run never acknowledged the first interrupt; "
+                    f"saw: {''.join(seen)[-600:]}"
+                )
             os.killpg(os.getpgid(process.pid), signal.SIGINT)
-            time.sleep(0.05)
         rest, _ = process.communicate(timeout=180)
     except BaseException:
         process.kill()
