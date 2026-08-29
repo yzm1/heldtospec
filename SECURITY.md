@@ -10,6 +10,48 @@ Older minor releases are supported only at the maintainers' discretion.
 If you need a fix for an older release, include that context in a private report
 so the maintainers can evaluate it.
 
+## What Lydite trusts
+
+A Lydite configuration is **executable input**, not inert data. Anyone who can
+supply the config you run can, by design:
+
+- **Import arbitrary installed modules.** `metric_packages:` names Python
+  packages to load, and any installed distribution exposing a `lydite.hooks`,
+  `lydite.ingest`, `lydite.loaders`, `lydite.metrics`, `lydite.outputs` or
+  `lydite.scopes` entry point is discovered and imported. Importing runs that
+  package's top-level code.
+- **Read any path the process can read**, and fetch `http(s)://`, `s3://` and
+  other fsspec URLs named as sources.
+- **Write to any path the process can write**, and send results to the
+  configured outputs, including webhooks, Slack, Teams, email and S3.
+- **Expand environment variables** through `${VAR}` substitution, so a config
+  decides which of the process's environment reaches a connection string.
+
+Treat a config the way you would treat a script: run configs you trust, from
+sources you trust, and review one from a pull request before running it in CI.
+Checks written in `expr_check` and `row_filter` are parsed by Polars' SQL
+expression parser rather than evaluated as Python, so they are not a route to
+arbitrary execution on their own - but everything above already is.
+
+### In scope
+
+Reports are most useful when they show Lydite doing something its own
+documentation says it will not:
+
+- secrets reaching logs, `--show-resolved`, plan output, an exception message
+  or an output plugin, in a run that has not passed `--no-redact-secrets`;
+- a sandbox or path restriction that a config can step outside of;
+- a dependency vulnerability reachable through Lydite's own use of it;
+- a supply-chain weakness in the released artifacts or the workflows that
+  build them.
+
+### Out of scope
+
+- A config causing an import, a network fetch or a file write, as described
+  above. That is the documented behaviour of the plugin and source system.
+- Anything requiring an attacker to already control the config, the
+  environment, or an installed package.
+
 ## Reporting a vulnerability
 
 If you believe you have found a security vulnerability in Lydite:
