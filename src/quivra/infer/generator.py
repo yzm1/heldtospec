@@ -66,6 +66,14 @@ def _add_schema_task(
         source_name=source_name,
         scope="table",
         checks=[{"schema_match": {"expected_schema": expected}}],
+        # Without this the schema check computes a verdict that nothing acts on.
+        # `schema_match` returns 1.0 when every expected column is present with
+        # a matching type and 0.0 otherwise, so `min: 1.0` is the rule its own
+        # docstring prescribes. Emitted untresholded, a config produced by
+        # `quivra infer` scored 0.0 against data whose columns had all become
+        # strings - a total schema mismatch, correctly detected - and still
+        # exited 0.
+        thresholds={"schema_match": {"min": 1.0}},
     )
 
 
