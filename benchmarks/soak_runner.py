@@ -42,8 +42,8 @@ def _descriptor_count(process: psutil.Process) -> int:
 
 def run_soak(
     *, data_dir: Path, rows: int, duration_seconds: float, min_iterations: int
-) -> tuple[list[float], float, int]:
-    """Return durations, maximum RSS growth MiB, and descriptor growth."""
+) -> tuple[list[float], float, int, float]:
+    """Return iteration durations, resource growth, and total wall duration."""
     data_dir.mkdir(parents=True, exist_ok=True)
     path = _standard_path(rows, data_dir)
     if not path.exists():
@@ -76,10 +76,12 @@ def run_soak(
             gc.collect()
         max_rss = max(max_rss, process.memory_info().rss)
         max_fds = max(max_fds, _descriptor_count(process))
+    wall_duration = time.perf_counter() - started
     return (
         durations,
         (max_rss - starting_rss) / (1024 * 1024),
         max_fds - starting_fds,
+        wall_duration,
     )
 
 
@@ -95,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     logging.getLogger("lydite").setLevel(logging.WARNING)
-    durations, rss_growth, fd_growth = run_soak(
+    durations, rss_growth, fd_growth, wall_duration = run_soak(
         data_dir=args.data_dir,
         rows=args.rows,
         duration_seconds=args.duration_seconds,
@@ -112,7 +114,8 @@ def main(argv: list[str] | None = None) -> int:
             "polars": version("polars"),
             "lydite": version("lydite"),
             "rows": args.rows,
-            "duration_seconds": sum(durations),
+            "duration_seconds": wall_duration,
+            "active_duration_seconds": sum(durations),
             "gate_passed": not failed,
         },
         "results": [
