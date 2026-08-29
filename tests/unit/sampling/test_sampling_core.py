@@ -1,6 +1,7 @@
 import polars as pl
 import pytest
 
+from lydite.errors import ConfigError
 from lydite.sampling.models import SamplingConfig, SamplingStrategy
 from lydite.sampling.sampler import DataSampler
 
@@ -150,22 +151,32 @@ def test_stratified_sampling_is_exact_and_proportional():
         seed=7,
         stratify_col="group",
     )
+    # `source` is lazy, so the result must be lazy too. This assertion used to
+    # read `isinstance(first, pl.DataFrame)`, pinning down the very bug that
+    # made stratified sampling unusable: it was the one strategy that handed
+    # back a different type than it was given, and the ingest pipeline's
+    # `lf = sampler.sample(lf)` then fed a DataFrame to metrics that require a
+    # LazyFrame.
     first = DataSampler(config).sample(source)
     second = DataSampler(config).sample(source)
-    assert isinstance(first, pl.DataFrame)
-    assert first.height == 10
+    assert isinstance(first, pl.LazyFrame)
+    frame = first.collect()
+    assert frame.height == 10
     assert {
-        row["group"]: row["len"] for row in first.group_by("group").len().to_dicts()
+        row["group"]: row["len"] for row in frame.group_by("group").len().to_dicts()
     } == {"A": 7, "B": 2, None: 1}
-    assert first.equals(second)
+    assert frame.equals(second.collect())
 
 
 def test_stratified_sampling_requires_a_real_column(sample_lf):
-    with pytest.raises(ValueError, match="requires 'stratify_col'"):
+    # ConfigError, not ValueError: these are config faults, and the CLI maps
+    # ConfigError to exit 1. As bare ValueErrors they reached the top-level
+    # handler and exited 5 (UNEXPECTED_ERROR) with a traceback.
+    with pytest.raises(ConfigError, match="requires 'stratify_col'"):
         DataSampler(
             SamplingConfig(strategy=SamplingStrategy.STRATIFIED, size=10)
         ).sample(sample_lf)
-    with pytest.raises(ValueError, match="was not found"):
+    with pytest.raises(ConfigError, match="was not found"):
         DataSampler(
             SamplingConfig(
                 strategy=SamplingStrategy.STRATIFIED,
