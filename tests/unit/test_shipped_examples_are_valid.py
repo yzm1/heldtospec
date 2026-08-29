@@ -55,7 +55,12 @@ EXCLUDED = PARTIALS | DATA_FILES | NEEDS_ENV | NEEDS_A_PLUGIN
 
 def _candidates() -> list[str]:
     found = []
-    for path in sorted(EXAMPLES.glob("*.yaml")) + sorted(EXAMPLES.glob("*/*.yaml")):
+    # `rglob`, not two fixed depths. The original pair of globs reached
+    # `examples/*.yaml` and `examples/*/*.yaml` and stopped there, so the seven
+    # orchestration configs under `examples/orchestration/*/config/` were never
+    # swept - a sweep that decides its own reach by hand grows blind spots as
+    # the tree does.
+    for path in sorted(EXAMPLES.rglob("*.yaml")) + sorted(EXAMPLES.rglob("*.yml")):
         rel = path.relative_to(EXAMPLES).as_posix()
         if rel not in EXCLUDED:
             found.append(rel)
@@ -65,6 +70,12 @@ def _candidates() -> list[str]:
 def test_there_are_examples_to_check():
     """Guard: if the glob stops matching, every case below vanishes silently."""
     assert len(_candidates()) >= 15
+
+
+def test_the_sweep_reaches_nested_examples():
+    """Specifically: the orchestration configs, which two fixed globs missed."""
+    found = _candidates()
+    assert any(name.startswith("orchestration/") for name in found), found[:5]
 
 
 def test_every_exclusion_still_exists():
