@@ -43,7 +43,14 @@ DATA_FILES = {"data/sample.yaml"}
 #: error it gives without one is correct behaviour, not a broken example.
 NEEDS_ENV = {"ex_slack_output.yaml"}
 
-EXCLUDED = PARTIALS | DATA_FILES | NEEDS_ENV
+#: Names an output that only `examples/custom_outputs/` registers, so it is
+#: valid once those modules are imported and not before. Its own header says
+#: so, and `run_example.py` is how it is meant to be run. Rejecting it
+#: standalone is the output-type check working, not a broken example -
+#: `test_custom_outputs_example_is_valid_once_imported` covers the real claim.
+NEEDS_A_PLUGIN = {"ex_custom_outputs.yaml"}
+
+EXCLUDED = PARTIALS | DATA_FILES | NEEDS_ENV | NEEDS_A_PLUGIN
 
 
 def _candidates() -> list[str]:
@@ -86,3 +93,35 @@ def test_the_example_validates(relative_path):
         f"examples/{relative_path} does not validate:\n"
         f"{completed.stdout[-700:]}\n{completed.stderr[-700:]}"
     )
+
+
+def test_custom_outputs_example_is_valid_once_imported():
+    """The excluded example, checked the way it is meant to be used.
+
+    Excluding it from the sweep would otherwise drop the coverage entirely;
+    what it actually promises is that importing the modules in
+    `examples/custom_outputs/` makes the config valid.
+    """
+    import subprocess
+    import sys
+
+    script = (
+        "import sys; sys.path.insert(0, 'examples')\n"
+        "import custom_outputs.webhook  # registers example_webhook\n"
+        "import custom_outputs.slack    # registers example_slack\n"
+        "from lydite.config.loader import load_configs_from_paths\n"
+        "from lydite.validator import validate_outputs\n"
+        "from pathlib import Path\n"
+        "cfg = load_configs_from_paths([Path('examples/ex_custom_outputs.yaml')])\n"
+        "issues = []\n"
+        "validate_outputs(cfg, issues)\n"
+        "print('ISSUES', [i.message for i in issues])\n"
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert completed.returncode == 0, completed.stderr[-1200:]
+    assert "ISSUES []" in completed.stdout, completed.stdout[-600:]

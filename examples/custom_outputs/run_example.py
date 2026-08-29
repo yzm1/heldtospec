@@ -18,19 +18,9 @@ def main():
     config_path = Path(__file__).parent.parent / "ex_custom_outputs.yaml"
     logger.info(f"Running validation with config: {config_path}")
 
-    # Run validation
-    # The 'validate' function will parse the config.
-    # Since we haven't updated the 'validate' API to handle 'outputs' section automatically yet,
-    # we might need to do it manually or update the API.
-    # Wait, I updated CLI/Evaluator to use plugins?
-    # I updated `lydite.cli.output.output_results` but `lydite.api.validate` returns a result object.
-    # The CLI calls `output_results`.
-    # The `validate` API just returns the result.
-
-    # So this script needs to handle the output part manually using the registry,
-    # OR we update `lydite.api` to handle outputs if configured.
-    # For now, let's simulate what the CLI does or just use the registry directly here.
-
+    # `lydite.api.validate()` runs the checks and returns the result; it does
+    # not execute a config's `outputs:` block - that is the CLI's job. A
+    # library caller who wants configured outputs dispatches them, as below.
     result = validate(config_path)
 
     # Process configured outputs

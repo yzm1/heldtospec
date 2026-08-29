@@ -7,7 +7,11 @@ from lydite.log import logger
 from lydite.output import OutputTarget, register_output
 
 
-@register_output("slack")
+# Registered under `example_slack` rather than `slack`: Lydite ships an
+# output of that name, and `register_output` refuses a duplicate unless
+# `override=True`. This example is about writing a *new* output, so it takes
+# a name of its own instead of replacing a built-in.
+@register_output("example_slack")
 class SlackOutput(OutputTarget):
     """
     Output plugin that sends a summary to Slack via Incoming Webhook.

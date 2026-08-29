@@ -1,11 +1,14 @@
 # Example configuration using custom output plugins
 #
-# To run this example, you need to ensure the plugin modules are imported.
-# Since they are not in the core library, you would typically run a script that imports them
-# or install them as a package with entry points.
+# The custom outputs below live in examples/custom_outputs/, not in Lydite, so
+# they exist only once those modules are imported. A real project would ship
+# them as a package declaring `lydite.outputs` entry points; here a script
+# imports them and then runs this config:
 #
-# For demonstration, you can run:
-# python examples/custom_outputs/run_example.py
+#   python examples/custom_outputs/run_example.py
+#
+# Running `lydite -c` on this file directly rejects `example_webhook` as an
+# unknown output type, which is correct: nothing has registered it.
 
 version: "0.2"
 
@@ -24,15 +27,16 @@ validate:
       - column_null_percentage
 
 outputs:
-  # Standard output
+  # Built into Lydite.
   - type: stdout
 
-  # Custom Webhook Output
-  - type: webhook
+  # Defined in examples/custom_outputs/webhook.py, registered only when
+  # that module is imported.
+  - type: example_webhook
     url: "https://httpbin.org/post" # Echo service for testing
 
 
-  # Custom Slack Output (commented out to avoid errors without real URL)
-  # - type: slack
+  # Defined in examples/custom_outputs/slack.py. Commented out: needs a real URL.
+  # - type: example_slack
   #   webhook_url: "https://hooks.slack.com/services/..."
   #   channel: "#data-quality"
