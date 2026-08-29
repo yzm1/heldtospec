@@ -1,10 +1,10 @@
-# Getting Started with Quivra
+# Getting Started with Lydite
 
-Welcome! This guide will get you up and running with Quivra in less than 10 minutes.
+Welcome! This guide will get you up and running with Lydite in less than 10 minutes.
 
-## What is Quivra?
+## What is Lydite?
 
-Quivra is a **declarative data quality pipeline** powered by Polars. Define your quality checks in YAML, run the CLI, and get structured results—perfect for CI/CD integration.
+Lydite is a **declarative data quality pipeline** powered by Polars. Define your quality checks in YAML, run the CLI, and get structured results—perfect for CI/CD integration.
 
 ## Prerequisites
 
@@ -16,49 +16,49 @@ Quivra is a **declarative data quality pipeline** powered by Polars. Define your
 ### From source
 
 ```bash
-git clone https://github.com/yzm1/quivra.git
-cd quivra
+git clone https://github.com/yzm1/lydite.git
+cd lydite
 pip install -e .
 ```
 
 ### Optional Features
 
-Quivra has optional packages for ML and LLM metrics.
+Lydite has optional packages for ML and LLM metrics.
 
 **ML Metrics (scikit-learn, etc.):**
 ```bash
 pip install -e .
-pip install -e packages/quivra-ml
+pip install -e packages/lydite-ml
 ```
 
 **LLM Metrics (core heuristics):**
 ```bash
 pip install -e .
-pip install -e packages/quivra-llm
+pip install -e packages/lydite-llm
 ```
 
-Install `pip install -e "packages/quivra-llm[openai]"` as well when using the
+Install `pip install -e "packages/lydite-llm[openai]"` as well when using the
 optional OpenAI provider utilities.
 
 ### Shell Completion (Optional)
 
-Quivra supports command-line completion for bash, zsh, and fish shells. To enable:
+Lydite supports command-line completion for bash, zsh, and fish shells. To enable:
 
 **Automatic Installation:**
 ```bash
-quivra --install-completion
+lydite --install-completion
 # Completion will be installed for your current shell
 # Restart your shell or source your rc file
 ```
 
 **View Completion Script:**
 ```bash
-quivra --show-completion
+lydite --show-completion
 # Outputs the completion script for your shell
 ```
 
 After installation, you'll get autocomplete for:
-- Commands: `quivra profile`, `quivra infer`, `quivra diff`, and the other
+- Commands: `lydite profile`, `lydite infer`, `lydite diff`, and the other
   subcommands listed in the [CLI reference](CLI.md#subcommands).
 - Flags: `--config`, `--format`, `--help`, etc.
 
@@ -99,10 +99,10 @@ validate:  # Define validation checks (aliases: analysis_tasks)
       - column_mean
 ```
 
-### Step 3: Run Quivra
+### Step 3: Run Lydite
 
 ```bash
-quivra -c config.yaml
+lydite -c config.yaml
 ```
 
 **Output:**
@@ -149,18 +149,18 @@ validate:
 Run again:
 
 ```bash
-quivra -c config.yaml
+lydite -c config.yaml
 echo "Exit code: $?"
 ```
 
-If any column has >10% nulls, Quivra exits with code `3` (threshold violation).
+If any column has >10% nulls, Lydite exits with code `3` (threshold violation).
 
 ### Explore More Metrics
 
 List all available metrics:
 
 ```bash
-quivra --list-metrics
+lydite --list-metrics
 ```
 
 Some popular ones:
@@ -177,7 +177,7 @@ Some popular ones:
 
 ### Work with Parquet, HTTP, or S3
 
-Quivra supports:
+Lydite supports:
 - Local files: `path: data.csv`, `path: data.parquet`
 - HTTP: `path: https://example.com/data.csv`
 - S3: `path: s3://bucket/data.parquet` after installing the S3 extra with
@@ -190,7 +190,7 @@ The source `path` syntax is otherwise the same for local and remote files.
 Check your config for typos:
 
 ```bash
-quivra -c config.yaml --validate-config
+lydite -c config.yaml --validate-config
 ```
 
 ## Learn More
@@ -203,8 +203,8 @@ quivra -c config.yaml --validate-config
 
 ## Community & Support
 
-- **GitHub Issues**: [https://github.com/yzm1/quivra/issues](https://github.com/yzm1/quivra/issues)
-- **Contributing**: See the [contribution guide](https://github.com/yzm1/quivra/blob/main/CONTRIBUTING.md)
-- **Security**: See the [security policy](https://github.com/yzm1/quivra/blob/main/SECURITY.md)
+- **GitHub Issues**: [https://github.com/yzm1/lydite/issues](https://github.com/yzm1/lydite/issues)
+- **Contributing**: See the [contribution guide](https://github.com/yzm1/lydite/blob/main/CONTRIBUTING.md)
+- **Security**: See the [security policy](https://github.com/yzm1/lydite/blob/main/SECURITY.md)
 
 Happy data quality checking! 🚀

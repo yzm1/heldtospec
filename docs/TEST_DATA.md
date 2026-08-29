@@ -1,22 +1,22 @@
 # Synthetic Test Data
 
-`quivra generate` builds synthetic datasets from the columns and constraints in
-a Quivra validation config.
+`lydite generate` builds synthetic datasets from the columns and constraints in
+a Lydite validation config.
 
 ## Command Line
 
 ```bash
 # Generate 1,000 rows for every data source
-quivra generate -c config.yaml --rows 1000
+lydite generate -c config.yaml --rows 1000
 
 # Set counts independently
-quivra generate -c config.yaml --rows "sales:5000,users:1000"
+lydite generate -c config.yaml --rows "sales:5000,users:1000"
 
 # Reproducible preview without writing files
-quivra generate -c config.yaml --rows 100 --seed 42 --preview
+lydite generate -c config.yaml --rows 100 --seed 42 --preview
 
 # Write CSV instead of the default Parquet
-quivra generate -c config.yaml --rows 1000 --format csv -o generated_data
+lydite generate -c config.yaml --rows 1000 --format csv -o generated_data
 ```
 
 | Option | Meaning |
@@ -89,8 +89,8 @@ requested unique set is smaller than the requested row count.
 For precise control, build a `GenerationPlan` directly:
 
 ```python
-from quivra.generate.generators import DataGenerator
-from quivra.generate.models import (
+from lydite.generate.generators import DataGenerator
+from lydite.generate.models import (
     ColumnSpec,
     DataType,
     DistributionType,

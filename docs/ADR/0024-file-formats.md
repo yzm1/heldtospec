@@ -6,7 +6,7 @@
 
 ## Context and Problem Statement
 
-Quivra needs to ingest data from a variety of file formats. The Polars backend provides native support for many formats, but others require optional dependencies or specialized handling. We need a clear strategy for which formats to support natively, which to support via optional extras, and how to handle format detection and loading.
+Lydite needs to ingest data from a variety of file formats. The Polars backend provides native support for many formats, but others require optional dependencies or specialized handling. We need a clear strategy for which formats to support natively, which to support via optional extras, and how to handle format detection and loading.
 
 ## Decision Drivers
 
@@ -32,19 +32,19 @@ Chosen option: **"Polars-aligned strategy with usage-based tiers"**, because it 
 | Format | Base install | Optional extra | Implementation | Status |
 |--------|--------------|----------------|----------------|--------|
 | CSV | ✅ | - | Polars lazy scan | Supported |
-| JSON | ✅ | `quivra[streaming]` for large JSON streaming | JSON/fsspec eager read; ijson for optional streaming | Supported |
+| JSON | ✅ | `lydite[streaming]` for large JSON streaming | JSON/fsspec eager read; ijson for optional streaming | Supported |
 | JSONL/NDJSON | ✅ | - | Polars lazy scan | Supported |
 | Parquet | ✅ | - | Polars lazy scan | Supported |
 | Arrow IPC/Feather | ✅ | - | Polars lazy scan | Supported |
 | TSV | ✅ | - | Polars CSV reader | Supported |
 | YAML | ✅ | - | PyYAML/fsspec eager read | Supported |
 | TOML | ✅ | - | `tomllib`, or core `tomli` dependency on Python 3.10 | Supported |
-| XML | - | `quivra[xml]` | lxml | Supported with extra |
-| Excel (.xlsx, .xls) | - | `quivra[excel]` | Polars Excel reader | Supported with extra |
-| SQLite | ✅ | `quivra[db]` enables ConnectorX | `sqlite3` fallback | Supported |
-| DuckDB | - | `quivra[duckdb]` | DuckDB Python API | Supported with extra |
-| Delta Lake | - | `quivra[delta]` | Polars/deltalake lazy scan | Supported with extra |
-| Iceberg | - | `quivra[iceberg]` | Polars/PyIceberg lazy scan | Supported with extra |
+| XML | - | `lydite[xml]` | lxml | Supported with extra |
+| Excel (.xlsx, .xls) | - | `lydite[excel]` | Polars Excel reader | Supported with extra |
+| SQLite | ✅ | `lydite[db]` enables ConnectorX | `sqlite3` fallback | Supported |
+| DuckDB | - | `lydite[duckdb]` | DuckDB Python API | Supported with extra |
+| Delta Lake | - | `lydite[delta]` | Polars/deltalake lazy scan | Supported with extra |
+| Iceberg | - | `lydite[iceberg]` | Polars/PyIceberg lazy scan | Supported with extra |
 | Avro | ✅ | - | Polars/PyArrow eager read | Supported |
 | ORC | - | - | - | Not implemented |
 | Hudi | - | - | - | Not implemented |
@@ -68,7 +68,7 @@ Chosen option: **"Polars-aligned strategy with usage-based tiers"**, because it 
 ### Format Detection
 
 File formats are selected by the normalized path extension: `.csv`, `.json`,
-`.parquet`, and so on. A `.db` path is the one content-based exception: Quivra
+`.parquet`, and so on. A `.db` path is the one content-based exception: Lydite
 checks the database header to distinguish SQLite from DuckDB. The current
 `FileSource` schema has no MIME-type detection, general magic-byte fallback,
 or `format:` override, so extensionless paths are not accepted as file
@@ -78,7 +78,7 @@ sources.
 
 Loaders are registered via a plugin system:
 ```python
-from quivra.ingest import register_loader
+from lydite.ingest import register_loader
 
 
 @register_loader([".csv", ".tsv"])
@@ -97,8 +97,8 @@ extra.
 When a file requires an optional extra:
 ```
 Error: Excel format requires optional dependencies
-  → Install with: pip install quivra[excel]
-  → Or install all extras: pip install quivra[all]
+  → Install with: pip install lydite[excel]
+  → Or install all extras: pip install lydite[all]
 ```
 
 ## Related ADRs
@@ -112,4 +112,4 @@ Error: Excel format requires optional dependencies
 * **Auto-detection improvements**: Use file content analysis for better detection
 * **Streaming support**: Large file handling with chunked/streaming loaders
 * **Custom format plugins**: Third-party format support via entry points
-* **Format conversion**: Built-in `quivra convert` command for format migration
+* **Format conversion**: Built-in `lydite convert` command for format migration

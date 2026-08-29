@@ -1,6 +1,6 @@
-# Contributing to Quivra
+# Contributing to Lydite
 
-Thanks for helping improve Quivra. Changes should preserve the public API,
+Thanks for helping improve Lydite. Changes should preserve the public API,
 configuration schema, CLI behavior, and plugin contracts unless the change is
 an intentional, documented compatibility break.
 
@@ -17,12 +17,12 @@ doubt, open a feature issue before writing a large patch.
 
 ## Development setup
 
-Quivra supports Python 3.10 through 3.14. Create an isolated environment and
+Lydite supports Python 3.10 through 3.14. Create an isolated environment and
 install the full development extra:
 
 ```bash
-git clone https://github.com/yzm1/quivra.git
-cd quivra
+git clone https://github.com/yzm1/lydite.git
+cd lydite
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
@@ -90,15 +90,15 @@ complete supported matrix.
 ## Running the CLI from a checkout
 
 ```bash
-python -m quivra --help
-python -m quivra -c examples/ex_basic.yaml
-python -m quivra -c examples/ex_basic.yaml --validate-config
+python -m lydite --help
+python -m lydite -c examples/ex_basic.yaml
+python -m lydite -c examples/ex_basic.yaml --validate-config
 ```
 
 ## Repository layout
 
-- `src/quivra/`: core package, CLI, built-in metrics, scopes, and integrations
-- `packages/`: optional `quivra-ml`, `quivra-llm`, and `quivra-stats` packages
+- `src/lydite/`: core package, CLI, built-in metrics, scopes, and integrations
+- `packages/`: optional `lydite-ml`, `lydite-llm`, and `lydite-stats` packages
 - `tests/`: unit, integration, end-to-end, property, and feature tests
 - `examples/`: executable configurations and extension examples
 - `docs/`: published guides, API reference, and architecture decisions
@@ -109,7 +109,7 @@ python -m quivra -c examples/ex_basic.yaml --validate-config
 - Keep a pull request focused on one coherent change.
 - Add regression coverage for behavior changes and bug fixes.
 - Update examples and documentation in the same change as a public interface.
-- Regenerate `docs/quivra-config-schema.json` when `RootConfig` changes; the
+- Regenerate `docs/lydite-config-schema.json` when `RootConfig` changes; the
   documentation-accuracy test enforces an exact match.
 - Regenerate the Boundver lock only for an intentional public-boundary change,
   and explain the compatibility impact in the pull request.

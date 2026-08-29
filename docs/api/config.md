@@ -1,10 +1,10 @@
 # Configuration API Reference
 
-Configuration models and loaders for Quivra YAML files.
+Configuration models and loaders for Lydite YAML files.
 
 ## Configuration Models
 
-::: quivra.config.models
+::: lydite.config.models
     options:
       show_source: false
       members:
@@ -23,7 +23,7 @@ Configuration models and loaders for Quivra YAML files.
 
 ## Loaders
 
-::: quivra.config.loader
+::: lydite.config.loader
     options:
       show_source: false
       members:
@@ -32,7 +32,7 @@ Configuration models and loaders for Quivra YAML files.
 
 ## Utilities
 
-::: quivra.config.utils
+::: lydite.config.utils
     options:
       show_source: false
 

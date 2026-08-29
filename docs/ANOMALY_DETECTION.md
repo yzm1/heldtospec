@@ -1,17 +1,17 @@
 # Anomaly Detection
 
-`quivra watch` learns per-metric baseline files from prior JSON results and
+`lydite watch` learns per-metric baseline files from prior JSON results and
 checks a new pipeline run with z-score, IQR, or MAD detection.
 
 ## 1. Collect JSON results
 
-Each input file must contain the JSON list emitted by Quivra. Collect several
+Each input file must contain the JSON list emitted by Lydite. Collect several
 runs in one directory:
 
 ```bash
 mkdir -p history
-quivra -c config.yaml --format json --out history/run-01.json
-quivra -c config.yaml --format json --out history/run-02.json
+lydite -c config.yaml --format json --out history/run-01.json
+lydite -c config.yaml --format json --out history/run-02.json
 ```
 
 Only records with `dataset`, `task_name`, `metric`, and a numeric `value` can
@@ -20,11 +20,11 @@ form a baseline.
 ## 2. Learn baselines
 
 ```bash
-quivra watch learn --history-dir history --min-samples 2
+lydite watch learn --history-dir history --min-samples 2
 ```
 
-Quivra aggregates matching metric identities, calculates their descriptive
-statistics, and writes baseline JSON under `.quivra/baselines/`. Use a larger
+Lydite aggregates matching metric identities, calculates their descriptive
+statistics, and writes baseline JSON under `.lydite/baselines/`. Use a larger
 sample history for meaningful production thresholds. The command
 fails if the directory is missing, contains no JSON files, or yields no metric
 with enough usable samples.
@@ -32,13 +32,13 @@ with enough usable samples.
 Inspect the learned identities and statistics with:
 
 ```bash
-quivra watch status
+lydite watch status
 ```
 
 ## 3. Detect anomalies
 
 ```bash
-quivra watch run -c config.yaml --algorithm zscore --sensitivity medium
+lydite watch run -c config.yaml --algorithm zscore --sensitivity medium
 ```
 
 The supported algorithms are `zscore`, `iqr`, and `mad`; sensitivity is

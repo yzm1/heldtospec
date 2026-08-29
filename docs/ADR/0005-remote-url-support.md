@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-Data pipelines often consume data directly from cloud storage (S3, GCS, Azure Blob) or HTTP endpoints, rather than local files. Requiring users to download files manually before running Quivra is a friction point.
+Data pipelines often consume data directly from cloud storage (S3, GCS, Azure Blob) or HTTP endpoints, rather than local files. Requiring users to download files manually before running Lydite is a friction point.
 
 ## Decision
 

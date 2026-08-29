@@ -1,14 +1,14 @@
 # Schema Inference
 
-`quivra infer` examines one local dataset and writes a runnable validation
+`lydite infer` examines one local dataset and writes a runnable validation
 configuration based on the values it observes.
 
 ```bash
 # Print YAML to stdout
-quivra infer data/orders.parquet
+lydite infer data/orders.parquet
 
 # Write it to a file
-quivra infer data/orders.parquet -o orders-validation.yaml
+lydite infer data/orders.parquet -o orders-validation.yaml
 ```
 
 The generated file already contains the input path. Review it before using it
@@ -18,7 +18,7 @@ full range of values the domain permits.
 ## Strictness
 
 ```bash
-quivra infer data/orders.parquet --strictness strict -o strict.yaml
+lydite infer data/orders.parquet --strictness strict -o strict.yaml
 ```
 
 | Mode | Completeness for an observed non-null column | Numeric/string range | Candidate uniqueness |
@@ -51,12 +51,12 @@ samples so an identifier is not turned into a closed enum.
 ## Validate and run the result
 
 ```bash
-quivra -c orders-validation.yaml --validate-config
-quivra -c orders-validation.yaml
+lydite -c orders-validation.yaml --validate-config
+lydite -c orders-validation.yaml
 ```
 
-Inference reads through Quivra's local loader registry. Run
-`quivra plugins list --loaders` to see formats available with the installed
+Inference reads through Lydite's local loader registry. Run
+`lydite plugins list --loaders` to see formats available with the installed
 extras.
 
 ## Data contracts
@@ -64,7 +64,7 @@ extras.
 To generate the separate contract format instead of a validation config, use:
 
 ```bash
-quivra contract init data/orders.parquet \
+lydite contract init data/orders.parquet \
   --name orders \
   -o orders-contract.yaml
 ```

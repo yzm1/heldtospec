@@ -1,6 +1,6 @@
-# Quivra Feature List
+# Lydite Feature List
 
-A comprehensive overview of all features available in Quivra v0.3.0.
+A comprehensive overview of all features available in Lydite v0.3.0.
 
 ---
 
@@ -45,31 +45,31 @@ A comprehensive overview of all features available in Quivra v0.3.0.
 | Parquet | `.parquet` | ✅ Current | Lazy Polars scan |
 | Arrow/Feather | `.arrow`, `.feather` | ✅ Current | Apache Arrow format |
 | Avro | `.avro` | ✅ Current | Eager Polars/PyArrow read |
-| Excel | `.xlsx`, `.xls` | ✅ Current | Requires `quivra[excel]` |
-| XML | `.xml` | ✅ Current | Requires `quivra[xml]` |
+| Excel | `.xlsx`, `.xls` | ✅ Current | Requires `lydite[excel]` |
+| XML | `.xml` | ✅ Current | Requires `lydite[xml]` |
 | YAML | `.yaml`, `.yml` | ✅ Current | Structured data files |
 | TOML | `.toml` | ✅ Current | Structured data files |
-| SQLite | `.sqlite`, `.db`, `.sqlite3` | ✅ Current | Standard-library fallback; `quivra[db]` enables ConnectorX |
-| DuckDB | `.duckdb`, `.db` | ✅ Current | Requires `quivra[duckdb]`; `.db` is auto-detected |
-| Delta Lake | `.delta` table directory | ✅ Current | Requires `quivra[delta]` |
-| Apache Iceberg | `.iceberg` metadata/table | ✅ Current | Requires `quivra[iceberg]` |
+| SQLite | `.sqlite`, `.db`, `.sqlite3` | ✅ Current | Standard-library fallback; `lydite[db]` enables ConnectorX |
+| DuckDB | `.duckdb`, `.db` | ✅ Current | Requires `lydite[duckdb]`; `.db` is auto-detected |
+| Delta Lake | `.delta` table directory | ✅ Current | Requires `lydite[delta]` |
+| Apache Iceberg | `.iceberg` metadata/table | ✅ Current | Requires `lydite[iceberg]` |
 
 ### Remote Sources
 
 | Source | Status | Notes |
 |--------|--------|-------|
-| S3 | ✅ Current | `s3://`; requires `quivra[s3]` |
+| S3 | ✅ Current | `s3://`; requires `lydite[s3]` |
 | HTTP/HTTPS | ✅ Current | `http://` or `https://` |
-| GCS | ✅ Current | `gs://`; requires `quivra[gcs]` |
-| Azure Blob/Data Lake | ✅ Current | `abfs://`; requires `quivra[azure]` |
+| GCS | ✅ Current | `gs://`; requires `lydite[gcs]` |
+| Azure Blob/Data Lake | ✅ Current | `abfs://`; requires `lydite[azure]` |
 
 ### Database Connections
 
 | Database | Status | Notes |
 |----------|--------|-------|
-| PostgreSQL | ✅ Current | Via ConnectorX; requires `quivra[db]` |
-| MySQL | ✅ Current | Via ConnectorX; requires `quivra[db]` |
-| SQLite | ✅ Current | Via ConnectorX; requires `quivra[db]` |
+| PostgreSQL | ✅ Current | Via ConnectorX; requires `lydite[db]` |
+| MySQL | ✅ Current | Via ConnectorX; requires `lydite[db]` |
+| SQLite | ✅ Current | Via ConnectorX; requires `lydite[db]` |
 
 ---
 
@@ -91,7 +91,7 @@ A comprehensive overview of all features available in Quivra v0.3.0.
 
 ## Built-in Metrics
 
-Quivra includes **83 registered core metric names**. The complete, registry-
+Lydite includes **83 registered core metric names**. The complete, registry-
 checked list is in the [metrics reference](METRICS.md); representative metrics
 include:
 
@@ -135,7 +135,7 @@ include:
 
 ### Correlation and Optional ML Metrics
 - `pearson_r` – Pearson correlation coefficient
-- `linreg_r2` – Linear regression R² from the optional `quivra-ml` package
+- `linreg_r2` – Linear regression R² from the optional `lydite-ml` package
 
 ### Optional LLM Metrics
 - `reasoning_quality_assessment_llm` – Length-based reasoning-quality heuristic
@@ -169,7 +169,7 @@ include:
 ## CLI Interface
 
 ```bash
-quivra [OPTIONS] -c CONFIG_FILE [-c OVERRIDE_FILE ...]
+lydite [OPTIONS] -c CONFIG_FILE [-c OVERRIDE_FILE ...]
 ```
 
 ### Main Commands
@@ -189,7 +189,7 @@ quivra [OPTIONS] -c CONFIG_FILE [-c OVERRIDE_FILE ...]
 ### Builder Command
 
 ```bash
-quivra --build-config
+lydite --build-config
 ```
 
 Interactive config builder with:
@@ -201,7 +201,7 @@ Interactive config builder with:
 ### Watch Mode
 
 ```bash
-quivra watch run -c config.yaml
+lydite watch run -c config.yaml
 ```
 
 Anomaly detection with:
@@ -244,7 +244,7 @@ Custom output targets are supported:
 ```python
 import polars as pl
 
-from quivra.registry import register
+from lydite.registry import register
 
 
 @register
@@ -258,7 +258,7 @@ def my_metric(lf: pl.LazyFrame) -> float:
 ```python
 import polars as pl
 
-from quivra.ingest import register_loader
+from lydite.ingest import register_loader
 
 
 @register_loader([".custom"])
@@ -272,8 +272,8 @@ def load_custom(path: str) -> pl.LazyFrame:
 ```python
 from typing import Any
 
-from quivra import ValidationResult
-from quivra.output import OutputTarget, register_output
+from lydite import ValidationResult
+from lydite.output import OutputTarget, register_output
 
 
 @register_output("my_output")
@@ -320,7 +320,7 @@ class MyOutput(OutputTarget):
 | Feature | Description |
 |---------|-------------|
 | `-v` / `-vv` / `-vvv` | Verbose logging levels |
-| `QUIVRA_LOG_LEVEL` | Environment-based log level |
+| `LYDITE_LOG_LEVEL` | Environment-based log level |
 | Error Suggestions | "Did you mean?" for typos |
 | Stack Traces | Full traces with `--verbose` |
 
@@ -348,10 +348,10 @@ class MyOutput(OutputTarget):
 pip install -e .
 
 # With ML metrics
-pip install -e packages/quivra-ml
+pip install -e packages/lydite-ml
 
 # With LLM metrics
-pip install -e packages/quivra-llm
+pip install -e packages/lydite-llm
 
 # With database support
 pip install -e ".[db]"

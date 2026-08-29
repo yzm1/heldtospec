@@ -8,27 +8,27 @@ Accepted (direction amended and implemented 2026-08-25)
 
 ## Context
 
-Quivra and dbt overlap on a small set of column assertions. Teams that author
-checks in Quivra may need equivalent dbt tests in a model's `schema.yml`, but
-most Quivra metrics have no dbt analogue.
+Lydite and dbt overlap on a small set of column assertions. Teams that author
+checks in Lydite may need equivalent dbt tests in a model's `schema.yml`, but
+most Lydite metrics have no dbt analogue.
 
-The original proposal described importing dbt manifests and running Quivra as
+The original proposal described importing dbt manifests and running Lydite as
 a dbt-project executor. That direction was not implemented and would couple
-Quivra to dbt artifact versions and warehouse resolution. The smaller,
-deterministic integration is export from a resolved Quivra configuration.
+Lydite to dbt artifact versions and warehouse resolution. The smaller,
+deterministic integration is export from a resolved Lydite configuration.
 
 ## Decision
 
 Provide a one-way `export-dbt` command:
 
 ```bash
-quivra export-dbt \
-  --config quivra.yaml \
+lydite export-dbt \
+  --config lydite.yaml \
   --output schema.yml \
   --dbt-version 2
 ```
 
-`--source <name>` limits the exported analysis tasks to one Quivra data source.
+`--source <name>` limits the exported analysis tasks to one Lydite data source.
 Schema versions 1 and 2 are accepted.
 
 ### Mapping
@@ -36,7 +36,7 @@ Schema versions 1 and 2 are accepted.
 Only column metrics under `column_metrics` are exportable. Current mappings
 are:
 
-| Quivra metric | dbt test |
+| Lydite metric | dbt test |
 |---|---|
 | `column_null_percentage` | `not_null` |
 | `column_uniqueness_percentage` | `unique` |
@@ -45,9 +45,9 @@ are:
 | `allowed_values` | `accepted_values` |
 | `enum_check` | `accepted_values` |
 
-For accepted-value checks, Quivra's `allowed_values` parameter becomes dbt's
-`values` list. Percentage-based Quivra metrics map approximately to dbt's
-absolute assertions; a non-default Quivra threshold cannot be represented in
+For accepted-value checks, Lydite's `allowed_values` parameter becomes dbt's
+`values` list. Percentage-based Lydite metrics map approximately to dbt's
+absolute assertions; a non-default Lydite threshold cannot be represented in
 the generated built-in dbt test.
 
 Metrics without an equivalent are logged as unmapped and omitted. An export
@@ -56,14 +56,14 @@ empty schema.
 
 ### Boundary
 
-Quivra does not currently:
+Lydite does not currently:
 
 - parse `manifest.json` or `run_results.json`;
 - discover model storage paths from a dbt project;
 - run as a dbt adapter or dbt Cloud integration; or
-- provide `quivra dbt import` or `--dbt-project` commands.
+- provide `lydite dbt import` or `--dbt-project` commands.
 
-dbt runs and Quivra runs remain separately scheduled. The generated YAML is a
+dbt runs and Lydite runs remain separately scheduled. The generated YAML is a
 portability aid for the assertions both systems can express.
 
 ## Consequences
@@ -71,7 +71,7 @@ portability aid for the assertions both systems can express.
 ### Positive
 
 - No dbt runtime dependency or manifest compatibility matrix.
-- Generated YAML uses real registered Quivra metric names and valid dbt test
+- Generated YAML uses real registered Lydite metric names and valid dbt test
   names.
 - Unmappable checks remain observable instead of silently disappearing.
 

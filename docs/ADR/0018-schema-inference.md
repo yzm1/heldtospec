@@ -14,18 +14,18 @@ rules, and then tune those rules for production.
 
 ## Decision
 
-Provide `quivra infer <path>` for a single local file supported by the normal
+Provide `lydite infer <path>` for a single local file supported by the normal
 ingestion registry.
 
 ```bash
 # Print generated YAML to stdout
-quivra infer data.parquet
+lydite infer data.parquet
 
 # Select rule tolerance
-quivra infer data.parquet --strictness relaxed
+lydite infer data.parquet --strictness relaxed
 
 # Write generated YAML
-quivra infer data.parquet --strictness moderate --output config.yaml
+lydite infer data.parquet --strictness moderate --output config.yaml
 ```
 
 The accepted strictness values are:

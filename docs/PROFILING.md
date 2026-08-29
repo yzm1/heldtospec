@@ -1,10 +1,10 @@
 # Dataset Profiling
 
-`quivra profile` collects structural and descriptive statistics from one local
+`lydite profile` collects structural and descriptive statistics from one local
 dataset.
 
 ```bash
-quivra profile data/customers.parquet
+lydite profile data/customers.parquet
 ```
 
 ## Options
@@ -32,7 +32,7 @@ The console view intentionally shows a compact subset. Use JSON when a caller
 needs every collected field:
 
 ```bash
-quivra profile data/customers.parquet --format json > profile.json
+lydite profile data/customers.parquet --format json > profile.json
 ```
 
 ## Generated warnings
@@ -57,7 +57,7 @@ Profile mode uses the same local file-loader registry as a validation run.
 Inspect the current installation with:
 
 ```bash
-quivra plugins list --loaders
+lydite plugins list --loaders
 ```
 
 Some loaders require their optional dependency extra. Unsupported paths and

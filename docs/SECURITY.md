@@ -2,7 +2,7 @@
 
 ## Log Redaction
 
-Quivra includes built-in capabilities to redact sensitive information from logs.
+Lydite includes built-in capabilities to redact sensitive information from logs.
 
 ### Usage
 
@@ -11,7 +11,7 @@ Automatic redaction of common secrets (passwords, tokens, keys, and credentials
 embedded in URLs) is enabled by default.
 
 ```bash
-quivra -c config.yaml
+lydite -c config.yaml
 ```
 
 `--no-redact-secrets` disables this protection and should be used only in a
@@ -22,7 +22,7 @@ You can use `RedactingFilter` with Python's standard logging.
 
 ```python
 import logging
-from quivra.redaction import RedactingFilter
+from lydite.redaction import RedactingFilter
 
 logger = logging.getLogger("my_app")
 handler = logging.StreamHandler()
@@ -42,7 +42,7 @@ The default redaction filter catches:
 You can also provide custom patterns:
 
 ```python
-from quivra.redaction import RedactingFilter, SecretPattern
+from lydite.redaction import RedactingFilter, SecretPattern
 import re
 
 my_filter = RedactingFilter(

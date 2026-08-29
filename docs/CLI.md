@@ -1,17 +1,17 @@
-# Quivra CLI Reference
+# Lydite CLI Reference
 
-Quivra provides a robust command-line interface (CLI) to run validation pipelines, manage data contracts, and analyze data quality.
+Lydite provides a robust command-line interface (CLI) to run validation pipelines, manage data contracts, and analyze data quality.
 
 ## Usage
 
 ```bash
-quivra [command] [options]
+lydite [command] [options]
 ```
 
 ## Global Options
 
 These options apply to the default pipeline execution mode. Subcommands define
-their own options; use `quivra <command> --help` for those.
+their own options; use `lydite <command> --help` for those.
 
 ### Execution Control
 
@@ -78,7 +78,7 @@ their own options; use `quivra <command> --help` for those.
 |--------|-------------|
 | `--list-metrics` | List all built-in and registered metrics, including parameters, input shape, and capabilities. |
 | `--build-config [path]` | Launch the interactive config builder. |
-| `--migrate-config <path>` | Legacy spelling for `quivra migrate config <path>`. |
+| `--migrate-config <path>` | Legacy spelling for `lydite migrate config <path>`. |
 | `--version` | Print the installed version. |
 | `--install-completion` | Install completion for the selected/current shell. |
 | `--show-completion` | Print a completion script. |
@@ -88,19 +88,19 @@ their own options; use `quivra <command> --help` for those.
 
 | Command | Purpose | Representative usage |
 |---------|---------|----------------------|
-| `init` | Create a config interactively or from a template. | `quivra init --non-interactive --template basic -o quivra.yaml` |
-| `contract` | Lint, initialize, verify, or document data contracts. | `quivra contract verify contract.yaml data.parquet` |
-| `watch` | Learn baselines, inspect status, or detect anomalies. | `quivra watch learn --history-dir .quivra/runs` |
-| `lineage` | Render lineage, calculate impact/dependencies, or validate the graph. | `quivra lineage show -c config.yaml --format mermaid` |
-| `generate` | Generate synthetic data from one or more configs. | `quivra generate -c config.yaml --rows 1000` |
-| `diff` | Compare schema and aggregate statistics. With `--exit-code`: `0` identical, `1` differences found, `2` a dataset could not be read. | `quivra diff old.parquet new.parquet --exit-code` |
-| `profile` | Profile a dataset. | `quivra profile data.parquet --format json` |
-| `infer` | Infer a validation config from a dataset. | `quivra infer data.csv -o config.yaml` |
-| `migrate` | Upgrade Quivra configs or convert Great Expectations suites. | `quivra migrate config old.yaml --dry-run` |
-| `plugins` | List loaded plugins or raw entry points. | `quivra plugins list` |
-| `create-plugin` | Scaffold an external plugin project. | `quivra create-plugin quivra-example` |
-| `export-dbt` | Convert Quivra checks to dbt `schema.yml`. | `quivra export-dbt -c config.yaml -o schema.yml` |
-| `doctor` | Diagnose the environment and optionally a config. | `quivra doctor -c config.yaml` |
+| `init` | Create a config interactively or from a template. | `lydite init --non-interactive --template basic -o lydite.yaml` |
+| `contract` | Lint, initialize, verify, or document data contracts. | `lydite contract verify contract.yaml data.parquet` |
+| `watch` | Learn baselines, inspect status, or detect anomalies. | `lydite watch learn --history-dir .lydite/runs` |
+| `lineage` | Render lineage, calculate impact/dependencies, or validate the graph. | `lydite lineage show -c config.yaml --format mermaid` |
+| `generate` | Generate synthetic data from one or more configs. | `lydite generate -c config.yaml --rows 1000` |
+| `diff` | Compare schema and aggregate statistics. With `--exit-code`: `0` identical, `1` differences found, `2` a dataset could not be read. | `lydite diff old.parquet new.parquet --exit-code` |
+| `profile` | Profile a dataset. | `lydite profile data.parquet --format json` |
+| `infer` | Infer a validation config from a dataset. | `lydite infer data.csv -o config.yaml` |
+| `migrate` | Upgrade Lydite configs or convert Great Expectations suites. | `lydite migrate config old.yaml --dry-run` |
+| `plugins` | List loaded plugins or raw entry points. | `lydite plugins list` |
+| `create-plugin` | Scaffold an external plugin project. | `lydite create-plugin lydite-example` |
+| `export-dbt` | Convert Lydite checks to dbt `schema.yml`. | `lydite export-dbt -c config.yaml -o schema.yml` |
+| `doctor` | Diagnose the environment and optionally a config. | `lydite doctor -c config.yaml` |
 
 The `contract` command provides `lint`, `init`, `verify`, and `docs`; `watch`
 provides `learn`, `status`, and `run`; `lineage` provides `show`, `impact`,
@@ -119,7 +119,7 @@ provides `learn`, `status`, and `run`; `lineage` provides `show`, `impact`,
 To generate a JUnit report for your CI pipeline:
 
 ```bash
-quivra -c config.yaml --format junit --out test-results.xml
+lydite -c config.yaml --format junit --out test-results.xml
 ```
 
 ## Exit Codes
@@ -147,18 +147,18 @@ failure:
 
 | Invocation | Exit | Why |
 |---|---:|---|
-| `quivra --no-such-flag` | `2` | usage — unknown flag |
-| `quivra --timeout notanumber` | `2` | usage — bad flag value |
-| `quivra -c config.yaml` with a missing source file | `2` | data loading |
+| `lydite --no-such-flag` | `2` | usage — unknown flag |
+| `lydite --timeout notanumber` | `2` | usage — bad flag value |
+| `lydite -c config.yaml` with a missing source file | `2` | data loading |
 
 A caller that routes `2` to whoever owns the data will misattribute a typo in the
 command line. The two are distinguishable on stderr: a usage error is a single
-`quivra: error: ...` line from the argument parser and produces no run log,
+`lydite: error: ...` line from the argument parser and produces no run log,
 while a data error is logged and reported through the normal result path. A
 pipeline that needs to tell them apart reliably should validate its own
-invocation before calling `quivra`.
+invocation before calling `lydite`.
 
-Quivra keeps `2` for usage errors rather than remapping them onto
+Lydite keeps `2` for usage errors rather than remapping them onto
 `1` (Configuration error), because deviating from the convention would surprise
 every caller that already relies on it. Remapping is a defensible alternative and
 is recorded as a maintainer decision in the audit log rather than taken here.
@@ -179,7 +179,7 @@ also be configured before startup.
 
 | CLI Flag | Environment Variable | Effect |
 |----------|---------------------|--------|
-| `--no-cache` | Runtime flag and `QUIVRA_FILE_CACHE_SIZE=0` | Clears and bypasses caches in this process; child processes inherit the zero cache size |
+| `--no-cache` | Runtime flag and `LYDITE_FILE_CACHE_SIZE=0` | Clears and bypasses caches in this process; child processes inherit the zero cache size |
 | `--polars-threads <n>` | `POLARS_MAX_THREADS=<n>` | Limits Polars thread pool |
 | `--streaming` | (internal) | Enables streaming execution mode |
 
@@ -189,24 +189,24 @@ For environment variables without dedicated CLI flags, use shell syntax:
 
 ```bash
 # Set streaming batch size for this run only
-QUIVRA_JSON_STREAMING_BATCH_SIZE=50000 quivra -c config.yaml
+LYDITE_JSON_STREAMING_BATCH_SIZE=50000 lydite -c config.yaml
 
 # Or export for the session
-export QUIVRA_FILE_CACHE_SIZE=0
-quivra -c config.yaml
+export LYDITE_FILE_CACHE_SIZE=0
+lydite -c config.yaml
 ```
 
 ---
 
 ## Shell Completion
 
-Quivra provides command-line completion for bash, zsh, and fish shells to speed up your workflow.
+Lydite provides command-line completion for bash, zsh, and fish shells to speed up your workflow.
 
 ### Installation
 
 **Automatic (Recommended):**
 ```bash
-quivra --install-completion
+lydite --install-completion
 ```
 
 This will:
@@ -218,20 +218,20 @@ This will:
 
 1. Generate the completion script for your shell:
    ```bash
-   quivra --show-completion
+   lydite --show-completion
    ```
 
 2. Save it to the appropriate location:
 
    **Bash:**
    ```bash
-   quivra --show-completion > ~/.local/share/bash-completion/completions/quivra
-   source ~/.local/share/bash-completion/completions/quivra
+   lydite --show-completion > ~/.local/share/bash-completion/completions/lydite
+   source ~/.local/share/bash-completion/completions/lydite
    ```
    
    **Zsh:**
    ```bash
-   quivra --show-completion > ~/.zsh/completions/_quivra
+   lydite --show-completion > ~/.zsh/completions/_lydite
    # Add to ~/.zshrc:
    fpath=(~/.zsh/completions $fpath)
    autoload -Uz compinit && compinit
@@ -239,7 +239,7 @@ This will:
    
    **Fish:**
    ```bash
-   quivra --show-completion > ~/.config/fish/completions/quivra.fish
+   lydite --show-completion > ~/.config/fish/completions/lydite.fish
    ```
 
 3. Restart your shell or source your configuration file.
@@ -248,21 +248,21 @@ This will:
 
 Once enabled, shell completion provides:
 
-- **Command completion**: Press `Tab` after `quivra ` to see available commands
+- **Command completion**: Press `Tab` after `lydite ` to see available commands
   ```bash
-  quivra <Tab>
+  lydite <Tab>
   # Suggests: init, contract, watch, lineage, generate, diff, profile, ...
   ```
 
 - **Option completion**: Press `Tab` after `--` to see available flags
   ```bash
-  quivra --<Tab>
+  lydite --<Tab>
   # Suggests: --config, --format, --out, --verbose, --help, ...
   ```
 
 - **Subcommand completion**: Works with all subcommands
   ```bash
-  quivra contract <Tab>
+  lydite contract <Tab>
   # Suggests: docs, init, lint, verify
   ```
 
@@ -284,13 +284,13 @@ Once enabled, shell completion provides:
 2. Verify the completion script was installed:
    ```bash
    # Bash
-   ls ~/.local/share/bash-completion/completions/quivra
+   ls ~/.local/share/bash-completion/completions/lydite
    
    # Zsh
-   ls ~/.zsh/completions/_quivra
+   ls ~/.zsh/completions/_lydite
    
    # Fish
-   ls ~/.config/fish/completions/quivra.fish
+   ls ~/.config/fish/completions/lydite.fish
    ```
 
 3. For zsh, ensure completion is enabled in your `~/.zshrc`:

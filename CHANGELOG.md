@@ -1,13 +1,13 @@
 # Changelog
 
-All notable changes to Quivra will be documented in this file.
+All notable changes to Lydite will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Versioning Strategy
 
-Quivra follows **Semantic Versioning** (SemVer 2.0.0):
+Lydite follows **Semantic Versioning** (SemVer 2.0.0):
 - **0.x.y**: Pre-1.0 development versions; minor versions may contain documented breaking changes
 - **0.3.0**: Current package version under development
 - **MAJOR.x.y**: Incompatible API changes
@@ -44,7 +44,7 @@ gate and a TestPyPI rehearsal pass; no release date is committed.
 - Core and satellite packages use a shared, version-aware plugin contract with
   deterministic discovery and duplicate-name rejection.
 - Satellite wheels are tested across Python 3.10–3.14, with separate sdist
-  installation checks. `quivra-stats` is retained as a direct-import
+  installation checks. `lydite-stats` is retained as a direct-import
   compatibility package while configured statistical metrics remain owned by
   core.
 - Documentation examples, CLI inventories, config schema, metric inventory,
@@ -81,7 +81,7 @@ gate and a TestPyPI rehearsal pass; no release date is committed.
 - **Volume Anomaly Metric**: New `volume_anomaly` check for detecting unexpected row count changes with tolerance support.
 - Comprehensive FEATURES.md documentation
 - Updated all example configs with modern terminology
-- `quivra.testing` module for simplified plugin development and testing
+- `lydite.testing` module for simplified plugin development and testing
 
 ### Changed
 - **Terminology Standardization**:
@@ -150,8 +150,8 @@ gate and a TestPyPI rehearsal pass; no release date is committed.
 
 ### Breaking Changes
 - **Strategy Names**: Old strategy names (`column_global`, `slice_column_iterative`) are deprecated in favor of scope names (`each_column`, `per_group`). Old names still work but emit warnings.
-- **Import Paths**: `from quivra.view_strategies import ...` is deprecated. Use `from quivra.views.strategies import ...` instead.
-- **Builder Module**: Interactive builder (`quivra --build-config`) temporarily disabled pending refactoring.
+- **Import Paths**: `from lydite.view_strategies import ...` is deprecated. Use `from lydite.views.strategies import ...` instead.
+- **Builder Module**: Interactive builder (`lydite --build-config`) temporarily disabled pending refactoring.
 
 ## [0.1.0] - 2025-06-10
 

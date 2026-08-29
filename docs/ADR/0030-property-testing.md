@@ -7,7 +7,7 @@
 
 ## Context
 
-Quivra relies on deterministic unit tests for metrics and configuration validation. These tests cover known cases but miss edge conditions (null distributions, extreme numeric values, unusual strings, or mixed dtypes). A property-based testing strategy is needed to systematically explore edge cases while keeping tests stable and maintainable.
+Lydite relies on deterministic unit tests for metrics and configuration validation. These tests cover known cases but miss edge conditions (null distributions, extreme numeric values, unusual strings, or mixed dtypes). A property-based testing strategy is needed to systematically explore edge cases while keeping tests stable and maintainable.
 
 ## Decision
 

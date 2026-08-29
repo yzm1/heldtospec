@@ -1,11 +1,11 @@
-# Welcome to Quivra
+# Welcome to Lydite
 
 **Declarative Data Quality Validation with Polars**
 
-Quivra is a pre-1.0 Python CLI and library for reproducible data-quality checks
+Lydite is a pre-1.0 Python CLI and library for reproducible data-quality checks
 defined in YAML and executed locally with Polars.
 
-## Why Quivra?
+## Why Lydite?
 
 - **⚡ Polars-native** - Lazy, columnar execution for data-quality workloads
 - **📋 Declarative** - Define validations in simple YAML files
@@ -45,7 +45,7 @@ validate:
 EOF
 
 # Run validation
-quivra -c config.yaml
+lydite -c config.yaml
 ```
 
 ## Key Features
@@ -77,7 +77,7 @@ quivra -c config.yaml
 
 ### 🧩 Plugin Ecosystem
 
-Extend Quivra with:
+Extend Lydite with:
 
 - **Custom Metrics** - Domain-specific validation logic
 - **Data Sources** - New file formats or databases
@@ -94,7 +94,7 @@ Extend Quivra with:
 ## Documentation
 
 - [Getting Started](GETTING_STARTED.md) - Complete tutorial
-- [Choosing Quivra](CHOOSING_QUIVRA.md) - Fit, non-goals, and tradeoffs
+- [Choosing Lydite](CHOOSING_LYDITE.md) - Fit, non-goals, and tradeoffs
 - [Configuration Reference](CONFIG_REFERENCE.md) - YAML schema
 - [Metrics Library](METRICS.md) - Built-in validation metrics
 - [CLI Reference](CLI.md) - Command-line interface
@@ -105,13 +105,13 @@ Extend Quivra with:
 
 ## Community
 
-- [GitHub Repository](https://github.com/yzm1/quivra) - Source code and issues
-- [Contributing Guide](https://github.com/yzm1/quivra/blob/main/CONTRIBUTING.md) - How to contribute
-- [Code of Conduct](https://github.com/yzm1/quivra/blob/main/CODE_OF_CONDUCT.md) - Community guidelines
+- [GitHub Repository](https://github.com/yzm1/lydite) - Source code and issues
+- [Contributing Guide](https://github.com/yzm1/lydite/blob/main/CONTRIBUTING.md) - How to contribute
+- [Code of Conduct](https://github.com/yzm1/lydite/blob/main/CODE_OF_CONDUCT.md) - Community guidelines
 
 ## License
 
-Quivra is open-source software released under the [Apache 2.0 License](https://github.com/yzm1/quivra/blob/main/LICENSE).
+Lydite is open-source software released under the [Apache 2.0 License](https://github.com/yzm1/lydite/blob/main/LICENSE).
 
 ---
 

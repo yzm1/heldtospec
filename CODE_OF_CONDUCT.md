@@ -2,7 +2,7 @@
 
 ## Our Pledge
 
-We want Quivra to be a welcoming, respectful, and productive community for everyone who participates.
+We want Lydite to be a welcoming, respectful, and productive community for everyone who participates.
 
 ## Expected Behavior
 
@@ -26,8 +26,8 @@ This code of conduct applies to project spaces (issues, pull requests, discussio
 
 If you experience or witness unacceptable behavior, please report it privately.
 
-- Email [yalizakmalkin@gmail.com](mailto:yalizakmalkin@gmail.com?subject=%5BQuivra%20Code%20of%20Conduct%5D)
-  with a subject beginning `[Quivra Code of Conduct]`.
+- Email [yalizakmalkin@gmail.com](mailto:yalizakmalkin@gmail.com?subject=%5BLydite%20Code%20of%20Conduct%5D)
+  with a subject beginning `[Lydite Code of Conduct]`.
 - Include links or screenshots, the relevant dates, and any witnesses when it is
   safe to do so.
 

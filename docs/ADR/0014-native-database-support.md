@@ -15,7 +15,7 @@ Ingesting data directly from SQL databases is a common requirement. Users often 
 We will support native database ingestion using Polars' `read_database_uri` function, which leverages `connectorx` for high-performance data loading.
 
 1.  **Configuration**: We will extend `DataSourceDefinition` to accept a `DatabaseSource` type, containing a `connection_uri` and a SQL `query`.
-2.  **Dependencies**: `connectorx` will be an optional dependency, installable via `pip install 'quivra[db]'`.
+2.  **Dependencies**: `connectorx` will be an optional dependency, installable via `pip install 'lydite[db]'`.
 3.  **Execution**: Since `connectorx` loads data eagerly, we will immediately convert the result to a `LazyFrame` to maintain compatibility with the rest of the pipeline's lazy evaluation model.
 
 ## Consequences

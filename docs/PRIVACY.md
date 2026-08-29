@@ -1,8 +1,8 @@
 # Privacy and Network Access
 
-The Quivra Python package does not include telemetry, usage analytics,
-automatic update checks, or automatic crash reporting. Importing Quivra does
-not contact a Quivra-operated service, and Quivra has no hosted control plane.
+The Lydite Python package does not include telemetry, usage analytics,
+automatic update checks, or automatic crash reporting. Importing Lydite does
+not contact a Lydite-operated service, and Lydite has no hosted control plane.
 
 A run that uses only local files, local outputs, and the default disabled
 health server can remain on the local host. Installing the package and its
@@ -11,7 +11,7 @@ package index.
 
 ## Features that can use the network
 
-Quivra makes a network connection when the user explicitly configures a
+Lydite makes a network connection when the user explicitly configures a
 network-backed feature, including:
 
 - HTTP/S, S3, GCS, Azure, database, Delta, or Iceberg data sources;
@@ -32,9 +32,9 @@ Configured outputs can transmit validation metadata, metric values, threshold
 violations, status, and user-provided task, dataset, column, or label names.
 Those fields can reveal schema or operational information even when the source
 rows are not included. Inspect the configured output and its destination before
-running Quivra on sensitive data.
+running Lydite on sensitive data.
 
-Credentials can be resolved from environment variables. Quivra redacts common
+Credentials can be resolved from environment variables. Lydite redacts common
 credential shapes in logs by default, but redaction is a defense in depth—not
 permission to commit secrets or place them in untrusted logs. See
 [Security](SECURITY.md) for the supported patterns and debugging exception.

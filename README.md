@@ -1,17 +1,17 @@
-# Quivra
+# Lydite
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-[![CI](https://github.com/yzm1/quivra/actions/workflows/ci.yml/badge.svg)](https://github.com/yzm1/quivra/actions/workflows/ci.yml)
+[![CI](https://github.com/yzm1/lydite/actions/workflows/ci.yml/badge.svg)](https://github.com/yzm1/lydite/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://www.python.org/)
-[![Status](https://img.shields.io/badge/status-development-orange)](https://github.com/yzm1/quivra)
+[![Status](https://img.shields.io/badge/status-development-orange)](https://github.com/yzm1/lydite)
 
 *Declare checks. Measure data. Automate decisions.*
 
-> **Quivra** is a pre-1.0 Python CLI and library for data engineers who
+> **Lydite** is a pre-1.0 Python CLI and library for data engineers who
 > want reproducible data-quality checks defined in YAML and executed locally
 > with [Polars](https://www.pola.rs/).
 
-> Quivra is pre-1.0 software under active development. Install it from source
+> Lydite is pre-1.0 software under active development. Install it from source
 > using the quick start below and expect compatibility changes to be documented
 > in the [changelog](CHANGELOG.md). No public package release has been
 > published yet.
@@ -22,8 +22,8 @@
 
 ```bash
 # 1. Install from source
-git clone https://github.com/yzm1/quivra.git
-cd quivra
+git clone https://github.com/yzm1/lydite.git
+cd lydite
 pip install -e .
 
 # 2. Create a config file (my_config.yaml)
@@ -49,8 +49,8 @@ validate:
 ```
 
 ```bash
-# 3. Run Quivra
-quivra -c my_config.yaml
+# 3. Run Lydite
+lydite -c my_config.yaml
 ```
 
 The default table contains the task name, dataset, metric, column, value,
@@ -61,7 +61,7 @@ For more details, see [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
 
 ---
 
-## Why Quivra?
+## Why Lydite?
 
 | What you get | How it helps |
 |--------------|--------------|
@@ -72,21 +72,21 @@ For more details, see [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
 | **Automation contract** | Use versioned structured results and documented exit codes in CI and orchestrated jobs. |
 | **Measured regressions** | Compare base and proposed commits on the same CI runner; scheduled suites retain longitudinal histories. |
 
-## Is Quivra a fit?
+## Is Lydite a fit?
 
-Use Quivra for local or CI batch validation when YAML configuration, Polars
+Use Lydite for local or CI batch validation when YAML configuration, Polars
 execution, machine-readable results, and Python extension points match your
 workflow. It is not a hosted observability service, transformation engine,
 catalog, scheduler, distributed compute engine, or continuous stream processor.
 
-See [Choosing Quivra](docs/CHOOSING_QUIVRA.md) for the tradeoffs, alternative
+See [Choosing Lydite](docs/CHOOSING_LYDITE.md) for the tradeoffs, alternative
 operating models, and current limitations. Benchmark claims are scoped by the
 [published methodology and machine-readable baselines](benchmarks/README.md),
 not presented as guarantees for every dataset or host.
 
 ## Supported environment
 
-Quivra supports Python 3.10 through 3.14. Linux is the primary CI platform;
+Lydite supports Python 3.10 through 3.14. Linux is the primary CI platform;
 Windows and macOS endpoint jobs run manually while the repository is private
 and automatically once it is public. Optional connectors require their
 documented extras and external services. See the
@@ -96,22 +96,22 @@ documented extras and external services. See the
 
 ## IDE Support
 
-Quivra provides **IntelliSense and autocomplete** for YAML config files in VS Code:
+Lydite provides **IntelliSense and autocomplete** for YAML config files in VS Code:
 
 - **Autocomplete**: Press `Ctrl+Space` to see available config options
 - **Validation**: Real-time error detection with red squiggles
 - **Tooltips**: Hover over keys to see descriptions
-- **Schema**: Located at `docs/quivra-config-schema.json`
+- **Schema**: Located at `docs/lydite-config-schema.json`
 
-To enable in VS Code, install the [YAML extension](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml). The schema is automatically mapped to `*.yaml` files in the `examples/` directory and any file matching `**/config.yaml` or `**/quivra*.yaml`.
+To enable in VS Code, install the [YAML extension](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml). The schema is automatically mapped to `*.yaml` files in the `examples/` directory and any file matching `**/config.yaml` or `**/lydite*.yaml`.
 
 ---
 
 ## Supported Data Sources
 
-- **Local Files**: CSV, TSV, JSON, JSONL/NDJSON, Parquet, Arrow/Feather, Excel (requires `quivra[excel]`), YAML, TOML, XML (requires `quivra[xml]`), SQLite (requires `quivra[db]` for speed)
+- **Local Files**: CSV, TSV, JSON, JSONL/NDJSON, Parquet, Arrow/Feather, Excel (requires `lydite[excel]`), YAML, TOML, XML (requires `lydite[xml]`), SQLite (requires `lydite[db]` for speed)
 - **Remote Files**: S3, HTTP/HTTPS (via Polars)
-- **Databases**: PostgreSQL, MySQL, SQLite, and more (via `connectorx`, requires `quivra[db]`)
+- **Databases**: PostgreSQL, MySQL, SQLite, and more (via `connectorx`, requires `lydite[db]`)
 
 ### Database Support
 
@@ -280,12 +280,12 @@ validate:
 ## CLI Reference
 
 ```bash
-quivra -c config.yaml                    # Run pipeline
-quivra -c config.yaml --format csv --out results.csv  # Save to CSV (--out needs --format)
-quivra -c config.yaml --validate         # Dry-run validation only
-quivra --list-metrics                    # Show available metrics
-quivra --version                         # Show version
-quivra --build-config                    # Interactive config builder
+lydite -c config.yaml                    # Run pipeline
+lydite -c config.yaml --format csv --out results.csv  # Save to CSV (--out needs --format)
+lydite -c config.yaml --validate         # Dry-run validation only
+lydite --list-metrics                    # Show available metrics
+lydite --version                         # Show version
+lydite --build-config                    # Interactive config builder
 ```
 
 ---
@@ -295,7 +295,7 @@ quivra --build-config                    # Interactive config builder
 ```python
 # my_metrics.py
 import polars as pl
-from quivra import MetricResult, register
+from lydite import MetricResult, register
 
 
 @register
@@ -331,7 +331,7 @@ validate:
 
 ---
 
-## Extending Quivra
+## Extending Lydite
 
 - **Custom Data Loaders**: See [docs/plugins.md](docs/plugins.md) for custom file format support.
 - **Custom Metrics**: See [docs/CUSTOM_METRICS.md](docs/CUSTOM_METRICS.md) for advanced metric development.
@@ -341,7 +341,7 @@ validate:
 ## Documentation
 
 - [Getting Started](docs/GETTING_STARTED.md): Setup and first steps
-- [Choosing Quivra](docs/CHOOSING_QUIVRA.md): Fit, non-goals, tradeoffs, and alternatives
+- [Choosing Lydite](docs/CHOOSING_LYDITE.md): Fit, non-goals, tradeoffs, and alternatives
 - [Configuration Reference](docs/CONFIG_REFERENCE.md): Complete YAML schema
 - [Built-in Metrics](docs/METRICS.md): Complete list of built-in metrics
 - [Custom Metrics](docs/CUSTOM_METRICS.md): Writing your own metrics
@@ -378,7 +378,7 @@ We use **Ruff** for formatting and linting.
 
 ## Credits
 
-**Quivra** is developed and maintained by **Yali Zak-Malkin** (yalizakmalkin@gmail.com).
+**Lydite** is developed and maintained by **Yali Zak-Malkin** (yalizakmalkin@gmail.com).
 
 - GitHub: [yzm1](https://github.com/yzm1)
 - LinkedIn: [yzm-sw](https://www.linkedin.com/in/yzm-sw/)
@@ -389,4 +389,4 @@ We use **Ruff** for formatting and linting.
 
 Apache License 2.0. See [LICENSE](LICENSE) for details.
 
-*© 2025-2026 — Quivra project.*
+*© 2025-2026 — Lydite project.*

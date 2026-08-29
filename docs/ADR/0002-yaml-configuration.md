@@ -6,7 +6,7 @@
 
 ## Context and Problem Statement
 
-Quivra needs a configuration format that is human-readable, easy to write, and supports hierarchical data structures for defining data sources, metrics, and tasks.
+Lydite needs a configuration format that is human-readable, easy to write, and supports hierarchical data structures for defining data sources, metrics, and tasks.
 
 ## Decision Drivers
 

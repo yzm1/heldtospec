@@ -1,36 +1,36 @@
 # Environment Variables
 
-This page lists the environment variables read directly by Quivra. Data-source
+This page lists the environment variables read directly by Lydite. Data-source
 libraries such as s3fs, gcsfs, adlfs, ConnectorX, and Polars may also read their
 own provider-specific variables.
 
-## Quivra variables
+## Lydite variables
 
 | Variable | Default | Meaning |
 |---|---:|---|
-| `QUIVRA_FILE_CACHE_SIZE` | `32` | Maximum size of file-loader LRU caches; set before starting Python. `0` disables those caches. |
-| `QUIVRA_SCHEMA_CACHE` | `1` | Set to `0` to disable persistent schema caching. |
-| `QUIVRA_INFER_SCHEMA_LENGTH` | `1000` | Rows inspected during delimited-file schema inference. |
-| `QUIVRA_JSON_STREAMING_THRESHOLD` | `104857600` | Local JSON size in bytes above which streaming is considered. |
-| `QUIVRA_JSON_STREAMING_BATCH_SIZE` | `10000` | Records accumulated per streaming JSON batch. |
-| `QUIVRA_LOG_LEVEL` | `INFO` | Quivra log level; takes precedence over `LOG_LEVEL`. |
-| `QUIVRA_LOG_FORMAT` | `text` | `text` or `json` log formatting. |
-| `LOG_LEVEL` | `INFO` | Compatibility fallback when `QUIVRA_LOG_LEVEL` is unset. |
-| `XDG_CACHE_HOME` | `~/.cache` | Base directory for Quivra's schema-cache directory. |
+| `LYDITE_FILE_CACHE_SIZE` | `32` | Maximum size of file-loader LRU caches; set before starting Python. `0` disables those caches. |
+| `LYDITE_SCHEMA_CACHE` | `1` | Set to `0` to disable persistent schema caching. |
+| `LYDITE_INFER_SCHEMA_LENGTH` | `1000` | Rows inspected during delimited-file schema inference. |
+| `LYDITE_JSON_STREAMING_THRESHOLD` | `104857600` | Local JSON size in bytes above which streaming is considered. |
+| `LYDITE_JSON_STREAMING_BATCH_SIZE` | `10000` | Records accumulated per streaming JSON batch. |
+| `LYDITE_LOG_LEVEL` | `INFO` | Lydite log level; takes precedence over `LOG_LEVEL`. |
+| `LYDITE_LOG_FORMAT` | `text` | `text` or `json` log formatting. |
+| `LOG_LEVEL` | `INFO` | Compatibility fallback when `LYDITE_LOG_LEVEL` is unset. |
+| `XDG_CACHE_HOME` | `~/.cache` | Base directory for Lydite's schema-cache directory. |
 | `SHELL` | unset | Used to detect bash, zsh, or fish when a completion command does not receive `--completion-shell`. |
 | `XDG_DATA_HOME` | `~/.local/share` | Base directory for the zsh completion installation path. |
 | `XDG_CONFIG_HOME` | `~/.config` | Base directory for the fish completion installation path. |
 
-Streaming JSON requires `quivra[streaming]`. An explicit `json_prefix` also
+Streaming JSON requires `lydite[streaming]`. An explicit `json_prefix` also
 selects streaming mode when that dependency is installed.
 
 ## Related CLI flags
 
 | Flag | Effect |
 |---|---|
-| `--no-cache` | Disables file caching in the running process and sets `QUIVRA_FILE_CACHE_SIZE=0` for child processes. |
+| `--no-cache` | Disables file caching in the running process and sets `LYDITE_FILE_CACHE_SIZE=0` for child processes. |
 | `--polars-threads N` | Sets `POLARS_MAX_THREADS=N` for the run. |
-| `--streaming` | Enables Quivra's streaming execution option; it does not set an environment variable. |
+| `--streaming` | Enables Lydite's streaming execution option; it does not set an environment variable. |
 
 When configuring Polars without the CLI, set `POLARS_MAX_THREADS` before
 starting Python.
@@ -63,7 +63,7 @@ The bare shell form `$NAME` is not substituted.
 
 ## Cloud credentials
 
-Quivra delegates authentication to the installed filesystem implementation.
+Lydite delegates authentication to the installed filesystem implementation.
 Common environment-based credentials include:
 
 | Backend | Common variables |
@@ -95,7 +95,7 @@ from another store. Providers are checked by descending priority, with the
 environment provider as the default fallback.
 
 ```python
-from quivra.config import register_provider
+from lydite.config import register_provider
 
 
 class VaultProvider:
@@ -122,4 +122,4 @@ value wins.
 - [CLI Reference](CLI.md)
 - [Debugging](DEBUGGING.md)
 - [Storage Protocols](STORAGE_PROTOCOLS.md)
-- [Custom provider example](https://github.com/yzm1/quivra/tree/main/examples/custom_providers)
+- [Custom provider example](https://github.com/yzm1/lydite/tree/main/examples/custom_providers)

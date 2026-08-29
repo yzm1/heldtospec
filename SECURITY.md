@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Quivra is pre-1.0 and currently under active development. Before the first
+Lydite is pre-1.0 and currently under active development. Before the first
 tagged release, only the latest commit on `main` is supported. After releases
 begin, security fixes will target `main` and the latest published minor release.
 Older minor releases are supported only at the maintainers' discretion.
@@ -12,14 +12,14 @@ so the maintainers can evaluate it.
 
 ## Reporting a vulnerability
 
-If you believe you have found a security vulnerability in Quivra:
+If you believe you have found a security vulnerability in Lydite:
 
 1. **Do not** open a public GitHub issue or pull request.
-2. Use [GitHub's private vulnerability reporting form](https://github.com/yzm1/quivra/security/advisories/new)
+2. Use [GitHub's private vulnerability reporting form](https://github.com/yzm1/lydite/security/advisories/new)
    when available.
 3. If that form is unavailable, email
-   [yalizakmalkin@gmail.com](mailto:yalizakmalkin@gmail.com?subject=%5BQuivra%20security%5D)
-   with a subject beginning `[Quivra security]`.
+   [yalizakmalkin@gmail.com](mailto:yalizakmalkin@gmail.com?subject=%5BLydite%20security%5D)
+   with a subject beginning `[Lydite security]`.
 
 Your report should include:
 
@@ -43,7 +43,7 @@ release a fix, and agree on disclosure timing. When appropriate, the project
 will publish an advisory and release notes describing the impact and resolution
 without exposing unnecessary exploit details.
 
-Thank you for helping keep Quivra and its users safe.
+Thank you for helping keep Lydite and its users safe.
 
 ## Repository secret scanning
 

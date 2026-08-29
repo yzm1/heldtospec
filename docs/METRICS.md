@@ -1,6 +1,6 @@
 # Built-in Metrics Reference
 
-This document provides a comprehensive reference for all built-in metrics in Quivra. Metrics are organized by category based on their purpose and the type of analysis they perform.
+This document provides a comprehensive reference for all built-in metrics in Lydite. Metrics are organized by category based on their purpose and the type of analysis they perform.
 
 ## Table of Contents
 
@@ -18,7 +18,7 @@ This document provides a comprehensive reference for all built-in metrics in Qui
 
 ## Overview
 
-Quivra includes 83 registered core metric names across several categories. One
+Lydite includes 83 registered core metric names across several categories. One
 of those names, `ResearchSourceUrlValidity`, is a compatibility alias for the
 snake-case spelling.
 
@@ -44,7 +44,7 @@ Every metric has an input shape used during planning and dispatch:
 - **Predictor/target:** `pearson_r` receives the pair emitted by the
   `correlation` scope.
 
-`quivra --list-metrics` reports the input shape for installed core and plugin
+`lydite --list-metrics` reports the input shape for installed core and plugin
 metrics. Null and empty-input semantics are metric-specific; consult the
 individual metric description before choosing a threshold.
 
@@ -278,5 +278,5 @@ Metrics for specialized or LLM-based analysis.
 
 ---
 
-For implementation details, refer to `src/quivra/metrics/` and the optional
+For implementation details, refer to `src/lydite/metrics/` and the optional
 packages under `packages/`.

@@ -823,7 +823,7 @@
             }
           ],
           "default": null,
-          "description": "ijson-style prefix path for streaming large JSON files. Examples: 'item' for top-level arrays, 'data.records.item' for nested arrays. When set, enables streaming mode via ijson (requires quivra[streaming]).",
+          "description": "ijson-style prefix path for streaming large JSON files. Examples: 'item' for top-level arrays, 'data.records.item' for nested arrays. When set, enables streaming mode via ijson (requires lydite[streaming]).",
           "title": "Json Prefix"
         },
         "json_columns_to_normalize": {
@@ -1135,7 +1135,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "Root configuration for Quivra.\n\nSupports config inheritance and composition via extends/includes fields.\n\nAttributes:\n    extends: Path to parent config file to inherit from (optional)\n    includes: List of partial config files to merge (optional)\n    metadata: Configuration metadata\n    data_sources: Data source definitions\n    analysis_tasks: Validation tasks\n    document: Document validation tasks\n    metric_packages: Custom metric packages\n    degradation: Degradation policy\n    outputs: Output configurations\n    runtime: Runtime execution configuration",
+  "description": "Root configuration for Lydite.\n\nSupports config inheritance and composition via extends/includes fields.\n\nAttributes:\n    extends: Path to parent config file to inherit from (optional)\n    includes: List of partial config files to merge (optional)\n    metadata: Configuration metadata\n    data_sources: Data source definitions\n    analysis_tasks: Validation tasks\n    document: Document validation tasks\n    metric_packages: Custom metric packages\n    degradation: Degradation policy\n    outputs: Output configurations\n    runtime: Runtime execution configuration",
   "properties": {
     "version": {
       "anyOf": [

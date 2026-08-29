@@ -8,7 +8,7 @@ Accepted (implementation aligned 2026-08-24)
 
 ## Context
 
-Quivra currently supports hardcoded output formats: JSON, CSV, Parquet, stdout. Users need to send results to:
+Lydite currently supports hardcoded output formats: JSON, CSV, Parquet, stdout. Users need to send results to:
 - Observability platforms (Datadog, Grafana, Prometheus)
 - Alerting systems (PagerDuty, Slack, email)
 - Data warehouses (BigQuery, Snowflake)
@@ -25,7 +25,7 @@ Implement extensible output targets using the plugin architecture (ADR-0015).
 ```python
 from typing import Any, Protocol
 
-from quivra import ValidationResult
+from lydite import ValidationResult
 
 
 class OutputTarget(Protocol):
@@ -42,8 +42,8 @@ output classes do not need a `name` property.
 ```python
 from typing import Any
 
-from quivra import ValidationResult
-from quivra.output import OutputTarget, register_output
+from lydite import ValidationResult
+from lydite.output import OutputTarget, register_output
 
 
 @register_output("datadog")
@@ -54,7 +54,7 @@ class DatadogOutput(OutputTarget):
         # Push metrics to Datadog
 ```
 
-Installable plugins expose the class through the `quivra.outputs` entry-point
+Installable plugins expose the class through the `lydite.outputs` entry-point
 group. Import-time decorator registration remains useful for in-process
 extensions.
 
@@ -74,7 +74,7 @@ outputs:
     api_key: ${DATADOG_API_KEY}
     tags:
       - env:prod
-      - service:quivra
+      - service:lydite
   
   - type: slack
     webhook_url: ${SLACK_WEBHOOK}
@@ -108,11 +108,11 @@ outputs:
 
 | Type | Package | Description |
 |------|---------|-------------|
-| `datadog` | quivra-datadog | Datadog metrics/events |
+| `datadog` | lydite-datadog | Datadog metrics/events |
 | `slack` | core | Slack notifications |
-| `pagerduty` | quivra-pagerduty | PagerDuty alerts |
+| `pagerduty` | lydite-pagerduty | PagerDuty alerts |
 | `webhook` | core | Generic HTTP POST |
-| `bigquery` | quivra-bigquery | BigQuery table append |
+| `bigquery` | lydite-bigquery | BigQuery table append |
 
 ## Consequences
 

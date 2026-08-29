@@ -5,7 +5,7 @@ of `Scope` registered under the name used by `validate[].scope`.
 
 Built-in names are `table`, `each_column`, `each_row`, `per_group`, `sampled`,
 `partitioned`, `windowed`, `column_range`, and `correlation`. Third-party names
-are loaded from the `quivra.scopes` entry-point group.
+are loaded from the `lydite.scopes` entry-point group.
 
 ## Implement a scope
 
@@ -18,10 +18,10 @@ from typing import Any, Iterator
 import polars as pl
 from pydantic import Field
 
-from quivra import ScopeCapability, register_scope
-from quivra.config import AnalysisTask, BaseScopeOptions
-from quivra.errors import ConfigError, ScopeError
-from quivra.scopes import Scope
+from lydite import ScopeCapability, register_scope
+from lydite.config import AnalysisTask, BaseScopeOptions
+from lydite.errors import ConfigError, ScopeError
+from lydite.scopes import Scope
 
 
 class GeoBoundingBoxOptions(BaseScopeOptions):
@@ -92,7 +92,7 @@ repeated in the class body.
 
 ## Use it in YAML
 
-Import the module before calling `quivra.validate`, or install it through an
+Import the module before calling `lydite.validate`, or install it through an
 entry point. Then use the registered name normally:
 
 ```yaml
@@ -119,11 +119,11 @@ validate:
 ## Package entry point
 
 ```toml
-[project.entry-points."quivra.scopes"]
+[project.entry-points."lydite.scopes"]
 geo_bounding_box = "my_package.scopes:GeoBoundingBoxScope"
 ```
 
-During discovery Quivra loads the class, verifies that it subclasses `Scope`,
+During discovery Lydite loads the class, verifies that it subclasses `Scope`,
 and registers it under the entry-point name.
 
 ## Required class members
@@ -156,7 +156,7 @@ Use members of `ScopeCapability` only:
 | `ACCEPTS_DATASOURCE_ORDERING` | Ordering is supported |
 | `ACCEPTS_COLUMN_RANGE_SLICING` | A horizontal column range is supported |
 
-Quivra compares a metric's required capabilities with this set before running
+Lydite compares a metric's required capabilities with this set before running
 the task. The same set selects the evaluator for a third-party scope, in this
 order:
 
@@ -173,7 +173,7 @@ behavior remains stable even if their capability sets evolve.
 
 Metric input mode is independent of scope capability. Custom metrics default to
 `column`; use `@register(input_mode="slice")` for a complete-frame metric or
-`@register(input_mode="predictor_target")` for correlation input. Quivra
+`@register(input_mode="predictor_target")` for correlation input. Lydite
 rejects a scope that cannot supply the declared shape.
 
 ## Test the scope
@@ -181,8 +181,8 @@ rejects a scope that cannot supply the declared shape.
 ```python
 import polars as pl
 
-from quivra.config import AnalysisTask
-from quivra.scopes import get_scope
+from lydite.config import AnalysisTask
+from lydite.scopes import get_scope
 
 
 def test_geo_scope():

@@ -1,6 +1,6 @@
 # Deployment
 
-Quivra is a batch CLI: run it as a container, Kubernetes Job/CronJob, or CI
+Lydite is a batch CLI: run it as a container, Kubernetes Job/CronJob, or CI
 step and use its process exit code as the quality gate.
 
 ## Docker
@@ -9,23 +9,23 @@ The repository includes a `Dockerfile`. Build the core image from the
 repository root:
 
 ```bash
-docker build -t quivra:latest .
+docker build -t lydite:latest .
 ```
 
 Pass a comma-separated extras list when the configuration needs optional
 backends:
 
 ```bash
-docker build --build-arg QUIVRA_EXTRAS=s3,db -t quivra:latest .
+docker build --build-arg LYDITE_EXTRAS=s3,db -t lydite:latest .
 ```
 
-The image entry point is `quivra`, so pass normal Quivra options directly:
+The image entry point is `lydite`, so pass normal Lydite options directly:
 
 ```bash
 docker run --rm \
   -v "$(pwd)/config:/app/config:ro" \
   -v "$(pwd)/data:/app/data:ro" \
-  quivra:latest -c /app/config/validation.yaml
+  lydite:latest -c /app/config/validation.yaml
 ```
 
 Paths inside the mounted configuration must refer to container paths such as
@@ -36,7 +36,7 @@ a derived image if that deployment uses their metrics.
 
 ## Kubernetes
 
-A `Job` or `CronJob` matches Quivra's run-to-completion process model. This
+A `Job` or `CronJob` matches Lydite's run-to-completion process model. This
 example runs at 06:00 every day and mounts a configuration and a data volume:
 
 ```yaml
@@ -56,8 +56,8 @@ spec:
         spec:
           restartPolicy: OnFailure
           containers:
-            - name: quivra
-              image: my-registry/quivra:latest
+            - name: lydite
+              image: my-registry/lydite:latest
               args: ["-c", "/config/production.yaml"]
               env:
                 - name: POLARS_MAX_THREADS
@@ -79,14 +79,14 @@ spec:
           volumes:
             - name: config
               configMap:
-                name: quivra-config
+                name: lydite-config
             - name: data
               persistentVolumeClaim:
                 claimName: production-data-pvc
 ```
 
 Set provider credentials through Kubernetes Secrets or workload identity. See
-[Environment Variables](ENV_REFERENCE.md) for the variables read by Quivra
+[Environment Variables](ENV_REFERENCE.md) for the variables read by Lydite
 itself and common cloud-provider variables.
 
 ## CI
@@ -108,20 +108,20 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e .
-      - run: quivra -c config/ci_validation.yaml --validate-config
-      - run: quivra -c config/ci_validation.yaml
+      - run: lydite -c config/ci_validation.yaml --validate-config
+      - run: lydite -c config/ci_validation.yaml
 ```
 
-Use `--format junit --out quivra-results.xml` when the CI system accepts JUnit
+Use `--format junit --out lydite-results.xml` when the CI system accepts JUnit
 reports, or choose JSON/YAML for further automation.
 
 ## Health server
 
-For a sufficiently long run, Quivra can expose a small HTTP server in the same
+For a sufficiently long run, Lydite can expose a small HTTP server in the same
 process. Enable it on the command line:
 
 ```bash
-quivra -c config.yaml --health-port 8080
+lydite -c config.yaml --health-port 8080
 ```
 
 Or enable it in configuration:
@@ -161,7 +161,7 @@ readinessProbe:
 ```
 
 The server exists only for the lifetime of the CLI process; it is not a
-separate Quivra service.
+separate Lydite service.
 
 ## Operational controls
 

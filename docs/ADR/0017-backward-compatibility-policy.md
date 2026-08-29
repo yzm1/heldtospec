@@ -8,9 +8,9 @@ Accepted
 
 ## Context
 
-Quivra has accumulated backward compatibility code:
-- `src/quivra/view_strategies.py` - deprecated import shim
-- `src/quivra/views/legacy.py` - duplicate compat module
+Lydite has accumulated backward compatibility code:
+- `src/lydite/view_strategies.py` - deprecated import shim
+- `src/lydite/views/legacy.py` - duplicate compat module
 - `DEPRECATED_STRATEGIES` dict with old strategy names
 - `param_schema` alias in `@register` decorator
 - `cli/migrate.py` for config migration
@@ -25,7 +25,7 @@ This compat code:
 **Remove all backward compatibility shims.**
 
 Rationale:
-- Quivra currently has a single user (the author)
+- Lydite currently has a single user (the author)
 - No external users means no breaking change pain
 - Clean API is more valuable than migration support
 - Simpler codebase enables faster iteration
@@ -34,8 +34,8 @@ Rationale:
 
 | Item | Action |
 |------|--------|
-| `src/quivra/view_strategies.py` | Delete |
-| `src/quivra/views/legacy.py` | Delete |
+| `src/lydite/view_strategies.py` | Delete |
+| `src/lydite/views/legacy.py` | Delete |
 | `DEPRECATED_STRATEGIES` in `views/strategies.py` | Delete dict and warning code |
 | `param_schema` alias in `registry.py` | Remove, keep only `parameters` |
 | `cli/migrate.py` | Delete or repurpose for future migrations |
@@ -43,11 +43,11 @@ Rationale:
 
 ### Future Policy
 
-Once Quivra has external users:
+Once Lydite has external users:
 1. Follow semver strictly
 2. Deprecation warnings for 1 minor version before removal
 3. Migration guide in release notes
-4. `quivra migrate` command for automated config updates
+4. `lydite migrate` command for automated config updates
 
 ## Consequences
 

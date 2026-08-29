@@ -1,6 +1,6 @@
 # Lineage & Impact Analysis
 
-Quivra provides tools to visualize and analyze the dependencies within your data quality pipeline. This helps you understand how datasets, checks, columns, and metrics are interconnected.
+Lydite provides tools to visualize and analyze the dependencies within your data quality pipeline. This helps you understand how datasets, checks, columns, and metrics are interconnected.
 
 ## Concepts
 
@@ -24,7 +24,7 @@ Edges represent relationships:
 Generate a visual representation of the dependency graph.
 
 ```bash
-quivra lineage show --config config.yaml
+lydite lineage show --config config.yaml
 ```
 
 **Options:**
@@ -35,12 +35,12 @@ quivra lineage show --config config.yaml
 
 Generate Mermaid graph (Markdown compatible):
 ```bash
-quivra lineage show -c config.yaml --format mermaid
+lydite lineage show -c config.yaml --format mermaid
 ```
 
 Generate PNG using Graphviz (requires `dot` installed):
 ```bash
-quivra lineage show -c config.yaml --format dot | dot -Tpng > lineage.png
+lydite lineage show -c config.yaml --format dot | dot -Tpng > lineage.png
 ```
 
 ### Impact Analysis
@@ -49,17 +49,17 @@ Analyze what downstream components would be affected by changes to a source.
 
 **Check impact of removing/changing a column:**
 ```bash
-quivra lineage impact -c config.yaml --column orders.amount
+lydite lineage impact -c config.yaml --column orders.amount
 ```
 
 **Check impact of removing a dataset:**
 ```bash
-quivra lineage impact -c config.yaml --dataset orders
+lydite lineage impact -c config.yaml --dataset orders
 ```
 
 **Check impact of removing a source file:**
 ```bash
-quivra lineage impact -c config.yaml --file data/orders.csv
+lydite lineage impact -c config.yaml --file data/orders.csv
 ```
 
 ### Dependency Lookup
@@ -67,7 +67,7 @@ quivra lineage impact -c config.yaml --file data/orders.csv
 Trace upstream dependencies for a specific check. Useful for debugging why a check is running or what data it needs.
 
 ```bash
-quivra lineage deps -c config.yaml --check validate_revenue
+lydite lineage deps -c config.yaml --check validate_revenue
 ```
 
 ### Validate Graph
@@ -76,7 +76,7 @@ Check the lineage graph for cycles, missing datasets, unknown metrics, and
 unused dataset/column nodes.
 
 ```bash
-quivra lineage validate -c config.yaml
+lydite lineage validate -c config.yaml
 ```
 This validates relationships declared by the configuration; it does not load
 the data to compare column nodes with a physical file schema.

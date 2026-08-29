@@ -1,6 +1,6 @@
 # Storage Protocols and Cloud Sources
 
-Quivra accepts local paths and the remote URI schemes `s3://`, `gs://`,
+Lydite accepts local paths and the remote URI schemes `s3://`, `gs://`,
 `abfs://`, `http://`, and `https://` in a file source's `path` field. Install
 the matching optional dependency for object storage:
 
@@ -30,7 +30,7 @@ validate:
     checks: [row_count]
 ```
 
-Quivra's file-source schema does not accept inline `storage_options` or
+Lydite's file-source schema does not accept inline `storage_options` or
 credentials. Configure authentication through the provider's standard
 environment variables or credential files.
 
@@ -108,9 +108,9 @@ such as CSV or Parquet for large remote datasets.
 Run with debug logging to see protocol and ingest details:
 
 ```bash
-QUIVRA_LOG_LEVEL=DEBUG quivra -c config.yaml
+LYDITE_LOG_LEVEL=DEBUG lydite -c config.yaml
 ```
 
 Typical failures are missing optional dependencies, invalid credentials, a
-wrong bucket/region, or insufficient object-read/list permissions. Quivra adds
+wrong bucket/region, or insufficient object-read/list permissions. Lydite adds
 provider-specific hints to common protocol errors.

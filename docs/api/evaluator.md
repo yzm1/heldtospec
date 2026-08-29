@@ -1,12 +1,12 @@
 # Evaluator Internals
 
 The evaluator applies registered metrics to the slices produced by a scope.
-Most callers should use `quivra.validate`; these functions are documented for
+Most callers should use `lydite.validate`; these functions are documented for
 scope, metric, and engine contributors.
 
 ## Task evaluation
 
-::: quivra.evaluator
+::: lydite.evaluator
     options:
       show_source: false
       members:
@@ -15,7 +15,7 @@ scope, metric, and engine contributors.
 
 ## Threshold evaluation
 
-::: quivra.validation.thresholds
+::: lydite.validation.thresholds
     options:
       show_source: false
       members:
@@ -25,7 +25,7 @@ scope, metric, and engine contributors.
 
 ## Pipeline executor
 
-::: quivra.pipeline_executor.PipelineExecutor
+::: lydite.pipeline_executor.PipelineExecutor
     options:
       show_source: false
 

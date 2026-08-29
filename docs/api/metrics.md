@@ -4,13 +4,13 @@ Built-in and custom metrics for data quality validation.
 
 ## Metric Registration
 
-::: quivra.registry.register
+::: lydite.registry.register
     options:
       show_source: true
 
 ## Statistical Metrics
 
-::: quivra.metrics.stats
+::: lydite.metrics.stats
     options:
       show_source: false
       filters:
@@ -18,7 +18,7 @@ Built-in and custom metrics for data quality validation.
 
 ## Completeness Metrics
 
-::: quivra.metrics.completeness
+::: lydite.metrics.completeness
     options:
       show_source: false
       filters:
@@ -26,7 +26,7 @@ Built-in and custom metrics for data quality validation.
 
 ## Validity Checks
 
-::: quivra.metrics.validity_checks
+::: lydite.metrics.validity_checks
     options:
       show_source: false
       filters:
@@ -34,7 +34,7 @@ Built-in and custom metrics for data quality validation.
 
 ## String Checks
 
-::: quivra.metrics.string_checks
+::: lydite.metrics.string_checks
     options:
       show_source: false
       filters:
@@ -42,7 +42,7 @@ Built-in and custom metrics for data quality validation.
 
 ## Temporal Metrics
 
-::: quivra.metrics.temporal
+::: lydite.metrics.temporal
     options:
       show_source: false
       filters:
@@ -50,7 +50,7 @@ Built-in and custom metrics for data quality validation.
 
 ## Cross-Table Metrics
 
-::: quivra.metrics.cross_table
+::: lydite.metrics.cross_table
     options:
       show_source: false
       filters:
@@ -63,7 +63,7 @@ See [Custom Metrics Guide](../CUSTOM_METRICS.md) for detailed instructions.
 ```python
 import polars as pl
 
-from quivra import MetricResult, register
+from lydite import MetricResult, register
 
 
 @register(

@@ -4,7 +4,7 @@ Data loading and preprocessing for various file formats and databases.
 
 ## Ingest Utilities
 
-::: quivra.ingest.utils
+::: lydite.ingest.utils
     options:
       show_source: false
 
@@ -12,39 +12,39 @@ Data loading and preprocessing for various file formats and databases.
 
 ### CSV
 
-::: quivra.ingest.csv
+::: lydite.ingest.csv
     options:
       show_source: false
 
 ### TSV
 
-::: quivra.ingest.tsv
+::: lydite.ingest.tsv
     options:
       show_source: false
 
 ### Parquet
 
-::: quivra.ingest.parquet
+::: lydite.ingest.parquet
     options:
       show_source: false
 
 ### JSON/JSONL
 
-::: quivra.ingest.json
+::: lydite.ingest.json
     options:
       show_source: false
 
 ## Database Loaders
 
-::: quivra.ingest.db
+::: lydite.ingest.db
     options:
       show_source: false
 
-::: quivra.ingest.duckdb
+::: lydite.ingest.duckdb
     options:
       show_source: false
 
-::: quivra.ingest.sqlite
+::: lydite.ingest.sqlite
     options:
       show_source: false
 
@@ -54,7 +54,7 @@ Remote sources (S3, HTTP, etc.) are handled via `fsspec` integration in the base
 
 ## Caching
 
-::: quivra.ingest.cache
+::: lydite.ingest.cache
     options:
       show_source: false
 

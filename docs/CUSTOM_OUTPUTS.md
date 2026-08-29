@@ -1,7 +1,7 @@
 # Output Plugins
 
 Output plugins receive completed validation results and send or serialize them
-to another destination. Quivra resolves every configured output during
+to another destination. Lydite resolves every configured output during
 preflight, before loading data or computing metrics. The CLI executes them as
 ordered result actions after metric evaluation and before terminal hooks.
 
@@ -12,8 +12,8 @@ An output class implements the `OutputTarget` protocol:
 ```python
 from typing import Any
 
-from quivra import ValidationResult
-from quivra.output import OutputTarget, register_output
+from lydite import ValidationResult
+from lydite.output import OutputTarget, register_output
 
 
 @register_output("my_output")
@@ -31,7 +31,7 @@ The public result provides the raw Polars `results` DataFrame, normalized
 `config_identity`, and `metadata`. The serialized envelope additionally
 contains `validation_status`, derived from `validation_exit_code`.
 CLI-configured outputs populate metadata with a run ID, UTC timestamp,
-duration, Quivra version, metric count, and violation count.
+duration, Lydite version, metric count, and violation count.
 `result.to_dict()` and `result.to_json()` produce the versioned public
 envelope; use them instead of assembling a second result shape in a plugin.
 
@@ -39,10 +39,10 @@ envelope; use them instead of assembling a second result shape in a plugin.
 
 Importing a module containing `@register_output` registers it in the current
 process. Installable plugins should expose the class through the
-`quivra.outputs` entry-point group so the CLI can discover it automatically:
+`lydite.outputs` entry-point group so the CLI can discover it automatically:
 
 ```toml
-[project.entry-points."quivra.outputs"]
+[project.entry-points."lydite.outputs"]
 my_output = "my_package.outputs:MyOutput"
 ```
 
@@ -54,7 +54,7 @@ outputs:
     destination: "example"
 ```
 
-`type`, `required`, and `retry` are Quivra action-policy keys. All other keys
+`type`, `required`, and `retry` are Lydite action-policy keys. All other keys
 are passed unchanged to `write()` as `config`:
 
 ```yaml
@@ -73,15 +73,15 @@ outputs:
 `required` defaults to `false`. Retry fields are optional; without `retry`, an
 output is attempted once.
 
-Programmatic `quivra.validate()` returns the result without executing the
+Programmatic `lydite.validate()` returns the result without executing the
 configuration's output list. A Python application can invoke an output
 directly when required:
 
 ```python
-import quivra
+import lydite
 from my_package.outputs import MyOutput
 
-result = quivra.validate("quivra.yaml")
+result = lydite.validate("lydite.yaml")
 MyOutput().write(result, {"destination": "example"})
 ```
 
@@ -91,8 +91,8 @@ MyOutput().write(result, {"destination": "example"})
 from typing import Any
 
 import requests
-from quivra import ValidationResult
-from quivra.output import OutputTarget, register_output
+from lydite import ValidationResult
+from lydite.output import OutputTarget, register_output
 
 
 @register_output("quality_webhook")
@@ -140,7 +140,7 @@ The current built-in registry contains:
 | `email` | SMTP email | `smtp_host`, `from_address`, `to_addresses` |
 | `prometheus` | textfile or Pushgateway | `file_path` (or `path`) or `push_gateway` |
 
-Run `quivra plugins list --outputs` to inspect output types available in the current
+Run `lydite plugins list --outputs` to inspect output types available in the current
 environment, including third-party entry points.
 
 ### Local files
@@ -180,7 +180,7 @@ outputs:
 
 ### S3
 
-Install `quivra[s3]`, then configure a JSON or CSV object:
+Install `lydite[s3]`, then configure a JSON or CSV object:
 
 ```yaml
 outputs:
@@ -244,15 +244,15 @@ violation controls, `html_format`, and `timeout`.
 
 ### Prometheus
 
-Install `quivra[observability]`, then write a node-exporter textfile or push to
+Install `lydite[observability]`, then write a node-exporter textfile or push to
 a Pushgateway:
 
 ```yaml
 outputs:
   - type: prometheus
-    file_path: /var/lib/node_exporter/quivra.prom
-    job: quivra_validation
-    metric_prefix: quivra
+    file_path: /var/lib/node_exporter/lydite.prom
+    job: lydite_validation
+    metric_prefix: lydite
 ```
 
 Use `push_gateway` instead of `file_path` for a Pushgateway and optionally set

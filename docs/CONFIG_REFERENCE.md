@@ -1,6 +1,6 @@
-# Quivra Configuration Reference
+# Lydite Configuration Reference
 
-This document provides a complete reference for all configuration options available in Quivra YAML files.
+This document provides a complete reference for all configuration options available in Lydite YAML files.
 
 ## Table of Contents
 
@@ -26,7 +26,7 @@ This document provides a complete reference for all configuration options availa
 7. [Complete Example](#complete-example)
 
 ### Degradation (Partial Failures)
-Quivra is strict by default: a source/task failure stops the run. To continue
+Lydite is strict by default: a source/task failure stops the run. To continue
 independent work after a failure, set `continue_on_error: true` or pass
 `--degradation-mode allow_partial`.
 
@@ -55,18 +55,18 @@ sources:
 ## Root Configuration
 
 ### Versioning
-Quivra uses explicit versioning to ensure backward compatibility. It is recommended to specify the version at the top of your configuration file.
+Lydite uses explicit versioning to ensure backward compatibility. It is recommended to specify the version at the top of your configuration file.
 
 ```yaml
 version: "v0.2"
 sources: ...
 ```
 
-If no version is specified, Quivra attempts to detect it. You can upgrade legacy configurations using the CLI:
-`quivra migrate config config.yaml`
+If no version is specified, Lydite attempts to detect it. You can upgrade legacy configurations using the CLI:
+`lydite migrate config config.yaml`
 
 ### Templates & Inheritance
-Quivra supports configuration re-use through loading external files (mixins) and inheritance.
+Lydite supports configuration re-use through loading external files (mixins) and inheritance.
 
 **`defaults` (Mixins - Legacy)**:
 Load other configuration files before the current one. Useful for sharing common source definitions, output configurations, or metric packages. Items from these files are loaded first.
@@ -133,10 +133,10 @@ validate:
 To see the final merged configuration after all inheritance and includes are applied:
 
 ```bash
-quivra --config production.yaml --show-resolved
+lydite --config production.yaml --show-resolved
 ```
 
-This outputs the complete, resolved configuration in YAML format, showing exactly what Quivra will use.
+This outputs the complete, resolved configuration in YAML format, showing exactly what Lydite will use.
 
 ### Main Sections
 The root level contains `sources` and `validate`, plus optional composition,
@@ -240,8 +240,8 @@ HTTP/HTTPS).
 > **Security Warning:** The `row_query` field executes SQL expressions directly against your data. While Polars expressions are generally safe, avoid using untrusted input in `row_query` strings, especially if constructing configurations dynamically.
 
 | `data_path` | string \| null | No | `null` | For JSON/YAML/TOML files: dotted struct path to extract nested data (e.g., `"data.records"`) |
-| `xpath` | string \| null | No | `null` | For XML files: XPath expression to select elements (e.g., `"//book"`). Requires `quivra[xml]`. |
-| `json_prefix` | string \| null | No | `null` | ijson prefix for incremental JSON parsing (for example, `data.records.item`). Requires `quivra[streaming]`. |
+| `xpath` | string \| null | No | `null` | For XML files: XPath expression to select elements (e.g., `"//book"`). Requires `lydite[xml]`. |
+| `json_prefix` | string \| null | No | `null` | ijson prefix for incremental JSON parsing (for example, `data.records.item`). Requires `lydite[streaming]`. |
 | `table` | string \| null | No | `null` | For SQLite/DuckDB files: table to read. Mutually exclusive with `query`; SQLite requires one of the two. |
 | `query` | string \| null | No | `null` | For SQLite/DuckDB files: SQL query to execute. Mutually exclusive with `table`. |
 | `json_columns_to_normalize` | list[string] \| null | No | `null` | Columns containing JSON strings to expand into separate columns |
@@ -256,16 +256,16 @@ HTTP/HTTPS).
 - **Parquet**: `.parquet`, `.pq`, `.parq` - columnar format (recommended for large datasets)
 - **Arrow**: `.arrow`, `.feather`, `.ipc` - Arrow IPC format
 - **Avro**: `.avro` - loaded eagerly through Polars/PyArrow
-- **Excel**: `.xlsx`, `.xls` - Microsoft Excel. Requires `quivra[excel]`.
+- **Excel**: `.xlsx`, `.xls` - Microsoft Excel. Requires `lydite[excel]`.
 - **YAML**: `.yaml`, `.yml` - YAML file. Loaded eagerly. Supports `data_path`.
 - **TOML**: `.toml` - TOML file. Loaded eagerly. Supports `data_path`.
-- **XML**: `.xml` - XML file. Loaded eagerly. Supports `xpath` for element selection. Requires `quivra[xml]`.
-- **SQLite**: `.db`, `.sqlite`, `.sqlite3` - SQLite database file. Supports `table` or `query`. Uses `connectorx` if available (install `quivra[db]`), falls back to `sqlite3`.
-- **DuckDB**: `.duckdb`, `.db` - DuckDB OLAP database. Supports `table` or `query`. Requires `quivra[duckdb]`. For `.db` files, auto-detects SQLite vs DuckDB format.
-- **Delta Lake**: `.delta` table directory - lazy scan. Requires `quivra[delta]`.
-- **Apache Iceberg**: `.iceberg` metadata file or table directory - lazy scan. Requires `quivra[iceberg]`.
+- **XML**: `.xml` - XML file. Loaded eagerly. Supports `xpath` for element selection. Requires `lydite[xml]`.
+- **SQLite**: `.db`, `.sqlite`, `.sqlite3` - SQLite database file. Supports `table` or `query`. Uses `connectorx` if available (install `lydite[db]`), falls back to `sqlite3`.
+- **DuckDB**: `.duckdb`, `.db` - DuckDB OLAP database. Supports `table` or `query`. Requires `lydite[duckdb]`. For `.db` files, auto-detects SQLite vs DuckDB format.
+- **Delta Lake**: `.delta` table directory - lazy scan. Requires `lydite[delta]`.
+- **Apache Iceberg**: `.iceberg` metadata file or table directory - lazy scan. Requires `lydite[iceberg]`.
 
-> **Important:** JSON, YAML, and TOML are first-class data sources in Quivra.
+> **Important:** JSON, YAML, and TOML are first-class data sources in Lydite.
 > Once loaded into a DataFrame, metric behavior depends on the resulting
 > columns and types rather than the original file format.
 
@@ -365,9 +365,9 @@ validate:
 ```
 
 For complete examples, see:
-- [examples/ex_yaml.yaml](https://github.com/yzm1/quivra/blob/main/examples/ex_yaml.yaml) - YAML data validation
-- [examples/ex_jsonl.yaml](https://github.com/yzm1/quivra/blob/main/examples/ex_jsonl.yaml) - JSON Lines streaming
-- [examples/ex_cross_format_join.yaml](https://github.com/yzm1/quivra/blob/main/examples/ex_cross_format_join.yaml) - CSV + JSON join
+- [examples/ex_yaml.yaml](https://github.com/yzm1/lydite/blob/main/examples/ex_yaml.yaml) - YAML data validation
+- [examples/ex_jsonl.yaml](https://github.com/yzm1/lydite/blob/main/examples/ex_jsonl.yaml) - JSON Lines streaming
+- [examples/ex_cross_format_join.yaml](https://github.com/yzm1/lydite/blob/main/examples/ex_cross_format_join.yaml) - CSV + JSON join
 
 #### Remote File Examples
 
@@ -385,7 +385,7 @@ path: "https://example.com/data.csv?token=abc123"
 
 #### DuckDB File Databases
 
-DuckDB is an embedded OLAP database that's useful for local analytics and multi-format data lakes. Quivra can read DuckDB files directly or use SQL queries against DuckDB tables.
+DuckDB is an embedded OLAP database that's useful for local analytics and multi-format data lakes. Lydite can read DuckDB files directly or use SQL queries against DuckDB tables.
 
 **Installation:**
 ```bash
@@ -417,7 +417,7 @@ sources:
 
 **Auto-detection for .db files:**
 ```yaml
-# Quivra auto-detects if .db is SQLite or DuckDB
+# Lydite auto-detects if .db is SQLite or DuckDB
 sources:
   - name: data
     files:
@@ -457,7 +457,7 @@ Defines a database query as a data source.
 | `alias` | string | Yes | - | Unique identifier for this query within the data source |
 | `connection_uri` | string | Yes | - | Database connection URI (PostgreSQL, SQLite, etc.) |
 
-> **Security Warning:** Avoid hardcoding credentials (passwords, API keys) directly in `connection_uri`. Use environment variables (e.g., `${DB_PASSWORD}`) or secret management systems. Quivra supports environment variable substitution in configuration files.
+> **Security Warning:** Avoid hardcoding credentials (passwords, API keys) directly in `connection_uri`. Use environment variables (e.g., `${DB_PASSWORD}`) or secret management systems. Lydite supports environment variable substitution in configuration files.
 
 | `query` | string | Yes | - | SQL query to execute |
 | `row_filter` | string \| null | No | `null` | SQL `WHERE` expression applied around the configured query |
@@ -482,7 +482,7 @@ materialization behavior.
 
 #### Supported Databases
 
-Requires `quivra[db]` installation:
+Requires `lydite[db]` installation:
 ```bash
 pip install -e ".[db]"
 ```
@@ -491,7 +491,7 @@ Supported via connection URIs:
 - PostgreSQL: `postgresql://user:password@host:port/database`
 - MySQL: `mysql://user:password@host:port/database`
 - SQLite: `sqlite:///path/to/database.db`
-- DuckDB: `duckdb:///path/to/data.db` (Requires `quivra[duckdb]`)
+- DuckDB: `duckdb:///path/to/data.db` (Requires `lydite[duckdb]`)
 - Other connectorx-compatible databases (Oracle, MSSQL, Redshift, Clickhouse)
 
 ---
@@ -601,7 +601,7 @@ validate:
 | `column_thresholds` | dict[string, dict[string, [ThresholdRule](#thresholds)]] | No | - | `{}` | Column-specific thresholds |
 | `validators` | dict[string, [ValidatorConfig](#pluggable-validators)] | No | - | `null` | Metric validators; override a threshold for the same metric |
 | `column_validators` | dict[string, dict[string, [ValidatorConfig](#pluggable-validators)]] | No | - | `null` | Column-specific metric validators |
-| `anomaly_detection` | mapping | No | `anomaly` | `null` | [Per-task settings](ANOMALY_DETECTION.md#per-task-configuration) used by `quivra watch run` |
+| `anomaly_detection` | mapping | No | `anomaly` | `null` | [Per-task settings](ANOMALY_DETECTION.md#per-task-configuration) used by `lydite watch run` |
 
 > **Note:** `view` is a deprecated alias for `scope`. Please update your configurations to use `scope`.
 
@@ -790,7 +790,7 @@ scope_options:
 
 `each_row` accepts the shared `columns` / `exclude_columns` filters and passes
 the resulting table to compatible row-oriented metrics once. The metric itself
-evaluates its expression across rows; Quivra does not invoke the metric once per
+evaluates its expression across rows; Lydite does not invoke the metric once per
 physical row.
 
 #### sampled
@@ -887,7 +887,7 @@ checks:
 
 For a complete list of metrics and their parameters, run:
 ```bash
-quivra --list-metrics
+lydite --list-metrics
 ```
 
 #### Column Metric Rules
@@ -926,7 +926,7 @@ column_metrics:
 
 ### Thresholds
 
-Thresholds allow you to define acceptable ranges for metric values. When a metric result falls outside the threshold range, Quivra can warn or fail (exit code 3).
+Thresholds allow you to define acceptable ranges for metric values. When a metric result falls outside the threshold range, Lydite can warn or fail (exit code 3).
 
 #### Global Thresholds
 
@@ -1121,7 +1121,7 @@ document:
 
 ## Metric Packages
 
-Optional list of Python packages/modules containing custom metrics. Quivra will import these packages and register any metrics decorated with `@register`.
+Optional list of Python packages/modules containing custom metrics. Lydite will import these packages and register any metrics decorated with `@register`.
 
 ```yaml
 metric_packages:
@@ -1132,7 +1132,7 @@ metric_packages:
 
 **Requirements:**
 - Packages/modules must be importable (in `PYTHONPATH` or installed)
-- Metrics must be decorated with `@register` from `quivra.registry`
+- Metrics must be decorated with `@register` from `lydite.registry`
 - See the [Custom Metrics Guide](CUSTOM_METRICS.md) for implementation details
 
 ---
@@ -1249,4 +1249,4 @@ validate:
 
 ---
 
-*Configuration Reference for Quivra | [Project Home](index.md)*
+*Configuration Reference for Lydite | [Project Home](index.md)*

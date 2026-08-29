@@ -5,7 +5,7 @@ Status: Accepted
 
 ## Context
 
-At the time of this decision, Quivra evaluated metrics sequentially. For a
+At the time of this decision, Lydite evaluated metrics sequentially. For a
 given column, if a user requested `mean`, `max`, `min`, and `null_count`, the
 evaluator iterated through each metric spec, resolved the metric function, and
 executed it.
@@ -51,11 +51,11 @@ class BatchableMetric(Protocol):
 > because `BatchableMetric` is `runtime_checkable`, and `isinstance()` against
 > a `Protocol` verifies only that a method of that *name* exists - it never
 > checks the signature, so an incompatible metric still reports `True`.
-> See `src/quivra/batching.py` and all implementations in
-> `src/quivra/metrics/basic_stats.py`.
+> See `src/lydite/batching.py` and all implementations in
+> `src/lydite/metrics/basic_stats.py`.
 
 ### 2. Evaluator Refactoring
-The `_evaluate_iterative_column_metrics` function in `src/quivra/evaluator.py` will be updated to:
+The `_evaluate_iterative_column_metrics` function in `src/lydite/evaluator.py` will be updated to:
 1.  Group metrics for a column into "Batchable" and "Non-Batchable".
 2.  For Batchable metrics:
     - Construct a list of expressions: `[m.expression(col_name) for m in batch]`
@@ -85,9 +85,9 @@ We will add `can_batch=True` metadata to the `MetricMetadata` in `registry.py` o
 
 ## Implementation Status
 
-Implemented. `src/quivra/batching.py` defines the protocol, metric registration
+Implemented. `src/lydite/batching.py` defines the protocol, metric registration
 infers `can_batch` from a callable `expression` method, and
-`src/quivra/evaluator.py` executes compatible expressions together. Metrics
+`src/lydite/evaluator.py` executes compatible expressions together. Metrics
 without an expression continue sequentially. A failed batch is retried as
 individual metric executions so one incompatible expression does not hide the
 other results.

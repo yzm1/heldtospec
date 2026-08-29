@@ -13,7 +13,7 @@ The CLI interface needs to be consistent and follow standard conventions to be e
 ## Decision
 
 We will standardize the CLI using `argparse` (or `click`/`typer` if needed, but `argparse` is currently used).
-- The main entry point is `quivra`.
+- The main entry point is `lydite`.
 - Configuration is passed via `-c` or `--config`.
 - Output format is controlled via `--format`.
 - Exit codes will be semantic (0=Success, 1=Config Error, 2=Data Error, 3=Threshold Violation).

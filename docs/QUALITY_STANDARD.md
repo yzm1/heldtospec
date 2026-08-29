@@ -1,13 +1,13 @@
-# Quivra Quality Standard
+# Lydite Quality Standard
 
-This document is normative. A Quivra release is not considered ready merely
+This document is normative. A Lydite release is not considered ready merely
 because its happy-path tests pass; it must satisfy every gate below from a clean
 checkout. The architecture behind these gates is pinned by
 [ADR-0031](ADR/0031-best-in-class-quality-architecture.md).
 
 ## Product standard
 
-Quivra must make data-quality decisions that are reproducible, explainable,
+Lydite must make data-quality decisions that are reproducible, explainable,
 safe to automate, and inexpensive to operate. In practical terms:
 
 - the same config, inputs, plugin set, and seed produce the same ordered result;
@@ -29,7 +29,7 @@ Expectations](https://docs.greatexpectations.io/docs/core/trigger_actions_based_
 couples reusable validations to result-driven actions; [Soda](https://docs.soda.io/)
 unifies contracts, testing, and historical observability; and
 [Pandera](https://pandera.readthedocs.io/en/stable/) emphasizes expressive,
-backend-aware validation with lazy execution. Quivra's differentiator is to
+backend-aware validation with lazy execution. Lydite's differentiator is to
 deliver those operational qualities in a compact, local-first, Polars-native
 engine without requiring a hosted control plane.
 
@@ -60,7 +60,7 @@ the already-computed data-quality result.
 
 ### Runtime result
 
-`quivra.ValidationResult` is the only public runtime result contract. It owns:
+`lydite.ValidationResult` is the only public runtime result contract. It owns:
 
 - overall status and semantic exit code;
 - ordered metric records;
@@ -111,7 +111,7 @@ All gates are blocking unless the table explicitly calls them scheduled.
 | Dimension | Required evidence |
 |---|---|
 | Correctness | Full unit, property, integration, end-to-end, and example suite passes with no unconditional debt skips, collection warnings, or order dependence. |
-| Static correctness | Ruff check and format pass for shipped Python and tests; mypy reports zero errors for `src/quivra`; no source module exceeds 900 lines, no function exceeds 180 lines, and no function contains more than 35 structural branch nodes; no broad error baseline or incomplete-module exclusion. |
+| Static correctness | Ruff check and format pass for shipped Python and tests; mypy reports zero errors for `src/lydite`; no source module exceeds 900 lines, no function exceeds 180 lines, and no function contains more than 35 structural branch nodes; no broad error baseline or incomplete-module exclusion. |
 | Coverage | At least 90% line and 85% branch coverage for core runtime modules, 80% overall, and 95% changed-line coverage. Critical CLI/result/output/security paths have direct tests regardless of aggregate percentage. |
 | Compatibility | Config JSON Schema, CLI inventory, exit codes, documented imports, plugin scaffold, and `boundver` boundary lock all match the implementation. |
 | Packaging | Wheel and sdist build reproducibly, pass metadata checks, contain no caches/internal notes, install in a clean environment, and smoke-test on every supported Python version. Satellite packages run their own tests and artifact smoke checks. |

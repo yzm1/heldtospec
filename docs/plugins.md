@@ -1,12 +1,12 @@
 # Plugin System
 
-Quivra discovers extensions through Python package entry points. An installed
+Lydite discovers extensions through Python package entry points. An installed
 package can add file loaders, source handlers, outputs, metric bundles, scopes,
-or pipeline hooks without modifying Quivra itself.
+or pipeline hooks without modifying Lydite itself.
 
-All six groups use the same fail-closed discovery contract. Quivra sorts entry
+All six groups use the same fail-closed discovery contract. Lydite sorts entry
 points deterministically, verifies the installed distribution's versioned
-`quivra` dependency before importing it, rejects duplicate names by default,
+`lydite` dependency before importing it, rejects duplicate names by default,
 and raises a typed `PluginCompatibilityError`, `PluginRegistrationError`, or
 `PluginLoadError` for invalid plugins. A broken installed plugin is not
 silently skipped. See [Plugin Compatibility](PLUGIN_API_VERSIONING.md).
@@ -15,22 +15,22 @@ silently skipped. See [Plugin Compatibility](PLUGIN_API_VERSIONING.md).
 
 | Entry-point group | Loaded object | Purpose |
 |---|---|---|
-| `quivra.loaders` | loader function | Read another file extension |
-| `quivra.ingest` | `DataSourcePlugin` class | Handle a `FileSource` or `DatabaseSource` |
-| `quivra.outputs` | `OutputTarget` class | Deliver completed validation results |
-| `quivra.metrics` | importable module | Register metrics on import |
-| `quivra.scopes` | `Scope` class | Define a slicing strategy |
-| `quivra.hooks` | `PipelineHook` class | Observe pipeline lifecycle events |
+| `lydite.loaders` | loader function | Read another file extension |
+| `lydite.ingest` | `DataSourcePlugin` class | Handle a `FileSource` or `DatabaseSource` |
+| `lydite.outputs` | `OutputTarget` class | Deliver completed validation results |
+| `lydite.metrics` | importable module | Register metrics on import |
+| `lydite.scopes` | `Scope` class | Define a slicing strategy |
+| `lydite.hooks` | `PipelineHook` class | Observe pipeline lifecycle events |
 
 Inspect the active environment with:
 
 ```bash
-quivra plugins list
-quivra plugins list --verbose
-quivra plugins list --metrics
-quivra plugins list --loaders
-quivra plugins list --outputs
-quivra plugins entrypoints
+lydite plugins list
+lydite plugins list --verbose
+lydite plugins list --metrics
+lydite plugins list --loaders
+lydite plugins list --outputs
+lydite plugins entrypoints
 ```
 
 ## File loaders
@@ -51,11 +51,11 @@ def read_xyz(
 ```
 
 ```toml
-[project.entry-points."quivra.loaders"]
+[project.entry-points."lydite.loaders"]
 ".xyz" = "my_package.loaders:read_xyz"
 ```
 
-A path-only loader is also accepted; Quivra retries without the `columns`
+A path-only loader is also accepted; Lydite retries without the `columns`
 keyword when the loader does not support projection.
 
 ## Data-source handlers
@@ -66,8 +66,8 @@ It is instantiated when entry points are discovered:
 ```python
 import polars as pl
 
-from quivra.config import FileSource
-from quivra.ingest.base import DataSourceDefinition, DataSourcePlugin
+from lydite.config import FileSource
+from lydite.ingest.base import DataSourceDefinition, DataSourcePlugin
 
 
 class ApiSchemeSource(DataSourcePlugin):
@@ -80,7 +80,7 @@ class ApiSchemeSource(DataSourcePlugin):
 ```
 
 ```toml
-[project.entry-points."quivra.ingest"]
+[project.entry-points."lydite.ingest"]
 api_source = "my_package.sources:ApiSchemeSource"
 ```
 
@@ -96,8 +96,8 @@ An output class supplies `write(result, config)`. Its entry-point name is the
 ```python
 from typing import Any
 
-from quivra import ValidationResult
-from quivra.output import OutputTarget
+from lydite import ValidationResult
+from lydite.output import OutputTarget
 
 
 class ArchiveOutput(OutputTarget):
@@ -106,7 +106,7 @@ class ArchiveOutput(OutputTarget):
 ```
 
 ```toml
-[project.entry-points."quivra.outputs"]
+[project.entry-points."lydite.outputs"]
 archive = "my_package.outputs:ArchiveOutput"
 ```
 
@@ -127,7 +127,7 @@ the `@register` decorators:
 ```python
 # my_package/metrics.py
 import polars as pl
-from quivra import register
+from lydite import register
 
 
 @register(description="Count rows", input_mode="slice")
@@ -136,7 +136,7 @@ def custom_row_count(df: pl.LazyFrame) -> int:
 ```
 
 ```toml
-[project.entry-points."quivra.metrics"]
+[project.entry-points."lydite.metrics"]
 my_metrics = "my_package.metrics"
 ```
 
@@ -149,7 +149,7 @@ A scope entry point resolves to a subclass of `Scope`. The entry-point name is
 the configured scope name:
 
 ```toml
-[project.entry-points."quivra.scopes"]
+[project.entry-points."lydite.scopes"]
 geo_region = "my_package.scopes:GeoRegionScope"
 ```
 
@@ -163,7 +163,7 @@ Hook classes inherit `PipelineHook` and override only the lifecycle methods
 they need:
 
 ```python
-from quivra.hooks.base import PipelineHook
+from lydite.hooks.base import PipelineHook
 
 
 class AuditHook(PipelineHook):
@@ -171,12 +171,12 @@ class AuditHook(PipelineHook):
         print(f"{task.name}: {error}")
 
     def on_pipeline_end(self, result):
-        # The same quivra.ValidationResult returned to the caller.
+        # The same lydite.ValidationResult returned to the caller.
         print(result.status, result.metadata["run_id"])
 ```
 
 ```toml
-[project.entry-points."quivra.hooks"]
+[project.entry-points."lydite.hooks"]
 audit = "my_package.hooks:AuditHook"
 ```
 
@@ -190,10 +190,10 @@ interrupts are re-raised only after every hook has received it.
 ## Package layout
 
 ```text
-quivra-my-plugin/
+lydite-my-plugin/
 ├── pyproject.toml
 └── src/
-    └── quivra_my_plugin/
+    └── lydite_my_plugin/
         ├── __init__.py
         ├── metrics.py
         └── outputs.py
@@ -202,11 +202,11 @@ quivra-my-plugin/
 Generate the repository's working template with:
 
 ```bash
-quivra create-plugin quivra-my-plugin
+lydite create-plugin lydite-my-plugin
 ```
 
 The generated project includes metric, loader, output, and test examples. Pin
-its Quivra dependency to the version series you test; see
+its Lydite dependency to the version series you test; see
 [Plugin Compatibility](PLUGIN_API_VERSIONING.md).
 
 ## Testing
@@ -216,9 +216,9 @@ repository template demonstrates both metric execution and output payloads.
 Useful checks after installation are:
 
 ```bash
-quivra plugins entrypoints
-quivra plugins list --verbose
-quivra --validate-config -c example.yaml
+lydite plugins entrypoints
+lydite plugins list --verbose
+lydite --validate-config -c example.yaml
 ```
 
 ## Bundled integrations
@@ -226,5 +226,5 @@ quivra --validate-config -c example.yaml
 Core includes the registered file loaders listed in the
 [configuration reference](CONFIG_REFERENCE.md#supported-file-formats) and the
 built-in outputs listed in [Output Plugins](CUSTOM_OUTPUTS.md#built-in-outputs).
-Optional metric distributions in this repository are `quivra-ml`,
-`quivra-stats`, and `quivra-llm`.
+Optional metric distributions in this repository are `lydite-ml`,
+`lydite-stats`, and `lydite-llm`.

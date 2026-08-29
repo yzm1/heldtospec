@@ -6,7 +6,7 @@
 
 ## Context and Problem Statement
 
-We need a high-performance data processing library for Quivra to handle large datasets efficiently. The library should support lazy evaluation, strong typing, and be memory efficient.
+We need a high-performance data processing library for Lydite to handle large datasets efficiently. The library should support lazy evaluation, strong typing, and be memory efficient.
 
 ## Decision Drivers
 

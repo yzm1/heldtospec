@@ -1,7 +1,7 @@
 # Orchestrator Integration
 
-Quivra does not require orchestrator-specific packages. Call the public
-`quivra.validate(...)` API inside an Airflow task, Dagster asset, or Prefect
+Lydite does not require orchestrator-specific packages. Call the public
+`lydite.validate(...)` API inside an Airflow task, Dagster asset, or Prefect
 task, then fail or branch on `result.passed`.
 
 ## Result contract
@@ -9,9 +9,9 @@ task, then fail or branch on `result.passed`.
 ```python
 from pathlib import Path
 
-import quivra
+import lydite
 
-result = quivra.validate(Path("config/orders.yaml"))
+result = lydite.validate(Path("config/orders.yaml"))
 
 summary = {
     "passed": result.passed,
@@ -36,7 +36,7 @@ for violation in result.violations:
 - `records`: ordered JSON-safe records with task, slice, status, duration,
   error, and metric identity
 - `violations`: threshold-violation dictionaries
-- `exit_code`: the overall numeric [Quivra exit code](CLI.md#exit-codes),
+- `exit_code`: the overall numeric [Lydite exit code](CLI.md#exit-codes),
   including required-action policy
 - `validation_exit_code`: the data-quality exit code before result actions
 - `config`: the resolved `RootConfig`
@@ -54,13 +54,13 @@ Use a `PythonOperator` for a hard quality gate:
 from pathlib import Path
 
 from airflow.operators.python import PythonOperator
-import quivra
+import lydite
 
 CONFIG = Path("/opt/airflow/dags/config/orders.yaml")
 
 
 def validate_orders(**context):
-    result = quivra.validate(CONFIG)
+    result = lydite.validate(CONFIG)
     summary = {
         "passed": result.passed,
         "metric_count": len(result.results),
@@ -70,7 +70,7 @@ def validate_orders(**context):
 
     if not result.passed:
         raise ValueError(
-            f"Quivra failed with {len(result.violations)} violation(s); "
+            f"Lydite failed with {len(result.violations)} violation(s); "
             f"exit code {result.exit_code}"
         )
 
@@ -86,7 +86,7 @@ For conditional routing, return the downstream task id from a
 
 ```python
 def choose_path():
-    result = quivra.validate(CONFIG)
+    result = lydite.validate(CONFIG)
     return "load_orders" if result.passed else "handle_quality_failure"
 ```
 
@@ -99,24 +99,24 @@ Raise from an asset to prevent dependent assets from materializing:
 
 ```python
 from dagster import AssetExecutionContext, asset
-import quivra
+import lydite
 
 
 @asset
 def validated_orders(context: AssetExecutionContext, raw_orders: dict) -> dict:
-    result = quivra.validate("config/orders.yaml")
+    result = lydite.validate("config/orders.yaml")
 
     context.add_output_metadata(
         {
             "quality_passed": result.passed,
             "metric_count": len(result.results),
             "violation_count": len(result.violations),
-            "quivra_exit_code": result.exit_code,
+            "lydite_exit_code": result.exit_code,
         }
     )
 
     if not result.passed:
-        raise ValueError(f"Quivra reported {len(result.violations)} violation(s)")
+        raise ValueError(f"Lydite reported {len(result.violations)} violation(s)")
 
     return raw_orders
 ```
@@ -127,14 +127,14 @@ Wrap validation in a task and return a small summary:
 
 ```python
 from prefect import flow, task
-import quivra
+import lydite
 
 
 @task
 def quality_gate(config_path: str) -> dict:
-    result = quivra.validate(config_path)
+    result = lydite.validate(config_path)
     if not result.passed:
-        raise ValueError(f"Quivra reported {len(result.violations)} violation(s)")
+        raise ValueError(f"Lydite reported {len(result.violations)} violation(s)")
     return {
         "metric_count": len(result.results),
         "violation_count": len(result.violations),
@@ -153,19 +153,19 @@ retried without changing the input or configuration.
 
 ## Error handling
 
-Configuration loading can raise a `QuivraError` subclass. Threshold violations
+Configuration loading can raise a `LyditeError` subclass. Threshold violations
 are normal validation results and are represented by `passed == False` rather
 than an exception from `validate()`.
 
 ```python
-import quivra
+import lydite
 
 try:
-    result = quivra.validate("config/orders.yaml")
-except quivra.ConfigError as exc:
-    raise RuntimeError(f"Invalid Quivra configuration: {exc}") from exc
-except quivra.QuivraError as exc:
-    raise RuntimeError(f"Quivra could not run: {exc}") from exc
+    result = lydite.validate("config/orders.yaml")
+except lydite.ConfigError as exc:
+    raise RuntimeError(f"Invalid Lydite configuration: {exc}") from exc
+except lydite.LyditeError as exc:
+    raise RuntimeError(f"Lydite could not run: {exc}") from exc
 
 if not result.passed:
     raise ValueError(result.to_json())
@@ -174,7 +174,7 @@ if not result.passed:
 ## Operational guidance
 
 - Resolve config and data paths explicitly in the worker environment.
-- Install Quivra and all source-specific extras in every worker image.
+- Install Lydite and all source-specific extras in every worker image.
 - Keep secrets in the orchestrator's secret store and reference them through
   environment variables supported by the config.
 - Log `exit_code`, metric count, and violation count. Store `result.results`
@@ -183,7 +183,7 @@ if not result.passed:
   thresholds differ.
 
 Runnable repository examples are under
-[`examples/orchestration/`](https://github.com/yzm1/quivra/tree/main/examples/orchestration).
+[`examples/orchestration/`](https://github.com/yzm1/lydite/tree/main/examples/orchestration).
 
 ## See also
 

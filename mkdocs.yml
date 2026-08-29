@@ -1,13 +1,13 @@
-# Quivra MkDocs Configuration
+# Lydite MkDocs Configuration
 # Task: 19.8.1
 # Markdown-first documentation built with MkDocs and mkdocstrings.
 
-site_name: Quivra Documentation
+site_name: Lydite Documentation
 site_description: Declarative data quality validation with Polars
-site_author: Quivra Contributors
+site_author: Lydite Contributors
 
-repo_name: yzm1/quivra
-repo_url: https://github.com/yzm1/quivra
+repo_name: yzm1/lydite
+repo_url: https://github.com/yzm1/lydite
 edit_uri: edit/main/docs/
 
 theme:
@@ -57,7 +57,7 @@ plugins:
   - mkdocstrings:
       handlers:
         python:
-          paths: [src]  # the quivra package; there is no top-level `metrics` package
+          paths: [src]  # the lydite package; there is no top-level `metrics` package
           options:
             docstring_style: google # Use Google-style docstrings
             show_source: true # Show source code
@@ -133,7 +133,7 @@ extra:
 
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/yzm1/quivra
+      link: https://github.com/yzm1/lydite
       name: GitHub Repository
 
 extra_css:
@@ -145,7 +145,7 @@ nav:
 
   - Getting Started:
       - Quick Start: GETTING_STARTED.md
-      - Choosing Quivra: CHOOSING_QUIVRA.md
+      - Choosing Lydite: CHOOSING_LYDITE.md
       - Configuration Basics: CONFIG_REFERENCE.md
       - Schema Inference: SCHEMA_INFERENCE.md
       - Examples: examples.md
@@ -189,7 +189,7 @@ nav:
       - Output: api/output.md
 
   - Development:
-      - Contributing: https://github.com/yzm1/quivra/blob/main/CONTRIBUTING.md
+      - Contributing: https://github.com/yzm1/lydite/blob/main/CONTRIBUTING.md
       - Development Setup: DEVELOPMENT.md
       - Maintenance Policy: MAINTENANCE.md
       - Releasing: RELEASING.md
@@ -198,9 +198,9 @@ nav:
       - Migrating from Great Expectations: MIGRATING_FROM_GX.md
 
   - About:
-      - Code of Conduct: https://github.com/yzm1/quivra/blob/main/CODE_OF_CONDUCT.md
-      - License: https://github.com/yzm1/quivra/blob/main/LICENSE
-      - Changelog: https://github.com/yzm1/quivra/blob/main/CHANGELOG.md
+      - Code of Conduct: https://github.com/yzm1/lydite/blob/main/CODE_OF_CONDUCT.md
+      - License: https://github.com/yzm1/lydite/blob/main/LICENSE
+      - Changelog: https://github.com/yzm1/lydite/blob/main/CHANGELOG.md
 
 # Validation
 strict: true
@@ -212,4 +212,4 @@ validation:
   unrecognized_links: warn
 
 # Copyright
-copyright: Copyright &copy; 2025-2026 Quivra Contributors
+copyright: Copyright &copy; 2025-2026 Lydite Contributors

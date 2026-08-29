@@ -1,6 +1,6 @@
 # Python Library Usage
 
-The supported Python entry point is `quivra.validate`. It loads a YAML config
+The supported Python entry point is `lydite.validate`. It loads a YAML config
 or accepts an already validated `RootConfig`, executes its analysis tasks, and
 returns a `ValidationResult`.
 
@@ -9,9 +9,9 @@ returns a `ValidationResult`.
 ```python
 from pathlib import Path
 
-import quivra
+import lydite
 
-result = quivra.validate(Path("quivra.yaml"))
+result = lydite.validate(Path("lydite.yaml"))
 
 print(f"passed={result.passed}")
 print(f"metrics={len(result.results)}")
@@ -19,19 +19,19 @@ print(f"violations={len(result.violations)}")
 print(f"exit_code={result.exit_code}")
 ```
 
-`config` may be a string path, a `Path`, or a `quivra.RootConfig`. Passing an
+`config` may be a string path, a `Path`, or a `lydite.RootConfig`. Passing an
 unsupported type raises `ConfigError`.
 
 ## Validate configuration without executing metrics
 
 ```python
-import quivra
+import lydite
 
-if quivra.validate_config("quivra.yaml"):
+if lydite.validate_config("lydite.yaml"):
     print("Configuration is valid")
 ```
 
-This uses Quivra's data-free validation mode. It parses and validates the
+This uses Lydite's data-free validation mode. It parses and validates the
 configuration, loads registered metric packages, and checks that the declared
 metrics and scope capabilities are compatible. It does not run metric
 evaluation.
@@ -39,7 +39,7 @@ evaluation.
 The equivalent result-returning call is:
 
 ```python
-result = quivra.validate("quivra.yaml", validate_config_only=True)
+result = lydite.validate("lydite.yaml", validate_config_only=True)
 ```
 
 ## Construct a config in Python
@@ -47,9 +47,9 @@ result = quivra.validate("quivra.yaml", validate_config_only=True)
 Use the same keys as the YAML schema:
 
 ```python
-import quivra
+import lydite
 
-config = quivra.RootConfig.model_validate(
+config = lydite.RootConfig.model_validate(
     {
         "version": "v0.2",
         "sources": [
@@ -72,7 +72,7 @@ config = quivra.RootConfig.model_validate(
     }
 )
 
-result = quivra.validate(config)
+result = lydite.validate(config)
 ```
 
 See the [Configuration Reference](CONFIG_REFERENCE.md) for the complete model.
@@ -88,7 +88,7 @@ See the [Configuration Reference](CONFIG_REFERENCE.md) for the complete model.
 | `results` | `polars.DataFrame` | Metric result rows |
 | `records` | `list[dict]` | Ordered, normalized metric records from the versioned result schema |
 | `violations` | `list[dict]` | Threshold violations |
-| `exit_code` | `int` | Overall Quivra exit code, including required-action policy |
+| `exit_code` | `int` | Overall Lydite exit code, including required-action policy |
 | `validation_exit_code` | `int` | Data-quality exit code before result actions |
 | `config` | `RootConfig \| None` | Resolved configuration |
 | `config_identity` | `str \| None` | SHA-256 identity of the resolved configuration |
@@ -99,7 +99,7 @@ See the [Configuration Reference](CONFIG_REFERENCE.md) for the complete model.
 The serialized envelope includes `schema_version: "2.0"`, `records`,
 `validation_status`, and the fields above. It also retains `results` as the
 compatibility view of the raw DataFrame rows. The result-schema version is
-independent of the Quivra package and YAML configuration versions.
+independent of the Lydite package and YAML configuration versions.
 
 Each violation dictionary contains `metric`, `column`, `value`,
 `threshold_type`, `threshold`, and `message`. `message` is the explanation a
@@ -140,13 +140,13 @@ result.results.write_parquet("quality-results.parquet")
 Catch public exceptions from the top-level package:
 
 ```python
-import quivra
+import lydite
 
 try:
-    result = quivra.validate("quivra.yaml")
-except quivra.ConfigError as exc:
+    result = lydite.validate("lydite.yaml")
+except lydite.ConfigError as exc:
     print(f"Configuration error: {exc}")
-except quivra.QuivraError as exc:
+except lydite.LyditeError as exc:
     print(f"Validation could not run: {exc}")
 else:
     if not result.passed:
@@ -161,13 +161,13 @@ as configuration exceptions.
 Applications that want an explicitly versioned compatibility surface can use:
 
 ```python
-from quivra.stable import STABLE_API_VERSION, validate
+from lydite.stable import STABLE_API_VERSION, validate
 ```
 
 The stable module currently reports API version `1.0` and re-exports the same
 runtime result and exception types as the main package.
 
-## Extending Quivra
+## Extending Lydite
 
 The top-level package also exports `register`, `register_scope`, `MetricResult`,
 and `ScopeCapability` for extensions. See:

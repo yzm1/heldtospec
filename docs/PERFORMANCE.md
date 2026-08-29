@@ -1,6 +1,6 @@
 # Performance Guide
 
-Quivra builds data sources as Polars `LazyFrame` objects where the source
+Lydite builds data sources as Polars `LazyFrame` objects where the source
 format permits it. Performance depends on the input format, analysis scopes,
 metrics, and storage system, so measure changes with representative data.
 
@@ -49,7 +49,7 @@ reducing repeated scans of the same data slice. Batching is enabled by
 default. Disable it when diagnosing a custom metric:
 
 ```bash
-quivra -c config.yaml --no-batch-metrics
+lydite -c config.yaml --no-batch-metrics
 ```
 
 Use the repository benchmark to compare batched and sequential execution on
@@ -64,11 +64,11 @@ python benchmarks/bench_batching.py
 Request the Polars streaming engine with:
 
 ```bash
-quivra -c config.yaml --streaming
+lydite -c config.yaml --streaming
 ```
 
 At the lower-level Python API, pass `streaming=True` to `PipelineExecutor`.
-Quivra scopes Polars' engine affinity to the pipeline run. Polars can fall
+Lydite scopes Polars' engine affinity to the pipeline run. Polars can fall
 back to in-memory execution for operations that the streaming engine cannot
 run, so this flag does not guarantee that every workload fits in memory.
 Measure both modes for the target pipeline; streaming can add overhead to
@@ -99,10 +99,10 @@ Use CLI sampling for faster development runs:
 
 ```bash
 # First 1,000 rows
-quivra -c config.yaml --sample
+lydite -c config.yaml --sample
 
 # A reproducible random sample
-quivra -c config.yaml --sample --sample-strategy random \
+lydite -c config.yaml --sample --sample-strategy random \
   --sample-size 5000 --sample-seed 42
 ```
 
@@ -142,19 +142,19 @@ work:
 
 ```bash
 # Use the detected CPU count
-quivra -c config.yaml --parallel
+lydite -c config.yaml --parallel
 
 # Use exactly four workers; this also enables parallel mode
-quivra -c config.yaml --workers 4
+lydite -c config.yaml --workers 4
 ```
 
-When several workers are used and `--polars-threads` is not set, Quivra
+When several workers are used and `--polars-threads` is not set, Lydite
 divides the detected CPU count across workers and sets
 `POLARS_MAX_THREADS` for each process. Set an explicit value when the default
 would oversubscribe a shared or memory-constrained machine:
 
 ```bash
-quivra -c config.yaml --workers 4 --polars-threads 2
+lydite -c config.yaml --workers 4 --polars-threads 2
 ```
 
 Parallel execution is most useful when a pipeline has multiple independent
@@ -180,13 +180,13 @@ sources:
         json_prefix: data.events.item
 ```
 
-For local JSON files at or above 100 MiB, Quivra also attempts to infer a
+For local JSON files at or above 100 MiB, Lydite also attempts to infer a
 prefix and use streaming when `ijson` is installed. The defaults can be
 changed before the process starts:
 
-- `QUIVRA_JSON_STREAMING_THRESHOLD`: threshold in bytes (default
+- `LYDITE_JSON_STREAMING_THRESHOLD`: threshold in bytes (default
   `104857600`).
-- `QUIVRA_JSON_STREAMING_BATCH_SIZE`: items per parser batch (default
+- `LYDITE_JSON_STREAMING_BATCH_SIZE`: items per parser batch (default
   `10000`).
 
 The parser returns a `LazyFrame`, but it first accumulates the parsed batches
@@ -199,16 +199,16 @@ Print query plans with the appropriate flag:
 
 ```bash
 # Unoptimized logical plan
-quivra -c config.yaml --explain
+lydite -c config.yaml --explain
 
 # Optimized plan, including pushdown decisions
-quivra -c config.yaml --explain-optimized
+lydite -c config.yaml --explain-optimized
 ```
 
 Print source setup duration plus per-task duration and resident-memory delta:
 
 ```bash
-quivra -c config.yaml --profile-timing
+lydite -c config.yaml --profile-timing
 ```
 
 For Python-level profiling, use `--profile-execution`.
@@ -217,14 +217,14 @@ For Python-level profiling, use `--profile-execution`.
 
 File loaders cache scan plans or eagerly parsed frames, depending on the
 format, and CSV/JSONL schema inference is cached separately. The default LRU
-size is controlled by `QUIVRA_FILE_CACHE_SIZE` at process startup; CSV/JSONL
-schema inference length uses `QUIVRA_INFER_SCHEMA_LENGTH`.
+size is controlled by `LYDITE_FILE_CACHE_SIZE` at process startup; CSV/JSONL
+schema inference length uses `LYDITE_INFER_SCHEMA_LENGTH`.
 
 Use `--no-cache` when the source may change during the same process or when
 diagnosing stale data:
 
 ```bash
-quivra -c config.yaml --no-cache
+lydite -c config.yaml --no-cache
 ```
 
 ## See Also

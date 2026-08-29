@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-CSV files are common but inefficient for large datasets and do not preserve data types reliably. Polars, the underlying engine for Quivra, has excellent support for Parquet, a columnar storage format.
+CSV files are common but inefficient for large datasets and do not preserve data types reliably. Polars, the underlying engine for Lydite, has excellent support for Parquet, a columnar storage format.
 
 ## Decision
 

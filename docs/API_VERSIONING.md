@@ -1,9 +1,9 @@
 # API and Configuration Versioning
 
-Quivra has three distinct versions:
+Lydite has three distinct versions:
 
-- the installed package version, available as `quivra.__version__` and through
-  `quivra --version`;
+- the installed package version, available as `lydite.__version__` and through
+  `lydite --version`;
 - the YAML configuration schema version, currently `v0.2`;
 - the serialized `ValidationResult` envelope version, currently `2.0`.
 
@@ -38,8 +38,8 @@ vocabulary (`sources`, `datasets`, `data_sources`, `validate`, or
 Use the migration command to preview or write an upgrade:
 
 ```bash
-quivra migrate config old.yaml --dry-run
-quivra migrate config old.yaml -o upgraded.yaml
+lydite migrate config old.yaml --dry-run
+lydite migrate config old.yaml -o upgraded.yaml
 ```
 
 An in-place migration creates `old.yaml.bak` by default. Use `--no-backup` only
@@ -48,11 +48,11 @@ installed migrator supports is refused rather than rewritten.
 
 ## Python API
 
-The supported import surface is the set exported by `quivra.__all__`. Primary
+The supported import surface is the set exported by `lydite.__all__`. Primary
 entry points include:
 
 ```python
-from quivra import RootConfig, ValidationResult, validate, validate_config
+from lydite import RootConfig, ValidationResult, validate, validate_config
 
 result = validate("config.yaml")
 if not result.passed:
@@ -62,7 +62,7 @@ if not result.passed:
 
 `validate_config(...)` performs the data-free validation mode. Exception types,
 `MetricResult`, `register`, `register_scope`, and `ExitCode` are also exported;
-inspect `quivra.__all__` for the exact installed-version list.
+inspect `lydite.__all__` for the exact installed-version list.
 
 ## CLI Exit Codes
 
@@ -79,7 +79,7 @@ inspect `quivra.__all__` for the exact installed-version list.
 | 8 | Timeout |
 | 9 | Cancellation |
 
-Scripts should compare numeric codes or use `quivra.ExitCode` from Python.
+Scripts should compare numeric codes or use `lydite.ExitCode` from Python.
 
 ## Metric Identifiers
 
@@ -96,7 +96,7 @@ checks:
 ```
 
 There is no per-metric `version` key. Metric parameter metadata and callable
-signatures are validated against the installed registry, so pin the Quivra
+signatures are validated against the installed registry, so pin the Lydite
 package when reproducibility across deployments matters.
 
 ## Output Compatibility
@@ -118,4 +118,4 @@ the canonical full envelope when a consumer needs every field.
 4. Test CLI exit codes and parsed output fields in CI when upgrading.
 
 See the [configuration reference](CONFIG_REFERENCE.md), [CLI reference](CLI.md),
-and repository [changelog](https://github.com/yzm1/quivra/blob/main/CHANGELOG.md).
+and repository [changelog](https://github.com/yzm1/lydite/blob/main/CHANGELOG.md).

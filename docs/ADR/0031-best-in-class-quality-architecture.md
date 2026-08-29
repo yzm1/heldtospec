@@ -2,11 +2,11 @@
 
 **Status**: Accepted
 **Date**: 2026-08-24
-**Deciders**: Quivra maintainers
+**Deciders**: Lydite maintainers
 
 ## Context
 
-At the time this decision was adopted, Quivra had a capable Polars-native
+At the time this decision was adopted, Lydite had a capable Polars-native
 execution core, broad format and metric coverage, and a large test suite, but
 its quality mechanisms had grown feature by feature. Runtime results were
 represented by `RunResult`, the public `api.ValidationResult`, the unrelated
@@ -22,11 +22,11 @@ release invariant, not a collection of optional checks.
 ## Decision
 
 We adopt the lifecycle and gates in
-[the Quivra Quality Standard](../QUALITY_STANDARD.md).
+[the Lydite Quality Standard](../QUALITY_STANDARD.md).
 
 ### 1. One runtime result boundary
 
-`quivra.ValidationResult` is the canonical public result. Execution-domain
+`lydite.ValidationResult` is the canonical public result. Execution-domain
 objects are converted exactly once, after all tasks reach a terminal state.
 CLI formatters, configured outputs, history persistence, hooks, notebooks, and
 library callers consume this object. Anonymous or duck-typed result wrappers
@@ -91,6 +91,6 @@ better. Security defaults are safe without requiring users to discover a flag.
   prove.
 - **Treat CI checks as advisory.** Advisory coverage, security, and performance
   checks permit regressions precisely where tests are weakest.
-- **Build a hosted control plane first.** Quivra can match the operational
+- **Build a hosted control plane first.** Lydite can match the operational
   correctness of larger platforms while preserving its local-first advantage;
   a service is not required to make the engine trustworthy.
