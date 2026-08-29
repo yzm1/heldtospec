@@ -340,7 +340,9 @@ def load_source(
             available = ", ".join(original_schema.names())
             suggestions = []
             for name in missing:
-                close = difflib.get_close_matches(name, available.split(", "), n=1, cutoff=0.6)
+                close = difflib.get_close_matches(
+                    name, available.split(", "), n=1, cutoff=0.6
+                )
                 suggestions.append(
                     f"'{name}' (did you mean '{close[0]}'?)" if close else f"'{name}'"
                 )
