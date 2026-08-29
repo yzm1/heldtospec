@@ -109,7 +109,8 @@ To enable in VS Code, install the [YAML extension](https://marketplace.visualstu
 
 ## Supported Data Sources
 
-- **Local Files**: CSV, TSV, JSON, JSONL/NDJSON, Parquet, Arrow/Feather, Excel (requires `lydite[excel]`), YAML, TOML, XML (requires `lydite[xml]`), SQLite (requires `lydite[db]` for speed)
+- **Local Files**: CSV, TSV, JSON, JSONL/NDJSON, Parquet, Arrow/Feather, Avro, Excel (requires `lydite[excel]`), YAML, TOML, XML (requires `lydite[xml]`), SQLite (requires `lydite[db]` for speed)
+- **Table Formats**: Delta Lake (requires `lydite[delta]`), Apache Iceberg (requires `lydite[iceberg]`), DuckDB (requires `lydite[duckdb]`)
 - **Remote Files**: S3, HTTP/HTTPS (via Polars)
 - **Databases**: PostgreSQL, MySQL, SQLite, and more (via `connectorx`, requires `lydite[db]`)
 
