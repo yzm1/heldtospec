@@ -25,6 +25,9 @@ classification from a wrong one - but it makes an *unconsidered* one impossible,
 which is the failure mode that produced 411.
 """
 
+import pytest
+
+import lydite
 from lydite.capabilities import MetricInputMode
 from lydite.metric_loader import discover_and_load_all_metrics
 from lydite.registry import _REGISTRY, clear_registry, register
@@ -80,13 +83,51 @@ PREDICTOR_TARGET_METRICS = frozenset(
 REGISTERED_METRIC_COUNT = 83
 
 
+#: This file reviews the metrics *this repository* ships. A third-party plugin
+#: registering its own is the plugin system working, not an unclassified
+#: built-in, and the repo cannot pin a set it does not own.
+#:
+#: Derived from the package rather than written out, because a stale literal
+#: here would match nothing and quietly filter the entire registry away - and
+#: this package has been renamed once already.
+BUILTIN_PACKAGE = lydite.__name__
+
+
+def _owning_package(metadata) -> str:
+    """The distribution a registered metric came from.
+
+    Metrics are registered as plain functions and as class instances; only the
+    former carry `__module__` directly.
+    """
+    target = metadata.callable
+    module = getattr(target, "__module__", None) or type(target).__module__
+    return module.split(".", 1)[0]
+
+
 def _registry():
-    """Return a fresh built-in registry without leaking global test state."""
+    """Return a fresh built-in registry without leaking global test state.
+
+    Plugin-owned metrics are excluded, which is what "built-in" always meant
+    here - the docstring said so while the helper returned everything
+    `discover_and_load_all_metrics` could find. That made every assertion below
+    depend on what happened to be pip-installed rather than on the code: when
+    `lydite-llm` and `lydite-ml` became editable installs in the dev container,
+    the count went 83 -> 86 and four tests failed without a metric being added.
+
+        lydite      83   <- the reviewed set
+        lydite_llm   2   reasoning_consistency_heuristic,
+                         reasoning_quality_assessment_llm
+        lydite_ml    1   linreg_r2
+    """
     original_registry = dict(_REGISTRY)
     try:
         clear_registry()
         discover_and_load_all_metrics()
-        return dict(_REGISTRY)
+        return {
+            name: metadata
+            for name, metadata in _REGISTRY.items()
+            if _owning_package(metadata) == BUILTIN_PACKAGE
+        }
     finally:
         clear_registry()
         _REGISTRY.update(original_registry)
@@ -139,3 +180,41 @@ def test_temporary_registrations_cannot_pollute_the_golden_set(registry_cleanup)
 
     assert "_temporary_slice_metric_for_registry_isolation" in _REGISTRY
     assert "_temporary_slice_metric_for_registry_isolation" not in _registry()
+
+
+def test_the_builtin_filter_does_not_swallow_the_registry():
+    """Guard: every assertion above reads a *filtered* registry, so the filter
+    matching nothing would make them vacuous rather than failing."""
+    registry = _registry()
+    assert len(registry) == REGISTERED_METRIC_COUNT
+    assert {_owning_package(metadata) for metadata in registry.values()} == {
+        BUILTIN_PACKAGE
+    }
+
+
+def test_plugin_metrics_are_the_only_thing_excluded():
+    """What the filter removes must be plugin-owned, never a built-in.
+
+    Skipped when no metric plugin is installed - there is then nothing to
+    exclude and the check would assert nothing.
+    """
+    original_registry = dict(_REGISTRY)
+    try:
+        clear_registry()
+        discover_and_load_all_metrics()
+        everything = dict(_REGISTRY)
+    finally:
+        clear_registry()
+        _REGISTRY.update(original_registry)
+
+    excluded = {
+        name
+        for name, metadata in everything.items()
+        if _owning_package(metadata) != BUILTIN_PACKAGE
+    }
+    if not excluded:
+        pytest.skip("no third-party metric plugins installed in this environment")
+
+    assert excluded.isdisjoint(SLICE_METRICS)
+    assert excluded.isdisjoint(PREDICTOR_TARGET_METRICS)
+    assert len(everything) == REGISTERED_METRIC_COUNT + len(excluded)
