@@ -142,14 +142,12 @@ class DataSampler:
             # broke. Asking for stratified sampling without naming a column
             # is a configuration mistake, and exits 1 accordingly.
             #
-            # The message names where the setting lives, because there is
-            # no `--stratify-col` flag: `--sample-strategy stratified`
-            # cannot be satisfied from the command line at all, only from a
-            # `sampling:` block.
+            # The message names both places the setting can come from, so
+            # the reader does not have to find out which one applies.
             raise ConfigError(
-                "Stratified sampling requires 'stratify_col'. There is no "
-                "command-line flag for it; set it in the config's "
-                "`sampling:` block, for example:\n"
+                "Stratified sampling requires 'stratify_col'. Pass "
+                "--stratify-col <column>, or set it in the config's "
+                "`sampling:` block:\n"
                 "    sampling:\n"
                 "      enabled: true\n"
                 "      strategy: stratified\n"

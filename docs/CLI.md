@@ -51,6 +51,7 @@ their own options; use `lydite <command> --help` for those.
 | `--sample-strategy <strategy>` | `head` (default), `tail`, `random`, `stratified`, or `auto`. |
 | `--sample-size <n>` | Rows to sample; defaults to 1000. |
 | `--sample-seed <n>` | Random seed; defaults to 42. |
+| `--stratify-col <column>` | Column to stratify by. Required by `--sample-strategy stratified`, which cannot run without it. |
 
 ### Logging
 

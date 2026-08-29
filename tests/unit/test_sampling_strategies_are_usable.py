@@ -7,11 +7,12 @@ lazy (`ingest/core.py` does `lf = sampler.sample(lf)`), so the run died with
 
 Asking for it without a column was worse: a bare `ValueError` reached the CLI's
 top-level handler, which reports "Unexpected critical error", prints a
-traceback and exits 5 - the code that says Lydite broke. There is no
-`--stratify-col` flag, so `--sample-strategy stratified` could only ever
-produce that.
+traceback and exits 5 - the code that says Lydite broke. There was no
+`--stratify-col` flag either, so `--sample-strategy stratified` could only
+ever produce that; the flag now exists and is covered below.
 """
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -98,3 +99,39 @@ def test_asking_for_stratified_without_a_column_is_a_config_error(tmp_path):
     assert "stratify_col" in combined
     # There is no flag for it, so the message has to say where it does live.
     assert "sampling:" in combined
+
+
+def test_stratify_col_flag_makes_the_cli_choice_reachable(tmp_path):
+    """`--sample-strategy stratified` needs a column, and a flag supplies it.
+
+    Without `--stratify-col` the choice could not be satisfied from the
+    command line at all: `_sampling_config_from_args` never set
+    `stratify_col`, so every CLI stratified run failed.
+    """
+    csv = tmp_path / "s.csv"
+    pl.DataFrame({"v": range(100), "g": ["a"] * 50 + ["b"] * 50}).write_csv(csv)
+    config = tmp_path / "c.yaml"
+    config.write_text(
+        'version: "0.2"\n'
+        "sources:\n  - name: src\n    files:\n"
+        f"      - alias: t\n        path: {csv}\n"
+        "validate:\n  - name: chk\n    dataset: src\n"
+        "    scope: table\n    checks:\n      - row_count\n"
+    )
+    out = tmp_path / "o.json"
+    base = [sys.executable, "-m", "lydite", "--config", str(config)]
+    sample = ["--sample", "--sample-strategy", "stratified", "--sample-size", "10"]
+
+    ok = subprocess.run(
+        [*base, *sample, "--stratify-col", "g", "--format", "json", "--out", str(out)],
+        capture_output=True,
+        text=True,
+    )
+    assert ok.returncode == 0, ok.stderr
+    assert json.loads(out.read_text())[0]["value"] == 10
+
+    # Omitting it is a config fault, not an internal error.
+    missing = subprocess.run([*base, *sample], capture_output=True, text=True)
+    assert missing.returncode == 1, missing.stderr
+    assert "Traceback" not in missing.stderr
+    assert "--stratify-col" in missing.stderr

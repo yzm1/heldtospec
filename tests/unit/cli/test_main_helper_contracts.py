@@ -18,6 +18,7 @@ import polars as pl
 import pytest
 
 from lydite.api import ValidationResult
+from lydite.cli.parser import create_parser
 from lydite.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
 from lydite.errors import DataIngestError, ExitCode
 from lydite.validation.codes import ValidationErrorCode
@@ -31,6 +32,7 @@ def cli_args(**overrides):
         "build_config": False,
         "command": None,
         "compare_to_baseline": False,
+        "completion_shell": None,
         "config": None,
         "db_path": ".lydite/history.db",
         "degradation_mode": "allow_partial",
@@ -38,6 +40,7 @@ def cli_args(**overrides):
         "explain_optimized": False,
         "format": "markdown",
         "health_port": None,
+        "install_completion": False,
         "list_metrics": False,
         "log_format": "text",
         "log_level": None,
@@ -47,6 +50,7 @@ def cli_args(**overrides):
         "out": None,
         "parallel": False,
         "plan": False,
+        "profile_execution": False,
         "polars_threads": None,
         "profile_timing": False,
         "progress": False,
@@ -54,10 +58,14 @@ def cli_args(**overrides):
         "redact_secrets": True,
         "retry_attempts": None,
         "retry_delay": None,
+        "schema_cache_path": None,
         "sample": False,
         "sample_seed": 42,
         "sample_size": 1000,
         "sample_strategy": "head",
+        "stratify_col": None,
+        "show_completion": False,
+        "show_resolved": False,
         "store_results": False,
         "stream": None,
         "streaming": False,
@@ -475,3 +483,24 @@ def test_pipeline_command_translates_failures_and_closes_resources(failure, expe
     executor.shutdown.assert_called_once_with(wait=False, cancel_futures=True)
     health_server.stop.assert_called_once_with()
     assert warn_stale.called is isinstance(failure, DataIngestError)
+
+
+def test_cli_args_fixture_covers_every_parser_destination():
+    """`cli_args()` must supply every attribute the real parser produces.
+
+    The fixture hand-maintains its defaults, so it drifts silently: a new
+    flag lands in the parser, `cli_args()` keeps returning a Namespace
+    without it, and any helper reading that attribute raises AttributeError
+    in tests while working fine in production. When `--stratify-col` was
+    added the fixture was already missing six other destinations.
+
+    Values are deliberately not compared -- four of the fixture's defaults
+    differ from the parser's on purpose.
+    """
+    parser = create_parser()
+    produced = {
+        action.dest
+        for action in parser._actions
+        if action.default is not argparse.SUPPRESS
+    } - {"help", "command"}
+    assert produced - set(vars(cli_args())) == set()

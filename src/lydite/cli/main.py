@@ -646,6 +646,7 @@ def _sampling_config_from_args(args: Namespace) -> SamplingConfig | None:
         strategy=strategy,
         size=args.sample_size,
         seed=args.sample_seed,
+        stratify_col=args.stratify_col,
     )
     logger.info("Data sampling enabled: %s (%s rows)", strategy.value, args.sample_size)
     return config

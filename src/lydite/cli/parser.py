@@ -106,6 +106,14 @@ def _add_sampling_arguments(group: argparse._ArgumentGroup) -> None:
         default="head",
         help="Sampling strategy to use (default: head).",
     )
+    group.add_argument(
+        "--stratify-col",
+        type=str,
+        default=None,
+        metavar="COLUMN",
+        help="Column to stratify by. Required by --sample-strategy stratified, "
+        "which cannot run without it.",
+    )
 
 
 def _add_resilience_arguments(group: argparse._ArgumentGroup) -> None:
