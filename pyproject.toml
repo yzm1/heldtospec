@@ -162,6 +162,7 @@ dev = [
     "types-PyYAML",
     "types-tabulate",
     "tox",
+    "pre-commit",  # CONTRIBUTING.md tells contributors to install the hooks
     "build",       # Needed by tests/unit/test_package_contents.py (sdist/wheel build checks)
     "twine>=5",    # Validate wheel and sdist metadata before release
     "fastavro",    # Needed by tests/unit/test_ingest_avro.py to author .avro fixtures

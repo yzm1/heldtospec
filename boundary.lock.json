@@ -25,7 +25,7 @@
         "python-api-users"
       ],
       "fingerprints": {
-        "exact": "6681d4f307f4f027c9462053741c75290147603882deeca022469224ceec7098",
+        "exact": "c334f8fc8854fac7792c73e9f9fe7bf02444afcbef5b1d1ab897c91069815e53",
         "behavior": "62763cd6ffeab3afbb94006723b718e123ddcc2a52ee5da00358c63e83d3b256",
         "boundary": "aa76b577da106314b3056488b441d47700a2468a26012b830dbc3eac2c631e4a",
         "compat": null
@@ -75,8 +75,8 @@
         "cli-automation"
       ],
       "fingerprints": {
-        "exact": "0002ae51e631f03949c97a3bab29350ec4b7ec69e058e93423df1ed36405e207",
-        "behavior": "7739e27056461935671c5ae4e81447763438c35c29bb2635b7fe9671be2d7d55",
+        "exact": "f62d41632f27e552fbd01b0f5c7aecf6310ead2a2b44a6573edf055147fcb5de",
+        "behavior": "159f220b1de0a11bcc46c41ae7c06f055e9387276652edafa597e68b31fbdf51",
         "boundary": "563fc1e97c90635d4163983bbbf7468b6e0a75d2ab5fd44bbea90fb3fde3b20e",
         "compat": null
       },
@@ -185,7 +185,7 @@
         "documentation-readers"
       ],
       "fingerprints": {
-        "exact": "0482e515a96d3497a38cfce2ad7162d4d0e850aa5dd2c01bdbfeeb382f8eb6de",
+        "exact": "41323154d0c91c50c469c4ff19bfe8fe75f8e018fd86530e728766b1d605b703",
         "behavior": null,
         "boundary": "15b88e189ebf3c095039ffdccae656df657d27a989dd1d88bba5a8bddfc23e98",
         "compat": null
@@ -309,10 +309,10 @@
         "lydite-cli",
         "lydite-metrics"
       ],
-      "fingerprint": "01736a44595b23467f2c7e9521617f6811eabe9e78d298641bbe8977d8af298d",
+      "fingerprint": "492a862d44c6b7a1ffdc02331c6def56639a0ff66144b940b54414428461abc0",
       "component_digests": {
         "lydite": "62763cd6ffeab3afbb94006723b718e123ddcc2a52ee5da00358c63e83d3b256",
-        "lydite-cli": "7739e27056461935671c5ae4e81447763438c35c29bb2635b7fe9671be2d7d55",
+        "lydite-cli": "159f220b1de0a11bcc46c41ae7c06f055e9387276652edafa597e68b31fbdf51",
         "lydite-metrics": "6ac95fbcd0cac60fcc16fe7a33330c1e795dd76e299d6494181023a3fe319c19"
       }
     },
