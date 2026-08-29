@@ -77,15 +77,43 @@ class DbtExporter:
             "models": models,
         }
 
-        # Add warning comments if unmapped metrics found
         if self.unmapped_metrics:
             logger.warning(
-                f"Found {len(self.unmapped_metrics)} unmappable metrics. "
-                "See output comments for details."
+                "Found %d unmappable metric(s); they are listed in a comment at "
+                "the top of %s.",
+                len(self.unmapped_metrics),
+                "the exported file",
             )
-            # Could add comments to YAML in future enhancement
 
         return schema
+
+    def unmapped_comment(self) -> str:
+        """A YAML comment block naming every check that did not survive export.
+
+        The exported file is the durable artefact - it gets committed into a dbt
+        project and read months later - and it silently omitted whatever could
+        not be mapped. A column whose every metric was unmappable disappeared
+        from the schema entirely, with no trace that it had ever been asked for.
+
+        The warning said "See output comments for details" and the code beneath
+        it said `# Could add comments to YAML in future enhancement`, so the
+        message pointed at something that was never written. The details existed
+        the whole time in `unmapped_metrics`, logged only at DEBUG.
+        """
+        if not self.unmapped_metrics:
+            return ""
+
+        lines = [
+            "# Exported by Quivra.",
+            f"# {len(self.unmapped_metrics)} check(s) had no dbt equivalent and are "
+            "NOT represented below.",
+            "# They are still enforced by Quivra itself; dbt will not check them.",
+        ]
+        for entry in sorted(
+            self.unmapped_metrics, key=lambda m: (str(m["column"]), str(m["metric"]))
+        ):
+            lines.append(f"#   - {entry['column']}: {entry['metric']}")
+        return "\n".join(lines) + "\n"
 
     def _export_task(self, task: AnalysisTask) -> dict[str, Any] | None:
         """Export a single analysis task as a dbt model.
@@ -281,6 +309,7 @@ def export_dbt_command(
     # Write output
     try:
         with open(output_path, "w") as f:
+            f.write(exporter.unmapped_comment())
             yaml.dump(
                 schema,
                 f,
