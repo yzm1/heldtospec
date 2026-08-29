@@ -63,8 +63,19 @@ def stubbed_registry():
         yield
 
 
-def _scope_errors(report):
-    return [e for e in report.errors if "scope" in (e.context or {})]
+def _unknown_scope_errors(report):
+    """Errors about the scope *name*, not about its options.
+
+    Ten scopes require options - `correlation` needs `predictor_cols`, for
+    instance - so a task naming one with no options is legitimately invalid
+    once options are validated too. That is a different complaint from "this
+    scope does not exist", and this check is about the latter.
+    """
+    return [
+        e
+        for e in report.errors
+        if "scope" in (e.context or {}) and "Unknown scope name" in e.message
+    ]
 
 
 def test_an_unknown_scope_is_rejected(stubbed_registry):
@@ -94,8 +105,8 @@ def test_every_registered_scope_is_accepted(scope, stubbed_registry):
     alias or a scope plugin added later is covered without editing this file,
     and a check that wrongly rejected a real scope cannot pass by omission.
     """
-    assert _scope_errors(validate_config(_config(scope))) == [], (
-        f"{scope} is a registered scope but validation rejected it"
+    assert _unknown_scope_errors(validate_config(_config(scope))) == [], (
+        f"{scope} is registered but validation called its name unknown"
     )
 
 
@@ -116,3 +127,41 @@ def test_a_bad_scope_does_not_mask_a_bad_metric(stubbed_registry):
     assert report.summary.status != "passed"
     assert "no_such_scope" in messages
     assert "no_such_metric" in messages
+
+
+def test_a_scope_missing_a_required_option_is_rejected(stubbed_registry):
+    """`--validate-config` checks scope *options*, not just the scope name.
+
+    A `correlation` task needs `predictor_cols` and `target_cols`. Without
+    them - and with an unknown option in their place - this passed with exit 0
+    and failed only on the real run:
+
+        Invalid 'scope_options' for 'correlation' scope in task 't'.
+        Details: 2 validation errors for PredictorTargetCorrelationScopeOptions
+
+    which is the most expensive moment to learn of it, after every source is
+    loaded. The check calls the scope's own options model, the same one
+    `planning.py` uses, so the two cannot disagree about what is valid.
+    """
+    config = _config("correlation")
+    config.analysis_tasks[0].scope_options = {"bogus_option": ["a"]}
+
+    report = validate_config(config)
+    messages = " ".join(e.message for e in report.errors)
+
+    assert report.summary.status != "passed"
+    assert "scope_options" in messages, messages
+
+
+def test_valid_scope_options_are_accepted(stubbed_registry):
+    """Guard: the check above must not reject every options block."""
+    config = _config("correlation")
+    config.analysis_tasks[0].scope_options = {
+        "predictor_cols": ["a"],
+        "target_cols": ["b"],
+    }
+
+    scope_errors = [
+        e for e in validate_config(config).errors if "scope" in (e.context or {})
+    ]
+    assert scope_errors == [], scope_errors

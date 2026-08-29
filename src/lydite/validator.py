@@ -145,7 +145,17 @@ def _validate_task_scope(task: AnalysisTask, issues: list[ValidationIssue]) -> b
     if not scope_name:
         return True
     try:
-        get_scope(scope_name)
+        scope = get_scope(scope_name)
+        # The options too, not just the name. A `correlation` task missing its
+        # required `predictor_cols`, with an unknown option in its place,
+        # passed this command and failed on the real run with
+        # "Invalid 'scope_options' ... 2 validation errors". The scope owns an
+        # options model and already knows how to check it; this is the same
+        # call `planning.py` makes, so the two cannot disagree about what a
+        # valid option set is.
+        scope._parse_and_validate_options_structure(  # noqa: SLF001
+            task.scope_options or {}, task.name, configured_scope=scope_name
+        )
     except ConfigError as exc:
         logger.error("  [FAIL] Task '%s': %s", task.name, exc)
         suggestions = get_close_matches(scope_name, sorted(ALL_SCOPES), n=3, cutoff=0.6)
