@@ -12,11 +12,20 @@ def type_mismatch_check(df_slice: pl.LazyFrame) -> MetricResult:
     """Percentage of a String column's non-null values that look numeric.
 
     **HIGHER IS WORSE - threshold this with ``max:``, not ``min:``.** Almost
-    every other percentage in this package (``regex_match``, ``email_format``,
+    every other proportion in this package (``regex_match``, ``email_format``,
     ``uuid_format``, ``date_format_consistency``) reports the share that is
-    *valid*, so 100.0 is the good end; this one reports the share that is
-    *suspicious*, so 100.0 is the bad end. Nothing in the value itself says
-    which, so a rule copied from a neighbouring metric silently inverts::
+    *valid*, so the top of the scale is the good end; this one reports the
+    share that is *suspicious*, so the top is the bad end.
+
+    The top of the scale is not the same number for all of them, which this
+    note used to get wrong by naming 100.0 for the lot. ``regex_match``,
+    ``date_format_consistency`` and this metric run 0-100; ``email_format``,
+    ``uuid_format``, ``url_format``, ``phone_format``, ``json_parseable`` and
+    ``encoding_check`` run 0-1 and never reach 100.0 at all. See the scale
+    table in ``docs/METRICS.md``.
+
+    Nothing in the value itself says either which direction or which scale, so
+    a rule copied from a neighbouring metric silently inverts::
 
         checks:
           - type_mismatch_check:

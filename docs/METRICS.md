@@ -180,20 +180,37 @@ Metrics for assessing data coverage, gaps, and missing elements.
 
 Metrics for validating data types, formats, and value constraints.
 
-- **`allowed_values`**: Checks if values are in a whitelist.
+> **Two scales live in this section, and the value alone does not say which.**
+> Six metrics report a **fraction from 0 to 1**; six report a **percentage from
+> 0 to 100**. A threshold written on the wrong scale is accepted silently, and
+> one direction fails open: `regex_match: {min: 0.95}` reads as "at least 95%"
+> but passes on 25% matching, because `regex_match` returns `25.0` and
+> `25.0 >= 0.95`. The other direction fails closed - `email_format: {min: 95}`
+> can never be satisfied, because that metric never exceeds `1.0`.
+>
+> | Scale | Metrics |
+> |-------|---------|
+> | Fraction `0.0`-`1.0` | `email_format`, `url_format`, `uuid_format`, `phone_format`, `json_parseable`, `encoding_check` |
+> | Percentage `0.0`-`100.0` | `regex_match`, `date_format_consistency`, `enum_check`, `type_mismatch_check`, `column_null_percentage`, `column_uniqueness_percentage` |
+>
+> `allowed_values`, `forbidden_values`, `leading_trailing_whitespace` and
+> `future_date_check` are on neither scale: they return a **count** of
+> offending values. A `max:` on one of these is a row budget, not a share.
+
+- **`allowed_values`**: Counts values that are *not* in the whitelist.
 - **`date_format_consistency`** (Param: `format`): Checks conformance to date format spec.
 - **`email_format`**: Validates email address format.
 - **`encoding_check`**: Checks for Unicode replacement characters (`U+FFFD`).
 - **`enum_check`** (Param: `allowed`): Checks percentage of values in allowed set.
 - **`forbidden_values`**: Checks if values are in a blacklist.
-- **`future_date_check`**: Checks percentage of dates in the future.
+- **`future_date_check`**: Counts dates in the future. This is a **count of rows, not a percentage** - `max: 5` permits five future-dated rows, whatever the table's size.
 - **`json_parseable`**: Checks if strings are valid JSON.
 - **`leading_trailing_whitespace`**: Checks for unstripped whitespace.
 - **`numeric_precision`** (Param: `decimals`): Checks max decimal places.
 - **`phone_format`**: Validates phone numbers.
 - **`range_check`** (Param: `min`, `max`): Checks values are within numeric range.
 - **`regex_match`** (Param: `pattern`): Checks match against regex.
-- **`type_mismatch_check`**: Percentage of a String column's non-null values that look numeric (e.g. a number stored as a string). **Higher is worse — threshold it with `max:`, not `min:`.** This is the one validity percentage that runs the opposite way to its neighbours above, all of which report the share that is *valid*. "Looks numeric" is whatever Python's `float()` accepts, which includes `inf`, `nan`, `1e5` and `1_000`. A column with no non-null values reports no result rather than `0`.
+- **`type_mismatch_check`**: Percentage of a String column's non-null values that look numeric (e.g. a number stored as a string). **Higher is worse — threshold it with `max:`, not `min:`.** This is the one validity percentage that runs the opposite way to its neighbours above, all of which report the share that is *valid* (on one of the two scales in the note at the top of this section). "Looks numeric" is whatever Python's `float()` accepts, which includes `inf`, `nan`, `1e5` and `1_000`. A column with no non-null values reports no result rather than `0`.
 - **`url_format`**: Validates URL format.
 - **`uuid_format`**: Validates UUID strings.
 - **`value_range`** (Params: `min_value`, `max_value`; at least one required): Counts values outside the bounds.
