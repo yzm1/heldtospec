@@ -42,7 +42,6 @@ validate:
           parent: customers
           parent_column: customer_id
           ignore_nulls: true
-          min: 0
 
   - name: validate_order_join_keys
     dataset: order_items
@@ -123,5 +122,4 @@ validate:
 #     message: "Cardinality ratio too high - possible join fan-out"
 
 outputs:
-  - type: console
-    verbosity: detailed
+  - type: stdout

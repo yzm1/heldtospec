@@ -445,7 +445,7 @@ def _handle_validate_config_only(args: Namespace, config: RootConfig) -> None:
     if not getattr(args, "validate_config_only", False):
         return
     from ..validation.models import ValidationIssue
-    from ..validator import validate_analysis_task
+    from ..validator import validate_analysis_task, validate_outputs
 
     console = Console()
     discover_and_load_all_metrics(current_config=config)
@@ -453,6 +453,7 @@ def _handle_validate_config_only(args: Namespace, config: RootConfig) -> None:
     dataset_names = [source.name for source in config.data_sources]
     for task in config.analysis_tasks:
         validate_analysis_task(task, {}, dataset_names, issues)
+    validate_outputs(config, issues)
 
     if issues:
         console.print("[red]✗ Config validation failed[/red]")

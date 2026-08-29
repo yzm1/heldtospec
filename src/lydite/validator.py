@@ -11,6 +11,7 @@ from .config import AnalysisTask, DataSourceDefinition, RootConfig
 from .config.utils import get_all_metrics_from_task
 from .dag import build_dataset
 from .errors import ConfigError, DataIngestError, DataJoinError
+from .output import output_registry
 from .registry import get_all_metrics, get_metric_metadata
 from .scopes.strategies import ALL_SCOPES, get_scope
 from .validation.codes import ValidationErrorCode
@@ -305,6 +306,55 @@ def validate_analysis_task(
     return task_valid
 
 
+def validate_outputs(config: RootConfig, issues: list[ValidationIssue]) -> None:
+    """Reject an output type nothing can write to.
+
+    `--validate-config` checked metrics, scopes, validators, hooks and sampling
+    strategies; output types were the one named reference it did not check, so
+
+        outputs:
+          - type: console        # there is no `console`; the name is `stdout`
+
+    passed with exit 0 and failed only on the real run - after the data was
+    loaded and every metric computed, which is the most expensive moment to
+    discover a typo. `examples/ex_join_validation.yaml` shipped exactly that.
+
+    The registry is asked rather than a list being repeated here, so an output
+    plugin installed by the user counts as available.
+
+    Called from both `validate_config` and `cli/main.py`'s `--validate-config`
+    handler. Those two are deliberately not the same function - the CLI flag
+    must not read data, and `validate_config` builds every dataset - so a
+    check that belongs to both has to be invoked by both.
+    """
+    outputs = getattr(config, "outputs", None) or []
+    available = sorted(output_registry.list_available())
+    for index, output in enumerate(outputs):
+        output_type = (
+            output.get("type")
+            if isinstance(output, dict)
+            else getattr(output, "type", None)
+        )
+        if not output_type or output_type in available:
+            continue
+        msg = (
+            f"Unknown output type '{output_type}'. "
+            f"Available types: {', '.join(available)}"
+        )
+        logger.error("  [FAIL] %s", msg)
+        suggestions = get_close_matches(str(output_type), available, n=3, cutoff=0.6)
+        issues.append(
+            ValidationIssue(
+                code=ValidationErrorCode.CONFIG_INVALID,
+                message=msg,
+                context={"output": output_type, "index": index},
+                suggestion=f"Did you mean: {', '.join(suggestions)}?"
+                if suggestions
+                else "Check `lydite plugins list --outputs` for what is installed.",
+            )
+        )
+
+
 def validate_config(config: RootConfig) -> ConfigValidationReport:
     """
     Validates the configuration by checking:
@@ -332,6 +382,9 @@ def validate_config(config: RootConfig) -> ConfigValidationReport:
     # --- 2. Validate Tasks ---
     for task in config.analysis_tasks:
         validate_analysis_task(task, dataset_schemas, all_ds_names, issues)
+
+    # --- 3. Validate Outputs ---
+    validate_outputs(config, issues)
 
     passed = len(issues) == 0
 
