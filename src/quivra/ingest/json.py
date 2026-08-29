@@ -41,13 +41,21 @@ def _read_json_base(
                 return pl.DataFrame()
             df = pl.DataFrame(data)
 
-        if columns:
-            # We use select strict=False or just normal select?
-            # If the user asks for columns that don't exist, we usually want it to error
-            # or fill nulls. Polars select errors if column missing.
-            # But consistent with other loaders, we assume specific columns.
-            df = df.select(columns)
-
+        # `columns` is accepted for the loader protocol but deliberately not
+        # applied here - the same choice `tsv.py`, `jsonl.py`, `arrow.py` and
+        # `excel.py` all record. This reader was the exception, and it was the
+        # exception users saw: of the ten formats, nine answered a `cols:` typo
+        # with the canonical diagnostic and `.json` leaked polars' wording.
+        #
+        #   .csv   -> Alias 'a': requested column(s) not present in d.csv:
+        #             'nmae' (did you mean 'name'?). Available: id, name
+        #   .json  -> Error processing JSON file d.json: unable to find
+        #             column "nmae"
+        #
+        # `ingest/core.py` selects the same columns immediately afterwards and
+        # needs the file's real schema to name the alias, list what is
+        # available and suggest the near miss. The file is already fully parsed
+        # in memory by this point, so deferring the projection costs nothing.
         return df
 
     except json.JSONDecodeError as e:
@@ -91,9 +99,8 @@ def _read_json_remote(
         else:
             df = pl.DataFrame(data)
 
-        if columns:
-            df = df.select(columns)
-
+        # Not applied here; see `_read_json_base` for why the projection is
+        # left to `ingest/core.py`.
         return df
 
     except json.JSONDecodeError as e:

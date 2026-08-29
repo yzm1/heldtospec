@@ -392,13 +392,24 @@ class TestARequestedColumnThatNeverAppears:
         assert out["extra"].to_list() == [None, "x"]
 
     def test_it_agrees_with_the_non_streaming_reader(self, tmp_path):
+        """Both paths must reject a `cols:` naming a column no record carries.
+
+        Asserted at the `load_source` boundary rather than against
+        `_read_json_base`, because that is where a user meets the behaviour -
+        and because the eager reader no longer prunes internally. It hands the
+        full frame to `ingest/core.py`, which raises the same diagnostic every
+        other format raises.
+        """
+        from quivra.config import FileSource
         from quivra.errors import DataIngestError
-        from quivra.ingest.json import _read_json_base
+        from quivra.ingest import load_source
         from quivra.ingest.json_streaming import stream_json_to_lazyframe
 
         path = self._write(tmp_path, "m.json", [{"id": i} for i in range(4)])
         with pytest.raises(DataIngestError):
-            _read_json_base(path, ("id", "extra"))
+            load_source(
+                FileSource(alias="a", path=path, cols=["id", "extra"])
+            ).collect()
         with pytest.raises(DataIngestError):
             stream_json_to_lazyframe(path, "item", columns=("id", "extra")).collect()
 
