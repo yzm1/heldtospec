@@ -285,6 +285,24 @@ class StdoutOutput(OutputTarget):
 
             table.add_row(*row_values)
 
+        # `--out` is documented as "Output file path", and `cli/output.py`
+        # passes it here for every format including this one - but this plugin
+        # dropped it, so `lydite -c c.yaml --out report.txt` printed to the
+        # terminal, wrote nothing, and exited 0. In CI that is a missing
+        # artifact under a green build.
+        #
+        # Rendered without colour and to a fixed width, because the file has no
+        # terminal to ask: ANSI escapes and a width borrowed from whatever
+        # happened to run it are not what belongs in a saved report.
+        destination = config.get("path")
+        if destination:
+            path = Path(destination)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("w", encoding="utf-8") as handle:
+                Console(file=handle, width=120, no_color=True).print(table)
+            console.print(_ok(f"Results written to {path}"))
+            return
+
         console.print(table)
 
 
