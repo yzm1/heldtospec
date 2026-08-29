@@ -7,16 +7,35 @@ import pytest
 from lydite.errors import DataIngestError
 from lydite.ingest.iceberg import read_iceberg
 
+# The reason has to name what is actually missing. It said "pyiceberg not
+# installed" while pyiceberg was installed and importable - `lydite doctor`
+# reported it present in the same environment where this test skipped. What is
+# missing is `sqlalchemy`, which `pyiceberg.catalog.sql` needs and which arrives
+# with pyiceberg's own `sql-sqlite` extra. A contributor reading the old reason
+# installed a package that was already there and saw the test skip again.
+#
+# It is a fixture dependency, not a runtime one: `lydite.ingest.iceberg` imports
+# `pyiceberg` alone, so `lydite[iceberg]` reads Iceberg tables without it. Only
+# authoring the table under test needs a SQL catalog.
 try:
     import pyarrow as pa
     from pyiceberg.catalog.sql import SqlCatalog
     from pyiceberg.schema import Schema
     from pyiceberg.types import IntegerType, NestedField, StringType
-except ImportError:
+
+    _MISSING = ""
+except ImportError as exc:  # pragma: no cover - depends on the environment
     SqlCatalog = None
+    _MISSING = exc.name or "a pyiceberg dependency"
 
 
-@pytest.mark.skipif(SqlCatalog is None, reason="pyiceberg not installed")
+@pytest.mark.skipif(
+    SqlCatalog is None,
+    reason=(
+        f"iceberg fixtures need '{_MISSING}' "
+        "(pip install 'pyiceberg[sql-sqlite]'); pyiceberg itself is not enough"
+    ),
+)
 def test_read_iceberg():
     # Setup catalog
     warehouse_path = tempfile.mkdtemp()
@@ -74,9 +93,15 @@ def test_read_iceberg():
         assert res["id"][0] == 1
 
     finally:
-        # Cleanup
+        # Dispose the catalog's SQLAlchemy engine before removing the warehouse.
+        # Without it the SQLite connections behind it are collected whenever the
+        # garbage collector next runs, and pytest reports
+        # `ResourceWarning: unclosed database` against whichever unrelated test
+        # is executing at that moment. This test passes in isolation either way,
+        # which is why enabling it broke a different file.
         import shutil
 
+        catalog.engine.dispose()
         shutil.rmtree(warehouse_path)
 
 
@@ -84,5 +109,7 @@ def test_read_iceberg_not_found():
     # scan_iceberg is lazy and might not check existence until collect.
     # So we expect the underlying error (FileNotFoundError) during collect,
     # OR DataIngestError if it fails eagerly.
-    with pytest.raises((DataIngestError, FileNotFoundError, Exception)):
+    # `Exception` was in this tuple, which made the other two decorative: the
+    # assertion was "something was raised". It raises `DataIngestError`.
+    with pytest.raises(DataIngestError):
         read_iceberg("non_existent_iceberg_path").collect()

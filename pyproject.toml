@@ -166,6 +166,10 @@ dev = [
     "build",       # Needed by tests/unit/test_package_contents.py (sdist/wheel build checks)
     "twine>=5",    # Validate wheel and sdist metadata before release
     "fastavro",    # Needed by tests/unit/test_ingest_avro.py to author .avro fixtures
+    # tests/unit/test_ingest_iceberg.py builds its table with a SQL catalog,
+    # which pyiceberg gates behind this extra. Reading Iceberg needs only
+    # `lydite[iceberg]`; without this the test skipped for everyone.
+    "pyiceberg[sql-sqlite]>=0.6.0",
     "lydite[db,excel,xml,delta,iceberg,duckdb,cloud,observability,memory,streaming,stats]",
     "lydite[docs]",
 ]
