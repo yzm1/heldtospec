@@ -1,0 +1,68 @@
+"""Running Lydite's own documented commands in a checkout must leave git clean.
+
+`lydite init` writes `lydite.yaml` and `lydite generate` writes
+`generated_data/` - both are the documented defaults, and neither was in
+`.gitignore`. A contributor following the quickstart or `docs/TEST_DATA.md`
+inside the repository ended up with untracked files that git offered to commit.
+
+`my_config.yaml` was already ignored, which is the tell: the list covered an
+older default and was never extended when the defaults moved.
+
+The defaults are read from the code and the docs rather than repeated here, so
+a default that changes is caught instead of leaving this test guarding a path
+nothing writes any more.
+"""
+
+import pathlib
+import re
+import subprocess
+
+import pytest
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+
+def _is_ignored(relative_path: str) -> bool:
+    """`git check-ignore` needs a concrete path for a directory-only pattern."""
+    return (
+        subprocess.run(
+            ["git", "check-ignore", "-q", relative_path],
+            cwd=REPO_ROOT,
+            capture_output=True,
+        ).returncode
+        == 0
+    )
+
+
+def test_the_generate_default_is_ignored():
+    source = (REPO_ROOT / "src/lydite/cli/generate.py").read_text()
+    match = re.search(r'Path\("([a-z_]+)"\)', source)
+    assert match, "could not find `lydite generate`'s default output directory"
+    default = match.group(1)
+
+    assert _is_ignored(f"{default}/anything.parquet"), (
+        f"`lydite generate` writes {default}/ by default and .gitignore does "
+        f"not cover it"
+    )
+
+
+def test_the_init_default_is_ignored():
+    source = (REPO_ROOT / "src/lydite/cli/init.py").read_text()
+    match = re.search(r'default="([a-z_]+\.yaml)"', source)
+    assert match, "could not find `lydite init`'s default output file"
+
+    assert _is_ignored(match.group(1)), (
+        f"`lydite init` writes {match.group(1)} by default and .gitignore does "
+        f"not cover it"
+    )
+
+
+@pytest.mark.parametrize("artifact", ["site", "dist", "build", "htmlcov"])
+def test_documented_build_artifacts_are_ignored(artifact):
+    """The commands CONTRIBUTING lists must not dirty the tree either."""
+    assert _is_ignored(f"{artifact}/anything"), f"{artifact}/ is not ignored"
+
+
+def test_check_ignore_reports_negatively_too():
+    """Guard: if `git check-ignore` always said yes, every case above passes."""
+    assert not _is_ignored("src/lydite/__init__.py")
