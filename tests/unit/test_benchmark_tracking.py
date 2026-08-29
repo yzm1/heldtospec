@@ -152,7 +152,7 @@ def test_soak_runner_writes_a_standard_gated_report(
     monkeypatch.setattr(
         soak_runner,
         "run_soak",
-        lambda **_kwargs: ([0.1, 0.2, 0.3], 12.0, 0),
+        lambda **_kwargs: ([0.1, 0.2, 0.3], 12.0, 0, 0.75),
     )
     output = tmp_path / "soak.json"
 
@@ -160,6 +160,8 @@ def test_soak_runner_writes_a_standard_gated_report(
     payload = json.loads(output.read_text(encoding="utf-8"))
     assert payload["metadata"]["profile"] == "soak"
     assert payload["metadata"]["gate_passed"] is True
+    assert payload["metadata"]["duration_seconds"] == pytest.approx(0.75)
+    assert payload["metadata"]["active_duration_seconds"] == pytest.approx(0.6)
     assert {record["name"] for record in payload["results"]} == {
         "soak_pipeline_latency",
         "soak_rss_growth",
