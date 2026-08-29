@@ -17,7 +17,13 @@ network-backed feature, including:
 - HTTP/S, S3, GCS, Azure, database, Delta, or Iceberg data sources;
 - webhook, Slack, Teams, email/SMTP, S3, or Prometheus PushGateway outputs;
 - the `research_source_url_validity` network metric;
-- a third-party plugin that implements network behavior; or
+- `lydite-llm`'s `OpenAIProvider`, which sends the text it is given to
+  OpenAI. That package is published from this repository but installed
+  separately - no extra, including `lydite[all]`, pulls it in - and no
+  registered metric uses it. Despite the name, `reasoning_quality_assessment_llm`
+  contacts nothing; it scores text length locally. The provider only sends data
+  when you construct it yourself in your own code;
+- a plugin, first- or third-party, that implements network behavior; or
 - the optional health server, which listens on the configured interface and
   port rather than making an outbound request.
 
