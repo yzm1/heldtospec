@@ -229,3 +229,6 @@ Thumbs.db
 
 # Temporary workspace files
 .tmp/
+
+# cProfile dumps from `lydite --profile-execution`, written to the CWD
+lydite_profile_*.prof

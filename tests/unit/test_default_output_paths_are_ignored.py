@@ -57,6 +57,22 @@ def test_the_init_default_is_ignored():
     )
 
 
+def test_the_profile_dump_is_ignored():
+    """`--profile-execution` writes a ~200KB .prof into the current directory.
+
+    Profiling from a checkout left a binary in the working tree that git
+    offered to commit, which is the same fault as the two cases above.
+    """
+    source = (REPO_ROOT / "src/lydite/cli/main.py").read_text()
+    match = re.search(r'f"(lydite_profile_)\{[^}]+\}(\.prof)"', source)
+    assert match, "could not find the --profile-execution dump filename"
+    written = f"{match.group(1)}1700000000{match.group(2)}"
+
+    assert _is_ignored(written), (
+        f"`--profile-execution` writes {written} and .gitignore does not cover it"
+    )
+
+
 @pytest.mark.parametrize("artifact", ["site", "dist", "build", "htmlcov"])
 def test_documented_build_artifacts_are_ignored(artifact):
     """The commands CONTRIBUTING lists must not dirty the tree either."""
