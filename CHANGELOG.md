@@ -39,6 +39,28 @@ gate and a TestPyPI rehearsal pass; no release date is committed.
 
 ### Changed
 
+- **The project was renamed to Lydite.** Every public name changed with it:
+
+  | Surface | Before | After |
+  |---|---|---|
+  | Python package | `quivra` | `lydite` |
+  | Console script | `quivra` | `lydite` |
+  | Companion packages | `quivra-stats`, `quivra-ml`, `quivra-llm` | `lydite-stats`, `lydite-ml`, `lydite-llm` |
+  | Plugin entry-point groups | `quivra.metrics`, `quivra.loaders`, `quivra.outputs`, `quivra.scopes`, `quivra.hooks`, `quivra.ingest` | the same six under `lydite.` |
+  | Environment variables | `QUIVRA_*` | `LYDITE_*` |
+  | Schema cache | `~/.cache/quivra/schemas` | `~/.cache/lydite/schemas` |
+  | Local state | `.quivra/baselines`, `.quivra/history.db` | `.lydite/...` |
+  | Default config name | `quivra.yaml` | `lydite.yaml` |
+
+  No compatibility shim is provided and none is planned: no package was ever
+  published under the old name, so there is nothing installed to keep working.
+  A third-party plugin built against `quivra.*` entry points must re-declare
+  them under `lydite.*` to be discovered.
+
+  Entries below this section were written before the rename and were rewritten
+  to the new name along with the rest of the tree. They describe the API as it
+  is named now, not as it was named at the time.
+
 - Data loading, degradation, timeouts, cancellation, required actions, and exit
   precedence now fail closed while preserving independent partial work.
 - Core and satellite packages use a shared, version-aware plugin contract with
