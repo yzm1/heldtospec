@@ -584,8 +584,9 @@ def st_valid_config(draw):
 def _restore_logging_state():
     """Undo any logging reconfiguration a test performs.
 
-    `lydite.log.configure_logging` sets `logger.propagate = False` and installs
-    its own handlers with `basicConfig(force=True)`. That is correct for the CLI
+    Importing `lydite.log` sets `logger.propagate = False` and installs its own
+    handler - at module scope, not in `configure_logging`, which is why nothing
+    has to call anything for this to happen. That is correct for the CLI
     - it stops double-logging through root - and poisonous for a test session:
     `caplog` attaches to the *root* logger, so once a test has run the CLI's
     logging setup, every later test asserting on a warning sees nothing and
@@ -616,7 +617,8 @@ def _restore_logging_state():
     # Both of these are forced, not merely restored. A save-and-restore fixture
     # preserves whatever state it first observed, and by the time any fixture
     # runs the damage is already done - test modules are all imported during
-    # collection, and `configure_logging` runs at import in some of them.
+    # collection, and importing `lydite.log` is enough. Verified directly:
+    # `propagate` is True before the import and False after.
     #
     # Measured across a full run: `propagate` was False and, more subtly, the
     # logger's own level had been raised to 40 (ERROR). A WARNING record is
