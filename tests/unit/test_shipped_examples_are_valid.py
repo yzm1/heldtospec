@@ -70,8 +70,14 @@ def test_every_exclusion_still_exists():
 @pytest.mark.parametrize("relative_path", _candidates())
 def test_the_example_validates(relative_path):
     completed = subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", f"examples/{relative_path}",
-         "--validate-config"],
+        [
+            sys.executable,
+            "-m",
+            "lydite",
+            "-c",
+            f"examples/{relative_path}",
+            "--validate-config",
+        ],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,

@@ -65,7 +65,9 @@ def stubbed_registry():
     )
     with (
         patch("lydite.validator.build_dataset", return_value=frame),
-        patch("lydite.validator.get_all_metrics", return_value={"metric1": MagicMock()}),
+        patch(
+            "lydite.validator.get_all_metrics", return_value={"metric1": MagicMock()}
+        ),
         patch("lydite.validator.get_metric_metadata", return_value=metadata),
     ):
         yield

@@ -169,8 +169,7 @@ def test_the_console_table_is_left_plain(target, monkeypatch):
     from lydite.output import output_registry
 
     writer_cls = output_registry.get(target)
-    try:
+    with suppress(Exception):
+        # Writing may fail on its own terms; what matters is the frame it asked for.
         writer_cls().write(_result([VIOLATION]), {})
-    except Exception:
-        pass
     assert seen == []
