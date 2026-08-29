@@ -27,6 +27,26 @@ OLD_NAME = "quivra"
 DOCUMENTED_HISTORY = {"CHANGELOG.md"}
 
 
+# audit-sweep-exempt: this file names the very string it forbids.
+#
+# A sweep that forbids a token has to contain it, and so does any test
+# documenting the mistake. Such a file marks itself with the token below, so
+# the exemption travels with the file and its reason rather than accumulating
+# in a list somewhere else. Both sweeps in this repository passed until they
+# were committed: `git grep` searches tracked files, so neither could see its
+# own source until it was one.
+SELF_EXEMPT = "audit-sweep-exempt"
+
+
+def _marks_itself_exempt(relative_path: str) -> bool:
+    try:
+        return SELF_EXEMPT in (REPO_ROOT / relative_path).read_text(
+            encoding="utf-8", errors="ignore"
+        )
+    except OSError:  # pragma: no cover - unreadable file
+        return False
+
+
 def _tracked_files_mentioning(name: str) -> set[str]:
     listing = subprocess.run(
         ["git", "grep", "-lIi", name],
@@ -34,7 +54,11 @@ def _tracked_files_mentioning(name: str) -> set[str]:
         capture_output=True,
         text=True,
     )
-    return {line for line in listing.stdout.splitlines() if line}
+    return {
+        line
+        for line in listing.stdout.splitlines()
+        if line and not _marks_itself_exempt(line)
+    }
 
 
 def test_only_the_changelog_still_names_the_old_project():
