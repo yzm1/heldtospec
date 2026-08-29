@@ -345,30 +345,14 @@ def gap_detection(
         )
 
     try:
-        # Parse frequency and tolerance to duration
-        # Polars duration strings are like '1h', '1d'.
-        # We can use pl.duration() but it takes kwargs.
-        # Or we can just use the string in expressions if supported.
-        # diff() returns duration.
-        # We want to check if diff > frequency + tolerance.
-
-        # We need to sort first
+        # A gap is a consecutive difference longer than `frequency + tolerance`.
+        # Sorting first is what makes `.diff()` mean "time since the previous
+        # row" rather than "difference from whatever row happened to precede
+        # this one".
         sorted_df = df.sort(col_name)
 
-        # Calculate diffs
-        # shift(1) to get previous value
-        # diff = col - col.shift(1)
-
-        # We can use pl.col(col_name).diff() directly.
-
-        # We need to compare duration with frequency.
-        # Polars doesn't easily parse '1h' to duration in python side without helper,
-        # but we can use it in expressions?
-        # Actually, we can use pl.duration(hours=1) etc, but parsing '1h' is manual.
-        # However, we can use `pl.col("diff") > pl.duration(...)` if we parse it.
-
-        # Let's try to rely on Polars string duration parsing if possible, or implement simple parser.
-        # Simple parser for '1h', '1d', '15m', '30s'.
+        # A duration like '1h' has to be parsed here: `pl.duration()` takes
+        # keyword units, and Polars will not read a duration string from Python.
 
         def parse_duration_string(s: str) -> pl.Expr:
             """Parse '1h', '15m', '5ms' and friends into a Polars duration.
@@ -419,11 +403,6 @@ def gap_detection(
         tol_dur = parse_duration_string(tolerance) if tolerance else pl.duration()
 
         threshold = freq_dur + tol_dur
-
-        # Calculate gaps
-        # We need to collect to check diffs effectively or use expressions.
-        # Using expressions:
-        # count where diff > threshold
 
         gap_count = (
             sorted_df.select(pl.col(col_name).diff().alias("diff"))
