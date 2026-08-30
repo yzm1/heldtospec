@@ -444,6 +444,7 @@ def _handle_validate_config_only(args: Namespace, config: RootConfig) -> None:
     """Validate every rule that does not require reading source data."""
     if not getattr(args, "validate_config_only", False):
         return
+    from ..validation.codes import ValidationErrorCode
     from ..validation.models import ValidationIssue
     from ..validator import validate_analysis_task, validate_outputs
 
@@ -454,6 +455,35 @@ def _handle_validate_config_only(args: Namespace, config: RootConfig) -> None:
     for task in config.analysis_tasks:
         validate_analysis_task(task, {}, dataset_names, issues)
     validate_outputs(config, issues)
+
+    # The planner checks things this path does not, most importantly that each
+    # metric's required arguments are reachable. `cardinality_ratio` needs a
+    # parent table and gets one only when the task declares `references:`;
+    # without it the run stops with "cannot call metric ... missing a required
+    # argument: 'references'", while --validate-config reported the config as
+    # fine. A shipped example carried exactly that fault.
+    #
+    # `inspect_sources=False` keeps this from reading any data, which is the
+    # contract of this command. Only ConfigError is collected: anything else
+    # is not a verdict about the config, and this path must not turn an
+    # unrelated fault into a validation failure.
+    if not issues:
+        from ..planning import build_execution_plan
+
+        try:
+            build_execution_plan(
+                config,
+                output_actions=(),
+                degradation_mode="strict",
+                inspect_sources=False,
+            )
+        except ConfigError as error:
+            issues.append(
+                ValidationIssue(
+                    code=ValidationErrorCode.CONFIG_INVALID,
+                    message=str(error),
+                )
+            )
 
     if issues:
         console.print("[red]✗ Config validation failed[/red]")
