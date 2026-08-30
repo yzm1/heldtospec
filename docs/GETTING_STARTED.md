@@ -23,7 +23,14 @@ pip install -e .
 
 ### Optional Features
 
-Lydite has optional packages for ML and LLM metrics.
+Lydite has optional packages for ML and LLM metrics. They live in this
+repository under `packages/` and are **not published to PyPI**, so the
+commands below need a source checkout — `pip install lydite` alone does not
+provide them, and neither does `lydite[all]`, whose extras cover optional
+*dependencies* rather than these distributions.
+
+Without them, `linreg_r2` and the LLM metrics are simply absent from the
+registry; a config naming one fails with `Metric '<name>' not found`.
 
 **ML Metrics (scikit-learn, etc.):**
 ```bash
