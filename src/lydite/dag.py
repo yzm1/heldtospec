@@ -1,5 +1,6 @@
 """Dataset loading and join-DAG execution."""
 
+import functools
 from concurrent.futures import Executor
 
 import polars as pl
@@ -36,6 +37,29 @@ def _split_join_key(alias_dot_col: str, key_role: str) -> tuple[str, str]:
     return alias, column
 
 
+def _load_one_with_alias(
+    source: Source,
+    *,
+    retry_policy: RetryPolicy | None,
+    sampling_config: SamplingConfig | None,
+) -> tuple[str, pl.LazyFrame]:
+    """Load one source and keep its alias.
+
+    Module level, not nested inside `_load_frames`, because under `--parallel`
+    this is submitted to a ProcessPoolExecutor and a closure cannot be pickled:
+    a dataset with two or more files died with "Can't get local object
+    '_load_frames.<locals>.load_with_alias'" and exit 5, while the same config
+    ran fine serially. The executor is only passed when `len(dataset.files) > 1`,
+    so the crash needed a multi-file dataset -- a join -- to appear at all.
+    """
+    frame = load_source(
+        source,
+        retry_policy=retry_policy,
+        sampling_config=sampling_config,
+    )
+    return source.alias, frame
+
+
 def _load_frames(
     dataset: DataSourceDefinition,
     resilience: ResilientExecutor,
@@ -46,13 +70,11 @@ def _load_frames(
 ) -> dict[str, pl.LazyFrame]:
     """Load every available source and retain its declared alias."""
 
-    def load_with_alias(source: Source) -> tuple[str, pl.LazyFrame]:
-        frame = load_source(
-            source,
-            retry_policy=retry_policy,
-            sampling_config=sampling_config,
-        )
-        return source.alias, frame
+    load_with_alias = functools.partial(
+        _load_one_with_alias,
+        retry_policy=retry_policy,
+        sampling_config=sampling_config,
+    )
 
     try:
         results = resilience.map(
