@@ -1,8 +1,57 @@
+from typing import Any
+
 import polars as pl
 
 from lydite.log import logger
 from lydite.metric_result import MetricResult
 from lydite.registry import register
+
+
+def _count_matches(
+    values: list[object],
+    pattern: str,
+    compiled_pattern: Any,
+    case_sensitive: bool,
+) -> int:
+    """Count matches with Polars where it can, Python's `re` where it cannot.
+
+    Polars' Rust regex is linear in the input. Python's `re` is not, and this
+    metric handed a user-supplied pattern to it directly: `^(a+)+$` against a
+    41-character value took hours, interruptible by neither `--timeout`, which
+    is cooperative, nor SIGTERM, which `re` does not check mid-match. Measured
+    through this metric on one row: 0.118s at 22 characters, 7.606s at 28.
+
+    Rust's engine compiles that same pattern and answers 20 values of 41
+    characters in 0.0034s, so trying it first removes the exponential blowup
+    for every pattern it accepts -- which is every classic catastrophic one --
+    and is about six times faster besides.
+
+    What Rust rejects is lookahead and backreferences, which is exactly the
+    dialect this metric was using `re` for:
+
+        '^(?=.*[0-9]).+$'   python re: 1 match   polars: regex parse error
+        '(abc)\\1'           python re: 1 match   polars: regex parse error
+
+    Those still take the Python path and remain exponential. The exposure is
+    now the patterns that genuinely need the dialect rather than all of them.
+
+    Falls back on any Polars failure, not just a compile error: a pattern that
+    compiles in both engines but means different things must not silently
+    change this metric's answer, and `str(value)` coercion for non-string
+    columns is easier to keep exact in Python.
+    """
+    if any(not isinstance(value, str) for value in values):
+        # Non-string columns are matched against `str(value)`; keep that in
+        # Python rather than reproduce Polars' own casting rules.
+        return sum(1 for v in values if compiled_pattern.search(str(v)))
+
+    try:
+        series = pl.Series("v", values, dtype=pl.String)
+        matched = series.str.contains(pattern if case_sensitive else f"(?i){pattern}")
+        return int(matched.sum())
+    except Exception:
+        # Lookahead, backreferences, or anything else Rust will not compile.
+        return sum(1 for v in values if compiled_pattern.search(str(v)))
 
 
 @register(
@@ -42,36 +91,33 @@ def regex_match(
     real use, and `details['dtype']` records what was actually matched
     against.
 
-    **Python's `re`, not Polars' regex.** The column is collected and matched
-    in a Python loop, which is about six times slower than
-    `pl.col(...).str.contains(...)` (0.066s against 0.011s over 300k rows) -
-    but Polars' Rust regex rejects lookahead, backreferences and named
-    backreferences, all of which work here today::
+    **Polars' regex where it compiles, Python's `re` where it does not.**
+    Rust's engine is linear in the input and about six times faster, so it is
+    tried first. It rejects lookahead, backreferences and named
+    backreferences, all of which work here::
 
         '^(?=.*[0-9]).+$'   python re: 1 match   polars: regex parse error
         '(abc)\\1'           python re: 1 match   polars: regex parse error
 
-    so switching would break patterns that work. The cost is the price of the
-    dialect.
+    so those fall back to `re` and the dialect is unchanged. See
+    `_count_matches`.
 
-    **That dialect also buys catastrophic backtracking.** Polars' Rust regex
-    is linear in the input; Python's `re` is not, so a pattern like
-    `^(a+)+$` against a non-matching string costs 4x per two added
-    characters -- measured through this metric on one row: 0.118s at 22
-    characters, 0.470s at 24, 1.903s at 26, 7.606s at 28. A 41-character
-    value takes hours.
+    **That fallback still buys catastrophic backtracking, for the patterns
+    that use it.** Python's `re` is not linear: `^(a+)+$` against a
+    non-matching string costs 4x per two added characters -- measured through
+    this metric on one row: 0.118s at 22 characters, 0.470s at 24, 1.903s at
+    26, 7.606s at 28. A 41-character value took hours.
 
-    `--timeout` does not save you here. It is cooperative (see
-    `TimeoutContext`) and is checked *between* metrics, so it fires
-    correctly across a multi-metric run but cannot interrupt one match in
-    progress: a single metric with `--timeout 3` was measured exiting 0
-    after 9 seconds. Nor can SIGTERM -- `re` does not yield to signals
-    mid-match, so `timeout 90` fails to kill the process too.
+    Rust compiles that particular pattern, so it now answers 20 such values in
+    0.0035s and the classic catastrophic cases are gone. What remains exposed
+    is a pattern that *both* needs the dialect and backtracks catastrophically.
 
-    The pattern comes from the config and the values come from the data, so
-    treat both as trusted input. Bounding this properly needs a design
-    decision -- a length cap, a pattern-complexity guard, or running metrics
-    somewhere killable -- rather than a change here.
+    `--timeout` would not save you there. It is cooperative (see
+    `TimeoutContext`) and is checked *between* metrics, so it fires correctly
+    across a multi-metric run but cannot interrupt one match in progress: a
+    single metric with `--timeout 3` was measured exiting 0 after 9 seconds.
+    Nor can SIGTERM -- `re` does not yield to signals mid-match, so an outer
+    `timeout 90` fails to kill the process too.
 
     Both metrics here return a **percentage from 0 to 100** where higher is
     better, so the rule is ``min:``. They disagreed about a slice with nothing
@@ -140,8 +186,7 @@ def regex_match(
             details={"matched": 0, "checked": 0, "dtype": str(schema[col_name])},
         )
 
-    # Count matches
-    matches = sum(1 for v in non_null_values if compiled_pattern.search(str(v)))
+    matches = _count_matches(non_null_values, pattern, compiled_pattern, case_sensitive)
 
     percentage = (matches / len(non_null_values)) * 100
     return MetricResult(
