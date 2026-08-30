@@ -84,6 +84,22 @@ def verify_contract(contract_path: Path, data_path: Path) -> int:
     except ConfigError as e:
         console.print(Panel(f"[red]Contract load failed:[/red] {e}", style="red"))
         return ExitCode.CONFIG_ERROR
+    except FileNotFoundError as e:
+        # `lint` and `docs` gained this handler when a missing contract was
+        # found to exit 5; `verify` did not, because the parser raises the
+        # builtin FileNotFoundError and only ConfigError was caught here. It
+        # escaped to main(), which had no handler, so Python printed a
+        # traceback and exited 1 -- close enough to the other two that the
+        # test asserting all three agree passed for the wrong reason. Adding a
+        # top-level handler to main() turned that 1 into a 5 and exposed it.
+        console.print(
+            Panel(
+                f"[red]✗ {e}[/red]",
+                title="Contract Verification Error",
+                border_style="red",
+            )
+        )
+        return ExitCode.CONFIG_ERROR
 
     # Generate checks
     # Use a generic dataset name since we are verifying a single file

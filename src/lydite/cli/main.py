@@ -833,14 +833,45 @@ def main() -> None:
     completion_exit_code = handle_completion_commands(args)
     if completion_exit_code is not None:
         sys.exit(completion_exit_code)
-    redact = _configure_cli_environment(args)
-    _dispatch_subcommand(args)
-    _configure_file_cache(args)
-    final_config = _load_root_config(args, parser)
-    _apply_config_logging(args, final_config, redact=redact)
-    _reject_empty_validation_config(args, final_config)
-    _handle_pre_execution_actions(args, final_config)
-    _run_pipeline_command(args, final_config)
+
+    # Everything below `_run_pipeline_command`'s own handler used to be
+    # unprotected. Plugin discovery happens in `_handle_pre_execution_actions`,
+    # before it, so a third-party plugin that fails the compatibility check
+    # raised PluginCompatibilityError straight out of main(): the user got a
+    # raw Python traceback and exit 1, rather than the PLUGIN_ERROR (7) that
+    # the exception is already mapped to. `_load_root_config` had its own
+    # handler, which is why config faults looked clean and this did not.
+    #
+    # `sys.exit` raises SystemExit, which derives from BaseException, so the
+    # normal exits above and the inner handler's own exits pass through here
+    # untouched.
+    try:
+        redact = _configure_cli_environment(args)
+        _dispatch_subcommand(args)
+        _configure_file_cache(args)
+        final_config = _load_root_config(args, parser)
+        _apply_config_logging(args, final_config, redact=redact)
+        _reject_empty_validation_config(args, final_config)
+        _handle_pre_execution_actions(args, final_config)
+        _run_pipeline_command(args, final_config)
+    except LyditeError as error:
+        logger.critical("Lydite Error: %s", error)
+        print_error(
+            format_config_error(
+                message=str(error),
+                suggestion="Check your configuration file",
+            )
+        )
+        sys.exit(_exit_code_for(error))
+    except Exception as error:
+        logger.critical("Unexpected critical error: %s", error, exc_info=True)
+        print_error(
+            format_config_error(
+                message=f"Unexpected error: {error}",
+                suggestion="This may be a bug. Please report it with the log output.",
+            )
+        )
+        sys.exit(ExitCode.UNEXPECTED_ERROR)
 
 
 if __name__ == "__main__":
