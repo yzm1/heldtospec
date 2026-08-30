@@ -1,0 +1,92 @@
+# Roadmap
+
+What is still worth doing, and what has been decided against. Salvaged from
+`docs/TASK_TRACKER.md`, a 2,365-line tracker removed in `9a6fae7` as obsolete
+internal documentation.
+
+That tracker held 1,348 tasks: 1,053 marked completed and 295 not. Its status
+column had gone stale — a dozen "not-started" entries were demonstrably done,
+including the CI workflows, Dependabot, CodeQL and `SECURITY.md`. **Every status
+below was verified against the repository rather than carried over.**
+
+Anything not listed here was dropped. That is roughly 90 speculative
+integrations (Snowflake, BigQuery, Kafka, HDFS, SFTP, Vault, OpenTelemetry,
+async execution, checkpoint/resume, orchestrator packages) and nine
+announcement chores (tweet with a demo GIF, post to r/Python, submit to Python
+Weekly). They are recoverable from `git show 9a6fae7^:docs/TASK_TRACKER.md` if
+any turn out to be wanted.
+
+## Open
+
+### Security
+
+The remaining security work, with what is already true stated plainly so the
+gaps are visible.
+
+| Item | Status |
+|---|---|
+| Static security scan of our own code (`bandit`) | **Open.** CodeQL runs, which overlaps but is not the same tool. |
+| Path traversal in file handling | **Open.** No `is_relative_to` or equivalent guard found in `ingest/`. A config naming `../../etc/passwd` is not refused. |
+| Size limits on remote reads | **Open.** No `Content-Length` check or byte cap; a remote source can be arbitrarily large. |
+| Content-type validation for remote files | **Open.** |
+| File permissions on written output | **Open.** Results are written with the process umask. |
+| ReDoS in `regex_match` | **Found, measured, documented, not fixed.** A config regex hits exponential backtracking — 0.118s at 22 characters, 7.606s at 28, hours at 41 — that neither `--timeout` nor SIGTERM can interrupt. See the `regex_match` docstring. This was task 24.4.20 in the old tracker, never started, and was rediscovered independently in the August 2026 audit. |
+| Incident response plan | **Open.** `SECURITY.md` documents private vulnerability reporting; there is no plan for what happens after a report. |
+| Dependency vulnerability scan | **Done** — `pip-audit` runs in CI. |
+| SBOM generation | **Done** — CycloneDX in CI. |
+| Credential handling audit | **Done** — passwords, webhook URLs and connection strings verified redacted across `--show-resolved`, `--plan`, logs at DEBUG, all seven output formats and failure paths. |
+| Secrets redaction in logs | **Done** — `errors.redact_url_in_message`, after a failed webhook was found logging the token that is its whole credential. |
+| YAML code injection | **Done** — `yaml.safe_load` throughout; no `eval`, `exec`, `pickle.load` or `shell=True` anywhere in `src/`. |
+| SQL injection | **Done** — no query built by string concatenation. |
+| I/O timeouts | **Done** — 23 timeout call sites across ingest and output. |
+| Security policy | **Done** — `SECURITY.md`, with GitHub private vulnerability reporting preferred. |
+
+### Documentation
+
+| Item | Status |
+|---|---|
+| Publish the docs site | **Open.** `mkdocs build --strict` runs in CI and the result is discarded — no `gh-deploy` or Pages step anywhere in `.github/workflows/`. The documentation exists and nobody can read it. |
+| Usage examples in docstrings for key functions | **Partly done.** `lydite.validate` carries a worked example; most do not. |
+| Auto-generated API reference from docstrings | **Done** — mkdocstrings, with `::: lydite.api` directives under `docs/api/`. |
+| Docstrings on every public API function | **Done** — all 46 names in `__all__` have one, checked by walking the module. |
+
+### Test coverage
+
+| Item | Status |
+|---|---|
+| Coverage analysis, and tests for uncovered branches in `config.py`, `ingest.py`, `evaluator.py`, `validator.py` | **Open.** Worth doing branch by branch rather than chasing a percentage. |
+| Mutation testing (`mutmut`) to verify test quality | **Open.** More valuable here than more coverage: this suite has had several tests that passed for the wrong reason. |
+| Large-file handling (>1GB) | **Open.** |
+| Concurrent execution scenarios | **Partly done** — `--parallel` is now swept against serial across every shipped example, and library reuse is tested across threads. |
+| Coverage enforced in CI | **Done**, and better than asked: `diff-cover --fail-under=95` on changed lines rather than a global floor. |
+| Edge cases: empty files, single row, all nulls | **Done** — six registry-driven property sweeps cover NaN, nulls, row order, degenerate columns, numeric dtypes and large offsets. |
+| Metric edge cases (division by zero) | **Done.** |
+
+### Correctness and consistency
+
+Not from the old tracker. These are open questions found during the August 2026
+audit and recorded here so they are not lost.
+
+| Item | Detail |
+|---|---|
+| Three implementations answer "can this config run?" | `--validate-config` and `doctor -c` now share `collect_config_issues`, but `--plan` still uses `DryRunExecutor` and disagrees with both. |
+| Exit 2 means two things | `DATA_ERROR` and an argparse usage error. Documented, and it misled this audit six separate times. |
+| A missing column exits 3 or 1 | `contract verify` calls it a violation, a run calls it a config error. Both defensible, now documented. |
+| `ConfigError` raised during task execution surfaces as exit 4 | With tracebacks, rather than exit 1. Reaching a clean exit 1 means reworking how the pipeline wraps task exceptions. |
+| `evaluator.py` is at exactly 900 of 900 lines | The next line added to it fails the maintainability gate. |
+
+### Release readiness
+
+| Item | Status |
+|---|---|
+| Rename | Known, in hand. Blocks publication. |
+| Publish `lydite-ml` and `lydite-llm` | Blocked on the rename. Documented as source-only until then. |
+| Backward-compatibility cleanup for a clean first release | **Open.** Deprecated view-strategy names, v0.1 config support, deprecated metric aliases. Cheaper to remove before there are users than after. |
+| `pre-commit install` in this checkout | **Open.** The hooks are configured and not installed, which is how formatting debt reached two commits. |
+
+## Conventions
+
+An item is **Done** only when something in the repository demonstrates it — a
+test, a workflow step, a guard. "It looks right" is not a status.
+
+When an item moves, the commit that moves it says which test or file proves it.

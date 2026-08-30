@@ -42,6 +42,7 @@ python -m ruff check .
 python -m ruff format --check .
 python -m mypy src/ packages/*/src/
 python -m pytest tests/ -W error
+python -m pytest packages/*/tests -W error   # the shipped extension packages
 python tools/check_todos.py
 python tools/check_maintainability.py
 python -m mkdocs build --strict

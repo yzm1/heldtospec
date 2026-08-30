@@ -189,6 +189,7 @@ nav:
       - Output: api/output.md
 
   - Development:
+      - Roadmap: ROADMAP.md
       - Contributing: https://github.com/yzm1/lydite/blob/main/CONTRIBUTING.md
       - Development Setup: DEVELOPMENT.md
       - Maintenance Policy: MAINTENANCE.md

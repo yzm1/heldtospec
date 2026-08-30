@@ -37,10 +37,21 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
+          # The three shipped distributions under packages/ have 91 tests of
+          # their own that nothing ran: this job tested `tests/` only, and the
+          # lint job type-checks `packages/*/src/` without executing anything.
+          # They were green, but nothing would have noticed if they stopped
+          # being. `[dev]` already pulls scipy through `lydite[...,stats]`, so
+          # scikit-learn for lydite-ml is the only dependency this adds.
+          pip install -e packages/lydite-llm -e packages/lydite-ml -e packages/lydite-stats
 
       - name: Run tests
         run: |
           pytest tests/ -W error -v --tb=short --junitxml=test-results-${{ matrix.python-version }}.xml
+
+      - name: Run the shipped extension packages' own tests
+        run: |
+          pytest packages/*/tests -W error -q --tb=short
 
       - name: Upload test results
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
