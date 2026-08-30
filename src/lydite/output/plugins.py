@@ -10,7 +10,7 @@ from rich.table import Table
 from rich.text import Text
 
 from ..api import ValidationResult
-from ..errors import _redact_url
+from ..errors import _redact_url, redact_url_in_message
 from .base import OutputTarget
 from .processing import results_with_status
 from .registry import register_output
@@ -348,9 +348,19 @@ class HttpOutput(OutputTarget):
             response.raise_for_status()
             console.print(_ok(f"Results sent to webhook: {_redact_url(url)}"))
         except Exception as e:
-            # The exception text routinely embeds the full URL, so it is
-            # redacted too - and `exc_info=True` is dropped for the same
-            # reason: the traceback carried the tokenised URL a third time.
-            detail = str(e).replace(url, _redact_url(url))
+            # The exception text routinely embeds the URL, so it is redacted
+            # too - and `exc_info=True` is dropped for the same reason: the
+            # traceback carried the tokenised URL a third time.
+            #
+            # Replacing the whole URL is not enough. urllib3 splits it across
+            # the message and prints only the path:
+            #
+            #   HTTPSConnectionPool(host='h', port=9): Max retries exceeded
+            #   with url: /hook/<token>
+            #
+            # so the literal replace matched nothing and the token -- the
+            # entire credential for a webhook -- survived into the log, and
+            # into CI output that is public for most open-source projects.
+            detail = redact_url_in_message(str(e), url)
             console.print(Text(f"\u2717 Failed to send webhook: {detail}", style="red"))
             logger.error("Webhook failed: %s", detail)

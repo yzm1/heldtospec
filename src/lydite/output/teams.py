@@ -8,7 +8,7 @@ import requests
 
 from .. import __version__
 from ..api import ValidationResult
-from ..errors import _redact_url
+from ..errors import _redact_url, redact_url_in_message
 from .base import OutputTarget
 from .processing import sampling_notice
 from .registry import register_output
@@ -86,6 +86,9 @@ class TeamsOutput(OutputTarget):
 
     def write(self, result: ValidationResult, config: dict[str, Any]) -> None:
         """Send validation results to Teams via webhook."""
+        # Bound before the try so the handler can redact with it even when
+        # `_get_webhook_url` is what raised.
+        webhook_url = ""
         try:
             # 1. Validate configuration
             webhook_url = self._get_webhook_url(config)
@@ -102,8 +105,13 @@ class TeamsOutput(OutputTarget):
             self._send_webhook(webhook_url, payload, config)
 
         except Exception as e:
-            # Output failures shouldn't break validation
-            logger.error(f"Failed to send Teams notification: {e}")
+            # Output failures shouldn't break validation. Redacted because
+            # this catches everything, including exceptions whose text embeds
+            # the webhook URL -- this path had no redaction at all.
+            logger.error(
+                "Failed to send Teams notification: %s",
+                redact_url_in_message(str(e), webhook_url),
+            )
 
     def _get_webhook_url(self, config: dict[str, Any]) -> str:
         """Extract and validate webhook URL from config."""
@@ -407,10 +415,10 @@ class TeamsOutput(OutputTarget):
             # ERROR line, the one visible at default level, carried the token.
             logger.error(
                 "Failed to send Teams notification: %s",
-                str(e).replace(webhook_url, masked_url),
+                redact_url_in_message(str(e), webhook_url),
             )
         except Exception as e:
             logger.error(
                 "Unexpected error sending Teams notification: %s",
-                str(e).replace(webhook_url, masked_url),
+                redact_url_in_message(str(e), webhook_url),
             )

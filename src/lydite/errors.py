@@ -771,3 +771,37 @@ def _mask_credentials(connection_string: str) -> str:
             flags=re.IGNORECASE,
         )
     return masked
+
+
+def redact_url_in_message(message: str, url: str) -> str:
+    """Strip a webhook URL out of an error message, whole or in pieces.
+
+    `_redact_url` handles a URL on its own. This handles a message that
+    embeds one, which is where the leaks were: urllib3 reports the host and
+    the path separately and prints only the path --
+
+        HTTPSConnectionPool(host='h', port=9): Max retries exceeded with
+        url: /services/T0/B0/<token>
+
+    -- so replacing the whole URL matched nothing. For a webhook the path is
+    the entire credential, and these messages reach logs that are public for
+    most open-source projects' CI.
+
+    Three plugins each had their own inadequate guard: a whole-URL replace
+    (webhook, teams), a `str(e).startswith("http")` test that never fired
+    because the message starts with "HTTPSConnectionPool" (slack), and no
+    redaction at all (teams' other path).
+    """
+    from urllib.parse import urlsplit
+
+    # `"abc".replace("", x)` inserts x between every character, so an empty
+    # url -- the case where the config never supplied one -- would shred the
+    # message it is meant to protect. There is nothing to redact then anyway.
+    if not url:
+        return message
+
+    redacted = message.replace(url, _redact_url(url))
+    path = urlsplit(url).path
+    if len(path) > 1:
+        redacted = redacted.replace(path, "/...")
+    return redacted
