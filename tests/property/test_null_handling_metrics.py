@@ -164,3 +164,63 @@ def test_row_order_does_not_change_an_aggregate(metric_name):
         return
 
     assert value(ordered) == value(shuffled)
+
+
+#: The same values in each numeric type a real column plausibly arrives as.
+#: Every sweep in this file used Float64 until now, so a metric that assumed
+#: floats would have passed all of them while failing on an integer column --
+#: and integer columns are at least as common in real data.
+EQUIVALENT_DTYPES = {
+    "Int64": pl.Int64,
+    "Int32": pl.Int32,
+    "Float32": pl.Float32,
+}
+
+
+@pytest.mark.parametrize("dtype_name", sorted(EQUIVALENT_DTYPES))
+@pytest.mark.parametrize("metric_name", NUMERIC_METRICS)
+def test_the_same_numbers_answer_the_same_in_any_numeric_dtype(metric_name, dtype_name):
+    """1, 2, 3 is the same data whether it arrives as Int64 or Float64."""
+    values = [1, 2, 3, 4, 5, 5, 7, 8, 9, 10]
+    as_float = pl.LazyFrame(
+        {"col": [float(v) for v in values]}, schema={"col": pl.Float64}
+    )
+    as_other = pl.LazyFrame(
+        {"col": [float(v) for v in values]}
+        if "Float" in dtype_name
+        else {"col": values},
+        schema={"col": EQUIVALENT_DTYPES[dtype_name]},
+    )
+
+    def answer(frame):
+        result = _REGISTRY[metric_name].callable(frame)
+        return ("error",) if result.error else ("value", result.value)
+
+    expected, actual = answer(as_float), answer(as_other)
+    assert expected[0] == actual[0], f"{metric_name}: {expected} vs {actual}"
+    if expected[0] == "value" and isinstance(expected[1], (int, float)):
+        assert math.isclose(float(expected[1]), float(actual[1]), rel_tol=1e-6), (
+            f"{metric_name}: Float64={expected[1]} {dtype_name}={actual[1]}"
+        )
+
+
+def test_standard_deviation_survives_a_large_offset():
+    """Adding a constant must not move the spread.
+
+    A naive one-pass variance loses catastrophic precision here -- the classic
+    numerical defect in this metric. Polars is exact to the last bit at an
+    offset of 1e15, and this pins that rather than assuming it.
+    """
+    import statistics
+
+    base = [1.0, 2.0, 3.0, 4.0, 5.0]
+    expected = statistics.stdev(base)
+
+    for offset in (0.0, 1e6, 1e9, 1e12, 1e15):
+        shifted = [value + offset for value in base]
+        result = _REGISTRY["column_stddev"].callable(pl.LazyFrame({"col": shifted}))
+
+        assert result.error is None
+        assert math.isclose(result.value, expected, rel_tol=1e-9), (
+            f"offset {offset:g}: {result.value} != {expected}"
+        )
