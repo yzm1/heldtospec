@@ -167,6 +167,17 @@ def create_plugin(plugin_name: str, output_dir: str | None = None) -> int:
 
         return 0
 
+    except OSError as e:
+        # An unwritable or missing output directory is the user's situation,
+        # not a bug. `logger.exception` printed a shutil.copytree traceback
+        # above a message that already read "Error creating plugin: [Errno 2]
+        # No such file or directory: '/proc/nope'" -- everything the traceback
+        # said, without inviting a bug report. The detail stays available at
+        # debug level.
+        console.print(f"[bold red]Error creating plugin:[/bold red] {e}")
+        logger.debug("Plugin creation failed", exc_info=True)
+        return 1
+
     except Exception as e:
         console.print(f"[bold red]Error creating plugin:[/bold red] {e}")
         logger.exception("Plugin creation failed")
