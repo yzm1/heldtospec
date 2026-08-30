@@ -9,6 +9,7 @@ from lydite.cli.doctor import (
     check_environment,
     run_doctor,
 )
+from lydite.config.models import RootConfig
 from lydite.errors import ConfigError
 
 
@@ -61,8 +62,14 @@ def test_check_config_valid_quiet(mock_console, tmp_path):
     config_file = tmp_path / "test_config.yaml"
     config_file.touch()
 
+    # A real RootConfig, not `MagicMock(datasets=[], checks=[])`. Those two
+    # attribute names come from the old summary code that doctor.py records as
+    # never having existed on RootConfig, so the mock described a shape the
+    # program never produced. It survived only while `check_config` did
+    # nothing with the config beyond loading it; now that it validates one,
+    # a mock reports itself invalid ("MagicMock is not JSON serializable").
     with patch("lydite.cli.doctor.load_configs_from_paths") as mock_load:
-        mock_load.return_value = MagicMock(datasets=[], checks=[])
+        mock_load.return_value = RootConfig()
         check_config(mock_console, str(config_file), quiet=True)
 
     mock_console.print.assert_not_called()

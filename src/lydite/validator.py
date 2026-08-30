@@ -659,3 +659,47 @@ def validate_metric_capabilities(
                 f"(Missing: {missing_names}) which are not provided "
                 f"by scope '{task.scope}' (provides {provided_names})."
             )
+
+
+def collect_config_issues(config: "RootConfig") -> list["ValidationIssue"]:
+    """Every fault checkable without reading source data.
+
+    Extracted so `--validate-config` and `lydite doctor -c` cannot answer the
+    same question differently. `doctor` loaded the config and called that
+    validation -- "We try to load the config which implicitly validates it" --
+    but loading only checks schema and structure. It printed "Configuration is
+    valid!" for a config naming a metric that does not exist and for one using
+    an unknown scope, both of which `--validate-config` rejects and both of
+    which fail at run time. The command someone runs to diagnose their setup
+    was the least thorough of the three.
+
+    `inspect_sources=False` keeps the planner from reading data, which is what
+    makes this safe for both callers. Only ConfigError is collected: anything
+    else is not a verdict about the config.
+    """
+    from .planning import build_execution_plan
+    from .validation.codes import ValidationErrorCode
+    from .validation.models import ValidationIssue
+
+    issues: list[ValidationIssue] = []
+    dataset_names = [source.name for source in config.data_sources]
+    for task in config.analysis_tasks:
+        validate_analysis_task(task, {}, dataset_names, issues)
+    validate_outputs(config, issues)
+
+    if not issues:
+        try:
+            build_execution_plan(
+                config,
+                output_actions=(),
+                degradation_mode="strict",
+                inspect_sources=False,
+            )
+        except ConfigError as error:
+            issues.append(
+                ValidationIssue(
+                    code=ValidationErrorCode.CONFIG_INVALID,
+                    message=str(error),
+                )
+            )
+    return issues

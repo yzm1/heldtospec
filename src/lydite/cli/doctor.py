@@ -139,8 +139,26 @@ def check_config(
         return True
 
     try:
-        # We try to load the config which implicitly validates it
+        # Loading checks schema and structure only. It reported
+        # "Configuration is valid!" for a config naming a metric that does not
+        # exist and for one using an unknown scope -- both rejected by
+        # `--validate-config`, both failing at run time. The command someone
+        # runs to diagnose their setup was the least thorough of the three, so
+        # it now asks the same question through the same function.
+        from ..metric_loader import discover_and_load_all_metrics
+        from ..validator import collect_config_issues
+
         config = load_configs_from_paths([Path(config_path)])
+        discover_and_load_all_metrics(current_config=config)
+        issues = collect_config_issues(config)
+
+        if issues:
+            console.print("[bold red]❌ Configuration invalid:[/bold red]")
+            for issue in issues:
+                console.print(f"  [red]•[/red] {issue.message}")
+                if issue.suggestion:
+                    console.print(f"    [dim]{issue.suggestion}[/dim]")
+            return True
 
         if not quiet:
             console.print("[bold green]✅ Configuration is valid![/bold green]")
