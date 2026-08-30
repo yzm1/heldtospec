@@ -34,15 +34,34 @@ def test_the_fixture_directory_is_where_this_test_thinks_it_is():
 
 @pytest.mark.parametrize("name", VALID)
 def test_valid_fixtures_load_and_validate(name):
+    """The same question `--validate-config` asks, asked the same way.
+
+    This used to call `discover_and_load_all_metrics()` with no config and
+    then `validate_config`, which is weaker than the CLI in two ways, and two
+    fixtures filed as valid were rejected by it:
+
+      * `valid_full_featured.yaml` declared `metric_packages:
+        [metrics.basic_stats, metrics.completeness]`, neither importable --
+        the modules are `lydite.metrics.*`. Passing the config to the loader
+        is what attempts them, so the declaration was never tried here and
+        the CLI exited 7, PLUGIN_ERROR.
+      * `valid_column_metrics.yaml` used `row_count` in four column rules.
+        It reads the whole slice: "requires slice input and cannot be used in
+        a column-specific rule".
+
+    `collect_config_issues` is the function behind both `--validate-config`
+    and `lydite doctor -c`, so a fixture that passes here now passes there.
+    """
     from lydite.cli.config_loader import load_configs_from_paths
     from lydite.metric_loader import discover_and_load_all_metrics
-    from lydite.validator import validate_config
+    from lydite.validator import collect_config_issues
 
-    discover_and_load_all_metrics()
     config = load_configs_from_paths([FIXTURES / name])
-    result = validate_config(config)
+    discover_and_load_all_metrics(current_config=config)
 
-    errors = [i for i in result.errors if i.severity == "error"]
+    issues = collect_config_issues(config)
+
+    errors = [i for i in issues if i.severity == "error"]
     assert not errors, f"{name} is filed as valid but reports: {errors[0].message}"
 
 

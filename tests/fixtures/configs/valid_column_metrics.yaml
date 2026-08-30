@@ -22,21 +22,23 @@ estimators:
       # Literal match: exact column names
       - cols: [id]
         metrics:
-          - row_count
+          # `row_count` reads the whole slice and cannot be a column rule --
+          # "requires slice input and cannot be used in a column-specific
+          # rule". It stays in `default_metrics` above, which is a slice
+          # context, and is replaced here by a metric that reads one column.
+          - column_null_percentage
           - column_uniqueness_percentage
           - column_cardinality
 
       # Literal match: multiple columns
       - cols: [group, text]
         metrics:
-          - row_count
           - column_null_percentage
           - column_cardinality
 
       # Regex match: all columns starting with "value"
       - cols: ["^value.*$"]
         metrics:
-          - row_count
           - column_null_percentage
           - column_mean
           - column_stddev
@@ -46,7 +48,6 @@ estimators:
       # Regex match: all columns ending with a number
       - cols: [".*\\d+$"]
         metrics:
-          - row_count
           - column_mean
 
     # Thresholds can also be applied with column rules

@@ -1,9 +1,12 @@
 # Full-featured Lydite configuration
 # Demonstrates all major configuration options
 
-metric_packages:
-  - metrics.basic_stats
-  - metrics.completeness
+# `metrics.basic_stats` and `metrics.completeness` are not importable; the
+# modules are `lydite.metrics.*`. Declaring them made this config exit 7,
+# PLUGIN_ERROR -- "Metrics package/module 'metrics.basic_stats' was not
+# found". The fixture test never noticed because it loads metrics without
+# passing the config, so the declaration was never attempted. Built-in
+# metrics need no declaration at all, so the block is simply wrong here.
 
 datasets:
   - name: primary_data
