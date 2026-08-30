@@ -134,7 +134,7 @@ lydite -c config.yaml --format junit --out test-results.xml
 | Code | Meaning |
 |---:|---|
 | `0` | All checks passed. |
-| `1` | Configuration error. |
+| `1` | Configuration error — including a config naming a column the data does not have (see below). |
 | `2` | Data loading error — **or** an argument-parsing error (see below). |
 | `3` | Quality threshold or enforced baseline-tolerance violation. |
 | `4` | Metric execution error. |
@@ -143,6 +143,23 @@ lydite -c config.yaml --format junit --out test-results.xml
 | `7` | Plugin loading or registration error. |
 | `8` | Timeout. |
 | `9` | Cancellation by the user or a signal. |
+
+### A missing column is classified by which command you ran
+
+A column that the data no longer has is reported two ways, and the
+difference is deliberate:
+
+- `lydite contract verify` exits `3`. A contract states what the data
+  should contain, so a dropped column is a breach of it — the situation
+  the command exists to detect.
+- A normal run exits `1`, with `column pattern 'x' matches no resolved
+  column`. A config is an instruction set, and a name that matches
+  nothing is as likely to be a typo as it is drift.
+
+The tool cannot tell a typo from a dropped column, so it answers
+according to what you asked it to do. This matters most for a config
+produced by `lydite infer`, which describes data the way a contract does
+but is run the way a config is: schema drift there exits `1`, not `3`.
 
 Treat every nonzero value as a failed quality gate unless a caller explicitly
 handles partial success (`6`).
