@@ -72,6 +72,15 @@ READY_MARKER = "Metric loading complete"
 #: appearance proves the handler ran and is still installed.
 CANCELLING_MARKER = "Requesting cancellation"
 
+#: Printed as each task begins. Waiting for it makes the *first* signal
+#: causal too: "Metric loading complete" only proves startup finished, so
+#: the sleep below had to cover building the dataset as well as entering
+#: the column loop. Under a full-suite load that was not always enough --
+#: the run got far enough to finish cancelling before the second signal
+#: arrived, and exited 6 instead of 130. Passes in isolation, fails in the
+#: suite, which is the signature of a timing assumption rather than a bug.
+TASK_MARKER = "Running AnalysisTask"
+
 
 def _run_and_interrupt(config, signals=1, after=0.4, extra=()):
     """Start a run, wait until it is really working, then SIGINT the group."""
@@ -93,7 +102,14 @@ def _run_and_interrupt(config, signals=1, after=0.4, extra=()):
                 break
             if time.time() - started > 120:
                 raise AssertionError("never reached the ready marker")
-        # Past startup; give the run a moment to be inside the column loop.
+        # Then wait for a task to actually start, so the sleep only has to
+        # cover getting into the column loop rather than the dataset build too.
+        for line in process.stdout:
+            seen.append(line)
+            if TASK_MARKER in line:
+                break
+            if time.time() - started > 120:
+                raise AssertionError("no task ever started")
         time.sleep(after)
         os.killpg(os.getpgid(process.pid), signal.SIGINT)
 

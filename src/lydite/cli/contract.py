@@ -9,6 +9,7 @@ from lydite.api import ValidationResult
 from lydite.cli.contract_init import handle_contract_init
 from lydite.contracts.docs_generator import generate_markdown
 from lydite.contracts.mapper import checks_to_v1_config, contract_to_checks
+from lydite.contracts.models import unresolvable_column_types
 from lydite.contracts.parser import load_contract
 from lydite.errors import ConfigError, ExitCode
 
@@ -24,6 +25,28 @@ def lint_contract(contract_path: Path) -> int:
 
     try:
         contract_file = load_contract(contract_path)
+
+        # A type that resolves to neither an alias nor a Polars dtype cannot
+        # match any column. Left to `verify`, it surfaces as "Data failed
+        # contract verification" -- blaming the data for a defect in the
+        # contract, and sending the wrong person to investigate. Catching it
+        # here is what lint is for.
+        unresolvable = unresolvable_column_types(contract_file.contract)
+        if unresolvable:
+            console.print(
+                Panel(
+                    "[red]✗ Contract declares column types that cannot match "
+                    "any data:[/red]\n"
+                    + "\n".join(
+                        f"  • {name}: {declared!r}" for name, declared in unresolvable
+                    )
+                    + "\n\nUse a Polars dtype name or one of its aliases "
+                    "(string, int64, float64, boolean, date, ...).",
+                    title="Contract Lint Error",
+                    border_style="red",
+                )
+            )
+            return ExitCode.CONFIG_ERROR
 
         # If we get here, basic validation passed
         console.print(

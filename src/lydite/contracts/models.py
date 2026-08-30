@@ -115,3 +115,42 @@ class ContractFile(BaseModel):
     contract: ContractDefinition
 
     model_config = _STRICT
+
+
+def unresolvable_column_types(contract: ContractDefinition) -> list[tuple[str, str]]:
+    """Declared column types that `schema_match` can never match.
+
+    `contract lint` accepted `type: not_a_type` and reported the contract
+    valid. `contract verify` then failed it -- with "Data failed contract
+    verification", blaming the data for a defect in the contract, and sending
+    the wrong person to investigate.
+
+    There is no closed vocabulary to check against: `_normalize_type` resolves
+    the aliases it knows and otherwise compares the string as written to the
+    lower-cased Polars dtype name, so every Polars type works without being
+    listed. What can be checked is whether a declared type resolves to
+    *anything* -- an alias or a real dtype. One that resolves to neither
+    cannot match any column, whatever the data holds.
+
+    Returns (column name, declared type) for each one that cannot.
+    """
+    import polars as pl
+
+    from ..metrics.schema_checks import TYPE_ALIASES, _normalize_type
+
+    known = {
+        name.lower()
+        for name in dir(pl.datatypes)
+        if isinstance(getattr(pl.datatypes, name, None), type)
+        and issubclass(getattr(pl.datatypes, name), pl.DataType)
+    }
+    known |= set(TYPE_ALIASES) | set(TYPE_ALIASES.values())
+
+    schema = getattr(contract, "data_schema", None)
+    if schema is None:
+        return []
+    return [
+        (column.name, column.type)
+        for column in schema.columns
+        if _normalize_type(column.type) not in known
+    ]
