@@ -22,7 +22,7 @@ their own options; use `lydite <command> --help` for those.
 | `--stream <path>` | Stream execution results to a Parquet file. |
 | `--format <fmt>` | `table` (default), `markdown`, `json`, `csv`, `parquet`, `yaml`, or `junit`. Parquet requires `--out`. |
 | `--validate`, `--dry-run` | Validate the resolved config and its data references without executing metrics. |
-| `--validate-config` | Validate syntax and schema only, without loading data. |
+| `--validate-config` | Validate everything checkable without reading the data: syntax, schema, metric names and arguments, scope options, output types. Cannot see anything that depends on the data's own schema — see below. |
 | `--show-resolved` | Print the merged config after inheritance/includes and exit. |
 | `--plan` | Build and print an execution plan without running analysis. |
 | `--no-cache` | Disable file caching for this process. |
@@ -143,6 +143,26 @@ lydite -c config.yaml --format junit --out test-results.xml
 | `7` | Plugin loading or registration error. |
 | `8` | Timeout. |
 | `9` | Cancellation by the user or a signal. |
+
+### `--validate-config` cannot catch every configuration error
+
+It reads no data, so any fault that depends on the data's own schema is
+invisible to it — a join naming a column the file does not have, for
+instance. That is still a configuration error, and the run reports it as
+one:
+
+```
+$ lydite -c config.yaml --validate-config   # exit 0
+$ lydite -c config.yaml                     # exit 1
+  Join csv_data.id <-> json_data.nonexistent_column:
+  Right join column 'nonexistent_column' not found
+```
+
+Use `--validate` (or `--dry-run`) for the stronger check: it resolves data
+references without executing metrics, and exits `1` on the config above.
+In CI, `--validate-config` is the fast gate on a config alone;
+`--validate` is the one that answers whether this config works against
+this data.
 
 ### A missing column is classified by which command you ran
 
