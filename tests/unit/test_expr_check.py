@@ -1,7 +1,10 @@
+from pathlib import Path
+
 import polars as pl
 import pytest
 
 from lydite.config import AnalysisTask, ParameterizedMetric
+from lydite.metrics.validity.constraints import EVALUATION_MODES
 from lydite.metrics.validity_checks import expr_check
 
 
@@ -81,7 +84,31 @@ class TestTheModeParameterIsValidated:
 
         return expr_check(self.FRAME, expression="a > 2", **kwargs)
 
-    @pytest.mark.parametrize("mode", ["boolean", "scalar", "auto"])
+    def test_every_declared_mode_is_actually_dispatched(self):
+        """A mode in the tuple without a branch silently becomes `auto`.
+
+        The dispatch ends in `else:  # auto`, so membership in
+        EVALUATION_MODES is the only thing standing between a new mode and
+        the silent fall-through this metric was fixed to prevent -- the
+        docstring records that 'bool', 'Boolean' and 'nonsense' once all
+        changed the semantics without saying so.
+
+        Adding a name to the constant makes the parametrised test above cover
+        it, and it passes, because falling through to `auto` produces a
+        perfectly valid result. Only the branch itself is evidence.
+        """
+        from lydite.metrics.validity import constraints
+
+        source = Path(constraints.__file__).read_text()
+        for mode in EVALUATION_MODES:
+            if mode == "auto":
+                continue  # the documented default, and the else branch
+            assert f'mode == "{mode}"' in source, (
+                f"{mode!r} is in EVALUATION_MODES but has no branch, so it "
+                f"falls through to auto"
+            )
+
+    @pytest.mark.parametrize("mode", EVALUATION_MODES)
     def test_every_documented_mode_is_accepted(self, mode):
         """Guards the vocabulary against drifting from the parameter docs."""
         assert self._check(mode=mode).error is None

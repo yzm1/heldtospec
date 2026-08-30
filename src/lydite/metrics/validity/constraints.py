@@ -79,6 +79,14 @@ def unique_key_check(df: pl.LazyFrame, columns: list) -> MetricResult:
     return MetricResult(value=(unique_keys / rows_with_keys) * 100.0)
 
 
+#: The evaluation modes `expr_check` accepts. Named because the set was written
+#: out three times -- in the parameter description, in the check below and in
+#: its error message -- with a fourth copy parametrising
+#: `test_every_documented_mode_is_accepted`. A new mode had to be added in four
+#: places in step for the test to keep covering what its name claims.
+EVALUATION_MODES = ("boolean", "scalar", "auto")
+
+
 @register(
     category=MetricCategory.VALIDITY,
     description="Evaluates a Polars expression on the DataFrame.",
@@ -131,10 +139,13 @@ def expr_check(df: pl.LazyFrame, expression: str, mode: str = "auto") -> MetricR
     the slice happened to have. A genuinely ambiguous slice is an error naming
     the ambiguity now, rather than a guess.
     """
-    if mode not in ("boolean", "scalar", "auto"):
+    if mode not in EVALUATION_MODES:
         return MetricResult(
             value=None,
-            error=(f"Unknown mode {mode!r}. Expected one of: boolean, scalar, auto."),
+            error=(
+                f"Unknown mode {mode!r}. Expected one of: "
+                f"{', '.join(EVALUATION_MODES)}."
+            ),
         )
 
     try:

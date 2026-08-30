@@ -1,4 +1,15 @@
-"""`plugins list` must show every plugin kind, or it answers the wrong question.
+"""`plugins list` must show every plugin kind it renders, or it misleads.
+
+Four of the six groups, not all six. The tests below check metrics, loaders,
+outputs and scopes against the registries behind them; `lydite.hooks` and
+`lydite.ingest` have no section here and no filter flag, and appear only in
+`plugins entrypoints`. That gap is covered by
+`test_plugins_list_declares_what_it_omits`, which asserts the command says so
+rather than leaving a user unable to tell "not rendered" from "not installed".
+
+The original title of this file claimed every kind while its own last test is
+named `test_the_default_listing_still_shows_all_four`, which is the accurate
+number.
 
 The command describes itself as listing "all registered Lydite plugins from
 entry points and built-in registries", and showed metrics, file loaders and
