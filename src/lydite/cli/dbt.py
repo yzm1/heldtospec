@@ -58,6 +58,7 @@ class DbtExporter:
         self.config = config
         self.dbt_version = dbt_version
         self.unmapped_metrics: list[dict[str, Any]] = []
+        self.approximated_metrics: list[dict[str, Any]] = []
 
     def export(self) -> dict[str, Any]:
         """Generate dbt schema.yml structure.
@@ -83,6 +84,13 @@ class DbtExporter:
                 "the top of %s.",
                 len(self.unmapped_metrics),
                 "the exported file",
+            )
+
+        if self.approximated_metrics:
+            logger.warning(
+                "%d check(s) exported as a stricter dbt test than configured; "
+                "they are listed in a comment at the top of the exported file.",
+                len(self.approximated_metrics),
             )
 
         return schema
@@ -115,6 +123,36 @@ class DbtExporter:
             lines.append(f"#   - {entry['column']}: {entry['metric']}")
         return "\n".join(lines) + "\n"
 
+    def approximation_comment(self) -> str:
+        """A YAML comment block naming every threshold dbt cannot express.
+
+        Without this the export was silently stricter than its source: a
+        `min: 90.0` uniqueness check became a dbt `unique` test, so data at
+        95% passed lydite and failed dbt with nothing to explain the
+        disagreement.
+        """
+        if not self.approximated_metrics:
+            return ""
+
+        lines = [
+            f"# {len(self.approximated_metrics)} check(s) are exported as a "
+            "STRICTER dbt test than configured.",
+            "# dbt's not_null and unique are absolute; lydite's are percentages "
+            "with a threshold,",
+            "# and dbt has no equivalent for a partial one. Data that passes "
+            "lydite may fail dbt here.",
+        ]
+        for entry in sorted(
+            self.approximated_metrics,
+            key=lambda m: (str(m["column"]), str(m["metric"])),
+        ):
+            lines.append(
+                f"#   - {entry['column']}: {entry['metric']} "
+                f"configured {entry['configured']}, exported as "
+                f"'{entry['test']}' (exact only at {entry['exact']})"
+            )
+        return "\n".join(lines) + "\n"
+
     def _export_task(self, task: AnalysisTask) -> dict[str, Any] | None:
         """Export a single analysis task as a dbt model.
 
@@ -136,7 +174,7 @@ class DbtExporter:
             for col_rule in task.column_metrics:
                 for column_name in col_rule.cols:
                     column_tests = self._export_column_metrics(
-                        col_rule.metrics, column_name
+                        col_rule.metrics, column_name, task.thresholds or {}
                     )
                     if column_tests:
                         columns.append(
@@ -152,7 +190,10 @@ class DbtExporter:
         return model if columns else None
 
     def _export_column_metrics(
-        self, metrics: list[str | ParameterizedMetric], column_name: str
+        self,
+        metrics: list[str | ParameterizedMetric],
+        column_name: str,
+        thresholds: dict[str, Any],
     ) -> list[dict[str, Any] | str]:
         """Convert Lydite column metrics to dbt tests.
 
@@ -166,26 +207,66 @@ class DbtExporter:
         dbt_tests: list[dict[str, Any] | str] = []
 
         for metric in metrics:
-            if isinstance(metric, str):
-                # Simple metric name
-                test = self._map_metric_to_dbt_test(metric, {})
-                if test:
-                    dbt_tests.append(test)
-                else:
-                    self._record_unmapped(metric, column_name, {})
+            name = metric if isinstance(metric, str) else metric.name
+            params = {} if isinstance(metric, str) else (metric.parameters or {})
+            test = self._map_metric_to_dbt_test(name, params)
+            if test:
+                dbt_tests.append(test)
+                self._record_approximation(name, column_name, thresholds, test)
             else:
-                # Parameterized metric
-                test = self._map_metric_to_dbt_test(
-                    metric.name, metric.parameters or {}
-                )
-                if test:
-                    dbt_tests.append(test)
-                else:
-                    self._record_unmapped(
-                        metric.name, column_name, metric.parameters or {}
-                    )
+                self._record_unmapped(name, column_name, params)
 
         return dbt_tests
+
+    #: Metric -> the threshold that makes its dbt test an exact translation.
+    #: `not_null` and `unique` are absolute; these percentages are not, so any
+    #: other threshold is exported as something stronger than it asks for.
+    ABSOLUTE_EQUIVALENTS: dict[str, tuple[str, float]] = {
+        "column_null_percentage": ("max", 0.0),
+        "column_uniqueness_percentage": ("min", 100.0),
+    }
+
+    def _record_approximation(
+        self,
+        metric_name: str,
+        column_name: str,
+        thresholds: dict[str, Any],
+        test: dict[str, Any] | str,
+    ) -> None:
+        """Note a threshold the dbt test does not carry across.
+
+        The class docstring calls these mappings deliberately approximate, and
+        they are: dbt has no "90% unique" test, so exporting `unique` is the
+        useful reading. What was missing is saying so. A config asking for
+        `min: 90.0` produced a dbt `unique` test with no indication that the
+        exported suite is stricter than the config it came from -- data at 95%
+        passes lydite and fails dbt, which reads as the two disagreeing.
+
+        Only a non-absolute threshold is recorded. The common case, 0% nulls
+        or 100% unique, translates exactly and says nothing.
+        """
+        equivalent = self.ABSOLUTE_EQUIVALENTS.get(metric_name)
+        if equivalent is None:
+            return
+        bound, exact = equivalent
+        configured = (thresholds or {}).get(metric_name)
+        # A ThresholdRule model, not a mapping: `.get(bound)` silently missed
+        # every exact threshold and flagged them all as approximate.
+        actual = getattr(configured, bound, None)
+        if actual is None and isinstance(configured, dict):
+            actual = configured.get(bound)
+        if actual == exact:
+            return
+
+        self.approximated_metrics.append(
+            {
+                "metric": metric_name,
+                "column": column_name,
+                "test": test,
+                "configured": configured,
+                "exact": f"{bound}: {exact}",
+            }
+        )
 
     def _map_metric_to_dbt_test(
         self, metric_name: str, params: dict[str, Any]
@@ -310,6 +391,7 @@ def export_dbt_command(
     try:
         with open(output_path, "w") as f:
             f.write(exporter.unmapped_comment())
+            f.write(exporter.approximation_comment())
             yaml.dump(
                 schema,
                 f,
