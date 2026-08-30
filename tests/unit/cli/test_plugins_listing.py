@@ -87,7 +87,15 @@ class TestOrdinaryListingStillWorks:
         assert "json" in out
         assert "stdout" in out
         assert "slack" in out
-        assert "plugin" not in out
+        # Scoped to the rendered rows, not the whole capture. The outputs
+        # section attributes each row "built-in" or "plugin"/"plugin: <group>",
+        # and this asserts none of these built-ins is credited to a plugin.
+        # `list_plugins` also prints a footer naming the two entry-point groups
+        # it does not render, so a bare substring check over the whole output
+        # matched that sentence instead of a table row.
+        rows = [line for line in out.splitlines() if "│" in line]
+        assert rows, out
+        assert not any("plugin" in line for line in rows), rows
 
     def test_metrics_are_listed(self, monkeypatch):
         """Registers its own metric rather than calling discovery.

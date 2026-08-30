@@ -192,6 +192,17 @@ def list_plugins(
             "[dim]Make sure metrics are installed and discoverable via entry points.[/dim]"
         )
 
+    # Lydite advertises six plugin entry-point groups; this command renders
+    # four. `lydite.hooks` and `lydite.ingest` have no section here and no
+    # filter flag, so a user who installed one and came here to check it
+    # loaded saw nothing and had no way to tell that from "not installed".
+    # `plugins entrypoints` iterates all six and does show them.
+    console.print(
+        "[dim]Shows metrics, loaders, outputs and scopes. For "
+        "lydite.hooks and lydite.ingest plugins, use "
+        "`lydite plugins entrypoints`.[/dim]"
+    )
+
     return 0
 
 

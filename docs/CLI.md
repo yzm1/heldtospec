@@ -105,7 +105,13 @@ their own options; use `lydite <command> --help` for those.
 
 The `contract` command provides `lint`, `init`, `verify`, and `docs`; `watch`
 provides `learn`, `status`, and `run`; `lineage` provides `show`, `impact`,
-`deps`, and `validate`; and `migrate` provides `config` and `gx`.
+`deps`, and `validate`; `migrate` provides `config` and `gx`; and `plugins`
+provides `list` and `entrypoints`.
+
+`plugins list` renders four of the six plugin entry-point groups —
+`--metrics`, `--loaders`, `--outputs`, `--scopes` — and shows all four when
+given no filter. `lydite.hooks` and `lydite.ingest` plugins appear only in
+`plugins entrypoints`, which iterates all six groups.
 
 ## Output Formats
 
