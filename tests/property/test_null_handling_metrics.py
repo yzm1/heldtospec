@@ -135,3 +135,32 @@ def test_generated_columns_produce_no_nan_and_no_crash(values):
         assert not (
             isinstance(value, float) and (math.isnan(value) or math.isinf(value))
         ), f"{metric_name} returned {value} for {values[:6]}"
+
+
+@pytest.mark.parametrize("metric_name", NUMERIC_METRICS)
+def test_row_order_does_not_change_an_aggregate(metric_name):
+    """Shuffling rows must not move an aggregate's answer.
+
+    A metric that reads the physical order when it should not is invisible in
+    ordinary use: the data arrives sorted, the number looks plausible, and it
+    changes when an upstream job reorders rows. `monotonic_check` is the one
+    legitimate exception -- monotonicity *is* a property of order -- and it is
+    asserted to differ rather than excluded, so the sweep cannot quietly stop
+    testing anything.
+    """
+    ordered = [5.0, 1.0, 4.0, 2.0, 3.0, 9.0, 7.0, 6.0, 8.0, 0.0]
+    shuffled = [3.0, 9.0, 0.0, 5.0, 7.0, 1.0, 8.0, 4.0, 6.0, 2.0]
+    assert sorted(ordered) == sorted(shuffled) and ordered != shuffled
+
+    def value(values):
+        result = _REGISTRY[metric_name].callable(pl.LazyFrame({"col": values}))
+        return None if result.error else result.value
+
+    if metric_name == "monotonic_check":
+        assert value(ordered) != value(shuffled), (
+            "monotonic_check is order-sensitive by definition; if this stops "
+            "being true the exception below is covering nothing"
+        )
+        return
+
+    assert value(ordered) == value(shuffled)

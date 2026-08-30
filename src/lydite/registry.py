@@ -278,6 +278,19 @@ def _reject_silent_nan(result: Any, metric_name: str) -> Any:
 
     Infinity is deliberately left alone. `inf > 0.1` is True, so an infinite
     result orders correctly and is a real answer rather than an absent one.
+
+    That reasoning holds where the infinity is the true answer -- a column
+    containing `+inf`. It does not hold for one produced by overflow, and
+    those exist: `column_stddev` on `[1e-300, 1e300]` answers `inf` where the
+    true value is 7.07e299, comfortably inside float range. The intermediate
+    square overflows, not the result.
+
+    Left as it is on purpose. Polars and numpy both answer `inf` here
+    (`statistics.stdev` does not, using a more careful algorithm), so the
+    behaviour is the ecosystem's rather than this metric's, and avoiding it
+    would mean not using `Series.std()`. Recorded because the rule above
+    reads as though every infinity is a real measurement, and this one is
+    not.
     """
     value = getattr(result, "value", None)
     if (
