@@ -141,8 +141,16 @@ def test_shipped_examples_with_outputs_parse_and_dispatch(example):
     """
     repo_root = Path(__file__).resolve().parents[2]
     example_path = repo_root / "examples" / example
-    if not example_path.exists():
-        pytest.skip(f"{example} not present")
+    # Asserted, not skipped. These three are named here because they are the
+    # shipped examples that use `outputs:`; if one is renamed or removed this
+    # test would otherwise report success while covering fewer of them than it
+    # claims. An over-broad exclusion in the examples sweep is exactly how the
+    # config_inheritance examples came to reference data files that were never
+    # in the repository.
+    assert example_path.exists(), (
+        f"{example} is named here as a shipped example that configures "
+        f"`outputs:`, but is not in examples/"
+    )
 
     result = subprocess.run(
         [sys.executable, "-m", "lydite", "-c", str(example_path), "--validate-config"],

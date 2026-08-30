@@ -15,10 +15,19 @@ def _example_configs() -> list[Path]:
     return sorted(_EXAMPLES_DIR.glob("*.yaml"))
 
 
+def test_there_are_examples_to_validate() -> None:
+    """Guard: an empty glob makes the parametrised test below vacuous.
+
+    `_example_configs()` globs, so every path it yields exists and the
+    `exists()` check this replaced could never fire. What it could not catch
+    is the glob returning nothing at all, which produces zero test cases and
+    a green run.
+    """
+    assert len(_example_configs()) >= 10
+
+
 @pytest.mark.parametrize("config_path", _example_configs(), ids=lambda p: p.name)
 def test_examples_validate_out_of_box(config_path: Path) -> None:
-    if not config_path.exists():
-        pytest.skip("No examples directory in this environment")
 
     # Inject dummy credentials for examples that need them
     env = os.environ.copy()
