@@ -25,12 +25,13 @@ gaps are visible.
 
 | Item | Status |
 |---|---|
-| Static security scan of our own code (`bandit`) | **Open.** CodeQL runs, which overlaps but is not the same tool. |
-| Path traversal in file handling | **Open.** No `is_relative_to` or equivalent guard found in `ingest/`. A config naming `../../etc/passwd` is not refused. |
+| Static security scan of our own code (`bandit`) | **Run, one finding acted on.** 68 results across `src/` and `packages/`: 37 `assert` and 13 non-crypto `random` (both fine here), and four `B608` SQL hits that each sit directly after `validate_sql_identifiers`. `B318` is a false positive — that `minidom.parseString` pretty-prints XML we just produced with `ET.tostring`, not untrusted input. `B104` was real: the health server bound all interfaces by default. **Still open:** wiring bandit into CI with the noise suppressed, so it keeps running rather than having been run once. |
+| Path traversal in file handling | **Not applicable, deliberately.** There is no guard, and adding one would be wrong: a config naming `/mnt/data/sales.csv` must work, and that is indistinguishable from `../../secrets.csv` without a trust boundary to measure against. Lydite reads configs from the local filesystem only — `config/loader.py` has no URL handling — so the config author and the person running it are the same, and reading any path they can already read is the feature rather than an escalation. This becomes real the moment configs arrive from somewhere untrusted; the obvious trigger is remote config fetching, which is listed as a dropped feature. If that is ever built, this entry reopens with it. |
 | Size limits on remote reads | **Open.** No `Content-Length` check or byte cap; a remote source can be arbitrarily large. |
 | Content-type validation for remote files | **Open.** |
 | File permissions on written output | **Open.** Results are written with the process umask. |
-| ReDoS in `regex_match` | **Found, measured, documented, not fixed.** A config regex hits exponential backtracking — 0.118s at 22 characters, 7.606s at 28, hours at 41 — that neither `--timeout` nor SIGTERM can interrupt. See the `regex_match` docstring. This was task 24.4.20 in the old tracker, never started, and was rediscovered independently in the August 2026 audit. |
+| ReDoS in `regex_match` | **Done** — `b0c09b8`. Polars' linear Rust engine is tried first and Python's `re` is the fallback for the lookahead and backreference patterns it rejects. `^(a+)+$` over 20 values of 41 characters went from hours to 0.0035s, and the common path got faster too (0.066s → 0.046s over 300k rows). A pattern that *both* needs the dialect and backtracks catastrophically still hangs; that is stated in the docstring. |
+| Secure defaults | **Improved** — the health server now binds `127.0.0.1` rather than `0.0.0.0`, and logs a warning when a wider bind is asked for. It is opt-in, but a default that has to be narrowed is the wrong way round, and there are no users yet to break. Containers set `0.0.0.0` deliberately; `docs/DEPLOYMENT.md` says why it does. |
 | Incident response plan | **Open.** `SECURITY.md` documents private vulnerability reporting; there is no plan for what happens after a report. |
 | Dependency vulnerability scan | **Done** — `pip-audit` runs in CI. |
 | SBOM generation | **Done** — CycloneDX in CI. |
@@ -45,7 +46,7 @@ gaps are visible.
 
 | Item | Status |
 |---|---|
-| Publish the docs site | **Open.** `mkdocs build --strict` runs in CI and the result is discarded — no `gh-deploy` or Pages step anywhere in `.github/workflows/`. The documentation exists and nobody can read it. |
+| Publish the docs site | **Done** — `.github/workflows/docs.yml` publishes to `gh-pages` on every push to main, after a strict build. It needs one repository setting to serve: Settings → Pages → Source → "Deploy from a branch" → `gh-pages` / root. Until that is set the branch is written and nothing serves it, which is a harmless no-op rather than a failure. |
 | Usage examples in docstrings for key functions | **Partly done.** `lydite.validate` carries a worked example; most do not. |
 | Auto-generated API reference from docstrings | **Done** — mkdocstrings, with `::: lydite.api` directives under `docs/api/`. |
 | Docstrings on every public API function | **Done** — all 46 names in `__all__` have one, checked by walking the module. |
