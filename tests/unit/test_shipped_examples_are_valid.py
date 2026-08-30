@@ -28,12 +28,20 @@ import pytest
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 EXAMPLES = REPO_ROOT / "examples"
 
-#: Fragments composed by another config, not standalone ones.
+#: Fragments composed by another config, not standalone ones. `sources.yaml`
+#: carries only `datasets:` and `tasks.yaml` only `estimators:`, so neither
+#: describes a runnable check on its own and both exit 1 standalone.
+#:
+#: `production.yaml` and `base.yaml` were in this set and are not partials.
+#: production.yaml is the composed entry point -- the one config that
+#: exercises `extends` and `includes` together -- and base.yaml declares
+#: `extends: null` with its own dataset and task. Excluding them meant the
+#: inheritance feature had no config under test at all, which is how both came
+#: to reference `data/base.csv` and `data/extra.csv`, files that were never in
+#: the repository.
 PARTIALS = {
-    "config_inheritance/base.yaml",
     "config_inheritance/sources.yaml",
     "config_inheritance/tasks.yaml",
-    "config_inheritance/production.yaml",
 }
 
 #: YAML that is sample *data*, not configuration.

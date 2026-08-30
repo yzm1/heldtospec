@@ -7,7 +7,7 @@ datasets:
   - name: base_dataset
     files:
       - alias: base
-        path: data/base.csv
+        path: examples/config_inheritance/data/base.csv
 
 estimators:
   - name: base_check

@@ -4,4 +4,4 @@ datasets:
   - name: extra_dataset
     files:
       - alias: extra
-        path: data/extra.csv
+        path: examples/config_inheritance/data/extra.csv
