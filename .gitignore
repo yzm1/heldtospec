@@ -201,6 +201,10 @@ examples/data/runs/
 # `my_config.yaml` above covered an older default and was never extended.
 lydite.yaml
 generated_data/
+# `lydite init --template comprehensive` scaffolds `outputs: [{type: json,
+# path: results.json}]`, so the first run of the config it generates writes
+# this too.
+results.json
 
 # Local coverage HTML (`--cov-report=html`); CI emits xml/json, ignored above.
 htmlcov/

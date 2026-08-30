@@ -57,6 +57,24 @@ def test_the_init_default_is_ignored():
     )
 
 
+def test_the_scaffolded_output_path_is_ignored():
+    """`lydite init` scaffolds an `outputs:` block, and running it writes there.
+
+    The comprehensive template configures `results.json`. `lydite.yaml` --
+    what init itself writes -- was already covered; the file the generated
+    config goes on to produce was not, so a user who followed the scaffold's
+    own instructions ended up with an untracked file.
+    """
+    source = (REPO_ROOT / "src/lydite/cli/init.py").read_text()
+    match = re.search(r'"outputs": \[\{"type": "json", "path": "([^"]+)"\}\]', source)
+    assert match, "could not find the scaffolded output path"
+
+    assert _is_ignored(match.group(1)), (
+        f"`lydite init` scaffolds an output at {match.group(1)} and .gitignore "
+        f"does not cover it"
+    )
+
+
 def test_the_profile_dump_is_ignored():
     """`--profile-execution` writes a ~200KB .prof into the current directory.
 
