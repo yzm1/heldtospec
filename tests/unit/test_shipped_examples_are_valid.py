@@ -136,3 +136,76 @@ def test_custom_outputs_example_is_valid_once_imported():
     )
     assert completed.returncode == 0, completed.stderr[-1200:]
     assert "ISSUES []" in completed.stdout, completed.stdout[-600:]
+
+
+#: Relative data paths that resolve only from the example's own directory:
+#: `File not found: data/orders.csv`. These are meant to be run by the
+#: orchestrator whose folder they sit in, not from the repository root.
+NEEDS_ITS_OWN_WORKING_DIRECTORY = "orchestration/"
+
+#: Exit codes an example may legitimately produce when run from the repo root.
+#: 0 is a clean run. 3 is a threshold violation, which several examples exist
+#: to demonstrate -- `ex_ci_gates.yaml` documents "3 indicates a threshold
+#: violation" in its own header, and the real-world configs ship data seeded
+#: with the problems their gates catch.
+#:
+#: Everything else means the example is broken rather than illustrative: 1 is
+#: a config error, 2 a data error, 4 a metric error, 5 an internal one.
+RUNNABLE_EXIT_CODES = {0, 3}
+
+
+def _runnable() -> list[str]:
+    return [
+        rel
+        for rel in _candidates()
+        if not rel.startswith(NEEDS_ITS_OWN_WORKING_DIRECTORY)
+    ]
+
+
+def test_there_are_examples_to_run():
+    """Guard: an empty sweep would make the parametrised test vacuous."""
+    assert len(_runnable()) >= 20
+
+
+@pytest.mark.parametrize("relative_path", _runnable())
+def test_the_example_actually_runs(relative_path):
+    """`--validate-config` passing is not the same as the example working.
+
+    This file already swept every example through `--validate-config`, and
+    said so in its own docstring: "nothing executed them". That was still
+    true, and `ex_join_validation.yaml` was the proof. It validated with
+    exit 0 and could not run, for four independent reasons:
+
+      * three tasks called `cardinality_ratio`, which needs a parent table,
+        without the `references:` block that supplies one -- validation does
+        not check that a metric's required arguments are reachable
+      * its three `join_*.csv` data files had been written with literal
+        two-character `\\n` sequences instead of newlines, so each file was
+        one line and the whole file was the header
+      * the `orders` source pointed at `orders.csv`, which has `user_id`,
+        rather than `join_orders.csv`, which has the `customer_id` the
+        config asks for
+
+    None of that is visible to a config validator, and all of it is visible
+    the moment the example is run.
+    """
+    result = subprocess.run(
+        [sys.executable, "-m", "lydite", "--config", str(EXAMPLES / relative_path)],
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+        timeout=300,
+    )
+
+    assert result.returncode in RUNNABLE_EXIT_CODES, (
+        f"{relative_path} exited {result.returncode}\n{result.stdout[-2000:]}"
+    )
+    assert "Traceback" not in result.stderr, relative_path
+
+
+def test_the_excluded_orchestration_configs_still_exist():
+    """Guard: an exclusion prefix matching nothing would silently widen."""
+    skipped = [
+        rel for rel in _candidates() if rel.startswith(NEEDS_ITS_OWN_WORKING_DIRECTORY)
+    ]
+    assert skipped, "the orchestration exclusion no longer matches anything"

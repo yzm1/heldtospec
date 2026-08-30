@@ -7,7 +7,7 @@ sources:
   - name: orders
     files:
       - alias: orders
-        path: examples/data/orders.csv
+        path: examples/data/join_orders.csv
 
   - name: customers
     files:
@@ -23,6 +23,12 @@ validate:
   - name: validate_customer_join_keys
     dataset: orders
     scope: table
+    # `cardinality_ratio` below reads the parent table, and the runtime only
+    # supplies one when the task declares it here. Without this the config
+    # still passes `--validate-config`, then the run stops with "missing a
+    # required argument: 'references'".
+    references:
+      customers: customers
     checks:
       # Ensure customer_id in orders is suitable for one-to-many join
       # Checks that customer keys are not duplicated in parent table
@@ -46,6 +52,8 @@ validate:
   - name: validate_order_join_keys
     dataset: order_items
     scope: table
+    references:
+      orders: orders
     checks:
       # Check join key uniqueness on both sides before joining
       # Ensures order_id is unique in orders table (one-to-many)
@@ -80,6 +88,8 @@ validate:
   - name: detect_join_fanout_risk
     dataset: orders
     scope: table
+    references:
+      customers: customers
     checks:
       # Pre-join check: ensure customer_id is unique enough
       # Prevents accidental cartesian product

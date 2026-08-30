@@ -6,6 +6,9 @@
 # Notes:
 # - By default this uses a small local Parquet file generated from repo sample data.
 # - To use S3 instead, replace `path:` with your own S3 Parquet URI and ensure AWS creds are available.
+# - This exits 3, not 0: `value2` in the sample is 25% null against the
+#   `max: 1.0` threshold below, so the gate fires. That is the threshold
+#   working, not a broken example - raise the max if you want a clean run.
 
 sources:
   - name: s3_parquet
