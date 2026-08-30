@@ -241,6 +241,7 @@ class ConfigMigrator:
         steps = 0
         max_steps = 100  # Prevent infinite loops
 
+        applied = 0
         while current_v < self.target_version:
             steps += 1
             if steps > max_steps:
@@ -261,7 +262,20 @@ class ConfigMigrator:
             )
             if not dry_run:
                 migrated_data = migration.apply(migrated_data)
+                applied += 1
 
             current_v = migration.target_version
+
+        # Stamp the version actually reached. The loop tracked it in
+        # `current_v` and never wrote it back, and `apply()` only sets the key
+        # when it is absent -- so a config declaring `version: "0.1"`, exactly
+        # the input this migration exists for, came out still declaring 0.1.
+        # The file then misreported itself: `detect_version` on the output
+        # returned the pre-migration value, so every later load migrated it
+        # again from scratch.
+        #
+        # `str(SchemaVersion)` renders "v0.2"; the config field carries no `v`.
+        if applied:
+            migrated_data["version"] = f"{current_v.major}.{current_v.minor}"
 
         return migrated_data
