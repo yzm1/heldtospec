@@ -99,6 +99,11 @@ estimators:
     dataset: primary_data
     view: slice_column_iterative
     strategy_options:
-      column_range: "id,score_primary,score_secondary"
+      # A range is start,end -- id through score_secondary already spans all
+      # three. Naming three never worked: the parser splits on the first
+      # comma only, so the end column became the literal
+      # "score_primary,score_secondary" and the run failed with exit 4.
+      # This fixture is filed as valid and that task could not run.
+      column_range: "id,score_secondary"
     default_metrics:
       - column_null_percentage

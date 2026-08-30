@@ -2,7 +2,7 @@
 from typing import Any, Iterator
 
 import polars as pl
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from ...capabilities import ScopeCapability
 from ...config import AnalysisTask, BaseScopeOptions
@@ -11,10 +11,31 @@ from .base import Scope
 from .registry import register_scope
 
 
+def _validated_column_range(value: str | None) -> str | None:
+    """Reject a range that names one column instead of two.
+
+    `column_range: amount` passed `--validate-config` with exit 0 and failed
+    the run with exit 4 and two tracebacks, the message carrying the Python
+    cause -- "not enough values to unpack (expected 2, got 1)". The format is
+    checked here so both paths refuse it the same way, at the same time, and
+    say what was expected.
+    """
+    if value is None:
+        return value
+    parts = [part.strip() for part in value.split(",")]
+    if len(parts) != 2 or not all(parts):
+        raise ValueError(
+            f"column_range must name exactly two columns as 'start,end'; got {value!r}"
+        )
+    return value
+
+
 class SliceColumnIterativeScopeOptions(BaseScopeOptions):
     column_range: str = Field(
         description="Column range (e.g., 'start_col,end_col') for the slice."
     )
+
+    _check_range = field_validator("column_range")(_validated_column_range)
 
 
 class SliceAggregateScopeOptions(BaseScopeOptions):
@@ -22,6 +43,8 @@ class SliceAggregateScopeOptions(BaseScopeOptions):
         default=None,
         description="Column range (e.g., 'start_col,end_col') for the aggregate slice. If None, uses all columns.",
     )
+
+    _check_range = field_validator("column_range")(_validated_column_range)
 
 
 class BaseRangeSliceScope(Scope):
