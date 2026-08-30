@@ -217,6 +217,15 @@ def run_detection(args: Namespace) -> NoReturn:
     loader = ConfigLoader()
     config = loader.load_configs([Path(args.config)])
 
+    # Without this the registry is empty and every metric in the config fails
+    # with "Metric 'row_count' not found. Available metrics: None registered."
+    # `main.py`, `lineage.py` and `plugins.py` each load metrics before doing
+    # anything with a config; this path called run_pipeline directly and did
+    # not, so `watch run` could not evaluate anything at all.
+    from lydite.metric_loader import discover_and_load_all_metrics
+
+    discover_and_load_all_metrics(current_config=config)
+
     # Setup Health Server
     health_server = None
     if hasattr(config, "runtime") and config.runtime and config.runtime.health.enabled:
