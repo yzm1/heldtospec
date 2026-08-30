@@ -39,10 +39,15 @@ class DuplicateRowCount:
 
 @register
 class ColumnCardinality:
-    """Counts the number of unique (distinct) values in a column.
+    """Counts distinct values in a column, counting NULL as one of them.
+
+    The null clause belongs in this first line because the registry uses it
+    as the metric's description, which is all a listing shows. Its neighbour
+    `column_uniqueness_percentage` states its denominator there -- "(Unique
+    Count / Total Non-Null Count)" -- and the two treat nulls oppositely, so
+    a reader comparing them in `lydite plugins list` could not tell.
 
     This is useful for understanding the distribution and variety of values in a column.
-    Includes NULL as a distinct value if present.
 
     Returns 0 for empty columns.
     """
