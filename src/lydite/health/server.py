@@ -109,8 +109,15 @@ class HealthRequestHandler(BaseHTTPRequestHandler):
 class HealthServer(threading.Thread):
     """Background thread running the HTTP server."""
 
-    def __init__(self, host: str = "0.0.0.0", port: int = 8080) -> None:
+    def __init__(self, host: str = "127.0.0.1", port: int = 8080) -> None:
         super().__init__(daemon=True)
+        if host in ("0.0.0.0", "::"):  # noqa: S104 - deliberate, and announced
+            logger.warning(
+                "Health server binding to %s: /health, /ready and /metrics "
+                "will be reachable from every interface on this host. Use "
+                "127.0.0.1 unless something outside this machine needs them.",
+                host,
+            )
         self.host = host
         self.port = port
         self.server: ThreadingHTTPServer | None = None

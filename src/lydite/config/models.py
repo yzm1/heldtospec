@@ -28,6 +28,21 @@ from ..log import logger
 from ..sampling import SamplingConfig
 from .anomaly import AnomalyDetectionConfig
 
+# Runtime-shaped models live in `runtime_models.py`; `models.py` reached the
+# 900-line limit. Re-exported so existing imports keep working.
+from .runtime_models import (  # noqa: E402
+    ConfigMetadata as ConfigMetadata,
+)
+from .runtime_models import (
+    HealthConfig as HealthConfig,
+)
+from .runtime_models import (
+    LoggingConfig as LoggingConfig,
+)
+from .runtime_models import (
+    RuntimeConfig as RuntimeConfig,
+)
+
 
 class ParameterizedMetric(BaseModel):
     """Represents a metric with parameters.
@@ -593,70 +608,8 @@ class DocumentValidation(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class HealthConfig(BaseModel):
-    enabled: bool = False
-    # Port 0 is useful for an OS-assigned test/development port; values outside
-    # the TCP range can never bind and should fail during config validation.
-    port: int = Field(default=8080, ge=0, le=65535)
-    host: str = "0.0.0.0"
-
-    model_config = ConfigDict(extra="forbid")
-
-
-class LoggingConfig(BaseModel):
-    """Configuration for application logging."""
-
-    format: Literal["text", "json"] = "text"
-    level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
-
-    @field_validator("level", mode="before")
-    @classmethod
-    def _normalise_level(cls, value: Any) -> Any:
-        return value.upper() if isinstance(value, str) else value
-
-    model_config = ConfigDict(extra="forbid")
-
-
-class ConfigMetadata(BaseModel):
-    """User-defined metadata for the configuration.
-
-    Allows storing arbitrary information like version, author, description,
-    environment, etc. for documentation and tooling purposes.
-    """
-
-    name: str | None = Field(default=None, description="Name of this configuration")
-    version: str | None = Field(default=None, description="Version identifier")
-    description: str | None = Field(
-        default=None, description="Human-readable description"
-    )
-    author: str | None = Field(default=None, description="Author or team name")
-    environment: str | None = Field(
-        default=None, description="Target environment (e.g., dev, staging, prod)"
-    )
-    tags: list[str] = Field(
-        default_factory=list, description="Arbitrary tags for categorization"
-    )
-    custom: dict[str, Any] = Field(
-        default_factory=dict, description="Additional custom metadata"
-    )
-
-    model_config = ConfigDict(extra="allow")
-
-
-class RuntimeConfig(BaseModel):
-    """
-    Runtime configuration for execution behavior.
-
-    Attributes:
-        health: Health check configuration
-        logging: Logging configuration
-    """
-
-    health: HealthConfig = Field(default_factory=HealthConfig)
-    logging: LoggingConfig = Field(default_factory=LoggingConfig)
-    model_config = ConfigDict(extra="forbid")
-
-
+# Used by RootConfig's threshold validation below. It came back here from
+# runtime_models.py: the extraction swept it up, and nothing there needs it.
 def _metric_names(metrics: Any) -> set[str]:
     """Names of the metrics in a task field, which may hold strings or models."""
     if not metrics:

@@ -546,7 +546,10 @@ runtime:
   health:
     enabled: true
     port: 8080
-    host: '0.0.0.0'
+    # Defaults to 127.0.0.1. Set 0.0.0.0 only when something outside this
+    # machine needs /health, /ready or /metrics -- a container probe, say.
+    # Binding all interfaces is logged as a warning when it happens.
+    host: '127.0.0.1'
 ```
 
 ### Logging

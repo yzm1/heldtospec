@@ -130,6 +130,8 @@ Or enable it in configuration:
 runtime:
   health:
     enabled: true
+    # 0.0.0.0 is deliberate here: a container's health probe reaches the
+    # endpoint from outside the process. The default is 127.0.0.1.
     host: 0.0.0.0
     port: 8080
 ```
