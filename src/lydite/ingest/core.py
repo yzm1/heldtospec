@@ -402,3 +402,29 @@ def load_source(
         "Alias '%s': Loaded successfully. Schema: %s", source.alias, final_schema
     )
     return lf
+
+
+def warn_if_empty_slice_is_actually_unreadable(frame: pl.LazyFrame, task: str) -> None:
+    """Report a file that only *looks* empty to a row count.
+
+    The evaluator decides a slice is empty with `select(pl.len())`, a fast
+    path that never parses fields. For a CSV whose last record has an
+    unterminated quote, Polars returns 0 from that count -- and from
+    `limit(1)`, which also skips parsing -- while a real collect raises. A
+    truncated upload therefore reached "produced no metric records" and
+    exited 4 with the same message a valid zero-row table produces.
+
+    Called only when the slice already counted as empty, so the collect is
+    cheap. This reports the cause and returns: failing closed is the
+    evaluator's existing contract and is not changed here.
+    """
+    try:
+        frame.collect()
+    except Exception as exc:
+        logger.error(
+            "AnalysisTask '%s': the data counted as zero rows, but reading it "
+            "fails, which is what a malformed file looks like to a row count: "
+            "%s",
+            task,
+            exc,
+        )

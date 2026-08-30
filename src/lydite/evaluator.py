@@ -20,7 +20,11 @@ from .cancellation import CancellationToken
 from .capabilities import MetricInputMode
 from .config import AnalysisTask, MetricSpec
 from .config.utils import parse_metric_spec
-from .errors import ExitCode, OperationCancelledError, TimeoutExpiredError
+from .errors import (
+    ExitCode,
+    OperationCancelledError,
+    TimeoutExpiredError,
+)
 from .evaluation_results import (
     ERROR_METRIC_NAMES as ERROR_METRIC_NAMES,
 )
@@ -30,6 +34,7 @@ from .evaluation_results import (
     _serialize_metric_value,
     is_error_record,
 )
+from .ingest.core import warn_if_empty_slice_is_actually_unreadable
 from .metric_result import MetricResult
 from .progress import ProgressCallback
 from .registry import get_metric_metadata
@@ -533,6 +538,9 @@ def _process_slice_safe(
             f"AnalysisTask '{task_config.name}', meta: {meta_info}: Error checking if slice is empty: {e}. Proceeding.",
             exc_info=True,
         )
+
+    if is_slice_empty and isinstance(data_slice, pl.LazyFrame):
+        warn_if_empty_slice_is_actually_unreadable(data_slice, task_config.name)
 
     if is_slice_empty:
         logger.warning(
