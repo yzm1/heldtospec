@@ -112,3 +112,194 @@ class TestCellHelper:
         from lydite.contracts.docs_generator import _cell
 
         assert _cell("one\ntwo\r\nthree\rfour") == "one two three four"
+
+
+# `generate_markdown` is almost entirely optional sections, and every one of
+# them was unexecuted: branch coverage for this module was 14.3%, the lowest
+# in `src/lydite`. The tests above cover `_cell` and the schema table; these
+# cover the rest, because a published contract document that silently drops
+# its SLA or its ownership is wrong in a way nothing else would catch.
+
+
+def _full_contract():
+    from lydite.contracts.models import (
+        ColumnConstraint,
+        ColumnDefinition,
+        CompletenessSLA,
+        Consumer,
+        ContractCheck,
+        ContractDefinition,
+        FreshnessSLA,
+        Owner,
+        QualitySLA,
+        SchemaDefinition,
+        SLADefinition,
+    )
+
+    return ContractDefinition(
+        name="sales",
+        version="2.1",
+        description="Daily sales facts.",
+        owner=Owner(team="Data Platform", email="dp@example.com", slack="#data"),
+        consumers=[
+            Consumer(team="Finance", use_case="revenue reporting"),
+            Consumer(team="ML"),
+        ],
+        schema=SchemaDefinition(
+            columns=[
+                ColumnDefinition(name="id", type="int", nullable=False, unique=True),
+                ColumnDefinition(
+                    name="amount",
+                    type="float",
+                    constraints=ColumnConstraint(min=0, max=1_000_000),
+                ),
+                ColumnDefinition(
+                    name="status", type="str", allowed_values=["new", "paid"]
+                ),
+                ColumnDefinition(name="cust", type="int", references="customers.id"),
+            ]
+        ),
+        sla=SLADefinition(
+            freshness=FreshnessSLA(max_age="24h", timestamp_column="updated_at"),
+            completeness=CompletenessSLA(min_rows=1_000_000, max_null_percentage=0.05),
+            quality=QualitySLA(min_validity=0.995),
+        ),
+        checks=[
+            ContractCheck(name="amount_positive", expr="amount > 0"),
+            ContractCheck(name="rows", metric="row_count"),
+        ],
+    )
+
+
+class TestEveryOptionalSectionIsRendered:
+    @pytest.mark.parametrize(
+        "fragment",
+        [
+            "## Ownership",
+            "**Team:** Data Platform",
+            "**Email:** dp@example.com",
+            "**Slack:** #data",
+            "## Consumers",
+            "- **Finance**: revenue reporting",
+            "## Column Constraints",
+            "- **Foreign Key:** References `customers.id`",
+            "- **Allowed Values:** `new`, `paid`",
+            "## Service Level Agreement (SLA)",
+            "### Freshness",
+            "- **Max Age:** 24h",
+            "### Completeness",
+            "### Quality",
+            "## Data Quality Checks",
+            "**Expression:** `amount > 0`",
+            "**Metric:** `row_count`",
+        ],
+    )
+    def test_the_fragment_appears(self, fragment):
+        assert fragment in _render(_full_contract())
+
+    def test_a_consumer_without_a_use_case_renders_bare(self):
+        doc = _render(_full_contract())
+
+        assert "- **ML**\n" in doc
+
+    def test_a_check_names_its_expression_or_its_metric_but_not_both(self):
+        """`expr` wins; `metric` is the `elif`. Both rendering would be a lie."""
+        doc = _render(_full_contract())
+        section = doc.split("### amount_positive", 1)[1].split("###", 1)[0]
+
+        assert "**Expression:**" in section
+        assert "**Metric:**" not in section
+
+
+class TestNumbersAreRenderedInTheUnitsTheyAreRead:
+    def test_a_null_fraction_is_published_as_a_percentage(self):
+        """`max_null_percentage` is a fraction 0-1 in the model.
+
+        A reader of the document sees a percentage, so 0.05 must publish as
+        5.0% and not as 0.05%. The model carries its own scar about this
+        field: `max_null_percentage: 50` once became a limit of 5000 against a
+        metric reporting 0-100, so the SLA could never be violated.
+        """
+        assert "- **Max Null %:** 5.0%\n" in _render(_full_contract())
+
+    def test_a_row_count_is_grouped_for_reading(self):
+        assert "- **Minimum Rows:** 1,000,000\n" in _render(_full_contract())
+
+    def test_a_validity_fraction_is_published_as_a_percentage(self):
+        assert "**Minimum Validity:** 99.5%" in _render(_full_contract())
+
+
+def test_the_unenforced_validity_guarantee_is_labelled_as_such():
+    """The caveat is the feature, and it is one edit away from disappearing.
+
+    Everything else in the SLA section becomes a check via `contracts/mapper.py`.
+    `min_validity` does not -- there is no validity metric -- and presenting it
+    like the others is how a contract came to publish a guarantee nothing
+    tested. Rendering the number without the caveat would restore exactly that
+    defect, and would look completely reasonable in a diff.
+    """
+    doc = _render(_full_contract())
+
+    assert "not enforced" in doc
+    assert "no validity metric" in doc
+
+
+class TestAbsentSectionsDoNotAppear:
+    """A heading with nothing under it is worse than no heading."""
+
+    @pytest.mark.parametrize(
+        "heading",
+        [
+            "## Ownership",
+            "## Consumers",
+            "## Column Constraints",
+            "## Service Level Agreement (SLA)",
+            "## Data Quality Checks",
+        ],
+    )
+    def test_the_heading_is_absent_for_a_minimal_contract(self, heading):
+        doc = _render(_contract([{"name": "id", "type": "int"}]))
+
+        assert heading not in doc
+
+    def test_the_sections_that_always_appear_still_do(self):
+        doc = _render(_contract([{"name": "id", "type": "int"}]))
+
+        assert doc.startswith("# sales\n")
+        assert "**Version:** 1.0" in doc
+        assert "## Schema" in doc
+        assert doc.rstrip().endswith(
+            "*Generated by Lydite Contract Documentation Generator*"
+        )
+
+
+def test_a_list_of_constraints_on_one_column_renders_each():
+    """`constraints` is a single object or a list; only one shape was exercised."""
+    from lydite.contracts.models import (
+        ColumnConstraint,
+        ColumnDefinition,
+        ContractDefinition,
+        SchemaDefinition,
+    )
+
+    contract = ContractDefinition(
+        name="sales",
+        version="1.0",
+        schema=SchemaDefinition(
+            columns=[
+                ColumnDefinition(
+                    name="code",
+                    type="str",
+                    constraints=[
+                        ColumnConstraint(min=1),
+                        ColumnConstraint(regex="^[A-Z]+$"),
+                    ],
+                )
+            ]
+        ),
+    )
+
+    doc = _render(contract)
+
+    assert "- **Minimum:** 1.0\n" in doc
+    assert "- **Pattern:** `^[A-Z]+$`\n" in doc
