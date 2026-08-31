@@ -62,9 +62,19 @@ bring their own connect and read timeouts, and overriding those would replace
 a tuned default with a guess. Because fsspec's HTTP `info()` tries `HEAD` and
 falls back to `GET`, the wall clock can reach twice the configured value.
 
-This bounds the *metadata* call only. A read that stalls after the pre-flight
-succeeds is still bounded by the underlying library's defaults rather than by
-anything Lydite sets.
+A server that does not answer within the deadline is **refused**, rather than
+being allowed through to the read. Every other pre-flight failure falls
+through, so this exception is worth the reason: Polars reads through
+`object_store`, which silently ignores unknown `storage_options` keys —
+`timeout`, `connect_timeout` and an invented key all produce the same error —
+so the read that would follow cannot be given a deadline of its own. Letting a
+known-unresponsive server past would trade a clear failure for a hang.
+
+A stall is distinguished from a benign failure by elapsed time, because
+`fsspec` reports a timeout, a refused connection and a genuine 404 all as
+`FileNotFoundError`. A refused connection returns in milliseconds; only a
+server that accepted the connection and then said nothing takes the whole
+deadline.
 
 Streaming JSON requires `lydite[streaming]`. An explicit `json_prefix` also
 selects streaming mode when that dependency is installed.

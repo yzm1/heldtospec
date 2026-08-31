@@ -21,6 +21,7 @@ as the former and make no claim about the latter.
 import contextlib
 import functools
 import http.server
+import os
 import socketserver
 import threading
 from pathlib import Path
@@ -235,3 +236,88 @@ def test_a_deadline_is_only_applied_to_http():
     assert _filesystem_options("http://host/f.csv", 5.0)
     assert _filesystem_options("s3://bucket/key.csv", 5.0) == {}
     assert _filesystem_options("gs://bucket/key.csv", 5.0) == {}
+
+
+def test_a_stalled_server_fails_rather_than_falling_through_to_the_read():
+    """The pre-flight fails open, except on a stall -- and that exception matters.
+
+    Everything else here falls through so the real read can produce the
+    actionable error. A stall cannot, because the read has no deadline to fall
+    through to: Polars reads via `object_store`, which ignores unknown
+    `storage_options` keys entirely. `timeout`, `connect_timeout` and an
+    invented key all produce the same error, so there is no way to bound the
+    read. Handing a known-unresponsive server to it would hang the process.
+    """
+    import threading
+    import time
+
+    listener, port = _stalled_server()
+    os.environ["LYDITE_REMOTE_TIMEOUT"] = "2"
+    outcome: list[BaseException | None] = []
+
+    def call():
+        try:
+            check_remote_source(f"http://127.0.0.1:{port}/data.csv", ".csv")
+        except Exception as exc:
+            outcome.append(exc)
+        else:
+            outcome.append(None)
+
+    started = time.monotonic()
+    worker = threading.Thread(target=call, daemon=True)
+    worker.start()
+    worker.join(timeout=40)
+    listener.close()
+    os.environ.pop("LYDITE_REMOTE_TIMEOUT", None)
+
+    assert outcome, "the guard never returned"
+    assert isinstance(outcome[0], RemoteSourceError), (
+        f"a stalled server produced {outcome[0]!r}; it must raise so the read "
+        "is never attempted"
+    )
+    assert "did not respond" in str(outcome[0])
+    assert time.monotonic() - started < 25
+
+
+def test_a_refused_connection_still_falls_through():
+    """Fast failures are benign: the real read gives the better message.
+
+    This is the case the stall check must not swallow -- it fails in
+    milliseconds, nowhere near the deadline.
+    """
+    assert check_remote_source("http://127.0.0.1:1/nope.csv", ".csv") is None
+
+
+def test_an_unsupported_protocol_still_falls_through():
+    assert check_remote_source("weird://host/f.csv", ".csv") is None
+
+
+def test_a_slow_failure_on_a_protocol_with_no_deadline_is_not_a_stall(monkeypatch):
+    """Regression: "took longer than the deadline" is not "timed out".
+
+    The stall check was applied to every protocol, but the deadline is only
+    *imposed* on HTTP. On anything else, exceeding it means the call was slow.
+    Azure's credential chain takes over 30 seconds to exhaust itself before
+    reporting an ordinary auth failure, so three integration tests started
+    seeing `_RemoteStalled` where they expected a 403 -- a clear error
+    replaced by a wrong diagnosis.
+
+    Every unit test here passed while that was broken; only the full suite
+    caught it.
+    """
+    monkeypatch.setenv("LYDITE_REMOTE_TIMEOUT", "0.001")
+
+    # Any non-HTTP protocol: no deadline is set, so however long this takes,
+    # it must fall through to let the real read report the real problem.
+    assert check_remote_source("s3://bucket/key.csv", ".csv") is None
+    assert check_remote_source("gs://bucket/key.csv", ".csv") is None
+
+
+def test_the_deadline_is_recorded_as_applied_only_for_http():
+    """The gate above is only correct if this stays true."""
+    from lydite.ingest.remote_guard import _filesystem_options
+
+    assert _filesystem_options("http://host/f.csv", 1.0) != {}
+    assert _filesystem_options("https://host/f.csv", 1.0) != {}
+    for other in ("s3://b/k", "gs://b/k", "abfs://c@a.dfs.core.windows.net/k"):
+        assert _filesystem_options(other, 1.0) == {}

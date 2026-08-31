@@ -35,6 +35,7 @@ error page rather than a deliberate choice.
 """
 
 import os
+import time
 from typing import Any
 
 from ..errors import RemoteSourceError
@@ -160,14 +161,40 @@ def _human(size: int) -> str:
     return f"{size} B"  # pragma: no cover - the loop always returns
 
 
-def _remote_info(path: str) -> dict[str, Any] | None:
+class _RemoteStalled(RemoteSourceError):
+    """The server did not answer the metadata call within its deadline."""
+
+
+def _remote_info(path: str, seconds: float) -> dict[str, Any] | None:
     """Metadata for a remote object, or None when it cannot be obtained.
 
-    Every failure here is non-fatal on purpose. This runs *before* the real
-    read, and the real read produces the error a user can act on. Turning a
-    missing optional dependency, an unsupported protocol or a permission
-    quirk in `info()` into a hard failure would make the guard the thing that
-    breaks working setups, which is how guards get deleted.
+    Failures here are non-fatal on purpose, with one exception. This runs
+    *before* the real read, and the real read produces the error a user can
+    act on, so a missing optional dependency, an unsupported protocol or a
+    permission quirk must fall through rather than become the thing that
+    breaks a working setup.
+
+    Running out of time is different, and has to be told apart from the rest
+    even though `fsspec` reports every one of them as `FileNotFoundError` --
+    a timeout, a refused connection and a genuine 404 arrive as the same
+    type. What separates them is the clock: a refused connection returns
+    immediately, and only a server that accepted the connection and then said
+    nothing takes the whole deadline.
+
+    The check applies only where a deadline was actually set, which today is
+    HTTP alone. On a protocol given no deadline, exceeding `seconds` means the
+    call was slow rather than that it timed out -- Azure's credential chain
+    takes over 30 seconds to exhaust itself before reporting an ordinary auth
+    failure, and reading that as a stall replaces a clear "403" with a wrong
+    diagnosis.
+
+    That distinction matters because of what follows. Polars reads through
+    `object_store`, which silently ignores unknown `storage_options` keys --
+    `timeout`, `connect_timeout` and a deliberately invented key all produce
+    the same error, so there is no way to put a deadline on the read itself.
+    Falling through after a stall would therefore hand a known-unresponsive
+    server to a read that cannot be interrupted. Failing here turns an
+    unbounded hang into a clear error at roughly twice the deadline.
     """
     try:
         import fsspec
@@ -175,11 +202,26 @@ def _remote_info(path: str) -> dict[str, Any] | None:
         logger.debug("fsspec is not installed; skipping remote pre-flight for %s", path)
         return None
 
-    seconds = _configured_timeout()
+    options = _filesystem_options(path, seconds)
+    started = time.monotonic()
     try:
-        fs, resolved = fsspec.core.url_to_fs(path, **_filesystem_options(path, seconds))
+        fs, resolved = fsspec.core.url_to_fs(path, **options)
         info = fs.info(resolved)
     except Exception as exc:
+        elapsed = time.monotonic() - started
+        # Only where a deadline was actually imposed. Elsewhere "took longer
+        # than `seconds`" means the call was slow, not that it timed out --
+        # Azure's credential chain takes over 30s to exhaust itself before
+        # reporting a perfectly ordinary auth failure, and calling that a
+        # stall turns a clear "403" into a wrong diagnosis.
+        if options and elapsed >= seconds:
+            raise _RemoteStalled(
+                f"{path} did not respond within {seconds:g}s. The read that "
+                "would follow cannot be given a deadline -- Polars reads "
+                "through object_store, which ignores timeout options -- so it "
+                f"would hang rather than fail. Raise {_TIMEOUT_ENV} if the "
+                "source is merely slow."
+            ) from exc
         logger.debug("Remote pre-flight for %s could not read metadata: %s", path, exc)
         return None
     return info if isinstance(info, dict) else None
@@ -196,7 +238,7 @@ def check_remote_source(path: str, extension: str) -> None:
         RemoteSourceError: The object is HTML where data was expected, or is
             larger than ``LYDITE_MAX_REMOTE_BYTES``.
     """
-    info = _remote_info(path)
+    info = _remote_info(path, _configured_timeout())
     if info is None:
         return
 
