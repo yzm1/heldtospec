@@ -270,3 +270,126 @@ def test_the_template_list_matches_what_the_cli_accepts():
         "accepted but untested": sorted(set(choices) - set(TEMPLATES)),
         "tested but not accepted": sorted(set(TEMPLATES) - set(choices)),
     }
+
+
+# `handle_init_command`'s three exception handlers were reached by no test.
+# Each maps a way the wizard can end to a documented exit code, and an exit
+# code is the whole interface a CI job sees -- a wrong one here means a
+# pipeline that treats "the user pressed Ctrl-C" as "the config is broken", or
+# worse, as success.
+#
+# The rest of `init.py`'s uncovered branches are the two prompt loops, which
+# are covered by mocking every prompt in order. That tests the mock's script
+# rather than the code, so it is deliberately not done here.
+
+
+class TestTheWizardEndingEarlyMapsToTheRightExitCode:
+    @pytest.mark.parametrize(
+        ("raised", "expected", "why"),
+        [
+            ("_NoTerminal", 1, "stdin is not a terminal"),
+            ("EOFError", 1, "input ended part-way through"),
+            ("KeyboardInterrupt", 9, "the user interrupted"),
+        ],
+    )
+    def test_the_exit_code(self, raised, expected, why, tmp_path, capsys):
+        from lydite.cli import init as init_module
+
+        exception = {
+            "_NoTerminal": init_module._NoTerminal(),
+            "EOFError": EOFError(),
+            "KeyboardInterrupt": KeyboardInterrupt(),
+        }[raised]
+        target = tmp_path / "lydite.yaml"
+        args = argparse.Namespace(
+            output=str(target), non_interactive=False, template="basic"
+        )
+
+        with patch.object(init_module, "_interactive_wizard", side_effect=exception):
+            code = handle_init_command(args)
+
+        assert code == expected, f"{why} should exit {expected}"
+        # Nothing partial is left behind for the next run to trip over.
+        assert not target.exists()
+
+    def test_no_terminal_says_what_to_run_instead(self, tmp_path, capsys):
+        """The message is the whole value of catching this separately.
+
+        Without it the user sees a traceback from deep inside a prompt library
+        and has no way to know `--non-interactive` exists.
+        """
+        from lydite.cli import init as init_module
+
+        args = argparse.Namespace(
+            output=str(tmp_path / "c.yaml"), non_interactive=False, template="basic"
+        )
+
+        with patch.object(
+            init_module, "_interactive_wizard", side_effect=init_module._NoTerminal()
+        ):
+            handle_init_command(args)
+
+        stderr = capsys.readouterr().err
+        assert "--non-interactive" in stderr
+        assert "terminal" in stderr
+
+
+class TestTheOverwritePromptWithoutRich:
+    """`HAS_RICH` false falls back to `input()`, and that path was untested.
+
+    It is the branch that runs where `rich` is not installed, which is exactly
+    where a mistake is least likely to be noticed by the people developing.
+    """
+
+    @pytest.mark.parametrize("answer", ["n", "no", "", "anything else"])
+    def test_declining_leaves_the_file_alone(self, answer, tmp_path):
+        from lydite.cli import init as init_module
+
+        target = tmp_path / "lydite.yaml"
+        target.write_text("ORIGINAL\n")
+        args = argparse.Namespace(
+            output=str(target), non_interactive=True, template="basic"
+        )
+
+        with patch.object(init_module, "HAS_RICH", False):
+            with patch("builtins.input", return_value=answer):
+                code = handle_init_command(args)
+
+        assert code == 0
+        assert target.read_text() == "ORIGINAL\n"
+
+    @pytest.mark.parametrize("answer", ["y", "Y", "yes", "YES"])
+    def test_accepting_overwrites(self, answer, tmp_path):
+        from lydite.cli import init as init_module
+
+        target = tmp_path / "lydite.yaml"
+        target.write_text("ORIGINAL\n")
+        args = argparse.Namespace(
+            output=str(target), non_interactive=True, template="basic"
+        )
+
+        with patch.object(init_module, "HAS_RICH", False):
+            with patch("builtins.input", return_value=answer):
+                code = handle_init_command(args)
+
+        assert code == 0
+        assert target.read_text() != "ORIGINAL\n"
+        assert "sources" in target.read_text()
+
+
+def test_the_success_message_without_rich_still_names_the_next_command(
+    tmp_path, capsys
+):
+    from lydite.cli import init as init_module
+
+    target = tmp_path / "lydite.yaml"
+    args = argparse.Namespace(
+        output=str(target), non_interactive=True, template="basic"
+    )
+
+    with patch.object(init_module, "HAS_RICH", False):
+        code = handle_init_command(args)
+
+    out = capsys.readouterr().out
+    assert code == 0
+    assert f"lydite -c {target}" in out

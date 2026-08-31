@@ -72,6 +72,27 @@ pre-commit install --install-hooks
 pre-commit install --hook-type pre-push
 ```
 
+### Measuring coverage on one module
+
+Use the path form, not the module name:
+
+```bash
+pytest tests/unit/cli/ --cov=src/lydite --cov-branch --cov-report=term
+```
+
+`--cov=lydite.cli.init` makes coverage import that module during startup, and
+importing part of the package before pytest's plugins have settled panics
+Polars' Rust logger:
+
+```
+pyo3_runtime.PanicException: Builder::init should not be called after
+logger initialization
+```
+
+The failure surfaces at collection of an unrelated test file, so it reads as
+a broken test rather than a bad flag. CI uses `--cov=src/lydite`, which does
+not import anything early and does not hit this.
+
 ### Docstring examples
 
 `>>>` means the example is executed and checked. `tests/unit/
