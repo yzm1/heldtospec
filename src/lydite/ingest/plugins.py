@@ -17,6 +17,7 @@ from .json_streaming import (
 )
 from .loaders import get_loader
 from .registry import register_source
+from .remote_guard import check_remote_source
 from .utils import _get_extension, _is_remote_path
 
 
@@ -44,6 +45,8 @@ class GenericFilePlugin:
             cols_arg = tuple(source.cols)
 
         is_remote = _is_remote_path(source.path)
+        if is_remote:
+            check_remote_source(source.path, ext)
         try:
             try:
                 inspect.signature(loader).bind(source.path, columns=cols_arg)
@@ -117,6 +120,8 @@ class JsonPlugin:
     def load(self, source: DataSourceDefinition) -> pl.LazyFrame:
         source = cast(FileSource, source)
         is_remote = _is_remote_path(source.path)
+        if is_remote:
+            check_remote_source(source.path, _get_extension(source.path))
         json_prefix = getattr(source, "json_prefix", None)
 
         # Do not push down column selection if data_path is used (data is nested)

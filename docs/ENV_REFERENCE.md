@@ -13,6 +13,8 @@ own provider-specific variables.
 | `LYDITE_INFER_SCHEMA_LENGTH` | `1000` | Rows inspected during delimited-file schema inference. |
 | `LYDITE_JSON_STREAMING_THRESHOLD` | `104857600` | Local JSON size in bytes above which streaming is considered. |
 | `LYDITE_JSON_STREAMING_BATCH_SIZE` | `10000` | Records accumulated per streaming JSON batch. |
+| `LYDITE_MAX_REMOTE_BYTES` | unset | Byte ceiling for a single remote source. Unset means no ceiling. A value that is not a positive integer disables the check and logs a warning. |
+| `LYDITE_ALLOW_HTML_SOURCE` | unset | Set to any value to permit a remote source that serves HTML where a data file was expected. See below. |
 | `LYDITE_LOG_LEVEL` | `INFO` | Lydite log level; takes precedence over `LOG_LEVEL`. |
 | `LYDITE_LOG_FORMAT` | `text` | `text` or `json` log formatting. |
 | `LOG_LEVEL` | `INFO` | Compatibility fallback when `LYDITE_LOG_LEVEL` is unset. |
@@ -20,6 +22,35 @@ own provider-specific variables.
 | `SHELL` | unset | Used to detect bash, zsh, or fish when a completion command does not receive `--completion-shell`. |
 | `XDG_DATA_HOME` | `~/.local/share` | Base directory for the zsh completion installation path. |
 | `XDG_CONFIG_HOME` | `~/.config` | Base directory for the fish completion installation path. |
+
+## Remote source pre-flight
+
+Before a remote source is read, Lydite asks the filesystem what it holds --
+one `fsspec` metadata call, uniform across `s3://`, `gs://`, `abfs://` and
+`http(s)://`.
+
+**A fetch that returns a login page is refused.** An HTTP source whose
+credentials expired, or that sits behind a captive portal, answers with HTML
+and a `200`. Polars reads that as CSV without complaining, producing a frame
+of zero rows whose single column name is the HTML — which downstream becomes
+either a green run over no data, or a `row_count` violation blaming the data
+for a fetch that never happened. Only HTML and XHTML are refused, and only
+where a data file was expected; `.html` and `.xml` sources are unaffected.
+Servers label CSV as `text/plain` and `application/octet-stream` constantly,
+so those are permitted — rejecting them would break far more working
+configurations than it protects. Set `LYDITE_ALLOW_HTML_SOURCE=1` if a source
+genuinely serves HTML that a plugin parses.
+
+**`LYDITE_MAX_REMOTE_BYTES` caps a single remote object.** This is a guard
+against a mistyped path, not a security boundary, and it should not be relied
+on as one: the server chooses the `Content-Length` it reports, may omit it
+entirely under chunked encoding, and can serve different bytes to the read
+than it described to the check.
+
+If the metadata call fails for any reason — an unreachable host, an
+unsupported protocol, `fsspec` not installed — the pre-flight is skipped and
+the load proceeds. The real read produces the error worth acting on, and a
+guard that fails closed on its own metadata call would break working setups.
 
 Streaming JSON requires `lydite[streaming]`. An explicit `json_prefix` also
 selects streaming mode when that dependency is installed.
