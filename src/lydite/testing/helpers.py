@@ -51,12 +51,21 @@ def register_test_metric(
 
     Examples
     --------
+    >>> import polars as pl
+    >>> from lydite.metric_result import MetricResult
     >>> def my_test_metric(df: pl.LazyFrame) -> MetricResult:
     ...     return MetricResult(value=42.0)
-    >>>
-    >>> undo = register_test_metric("test_metric", my_test_metric)
-    >>> # Use metric in tests...
+    >>> from lydite.registry import get_all_metrics
+    >>> undo = register_test_metric("doctest_metric", my_test_metric)
+    >>> "doctest_metric" in get_all_metrics()
+    True
+
+    The returned callable removes it again, so a test can register a metric
+    without leaking it into the ones that follow:
+
     >>> undo()
+    >>> "doctest_metric" in get_all_metrics()
+    False
     """
     from lydite.log import logger
     from lydite.registry import MetricMetadata

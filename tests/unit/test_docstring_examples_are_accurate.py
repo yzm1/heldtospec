@@ -53,11 +53,6 @@ KNOWN_UNRUNNABLE = {
     "lydite.metrics.schema_checks.schema_drift",
     "lydite.metrics.temporal.data_age_hours",
     "lydite.stable.register",
-    "lydite.testing.assertions.assert_metric_result",
-    "lydite.testing.assertions.assert_no_errors",
-    "lydite.testing.assertions.assert_validation_failed",
-    "lydite.testing.assertions.assert_validation_passed",
-    "lydite.testing.helpers.register_test_metric",
 }
 
 

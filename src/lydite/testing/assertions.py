@@ -65,7 +65,8 @@ def assert_metric_result(
 
     Examples
     --------
-    >>> result = my_metric(df)
+    >>> from lydite.metric_result import MetricResult
+    >>> result = MetricResult(value=100.0, details={"null_count": 5})
     >>> assert_metric_result(result, expected_value=100.0)
     >>> assert_metric_result(result, expect_error=False, expect_details=True)
     """
@@ -103,7 +104,11 @@ def assert_validation_passed(result: ValidationResult) -> None:
 
     Examples
     --------
-    >>> result = validate_config(config)
+    >>> import polars as pl
+    >>> from lydite.api import ValidationResult
+    >>> result = ValidationResult(
+    ...     passed=True, results=pl.DataFrame({"metric": ["row_count"]})
+    ... )
     >>> assert_validation_passed(result)
     """
     assert isinstance(result, ValidationResult), (
@@ -135,7 +140,19 @@ def assert_validation_failed(
 
     Examples
     --------
-    >>> result = validate_config(config)
+    >>> import polars as pl
+    >>> from lydite.api import ValidationResult
+    >>> from lydite.errors import ExitCode
+
+    `passed` is derived from `exit_code`, so a failing result is built by
+    giving it a failing exit code rather than by passing `passed=False`.
+
+    >>> result = ValidationResult(
+    ...     passed=False,
+    ...     results=pl.DataFrame({"metric": ["row_count"]}),
+    ...     violations=[{"metric": "row_count"}, {"metric": "null_pct"}],
+    ...     exit_code=ExitCode.THRESHOLD_VIOLATION,
+    ... )
     >>> assert_validation_failed(result, expected_violation_count=2)
     """
     assert isinstance(result, ValidationResult), (
@@ -175,7 +192,8 @@ def assert_no_errors(result: ValidationResult | MetricResult) -> None:
 
     Examples
     --------
-    >>> result = my_metric(df)
+    >>> from lydite.metric_result import MetricResult
+    >>> result = MetricResult(value=100.0)
     >>> assert_no_errors(result)
     """
     if isinstance(result, MetricResult):
