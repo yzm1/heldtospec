@@ -79,7 +79,7 @@ audit and recorded here so they are not lost.
 | Exit 2 means two things | `DATA_ERROR` and an argparse usage error. Documented, and it misled this audit six separate times. |
 | A missing column exits 3 or 1 | `contract verify` calls it a violation, a run calls it a config error. Both defensible, now documented. |
 | `ConfigError` raised during task execution surfaces as exit 4 | With tracebacks, rather than exit 1. Reaching a clean exit 1 means reworking how the pipeline wraps task exceptions. |
-| `evaluator.py` is at exactly 900 of 900 lines | The next line added to it fails the maintainability gate. |
+| `evaluator.py` is at exactly 900 of 900 lines | **Resolved** — 900 → 509, with the five per-scope handlers and their dispatch table moved to `evaluation_strategies.py` (451 lines). The seam was checked by AST first: those functions reference nothing defined later in the file, and the table belongs beside the functions it names. `evaluator.py` re-exports every name, in the explicit `X as X` form, because one source module and seven test modules import them from there. Three test failures followed and one was a real regression worth recording: a spy patched at `lydite.evaluator._evaluate_batched_metrics` stopped intercepting, because the caller now resolves that name in the new module — the real function kept running while the assertion checked a mock nothing had called. Patching a re-export is silently ineffective, which is the failure shape to watch for in any future extraction here. |
 
 ### Release readiness
 

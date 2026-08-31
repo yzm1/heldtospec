@@ -8,6 +8,7 @@ from lydite.evaluator import (
     _evaluate_slice_aggregate,
 )
 from lydite.execution.runner import execute_metric
+from lydite.metric_loader import discover_and_load_all_metrics
 from lydite.metric_result import MetricResult
 
 
@@ -21,8 +22,8 @@ def test_streaming_injection_slice_aggregate():
 
     # Mock execute_metric and get_metric_funcs
     with (
-        patch("lydite.evaluator.execute_metric") as mock_exec,
-        patch("lydite.evaluator.get_metric_funcs") as mock_get_funcs,
+        patch("lydite.evaluation_strategies.execute_metric") as mock_exec,
+        patch("lydite.evaluation_strategies.get_metric_funcs") as mock_get_funcs,
     ):
         mock_exec.return_value = (MetricResult(value=3), 1.0)
         mock_get_funcs.return_value = [lambda x: x]
@@ -38,7 +39,14 @@ def test_streaming_injection_slice_aggregate():
 
 
 def test_streaming_injection_iterative_column():
-    """Test that streaming=True is injected into params for column metrics."""
+    """Test that streaming=True is injected into params for column metrics.
+
+    The metric registry has to be populated. This test used to pass only when
+    another test file had already loaded it -- run on its own it failed with
+    "Metric 'column_mean' not found", because `execute_metric` and
+    `get_metric_funcs` are patched here but the metadata lookup is not.
+    """
+    discover_and_load_all_metrics()
     df = pl.LazyFrame({"col1": [1, 2, 3]})
     task = AnalysisTask(
         name="test", dataset="ds", scope="each_column", default_metrics=["column_mean"]
@@ -46,8 +54,8 @@ def test_streaming_injection_iterative_column():
     meta = {}
 
     with (
-        patch("lydite.evaluator.execute_metric") as mock_exec,
-        patch("lydite.evaluator.get_metric_funcs") as mock_get_funcs,
+        patch("lydite.evaluation_strategies.execute_metric") as mock_exec,
+        patch("lydite.evaluation_strategies.get_metric_funcs") as mock_get_funcs,
     ):
         mock_exec.return_value = (MetricResult(value=3), 1.0)
         mock_get_funcs.return_value = [lambda x: x]

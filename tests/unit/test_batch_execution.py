@@ -89,9 +89,13 @@ class TestBatchExecution:
 
         meta = {"scope": "dataset"}
 
-        # We need to spy on _evaluate_batched_metrics to ensure it was called
+        # Spy on the module where both functions now live. `evaluator`
+        # re-exports the name, but `_evaluate_iterative_column_metrics` calls
+        # it from `evaluation_strategies`'s own namespace, so patching the
+        # re-export would leave the real function running and this assertion
+        # would be checking a mock nothing calls.
         with patch(
-            "lydite.evaluator._evaluate_batched_metrics",
+            "lydite.evaluation_strategies._evaluate_batched_metrics",
             wraps=_evaluate_batched_metrics,
         ) as mock_batch:
             results = _evaluate_iterative_column_metrics(
