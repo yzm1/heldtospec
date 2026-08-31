@@ -79,8 +79,21 @@ class DryRunExecutor:
         """
         plan = PlanDiagnostic()
 
-        # 1. Config Level (Implicit in having the object, but we can re-validate)
-        # Assuming config is already loaded and structurally valid Pydantic model
+        # 1. Config level, shared with `--validate-config` and `doctor -c`.
+        #
+        # This used to be skipped -- "implicit in having the object", on the
+        # reasoning that a loaded RootConfig is structurally valid. Pydantic
+        # validates the *shape*, not whether the names in it resolve, so
+        # `--plan` reported success for configs that could not run at all. A
+        # task naming a scope that does not exist planned cleanly and exited
+        # 0, while the run it was previewing exited 1 and
+        # `--validate-config` caught it. A preview that says "fine" about a
+        # config which immediately fails is worse than no preview.
+        #
+        # Sharing the check rather than adding a third copy is the point: the
+        # question "can this config run?" had three implementations and they
+        # disagreed.
+        self._collect_config_issues(plan)
 
         # 2. Source Level
         if self.dry_config.level in (DryRunLevel.SOURCES, DryRunLevel.PLAN):
@@ -94,6 +107,15 @@ class DryRunExecutor:
             self._plan_documents(plan)
 
         return plan
+
+    def _collect_config_issues(self, plan: PlanDiagnostic) -> None:
+        """Apply the shared config checks, so a plan cannot pass what a run fails."""
+        from .validator import collect_config_issues
+
+        for issue in collect_config_issues(self.config):
+            plan.issues.append(issue)
+            if getattr(issue, "severity", "error") != "warning":
+                plan.valid = False
 
     def _plan_sources(self, plan: PlanDiagnostic) -> None:
         from .validator import validate_data_source
