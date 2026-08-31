@@ -111,10 +111,11 @@ def parse_metric_spec(spec: Any) -> tuple[str, dict[str, Any]]:
 
     Examples:
         >>> parse_metric_spec("row_count")
-        ("row_count", {})
+        ('row_count', {})
 
-        >>> parse_metric_spec({"name": "regex_match", "parameters": {"pattern": "^[A-Z]+$"}})
-        ("regex_match", {"pattern": "^[A-Z]+$"})
+        >>> spec = {"name": "regex_match", "parameters": {"pattern": "^[A-Z]+$"}}
+        >>> parse_metric_spec(spec)
+        ('regex_match', {'pattern': '^[A-Z]+$'})
     """
     if isinstance(spec, str):
         # Simple string metric (backward compatible)

@@ -72,6 +72,31 @@ pre-commit install --install-hooks
 pre-commit install --hook-type pre-push
 ```
 
+### Docstring examples
+
+`>>>` means the example is executed and checked. `tests/unit/
+test_docstring_examples_are_accurate.py` runs every example in the package
+and fails if one prints something other than what it documents.
+
+An example that cannot run -- it needs a file on disk, a loaded config, or a
+placeholder like `my_metric(df)` -- is written as a plain block instead:
+
+```
+.. code-block:: python
+
+    infer_json_prefix("data.json")
+    # -> 'results.data.item'
+```
+
+The distinction is the point. Before it existed, a rotted example and an
+illustrative one looked identical, and 8 of 111 examples documented output
+the code does not produce -- including an exception message that was never
+raised and `INFO:` lines that go to the logger rather than stdout.
+
+Examples predating the convention are listed in that test's
+`KNOWN_UNRUNNABLE`. The list only shrinks: adding a new unrunnable `>>>`
+example fails, and so does fixing one without removing its entry.
+
 ### Mutation testing
 
 Not part of the gate -- it is slow and its output needs judgement, not a

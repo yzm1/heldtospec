@@ -201,13 +201,15 @@ class TestMetricBuilder:
 
     Examples
     --------
+    >>> import polars as pl
     >>> builder = TestMetricBuilder("test_metric")
-    >>> builder.returns_value(100.0).with_details({"count": 5})
+    >>> _ = builder.returns_value(100.0).with_details({"count": 5})
     >>> metric = builder.build()
-    >>>
-    >>> result = metric(df)
-    >>> assert result.value == 100.0
-    >>> assert result.details["count"] == 5
+    >>> result = metric(pl.LazyFrame({"id": [1, 2, 3]}))
+    >>> result.value
+    100.0
+    >>> result.details["count"]
+    5
     """
 
     # This is a public test helper, not a pytest test container.  Without the

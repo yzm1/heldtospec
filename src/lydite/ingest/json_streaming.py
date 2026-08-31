@@ -366,8 +366,14 @@ def infer_json_prefix(path: str, max_depth: int = 5) -> str | None:
         The inferred prefix string, or None if no array found.
 
     Example:
-        >>> infer_json_prefix("data.json")
-        "results.data.item"
+        A plain block rather than a doctest: it reads a file from disk, so
+        there is nothing for a doctest to run against. In this repository
+        `>>>` means the example is executed and checked.
+
+        .. code-block:: python
+
+            infer_json_prefix("data.json")
+            # -> 'results.data.item'
     """
     if not _IJSON_AVAILABLE:
         return None

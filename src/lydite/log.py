@@ -283,15 +283,22 @@ def log_execution(
         level: Logging level to use (default: INFO).
 
     Example:
-        >>> with log_execution(logger, "data ingestion"):
-        >>>     load_data()
-        INFO: Starting data ingestion
-        INFO: Completed data ingestion in 2.34s
+        Written as a plain block rather than a doctest: the lines below are
+        emitted to the logger, not to stdout, so a doctest would assert output
+        that never arrives. (The original used `>>>` for the continuation
+        lines too, which is not valid doctest syntax.)
 
-        >>> with log_execution(logger, "validation", level=logging.DEBUG):
-        >>>     validate_data()
-        DEBUG: Starting validation
-        DEBUG: Completed validation in 0.15s
+        .. code-block:: python
+
+            with log_execution(logger, "data ingestion"):
+                load_data()
+            # logs: INFO Starting data ingestion
+            #       INFO Completed data ingestion in 2.34s
+
+            with log_execution(logger, "validation", level=logging.DEBUG):
+                validate_data()
+            # logs: DEBUG Starting validation
+            #       DEBUG Completed validation in 0.15s
     """
     logger.log(level, f"Starting {operation}")
     start = time.perf_counter()
@@ -322,11 +329,16 @@ def log_data_info(
         columns: Number of columns in the dataset.
 
     Example:
-        >>> log_data_info(logger, "Loaded", source="orders.csv", rows=1000, columns=5)
-        INFO: Loaded data from orders.csv (1000 rows, 5 columns)
+        The messages below go to the logger, not to stdout, so this is a plain
+        block rather than a doctest.
 
-        >>> log_data_info(logger, "Processed", rows=1000)
-        INFO: Processed data (1000 rows)
+        .. code-block:: python
+
+            log_data_info(logger, "Loaded", source="orders.csv", rows=1000, columns=5)
+            # logs: INFO Loaded data from orders.csv (1000 rows, 5 columns)
+
+            log_data_info(logger, "Processed", rows=1000)
+            # logs: INFO Processed data (1000 rows)
     """
     parts = [operation]
     if source:

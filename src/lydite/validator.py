@@ -513,14 +513,23 @@ def validate_metric_parameters(metric_name: str, parameters: dict[str, Any]) -> 
         ConfigError: If parameters are invalid or don't match schema
 
     Examples:
-        >>> validate_metric_parameters("row_count", {})
-        # No error - row_count has no parameters
+        The metric registry must be populated first; without it every name is
+        unknown and the examples below raise "Unknown metric" instead.
 
+        >>> from lydite.metric_loader import discover_and_load_all_metrics
+        >>> _ = discover_and_load_all_metrics()
+
+        Returns None when the parameters satisfy the metric's schema:
+
+        >>> validate_metric_parameters("row_count", {})
         >>> validate_metric_parameters("regex_match", {"pattern": "^[A-Z]+$"})
-        # No error - valid parameter
+
+        Raises when a required parameter is missing:
 
         >>> validate_metric_parameters("regex_match", {})
-        ConfigError: Metric 'regex_match' missing required parameter: 'pattern'
+        Traceback (most recent call last):
+            ...
+        lydite.errors.ConfigError: Metric 'regex_match' missing required parameter(s): ['pattern']
     """
     # Get metric metadata
     try:
