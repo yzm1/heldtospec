@@ -1,6 +1,17 @@
 # Built-in Metrics Reference
 
-This document provides a comprehensive reference for all built-in metrics in Lydite. Metrics are organized by category based on their purpose and the type of analysis they perform.
+This document is a reference for the metrics built into Lydite itself,
+organised by category. It does **not** cover the optional packages under
+`packages/`, which register metrics of their own once installed:
+
+| Package | Metrics it adds |
+|---|---|
+| `lydite-ml` | `linreg_r2` |
+| `lydite-llm` | `reasoning_consistency_heuristic`, `reasoning_quality_assessment_llm` |
+
+Those are documented in each package's own README and in
+[Features](FEATURES.md). `lydite plugins list` shows everything registered in
+your environment, which is the answer that accounts for both.
 
 ## Table of Contents
 

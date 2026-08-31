@@ -27,9 +27,17 @@ import pytest
 
 @pytest.fixture
 def scaled_count():
-    """A metric whose only parameter is optional - the dangerous shape."""
+    """A metric whose only parameter is optional - the dangerous shape.
+
+    Registered through `register_test_metric`, which hands back a callable
+    that removes it again. Registering directly leaked
+    `demo_scaled_count_for_test` into the process-global registry for the rest
+    of the session: harmless for this file, and enough to fail a sweep in
+    another one that asks "is every registered metric documented?" -- green on
+    its own, red in the full suite, for a reason neither file mentions.
+    """
     from lydite.metric_loader import discover_and_load_all_metrics
-    from lydite.registry import get_all_metrics, register
+    from lydite.registry import _REGISTRY, get_all_metrics, register
 
     discover_and_load_all_metrics()
 
@@ -40,7 +48,13 @@ def scaled_count():
     def demo_scaled_count_for_test(df, factor: float = 1.0) -> float:
         return float(df.select(pl.len()).collect().item()) * factor
 
-    return get_all_metrics()["demo_scaled_count_for_test"]
+    # `lydite.testing.register_test_metric` returns an undo, but takes no
+    # `parameters`, and the optional-parameter shape is the whole subject
+    # here. So the real decorator is used and the entry removed by hand.
+    try:
+        yield get_all_metrics()["demo_scaled_count_for_test"]
+    finally:
+        _REGISTRY.pop("demo_scaled_count_for_test", None)
 
 
 @pytest.fixture
