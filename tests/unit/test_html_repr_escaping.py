@@ -13,6 +13,7 @@ import polars as pl
 import pytest
 
 from lydite.api import ValidationResult
+from lydite.errors import ExitCode
 from lydite.results import ExecutionStatus, RunResult, TaskResult
 
 PAYLOAD = "<img src=x onerror=alert(1)>"
@@ -35,8 +36,11 @@ def test_task_result_escapes_error_text():
 def test_validation_result_escapes_violation_fields():
     """`value` is data-derived - the field that makes this untrusted input."""
     result = ValidationResult(
-        passed=False,
         results=pl.DataFrame({"a": [1]}),
+        # This said `passed=False`, which was silently discarded -- the result
+        # rendered a green PASSED badge above its own violations. `passed` is
+        # derived from the exit code now, so the failure has to be stated here.
+        exit_code=ExitCode.THRESHOLD_VIOLATION,
         violations=[
             {
                 "metric": PAYLOAD,

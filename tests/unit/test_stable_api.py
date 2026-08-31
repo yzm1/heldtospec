@@ -69,7 +69,6 @@ class TestValidationResult:
         )
 
         result = ValidationResult(
-            passed=True,
             results=results_df,
             violations=[],
             exit_code=0,
@@ -94,7 +93,6 @@ class TestValidationResult:
         )
 
         result = ValidationResult(
-            passed=True,
             results=results_df,
             violations=[],
             exit_code=0,
@@ -115,7 +113,6 @@ class TestValidationResult:
         )
 
         result = ValidationResult(
-            passed=True,
             results=results_df,
             violations=[],
             exit_code=0,
@@ -139,7 +136,6 @@ class TestValidationResult:
         )
 
         result = ValidationResult(
-            passed=True,
             results=results_df,
             violations=[],
             exit_code=0,
@@ -171,7 +167,6 @@ class TestValidationResult:
         ]
 
         result = ValidationResult(
-            passed=False,
             results=results_df,
             violations=violations,
             exit_code=3,

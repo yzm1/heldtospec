@@ -43,7 +43,6 @@ LEGAL = [0x09, 0x0A]
 def _write(tmp_path, column: str):
     target = tmp_path / "report.xml"
     result = ValidationResult(
-        passed=False,
         results=pl.DataFrame(
             {"task_name": ["t"], "metric": ["m"], "column": [column], "value": [1.0]}
         ),

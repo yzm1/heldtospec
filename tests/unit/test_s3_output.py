@@ -21,7 +21,7 @@ def test_s3_output_json(mock_fs):
 
     # Create test data
     df = pl.DataFrame({"col1": [1, 2], "col2": ["a", "b"]})
-    result = ValidationResult(passed=True, results=df, metadata={"user": "test"})
+    result = ValidationResult(results=df, metadata={"user": "test"})
 
     config = {"path": "s3://test-bucket/results.json", "format": "json"}
 
@@ -49,7 +49,7 @@ def test_s3_output_json(mock_fs):
 def test_s3_output_csv(mock_fs):
     plugin = S3Output()
     df = pl.DataFrame({"col1": [1], "col2": ["a"]})
-    result = ValidationResult(passed=True, results=df)
+    result = ValidationResult(results=df)
 
     config = {"path": "s3://test-bucket/results.csv", "format": "csv"}
 
@@ -67,7 +67,7 @@ def test_s3_output_csv(mock_fs):
 def test_s3_output_compression(mock_fs):
     plugin = S3Output()
     df = pl.DataFrame({"a": [1]})
-    result = ValidationResult(passed=True, results=df)
+    result = ValidationResult(results=df)
 
     config = {"path": "s3://bucket/file.json.gz", "compression": "gzip"}
 

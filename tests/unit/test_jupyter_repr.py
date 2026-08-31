@@ -20,9 +20,7 @@ class TestValidationResultRepr:
             }
         )
 
-        result = ValidationResult(
-            passed=True, results=results_df, violations=[], exit_code=0
-        )
+        result = ValidationResult(results=results_df, violations=[], exit_code=0)
 
         html = result._repr_html_()
 
@@ -64,7 +62,7 @@ class TestValidationResultRepr:
         ]
 
         result = ValidationResult(
-            passed=False, results=results_df, violations=violations, exit_code=3
+            results=results_df, violations=violations, exit_code=3
         )
 
         html = result._repr_html_()
@@ -87,7 +85,7 @@ class TestValidationResultRepr:
             }
         )
 
-        result = ValidationResult(passed=True, results=results_df, exit_code=0)
+        result = ValidationResult(results=results_df, exit_code=0)
 
         html = result._repr_html_()
 

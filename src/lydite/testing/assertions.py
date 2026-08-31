@@ -106,9 +106,7 @@ def assert_validation_passed(result: ValidationResult) -> None:
     --------
     >>> import polars as pl
     >>> from lydite.api import ValidationResult
-    >>> result = ValidationResult(
-    ...     passed=True, results=pl.DataFrame({"metric": ["row_count"]})
-    ... )
+    >>> result = ValidationResult(results=pl.DataFrame({"metric": ["row_count"]}))
     >>> assert_validation_passed(result)
     """
     assert isinstance(result, ValidationResult), (
@@ -144,11 +142,10 @@ def assert_validation_failed(
     >>> from lydite.api import ValidationResult
     >>> from lydite.errors import ExitCode
 
-    `passed` is derived from `exit_code`, so a failing result is built by
-    giving it a failing exit code rather than by passing `passed=False`.
+    `passed` is a derived, read-only property, so a failing result is built by
+    giving it a failing exit code. There is no `passed=` argument to pass.
 
     >>> result = ValidationResult(
-    ...     passed=False,
     ...     results=pl.DataFrame({"metric": ["row_count"]}),
     ...     violations=[{"metric": "row_count"}, {"metric": "null_pct"}],
     ...     exit_code=ExitCode.THRESHOLD_VIOLATION,

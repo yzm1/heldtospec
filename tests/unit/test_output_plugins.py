@@ -17,7 +17,7 @@ def sample_result():
             "column": [None, "id"],
         }
     )
-    return ValidationResult(passed=True, results=df)
+    return ValidationResult(results=df)
 
 
 def test_registry_contains_defaults():
@@ -142,7 +142,6 @@ class TestOutputPathsDoNotReachTheMarkupParser:
 
     def _result(self):
         return ValidationResult(
-            passed=True,
             results=pl.DataFrame({"metric": ["m"], "value": [1.0]}),
         )
 

@@ -27,7 +27,6 @@ def test_output_retry_policy_rejects_unknown_fields_before_execution():
 
 def test_explicit_validation_exit_code_survives_a_required_action_failure():
     result = ValidationResult(
-        passed=True,
         results=pl.DataFrame(),
         exit_code=ExitCode.PLUGIN_ERROR,
         validation_exit_code=ExitCode.THRESHOLD_VIOLATION,
@@ -70,13 +69,13 @@ def test_html_preview_has_a_text_fallback_when_rich_rendering_fails():
         def head(self, _count):
             return Preview()
 
-    result = ValidationResult(passed=True, results=Frame())  # type: ignore[arg-type]
+    result = ValidationResult(results=Frame())  # type: ignore[arg-type]
 
     assert "<pre>plain preview</pre>" in result._repr_html_()
 
 
 def test_empty_html_result_omits_the_preview_section():
-    result = ValidationResult(passed=True, results=pl.DataFrame())
+    result = ValidationResult(results=pl.DataFrame())
 
     assert "View Results Preview" not in result._repr_html_()
 

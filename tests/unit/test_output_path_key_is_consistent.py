@@ -31,7 +31,6 @@ pytest.importorskip("prometheus_client")
 @pytest.fixture
 def result():
     return ValidationResult(
-        passed=True,
         results=pl.DataFrame(
             {
                 "task": ["t"],

@@ -34,7 +34,6 @@ NEEDS_REMOTE = {"email", "s3", "slack", "teams", "webhook"}
 def real_result() -> ValidationResult:
     """No mock: the point is the actual dataclass every consumer receives."""
     return ValidationResult(
-        passed=False,
         results=pl.DataFrame(
             {
                 "task_name": ["t", "t"],

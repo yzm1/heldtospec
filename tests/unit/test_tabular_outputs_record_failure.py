@@ -47,7 +47,6 @@ VIOLATION = {
 
 def _result(violations):
     return ValidationResult(
-        passed=not violations,
         results=FRAME,
         violations=list(violations),
         exit_code=ExitCode.THRESHOLD_VIOLATION if violations else ExitCode.SUCCESS,
@@ -93,7 +92,6 @@ def test_it_agrees_with_the_status_json_reports():
 
 def test_an_empty_frame_is_returned_unchanged():
     empty = ValidationResult(
-        passed=True,
         results=pl.DataFrame(),
         violations=[],
         exit_code=ExitCode.SUCCESS,
@@ -105,7 +103,6 @@ def test_labelling_twice_does_not_add_a_second_column():
     once = results_with_status(_result([VIOLATION]))
     twice = results_with_status(
         ValidationResult(
-            passed=False,
             results=once,
             violations=[VIOLATION],
             exit_code=ExitCode.THRESHOLD_VIOLATION,

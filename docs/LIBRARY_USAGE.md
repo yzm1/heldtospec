@@ -83,7 +83,7 @@ See the [Configuration Reference](CONFIG_REFERENCE.md) for the complete model.
 
 | Attribute | Type | Meaning |
 |---|---|---|
-| `passed` | `bool` | `True` when the exit code is success |
+| `passed` | `bool` | `True` when the exit code is success. Read-only and derived, so it can never disagree with `exit_code`; construct a failing result by giving it a failing `exit_code`. |
 | `status` | `str` | Stable semantic status such as `success`, `violation`, or `data_error` |
 | `results` | `polars.DataFrame` | Metric result rows |
 | `records` | `list[dict]` | Ordered, normalized metric records from the versioned result schema |

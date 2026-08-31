@@ -35,7 +35,7 @@ class ValidationResult:
     """Result of running Lydite validation.
 
     Attributes:
-        passed: True only when the pipeline exit code is success
+        passed: Derived, read-only. True only when the exit code is success.
         results: Polars DataFrame with all metric results
         violations: List of threshold violation dictionaries
         exit_code: Overall exit code, including required-action policy
@@ -47,7 +47,6 @@ class ValidationResult:
         action_outcomes: Ordered outcomes for post-validation effects
     """
 
-    passed: bool
     results: pl.DataFrame
     violations: list[dict[str, Any]] = field(default_factory=list)
     exit_code: int = 0
@@ -70,7 +69,6 @@ class ValidationResult:
             self.validation_exit_code = self.exit_code
         else:
             self.validation_exit_code = int(self.validation_exit_code)
-        self.passed = self.exit_code == ExitCode.SUCCESS
         self.metadata = dict(self.metadata)
         self.metadata.setdefault("run_id", str(uuid.uuid4()))
         self.metadata.setdefault("timestamp", datetime.now(timezone.utc).isoformat())
@@ -99,7 +97,6 @@ class ValidationResult:
         raw_violations = list(violations)
         normalized_violations = [_violation_to_dict(item) for item in raw_violations]
         result = cls(
-            passed=exit_code == ExitCode.SUCCESS,
             results=results,
             violations=normalized_violations,
             exit_code=exit_code,
@@ -170,8 +167,24 @@ class ValidationResult:
         """
         candidate = int(exit_code)
         if _exit_precedence(candidate) > _exit_precedence(self.exit_code):
+            # `passed` follows from `exit_code`, and SUCCESS has the lowest
+            # precedence, so a code that outranks the current one is never
+            # SUCCESS and this branch can only ever make the result fail.
             self.exit_code = candidate
-            self.passed = False
+
+    @property
+    def passed(self) -> bool:
+        """True only when the exit code is success.
+
+        Derived rather than stored. It was a constructor argument that
+        `__post_init__` then overwrote with exactly this expression, so
+        `ValidationResult(passed=False, ...)` silently produced a result that
+        reported `passed=True` -- and two call sites in this repository did
+        exactly that. An argument whose value is always discarded cannot be
+        supplied correctly, only ignored quietly, so it is no longer accepted:
+        a failing result is built by giving it a failing `exit_code`.
+        """
+        return bool(self.exit_code == ExitCode.SUCCESS)
 
     def __repr__(self) -> str:
         return (

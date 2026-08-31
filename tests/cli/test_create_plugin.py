@@ -146,9 +146,13 @@ class TestTheScaffoldTeachesTheRealValidationResult:
         import polars as pl
 
         from lydite.api import ValidationResult
+        from lydite.errors import ExitCode
 
+        # This said `passed=False`, which the constructor discarded; the
+        # scaffold fixture was therefore a *passing* result. `passed` is
+        # derived from the exit code now, so it is stated where it belongs.
         return ValidationResult(
-            passed=False,
+            exit_code=ExitCode.THRESHOLD_VIOLATION,
             results=pl.DataFrame(
                 {
                     "task_name": ["t", "t"],
@@ -194,6 +198,16 @@ class TestTheScaffoldTeachesTheRealValidationResult:
 
         # And the names the scaffold does read must still be there - a rename
         # would otherwise leave those tests passing against nothing.
+        #
+        # Readable attributes, not dataclass fields: the scaffold does
+        # `result.passed`, and `passed` is a derived property rather than a
+        # stored field. Asserting field membership would fail on a change
+        # that does not affect the scaffold at all.
+        readable = fields | {
+            name
+            for name, value in vars(ValidationResult).items()
+            if isinstance(value, property)
+        }
         assert {
             "passed",
             "results",
@@ -201,7 +215,7 @@ class TestTheScaffoldTeachesTheRealValidationResult:
             "exit_code",
             "config",
             "metadata",
-        } <= fields
+        } <= readable
 
     def test_the_webhook_payload_carries_the_violations(self):
         outputs = self._template_module("outputs")

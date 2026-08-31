@@ -5,7 +5,7 @@ import polars as pl
 import pytest
 
 from lydite import ValidationResult, validate, validate_config
-from lydite.errors import ConfigError
+from lydite.errors import ConfigError, ExitCode
 
 
 class TestValidationResult:
@@ -14,7 +14,6 @@ class TestValidationResult:
     def test_repr(self):
         """Test string representation."""
         result = ValidationResult(
-            passed=True,
             results=pl.DataFrame({"a": [1, 2, 3]}),
             violations=[],
             exit_code=0,
@@ -29,7 +28,6 @@ class TestValidationResult:
         df = pl.DataFrame({"metric": ["test"], "value": [1.0]})
         violations = [{"metric": "test", "value": 1.0}]
         result = ValidationResult(
-            passed=False,
             results=df,
             violations=violations,
             exit_code=3,
@@ -44,7 +42,6 @@ class TestValidationResult:
     def test_to_json(self):
         """Test JSON serialization."""
         result = ValidationResult(
-            passed=True,
             results=pl.DataFrame({"x": [1]}),
             violations=[],
             exit_code=0,
@@ -143,7 +140,6 @@ class TestValidationResult:
 
     def test_to_json_is_standards_compliant_for_non_finite_values(self):
         result = ValidationResult(
-            passed=True,
             results=pl.DataFrame({"value": [float("inf"), float("nan")]}),
         )
 
@@ -300,3 +296,55 @@ analysis_tasks: []
 
         with pytest.raises(ConfigError):
             validate_config(str(config_file))
+
+
+def test_passed_is_derived_and_cannot_contradict_the_exit_code():
+    """`passed` was a constructor argument that `__post_init__` overwrote.
+
+    `ValidationResult(passed=False, ...)` produced a result reporting
+    `passed=True`, silently, and two call sites in this repository did
+    exactly that -- one of them building a result that rendered a green
+    PASSED badge above its own list of violations. An argument whose value is
+    always discarded cannot be supplied correctly, only ignored, so it is not
+    accepted at all now.
+    """
+    frame = pl.DataFrame({"metric": ["row_count"], "value": [3.0]})
+
+    with pytest.raises(TypeError, match="passed"):
+        ValidationResult(passed=False, results=frame)  # type: ignore[call-arg]
+
+    assert ValidationResult(results=frame).passed is True
+    assert (
+        ValidationResult(results=frame, exit_code=ExitCode.THRESHOLD_VIOLATION).passed
+        is False
+    )
+
+
+def test_promoting_the_exit_code_flips_passed():
+    """`promote_exit_code` used to assign `passed = False` beside the code.
+
+    Now only the exit code moves and `passed` follows it, so the two cannot
+    drift apart. SUCCESS has the lowest precedence, which is what makes that
+    branch unable to produce a passing result.
+    """
+    result = ValidationResult(results=pl.DataFrame({"metric": ["row_count"]}))
+    assert result.passed is True
+
+    result.promote_exit_code(ExitCode.PLUGIN_ERROR)
+
+    assert result.exit_code == ExitCode.PLUGIN_ERROR
+    assert result.passed is False
+    assert result.to_dict()["passed"] is False
+
+
+def test_a_failed_required_action_flips_passed_through_record_action():
+    """The route real callers take: a required action that failed."""
+    result = ValidationResult(results=pl.DataFrame({"metric": ["row_count"]}))
+
+    result.record_action(
+        "notify", "failure", required=True, failure_exit_code=ExitCode.PLUGIN_ERROR
+    )
+
+    assert result.passed is False
+    # The data-quality verdict is preserved separately and must not move.
+    assert result.validation_exit_code == ExitCode.SUCCESS
