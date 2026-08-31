@@ -1,5 +1,16 @@
 # These findings are synthetic fixtures or historical documentation examples.
 # Keep exceptions fingerprint-specific: never ignore a whole path or rule.
+#
+# Entries naming files that no longer exist are NOT stale. CI runs
+# `gitleaks git .`, which scans every reachable commit, so a finding stays
+# reachable at the commit that introduced it after the file is changed or
+# deleted -- which is the same reason a committed secret has to be revoked
+# rather than deleted. Verified rather than assumed: dropping the two
+# `docs/AUDIT_BY_FILE.md` lines below makes the scan report 2 leaks, on a
+# path that has not existed for some time.
+#
+# So do not tidy this file by checking which paths still exist. Remove an
+# entry only after confirming the scan still passes without it.
 468ead6d232013acb97c60e5598b2b3a5317a9ee:tests/unit/test_redaction.py:generic-api-key:23
 553e5aace6af8db25e220f080adf4c9d14ca8106:docs/AUDIT_BY_FILE.md:generic-api-key:852
 553e5aace6af8db25e220f080adf4c9d14ca8106:docs/AUDIT_BY_FILE.md:generic-api-key:853

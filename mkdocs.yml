@@ -194,6 +194,7 @@ nav:
       - Development Setup: DEVELOPMENT.md
       - Maintenance Policy: MAINTENANCE.md
       - Releasing: RELEASING.md
+      - Incident Response: INCIDENT_RESPONSE.md
       - Quality Standard: QUALITY_STANDARD.md
       - Architecture Decision Records: ADR/index.md
       - Migrating from Great Expectations: MIGRATING_FROM_GX.md

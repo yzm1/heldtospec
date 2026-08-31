@@ -78,6 +78,14 @@ We aim to acknowledge reports within **7 days** and provide a remediation plan
 as soon as practical. If you receive no acknowledgement within that period,
 please resend the email with `FOLLOW-UP` in the subject.
 
+## What happens after a report
+
+[`docs/INCIDENT_RESPONSE.md`](docs/INCIDENT_RESPONSE.md) documents the
+maintainer side: how severity is decided, when containment comes before a fix,
+and how the fix is released and disclosed. It is written for a single
+maintainer and says so, including what that means for the acknowledgement
+target above.
+
 ## Coordinated disclosure
 
 The maintainers will work with reporters to validate the issue, prepare and
