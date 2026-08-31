@@ -590,8 +590,11 @@ def _create_parallel_executor(args: Namespace, config: RootConfig) -> Executor |
                 threads_per_worker,
                 workers,
             )
-        except Exception:
-            pass
+        except Exception as error:
+            # Best-effort tuning: a run must not fail because the thread count
+            # could not be set. Logged rather than swallowed, so "why is this
+            # slower than expected" has an answer.
+            logger.debug("Could not set POLARS_MAX_THREADS: %s", error)
 
     executor = ProcessPoolExecutor(
         max_workers=workers,

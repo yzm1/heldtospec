@@ -170,7 +170,11 @@ class JunitOutput(OutputTarget):
         testsuite.set("failures", str(failures_count))
         testsuite.set("errors", str(errors_count))
         xml_str = ET.tostring(testsuites, encoding="utf-8")
-        reparsed = xml.dom.minidom.parseString(xml_str)
+        # `xml_str` is what ET.tostring produced on the line above, not input
+        # from anywhere: this pretty-prints our own serialization, so there is
+        # no external document to attack with. Bandit parses everything after
+        # `nosec` as test ids, so the reason cannot live on that line.
+        reparsed = xml.dom.minidom.parseString(xml_str)  # nosec B318
         pretty_xml = reparsed.toprettyxml(indent="  ")
 
         p = Path(output_path)

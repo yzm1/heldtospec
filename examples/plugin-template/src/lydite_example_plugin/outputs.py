@@ -48,6 +48,7 @@ class ExampleWebhookOutput:
                 - timeout: Request timeout in seconds (default: 30)
         """
         import urllib.error
+        import urllib.parse
         import urllib.request
 
         url = config.get("url")
@@ -76,6 +77,16 @@ class ExampleWebhookOutput:
         # nothing but `passed` and a timestamp.
         payload = self._build_payload(result, include_details)
 
+        # Only http(s). `urlopen` will happily accept `file://`, which turns a
+        # webhook URL from a config file into a local-file read, and custom
+        # schemes can do stranger things. This is example code others copy, so
+        # it checks rather than assuming the URL is well-intentioned.
+        scheme = urllib.parse.urlsplit(url).scheme
+        if scheme not in ("http", "https"):
+            raise ValueError(
+                f"Webhook URL must be http or https, got {scheme!r} in {url!r}"
+            )
+
         # Prepare request
         data = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(
@@ -87,7 +98,10 @@ class ExampleWebhookOutput:
 
         # Send request
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as response:
+            # Scheme is checked above; bandit flags urlopen statically.
+            with urllib.request.urlopen(  # nosec B310
+                req, timeout=timeout
+            ) as response:
                 status = response.status
                 if status >= 400:
                     raise RuntimeError(f"Webhook returned status {status}")

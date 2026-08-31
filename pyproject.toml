@@ -306,3 +306,39 @@ exclude_lines = [
 ]
 precision = 2
 show_missing = true
+
+[tool.bandit]
+# Static security scan of our own source. Wired into CI so it keeps running
+# rather than having been run once -- it found the health server publishing
+# /health, /ready and /metrics on every interface by default, which is exactly
+# the kind of default nobody re-reads after writing it.
+#
+# Individual false positives carry a `# nosec <id>` at the site with the
+# reason. The skips below are categories that are systematically fine in this
+# codebase, and each is a judgement rather than an inherited default:
+#
+#   B101  assert       - used as an internal invariant, and this project ships
+#                        with asserts enabled; the tests rely on them too.
+#   B311  random       - synthetic data generation and sampling seeds. Nothing
+#                        here derives a secret from `random`.
+#   B110  try/except/pass  - best-effort paths where failing would be worse
+#   B112  try/except/continue - than skipping. The one that hid a real answer,
+#                        POLARS_MAX_THREADS tuning, now logs at debug instead.
+#   B404  subprocess   - used by tests and tooling with fixed argument lists,
+#   B603  subprocess call  never a shell string built from user input.
+#   B405  xml.etree    - JUnit output builds XML; it never parses anything
+#   B408  xml.minidom  - that did not come from ET.tostring one line earlier.
+#   B608  hardcoded SQL - every site is preceded by validate_sql_identifiers.
+#                        Bandit rates these LOW confidence for that reason.
+exclude_dirs = ["tests", "build", "dist", ".venv"]
+skips = [
+    "B101",
+    "B110",
+    "B112",
+    "B311",
+    "B404",
+    "B405",
+    "B408",
+    "B603",
+    "B608",
+]

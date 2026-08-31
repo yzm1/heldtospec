@@ -41,6 +41,7 @@ request, run the complete local gate:
 python -m ruff check .
 python -m ruff format --check .
 python -m mypy src/ packages/*/src/
+python -m bandit -c pyproject.toml -r src/ packages/*/src -q
 python -m pytest tests/ -W error
 python -m pytest packages/*/tests -W error   # the shipped extension packages
 python tools/check_todos.py

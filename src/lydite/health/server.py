@@ -106,12 +106,21 @@ class HealthRequestHandler(BaseHTTPRequestHandler):
         self._send_text(content, content_type="text/plain; version=0.0.4")
 
 
+#: Addresses that publish the server beyond this machine. Named rather than
+#: written inline so the literals live in one place, which is also the only
+#: place the "hardcoded bind all interfaces" linters need telling that this is
+#: the warning condition and not a default. Bandit still prints an
+#: informational "nosec encountered, but no failed test" line here; it
+#: does not affect the exit code, which is what CI gates on.
+_BINDS_EVERY_INTERFACE = ("0.0.0.0", "::")  # noqa: S104  # nosec B104
+
+
 class HealthServer(threading.Thread):
     """Background thread running the HTTP server."""
 
     def __init__(self, host: str = "127.0.0.1", port: int = 8080) -> None:
         super().__init__(daemon=True)
-        if host in ("0.0.0.0", "::"):  # noqa: S104 - deliberate, and announced
+        if host in _BINDS_EVERY_INTERFACE:
             logger.warning(
                 "Health server binding to %s: /health, /ready and /metrics "
                 "will be reachable from every interface on this host. Use "

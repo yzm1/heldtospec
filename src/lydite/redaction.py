@@ -49,7 +49,9 @@ KV_PASSWORD_PATTERN = re.compile(
 #: `user:pass@host` prefix, so `URI_PASSWORD_PATTERN` never matched it. The
 #: output plugins each carry a `_mask_webhook_url` for their own logging, but
 #: anything dumping a config generically - `--show-resolved` - reached neither.
-_KV_SECRET_KEYS = r"password|passwd|pwd|secret|token|api_key|apikey|access_key|accountkey|sharedaccesskey|webhook_url|webhook|connection_string"
+# These are the *names* of keys to redact, not a password. Bandit parses
+# everything after `nosec` as test ids, so the reason lives here.
+_KV_SECRET_KEYS = r"password|passwd|pwd|secret|token|api_key|apikey|access_key|accountkey|sharedaccesskey|webhook_url|webhook|connection_string"  # nosec B105
 
 KV_SECRET_PATTERN = re.compile(
     rf"(?P<prefix>(?:{_KV_SECRET_KEYS})\s*[=:]\s*)(?P<secret>[^\s,;'\"]+)",
