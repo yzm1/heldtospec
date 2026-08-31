@@ -72,6 +72,37 @@ pre-commit install --install-hooks
 pre-commit install --hook-type pre-push
 ```
 
+### Mutation testing
+
+Not part of the gate -- it is slow and its output needs judgement, not a
+threshold. It is here because it earns its keep: coverage says a line ran,
+mutation testing says the line *mattered*.
+
+```bash
+pip install mutmut
+mutmut run          # configured in pyproject.toml
+mutmut results      # what survived
+mutmut show <id>    # the exact edit that went unnoticed
+```
+
+It is scoped to `src/lydite/redaction.py`, which is small, security-critical,
+and fails silently -- a secret reaching a log looks exactly like one that did
+not. Running it over the whole tree means rerunning the suite once per mutant,
+which is hours; a narrow target with a fast test file is the version that
+actually gets run.
+
+The first run scored 13 of 49. Every line was already covered; the tests
+asserted the secret was *gone* and nothing more, which a redactor that throws
+the whole message away also satisfies. Closing that found three real defects,
+including one where an optional group rendered the literal string "None" into
+redacted output. It now scores 45 of 47, with the two survivors verified
+equivalent and argued in `[tool.mutmut]`.
+
+If you widen it to another module, expect a low first score and read the
+survivors rather than chasing the number. A surviving mutant is a question --
+"would anyone notice if the code did this instead?" -- and sometimes the
+honest answer is no, which is what an equivalent mutant is.
+
 ### Tox
 
 `tox.ini` exposes the supported interpreter matrix and the same focused quality

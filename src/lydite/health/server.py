@@ -109,9 +109,12 @@ class HealthRequestHandler(BaseHTTPRequestHandler):
 #: Addresses that publish the server beyond this machine. Named rather than
 #: written inline so the literals live in one place, which is also the only
 #: place the "hardcoded bind all interfaces" linters need telling that this is
-#: the warning condition and not a default. Bandit still prints an
-#: informational "nosec encountered, but no failed test" line here; it
-#: does not affect the exit code, which is what CI gates on.
+#: the warning condition and not a default. Bandit prints an informational
+#: "nosec encountered, but no failed test" line here, which is wrong and was
+#: checked rather than believed: removing the `nosec` makes B104 fire and the
+#: run exit 1. Bandit needs the suppression and reports it as unneeded in the
+#: same run. The line is informational and does not affect the exit code,
+#: which is what CI gates on.
 _BINDS_EVERY_INTERFACE = ("0.0.0.0", "::")  # noqa: S104  # nosec B104
 
 

@@ -236,3 +236,8 @@ Thumbs.db
 
 # cProfile dumps from `lydite --profile-execution`, written to the CWD
 lydite_profile_*.prof
+
+# `mutmut run` writes a full mutated copy of the source tree here, plus its
+# results database. Both are regenerated on every run.
+mutants/
+.mutmut-cache

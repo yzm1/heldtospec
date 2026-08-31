@@ -48,6 +48,7 @@ gaps are visible.
 |---|---|
 | Publish the docs site | **Done** — `.github/workflows/docs.yml` publishes to `gh-pages` on every push to main, after a strict build. It needs one repository setting to serve: Settings → Pages → Source → "Deploy from a branch" → `gh-pages` / root. Until that is set the branch is written and nothing serves it, which is a harmless no-op rather than a failure. |
 | Usage examples in docstrings for key functions | **Partly done.** `lydite.validate` carries a worked example; most do not. |
+| Docstring examples are not executed, and 8 are wrong | **Open.** Nothing runs the `>>>` examples except one module-specific guard in `test_metric_result.py`, so they rot silently. Running all 111 across the package: 65 pass, 38 are illustrative placeholders that were never meant to execute (`my_metric(df)`, `AnalysisTask(...)`), 4 are malformed blocks, and **8 run and print something other than what they document**. Those 8 are the real bug — `parse_metric_spec` documents `("row_count", {})` where Python shows `('row_count', {})`; `validate_metric_parameters` uses `# No error - ...` comments as if they were expected output; `log_data_info` documents `INFO:` lines that go to the logger and never to stdout; `infer_json_prefix` documents a return value it does not print. Fixing them is cheap. The valuable part is deciding how illustrative examples are marked — `# doctest: +SKIP` or a non-`>>>` block — so that a rotted example becomes distinguishable from one that was never runnable, and then executing the rest in CI. |
 | Auto-generated API reference from docstrings | **Done** — mkdocstrings, with `::: lydite.api` directives under `docs/api/`. |
 | Docstrings on every public API function | **Done** — all 46 names in `__all__` have one, checked by walking the module. |
 
@@ -56,7 +57,7 @@ gaps are visible.
 | Item | Status |
 |---|---|
 | Coverage analysis, and tests for uncovered branches in `config.py`, `ingest.py`, `evaluator.py`, `validator.py` | **Open.** Worth doing branch by branch rather than chasing a percentage. |
-| Mutation testing (`mutmut`) to verify test quality | **Open.** More valuable here than more coverage: this suite has had several tests that passed for the wrong reason. |
+| Mutation testing (`mutmut`) to verify test quality | **Done** — configured in `pyproject.toml`, scoped to `redaction.py`, documented in CONTRIBUTING. It was worth more than coverage exactly as predicted: the first run scored **13 of 49** on a module whose lines were all covered, because the tests asserted the secret was *absent* and nothing else — a redactor returning a bare `[REDACTED]` for any input passed all 50 tests across the five files touching redaction, as did one that silently ignored caller-supplied patterns. Closing it found a real defect: an optional group that did not participate rendered the literal string `None` into redacted output. Now **45 of 47**, the two survivors verified equivalent rather than assumed. |
 | Large-file handling (>1GB) | **Open.** |
 | Concurrent execution scenarios | **Partly done** — `--parallel` is now swept against serial across every shipped example, and library reuse is tested across threads. |
 | Coverage enforced in CI | **Done**, and better than asked: `diff-cover --fail-under=95` on changed lines rather than a global floor. |

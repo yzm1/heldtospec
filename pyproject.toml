@@ -163,6 +163,7 @@ dev = [
     "types-tabulate",
     "tox",
     "pre-commit",  # CONTRIBUTING.md tells contributors to install the hooks
+    "mutmut",  # mutation testing; see the [tool.mutmut] section for scope
     "build",       # Needed by tests/unit/test_package_contents.py (sdist/wheel build checks)
     "twine>=5",    # Validate wheel and sdist metadata before release
     "fastavro",    # Needed by tests/unit/test_ingest_avro.py to author .avro fixtures
@@ -342,3 +343,43 @@ skips = [
     "B603",
     "B608",
 ]
+
+[tool.mutmut]
+# Mutation testing: change the source in small ways and check the tests notice.
+# Coverage says a line ran; this says the line mattered. That distinction has
+# been earned here -- several tests in this suite were found passing for the
+# wrong reason, including one asserting the very bug it was written against.
+#
+# Scoped to `redaction.py` deliberately. Running it over the whole tree means
+# rerunning the suite once per mutant, which is hours; a targeted module with
+# a fast test file is the version that actually gets run. redaction.py is the
+# right first target: it is small, it is security-critical, and a hole in it
+# is silent -- a secret reaching a log looks exactly like one that did not.
+source_paths = ["src/lydite/redaction.py"]
+pytest_add_cli_args_test_selection = ["tests/unit/test_redaction.py"]
+
+# Score at the time of writing: 45 of 47 mutants killed. It started at 13 of
+# 49. The gap was not missing coverage -- every line already ran -- but tests
+# asserting only that the secret was *absent*, which a redactor returning a
+# bare "[REDACTED]" for any input also satisfies. Three real defects came out
+# of closing it:
+#
+#   * A caller-supplied `patterns` list could be ignored entirely and all 50
+#     tests across the five files touching redaction still passed.
+#   * The key name could be eaten -- "password=hunter2" -> "[REDACTED]" rather
+#     than "password=[REDACTED]" -- with nothing to notice. Redaction that
+#     destroys the line leaks nothing and tells the reader nothing.
+#   * An optional group that did not participate in the match rendered the
+#     literal string "None" into the output ("bare None[REDACTED] here").
+#     Found by three mutants on the `prefix` default all surviving while the
+#     same mutants on `suffix` were killed -- which is exactly the signal that
+#     one default was unreachable and the other load-bearing.
+#
+# Two mutants survive and are equivalent, verified rather than assumed:
+#
+#   * `x_redact_text__mutmut_3` turns the branch guard's `and` into `or`. Both
+#     forms give identical output for every group-naming shape except a
+#     pattern naming `prefix` with no `secret` -- a pattern that marks a
+#     prefix while designating nothing as the secret, which has no meaning.
+#   * `RedactingFilter.filter__mutmut_6` sets `record.args = None` instead of
+#     `()`. `logging` guards on `if self.args`, so both are read the same way.

@@ -65,7 +65,26 @@ DEFAULT_PATTERNS = [
 
 
 def redact_text(text: str, patterns: list[SecretPattern] | None = None) -> str:
-    """Redact known secret forms in arbitrary user-visible text."""
+    """Redact known secret forms in arbitrary user-visible text.
+
+    The text around each secret is preserved deliberately, so a redacted log
+    line still says what was removed::
+
+        >>> redact_text("connecting with password=hunter2")
+        'connecting with password=[REDACTED]'
+        >>> redact_text("postgresql://user:hunter2@host:5432/db")
+        'postgresql://user:[REDACTED]@host:5432/db'
+
+    Args:
+        text: The text to redact.
+        patterns: Patterns to apply, replacing the defaults rather than adding
+            to them. A pattern naming both a ``prefix`` and a ``secret`` group
+            keeps the prefix (and an optional ``suffix``) and replaces only the
+            secret; any other pattern has its whole match replaced.
+
+    Returns:
+        The text with every match replaced by its pattern's replacement.
+    """
     for secret_pattern in patterns or DEFAULT_PATTERNS:
         pattern = secret_pattern.pattern
         if "prefix" in pattern.groupindex and "secret" in pattern.groupindex:
@@ -74,9 +93,19 @@ def redact_text(text: str, patterns: list[SecretPattern] | None = None) -> str:
                 match: re.Match[str], replacement: str = secret_pattern.replacement
             ) -> str:
                 groups = match.groupdict()
-                return (
-                    f"{groups.get('prefix', '')}{replacement}{groups.get('suffix', '')}"
-                )
+                # `or ''` rather than a `.get` default: a group that is present
+                # but did not participate in the match -- an optional
+                # `(?P<prefix>tag:)?` against text without the tag -- yields
+                # None, not a missing key, so the default never fires and the
+                # literal string "None" was rendered into the redacted output
+                # ("bare None[REDACTED] here"). Mutation testing surfaced this:
+                # three mutants changing the `prefix` default all survived,
+                # because that default is unreachable, while the equivalent
+                # mutants on `suffix` were killed -- KV_SECRET_PATTERN has no
+                # suffix group, so only that one was ever load-bearing.
+                prefix = groups.get("prefix") or ""
+                suffix = groups.get("suffix") or ""
+                return f"{prefix}{replacement}{suffix}"
 
             text = pattern.sub(replace_secret, text)
         else:
