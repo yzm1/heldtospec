@@ -11,7 +11,7 @@ from rich.text import Text
 
 from ..api import ValidationResult
 from ..errors import _redact_url, redact_url_in_message
-from .base import OutputTarget
+from .base import OutputTarget, create_with_mode, resolve_file_mode
 from .processing import results_with_status
 from .registry import register_output
 
@@ -53,16 +53,22 @@ TextCompression = Literal["gzip", "none"]
 
 
 def _write_compressed_text(
-    path: Path, content: str, compression: TextCompression = "none"
+    path: Path,
+    content: str,
+    compression: TextCompression = "none",
+    mode: int | None = None,
 ) -> None:
     """Write text content with optional gzip compression."""
     if compression == "gzip":
         # Ensure the file has .gz extension for clarity
         if not str(path).endswith(".gz"):
             path = Path(str(path) + ".gz")
+        # After the rename, so the mode lands on the file actually written.
+        create_with_mode(path, mode)
         with gzip.open(path, "wt", encoding="utf-8") as f:
             f.write(content)
     else:
+        create_with_mode(path, mode)
         path.write_text(content, encoding="utf-8")
 
 
@@ -95,7 +101,7 @@ class JsonOutput(OutputTarget):
         if output_path:
             p = Path(output_path)
             p.parent.mkdir(parents=True, exist_ok=True)
-            _write_compressed_text(p, json_str, compression)
+            _write_compressed_text(p, json_str, compression, resolve_file_mode(config))
             display_path = (
                 str(p) + ".gz"
                 if compression == "gzip" and not str(p).endswith(".gz")
@@ -136,11 +142,14 @@ class CsvOutput(OutputTarget):
                     include_header=include_header,
                     separator=separator,
                 )
-                _write_compressed_text(p, csv_str, compression)
+                _write_compressed_text(
+                    p, csv_str, compression, resolve_file_mode(config)
+                )
                 display_path = str(p) + ".gz" if not str(p).endswith(".gz") else str(p)
                 console.print(_ok(f"Results written to {display_path}"))
             else:
                 # Use sink_csv for better memory management (streaming write)
+                create_with_mode(p, resolve_file_mode(config))
                 df.lazy().sink_csv(
                     p, include_header=include_header, separator=separator
                 )
@@ -186,6 +195,7 @@ class ParquetOutput(OutputTarget):
             kwargs["row_group_size"] = row_group_size
 
         # Use sink_parquet for better memory management (streaming write)
+        create_with_mode(p, resolve_file_mode(config))
         df.lazy().sink_parquet(p, **kwargs)
         console.print(
             _ok(f"Results written to {output_path} (compression: {compression})")
@@ -298,6 +308,7 @@ class StdoutOutput(OutputTarget):
         if destination:
             path = Path(destination)
             path.parent.mkdir(parents=True, exist_ok=True)
+            create_with_mode(path, resolve_file_mode(config))
             with path.open("w", encoding="utf-8") as handle:
                 Console(file=handle, width=120, no_color=True).print(table)
             console.print(_ok(f"Results written to {path}"))

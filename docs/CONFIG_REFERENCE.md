@@ -1161,6 +1161,38 @@ outputs:
                             # best-effort; an outage should not fail the build
 ```
 
+### File permissions
+
+Written results follow the process umask, which normally means `0644` —
+world-readable. That is the right default for a report another job has to
+read, and the wrong one for a violation list, which quotes the offending
+values straight out of your data. On a shared machine those rows are readable
+by every account on it.
+
+Tighten a specific output with `file_mode`:
+
+```yaml
+outputs:
+  - type: json
+    path: reports/results.json
+    file_mode: "0600"      # owner only
+```
+
+It takes an octal string (`"0600"`, `"640"`). The file is created with those
+permissions *before* anything is written into it, so the results never exist
+on disk under looser ones, and an existing file from an earlier run is
+tightened rather than left as it was. Every output that writes a local file
+honours it — `json`, `csv`, `parquet`, `junit`, `stdout` with a `path`, and
+`prometheus` — including the `.gz` file when `compression: gzip` renames it.
+
+A value that cannot be parsed as an octal mode is an error rather than a
+fallback to the umask: a security option that quietly fails open leaves the
+file exactly as exposed as it was, under a config that says otherwise.
+
+Directories are not touched. A results file is only as private as the
+directory holding it, so `file_mode` is not a substitute for putting reports
+somewhere sensible.
+
 See [Custom Outputs](CUSTOM_OUTPUTS.md) for retry policies and for writing an
 output plugin, and the [CLI reference](CLI.md) for how exit codes combine.
 

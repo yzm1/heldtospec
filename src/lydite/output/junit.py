@@ -9,7 +9,7 @@ from rich.text import Text
 
 from ..api import ValidationResult
 from ..validation.thresholds import describe_violation
-from .base import OutputTarget
+from .base import OutputTarget, create_with_mode, resolve_file_mode
 from .registry import register_output
 
 console = Console()
@@ -179,6 +179,7 @@ class JunitOutput(OutputTarget):
 
         p = Path(output_path)
         p.parent.mkdir(parents=True, exist_ok=True)
+        create_with_mode(p, resolve_file_mode(config))
         p.write_text(pretty_xml, encoding="utf-8")
         console.print(
             Text(

@@ -1,4 +1,8 @@
+import os
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+
+from ..errors import ConfigError
 
 if TYPE_CHECKING:
     # A forward reference, which is what the comment that used to sit here
@@ -31,3 +35,69 @@ class OutputTarget(Protocol):
             config: Configuration dictionary specific to this output target.
         """
         ...
+
+
+def resolve_file_mode(config: dict[str, Any]) -> int | None:
+    """Read an output entry's ``file_mode``, or None to follow the umask.
+
+    Results are written 0644 by default, which is what the process umask
+    gives and what nearly every tool does. That is the right default -- a
+    report a CI job has to hand to another user is the common case -- but it
+    is the wrong one for a violation list, which quotes the offending values
+    straight out of the data. On a shared machine those rows are readable by
+    every account on it.
+
+    So it stays opt-in, and this is the opt-in::
+
+        outputs:
+          - type: json
+            path: results.json
+            file_mode: "0600"
+
+    Accepts an octal string (``"0600"``, ``"600"``) or an int already in
+    octal form. Anything else raises rather than silently writing a file with
+    permissions the author did not ask for -- a security option that fails
+    open is worse than no option, because it is trusted.
+    """
+    raw = config.get("file_mode")
+    if raw is None:
+        return None
+    if isinstance(raw, bool):  # bool is an int subclass; never a file mode
+        raise ConfigError(f"Invalid file_mode {raw!r}: expected an octal string")
+    if isinstance(raw, int):
+        mode = raw
+    elif isinstance(raw, str):
+        text = raw.strip()
+        try:
+            mode = int(text, 8)
+        except ValueError:
+            raise ConfigError(
+                f"Invalid file_mode {raw!r}: expected an octal string such as '0600'"
+            ) from None
+    else:
+        raise ConfigError(
+            f"Invalid file_mode {raw!r}: expected an octal string such as '0600'"
+        )
+    if not 0 <= mode <= 0o7777:
+        raise ConfigError(f"Invalid file_mode {raw!r}: outside 0o0000-0o7777")
+    return mode
+
+
+def create_with_mode(path: Path, mode: int | None) -> None:
+    """Create or re-permission ``path`` before anything is written into it.
+
+    Applying the mode afterwards would leave a window in which the content is
+    on disk under the umask's permissions, which for the case this option
+    exists for is the whole of the exposure. Creating the file first, empty
+    and already restricted, closes that window: every writer below opens an
+    existing file, and opening one does not change its mode.
+
+    An existing file keeps whatever permissions it already had, so it is
+    chmod-ed too -- otherwise a second run over yesterday's world-readable
+    results would quietly leave them world-readable.
+    """
+    if mode is None:
+        return
+    fd = os.open(path, os.O_CREAT | os.O_WRONLY, mode)
+    os.close(fd)
+    os.chmod(path, mode)

@@ -1,9 +1,10 @@
 import logging
+from pathlib import Path
 from typing import Any
 
 from ..api import ValidationResult
 from ..errors import _mask_credentials
-from .base import OutputTarget
+from .base import OutputTarget, create_with_mode, resolve_file_mode
 from .registry import register_output
 
 logger = logging.getLogger(__name__)
@@ -183,7 +184,11 @@ class PrometheusOutput(OutputTarget):
         # Export
         if file_path:
             try:
+                # `write_to_textfile` writes through a temporary file and
+                # renames it, so the mode has to be reapplied afterwards -- a
+                # file created here beforehand is not the one that survives.
                 write_to_textfile(file_path, registry)
+                create_with_mode(Path(file_path), resolve_file_mode(config))
                 logger.info(f"Prometheus metrics written to {file_path}")
             except Exception as e:
                 logger.error(f"Failed to write Prometheus metrics to file: {e}")
