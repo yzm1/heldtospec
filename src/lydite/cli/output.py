@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Any, Iterator
 
 import polars as pl
-from rich.console import Console
 from tabulate import tabulate
 
 from ..api import ValidationResult
@@ -17,8 +16,6 @@ from ..errors import ConfigError
 from ..output.processing import results_to_dataframe
 
 __all__ = ["OutputFormat", "output_results", "results_to_dataframe"]
-
-console = Console()
 
 
 class OutputFormat(str, Enum):

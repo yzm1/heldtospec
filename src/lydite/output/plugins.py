@@ -1,6 +1,7 @@
 import gzip
 import json
 import logging
+import sys
 from pathlib import Path
 from typing import Any, Literal
 
@@ -15,7 +16,22 @@ from .base import OutputTarget, create_with_mode, resolve_file_mode
 from .processing import results_with_status
 from .registry import register_output
 
-console = Console()
+
+#: Rich falls back to 80 columns when stdout is not a terminal, which is
+#: exactly the case in CI -- and at 80 the results table truncates the column
+#: a reader most needs: `row_count` renders as `row_cou…`, `task_name` as
+#: `task_na…`. A data-quality gate is read from CI logs more often than from a
+#: terminal, so the fallback is the common path rather than the edge.
+#:
+#: 120 is the width this repository already chose for the two places that
+#: write where no terminal can be asked: `cli/introspection.py` and the file
+#: branch of the table output below. A real terminal is still measured; only
+#: the guess changes.
+def _console() -> Console:
+    return Console(width=None if sys.stdout.isatty() else 120)
+
+
+console = _console()
 logger = logging.getLogger(__name__)
 
 

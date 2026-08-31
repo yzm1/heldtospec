@@ -369,10 +369,18 @@ def discover_and_load_all_metrics(
     if final_metrics_count == 0:
         logger.warning("No metrics registered after all loading attempts.")
     else:
+        # The count at INFO, the names at DEBUG. Listing all 86 registered
+        # metric names put roughly 2KB on stderr for every run, including a
+        # one-metric one -- two thirds of everything the tool printed, before
+        # any result. `lydite plugins list` is the command for "what is
+        # registered", and it answers on stdout where it can be piped.
         logger.info(
-            "Metric loading complete. Total registered metrics: %s. Names: %s",
+            "Metric loading complete. Total registered metrics: %s.",
             final_metrics_count,
-            sorted(list(registry.get_all_metrics().keys())),
+        )
+        logger.debug(
+            "Registered metric names: %s",
+            sorted(registry.get_all_metrics().keys()),
         )
 
 
