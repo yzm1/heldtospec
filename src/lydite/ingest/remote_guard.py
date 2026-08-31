@@ -238,6 +238,28 @@ def check_remote_source(path: str, extension: str) -> None:
         RemoteSourceError: The object is HTML where data was expected, or is
             larger than ``LYDITE_MAX_REMOTE_BYTES``.
     """
+    # Nothing to ask, on protocols where asking is expensive.
+    #
+    # The metadata call answers three questions: is this HTML where data was
+    # expected, did the server stall, and is the object over a byte ceiling.
+    # The first two are HTTP's alone -- object storage does not serve login
+    # pages, and the stall deadline is only imposed on HTTP because s3fs and
+    # gcsfs bring their own. So for `s3://`, `gs://` and `abfs://` with no
+    # ceiling configured, the call can only return an answer nothing reads.
+    #
+    # It is not free. Measured on this pre-flight alone, with no credentials
+    # present: abfs 85.10s, gs 24.24s, s3 0.14s. Azure and GCS walk their
+    # whole credential chain before failing, so the guard added exactly the
+    # kind of delay it exists to prevent -- and paid it before the real read
+    # did the same work again.
+    if not path.startswith(("http://", "https://")) and _configured_max_bytes() is None:
+        logger.debug(
+            "Remote pre-flight skipped for %s: nothing to check on this protocol "
+            "without a size ceiling.",
+            path,
+        )
+        return
+
     info = _remote_info(path, _configured_timeout())
     if info is None:
         return

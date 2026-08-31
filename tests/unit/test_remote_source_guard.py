@@ -321,3 +321,79 @@ def test_the_deadline_is_recorded_as_applied_only_for_http():
     assert _filesystem_options("https://host/f.csv", 1.0) != {}
     for other in ("s3://b/k", "gs://b/k", "abfs://c@a.dfs.core.windows.net/k"):
         assert _filesystem_options(other, 1.0) == {}
+
+
+# The pre-flight must not cost more than it can possibly be worth.
+#
+# Measured with no credentials present, on this call alone:
+#
+#     abfs://   85.10s
+#     gs://     24.24s
+#     s3://      0.14s
+#
+# Azure and GCS walk their whole credential chain before failing, so the
+# guard added exactly the kind of delay it was written to prevent, and paid
+# it *before* the real read did the same work again. Three tests in
+# `test_remote_sources.py` went from 5s to 256s between them, which is how it
+# was noticed -- as a slow suite, not as a slow product, though it was both.
+#
+# The fix is not a shorter timeout. It is that on those protocols the call
+# cannot return an answer anything reads: object storage does not serve login
+# pages, and the stall deadline is imposed on HTTP alone. With no byte ceiling
+# configured there is no third question either, so the call is skipped.
+
+
+def test_cloud_protocols_are_not_consulted_without_a_ceiling(monkeypatch):
+    """No metadata call at all, so no credential chain to walk."""
+    monkeypatch.delenv("LYDITE_MAX_REMOTE_BYTES", raising=False)
+    calls = []
+
+    import fsspec
+
+    def record(*args, **kwargs):
+        calls.append(args[0] if args else None)
+        raise AssertionError("the pre-flight consulted the filesystem")
+
+    monkeypatch.setattr(fsspec.core, "url_to_fs", record)
+
+    for path in (
+        "s3://bucket/key.csv",
+        "gs://bucket/key.csv",
+        "abfs://container@account.dfs.core.windows.net/key.csv",
+    ):
+        assert check_remote_source(path, ".csv") is None
+
+    assert not calls, f"the filesystem was consulted for {calls}"
+
+
+def test_a_configured_ceiling_brings_the_check_back(monkeypatch):
+    """The size cap is the one question that applies to every protocol.
+
+    Skipping unconditionally would silently disable `LYDITE_MAX_REMOTE_BYTES`
+    everywhere except HTTP, which is a quieter defect than the slowness it
+    was meant to fix.
+    """
+    monkeypatch.setenv("LYDITE_MAX_REMOTE_BYTES", "1000000")
+    consulted = []
+
+    import fsspec
+
+    real = fsspec.core.url_to_fs
+
+    def record(*args, **kwargs):
+        consulted.append(args[0] if args else None)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(fsspec.core, "url_to_fs", record)
+
+    check_remote_source("s3://bucket/key.csv", ".csv")
+
+    assert consulted, "a configured ceiling must still be enforced on s3"
+
+
+def test_http_is_always_consulted(monkeypatch, server):
+    """HTML-instead-of-data is HTTP's problem and does not need a ceiling."""
+    monkeypatch.delenv("LYDITE_MAX_REMOTE_BYTES", raising=False)
+
+    with pytest.raises(RemoteSourceError):
+        check_remote_source(f"{server}/page.csv", ".csv")

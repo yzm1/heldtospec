@@ -76,6 +76,16 @@ A stall is distinguished from a benign failure by elapsed time, because
 server that accepted the connection and then said nothing takes the whole
 deadline.
 
+**On `s3://`, `gs://` and `abfs://` the pre-flight is skipped entirely unless
+`LYDITE_MAX_REMOTE_BYTES` is set.** The other two questions it answers are
+HTTP's alone — object storage does not serve login pages, and the stall
+deadline is imposed only on HTTP because s3fs and gcsfs bring their own — so
+with no byte ceiling configured the call can only return an answer nothing
+reads. It is not free: with no credentials present it costs about 85s on
+`abfs://` and 24s on `gs://`, because Azure and GCS walk their whole
+credential chain before failing. A guard that added that delay before every
+cloud read would be causing the problem it exists to prevent.
+
 Streaming JSON requires `lydite[streaming]`. An explicit `json_prefix` also
 selects streaming mode when that dependency is installed.
 
