@@ -12,17 +12,17 @@ Example:
     >>> logger.info("Operation completed")
 """
 
-import contextvars
-import datetime
-import json
 import logging
 import os
 import sys
 import time
-import uuid
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Generator
+from typing import Generator
+
+from .observability.context import correlation_id as correlation_id
+from .observability.context import correlation_scope as correlation_scope
+from .observability.json_formatter import LyditeJsonFormatter
 
 # --- Configuration ---
 DEFAULT_LOG_LEVEL = "INFO"
@@ -30,44 +30,9 @@ ENV_FILE_NAME = ".env"
 LOGGER_NAME = "lydite"
 
 # --- Context ---
-correlation_id: contextvars.ContextVar[str | None] = contextvars.ContextVar(
-    "correlation_id", default=None
-)
 
 
 # --- Formatters ---
-class JSONFormatter(logging.Formatter):
-    """
-    Formatter that outputs JSON strings with structured data.
-    """
-
-    def format(self, record: logging.LogRecord) -> str:
-        data: dict[str, Any] = {
-            "timestamp": datetime.datetime.fromtimestamp(record.created).isoformat(),
-            "level": record.levelname,
-            "logger": record.name,
-            "message": record.getMessage(),
-            "module": record.module,
-            "function": record.funcName,
-            "line": record.lineno,
-        }
-
-        # Add correlation ID if present
-        cid = correlation_id.get()
-        if cid:
-            data["correlation_id"] = cid
-
-        # Add exception info if present
-        if record.exc_info:
-            data["exception"] = self.formatException(record.exc_info)
-
-        # Merge extra fields
-        if hasattr(record, "extra_data"):
-            data.update(record.extra_data)  # type: ignore
-
-        return json.dumps(data)
-
-
 # --- Helper Function ---
 #: Environment variables consulted for the log level, in precedence order.
 #: LYDITE_LOG_LEVEL is the documented, namespaced form (docs/DEBUGGING.md,
@@ -140,7 +105,7 @@ if not logger.hasHandlers():
 
     formatter: logging.Formatter
     if _use_json:
-        formatter = JSONFormatter()
+        formatter = LyditeJsonFormatter()
     else:
         formatter = logging.Formatter("%(levelname)-8s [%(name)s] %(message)s")
 
@@ -183,22 +148,6 @@ def set_log_level(level_name: str) -> None:
             handler.setLevel(new_level_val)
 
 
-@contextmanager
-def correlation_scope(id_val: str | None = None) -> Generator[None, None, None]:
-    """
-    Context manager to set a correlation ID for the duration of the context.
-    If no ID is provided, a new UUID is generated.
-    """
-    if id_val is None:
-        id_val = str(uuid.uuid4())
-
-    token = correlation_id.set(id_val)
-    try:
-        yield
-    finally:
-        correlation_id.reset(token)
-
-
 def configure_logging(level: str | None = None, json_format: bool = False) -> None:
     """
     Reconfigures the Lydite logger with a new level and/or format.
@@ -225,7 +174,7 @@ def configure_logging(level: str | None = None, json_format: bool = False) -> No
     handler = logging.StreamHandler(sys.stderr)
     formatter: logging.Formatter
     if json_format:
-        formatter = JSONFormatter()
+        formatter = LyditeJsonFormatter()
     else:
         formatter = logging.Formatter("%(levelname)-8s [%(name)s] %(message)s")
 

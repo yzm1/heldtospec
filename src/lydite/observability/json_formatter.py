@@ -3,6 +3,8 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
+from .context import correlation_id
+
 # Every attribute the stdlib puts on a LogRecord, plus the two `Formatter`
 # adds during formatting (`asctime`, `message`). Anything on the record that is
 # *not* here came from a caller's `extra={...}` and is emitted as a field.
@@ -72,6 +74,13 @@ class LyditeJsonFormatter(logging.Formatter):
             "funcName": record.funcName,
             "lineNo": record.lineno,
         }
+
+        # Emitted only when a `correlation_scope` is active. This used to live
+        # on a second, divergent formatter in `lydite.log`; see that module's
+        # note for why there is now one.
+        cid = correlation_id.get()
+        if cid:
+            log_entry["correlation_id"] = cid
 
         # 2. Add exception info if present
         if record.exc_info:
