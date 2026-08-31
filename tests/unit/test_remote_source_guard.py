@@ -18,6 +18,7 @@ serve different bytes to the next request. The tests below assert it behaves
 as the former and make no claim about the latter.
 """
 
+import contextlib
 import functools
 import http.server
 import socketserver
@@ -149,3 +150,88 @@ def test_a_local_path_is_never_pre_flighted(tmp_path: Path):
     frame = plugin.load(FileSource(alias="a", path=str(target)))
 
     assert frame.collect().shape == (1, 1)
+
+
+# The pre-flight added with this guard could itself hang. A server that
+# accepts the connection and then says nothing blocked `fs.info()` forever,
+# so the check meant to catch a bad remote source became a way to stall on
+# one. `--timeout` cannot help: it is a cooperative checkpoint, reached only
+# once the call returns.
+
+
+def _stalled_server():
+    """A socket that accepts and never answers. Nothing here touches a network."""
+    import socket
+    import threading
+    import time
+
+    listener = socket.socket()
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+
+    def accept_and_say_nothing():
+        try:
+            connection, _ = listener.accept()
+            time.sleep(120)
+            connection.close()
+        except OSError:
+            pass
+
+    threading.Thread(target=accept_and_say_nothing, daemon=True).start()
+    return listener, listener.getsockname()[1]
+
+
+def test_a_server_that_never_answers_does_not_stall_the_pre_flight(monkeypatch):
+    import threading
+    import time
+
+    listener, port = _stalled_server()
+    monkeypatch.setenv("LYDITE_REMOTE_TIMEOUT", "2")
+    finished: list[float] = []
+    started = time.monotonic()
+
+    def call():
+        # Any outcome is fine; the assertion is about *when*, not what.
+        with contextlib.suppress(Exception):
+            check_remote_source(f"http://127.0.0.1:{port}/data.csv", ".csv")
+        finished.append(time.monotonic() - started)
+
+    worker = threading.Thread(target=call, daemon=True)
+    worker.start()
+    worker.join(timeout=30)
+    listener.close()
+
+    assert finished, "the pre-flight never returned; it used to block indefinitely"
+    # fsspec's HTTP `info` tries HEAD and falls back to GET, so the wall clock
+    # is up to twice the configured deadline. The assertion allows for that
+    # rather than pretending one attempt is made.
+    assert finished[0] < 15, f"returned after {finished[0]:.1f}s, far past the deadline"
+
+
+@pytest.mark.parametrize("value", ["", "   ", "not-a-number", "0", "-1"])
+def test_an_unusable_deadline_falls_back_to_the_default(value, monkeypatch):
+    """Zero and negative mean "no deadline", which is the state this ends.
+
+    Unlike the size ceiling, an unset or broken value here must not disable
+    the check -- doing that restores the hang, silently, on the setting whose
+    whole purpose is preventing it.
+    """
+    from lydite.ingest.remote_guard import _DEFAULT_TIMEOUT_SECONDS, _configured_timeout
+
+    monkeypatch.setenv("LYDITE_REMOTE_TIMEOUT", value)
+
+    assert _configured_timeout() == _DEFAULT_TIMEOUT_SECONDS
+
+
+def test_a_deadline_is_only_applied_to_http():
+    """`s3fs` and `gcsfs` bring their own timeouts and retry policies.
+
+    Overriding those from here would replace a tuned default with a guess.
+    """
+    from lydite.ingest.remote_guard import _filesystem_options
+
+    assert _filesystem_options("https://host/f.csv", 5.0)
+    assert _filesystem_options("http://host/f.csv", 5.0)
+    assert _filesystem_options("s3://bucket/key.csv", 5.0) == {}
+    assert _filesystem_options("gs://bucket/key.csv", 5.0) == {}

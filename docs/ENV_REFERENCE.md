@@ -14,6 +14,7 @@ own provider-specific variables.
 | `LYDITE_JSON_STREAMING_THRESHOLD` | `104857600` | Local JSON size in bytes above which streaming is considered. |
 | `LYDITE_JSON_STREAMING_BATCH_SIZE` | `10000` | Records accumulated per streaming JSON batch. |
 | `LYDITE_MAX_REMOTE_BYTES` | unset | Byte ceiling for a single remote source. Unset means no ceiling. A value that is not a positive integer disables the check and logs a warning. |
+| `LYDITE_REMOTE_TIMEOUT` | `30` | Seconds allowed for the remote pre-flight metadata call. A value that is not a positive number falls back to the default rather than disabling the deadline. |
 | `LYDITE_ALLOW_HTML_SOURCE` | unset | Set to any value to permit a remote source that serves HTML where a data file was expected. See below. |
 | `LYDITE_LOG_LEVEL` | `INFO` | Lydite log level; takes precedence over `LOG_LEVEL`. |
 | `LYDITE_LOG_FORMAT` | `text` | `text` or `json` log formatting. |
@@ -51,6 +52,19 @@ If the metadata call fails for any reason — an unreachable host, an
 unsupported protocol, `fsspec` not installed — the pre-flight is skipped and
 the load proceeds. The real read produces the error worth acting on, and a
 guard that fails closed on its own metadata call would break working setups.
+
+**The pre-flight itself has a deadline.** A server that accepts the connection
+and then says nothing would otherwise block it forever, which would turn the
+check meant to catch a bad remote source into a way to stall on one. Lydite's
+`--timeout` cannot help here: it is a cooperative checkpoint, reached only
+once the call returns. Only HTTP is given a deadline — `s3fs` and `gcsfs`
+bring their own connect and read timeouts, and overriding those would replace
+a tuned default with a guess. Because fsspec's HTTP `info()` tries `HEAD` and
+falls back to `GET`, the wall clock can reach twice the configured value.
+
+This bounds the *metadata* call only. A read that stalls after the pre-flight
+succeeds is still bounded by the underlying library's defaults rather than by
+anything Lydite sets.
 
 Streaming JSON requires `lydite[streaming]`. An explicit `json_prefix` also
 selects streaming mode when that dependency is installed.

@@ -74,6 +74,58 @@ _ALLOW_HTML_ENV = "LYDITE_ALLOW_HTML_SOURCE"
 #: by rejecting the file they meant to read is worse than no limit.
 _MAX_BYTES_ENV = "LYDITE_MAX_REMOTE_BYTES"
 
+#: Seconds allowed for the metadata call below. This has a default, unlike the
+#: size ceiling, because the failure it prevents is a hang rather than a large
+#: read: a server that accepts the connection and then says nothing blocks the
+#: pre-flight forever, and `--timeout` cannot help -- it is a cooperative
+#: checkpoint, reached only once the call returns.
+_TIMEOUT_ENV = "LYDITE_REMOTE_TIMEOUT"
+_DEFAULT_TIMEOUT_SECONDS = 30.0
+
+
+def _configured_timeout() -> float:
+    raw = os.environ.get(_TIMEOUT_ENV, "").strip()
+    if not raw:
+        return _DEFAULT_TIMEOUT_SECONDS
+    try:
+        value = float(raw)
+    except ValueError:
+        logger.warning(
+            "%s=%r is not a number; using the %.0fs default.",
+            _TIMEOUT_ENV,
+            raw,
+            _DEFAULT_TIMEOUT_SECONDS,
+        )
+        return _DEFAULT_TIMEOUT_SECONDS
+    if value <= 0:
+        # Zero or negative would mean "no deadline", which is the state this
+        # exists to end. Say so rather than silently restoring the hang.
+        logger.warning(
+            "%s=%r is not positive; using the %.0fs default.",
+            _TIMEOUT_ENV,
+            raw,
+            _DEFAULT_TIMEOUT_SECONDS,
+        )
+        return _DEFAULT_TIMEOUT_SECONDS
+    return value
+
+
+def _filesystem_options(path: str, seconds: float) -> dict[str, Any]:
+    """Per-protocol options that put a deadline on the metadata call.
+
+    Only HTTP is handled. `s3fs` and `gcsfs` already apply their own connect
+    and read timeouts and retry policies, and overriding those from here would
+    quietly replace a tuned default with a guess. The point of this function is
+    the protocol that has no deadline at all.
+    """
+    if path.startswith(("http://", "https://")):
+        try:
+            import aiohttp
+        except ImportError:  # pragma: no cover - fsspec needs it for http
+            return {}
+        return {"client_kwargs": {"timeout": aiohttp.ClientTimeout(total=seconds)}}
+    return {}
+
 
 def _configured_max_bytes() -> int | None:
     raw = os.environ.get(_MAX_BYTES_ENV, "").strip()
@@ -123,8 +175,9 @@ def _remote_info(path: str) -> dict[str, Any] | None:
         logger.debug("fsspec is not installed; skipping remote pre-flight for %s", path)
         return None
 
+    seconds = _configured_timeout()
     try:
-        fs, resolved = fsspec.core.url_to_fs(path)
+        fs, resolved = fsspec.core.url_to_fs(path, **_filesystem_options(path, seconds))
         info = fs.info(resolved)
     except Exception as exc:
         logger.debug("Remote pre-flight for %s could not read metadata: %s", path, exc)
