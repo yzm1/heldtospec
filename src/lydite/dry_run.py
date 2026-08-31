@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from .config import RootConfig
 from .errors import ConfigError
+from .log import logger
 from .redaction import redact_text
 
 if TYPE_CHECKING:
@@ -133,6 +134,49 @@ class DryRunExecutor:
             validate_analysis_task(task, self._schemas, names, plan.issues)
             if len(plan.issues) > before:
                 plan.valid = False
+            else:
+                self._validate_scope_options(task, plan)
+
+    def _validate_scope_options(self, task: Any, plan: PlanDiagnostic) -> None:
+        """Ask the scope whether its own options name columns that exist.
+
+        Every scope implements `validate_options_against_schema`, and
+        `build_execution_plan` already calls it -- but only when sources were
+        inspected, which the shared config check deliberately does not do. So
+        `scope_options: {column_range: "nope,also_nope"}` passed both previews
+        and failed the run.
+
+        Nothing new is declared here. The per-scope knowledge of which options
+        name columns already exists as that method; this just asks the
+        question at a point where the answer is available.
+        """
+        from .scopes.strategies import get_scope
+        from .validation.codes import ValidationErrorCode
+        from .validation.models import ValidationIssue
+
+        schema = self._schemas.get(task.data_source_name)
+        if schema is None:
+            return
+
+        try:
+            scope = get_scope(task.scope)
+            scope.get_validated_options(task, list(schema.names()))
+        except ConfigError as error:
+            plan.issues.append(
+                ValidationIssue(
+                    code=ValidationErrorCode.CONFIG_INVALID,
+                    message=f"Task '{task.name}': {error}",
+                )
+            )
+            plan.valid = False
+        except Exception as error:  # pragma: no cover - defensive
+            # A scope raising something other than ConfigError is not a verdict
+            # about the config; let the run report it rather than guessing here.
+            logger.debug(
+                "Scope option pre-check for '%s' was inconclusive: %s",
+                task.name,
+                error,
+            )
 
     def _collect_config_issues(self, plan: PlanDiagnostic) -> None:
         """Apply the shared config checks, so a plan cannot pass what a run fails."""

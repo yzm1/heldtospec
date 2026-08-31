@@ -192,14 +192,22 @@ def test_slice_column_iterative_invalid_range(
     task_bad_range = create_task_for_strategy(
         "column_range", {"column_range": "col_a,non_existent"}
     )
-    validated_options = strategy.get_validated_options(
-        task_bad_range, available_cols_for_strategies
-    )
-    expected_error_pattern = r"Task 'task_strat_column_range', Scope 'column_range': Columns not found: \['non_existent'\]"
-    with pytest.raises(ConfigError, match=expected_error_pattern):
+
+    # The error is raised by option validation now, not by slice generation.
+    # It used to surface only once slices were produced, which meant `--plan`
+    # accepted the config and the run reported it as a *metric* failure (exit
+    # 4) -- blaming the data for a mistake in the config. Validating here
+    # makes it a configuration error, caught before anything executes.
+    with pytest.raises(ConfigError, match=r"column_range names \['non_existent'\]"):
+        strategy.get_validated_options(task_bad_range, available_cols_for_strategies)
+
+    # The check inside `generate_slices` stays as a backstop for any caller
+    # that builds options directly instead of going through validation.
+    options = SliceColumnIterativeScopeOptions(column_range="col_a,non_existent")
+    with pytest.raises(ConfigError, match=r"Columns not found: \['non_existent'\]"):
         list(
             strategy.generate_slices(
-                sample_lazyframe_for_strategies, task_bad_range, validated_options
+                sample_lazyframe_for_strategies, task_bad_range, options
             )
         )
 

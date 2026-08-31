@@ -120,3 +120,62 @@ def test_validate_config_stays_schema_blind(tmp_path):
     config = _write_column_config(tmp_path, "no_such_column")
 
     assert _exit_code(config, "--validate-config") == 0
+
+
+# `scope_options` column references were checked nowhere until the run.
+# `column_range: "nope,also_nope"` passed `--validate-config` *and* `--plan`,
+# then failed with exit 4 -- a metric error, for what is a configuration
+# mistake. The option's *shape* was already validated (`_validated_column_range`
+# records `column_range: amount` having passed with exit 0 once); its column
+# *names* were only looked at during slice generation.
+#
+# The fix went where the mechanism already was. Every scope implements
+# `validate_options_against_schema`, and the two range-slicing scopes were
+# implementing it as a type check with `_available_columns` deliberately
+# unused. Nothing new is declared; the existing hook now answers the question.
+
+
+def _write_range_config(tmp_path: Path, column_range: str) -> Path:
+    (tmp_path / "data.csv").write_text("id,name,value\n1,ada,5\n2,bob,7\n")
+    config = tmp_path / "config.yaml"
+    config.write_text(
+        f"""sources:
+  - name: s
+    files: [{{alias: a, path: {tmp_path / "data.csv"}}}]
+validate:
+  - name: t
+    dataset: s
+    scope: column_range
+    scope_options: {{column_range: "{column_range}"}}
+    checks: [column_mean]
+"""
+    )
+    return config
+
+
+def test_a_column_range_naming_absent_columns_is_rejected_before_the_run(tmp_path):
+    config = _write_range_config(tmp_path, "nope,also_nope")
+
+    assert _exit_code(config, "--plan") != 0, (
+        "--plan accepted a column_range naming columns the source lacks"
+    )
+
+
+def test_that_range_is_a_config_error_rather_than_a_metric_error(tmp_path):
+    """Exit 1, not 4.
+
+    It used to reach slice generation and be reported as a metric failure,
+    which said the data was at fault for a mistake in the config. Validating
+    the option at planning time makes it a configuration error, which is what
+    it is.
+    """
+    config = _write_range_config(tmp_path, "nope,also_nope")
+
+    assert _exit_code(config) == 1
+
+
+def test_a_valid_column_range_still_runs(tmp_path):
+    config = _write_range_config(tmp_path, "id,value")
+
+    assert _exit_code(config, "--plan") == 0
+    assert _exit_code(config) == 0

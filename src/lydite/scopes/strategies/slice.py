@@ -6,6 +6,7 @@ from pydantic import Field, field_validator
 
 from ...capabilities import ScopeCapability
 from ...config import AnalysisTask, BaseScopeOptions
+from ...errors import ConfigError
 from ...log import logger
 from .base import Scope
 from .registry import register_scope
@@ -49,6 +50,35 @@ class SliceAggregateScopeOptions(BaseScopeOptions):
 
 class BaseRangeSliceScope(Scope):
     """Base class for strategies that slice by column range."""
+
+    def _validate_range_columns(
+        self, opts: BaseScopeOptions, available_columns: list[str], task_name: str
+    ) -> None:
+        """Check that a `column_range` names columns the source actually has.
+
+        `_validated_column_range` already rejects the wrong *shape* -- the
+        comment there records `column_range: amount` passing
+        `--validate-config` with exit 0 and failing the run. The names went
+        unchecked for the same reason one step later: they were only looked at
+        during slice generation, so `column_range: "nope,also_nope"` planned
+        cleanly and failed with exit 4.
+
+        This is the method that exists for exactly this question, and the
+        subclasses were implementing it as a type check with
+        `_available_columns` deliberately unused.
+        """
+        column_range = getattr(opts, "column_range", None)
+        if not column_range or not available_columns:
+            return
+
+        named = [part.strip() for part in column_range.split(",", 1)]
+        missing = [name for name in named if name and name not in available_columns]
+        if missing:
+            raise ConfigError(
+                f"Task '{task_name}', scope '{self.scope_name}': column_range "
+                f"names {missing} which the source does not have. "
+                f"Available: {available_columns}"
+            )
 
     def generate_slices(
         self, df: pl.LazyFrame, task: AnalysisTask, opts: BaseScopeOptions
@@ -141,12 +171,13 @@ class SliceColumnIterativeScope(BaseRangeSliceScope):
     }
 
     def validate_options_against_schema(
-        self, opts: BaseScopeOptions, _available_columns: list[str], _task_name: str
+        self, opts: BaseScopeOptions, available_columns: list[str], task_name: str
     ) -> None:
         if not isinstance(opts, SliceColumnIterativeScopeOptions):
             raise TypeError(
                 "Internal error: incorrect options type for SliceColumnIterative."
             )
+        self._validate_range_columns(opts, available_columns, task_name)
 
 
 @register_scope("table")
@@ -159,9 +190,10 @@ class SliceAggregateScope(BaseRangeSliceScope):
     }
 
     def validate_options_against_schema(
-        self, opts: BaseScopeOptions, _available_columns: list[str], _task_name: str
+        self, opts: BaseScopeOptions, available_columns: list[str], task_name: str
     ) -> None:
         if not isinstance(opts, SliceAggregateScopeOptions):
             raise TypeError(
                 "Internal error: incorrect options type for SliceAggregate."
             )
+        self._validate_range_columns(opts, available_columns, task_name)
