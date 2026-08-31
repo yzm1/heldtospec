@@ -122,6 +122,24 @@ asserts the exact invariance below `1e9` and pins these figures as upper
 bounds, so a change that makes precision worse fails rather than being found
 by a user.
 
+### Values near the float64 ceiling
+
+A column holding values close to `1.8e308` can make a metric return infinity
+from finite input. `column_median` on `[1e308, -1e308]` answers `inf`, where
+the mathematically correct answer is `0.0` — Python's `statistics.median`
+gives `0.0` for the same list. `column_stddev` on it answers `inf` too,
+against a true value of about `1.41e308`, which float64 can represent.
+
+Both come from Polars' aggregation overflowing, and Lydite reports what
+Polars computes. It is not guarded, deliberately: detecting it means proving
+the input was finite before trusting the output, which is a full column scan
+on every metric, for data that is already at the edge of the type.
+
+It is worth knowing because an infinite result is not obviously wrong
+downstream. It satisfies every `min:` threshold and fails every `max:` one,
+so a gate keeps working and quietly means something else. If a column can
+reach that magnitude, rescale it before profiling.
+
 ## Sampling
 
 Use CLI sampling for faster development runs:

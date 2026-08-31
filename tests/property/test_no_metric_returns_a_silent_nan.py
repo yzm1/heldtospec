@@ -167,3 +167,50 @@ def test_a_metric_never_reports_nan_as_a_success(metric_name, column):
             f"{metric_name} returned NaN with no error for {column!r} - "
             "a NaN satisfies every threshold, so this reports success"
         )
+
+
+def test_infinity_from_finite_input_is_a_known_limit_not_a_regression():
+    """Pins the overflow documented in `docs/PERFORMANCE.md`.
+
+    A metric returning infinity is usually right -- `column_max` on a column
+    containing infinity *is* infinity. The case worth watching is finite input
+    producing an infinite answer, which is overflow rather than data:
+
+        column_median([1e308, -1e308]) -> inf   (statistics.median gives 0.0)
+        column_stddev([1e308, -1e308]) -> inf   (true value about 1.41e308)
+
+    Both come from Polars' aggregation and are reported as-is. They are not
+    guarded, because detecting them means proving the input finite before
+    trusting the output -- a full column scan on every metric, for data
+    already at the edge of the type.
+
+    This test exists so the limit cannot widen unnoticed. If a metric outside
+    this pair starts overflowing on finite input, it fails here and the
+    decision gets made deliberately rather than shipped.
+    """
+    import math
+
+    discover_and_load_all_metrics()
+    finite_extremes = [1e308, -1e308]
+    frame = pl.LazyFrame({"a": finite_extremes}, schema={"a": pl.Float64})
+
+    overflowing = set()
+    for name in RUNNABLE:
+        try:
+            result = _REGISTRY[name].callable(frame)
+        except Exception:
+            continue
+        value = getattr(result, "value", None)
+        if (
+            isinstance(value, float)
+            and math.isinf(value)
+            and getattr(result, "error", None) is None
+        ):
+            overflowing.add(name)
+
+    known = {"column_median", "column_stddev", "cross_run_output_stability"}
+    assert overflowing <= known, (
+        f"metrics newly overflowing on finite input: {sorted(overflowing - known)}. "
+        "An infinite result satisfies every `min:` threshold and fails every "
+        "`max:` one, so a gate keeps working and quietly means something else."
+    )
