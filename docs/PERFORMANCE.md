@@ -93,6 +93,35 @@ mode-dependent, which is a reason not to pin one.
 Batching (`--no-batch-metrics` disables it) carries no such caveat: it is
 required to be answer-preserving and is tested as such.
 
+## Precision on large-magnitude columns
+
+Spread metrics are defined on deviations from the mean, so adding a constant
+to every value cannot change them. In float64 that holds exactly only while
+the values stay well below the point where the offset crowds out the
+differences being measured. Measured on a small column:
+
+| Offset | `column_stddev` | `column_skewness` | `column_kurtosis` |
+|---|---|---|---|
+| up to `1e9` | exact | exact | exact |
+| `1e12` | 2.3e-10 | 5.8e-05 | 3.8e-04 |
+| `1e15` | 1.1e-04 | 3.9e-02 | **2.6e-01** |
+
+The ordering is the mathematics rather than an implementation choice:
+skewness and kurtosis are third and fourth standardised moments, so they
+amplify the cancellation that standard deviation only begins to feel.
+
+This is worth knowing before profiling a column of Unix nanosecond timestamps
+(around `1.7e18`), large monetary amounts held in minor units, or anything
+else whose magnitude dwarfs its spread. Kurtosis on such a column can be
+wrong by a quarter of its own value. Subtracting a constant baseline — or
+storing an offset column — restores full precision, because the metric only
+ever needed the deviations.
+
+`tests/property/test_a_constant_offset_does_not_move_a_spread_metric.py`
+asserts the exact invariance below `1e9` and pins these figures as upper
+bounds, so a change that makes precision worse fails rather than being found
+by a user.
+
 ## Sampling
 
 Use CLI sampling for faster development runs:
