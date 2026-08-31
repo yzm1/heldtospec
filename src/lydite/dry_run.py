@@ -72,6 +72,8 @@ class DryRunExecutor:
     def __init__(self, config: RootConfig, dry_run_config: DryRunConfig):
         self.config = config
         self.dry_config = dry_run_config
+        #: Filled in by `_plan_sources`; empty when sources are not read.
+        self._schemas: dict[str, Any] = {}
 
     def create_plan(self) -> PlanDiagnostic:
         """
@@ -106,7 +108,31 @@ class DryRunExecutor:
         if self.dry_config.level in (DryRunLevel.SOURCES, DryRunLevel.PLAN):
             self._plan_documents(plan)
 
+        # After sources, which is where the schemas come from.
+        self._validate_tasks_against_schemas(plan)
+
         return plan
+
+    def _validate_tasks_against_schemas(self, plan: PlanDiagnostic) -> None:
+        """Check task column references against the schemas the sources reported.
+
+        A task naming a column that does not exist planned cleanly and then
+        failed at run time, because the shared config check runs without
+        schemas by design -- `--validate-config` says it does not read data
+        files, and keeps that promise. `--plan` does read them, so this is the
+        half of the question it can answer and the other cannot.
+        """
+        if not self._schemas:
+            return
+
+        from .validator import validate_analysis_task
+
+        names = [source.name for source in self.config.data_sources]
+        for task in self.config.analysis_tasks:
+            before = len(plan.issues)
+            validate_analysis_task(task, self._schemas, names, plan.issues)
+            if len(plan.issues) > before:
+                plan.valid = False
 
     def _collect_config_issues(self, plan: PlanDiagnostic) -> None:
         """Apply the shared config checks, so a plan cannot pass what a run fails."""
@@ -152,6 +178,13 @@ class DryRunExecutor:
                 schema = validate_data_source(ds, plan.issues)
                 if not schema:
                     plan.valid = False
+                else:
+                    # Kept so the task pass below can check column names.
+                    # `--validate-config` cannot: it documents that it
+                    # does not read data files, so it validates tasks
+                    # against an empty schema map. `--plan` already reads
+                    # enough to know the columns, and was discarding it.
+                    self._schemas[ds.name] = schema
 
     def _plan_tasks(self, plan: PlanDiagnostic) -> None:
         from .config.utils import get_all_metrics_from_task
