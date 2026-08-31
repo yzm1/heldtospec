@@ -327,9 +327,20 @@ def schema_drift(df: pl.LazyFrame, reference_schema: dict[str, str]) -> MetricRe
         ValueError: If reference_schema is empty
 
     Example:
-        >>> reference = {"id": "Int64", "name": "Utf8", "age": "Int64"}
-        >>> result = schema_drift(df, reference_schema=reference)
-        >>> result.value  # e.g., 0.25 if 1 out of 4 columns changed
+        >>> import polars as pl
+        >>> df = pl.DataFrame({"id": [1], "name": ["a"], "age": [30]}).lazy()
+
+        A schema matching the frame drifts by nothing:
+
+        >>> reference = {"id": "Int64", "name": "String", "age": "Int64"}
+        >>> schema_drift(df, reference_schema=reference).value
+        0.0
+
+        One column of four missing from the frame is a quarter of the schema:
+
+        >>> reference["email"] = "String"
+        >>> schema_drift(df, reference_schema=reference).value
+        0.25
     """
     if not reference_schema:
         raise ValueError("reference_schema cannot be empty")

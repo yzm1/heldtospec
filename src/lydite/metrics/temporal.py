@@ -560,9 +560,17 @@ def data_age_hours(
         }
 
     Examples:
-        >>> df = pl.DataFrame({"ts": [datetime(2026, 1, 10, 12, 0)]}).lazy()
+        The timestamp is relative rather than fixed: the age of a literal
+        date grows every day the example is read, so it could only ever be
+        asserted loosely.
+
+        >>> from datetime import datetime, timedelta, timezone
+        >>> import polars as pl
+        >>> three_hours_ago = datetime.now(timezone.utc) - timedelta(hours=3)
+        >>> df = pl.DataFrame({"ts": [three_hours_ago]}).lazy()
         >>> result = data_age_hours(df, max_age_hours=24.0)
-        >>> assert result.value >= 0  # Hours old
+        >>> round(result.value)
+        3
     """
     from datetime import datetime, timezone
 

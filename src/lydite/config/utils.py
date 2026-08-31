@@ -150,9 +150,18 @@ def get_all_metrics_from_task(task: "AnalysisTask") -> list[tuple[str, dict[str,
         List of (metric_name, parameters_dict) tuples
 
     Example:
-        >>> task = AnalysisTask(...)
+        >>> from lydite.config.models import AnalysisTask
+        >>> task = AnalysisTask(
+        ...     name="quality",
+        ...     dataset="people",
+        ...     scope="table",
+        ...     default_metrics=[
+        ...         "row_count",
+        ...         {"name": "regex_match", "parameters": {"pattern": "^[A-Z]+$"}},
+        ...     ],
+        ... )
         >>> get_all_metrics_from_task(task)
-        [("row_count", {}), ("regex_match", {"pattern": "^[A-Z]+$"})]
+        [('row_count', {}), ('regex_match', {'pattern': '^[A-Z]+$'})]
     """
     # Parse default_metrics
     metrics = [parse_metric_spec(spec) for spec in task.default_metrics]

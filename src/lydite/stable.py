@@ -222,12 +222,23 @@ def register(
         Decorator function
 
     Example:
-        >>> @register(description="Count null values")
-        ... def custom_null_count(df: pl.LazyFrame) -> MetricResult:
-        ...     null_count = df.null_count().sum().collect().item()
-        ...     return MetricResult(value=null_count)
-        >>> custom_null_count(pl.LazyFrame({"a": [1, None, 3]})).value
-        1
+        A plain block deliberately. The example works, but `register` mutates
+        the process-wide metric registry, and a docstring example must not
+        leave a metric behind for everything that runs after it -- this
+        repository already has tests that fail on the registry's size.
+
+        .. code-block:: python
+
+            @register(description="Count null values")
+            def custom_null_count(df: pl.LazyFrame) -> MetricResult:
+                null_count = df.null_count().sum().collect().item()
+                return MetricResult(value=null_count)
+
+            custom_null_count(pl.LazyFrame({"a": [1, None, 3]})).value
+            # -> 1
+
+        `lydite.testing.register_test_metric` is the version for tests: it
+        returns a callable that removes the registration again.
 
     Stability:
         Decorator signature guaranteed stable within API version 1.x

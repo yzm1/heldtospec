@@ -117,17 +117,23 @@ def read_duckdb(
         FileNotFoundError: If database file doesn't exist
 
     Examples:
-        # Read entire table
-        >>> df = read_duckdb("data/sales.duckdb", table="transactions")
+        A plain block: these need a DuckDB database on disk, and DuckDB is an
+        optional dependency, so the example cannot be executed everywhere the
+        docstring is read.
 
-        # Execute custom query
-        >>> df = read_duckdb(
-        ...     "data/sales.duckdb",
-        ...     query="SELECT * FROM sales WHERE region = 'US'"
-        ... )
+        .. code-block:: python
 
-        # Read first table (auto-detect)
-        >>> df = read_duckdb("data/sales.duckdb")
+            # Read an entire table
+            df = read_duckdb("data/sales.duckdb", table="transactions")
+
+            # Execute a custom query
+            df = read_duckdb(
+                "data/sales.duckdb",
+                query="SELECT * FROM sales WHERE region = 'US'",
+            )
+
+            # Read the first table (auto-detect)
+            df = read_duckdb("data/sales.duckdb")
 
     Notes:
         - Requires 'duckdb' package: pip install lydite[duckdb]

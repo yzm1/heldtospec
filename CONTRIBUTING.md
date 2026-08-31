@@ -93,9 +93,10 @@ illustrative one looked identical, and 8 of 111 examples documented output
 the code does not produce -- including an exception message that was never
 raised and `INFO:` lines that go to the logger rather than stdout.
 
-Examples predating the convention are listed in that test's
-`KNOWN_UNRUNNABLE`. The list only shrinks: adding a new unrunnable `>>>`
-example fails, and so does fixing one without removing its entry.
+Every `>>>` example in the package now runs and is checked -- 115 of them,
+across 14 modules. The test's `KNOWN_UNRUNNABLE` list is empty and should
+stay that way: adding an unverifiable `>>>` example fails, and so does
+leaving a stale entry behind after fixing one.
 
 ### Mutation testing
 

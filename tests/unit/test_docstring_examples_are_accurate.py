@@ -40,20 +40,21 @@ import pytest
 
 import lydite
 
-#: Docstrings whose examples still use `>>>` but cannot execute. Each is a
-#: placeholder-style example predating the convention above. The set may
-#: shrink -- by making an example runnable, or by turning it into a plain
-#: block -- but a new entry means a new unverifiable example, which is the
-#: thing this test exists to prevent.
-KNOWN_UNRUNNABLE = {
-    "lydite.api",
-    "lydite.api.validate",
-    "lydite.config.utils.get_all_metrics_from_task",
-    "lydite.ingest.duckdb.read_duckdb",
-    "lydite.metrics.schema_checks.schema_drift",
-    "lydite.metrics.temporal.data_age_hours",
-    "lydite.stable.register",
-}
+#: Docstrings whose examples use `>>>` but cannot execute.
+#:
+#: Empty, and worth keeping empty: every `>>>` example in the package now
+#: runs and is checked. It started at twelve entries. Five were made runnable
+#: (the `testing` helpers), four more followed (`config.utils`,
+#: `metrics.temporal`, `metrics.schema_checks`), and three became plain
+#: blocks for reasons that are stated where they sit -- `lydite.api` needs a
+#: config on disk (its executed twin is `docs/LIBRARY_USAGE.md`),
+#: `ingest.duckdb` needs an optional dependency and a database file, and
+#: `stable.register` would leave a metric in the process-wide registry, which
+#: this repository already has tests sensitive to.
+#:
+#: An entry here is a `>>>` example nothing verifies. Adding one should be a
+#: deliberate act with a reason, not a side effect of writing a docstring.
+KNOWN_UNRUNNABLE: set[str] = set()
 
 
 class _Classifier(doctest.DocTestRunner):

@@ -4,12 +4,21 @@ This module provides a clean Python interface for running Lydite validations
 programmatically, without needing to invoke the CLI.
 
 Example:
-    >>> import lydite
-    >>> result = lydite.validate("config.yaml")
-    >>> print(f"Passed: {result.passed}")
-    >>> print(f"Results: {len(result.results)} metrics evaluated")
-    >>> if result.violations:
-    ...     print(f"Violations: {len(result.violations)}")
+    A plain block rather than a doctest: it needs a config on disk, and in
+    this repository `>>>` means the example is executed and checked. The
+    executed version of this walkthrough is `docs/LIBRARY_USAGE.md`, whose
+    Python blocks are run in document order by
+    `tests/unit/test_library_usage_examples_run.py`.
+
+    .. code-block:: python
+
+        import lydite
+
+        result = lydite.validate("config.yaml")
+        print(f"Passed: {result.passed}")
+        print(f"Results: {len(result.results)} metrics evaluated")
+        if result.violations:
+            print(f"Violations: {len(result.violations)}")
 """
 
 import html as _html
@@ -363,10 +372,15 @@ def validate(
                 output_registry.get(entry["type"])().write(result, entry)
 
     Example:
-        >>> result = lydite.validate("config.yaml")
-        >>> if not result.passed:
-        ...     for v in result.violations:
-        ...         print(f"{v['metric']}: {v['value']} violated {v['threshold']}")
+        Needs a config on disk, so it is a plain block; see
+        `docs/LIBRARY_USAGE.md` for the executed version.
+
+        .. code-block:: python
+
+            result = lydite.validate("config.yaml")
+            if not result.passed:
+                for v in result.violations:
+                    print(f"{v['metric']}: {v['value']} violated {v['threshold']}")
     """
     from .cli.main import load_configs_from_paths, run_pipeline
 
