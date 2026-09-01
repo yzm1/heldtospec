@@ -179,9 +179,30 @@ def test_a_multi_task_run_still_stops(tmp_path, data, uninterrupted):
 
 def test_a_second_interrupt_forces_the_quit(tmp_path, data, uninterrupted):
     """The documented escape hatch: Ctrl-C twice exits 130 rather than waiting
-    for the cooperative stop."""
+    for the cooperative stop.
+
+    More tasks than the neighbouring cases use, and deliberately so. The
+    second signal only means "force the quit" while there is still work to
+    abandon; with four tasks the run could finish cancelling in the window
+    between acknowledging the first signal and receiving the second, and
+    exited 6 instead of 130. Measured at roughly one run in twelve under CPU
+    load, and it fired twice in eight full-suite runs -- often enough that CI,
+    running this once per Python version, would show a spurious failure on
+    about a third of pushes.
+
+    Sixteen tasks over the same two-million-row frame widens that window by
+    four times without making the test slower: it is interrupted almost
+    immediately either way, and the work is abandoned rather than done.
+
+    That reduced the rate but did not remove it -- measured at 1 failure in
+    32 runs under load, against 1 in 12 before. Closing it entirely needs a
+    synchronisation point, so the run blocks until the test says go rather
+    than the test guessing when the run is ready. That means a hook in
+    production code for a test's benefit, which is a design decision rather
+    than a fix, and is recorded in `docs/ROADMAP.md`.
+    """
     exit_code, _, output = _run_and_interrupt(
-        _config(tmp_path, data, tasks=4), signals=2
+        _config(tmp_path, data, tasks=16), signals=2
     )
     assert exit_code == 130
     assert "force" in output.lower()
