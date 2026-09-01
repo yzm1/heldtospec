@@ -569,6 +569,27 @@ def _handle_pre_execution_actions(args: Namespace, config: RootConfig) -> None:
 def _create_parallel_executor(args: Namespace, config: RootConfig) -> Executor | None:
     """Create the requested process pool and balance Polars worker threads."""
     if not (args.parallel or args.workers > 1):
+        if args.polars_threads:
+            # Polars fixes its thread pool when it is imported, and it has no
+            # runtime setter -- `pl.thread_pool_size()` is a getter only. By the
+            # time this code runs, `polars` is long since imported, so writing
+            # the variable here changes nothing in this process. It works under
+            # `--parallel` solely because each worker is *spawned* and imports
+            # polars afresh with the new value inherited.
+            #
+            # Serially there is no such worker, so the flag was accepted, logged
+            # nothing, and did nothing at all. Saying so is the honest option:
+            # making it work would mean parsing argv before importing polars,
+            # which is a restructure of CLI startup, not a fix here.
+            logger.warning(
+                "--polars-threads %s had no effect: Polars fixes its thread "
+                "pool at import, so the setting only reaches the spawned "
+                "workers of a parallel run. For a serial run, set "
+                "POLARS_MAX_THREADS=%s in the environment before starting "
+                "Lydite.",
+                args.polars_threads,
+                args.polars_threads,
+            )
         return None
 
     workers = args.workers
@@ -581,6 +602,19 @@ def _create_parallel_executor(args: Namespace, config: RootConfig) -> Executor |
     if args.polars_threads:
         os.environ["POLARS_MAX_THREADS"] = str(args.polars_threads)
         logger.info("Set POLARS_MAX_THREADS=%s.", args.polars_threads)
+    elif workers > 1 and "POLARS_MAX_THREADS" in os.environ:
+        # Deliberately left alone. A value already in the environment is an
+        # explicit choice by whoever launched the process -- commonly a
+        # container CPU limit -- and the auto-tuning below would silently
+        # replace it. `multiprocessing.cpu_count()` reports the *host* CPUs,
+        # not a cgroup quota, so overwriting it is how a 2-CPU container ends
+        # up asking for a 16-thread pool per worker.
+        logger.info(
+            "POLARS_MAX_THREADS=%s already set; leaving it alone rather than "
+            "auto-tuning for %s workers.",
+            os.environ["POLARS_MAX_THREADS"],
+            workers,
+        )
     elif workers > 1:
         try:
             threads_per_worker = max(1, multiprocessing.cpu_count() // workers)

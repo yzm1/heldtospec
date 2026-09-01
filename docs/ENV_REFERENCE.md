@@ -16,6 +16,7 @@ own provider-specific variables.
 | `LYDITE_MAX_REMOTE_BYTES` | unset | Byte ceiling for a single remote source. Unset means no ceiling. A value that is not a positive integer disables the check and logs a warning. |
 | `LYDITE_REMOTE_TIMEOUT` | `30` | Seconds allowed for the remote pre-flight metadata call. A value that is not a positive number falls back to the default rather than disabling the deadline. |
 | `LYDITE_ALLOW_HTML_SOURCE` | unset | Set to any value to permit a remote source that serves HTML where a data file was expected. See below. |
+| `POLARS_MAX_THREADS` | unset | Polars thread-pool size, read by Polars at import. If set, Lydite leaves it alone rather than auto-tuning it per worker. |
 | `LYDITE_LOG_LEVEL` | `INFO` | Lydite log level; takes precedence over `LOG_LEVEL`. |
 | `LYDITE_LOG_FORMAT` | `text` | `text` or `json` log formatting. |
 | `LOG_LEVEL` | `INFO` | Compatibility fallback when `LYDITE_LOG_LEVEL` is unset. |
@@ -114,7 +115,7 @@ selects streaming mode when that dependency is installed.
 | Flag | Effect |
 |---|---|
 | `--no-cache` | Disables file caching in the running process and sets `LYDITE_FILE_CACHE_SIZE=0` for child processes. |
-| `--polars-threads N` | Sets `POLARS_MAX_THREADS=N` for the run. |
+| `--polars-threads N` | Sets `POLARS_MAX_THREADS=N` for the workers a parallel run spawns. On a serial run it cannot take effect and warns; set the variable in the environment instead. |
 | `--streaming` | Enables Lydite's streaming execution option; it does not set an environment variable. |
 
 When configuring Polars without the CLI, set `POLARS_MAX_THREADS` before

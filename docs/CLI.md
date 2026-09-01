@@ -37,7 +37,7 @@ their own options; use `lydite <command> --help` for those.
 | `--health-port <port>` | Start the health server on this port. |
 | `--explain` | Print each source's logical Polars plan. |
 | `--explain-optimized` | Print each source's optimized Polars plan. |
-| `--polars-threads <n>` | Set `POLARS_MAX_THREADS` before execution. |
+| `--polars-threads <n>` | Set `POLARS_MAX_THREADS` for the spawned workers of a parallel run. Has no effect on a serial run, which warns and tells you to set the variable in the environment instead. |
 | `--streaming` | Request Polars streaming execution where supported. Results can differ from in-memory execution in the last bits of a float; see PERFORMANCE.md. |
 | `--profile-timing` | Include task and source timing details. |
 | `--progress` | Display slice-evaluation progress on stderr. Suppressed by `--quiet`. |
@@ -248,7 +248,7 @@ also be configured before startup.
 | CLI Flag | Environment Variable | Effect |
 |----------|---------------------|--------|
 | `--no-cache` | Runtime flag and `LYDITE_FILE_CACHE_SIZE=0` | Clears and bypasses caches in this process; child processes inherit the zero cache size |
-| `--polars-threads <n>` | `POLARS_MAX_THREADS=<n>` | Limits Polars thread pool |
+| `--polars-threads <n>` | `POLARS_MAX_THREADS=<n>` | Limits the Polars thread pool of each spawned worker; requires `--parallel` or `--workers >1` |
 | `--streaming` | (internal) | Enables streaming execution mode |
 
 ### Setting Variables via CLI

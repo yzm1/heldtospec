@@ -167,8 +167,12 @@ separate Lydite service.
 
 ## Operational controls
 
-- Set `POLARS_MAX_THREADS` before process startup, or pass
-  `--polars-threads`, to cap Polars worker threads.
+- Set `POLARS_MAX_THREADS` before process startup to cap Polars threads. This
+  is the only route that works for a serial run: Polars fixes its thread pool
+  when it is imported, so `--polars-threads` can only reach the workers a
+  parallel run spawns. A value already in the environment is left alone rather
+  than overwritten by Lydite's per-worker auto-tuning, which matters under a
+  container CPU quota -- `cpu_count()` reports the host's CPUs, not the quota.
 - Set memory and CPU limits at the container/orchestrator level.
 - Use a configured output target for durable files, notifications, or metrics.
   See [Custom Outputs](CUSTOM_OUTPUTS.md).
