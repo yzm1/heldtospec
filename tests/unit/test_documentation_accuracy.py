@@ -383,6 +383,40 @@ def test_config_reference_complete_example_matches_schema() -> None:
         scope._parse_and_validate_options_structure(task.scope_options, task.name)
 
 
+def test_every_config_field_is_mentioned_in_the_reference() -> None:
+    """The model-to-doc direction, for the models that lacked it.
+
+    `test_config_reference_lists_every_executable_model_field` below asserts
+    that named fields appear in the reference's tables, which catches a field
+    being *removed* from the docs. For `RootConfig` and
+    `DataSourceDefinition` it also asserts the reverse. `FileSource`,
+    `DatabaseSource` and `AnalysisTask` had only the first direction, so a
+    field added to any of them -- 39 fields between them -- could ship
+    undocumented without anything failing.
+
+    This is deliberately loose about *where* a field is documented: the
+    reference explains some options in prose rather than in the field table,
+    and demanding a table row would push someone into padding the table
+    rather than explaining the option. What it will not tolerate is a field
+    the reference never mentions at all.
+    """
+    from lydite.config.models import AnalysisTask, DatabaseSource, FileSource
+
+    text = (REPO_ROOT / "docs" / "CONFIG_REFERENCE.md").read_text(encoding="utf-8")
+
+    undocumented: dict[str, list[str]] = {}
+    for model in (FileSource, DatabaseSource, AnalysisTask):
+        absent = sorted(name for name in model.model_fields if f"`{name}`" not in text)
+        if absent:
+            undocumented[model.__name__] = absent
+
+    assert not undocumented, (
+        f"config fields absent from docs/CONFIG_REFERENCE.md: {undocumented}. "
+        "A field a user cannot find is a field they cannot use, and the "
+        "reference is where they look."
+    )
+
+
 def test_config_reference_lists_every_executable_model_field() -> None:
     """Keep the hand-written field tables aligned with the strict models."""
     text = (REPO_ROOT / "docs" / "CONFIG_REFERENCE.md").read_text(encoding="utf-8")
