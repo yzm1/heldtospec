@@ -15,7 +15,20 @@ def register_diff_commands(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
         "diff",
         help="Compare two datasets",
-        description="Compare two datasets and report what changed: rows added or removed, columns gained or lost, and values that differ. Useful for reviewing the effect of a pipeline change before it ships.",
+        # "values that differ" promised a row-level comparison this does not
+        # do. It is an aggregate diff, as DIFF.md says: reordering a column
+        # leaves every statistic unchanged and is reported as no difference,
+        # `--exit-code` included. Someone gating a deploy on that would ship
+        # a dataset whose every value had moved.
+        description=(
+            "Compare two datasets by schema and aggregate statistics: columns\n"
+            "gained, lost or retyped, row-count changes, and changed null\n"
+            "counts, minima, maxima, means and standard deviations.\n"
+            "\n"
+            "This does not join rows by a key, so a change that leaves every\n"
+            "statistic the same -- reordering a column, or swapping two\n"
+            "values -- is reported as no difference. See docs/DIFF.md."
+        ),
     )
     parser.add_argument("old", help="Path to the original dataset")
     parser.add_argument("new", help="Path to the new dataset")
