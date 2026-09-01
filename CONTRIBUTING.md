@@ -138,6 +138,18 @@ process-global and this repository has had tests that depended on what
 another file registered. The default `load` distribution splits files across
 workers and would surface those as confusing, intermittent failures.
 
+**Keep `parametrize` ids stable across processes.** Every worker collects the
+whole suite independently, and if their ids differ xdist does not fail a
+test -- it refuses to start:
+
+    Different tests were collected between gw1 and gw14
+
+That has happened here once, from `ids=lambda v: str(v)[:60]` over
+`ast.FunctionDef` objects, which put their memory addresses in the ids. The
+serial run most contributors use is unaffected, so it appears only in CI, and
+the message names no test. Parametrise over strings or other stable values
+and look the object up inside the test.
+
 Run serially when a failure needs reading. Workers interleave output, so a
 serial re-run of the failing file is usually the faster way to understand it.
 
