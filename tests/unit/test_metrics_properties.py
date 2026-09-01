@@ -4,6 +4,7 @@ Property-based tests for metrics using Hypothesis.
 
 import math
 import statistics
+import sys
 
 import polars as pl
 import pytest
@@ -85,6 +86,28 @@ class TestColumnNullPercentageProperties:
         assert result.value == 0.0
 
 
+def summation_tolerance(values: list[float]) -> float:
+    """The largest disagreement two correct float64 means may legitimately show.
+
+    Adding floats is not associative, so a mean computed in a different order
+    is a different number -- and `rel_tol` against the *result* asks for
+    accuracy the arithmetic does not have. Hypothesis found
+    `[999999998935517.0, 0.0625, -999999998916096.0]`, where two huge opposite
+    terms cancel to 19421.0625: the sum of magnitudes is 2e15 against a total
+    of 1.9e4, a condition number of 1.0e11. At that conditioning float64
+    guarantees roughly *no* correct significant digits, and the old
+    `rel_tol=1e-6` was unmeetable. Polars was not wrong; the assertion was.
+
+    The standard bound for summing n floats is `n * eps * sum(|x|)`, so for
+    the mean it is `eps * sum(|x|)`. The factor of 8 is slack for Polars'
+    chunked summation and the final division. Where the data is
+    well-conditioned this stays near `1e-15` relative, so the test keeps its
+    teeth; it only widens exactly as far as cancellation demands.
+    """
+    scale = math.fsum(abs(value) for value in values)
+    return max(8 * sys.float_info.epsilon * scale, 1e-12)
+
+
 class TestColumnMeanProperties:
     """Property-based tests for ColumnMean."""
 
@@ -114,7 +137,12 @@ class TestColumnMeanProperties:
                 assert (expected > 0) == (result.value > 0)
             else:
                 assert result.value is not None
-                assert math.isclose(result.value, expected, rel_tol=1e-6)
+                assert abs(result.value - expected) <= summation_tolerance(
+                    valid_data
+                ), (
+                    f"mean {result.value!r} differs from {expected!r} by more "
+                    f"than float64 summation can explain for {valid_data!r}"
+                )
 
     @given(
         data=st.lists(
@@ -131,8 +159,15 @@ class TestColumnMeanProperties:
         metric = ColumnMean()
         result = metric(df)
 
-        expected = sum(data) / len(data)
-        assert math.isclose(result.value, expected, rel_tol=1e-6)
+        # `math.fsum` is exactly rounded, so this is the true mean rather than
+        # one particular summation order's answer. `sum()` was the reference
+        # before, which made the test a comparison of two equally arbitrary
+        # orderings.
+        expected = math.fsum(data) / len(data)
+        assert abs(result.value - expected) <= summation_tolerance(data), (
+            f"mean {result.value!r} differs from the exact {expected!r} by "
+            f"more than float64 summation can explain for {data!r}"
+        )
 
     def test_mean_empty_dataframe(self):
         """Test mean on empty DataFrame."""
