@@ -184,7 +184,7 @@ Issues = "https://github.com/yzm1/lydite/issues"
 Repository = "https://github.com/yzm1/lydite"
 
 [project.scripts]
-lydite = "lydite.cli:main"
+lydite = "lydite.__main__:main"
 
 # --- Plugin Entry Points ---
 # These entry point groups allow external packages to extend Lydite functionality
