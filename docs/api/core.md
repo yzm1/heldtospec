@@ -58,15 +58,17 @@ over the executor.
 
 ## Errors and exit codes
 
+`lydite.__all__` exports 37 exception classes. All of them are rendered
+below, because a name a caller can `except` is a name they need to be able to
+look up. An earlier version of this page listed five by hand, so the other
+thirty-two were exported as public API and documented nowhere.
+
 ::: lydite.errors
     options:
       show_source: false
-      members:
-        - ExitCode
-        - LyditeError
-        - ConfigError
-        - DataIngestError
-        - MetricError
+      filters:
+        - "!^_"
+
 
 ## See also
 
