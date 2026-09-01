@@ -2,6 +2,7 @@ import argparse
 import importlib.metadata
 import os
 import platform
+import re
 import sys
 from pathlib import Path
 
@@ -13,6 +14,44 @@ from rich.text import Text
 from .. import __version__
 from ..errors import _CREDENTIAL_KEYS, ConfigError, ExitCode
 from .config_loader import load_configs_from_paths
+
+
+def _optional_dependencies(
+    exclude: frozenset[str] = frozenset(),
+) -> list[tuple[str, str]]:
+    """Every package an optional extra installs, labelled by that extra.
+
+    Read from the installed distribution's own metadata, so it cannot drift
+    from `pyproject.toml`. Aggregate extras -- `all`, `cloud` -- are skipped
+    because they add nothing of their own, and `dev` and `docs` are for
+    working on Lydite rather than using it.
+
+    Falling back to an empty list rather than raising: `doctor` exists to
+    help someone whose install is already odd, and it should still print the
+    core table if its own metadata lookup fails.
+    """
+    from importlib.metadata import PackageNotFoundError, metadata
+
+    skip = {"all", "cloud", "dev", "docs"}
+    try:
+        requires = metadata("lydite").get_all("Requires-Dist") or []
+    except PackageNotFoundError:  # pragma: no cover - running from a checkout
+        return []
+
+    found: dict[str, str] = {}
+    for entry in requires:
+        if "extra ==" not in entry:
+            continue
+        name = re.split(r"[\s<>=!\[;(]", entry.strip(), maxsplit=1)[0]
+        # The marker looks like: extra == "s3"  (quoting varies by builder)
+        extra = re.sub(r"""^[\s"']+|[\s"')]+$""", "", entry.split("extra ==")[1])
+        if extra in skip or not name or name in exclude:
+            continue
+        # An extra that pulls a package another extra already named keeps the
+        # first label; `fsspec` appears under s3, gcs and azure alike and is
+        # already listed as Core.
+        found.setdefault(name, extra)
+    return sorted((name, label) for name, label in found.items())
 
 
 def get_installed_version(package: str) -> str | None:
@@ -37,7 +76,11 @@ def check_dependencies(console: Console, quiet: bool = False) -> bool:
     missing, so the caller can exit non-zero."""
     table = Table(title="Dependencies", box=None)
     table.add_column("Package", style="cyan")
-    table.add_column("Type", style="magenta")
+    # "Extra", not "Type": the value is now the name you type in
+    # `pip install lydite[<extra>]`, which is the question someone
+    # reading a "Not installed" row is about to ask. The old labels
+    # were prose -- "Delta Lake" did not tell you it is `lydite[delta]`.
+    table.add_column("Extra", style="magenta")
     table.add_column("Installed Version", style="green")
     table.add_column("Status", justify="center")
 
@@ -50,15 +93,13 @@ def check_dependencies(console: Console, quiet: bool = False) -> bool:
         ("pyyaml", "Core"),
     ]
 
-    optional = [
-        ("openpyxl", "Excel"),
-        ("lxml", "XML"),
-        ("connectorx", "Database"),
-        ("duckdb", "DuckDB"),
-        ("deltalake", "Delta Lake"),
-        ("pyiceberg", "Iceberg"),
-        ("ijson", "Streaming"),
-    ]
+    # Derived from the extras rather than listed by hand. The hand-written
+    # version covered 7 of the 13 optional extras: `stats`, `s3`, `gcs`,
+    # `azure`, `observability` and `memory` were absent, so a user whose S3
+    # source failed ran `doctor` and saw nothing about `s3fs`. A diagnostic
+    # that reports on half of what can be missing sends people away confident
+    # for the wrong reason.
+    optional = _optional_dependencies(exclude=frozenset(name for name, _ in core))
 
     issues_found = False
 
