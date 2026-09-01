@@ -144,6 +144,14 @@ lydite -c config.yaml --format junit --out test-results.xml
 | `8` | Timeout. |
 | `9` | Cancellation by the user or a signal. |
 
+`--plan` and `--validate-config` do not use this table. Both exit `0` when
+they find nothing wrong and `1` when they do, whatever the kind of problem —
+so a missing data file, which a run reports as `2`, is reported as `1` by
+`--plan`. That is deliberate: a preview answers one question, "would this
+run?", and a single failure code is easier to script against than a
+classification the preview cannot always make. Branch on the run's exit code
+when you need the distinction.
+
 ### `--validate-config` cannot catch every configuration error
 
 It reads no data, so any fault that depends on the data's own schema is
