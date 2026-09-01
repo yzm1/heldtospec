@@ -74,13 +74,22 @@ def convert_to_report(
     for row in rows:
         raw_metric_name = row.get("metric")
         metric_name = raw_metric_name if isinstance(raw_metric_name, str) else "unknown"
-        raw_source = row.get("source")  # Task data source name
+        # `dataset`, not `source`: the results frame has never had a `source`
+        # column, so this returned None on every row and every metric in every
+        # structured report was attributed to a source called "unknown". That
+        # reached JUnit, which CI systems ingest, collapsing separate datasets
+        # into one `<testsuite name="unknown">`.
+        raw_source = row.get("dataset")  # Task data source name
         source = raw_source if isinstance(raw_source, str) else "unknown"
         raw_column = row.get("column")
         column = raw_column if isinstance(raw_column, str) else None
         value = row.get("value")
         error_msg = row.get("error")
-        duration_ms = row.get("execution_time_ms", 0)
+        # `duration_ms`, for the same reason: no `execution_time_ms` column
+        # exists, so every duration defaulted to 0 -- JUnit `time="0.000"` on
+        # every case, while `--format json` of the same run showed real
+        # timings.
+        duration_ms = row.get("duration_ms", 0)
 
         # Track total execution time
         if duration_ms:
