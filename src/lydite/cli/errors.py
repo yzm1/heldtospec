@@ -1,5 +1,6 @@
 """Rich error formatting for user-facing CLI errors."""
 
+import logging
 from dataclasses import dataclass
 from difflib import get_close_matches
 from typing import TYPE_CHECKING
@@ -16,11 +17,13 @@ from lydite.errors import (
     PluginError,
     TimeoutExpiredError,
 )
+from lydite.observability.types import LogFormat
 
 if TYPE_CHECKING:
     from lydite.evaluator import ThresholdViolation
 
 console = Console(stderr=True)
+logger = logging.getLogger("lydite")
 
 
 @dataclass
@@ -339,3 +342,33 @@ def presentation_for(error: LyditeError) -> tuple[str, str]:
             title, suggestion = type_title, type_suggestion
             break
     return title, getattr(error, "guidance", None) or suggestion
+
+
+def report_failed_run(
+    error: LyditeError, log_format: str, config_path: str | None = None
+) -> None:
+    """Report a run-ending error exactly once, in the form its reader wants.
+
+    Both top-level handlers logged the error at CRITICAL and then printed a
+    panel containing the same text, so every failure was stated twice on
+    stderr -- eleven lines for one unknown config key, the cause named in two
+    of them.
+
+    The two are for different readers and only one is wanted at a time. Under
+    `--log-format json` the record is the report and a Rich panel is noise in
+    a structured stream; under text the panel is the report, carrying the
+    title, the guidance and the available options that a single log line
+    cannot.
+    """
+    if log_format == LogFormat.JSON.value:
+        logger.critical("Lydite Error: %s", error)
+        return
+    title, suggestion = presentation_for(error)
+    print_error(
+        LyditeUserError(
+            title=title,
+            message=str(error),
+            location=f"Config: {config_path}" if config_path else None,
+            suggestion=suggestion,
+        )
+    )

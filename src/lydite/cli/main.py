@@ -57,12 +57,7 @@ from .completion import handle_completion_commands
 from .config_loader import load_configs_from_paths
 from .contract import generate_contract_docs, lint_contract, verify_contract
 from .diff import handle_diff_command
-from .errors import (
-    LyditeUserError,
-    format_config_error,
-    presentation_for,
-    print_error,
-)
+from .errors import format_config_error, print_error, report_failed_run
 from .generate import handle_generate_command
 from .infer import handle_infer_command
 from .init import handle_init_command
@@ -371,14 +366,10 @@ def _load_root_config(args: Namespace, parser: ArgumentParser) -> RootConfig:
     try:
         return load_configs_from_paths(args.config)
     except LyditeError as error:
-        logger.critical("Config Error: %s", error)
-        print_error(
-            format_config_error(
-                message=str(error),
-                config_path=str(args.config[0]),
-            )
+        report_failed_run(
+            error, args.log_format or "text", config_path=str(args.config[0])
         )
-        sys.exit(ExitCode.CONFIG_ERROR)
+        sys.exit(_exit_code_for(error))
     except Exception as error:
         logger.critical("Config load error: %s", error, exc_info=True)
         print_error(
@@ -806,16 +797,8 @@ def _run_pipeline_command(args: Namespace, config: RootConfig) -> None:
                 )
                 _exit_after_pipeline(args, result, exit_code)
             except LyditeError as error:
-                logger.critical("Lydite Error: %s", error)
                 _warn_about_stale_outputs(config)
-                title, suggestion = presentation_for(error)
-                print_error(
-                    LyditeUserError(
-                        title=title,
-                        message=str(error),
-                        suggestion=suggestion,
-                    )
-                )
+                report_failed_run(error, args.log_format or "text")
                 sys.exit(_exit_code_for(error))
             except Exception as error:
                 logger.critical("Unexpected critical error: %s", error, exc_info=True)
@@ -864,15 +847,7 @@ def main() -> None:
         _handle_pre_execution_actions(args, final_config)
         _run_pipeline_command(args, final_config)
     except LyditeError as error:
-        logger.critical("Lydite Error: %s", error)
-        title, suggestion = presentation_for(error)
-        print_error(
-            LyditeUserError(
-                title=title,
-                message=str(error),
-                suggestion=suggestion,
-            )
-        )
+        report_failed_run(error, args.log_format or "text")
         sys.exit(_exit_code_for(error))
     except Exception as error:
         logger.critical("Unexpected critical error: %s", error, exc_info=True)

@@ -94,11 +94,15 @@ def _load_frames(
                 )
             frames[alias] = frame
         return frames
-    except Exception as exc:
+    except Exception:
+        # The error itself is deliberately not repeated. This re-raises
+        # unconditionally, so whoever catches it reports the failure -- and
+        # with three layers each logging the same exception on its way up, one
+        # missing file was stated four times on stderr. What this layer knows
+        # and the others do not is *which dataset* was being built, so that is
+        # all it adds.
         logger.error(
-            "Dataset '%s' build aborted due to source load failures: %s",
-            dataset.name,
-            exc,
+            "Dataset '%s' build aborted due to source load failures.", dataset.name
         )
         raise
 

@@ -126,11 +126,16 @@ class ResilientExecutor:
 
     def _handle_failure(self, task_name: str, error: Exception) -> None:
         self.failure_count += 1
-        logger.error(f"Task '{task_name}' failed: {error}")
 
         if not self.policy.continue_on_error:
+            # Re-raised, so the caller reports it. Naming the task is what this
+            # layer adds; restating the error would make it appear twice.
+            logger.error("Task '%s' failed; aborting.", task_name)
             raise error
 
+        # Swallowed under degradation, so this line is the only record of it
+        # and must carry the error in full.
+        logger.error("Task '%s' failed: %s", task_name, error)
         self._check_abort()
 
     def _check_abort(self) -> None:
