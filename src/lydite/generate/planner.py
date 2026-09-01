@@ -298,13 +298,23 @@ class GenerationPlanner:
     def _apply_threshold(
         self, spec: ColumnSpec, metric_name: str, rule: ThresholdRule
     ) -> None:
+        # `eq` was read for neither bound, so a config asking for
+        # `column_min: {eq: 42}` and `column_max: {eq: 42}` generated values
+        # spanning -964 to 948 -- data that fails the very config it was
+        # generated from, against a claim that it satisfies it.
+        #
+        # `min(col) == V` means the lower bound is exactly V, and
+        # `max(col) == V` the upper; pinning both to the same value collapses
+        # the range so every row is V, which is what that pair asks for.
         if metric_name == "column_min":
-            if rule.min is not None:  # min(col) >= rule.min
-                spec.min_value = rule.min
+            lower = rule.min if rule.min is not None else rule.eq
+            if lower is not None:  # min(col) >= lower
+                spec.min_value = lower
                 if spec.data_type == DataType.STRING:
                     spec.data_type = DataType.FLOAT
         if metric_name == "column_max":
-            if rule.max is not None:  # max(col) <= rule.max
-                spec.max_value = rule.max
+            upper = rule.max if rule.max is not None else rule.eq
+            if upper is not None:  # max(col) <= upper
+                spec.max_value = upper
                 if spec.data_type == DataType.STRING:
                     spec.data_type = DataType.FLOAT
