@@ -47,7 +47,18 @@ DESTINATIONS: dict[str, dict[str, object]] = {
         "to_addresses": ["b@example.invalid"],
     },
     "s3": {"bucket": "b", "key": "k.csv"},
+    # A PushGateway URL may carry basic auth, which `prometheus.py` masks --
+    # and nothing checked that it does, because this dict is what the
+    # destination-credential test iterates and prometheus was not in it.
+    "prometheus": {"push_gateway": f"http://user:{WEBHOOK_SECRET}@gw.invalid:9091"},
 }
+
+#: Outputs with no destination of their own: they write to `path` or to stdout,
+#: so there is no credential for them to echo. Named rather than inferred, so
+#: that adding an output forces a decision about which group it is in --
+#: `_every_destination_is_accounted_for` below fails until it is listed here or
+#: in DESTINATIONS.
+NO_DESTINATION_CREDENTIAL = frozenset({"csv", "json", "junit", "parquet", "stdout"})
 
 
 def _result_carrying_a_secret() -> ValidationResult:
@@ -186,6 +197,14 @@ def test_the_output_does_not_echo_its_own_destination_credential(
             side_effect=OSError("(535, b'5.7.8 Authentication credentials invalid')"),
         ),
         patch("fsspec.filesystem", side_effect=OSError("no credentials")),
+        # Without this the prometheus case was vacuous: nothing made the push
+        # fail, so the branch that logs the gateway URL never ran and the
+        # assertion held over an empty haystack. A real push failure repeats
+        # the URL it could not reach, basic-auth credentials and all.
+        patch(
+            "lydite.output.prometheus.push_to_gateway",
+            side_effect=_realistic_failure,
+        ),
     ):
         try:
             output_registry.get(name)().write(_result_carrying_a_secret(), config)
@@ -198,4 +217,27 @@ def test_the_output_does_not_echo_its_own_destination_credential(
 
     assert WEBHOOK_SECRET not in "\n".join(written), (
         f"output '{name}' echoed its own destination credential on failure"
+    )
+
+
+def test_every_destination_is_accounted_for():
+    """The gap this file's own docstring assumed was closed.
+
+    The database-password test enumerates the registry, so an output added
+    later is covered automatically. The destination-credential test below
+    iterates `DESTINATIONS`, a hand-written dict -- so a new output was checked
+    for leaking someone else's secret and never for echoing its own. That is
+    how `prometheus` went unchecked: it takes a PushGateway URL that may carry
+    basic auth, and `prometheus.py` masks it, and nothing verified that.
+    """
+    registry = set(output_registry.list_available())
+    accounted = set(DESTINATIONS) | NO_DESTINATION_CREDENTIAL
+
+    assert registry - accounted == set(), (
+        "output(s) checked for neither: add a destination with a planted "
+        f"secret to DESTINATIONS, or list them in NO_DESTINATION_CREDENTIAL: "
+        f"{sorted(registry - accounted)}"
+    )
+    assert accounted - registry == set(), (
+        f"listed but not registered: {sorted(accounted - registry)}"
     )
