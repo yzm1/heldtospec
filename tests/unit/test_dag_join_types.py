@@ -91,3 +91,64 @@ class TestEndToEnd:
     def test_inner_join_is_unaffected(self, two_files):
         result = build_dataset(_dataset("inner")).collect()
         assert result.height == 1, "only k=2 is common to both files"
+
+
+class TestEverySemanticIsPinned:
+    """The five join types whose *names* were tested but whose meaning was not.
+
+    `TestNormalisation` checks that each configured spelling maps to the right
+    `polars_how`. That is a check on a mapping: it passes whether or not Polars
+    still means by `anti` what it meant when the mapping was written. Only
+    `inner`, `outer` and `full` were asserted end to end.
+
+    With `a.k = [1, 2]` and `b.k = [2, 3]`, `semi` and `anti` both return a
+    single row, so the keys are asserted rather than the count -- a
+    count-only test passes with the two swapped, which is the one confusion
+    worth guarding against here.
+    """
+
+    def _keys(self, how):
+        return sorted(build_dataset(_dataset(how)).collect()["k"].to_list())
+
+    def test_left_keeps_every_row_of_the_left_frame(self, two_files):
+        assert self._keys("left") == [1, 2]
+
+    def test_right_keeps_every_row_of_the_right_frame(self, two_files):
+        assert self._keys("right") == [2, 3]
+
+    def test_semi_keeps_left_rows_that_matched(self, two_files):
+        assert self._keys("semi") == [2], "semi keeps the matched key, not the odd one"
+
+    def test_anti_keeps_left_rows_that_did_not_match(self, two_files):
+        assert self._keys("anti") == [1], "anti keeps the unmatched key"
+
+    def test_semi_and_anti_are_not_the_same_join(self, two_files):
+        """Both return one row from this fixture; only the key tells them
+        apart."""
+        assert self._keys("semi") != self._keys("anti")
+
+    def test_cross_pairs_every_row_with_every_row(self, two_files):
+        result = build_dataset(_dataset("cross")).collect()
+        assert result.height == 4, "2 rows x 2 rows"
+
+    def test_every_accepted_spelling_has_a_semantic_test_here(self):
+        """Derived from the schema, so a join type added later has to be given
+        a meaning here rather than only a name in TestNormalisation."""
+        from typing import get_args
+
+        import lydite.config.models as models
+
+        accepted = set(get_args(models.JoinRule.model_fields["how"].annotation))
+        covered = {
+            "inner",
+            "left",
+            "right",
+            "full",
+            "outer",
+            "cross",
+            "semi",
+            "anti",
+        }
+        assert accepted <= covered, (
+            f"join type(s) with no end-to-end test: {sorted(accepted - covered)}"
+        )
