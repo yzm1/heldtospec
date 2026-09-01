@@ -15,8 +15,6 @@ Example usage:
         run_analysis(df, cancellation_token=token)
 """
 
-import contextlib
-import os
 import signal
 import sys
 from types import FrameType
@@ -24,11 +22,7 @@ from typing import Any
 
 from ..cancellation import CancellationToken
 from ..log import logger
-
-#: The raw stderr descriptor. Held as a constant rather than calling
-#: `sys.stderr.fileno()` inside the handler, which would be another
-#: Python-level call on an object that may be mid-write.
-STDERR_FILENO = 2
+from ..signal_safety import write_signal_safe
 
 #: Distinguishes "no handler saved yet" from "the saved handler was None".
 _NOT_SAVED = object()
@@ -91,29 +85,9 @@ class SignalHandler:
         self._original_sigterm: Any = _NOT_SAVED
         self._installed = False
 
-    @staticmethod
-    def _say(text: str) -> None:
-        """Write to stderr in a way a signal handler may safely use.
-
-        `print(..., file=sys.stderr)` is not safe here. A handler runs in the
-        main thread between bytecodes, so it can interrupt that same thread
-        mid-write -- and Python raises rather than deadlocking:
-
-            RuntimeError: reentrant call inside <_io.BufferedWriter name='<stderr>'>
-
-        Which is exactly what happened. A second Ctrl-C landing while the run
-        was inside `logging`'s own `emit()` raised that from the `print`, so
-        the `sys.exit(130)` on the next line never ran and the process left
-        by its ordinary cancellation path with exit 9. The documented escape
-        hatch silently did nothing, about one run in fifteen under load.
-
-        `os.write` on the raw descriptor takes no Python-level lock, so it
-        cannot reenter. Failures are swallowed: a handler that raises while
-        announcing itself is worse than one that stays quiet, and there is
-        nowhere useful to report to.
-        """
-        with contextlib.suppress(Exception):  # stderr closed, full, or gone
-            os.write(STDERR_FILENO, text.encode("utf-8", "replace"))
+    #: Writing from a handler is delegated: `resources.py` installs a
+    #: handler too, and both need the same guarantee. See `signal_safety`.
+    _say = staticmethod(write_signal_safe)
 
     def _handler(self, signum: int, frame: FrameType | None) -> None:
         """Signal handler that cancels the token or forces exit.

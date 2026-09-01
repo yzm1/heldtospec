@@ -13,6 +13,7 @@ from typing import Any, Callable, Generator, TypeVar
 import fsspec
 
 from .log import logger
+from .signal_safety import write_signal_safe
 
 
 def get_current_memory_usage() -> int:
@@ -308,8 +309,17 @@ class CleanupRegistry:
             return
 
         def _handler(signum: int, frame: Any) -> None:
-            logger.info("Received signal %s. Triggering cleanup...", signum)
+            # Cleanup first, and no `logging` from here. A signal handler runs
+            # in the main thread between bytecodes, so it can interrupt that
+            # thread mid-write; `logging` acquires locks and writes through a
+            # buffered stream, and reentering one raises
+            # "reentrant call inside <_io.BufferedWriter>". Announcing before
+            # acting meant a signal arriving during any log write skipped
+            # `cleanup_all()` entirely -- the one thing this handler exists to
+            # do. The same defect in `cli/signals.py` made a documented
+            # Ctrl-C hatch silently do nothing about one run in fifteen.
             self.cleanup_all()
+            write_signal_safe(f"Received signal {signum}. Cleanup complete.\n")
             # Restore default handler and re-raise (or exit with code)
             signal.signal(signum, signal.SIG_DFL)
             os.kill(os.getpid(), signum)
