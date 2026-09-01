@@ -86,7 +86,22 @@ Specify a "parent" configuration file. The current file inherits everything from
 **Overriding Rules**:
 - **Lists (`sources`, `validate`)**: Items with the same `name` replace the inherited item entirely. New items are appended.
 - **Lists (Basic)**: Simple lists (like `metric_packages`) are deduped and merged.
-- **Fields**: Top-level fields (like `degradation`) in the child overwrite the parent.
+- **Fields**: Sections like `degradation` and `runtime` merge *field by field*.
+  A child that sets one field inherits the rest from the parent, at every depth:
+
+  ```yaml
+  # parent.yaml
+  degradation: {continue_on_error: true, max_failures: 5}
+
+  # child.yaml
+  extends: parent.yaml
+  degradation: {max_failures: 99}
+
+  # resolved: continue_on_error stays true, max_failures becomes 99
+  ```
+
+  To turn an inherited setting off, say so explicitly
+  (`continue_on_error: false`); omitting it inherits rather than resets.
 
 ```yaml
 # common-sources.yaml

@@ -620,6 +620,48 @@ def _metric_names(metrics: Any) -> set[str]:
     }
 
 
+def _carry_forward(earlier: Any, later: Any) -> Any:
+    """Combine two values for one config section, later winning field by field.
+
+    `model_fields_set` was already consulted one level up, so a config that
+    never mentions `degradation:` cannot clobber a parent that does. It was not
+    consulted *inside* the section, so a child mentioning it at all replaced the
+    whole block, and the fields the child did not set fell back to their
+    defaults rather than inheriting:
+
+        parent:  degradation: {continue_on_error: true, max_failures: 5}
+        child:   degradation: {max_failures: 99}
+        result:  degradation: {continue_on_error: FALSE, max_failures: 99}
+
+    Overriding one number silently turned degradation mode off, moving a run
+    from "continue and report partial success" to "stop at the first failure".
+    That is the defect the comment at the call site guards against at the top
+    level -- a later config's *default* overwriting an earlier config's
+    *explicit* value -- simply not applied recursively.
+
+    Only fields the later config actually set are taken, at every depth, so
+    "the child overrides the parent" still holds field by field, which is what
+    a reader of that sentence expects.
+    """
+    if earlier is None or not isinstance(later, BaseModel):
+        return later
+    if type(earlier) is not type(later):
+        return later
+    merged = earlier.model_copy()
+    for name in later.model_fields_set:
+        setattr(
+            merged,
+            name,
+            _carry_forward(getattr(earlier, name, None), getattr(later, name)),
+        )
+    # No need to fix up `__pydantic_fields_set__`: `model_copy` carries the
+    # earlier config's, and pydantic adds to it on assignment, so the result
+    # already records every field either config set. A third config merging on
+    # top therefore sees the same distinction. Written explicitly at first, and
+    # removed once the teeth-check showed deleting it changed nothing.
+    return merged
+
+
 class RootConfig(BaseModel):
     """
     Root configuration for Lydite.
@@ -838,7 +880,9 @@ class RootConfig(BaseModel):
                 # model_fields_set records what the user actually supplied, so a
                 # later config's defaults don't clobber an earlier explicit value.
                 if field_name in cfg.model_fields_set:
-                    carried[field_name] = getattr(cfg, field_name)
+                    carried[field_name] = _carry_forward(
+                        carried.get(field_name), getattr(cfg, field_name)
+                    )
 
         return RootConfig(
             data_sources=list(merged_data_sources.values()),
