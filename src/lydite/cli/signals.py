@@ -15,6 +15,8 @@ Example usage:
         run_analysis(df, cancellation_token=token)
 """
 
+import contextlib
+import os
 import signal
 import sys
 from types import FrameType
@@ -22,6 +24,11 @@ from typing import Any
 
 from ..cancellation import CancellationToken
 from ..log import logger
+
+#: The raw stderr descriptor. Held as a constant rather than calling
+#: `sys.stderr.fileno()` inside the handler, which would be another
+#: Python-level call on an object that may be mid-write.
+STDERR_FILENO = 2
 
 #: Distinguishes "no handler saved yet" from "the saved handler was None".
 _NOT_SAVED = object()
@@ -84,22 +91,57 @@ class SignalHandler:
         self._original_sigterm: Any = _NOT_SAVED
         self._installed = False
 
+    @staticmethod
+    def _say(text: str) -> None:
+        """Write to stderr in a way a signal handler may safely use.
+
+        `print(..., file=sys.stderr)` is not safe here. A handler runs in the
+        main thread between bytecodes, so it can interrupt that same thread
+        mid-write -- and Python raises rather than deadlocking:
+
+            RuntimeError: reentrant call inside <_io.BufferedWriter name='<stderr>'>
+
+        Which is exactly what happened. A second Ctrl-C landing while the run
+        was inside `logging`'s own `emit()` raised that from the `print`, so
+        the `sys.exit(130)` on the next line never ran and the process left
+        by its ordinary cancellation path with exit 9. The documented escape
+        hatch silently did nothing, about one run in fifteen under load.
+
+        `os.write` on the raw descriptor takes no Python-level lock, so it
+        cannot reenter. Failures are swallowed: a handler that raises while
+        announcing itself is worse than one that stays quiet, and there is
+        nowhere useful to report to.
+        """
+        with contextlib.suppress(Exception):  # stderr closed, full, or gone
+            os.write(STDERR_FILENO, text.encode("utf-8", "replace"))
+
     def _handler(self, signum: int, frame: FrameType | None) -> None:
-        """Signal handler that cancels the token or forces exit."""
+        """Signal handler that cancels the token or forces exit.
+
+        The state change comes first in both branches, deliberately. The
+        original order announced the signal and *then* acted, so a reentrant
+        write raised before `token.cancel()` was reached -- a first Ctrl-C
+        arriving during a log write cancelled nothing at all, which is the
+        same defect as the forced-quit one and quieter.
+
+        `logging` is not called from here for the same reason. Its handlers
+        acquire locks and write through buffered streams, neither of which a
+        signal handler may do safely. The text of both messages is unchanged,
+        so anything watching for them still sees them.
+        """
         self.signals_received += 1
         sig_name = (
             signal.Signals(signum).name if hasattr(signal, "Signals") else str(signum)
         )
 
         if self.signals_received == 1:
-            logger.info(f"Signal {sig_name} received. Requesting cancellation...")
-            if self.message_on_first_signal:
-                # Print to stderr for visibility
-                print(f"\n{self.message_on_first_signal}", file=sys.stderr)
             self.token.cancel()
+            self._say(f"Signal {sig_name} received. Requesting cancellation...\n")
+            if self.message_on_first_signal:
+                self._say(f"\n{self.message_on_first_signal}\n")
         elif self.force_exit_on_second_signal:
-            logger.warning(f"Second signal {sig_name} received. Forcing exit.")
-            print("\nForce quitting...", file=sys.stderr)
+            self._say(f"Second signal {sig_name} received. Forcing exit.\n")
+            self._say("\nForce quitting...\n")
             sys.exit(130)  # Standard exit code for Ctrl+C
 
     def install(self) -> None:

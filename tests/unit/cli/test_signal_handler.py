@@ -2,6 +2,7 @@
 """Unit tests for CLI SignalHandler."""
 
 import signal
+from unittest import mock
 
 import pytest
 
@@ -99,8 +100,17 @@ class TestSignalHandler:
             assert token.is_cancelled
             # No SystemExit raised
 
-    def test_custom_message(self, capsys):
-        """Test custom message on first signal."""
+    def test_custom_message(self, capfd):
+        """Test custom message on first signal.
+
+        `capfd`, not `capsys`: the handler writes with `os.write` to the raw
+        stderr descriptor rather than through `sys.stderr`, because a signal
+        handler runs in the main thread between bytecodes and can interrupt
+        that thread mid-write. `print(file=sys.stderr)` there raises
+        "reentrant call inside <_io.BufferedWriter>", which is what stopped
+        the forced-quit path reaching its `sys.exit(130)`. `capsys` replaces
+        `sys.stderr` and would see nothing.
+        """
         token = CancellationToken()
         custom_msg = "Custom cancellation message"
         handler = SignalHandler(token, message_on_first_signal=custom_msg)
@@ -108,7 +118,7 @@ class TestSignalHandler:
         with handler:
             handler._handler(signal.SIGINT, None)
 
-        assert custom_msg in capsys.readouterr().err
+        assert custom_msg in capfd.readouterr().err
 
     def test_repr(self):
         """Test repr shows handler state."""
@@ -259,3 +269,76 @@ def test_the_documented_token_method_exists():
     assert not hasattr(CancellationToken, "check")
     assert hasattr(CancellationToken, "raise_if_cancelled")
     assert "token.check()" not in inspect.getsource(SignalHandler)
+
+
+class TestTheHandlerIsSignalSafe:
+    """A handler that writes through `sys.stderr` can break its own contract.
+
+    Found in the wild: a second Ctrl-C arriving while the run was inside
+    `logging`'s `emit()` raised
+
+        RuntimeError: reentrant call inside <_io.BufferedWriter name='<stderr>'>
+
+    from the handler's `print(..., file=sys.stderr)`. That exception replaced
+    the `sys.exit(130)` on the next line, so the documented escape hatch did
+    nothing and the process left by its ordinary cancellation path with exit
+    9. Roughly one run in fifteen under load; 0 in 25 after the fix.
+
+    The first-signal path had the same shape and was worse: it announced the
+    signal *before* calling `token.cancel()`, so a reentrant write meant a
+    Ctrl-C that cancelled nothing at all.
+    """
+
+    def test_a_broken_stderr_does_not_stop_the_cancellation(self):
+        """The state change must not depend on the message getting out."""
+        token = CancellationToken()
+        handler = SignalHandler(token)
+
+        # `os.write`, not `sys.stderr`: the handler no longer touches the
+        # latter, so patching it tested nothing.
+        #
+        # What this actually guards is `_say` swallowing a write failure --
+        # removing that suppression makes both tests here fail. It does *not*
+        # guard the ordering: cancelling before announcing is defence in
+        # depth, and reverting it alone still passes precisely because `_say`
+        # cannot raise. Both were teeth-checked; only one of them can fail.
+        with handler, mock.patch("os.write", side_effect=OSError("stderr gone")):
+            handler._handler(signal.SIGINT, None)
+
+        assert token.is_cancelled, (
+            "a first signal failed to cancel because announcing it raised; "
+            "the token must be cancelled before anything is written"
+        )
+
+    def test_a_broken_stderr_does_not_stop_the_forced_exit(self):
+        token = CancellationToken()
+        handler = SignalHandler(token)
+
+        with handler, mock.patch("os.write", side_effect=OSError("stderr gone")):
+            handler._handler(signal.SIGINT, None)
+
+            with pytest.raises(SystemExit) as exc_info:
+                handler._handler(signal.SIGINT, None)
+
+        assert exc_info.value.code == 130, (
+            "the forced quit did not reach sys.exit(130) because writing the "
+            "message raised first"
+        )
+
+    def test_the_handler_does_not_write_through_sys_stderr(self):
+        """Structural, because the behavioural tests above pass either way.
+
+        `print(file=sys.stderr)` only raises when it *interrupts* a write in
+        progress, which no unit test can arrange reliably. What can be checked
+        is that the handler does not use the unsafe call at all.
+        """
+        import inspect
+
+        source = inspect.getsource(SignalHandler._handler)
+        say = inspect.getsource(SignalHandler._say)
+
+        assert "sys.stderr" not in source, (
+            "the handler writes through sys.stderr again; use `_say`, which "
+            "goes to the raw descriptor and cannot reenter"
+        )
+        assert "os.write" in say
