@@ -164,6 +164,7 @@ dev = [
     "tox",
     "pre-commit",  # CONTRIBUTING.md tells contributors to install the hooks
     "mutmut",  # mutation testing; see the [tool.mutmut] section for scope
+    "pytest-xdist",  # CI runs the suite with -n auto; see CONTRIBUTING
     "build",       # Needed by tests/unit/test_package_contents.py (sdist/wheel build checks)
     "twine>=5",    # Validate wheel and sdist metadata before release
     "fastavro",    # Needed by tests/unit/test_ingest_avro.py to author .avro fixtures

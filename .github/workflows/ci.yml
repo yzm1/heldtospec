@@ -46,8 +46,24 @@ jobs:
           pip install -e packages/lydite-llm -e packages/lydite-ml -e packages/lydite-stats
 
       - name: Run tests
+        # `-n auto --dist loadfile`, because the serial suite outgrew this
+        # job's 45-minute limit: 45m37s measured with nothing else running,
+        # against a ceiling of 45. It would have failed on timeout across all
+        # five versions, saying nothing about the code.
+        #
+        # `loadfile` rather than the default `load`: every test in a file
+        # stays on one worker, so within-file ordering is preserved. That
+        # matters here because the metric registry is process-global and this
+        # repository has had order-dependent tests. Measured at both widths
+        # with no failures -- 12m16s on four workers, 8m11s on eight, against
+        # 45m37s serial.
+        #
+        # `-v` is dropped: with workers interleaving, per-test lines arrive
+        # out of order and are worse than useless. `--tb=short` still gives a
+        # failing test its traceback, and the JUnit XML below is what the
+        # summary reads.
         run: |
-          pytest tests/ -W error -v --tb=short --junitxml=test-results-${{ matrix.python-version }}.xml
+          pytest tests/ -W error -n auto --dist loadfile --tb=short --junitxml=test-results-${{ matrix.python-version }}.xml
 
       - name: Run the shipped extension packages' own tests
         run: |

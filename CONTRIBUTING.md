@@ -42,7 +42,7 @@ python -m ruff check .
 python -m ruff format --check .
 python -m mypy src/ packages/*/src/
 python -m bandit -c pyproject.toml -r src/ packages/*/src -q
-python -m pytest tests/ -W error
+python -m pytest tests/ -W error          # ~45 min; add -n auto to parallelise
 python -m pytest packages/*/tests -W error   # the shipped extension packages
 python tools/check_todos.py
 python tools/check_maintainability.py
@@ -118,6 +118,28 @@ Every `>>>` example in the package now runs and is checked -- 115 of them,
 across 14 modules. The test's `KNOWN_UNRUNNABLE` list is empty and should
 stay that way: adding an unverifiable `>>>` example fails, and so does
 leaving a stale entry behind after fixing one.
+
+### Running the suite in parallel
+
+The serial suite takes about 45 minutes. `pytest-xdist` is in the dev extras
+and cuts that to roughly 12:
+
+```bash
+python -m pytest tests/ -W error -n auto --dist loadfile
+```
+
+Measured on this suite: 45m37s serial, 12m16s on four workers, 8m11s on
+eight, with no failures at either width. CI runs it this way, because the
+serial suite had outgrown that job's 45-minute limit.
+
+`--dist loadfile` is not optional. It keeps every test in a file on one
+worker, preserving within-file ordering; the metric registry is
+process-global and this repository has had tests that depended on what
+another file registered. The default `load` distribution splits files across
+workers and would surface those as confusing, intermittent failures.
+
+Run serially when a failure needs reading. Workers interleave output, so a
+serial re-run of the failing file is usually the faster way to understand it.
 
 ### Mutation testing
 
