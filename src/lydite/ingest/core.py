@@ -59,6 +59,29 @@ def _validate_file_source_path(source: FileSource) -> None:
         if not file_path.exists():
             suggestions = _suggest_similar_files(file_path)
             error_msg = f"File not found: {file_path} (alias: '{source.alias}')"
+            resolved = file_path.resolve()
+            if str(resolved) != str(file_path):
+                # Only when resolution actually changes the path. For a plain
+                # absolute path the two are identical and the extra line is
+                # noise; for a relative one, or an absolute one carrying `..`
+                # or a symlink, the difference is the whole answer.
+                error_msg += f"\nLooked in: {resolved}"
+            if not file_path.is_absolute():
+                # The single most common cause of this error, and the one the
+                # message could not previously distinguish from a typo: a
+                # relative path is resolved against the *working directory*,
+                # not against the config file that contains it. Every
+                # orchestration example under examples/ uses `data/orders.csv`
+                # and runs only from its own directory.
+                #
+                # Naming the resolved path is what makes the two cases tellable
+                # apart. The config-not-found error already printed an absolute
+                # path; this one printed the relative string it was given and
+                # left the reader to guess where it had been looked for.
+                error_msg += (
+                    f"\nRelative paths resolve against the working directory "
+                    f"({pathlib.Path.cwd()}), not the config file."
+                )
             if suggestions:
                 error_msg += "\n\nDid you mean one of these?\n  " + "\n  ".join(
                     suggestions

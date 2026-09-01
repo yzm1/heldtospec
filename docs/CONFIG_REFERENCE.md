@@ -233,6 +233,23 @@ HTTP/HTTPS).
 |-------|------|----------|---------|-------------|
 | `alias` | string | Yes | - | Unique identifier for this file within the data source |
 | `path` | string | Yes | - | File path (local or remote: `s3://`, `http://`, `https://`, `gs://`, `abfs://`). Query parameters supported (e.g., `?version=2`). For Delta Lake, point to the table directory. For Iceberg, point to the metadata file or table directory (if version-hint exists). |
+
+#### How a relative `path` is resolved
+
+A relative `path` resolves against the **current working directory**, not
+against the config file that contains it. A config in `configs/checks.yaml`
+naming `data/orders.csv` therefore looks for `./data/orders.csv` -- from
+wherever `lydite` was started -- and not for `configs/data/orders.csv`.
+
+This is why the orchestration examples under `examples/orchestration/` run
+from their own directory: each names `data/orders.csv`, which exists beside
+the example rather than at the repository root.
+
+Use an absolute path, or an environment variable such as
+`${DATA_ROOT}/orders.csv`, whenever a config must run from more than one
+directory. A missing file names both the path as written and the absolute
+location searched, so the two mistakes that produce it -- a typo, and the
+wrong working directory -- can be told apart.
 | `cols` | list[string] \| `"All"` \| `"None"` | No | `"All"` | Columns to select. `"All"` = all columns, `"None"` = no columns, `[...]` = specific columns |
 | `rename` | dict[string, string] | No | `{}` | Map of `{old_name: new_name}` for column renaming |
 | `row_query` | string \| null | No | `null` | Polars SQL-style filter expression (e.g., `"age > 18 AND status = 'active'"`) |
