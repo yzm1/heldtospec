@@ -97,6 +97,26 @@ The verification command returns the underlying pipeline exit code, including
 code 3 for a constraint violation. It fails rather than reporting success if
 the contract produces no executable checks.
 
+A failed verification names the columns that broke the contract and the rule
+each one broke, so a drift can be read off the panel rather than out of the
+logs.
+
+### What a contract does and does not reject
+
+A contract is **additive-compatible**: a column that appears in the data but
+not in the contract passes. Removing a column, renaming one (which reads as a
+removal plus an addition), changing a column's type, introducing a null in a
+`nullable: false` column, or introducing a duplicate in a `unique: true`
+column all fail.
+
+There is currently **no way to write a closed contract** -- one that rejects an
+unexpected column. The `no_extra_columns` metric exists, but a `checks:` entry
+takes only `name`, `expr` and `metric`, with no `parameters:` or
+`thresholds:`, so the metric cannot be given its `allowed_columns` list or a
+bound to fail on. If an unexpected column matters for your data -- an upstream
+schema change, or a field appearing where it should not -- verify it outside
+the contract for now.
+
 ## Generate documentation
 
 Render a contract for a catalog or wiki:

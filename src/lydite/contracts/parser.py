@@ -49,4 +49,13 @@ def load_contract(path_or_dict: str | Path | dict[str, Any]) -> ContractFile:
     try:
         return ContractFile.model_validate(data)
     except ValidationError as e:
-        raise ConfigError(f"Contract validation failed in {source}: {e}") from e
+        # `{e}` interpolated the raw ValidationError, so a contract missing one
+        # field read as "3 validation errors for ContractFile", a bare field
+        # name, "Field required", and a link to pydantic's documentation. The
+        # same leak was fixed for scope options; contracts are the other place
+        # a user hand-writes a nested document and gets it slightly wrong.
+        problems = "; ".join(
+            f"{'.'.join(str(part) for part in err['loc']) or '<root>'}: {err['msg']}"
+            for err in e.errors()
+        )
+        raise ConfigError(f"Contract validation failed in {source}: {problems}") from e
