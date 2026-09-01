@@ -108,6 +108,22 @@ provides `learn`, `status`, and `run`; `lineage` provides `show`, `impact`,
 `deps`, and `validate`; `migrate` provides `config` and `gx`; and `plugins`
 provides `list` and `entrypoints`.
 
+### Subcommand options
+
+Options each subcommand accepts beyond the shared ones above. `--help` on any
+subcommand prints the full list.
+
+| Command | Option | Meaning |
+|---------|--------|---------|
+| `generate` | `--seed <int>` | Seed for the random generators, making a run reproducible. Without it each run differs. |
+| `generate` | `--preview` | Print the data that would be produced instead of writing it. |
+| `diff` | `--schema-only` | Compare schemas and skip the aggregate statistics, which is faster on large inputs. |
+| `profile` | `--minimal` | Skip the expensive statistics — quantiles and cardinality — on wide or large frames. |
+| `infer` | `--strictness <level>` | How tight the inferred rules should be. Defaults to `moderate`. |
+| `export-dbt` | `--source <name>` | Emit only the named source rather than every one in the config. |
+| `export-dbt` | `--dbt-version <n>` | dbt schema version to target. Defaults to `2`. |
+| `create-plugin` | `--output-dir <path>` | Where to scaffold the project. Defaults to the current directory. |
+
 `plugins list` renders four of the six plugin entry-point groups —
 `--metrics`, `--loaders`, `--outputs`, `--scopes` — and shows all four when
 given no filter. `lydite.hooks` and `lydite.ingest` plugins appear only in

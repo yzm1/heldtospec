@@ -203,6 +203,26 @@ def test_cli_reference_lists_every_root_option_and_subcommand() -> None:
     )
     assert not missing_commands
 
+    # Each subcommand's *own* options, which this test used to skip entirely.
+    # It checked the root parser and the list of subcommand names, so eight
+    # user-facing flags across six subcommands were undocumented and nothing
+    # noticed -- including `generate --seed`, which is the one someone
+    # reaching for reproducible synthetic data goes looking for.
+    undocumented: dict[str, list[str]] = {}
+    for name, subparser in subparsers.choices.items():
+        absent = sorted(
+            option
+            for action in subparser._actions
+            for option in action.option_strings
+            if option.startswith("--") and option != "--help" and option not in cli_text
+        )
+        if absent:
+            undocumented[name] = absent
+    assert not undocumented, (
+        f"subcommand options missing from docs/CLI.md: {undocumented}. A flag "
+        "nobody documents is a flag nobody finds."
+    )
+
 
 def test_cli_reference_documents_exactly_the_exit_codes_that_exist() -> None:
     """The exit-code table is the contract CI scripts are written against.
