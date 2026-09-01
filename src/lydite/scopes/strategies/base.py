@@ -40,9 +40,27 @@ class Scope(ABC):
             scope_label = f"'{self.scope_name}'"
             if configured_scope and configured_scope != self.scope_name:
                 scope_label = f"'{configured_scope}' (alias of '{self.scope_name}')"
+            # `Details: {e}` interpolated the raw ValidationError, so a missing
+            # option read as
+            #
+            #   Details: 2 validation errors for GroupedColumnIterativeScopeOptions
+            #   group_by
+            #     Field required [type=missing, input_value={}, input_type=dict]
+            #
+            # -- the model's internal class name and pydantic's type/input
+            # triple, neither of which the reader can act on. Config errors
+            # elsewhere are rendered as `key: reason`; this path is the same
+            # kind of error and now reads the same way.
+            problems = "; ".join(
+                f"{'.'.join(str(part) for part in err['loc']) or '<root>'}: "
+                f"{err['msg']}"
+                for err in e.errors()
+            )
+            valid = ", ".join(sorted(self.options_model.model_fields))
             raise ConfigError(
                 f"Invalid 'scope_options' for {scope_label} scope in task "
-                f"'{task_name_for_error}'. Details: {e}"
+                f"'{task_name_for_error}': {problems}. "
+                f"Valid options for this scope: {valid}."
             ) from e
 
     @abstractmethod
