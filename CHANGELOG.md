@@ -79,6 +79,30 @@ gate and a TestPyPI rehearsal pass; no release date is committed.
 
 ### Fixed
 
+- `--plan` reported success for configs the run rejects. It skipped
+  config-level checks on the reasoning that a loaded `RootConfig` is
+  structurally valid — true of the shape, not of whether the names inside it
+  resolve. A task naming an unknown scope planned cleanly and exited 0 while
+  the run exited 1.
+- `--plan` now checks column references against the schemas it already reads,
+  including those inside `scope_options`. A `column_range` naming absent
+  columns previously failed at run time as a *metric* error (exit 4), which
+  blamed the data for a mistake in the config; it is a configuration error
+  (exit 1) caught before execution.
+- One JSON log formatter instead of two that disagreed on every field name.
+  `LYDITE_LOG_FORMAT=json` emitted `logger`/`function`/`line` with a naive
+  local timestamp from the library and `name`/`funcName`/`lineNo` with a UTC
+  offset from the CLI, so a log shipper parsing one got nothing from the
+  other.
+- A piped results table no longer truncates. Rich guesses 80 columns without a
+  terminal — which is CI — and `row_count` rendered as `row_cou…`.
+- A default run no longer lists all 86 registered metric names on stderr,
+  which was two thirds of everything it printed. The names moved to `-v`.
+- The remote pre-flight no longer walks cloud credential chains. It cost 85s
+  on `abfs://` and 24s on `gs://` before every read, and is now skipped on
+  protocols where it cannot answer anything unless a byte ceiling is set.
+
+
 - Correctness defects across joins, inference, migrations, streaming readers,
   schema caching, scope metadata, metric null/NaN handling, thresholds,
   configured outputs, history, and generated test data.
@@ -86,6 +110,15 @@ gate and a TestPyPI rehearsal pass; no release date is committed.
   or unusual user values without markup injection or secret disclosure.
 - Help and version commands no longer emit empty-cleanup diagnostics, and
   config-only validation points users to the real `--validate` option.
+
+### Breaking Changes
+
+- `ValidationResult.passed` is a derived, read-only property. It was a
+  constructor argument that `__post_init__` overwrote with
+  `exit_code == SUCCESS`, so `ValidationResult(passed=False, ...)` silently
+  produced a result reporting `passed=True`. Passing it now raises
+  `TypeError`; build a failing result by giving it a failing `exit_code`.
+  Reading `result.passed` is unchanged.
 
 ### Security
 
@@ -95,6 +128,25 @@ gate and a TestPyPI rehearsal pass; no release date is committed.
   checksums, an SBOM, and build provenance attestations.
 - Replaced the AGPL-licensed `exrex` core dependency with BSD-licensed `rstr`
   for deterministic regex-based synthetic data generation.
+- `regex_match` no longer hangs on a catastrophically backtracking pattern.
+  Polars' linear engine is tried first, with Python's `re` as the fallback for
+  the lookahead and backreference syntax it rejects. `^(a+)+$` over 20 values
+  of 41 characters went from hours to 0.0035s. A pattern that *both* needs the
+  fallback and backtracks catastrophically can still hang; the docstring says
+  so, and neither `--timeout` nor SIGTERM can interrupt it.
+- `bandit` runs on every CI build rather than once, configured in
+  `pyproject.toml` where each suppression carries its reason.
+- A remote source that answers with HTML where a data file was expected is
+  refused. An expired session or captive portal returning a login page with
+  `200` was parsed as CSV into a frame of zero rows whose column name was the
+  HTML — a green run over no data, or a `row_count` violation blaming the data
+  for a fetch that never succeeded.
+- The remote pre-flight carries a deadline (`LYDITE_REMOTE_TIMEOUT`, default
+  30s) and refuses a server that accepts a connection and then says nothing,
+  rather than letting it through to a read that cannot be interrupted.
+- Optional `file_mode` on any output that writes a file, applied before the
+  content is written so results never exist on disk under looser permissions.
+  The umask default is unchanged.
 
 ## [0.3.0] - 2026-01-10
 
