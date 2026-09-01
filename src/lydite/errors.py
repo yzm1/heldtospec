@@ -52,6 +52,18 @@ class LyditeError(Exception):
         message: Human-readable error description.
         details: Optional additional context (e.g., file path, metric name).
         cause: The original exception that caused this error, if any.
+        guidance: Optional multi-line advice on how to fix this, deliberately
+            *not* part of `str(self)`.
+
+    `guidance` exists because an error propagating through several layers is
+    logged by each of them, and anything folded into the message is repeated
+    every time. A missing data file was reported four times across 28 lines of
+    stderr, because the advice explaining where the path had been resolved
+    travelled inside the message.
+
+    What happened belongs in the message; what to do about it belongs here,
+    and the CLI shows it once, in the panel, where `LyditeUserError.suggestion`
+    already carries exactly this kind of text.
     """
 
     def __init__(
@@ -60,11 +72,13 @@ class LyditeError(Exception):
         *,
         details: dict | None = None,
         cause: Exception | None = None,
+        guidance: str | None = None,
     ) -> None:
         super().__init__(message)
         self.message = message
         self.details = details or {}
         self.cause = cause
+        self.guidance = guidance
 
     def __str__(self) -> str:
         base = self.message

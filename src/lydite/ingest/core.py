@@ -48,6 +48,33 @@ from .utils import (
 )
 
 
+def _where_it_looked(file_path: pathlib.Path) -> str:
+    """Explain where a path was searched, and why it might be the wrong place.
+
+    A missing file has two common causes that the path alone cannot separate: a
+    typo, and running from the wrong directory. A relative path resolves
+    against the *working directory*, not against the config file that contains
+    it -- which is why every orchestration example under `examples/` runs only
+    from its own directory.
+    """
+    lines = []
+    resolved = file_path.resolve()
+    if str(resolved) != str(file_path):
+        # Only when resolution changes the path. For a plain absolute path the
+        # two are identical and the line repeats itself; for a relative one, or
+        # an absolute one carrying `..` or a symlink, it is the whole answer.
+        lines.append(f"Looked in: {resolved}")
+    if not file_path.is_absolute():
+        lines.append(
+            f"Relative paths resolve against the working directory "
+            f"({pathlib.Path.cwd()}), not the config file."
+        )
+    similar = _suggest_similar_files(file_path)
+    if similar:
+        lines.append("Did you mean one of these?\n  " + "\n  ".join(similar))
+    return "\n".join(lines)
+
+
 def _validate_file_source_path(source: FileSource) -> None:
     """Validate a local file path before asking a loader to handle it."""
     logger.info("Loading file (alias: '%s') from path: '%s'", source.alias, source.path)
@@ -57,36 +84,18 @@ def _validate_file_source_path(source: FileSource) -> None:
 
     if not is_remote and not is_glob:
         if not file_path.exists():
-            suggestions = _suggest_similar_files(file_path)
-            error_msg = f"File not found: {file_path} (alias: '{source.alias}')"
-            resolved = file_path.resolve()
-            if str(resolved) != str(file_path):
-                # Only when resolution actually changes the path. For a plain
-                # absolute path the two are identical and the extra line is
-                # noise; for a relative one, or an absolute one carrying `..`
-                # or a symlink, the difference is the whole answer.
-                error_msg += f"\nLooked in: {resolved}"
-            if not file_path.is_absolute():
-                # The single most common cause of this error, and the one the
-                # message could not previously distinguish from a typo: a
-                # relative path is resolved against the *working directory*,
-                # not against the config file that contains it. Every
-                # orchestration example under examples/ uses `data/orders.csv`
-                # and runs only from its own directory.
-                #
-                # Naming the resolved path is what makes the two cases tellable
-                # apart. The config-not-found error already printed an absolute
-                # path; this one printed the relative string it was given and
-                # left the reader to guess where it had been looked for.
-                error_msg += (
-                    f"\nRelative paths resolve against the working directory "
-                    f"({pathlib.Path.cwd()}), not the config file."
-                )
-            if suggestions:
-                error_msg += "\n\nDid you mean one of these?\n  " + "\n  ".join(
-                    suggestions
-                )
-            raise FileNotFoundError_(error_msg)
+            # The message says what happened, on one line. Everything that
+            # explains how to fix it goes to `guidance`, which the CLI shows
+            # once in the error panel.
+            #
+            # It used to be appended to the message, and an error propagating
+            # through the loader, the dataset builder and the top-level handler
+            # is logged by each of them -- so one missing file produced 28 lines
+            # of stderr stating the same three-line cause four times.
+            raise FileNotFoundError_(
+                f"File not found: {file_path} (alias: '{source.alias}')",
+                guidance=_where_it_looked(file_path),
+            )
         extension = _get_extension(source.path)
         table_directory = file_path.is_dir() and extension in {
             ".delta",

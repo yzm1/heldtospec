@@ -314,7 +314,13 @@ def test_load_source_file_not_found(tmp_path):
 
 
 def test_load_source_file_not_found_with_suggestions(tmp_path):
-    """Test file not found error includes suggestions."""
+    """A near-miss filename is offered back to the user.
+
+    The suggestions live in `error.guidance`, not in the message. Three layers
+    log this exception as it propagates, so anything folded into the message is
+    repeated by each of them; advice on how to fix a failure belongs beside the
+    other advice, which the CLI renders once in the error panel.
+    """
     # Create similar file
     (tmp_path / "data_2023.csv").write_text("col1,col2\n1,2\n")
 
@@ -323,8 +329,9 @@ def test_load_source_file_not_found_with_suggestions(tmp_path):
     with pytest.raises(FileNotFoundError) as exc_info:
         load_source(source)
 
-    error_msg = str(exc_info.value)
-    assert "Did you mean" in error_msg or "data_2023" in error_msg
+    guidance = exc_info.value.guidance
+    assert "Did you mean" in guidance and "data_2023" in guidance, guidance
+    assert "\n" not in exc_info.value.message, exc_info.value.message
 
 
 def test_load_source_path_is_directory(tmp_path):

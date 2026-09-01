@@ -325,8 +325,17 @@ _ERROR_PRESENTATION: tuple[tuple[type[LyditeError], str, str], ...] = (
 
 
 def presentation_for(error: LyditeError) -> tuple[str, str]:
-    """Title and advice matching the exit code this error will produce."""
-    for error_type, title, suggestion in _ERROR_PRESENTATION:
+    """Title and advice matching the exit code this error will produce.
+
+    An error carrying its own `guidance` -- advice specific to this failure
+    rather than to its kind -- wins over the per-type default. That is the
+    whole point of the channel: a missing file can say which directory it
+    searched, which no generic hint about paths could.
+    """
+    title = "Configuration Error"
+    suggestion = "Check your configuration file"
+    for error_type, type_title, type_suggestion in _ERROR_PRESENTATION:
         if isinstance(error, error_type):
-            return title, suggestion
-    return "Configuration Error", "Check your configuration file"
+            title, suggestion = type_title, type_suggestion
+            break
+    return title, getattr(error, "guidance", None) or suggestion
