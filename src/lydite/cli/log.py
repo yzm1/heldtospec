@@ -1,13 +1,32 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from rich.logging import RichHandler
 
-from ..log import LOGGER_NAME
+from ..log import (
+    DEFAULT_LOG_LEVEL,
+    ENV_FILE_NAME,
+    LOGGER_NAME,
+    get_log_level_from_env,
+)
 from ..observability.json_formatter import LyditeJsonFormatter
 from ..observability.types import LogFormat
 from ..redaction import RedactingFilter
+
+
+def _env_level() -> int:
+    """The log level named by the environment, or the default if it names none.
+
+    An unparseable name falls back rather than raising: `lydite.log` already
+    warns about it at import, and a bad `LOG_LEVEL` in some ambient .env should
+    not stop the CLI from running.
+    """
+    resolved = getattr(logging, get_log_level_from_env(Path(ENV_FILE_NAME)), None)
+    if isinstance(resolved, int):
+        return resolved
+    return int(getattr(logging, DEFAULT_LOG_LEVEL))
 
 
 def configure_logging(
@@ -27,8 +46,19 @@ def configure_logging(
         log_format: A `LogFormat` value - "text" (rich console) or "json"
             (structured).
     """
-    # Determine lydite log level
-    level = logging.INFO
+    # Determine lydite log level.
+    #
+    # The environment is the floor, not `logging.INFO`. `LYDITE_LOG_LEVEL` and
+    # `LOG_LEVEL` are documented in docs/ENV_REFERENCE.md and read at import in
+    # `lydite.log`, which made them work for library callers and silently do
+    # nothing under the CLI: this function then overwrote the level with a
+    # hardcoded INFO. `LYDITE_LOG_LEVEL=ERROR lydite -c config.yaml` printed
+    # every INFO line regardless.
+    #
+    # `get_log_level_from_env` is called here rather than reusing the value
+    # `lydite.log` computed at import so that the environment is read when the
+    # CLI runs, not whenever the module first happened to be imported.
+    level = _env_level()
 
     if level_name:
         found_level = getattr(logging, level_name.upper(), None)

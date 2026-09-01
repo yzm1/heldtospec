@@ -24,6 +24,26 @@ own provider-specific variables.
 | `XDG_DATA_HOME` | `~/.local/share` | Base directory for the zsh completion installation path. |
 | `XDG_CONFIG_HOME` | `~/.config` | Base directory for the fish completion installation path. |
 
+## Log level precedence
+
+The log level is resolved in this order, most specific first:
+
+1. `--log-level NAME` on the command line.
+2. `-q` (`ERROR`) or `-v` (`DEBUG`) on the command line.
+3. `LYDITE_LOG_LEVEL` in the environment.
+4. `LOG_LEVEL` in the environment.
+5. `LOG_LEVEL` in a `.env` file in the working directory.
+6. `INFO`.
+
+A level named by the environment is a *default*, so a flag on the command line
+always wins over it. A name that does not match a `logging` level is reported
+on stderr and ignored in favour of the default rather than aborting the run.
+
+Records emitted while Lydite is still importing -- plugin registration, for
+instance -- are governed by steps 3 to 6 only. Command-line flags are parsed
+after those records exist, so `-q` cannot retract them; use the environment to
+silence import-time logging.
+
 ## Remote source pre-flight
 
 Before a remote source is read, Lydite asks the filesystem what it holds --
