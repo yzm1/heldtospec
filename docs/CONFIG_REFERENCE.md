@@ -638,6 +638,35 @@ validate:
 | `column_validators` | dict[string, dict[string, [ValidatorConfig](#pluggable-validators)]] | No | - | `null` | Column-specific metric validators |
 | `anomaly_detection` | mapping | No | `anomaly` | `null` | [Per-task settings](ANOMALY_DETECTION.md#per-task-configuration) used by `lydite watch run` |
 
+#### Which threshold applies
+
+The most specific rule wins, per **(column, metric) pair**:
+
+1. `column_thresholds[<column>][<metric>]` -- that column, that metric.
+2. `thresholds[<metric>]` -- every column the metric runs on.
+3. No threshold: the metric is measured and reported, and gates nothing.
+
+Overriding one metric for a column leaves that column's other metrics on the
+task-level rule. In this task, `a` is checked against its own `column_mean`
+bound and still against the task-level `column_max` bound, while `b` uses the
+task-level rule for both:
+
+```yaml
+checks: [column_mean, column_max]
+thresholds:
+  column_mean: {min: 100}
+  column_max: {min: 100}
+column_thresholds:
+  a:
+    column_mean: {min: 1}
+```
+
+A column with a `column_thresholds` entry is not otherwise exempt: nothing is
+dropped by mentioning it. And a metric with no threshold anywhere passes
+whatever its value, which is why a run can report a measurement and still exit
+`0` -- see the warning Lydite logs when a threshold cannot be evaluated
+because the metric returned no value.
+
 > **Note:** `view` is a deprecated alias for `scope`. Please update your configurations to use `scope`.
 
 `columns`, `table`, `expr`, `group_by`, `order_by`, `sample_size`, and
