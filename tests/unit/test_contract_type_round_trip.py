@@ -8,7 +8,7 @@ generic names:
 
     $ lydite contract init ts.parquet -o c.yaml     # created_at: type: datetime
     $ lydite contract verify c.yaml ts.parquet
-    ERROR Threshold violation: schema_match on None: 0.0 eq 1.0   exit=3
+    ERROR Threshold violation: schema_match: 0.0 eq 1.0   exit=3
 
 Four of fourteen real column types were affected. Enum and Decimal passed only
 by accident: `map_polars_dtype` falls through to `str(dtype).lower()` for them,

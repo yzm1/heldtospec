@@ -502,8 +502,18 @@ def run_analysis_task(
         exit_code = ExitCode.THRESHOLD_VIOLATION
     if violations:
         for v in violations:
+            # `on {v.column}` unconditionally printed `on None` for every
+            # table-scoped metric, which reads as a bug in a CI log --
+            # `Threshold violation: row_count on None: 2.0 min 1000.0`. A
+            # table-scoped metric has no column, so the clause is dropped
+            # rather than filled with a placeholder. The three other places
+            # that render a violation already guard this (`results.py`
+            # substitutes "table", `cli/errors.py` twice); the log line, the
+            # one an operator is most likely to read, was the one that did not.
+            location = f" on {v.column}" if v.column else ""
             logger.error(
-                f"Threshold violation: {v.metric} on {v.column}: {v.value} {v.threshold_type} {v.threshold}"
+                f"Threshold violation: {v.metric}{location}: "
+                f"{v.value} {v.threshold_type} {v.threshold}"
             )
 
     return all_task_results, exit_code, violations
