@@ -59,7 +59,12 @@ from .completion import handle_completion_commands
 from .config_loader import load_configs_from_paths
 from .contract import generate_contract_docs, lint_contract, verify_contract
 from .diff import handle_diff_command
-from .errors import format_config_error, print_error
+from .errors import (
+    LyditeUserError,
+    format_config_error,
+    presentation_for,
+    print_error,
+)
 from .generate import handle_generate_command
 from .infer import handle_infer_command
 from .init import handle_init_command
@@ -805,10 +810,12 @@ def _run_pipeline_command(args: Namespace, config: RootConfig) -> None:
             except LyditeError as error:
                 logger.critical("Lydite Error: %s", error)
                 _warn_about_stale_outputs(config)
+                title, suggestion = presentation_for(error)
                 print_error(
-                    format_config_error(
+                    LyditeUserError(
+                        title=title,
                         message=str(error),
-                        suggestion="Check your configuration file",
+                        suggestion=suggestion,
                     )
                 )
                 sys.exit(_exit_code_for(error))
@@ -860,10 +867,12 @@ def main() -> None:
         _run_pipeline_command(args, final_config)
     except LyditeError as error:
         logger.critical("Lydite Error: %s", error)
+        title, suggestion = presentation_for(error)
         print_error(
-            format_config_error(
+            LyditeUserError(
+                title=title,
                 message=str(error),
-                suggestion="Check your configuration file",
+                suggestion=suggestion,
             )
         )
         sys.exit(_exit_code_for(error))

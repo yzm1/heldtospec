@@ -9,6 +9,14 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
+from lydite.errors import (
+    DataIngestError,
+    LyditeError,
+    OperationCancelledError,
+    PluginError,
+    TimeoutExpiredError,
+)
+
 if TYPE_CHECKING:
     from lydite.evaluator import ThresholdViolation
 
@@ -278,3 +286,47 @@ def print_threshold_violations(violations: list["ThresholdViolation"]) -> None:
     console.print(
         "[dim]💡 Tip: Review your thresholds in the config file or adjust your data quality expectations.[/dim]\n"
     )
+
+
+#: Panel title and advice per error kind, mirroring `_ERROR_EXIT_CODES`.
+#:
+#: `_exit_code_for` was already narrowed so that a cancelled run, an expired
+#: timeout, a plugin failure and an unreadable file stop being reported as
+#: "your config is broken". The panel the user actually reads was not: both
+#: handlers called `format_config_error` unconditionally, so a missing data
+#: file was titled "Configuration Error" while the process exited 2,
+#: DATA_ERROR. The title contradicted the exit code for the same failure.
+#:
+#: The generic "Check your configuration file" went with it. For a missing
+#: data file the message directly above already names the path and the
+#: directory searched, so the hint added nothing and pointed at the wrong file.
+_ERROR_PRESENTATION: tuple[tuple[type[LyditeError], str, str], ...] = (
+    (
+        OperationCancelledError,
+        "Cancelled",
+        "Nothing was left running. Re-run when ready.",
+    ),
+    (
+        TimeoutExpiredError,
+        "Timeout",
+        "Raise --timeout, or narrow the checks so the run fits inside it.",
+    ),
+    (
+        PluginError,
+        "Plugin Error",
+        "Run `lydite plugins` to see what is registered.",
+    ),
+    (
+        DataIngestError,
+        "Data Source Error",
+        "Check the path and that the file is readable.",
+    ),
+)
+
+
+def presentation_for(error: LyditeError) -> tuple[str, str]:
+    """Title and advice matching the exit code this error will produce."""
+    for error_type, title, suggestion in _ERROR_PRESENTATION:
+        if isinstance(error, error_type):
+            return title, suggestion
+    return "Configuration Error", "Check your configuration file"
