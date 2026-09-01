@@ -96,6 +96,77 @@ def lint_contract(contract_path: Path) -> int:
         return ExitCode.UNEXPECTED_ERROR
 
 
+#: How many breaches to name before summarising the rest. A contract over a
+#: wide table can fail on dozens of columns at once, and a panel that scrolls
+#: is no more useful than one that says nothing.
+_MAX_LISTED_BREACHES = 10
+
+
+def _why_it_failed(pipeline_result: object) -> str:
+    """Name the columns that broke the contract, and how.
+
+    The panel said only "Data failed contract verification". A contract exists
+    to say *what changed*, and being told that something did, without which
+    column or which rule, is close to useless on a wide table -- the user's
+    next step was to re-run at a lower log level and read Polars expression
+    errors.
+
+    The information was there the whole time: `run_pipeline` returns a
+    `ValidationResult` carrying the violations, and this branch discarded it.
+
+    A removed column already produced a good message, because that failure is
+    raised as a config error before the pipeline starts. The two most common
+    drifts -- a constraint breached, and a column whose type changed -- both
+    reached this panel and said nothing.
+    """
+    violations = list(getattr(pipeline_result, "violations", None) or [])
+    lines: list[str] = []
+    for breach in violations[:_MAX_LISTED_BREACHES]:
+        column = breach.get("column")
+        where = f"{column}: " if column else ""
+        lines.append(
+            f"  • {where}{breach.get('metric')} was {breach.get('value')}, "
+            f"expected {breach.get('threshold_type')} {breach.get('threshold')}"
+        )
+    if len(violations) > _MAX_LISTED_BREACHES:
+        lines.append(f"  ... and {len(violations) - _MAX_LISTED_BREACHES} more")
+
+    # A column whose type changed does not breach a threshold: the constraint
+    # built for its old type cannot be evaluated at all, so it arrives here as
+    # an error record rather than a violation.
+    for failure in _error_records(pipeline_result)[:_MAX_LISTED_BREACHES]:
+        lines.append(f"  • {failure}")
+
+    if not lines:
+        return "The run reported no violations; re-run with -v for detail."
+    return "\n".join(lines)
+
+
+def _error_records(pipeline_result: object) -> list[str]:
+    """Checks that could not be evaluated, described one per line."""
+    frame = getattr(pipeline_result, "results", None)
+    if frame is None or not hasattr(frame, "columns") or "error" not in frame.columns:
+        return []
+    described: list[str] = []
+    for row in frame.to_dicts():
+        if not row.get("error"):
+            continue
+        # `TASK_EXECUTION_ERROR` is a synthetic row the executor adds to carry
+        # a task-level message; here it only restates "N metric errors" beside
+        # the individual errors it is counting. `DATASOURCE_ERROR` is kept: a
+        # source that could not be read is the whole reason a check is absent.
+        if row.get("metric") == "TASK_EXECUTION_ERROR":
+            continue
+        column = row.get("column")
+        where = f"{column}: " if column else ""
+        # First line only. Polars appends the failing expression and the one
+        # it was nested in, which is four lines of internals in a panel that
+        # exists to say which column drifted.
+        reason = str(row["error"]).strip().splitlines()[0]
+        described.append(f"{where}{row.get('metric')} could not run: {reason}")
+    return described
+
+
 def verify_contract(contract_path: Path, data_path: Path) -> int:
     """
     Verify a dataset against a contract.
@@ -175,7 +246,8 @@ def verify_contract(contract_path: Path, data_path: Path) -> int:
         else:
             console.print(
                 Panel(
-                    "[red]✗ Data failed contract verification[/red]",
+                    "[red]✗ Data failed contract verification[/red]\n\n"
+                    + _why_it_failed(pipeline_result),
                     title="Contract Verification Failed",
                     border_style="red",
                 )
