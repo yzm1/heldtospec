@@ -16,7 +16,6 @@ from argparse import ArgumentParser, Namespace
 from concurrent.futures import Executor, ProcessPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
-from typing import cast
 
 from rich.console import Console
 from rich.progress import Progress
@@ -54,7 +53,6 @@ from ..validation.formatters import (
     ValidationFormatter,
     YamlFormatter,
 )
-from ..validation.thresholds import ThresholdViolation
 from .completion import handle_completion_commands
 from .config_loader import load_configs_from_paths
 from .contract import generate_contract_docs, lint_contract, verify_contract
@@ -220,7 +218,7 @@ def _build_cli_output_action(args: Namespace) -> ResultAction:
         if formatter is not None:
             report = convert_to_report(
                 result.results,
-                cast(list[ThresholdViolation], result._raw_violations),
+                result._raw_violations,
                 ExitCode(
                     int(
                         result.validation_exit_code

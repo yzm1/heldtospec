@@ -28,6 +28,10 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .evaluator import ThresholdViolation
 from typing import Any, ClassVar, Iterable, Iterator, Mapping, cast
 
 import polars as pl
@@ -65,7 +69,16 @@ class ValidationResult:
     metadata: dict[str, Any] = field(default_factory=dict)
     task_outcomes: list[dict[str, Any]] = field(default_factory=list)
     action_outcomes: list[dict[str, Any]] = field(default_factory=list)
-    _raw_violations: list[Any] = field(default_factory=list, repr=False)
+    #: The `ThresholdViolation` objects behind `violations`, kept because
+    #: `convert_to_report` needs the objects while the public `violations`
+    #: field is a list of plain dicts. Typed rather than `list[Any]`: the CLI
+    #: casts this to `list[ThresholdViolation]` on the way in, and an
+    #: unparameterised `Any` made that cast unchecked -- passing the public
+    #: `violations` dicts instead raises `AttributeError: 'dict' object has no
+    #: attribute 'metric'` at runtime, with nothing to catch it earlier.
+    _raw_violations: list["ThresholdViolation"] = field(
+        default_factory=list, repr=False
+    )
 
     #: Version of the serialized public result envelope. This is independent
     #: of the package and configuration-schema versions.
