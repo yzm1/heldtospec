@@ -358,6 +358,30 @@ def _catch_and_log_metric(
     return _inner
 
 
+def _reject_a_positional_name(cls_or_fn: Any) -> None:
+    """Diagnose `@register("my_metric")`, which is not how naming works here.
+
+    `register` takes no metric name: it comes from the function or class name,
+    or from a `name` attribute. But `@register("name")` is the idiom Flask,
+    click and pytest use, so it is the first thing many readers will try.
+
+    Without this, the string was taken as the metric object and the failure
+    surfaced as `Metric object for 'my_metric' must be callable`, which names
+    the string as though it were the user's function and sends them to inspect
+    code that is fine. The mistake is one line up, in the decorator call.
+    """
+    if not isinstance(cls_or_fn, str):
+        return
+    raise ConfigError(
+        f"register() does not take a metric name, so {cls_or_fn!r} was read as "
+        "the metric itself. The name comes from the function or class name, or "
+        f"from a `name` attribute. Write `@register` above a function called "
+        f"`{cls_or_fn}`, or `@register` above a class with `name = "
+        f'"{cls_or_fn}"`. Keyword arguments such as `@register(description=...)` '
+        "are supported."
+    )
+
+
 @overload
 def register(
     cls_or_fn: _RegisterTarget,
@@ -395,6 +419,7 @@ def register(
     parameters: dict[str, dict[str, Any]] | None = None,
 ) -> Any:
     """Register a metric and its discovery, validation, and batching metadata."""
+    _reject_a_positional_name(cls_or_fn)
 
     def _decorator(target: Any) -> Any:
         """Internal decorator function that performs the registration."""
