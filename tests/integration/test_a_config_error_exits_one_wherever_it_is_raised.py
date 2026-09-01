@@ -85,15 +85,24 @@ def test_a_config_error_found_while_running_exits_one_too(data):
     assert "must be Date or Datetime" in completed.stderr, completed.stderr[-500:]
 
 
-def test_a_metric_that_raises_is_still_a_metric_error(data, monkeypatch):
+def test_a_metric_that_raises_is_still_a_metric_error(data, monkeypatch, request):
     """The distinction this rests on: a metric failing on data is not a config
     error, and must keep its own code."""
     import lydite
     from lydite import register
+    from lydite.registry import _REGISTRY
 
     @register
     def a_metric_that_raises_here(lf):
         raise RuntimeError("deliberate failure")
+
+    # Removed at the end: the registry is process-global, and
+    # `test_no_metric_silently_excuses_itself_from_the_sweep` walks every
+    # registered metric asserting none raises on an ordinary frame. A metric
+    # whose whole job is to raise fails that sweep in whichever unrelated file
+    # shares the worker -- which today it does not, by the luck of how
+    # `--dist loadfile` allocates.
+    request.addfinalizer(lambda: _REGISTRY.pop("a_metric_that_raises_here", None))
 
     config = _write(
         data,
