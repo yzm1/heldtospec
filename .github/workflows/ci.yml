@@ -112,7 +112,12 @@ jobs:
           pip install -e ".[dev]"
 
       - name: Run tests
-        run: pytest tests/ -W error -q --tb=short
+        # Windows and macOS runners are slower than the Linux ones, and the
+        # serial suite already measured 45m37s there against this job's
+        # 60-minute limit. This job is gated on the repository being public,
+        # so it first runs at the moment of going open source -- the worst
+        # time to discover it times out.
+        run: pytest tests/ -W error -q -n auto --dist loadfile --tb=short
 
   lint:
     name: Lint
@@ -230,8 +235,17 @@ jobs:
           python -m pip install -r requirements/ci-tools.txt
 
       - name: Run tests with coverage
+        # Parallel for the same reason the test job is, and instrumentation
+        # makes it worse: serial with `--cov` measured 46m15s locally against
+        # this job's 60-minute limit, on a machine faster than a runner.
+        #
+        # `pytest-cov` collects per worker and merges, which was verified
+        # rather than assumed: 87.15% lines and 4614/5682 branches parallel,
+        # against 86.08% and 4514/5662 serial on an earlier commit. Higher,
+        # because tests were added between the two runs -- a broken merge
+        # would have collapsed the number, not nudged it up. 46m15s to 9m12s.
         run: |
-          pytest tests/ -W error --cov=src/lydite --cov-branch --cov-report=xml --cov-report=json:coverage.json --cov-report=term-missing
+          pytest tests/ -W error -n auto --dist loadfile --cov=src/lydite --cov-branch --cov-report=xml --cov-report=json:coverage.json --cov-report=term-missing
           python tools/check_coverage.py coverage.json
 
       - name: Enforce changed-line coverage

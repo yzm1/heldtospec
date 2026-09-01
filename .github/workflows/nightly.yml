@@ -33,7 +33,10 @@ jobs:
           pip install -e ".[dev,all]"
 
       - name: Run the complete warning-clean suite
-        run: pytest tests/ -W error
+        # Parallel like the CI jobs. The property campaigns below stay serial:
+        # Hypothesis reports its own statistics, and interleaving those across
+        # workers makes them unreadable.
+        run: pytest tests/ -W error -n auto --dist loadfile
 
       - name: Run the property campaigns with deterministic statistics
         run: pytest tests/property tests/unit/test_metrics_properties.py -W error --hypothesis-show-statistics

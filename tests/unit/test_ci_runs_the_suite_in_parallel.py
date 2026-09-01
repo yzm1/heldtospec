@@ -26,6 +26,30 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 CI = REPO_ROOT / ".github" / "workflows" / "ci.yml"
 
 
+NIGHTLY = REPO_ROOT / ".github" / "workflows" / "nightly.yml"
+
+
+def _suite_steps() -> dict[str, str]:
+    """Every workflow step that runs the whole suite, by job name.
+
+    Fixing only the job whose limit bit first would have left three others
+    serial: `coverage` at 60 minutes with instrumentation on top, nightly at
+    90, and `cross-platform` at 60 on Windows and macOS -- the slowest
+    runners, in a job gated on the repository being public, so it would first
+    run at the moment of going open source.
+    """
+    found: dict[str, str] = {}
+    for path in (CI, NIGHTLY):
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        for job, config in workflow.get("jobs", {}).items():
+            for step in config.get("steps", []):
+                run = str(step.get("run", ""))
+                if "pytest tests/ " in run or run.strip().endswith("pytest tests/"):
+                    found[f"{path.name}:{job}"] = run
+    assert found, "no workflow step runs the suite any more"
+    return found
+
+
 @pytest.fixture(scope="module")
 def test_step() -> str:
     workflow = yaml.safe_load(CI.read_text(encoding="utf-8"))
@@ -73,4 +97,25 @@ def test_xdist_is_installed_by_the_dev_extra():
     assert any("pytest-xdist" in entry for entry in dev), (
         "CONTRIBUTING documents `-n auto` but the dev extra does not install "
         "pytest-xdist"
+    )
+
+
+@pytest.mark.parametrize("job", sorted(_suite_steps()))
+def test_every_job_that_runs_the_suite_runs_it_in_parallel(job: str):
+    """Not just the one whose timeout bit first.
+
+    The property-campaign step in nightly is deliberately excluded: it runs a
+    subset, and Hypothesis prints statistics that interleaving would make
+    unreadable.
+    """
+    run = _suite_steps()[job]
+
+    assert re.search(r"-n\s+(auto|\d+)", run), (
+        f"{job} runs the whole suite serially. Serial measured 45m37s, and "
+        "every job that runs it has a limit of 60 minutes or less."
+    )
+    assert "--dist loadfile" in run, (
+        f"{job} parallelises without `--dist loadfile`, which is what keeps a "
+        "file's tests on one worker. This suite has a process-global metric "
+        "registry and has produced order-dependent tests."
     )
