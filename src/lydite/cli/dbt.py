@@ -16,6 +16,20 @@ if TYPE_CHECKING:
     from argparse import Namespace
 
 
+def _describe_threshold(configured: Any, bound: str, actual: Any) -> str:
+    """Render the configured bound for a human reading a comment in a file.
+
+    The raw model went in here, so a `min: 40.0` rule printed as
+    `min=40.0 max=None eq=None` -- three fields to say one thing, two of them
+    noise.
+    """
+    if configured is None:
+        return "no threshold"
+    if actual is None:
+        return f"a threshold, but no {bound}"
+    return f"{bound}: {actual}"
+
+
 class DbtExporter:
     """Export Lydite config to dbt schema.yml format.
 
@@ -174,7 +188,9 @@ class DbtExporter:
             for col_rule in task.column_metrics:
                 for column_name in col_rule.cols:
                     column_tests = self._export_column_metrics(
-                        col_rule.metrics, column_name, task.thresholds or {}
+                        col_rule.metrics,
+                        column_name,
+                        self._thresholds_for(task, column_name),
                     )
                     if column_tests:
                         columns.append(
@@ -188,6 +204,29 @@ class DbtExporter:
             model["columns"] = columns
 
         return model if columns else None
+
+    @staticmethod
+    def _thresholds_for(task: Any, column_name: str) -> dict[str, Any]:
+        """Thresholds in force for one column: task-level, then column-level.
+
+        Only `task.thresholds` was consulted, so `column_thresholds` -- the
+        form CONFIG_REFERENCE.md documents for per-column rules -- was invisible
+        here. Two configs with identical meaning produced opposite output: a
+        task-level `min: 100.0` exported a dbt `unique` test silently, because
+        it translates exactly, while the same bound under `column_thresholds`
+        was reported as "configured None ... exported as 'unique'", warning
+        that the export is stricter than the config when it is not.
+
+        The warning it produced was also missing the number that makes it
+        useful: a genuinely loose `min: 40.0` also read as "configured None",
+        so the reader could not see what had been asked for.
+
+        Column-level wins over task-level, which is the precedence the
+        evaluator applies.
+        """
+        merged = dict(task.thresholds or {})
+        merged.update((task.column_thresholds or {}).get(column_name) or {})
+        return merged
 
     def _export_column_metrics(
         self,
@@ -263,7 +302,7 @@ class DbtExporter:
                 "metric": metric_name,
                 "column": column_name,
                 "test": test,
-                "configured": configured,
+                "configured": _describe_threshold(configured, bound, actual),
                 "exact": f"{bound}: {exact}",
             }
         )
