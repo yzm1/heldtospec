@@ -163,3 +163,58 @@ def test_an_eq_on_one_bound_is_respected_but_not_attained(tmp_path):
     assert values.min() != 5.0, (
         "the generator now attains the bound; update the note in this module"
     )
+
+
+IMPOSSIBLE = """
+column_min: {min: 900.0}
+column_max: {max: 100.0}
+"""
+IMPOSSIBLE_VIA_EQ = """
+column_min: {eq: 900.0}
+column_max: {eq: 100.0}
+"""
+
+
+@pytest.mark.parametrize(
+    ("label", "thresholds"),
+    [("ranged bounds", IMPOSSIBLE), ("eq bounds", IMPOSSIBLE_VIA_EQ)],
+)
+def test_contradictory_bounds_are_refused(tmp_path, label, thresholds):
+    """Nothing can satisfy a minimum of 900 and a maximum of 100.
+
+    `generate` used to produce data anyway and exit 0, so the next command --
+    validating what had just been written -- failed with a threshold violation
+    and no hint that the config, not the generator, was at fault. Refusing is
+    the useful answer, because the promise of `generate` is that its output
+    passes the config it came from, and here no output can.
+    """
+    config = _config(tmp_path, thresholds, label.replace(" ", "_"))
+    completed = _generate(tmp_path, config)
+
+    assert completed.returncode == ExitCode.CONFIG_ERROR, completed.stdout
+    output = completed.stdout + completed.stderr
+    assert "no data can satisfy" in output, output
+    assert "900" in output and "100" in output, "name both bounds"
+    assert not (tmp_path / "s.parquet").exists(), (
+        "refusing must not also leave a file behind"
+    )
+
+
+def test_a_satisfiable_narrow_range_is_not_mistaken_for_one(tmp_path):
+    """min 500 / max 600 is tight but fine; the check must not over-reach."""
+    config = _config(tmp_path, NARROW, "still_fine")
+    assert _generate(tmp_path, config).returncode == 0
+    assert _validate_generated(tmp_path, config) == ExitCode.SUCCESS
+
+
+def test_bounds_of_different_kinds_are_left_alone(tmp_path):
+    """A numeric bound against a string one is a different confusion, and
+    guessing at its meaning here would report the wrong problem."""
+    from lydite.generate.planner import _reject_unsatisfiable_bounds
+
+    class _Spec:
+        name = "v"
+        min_value = "zebra"
+        max_value = 100
+
+    _reject_unsatisfiable_bounds(_Spec())  # must not raise

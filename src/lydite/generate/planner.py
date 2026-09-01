@@ -5,6 +5,7 @@ from lydite.config.models import (
     RootConfig,
     ThresholdRule,
 )
+from lydite.errors import ConfigError
 from lydite.generate.models import (
     ColumnSpec,
     DataType,
@@ -73,6 +74,42 @@ UNIQUENESS_METRICS = frozenset(
         "primary_key_valid",
     }
 )
+
+
+def _reject_unsatisfiable_bounds(spec: ColumnSpec) -> None:
+    """Refuse a column whose thresholds no value can satisfy.
+
+    `column_min: {min: 900}` with `column_max: {max: 100}` asks for a column
+    whose smallest value is at least 900 and whose largest is at most 100.
+    Nothing satisfies that, and `generate` used to produce data anyway and exit
+    0 -- so the next command, validating what had just been written, failed
+    with a threshold violation and no hint that the config, not the generator,
+    was at fault.
+
+    Refusing is the useful answer. The whole promise of `generate` is that its
+    output passes the config it came from, and here no output can.
+    """
+    low, high = spec.min_value, spec.max_value
+    if low is None or high is None:
+        return
+    # Both numeric, or both strings. A numeric bound against a string one is
+    # not an unsatisfiable range, it is a config confusion of a different kind,
+    # and guessing at its meaning here would report the wrong problem.
+    numeric = (int, float)
+    comparable = (
+        isinstance(low, numeric)
+        and isinstance(high, numeric)
+        or isinstance(low, str)
+        and isinstance(high, str)
+    )
+    if not comparable or low <= high:  # type: ignore[operator]
+        return
+    raise ConfigError(
+        f"Column '{spec.name}' has thresholds no data can satisfy: its minimum "
+        f"must be at least {spec.min_value} and its maximum at most "
+        f"{spec.max_value}. Generating would produce data that fails this very "
+        f"config. Widen one of the two bounds."
+    )
 
 
 class GenerationPlanner:
@@ -209,6 +246,7 @@ class GenerationPlanner:
         # so that it holds whichever of them a column was mentioned by.
         if declared is not None:
             spec.data_type = declared
+        _reject_unsatisfiable_bounds(spec)
         return spec
 
     def _apply_metrics(self, spec: ColumnSpec, metrics: list[Any]) -> None:
