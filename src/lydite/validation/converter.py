@@ -10,9 +10,44 @@ from .codes import ValidationErrorCode
 from .models import (
     ConfigValidationReport,
     MetricValidationResult,
+    SourceValidationInfo,
     ValidationIssue,
     ValidationSummary,
 )
+
+
+def _sources_covered(
+    rows: list[dict[str, Any]], config: RootConfig | None
+) -> list[SourceValidationInfo]:
+    """The data sources this run actually produced results for.
+
+    `ConfigValidationReport.sources` was never populated by anything, so every
+    structured report carried `sources: []` however many sources the run read,
+    and `SourceValidationInfo` -- exported in `lydite.validation.__all__` --
+    was a public type no code path ever constructed.
+
+    Sources are taken from the results rather than from the config, because the
+    report describes what ran: a config may define a source that no task uses,
+    and listing it would overstate what was checked. Paths come from the config,
+    joined when a source is assembled from several files.
+
+    The optional statistics on `SourceValidationInfo` -- row counts, schema,
+    load duration -- are left unset. They are not available here, and inventing
+    them would be worse than their absence.
+    """
+    paths: dict[str, str] = {}
+    for definition in (config.data_sources if config else None) or []:
+        files = getattr(definition, "files", None) or []
+        paths[definition.name] = ", ".join(
+            str(file.path) for file in files if getattr(file, "path", None)
+        )
+
+    seen: list[str] = []
+    for row in rows:
+        name = row.get("dataset")
+        if isinstance(name, str) and name not in seen:
+            seen.append(name)
+    return [SourceValidationInfo(name=name, path=paths.get(name, "")) for name in seen]
 
 
 def convert_to_report(
@@ -188,6 +223,7 @@ def convert_to_report(
         validation_id=str(uuid.uuid4()),
         timestamp=datetime.now(timezone.utc),
         summary=summary,
+        sources=_sources_covered(rows, config),
         metrics=metrics,
         errors=[],  # Pipeline errors separate?
     )

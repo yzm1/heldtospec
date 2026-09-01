@@ -136,3 +136,95 @@ def test_a_missing_dataset_still_falls_back(report):
     )
     built = convert_to_report(frame, [], ExitCode.SUCCESS, RootConfig())
     assert built.metrics[0].source == "unknown"
+
+
+def test_the_sources_the_run_covered_are_listed(report):
+    """`ConfigValidationReport.sources` was never populated by anything.
+
+    Every structured report carried `sources: []` however many sources the run
+    read, and `SourceValidationInfo` -- exported in
+    `lydite.validation.__all__` -- was a public type no code path ever
+    constructed.
+    """
+    assert [s.name for s in report.sources] == ["orders", "customers"]
+
+
+def test_source_paths_come_from_the_config():
+    import yaml
+
+    config = RootConfig.model_validate(
+        yaml.safe_load(
+            """
+sources:
+  - name: orders
+    files: [{alias: a, path: data/o1.csv}, {alias: b, path: data/o2.csv}]
+  - name: unused
+    files: [{alias: c, path: data/never.csv}]
+validate: [{name: t, dataset: orders, scope: table, checks: [row_count]}]
+"""
+        )
+    )
+    frame = _frame(
+        [
+            {
+                "task_name": "t",
+                "dataset": "orders",
+                "metric": "row_count",
+                "column": None,
+                "value": 1,
+                "scope": "table",
+                "column_range_applied": None,
+                "duration_ms": 1.0,
+            }
+        ]
+    )
+    built = convert_to_report(frame, [], ExitCode.SUCCESS, config)
+
+    assert [s.name for s in built.sources] == ["orders"], (
+        "a source no task used must not be reported as covered"
+    )
+    assert built.sources[0].path == "data/o1.csv, data/o2.csv", (
+        "a source assembled from several files should name all of them"
+    )
+
+
+def test_a_source_is_listed_once_however_many_metrics_it_produced():
+    frame = _frame(
+        [
+            {
+                "task_name": "t",
+                "dataset": "orders",
+                "metric": name,
+                "column": None,
+                "value": 1,
+                "scope": "table",
+                "column_range_applied": None,
+                "duration_ms": 1.0,
+            }
+            for name in ("row_count", "column_mean", "column_max")
+        ]
+    )
+    built = convert_to_report(frame, [], ExitCode.SUCCESS, RootConfig())
+    assert [s.name for s in built.sources] == ["orders"]
+
+
+def test_the_optional_statistics_are_left_unset():
+    """Absent is honest; invented numbers would not be."""
+    frame = _frame(
+        [
+            {
+                "task_name": "t",
+                "dataset": "orders",
+                "metric": "row_count",
+                "column": None,
+                "value": 1,
+                "scope": "table",
+                "column_range_applied": None,
+                "duration_ms": 1.0,
+            }
+        ]
+    )
+    source = convert_to_report(frame, [], ExitCode.SUCCESS, RootConfig()).sources[0]
+    assert source.row_count is None
+    assert source.column_count is None
+    assert source.schema is None
