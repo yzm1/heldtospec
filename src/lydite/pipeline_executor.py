@@ -14,7 +14,12 @@ from .cancellation import CancellationToken
 from .config import AnalysisTask, RootConfig
 from .dag import build_dataset
 from .document import validate_document
-from .errors import ExitCode, OperationCancelledError, TimeoutExpiredError
+from .errors import (
+    ConfigError,
+    ExitCode,
+    OperationCancelledError,
+    TimeoutExpiredError,
+)
 from .evaluator import (
     is_error_record,
     run_analysis_task,
@@ -471,7 +476,10 @@ class PipelineExecutor:
                 )
                 results.append(result)
                 self._record_task_result(task, result, resilient_executor)
-            except (TimeoutExpiredError, OperationCancelledError):
+            except (TimeoutExpiredError, OperationCancelledError, ConfigError):
+                # ConfigError joins these for the reason given at the other
+                # handler below: it ends the run rather than describing a task
+                # that failed on its data.
                 raise
             except Exception as error:
                 already_recorded = any(item.task_name == task.name for item in results)
@@ -630,13 +638,22 @@ class PipelineExecutor:
                 memory_delta_mb=mem_delta_mb,
             )
 
-        except (TimeoutExpiredError, OperationCancelledError):
+        except (TimeoutExpiredError, OperationCancelledError, ConfigError):
             # A timeout or a cancellation ends the *run*; it is not this task
             # failing. Swallowing it into a TaskResult made the pipeline report
             # exit 4 (METRIC_ERROR) for a run that timed out, which is what
             # finding 439 fixed once already at the exit-code table. Measured:
             # a single-task config under `--timeout 1` exited 4 with "Pipeline
             # completed with metric execution errors" and no mention of time.
+            #
+            # A ConfigError is the same kind of thing by the same argument. It
+            # is raised where the configuration meets the data -- `windowed`
+            # finding its `timestamp_col` is a String, say -- and it is not the
+            # metric failing. Swallowed, it exited 4 (METRIC_ERROR) while the
+            # identical exception raised at load time exits 1 (CONFIG_ERROR):
+            # one exception class, two exit codes, decided by how far the run
+            # had got. Nor is there anything to degrade towards: a wrong config
+            # is just as wrong on the next task.
             raise
         except Exception as e:
             logger.error(f"Error running task '{task_config.name}': {e}", exc_info=True)
