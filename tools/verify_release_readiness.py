@@ -1,4 +1,4 @@
-"""Fail-closed static checks for a Lydite release candidate checkout."""
+"""Fail-closed static checks for a HeldToSpec release candidate checkout."""
 
 from __future__ import annotations
 

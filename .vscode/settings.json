@@ -44,13 +44,13 @@
     "python.languageServer": "Pylance",
     // Link Ruff settings to pyproject.toml
     "ruff.importStrategy": "fromEnvironment",
-    // YAML schema mapping for Lydite config files
+    // YAML schema mapping for HeldToSpec config files
     "yaml.schemas": {
-        "./docs/lydite-config-schema.json": [
+        "./docs/heldtospec-config-schema.json": [
             "examples/**/*.yaml",
             "examples/**/*.yml",
-            "**/lydite*.yaml",
-            "**/lydite*.yml",
+            "**/heldtospec*.yaml",
+            "**/heldtospec*.yml",
             "**/config.yaml",
             "**/config.yml"
         ]

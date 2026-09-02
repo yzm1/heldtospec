@@ -14,7 +14,7 @@ import polars as pl
 import yaml
 from generate_test_data import _build_frame, _write
 
-from lydite.config import (
+from heldtospec.config import (
     AnalysisTask,
     ConfigLoader,
     DataSourceDefinition,
@@ -23,10 +23,10 @@ from lydite.config import (
     ParameterizedMetric,
     RootConfig,
 )
-from lydite.dag import build_dataset
-from lydite.ingest import load_source
-from lydite.results import ExecutionStatus
-from lydite.sampling import SamplingConfig, SamplingStrategy
+from heldtospec.dag import build_dataset
+from heldtospec.ingest import load_source
+from heldtospec.results import ExecutionStatus
+from heldtospec.sampling import SamplingConfig, SamplingStrategy
 
 Profile = Literal["pr", "nightly", "connectors", "external"]
 
@@ -277,8 +277,8 @@ def _run_ingest(workload: Workload, data_dir: Path) -> None:
 
 
 def _run_metrics(workload: Workload, data_dir: Path) -> None:
-    import lydite.metrics as _metrics  # noqa: F401 - registers built-ins
-    from lydite.registry import get_metric_metadata
+    import heldtospec.metrics as _metrics  # noqa: F401 - registers built-ins
+    from heldtospec.registry import get_metric_metadata
 
     frame = load_source(
         FileSource(
@@ -330,9 +330,9 @@ def _pipeline_config(path: Path) -> RootConfig:
 
 
 def _run_pipeline(workload: Workload, data_dir: Path) -> None:
-    import lydite.metrics as _metrics  # noqa: F401 - registers built-ins
-    from lydite.metrics import table_checks as _table_checks  # noqa: F401
-    from lydite.pipeline_executor import PipelineExecutor
+    import heldtospec.metrics as _metrics  # noqa: F401 - registers built-ins
+    from heldtospec.metrics import table_checks as _table_checks  # noqa: F401
+    from heldtospec.pipeline_executor import PipelineExecutor
 
     path = _standard_path(workload.rows, "parquet", data_dir)
     result = PipelineExecutor(batch_metrics=workload.variant == "batched").execute(
@@ -363,8 +363,8 @@ def _sampling_config(path: Path) -> RootConfig:
 
 
 def _run_sampling(workload: Workload, data_dir: Path) -> None:
-    import lydite.metrics as _metrics  # noqa: F401 - registers built-ins
-    from lydite.pipeline_executor import PipelineExecutor
+    import heldtospec.metrics as _metrics  # noqa: F401 - registers built-ins
+    from heldtospec.pipeline_executor import PipelineExecutor
 
     size = min(10_000, workload.rows)
     settings = {
@@ -521,8 +521,8 @@ def _run_config(workload: Workload, data_dir: Path) -> None:
 
 
 def _run_plugins(workload: Workload, data_dir: Path) -> None:  # noqa: ARG001
-    from lydite.metric_loader import discover_and_load_all_metrics
-    from lydite.registry import get_all_metrics
+    from heldtospec.metric_loader import discover_and_load_all_metrics
+    from heldtospec.registry import get_all_metrics
 
     discover_and_load_all_metrics()
     count = len(get_all_metrics())
@@ -532,7 +532,7 @@ def _run_plugins(workload: Workload, data_dir: Path) -> None:  # noqa: ARG001
 def _run_sink(workload: Workload, data_dir: Path) -> None:
     source = pl.scan_parquet(_standard_path(workload.rows, "parquet", data_dir))
     fmt, mode = workload.variant.split("_", 1)
-    with tempfile.TemporaryDirectory(prefix="lydite-benchmark-") as temp_dir:
+    with tempfile.TemporaryDirectory(prefix="heldtospec-benchmark-") as temp_dir:
         output = Path(temp_dir) / f"output.{fmt}"
         if mode == "eager":
             frame = source.collect()
@@ -604,4 +604,4 @@ def worker_environment() -> None:
     os.environ.setdefault("POLARS_MAX_THREADS", "1")
     import logging
 
-    logging.getLogger("lydite").setLevel(logging.ERROR)
+    logging.getLogger("heldtospec").setLevel(logging.ERROR)

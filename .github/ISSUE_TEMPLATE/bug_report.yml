@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a bug in Lydite
+description: Report a bug in HeldToSpec
 title: "bug: "
 labels: [bug]
 body:
@@ -46,8 +46,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Lydite version
-      description: Run `lydite --version`, or provide the commit SHA for a source checkout.
+      label: HeldToSpec version
+      description: Run `heldtospec --version`, or provide the commit SHA for a source checkout.
       placeholder: e.g. 0.3.0 or abc1234
     validations:
       required: true

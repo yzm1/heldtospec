@@ -13,20 +13,20 @@ from generate_test_data import _build_frame, _write
 from memory_utils import MemoryTracker
 
 # Register metrics
-import lydite.metrics as _metrics  # noqa: F401 - registers built-in metrics
-from lydite.config import (
+import heldtospec.metrics as _metrics  # noqa: F401 - registers built-in metrics
+from heldtospec.config import (
     AnalysisTask,
     DataSourceDefinition,
     FileSource,
     RootConfig,
 )
-from lydite.metrics import table_checks as _table_checks  # noqa: F401
-from lydite.pipeline_executor import PipelineExecutor
-from lydite.results import ExecutionStatus
-from lydite.sampling import SamplingConfig, SamplingStrategy
+from heldtospec.metrics import table_checks as _table_checks  # noqa: F401
+from heldtospec.pipeline_executor import PipelineExecutor
+from heldtospec.results import ExecutionStatus
+from heldtospec.sampling import SamplingConfig, SamplingStrategy
 
 # Silence extensive logging
-logging.getLogger("lydite").setLevel(logging.ERROR)
+logging.getLogger("heldtospec").setLevel(logging.ERROR)
 
 
 def ensure_data(rows: int, fmt: str, out_dir: Path) -> Path:

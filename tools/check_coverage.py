@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Enforce Lydite's overall and core line/branch coverage contract."""
+"""Enforce HeldToSpec's overall and core line/branch coverage contract."""
 
 from __future__ import annotations
 
@@ -9,12 +9,12 @@ from pathlib import Path
 from typing import Any
 
 CORE_RUNTIME_FILES = (
-    "src/lydite/actions.py",
-    "src/lydite/api.py",
-    "src/lydite/evaluator.py",
-    "src/lydite/planning.py",
-    "src/lydite/pipeline_executor.py",
-    "src/lydite/results.py",
+    "src/heldtospec/actions.py",
+    "src/heldtospec/api.py",
+    "src/heldtospec/evaluator.py",
+    "src/heldtospec/planning.py",
+    "src/heldtospec/pipeline_executor.py",
+    "src/heldtospec/results.py",
 )
 
 

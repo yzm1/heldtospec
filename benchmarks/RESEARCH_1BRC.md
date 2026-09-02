@@ -84,9 +84,9 @@ From the top implementations:
 7. **Fixed-point arithmetic** - Avoid floating-point parsing
 8. **Custom string handling** - Avoid String object creation
 
-## Relevance for Lydite Benchmarking
+## Relevance for HeldToSpec Benchmarking
 
-### Test Scenarios for Lydite
+### Test Scenarios for HeldToSpec
 
 1. **Large file ingestion benchmark**
    - 1B rows CSV read time
@@ -104,9 +104,9 @@ From the top implementations:
    - Original data has no nulls
    - Variant: inject nulls for completeness checks
 
-### Proposed Lydite Benchmark Dataset
+### Proposed HeldToSpec Benchmark Dataset
 
-To adapt for Lydite testing:
+To adapt for HeldToSpec testing:
 
 ```
 station_name,temperature
@@ -138,7 +138,7 @@ The 1BRC repository provides scripts:
 - `create_measurements.sh` - Java generator (authoritative)
 - `src/main/python/create_measurements.py` - Python alternative
 
-For Lydite, we can create a Python script using Polars:
+For HeldToSpec, we can create a Python script using Polars:
 
 ```python
 import polars as pl
@@ -161,7 +161,7 @@ def generate_1brc_data(n_rows: int, output_path: str):
 1. **Task 11.4.1** ✅ - Research complete
 2. **Task 11.4.2** - Generate test data (Python script)
 3. **Task 11.4.3** - Create benchmark suite (pytest-benchmark)
-4. **Task 11.4.4** - Profile Lydite on 1B dataset
+4. **Task 11.4.4** - Profile HeldToSpec on 1B dataset
 5. **Task 11.4.5** - Document results in RESULTS_1B.md
 
 ## References

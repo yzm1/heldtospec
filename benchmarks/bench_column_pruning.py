@@ -1,7 +1,7 @@
 """
 Benchmark column pruning impact on scan performance.
 
-This benchmark verifies that Polars (and Lydite) can efficiently scan
+This benchmark verifies that Polars (and HeldToSpec) can efficiently scan
 only required columns from a wide table, rather than reading all columns.
 """
 
@@ -69,9 +69,9 @@ def benchmark_polars_pruning():
         print("\n✗ WARNING: No speedup observed (maybe cached).")
 
 
-def benchmark_lydite_e2e():
+def benchmark_heldtospec_e2e():
     """
-    Benchmark Lydite end-to-end with column pruning.
+    Benchmark HeldToSpec end-to-end with column pruning.
 
     We test:
     - Config A: Check ALL columns (each_column scope)
@@ -80,7 +80,7 @@ def benchmark_lydite_e2e():
     Expected: Config B should be faster if pruning is effective.
     """
     print("-" * 50)
-    print("Benchmarking Lydite E2E Column Pruning")
+    print("Benchmarking HeldToSpec E2E Column Pruning")
     print("-" * 50)
 
     # Config A: Check ALL Columns using each_column scope
@@ -127,10 +127,12 @@ validate:
     with open(cfg_one_path, "w") as f:
         f.write(config_one)
 
-    def run_lydite(cfg_path):
-        """Run lydite with given config and measure execution time."""
+    def run_heldtospec(cfg_path):
+        """Run heldtospec with given config and measure execution time."""
         start = time.time()
-        ret = subprocess.run(["lydite", "-c", cfg_path, "--quiet"], capture_output=True)
+        ret = subprocess.run(
+            ["heldtospec", "-c", cfg_path, "--quiet"], capture_output=True
+        )
         dur = time.time() - start
 
         if ret.returncode != 0:
@@ -140,30 +142,30 @@ validate:
 
         return dur
 
-    print("Running Lydite (All Cols)...")
-    dur_all = run_lydite(cfg_all_path)
+    print("Running HeldToSpec (All Cols)...")
+    dur_all = run_heldtospec(cfg_all_path)
     print(f"Time: {dur_all:.4f}s")
 
-    print("Running Lydite (One Col)...")
-    dur_one = run_lydite(cfg_one_path)
+    print("Running HeldToSpec (One Col)...")
+    dur_one = run_heldtospec(cfg_one_path)
     print(f"Time: {dur_one:.4f}s")
 
     # Note: E2E includes overhead (startup, config parsing, etc.)
     # So speedup will be less dramatic than Polars-only.
     if dur_one < dur_all:
         speedup = dur_all / dur_one
-        print(f"\n✓ SUCCESS: Lydite Pruning observed. Speedup: {speedup:.2f}x")
+        print(f"\n✓ SUCCESS: HeldToSpec Pruning observed. Speedup: {speedup:.2f}x")
     else:
-        print("\n✗ WARNING: No speedup observed in Lydite E2E.")
+        print("\n✗ WARNING: No speedup observed in HeldToSpec E2E.")
 
 
 if __name__ == "__main__":
     generate_data()
     benchmark_polars_pruning()
-    benchmark_lydite_e2e()
+    benchmark_heldtospec_e2e()
 
     print("\n" + "=" * 50)
     print("Benchmark complete.")
     print("Expected: Column pruning shows 2x+ speedup in Polars direct,")
-    print("and smaller but measurable speedup in Lydite E2E.")
+    print("and smaller but measurable speedup in HeldToSpec E2E.")
     print("=" * 50)

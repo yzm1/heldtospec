@@ -2,21 +2,21 @@
   "$schema": "https://raw.githubusercontent.com/yzm1/boundver/v0.13.0/spec/boundary.lock.schema.json",
   "schema": "boundary-lock/v3",
   "config_contract": "boundver-semantic-config/v2",
-  "config_digest": "313f83d0474dda53b4ca82b64e0846b9374001bcce53f497594133b5431dd63a",
-  "project": "lydite",
+  "config_digest": "c18eeab68575ac51309bd241d9be3372bc9dab152924611861798388c4744d5f",
+  "project": "heldtospec",
   "components": {
-    "lydite": {
+    "heldtospec": {
       "version": null,
       "path": "src",
       "boundary_provider": "python-exports",
       "boundary_provider_version": "3",
       "boundary_status": "ok",
       "consumers": [
-        "lydite-cli",
-        "lydite-llm",
-        "lydite-metrics",
-        "lydite-ml",
-        "lydite-stats",
+        "heldtospec-cli",
+        "heldtospec-llm",
+        "heldtospec-metrics",
+        "heldtospec-ml",
+        "heldtospec-stats",
         "plugin-template",
         "public-docs",
         "release-automation"
@@ -25,9 +25,9 @@
         "python-api-users"
       ],
       "fingerprints": {
-        "exact": "10a3035e93c5ea6a9b02e7f976cfd8c5838b5ecb5f8300bf756a075a9e7a7012",
-        "behavior": "aca94921ed3d7b3524a6d6fca7eed0429a2e49833121ff30ed9e0191d94658a5",
-        "boundary": "1363365c7bde345af3481ea47c815e2bacfed2f8d08dc90035e77bf2a480049c",
+        "exact": "3956fbbfb6fbd119b2c44f58207ec4fae9fbb97f19ff22bd292401440b76d95e",
+        "behavior": "ec497a50156d7c72f22e638e62f34c1f86c200e8fc9367084114635ef0c4b56d",
+        "boundary": "a9523a165a343affe01daae6e959a449026057867a1da647c205431fe73358ab",
         "compat": null
       },
       "semver": {
@@ -36,23 +36,23 @@
         "exact_version": null
       }
     },
-    "lydite-metrics": {
+    "heldtospec-metrics": {
       "version": null,
-      "path": "src/lydite/metrics",
+      "path": "src/heldtospec/metrics",
       "boundary_provider": "python-exports",
       "boundary_provider_version": "3",
       "boundary_status": "ok",
       "consumers": [
-        "lydite-cli",
+        "heldtospec-cli",
         "public-docs"
       ],
       "external_consumers": [
         "metric-api-users"
       ],
       "fingerprints": {
-        "exact": "0e318cbfc3b8651a243f8e1a02a04726565071f6b771f51602830efa585815e2",
-        "behavior": "3094f135e29d2f1fbc49bd826d42d246c6ad8819697b1b8e5ce5b02c260de0f5",
-        "boundary": "43421b7bbb1874e4584d2edd95f9b7c1944a9e2e69ad73141b5a5dd6c9159f58",
+        "exact": "37c054d5b5ae2cf4b29ed11f8d7d6b792ae069e464ba8049a5080fe5939a1abf",
+        "behavior": "b99c5235aa97c2895a73ccbc26fe100c8d85d2a4a40fa5e7f446890f16dde78d",
+        "boundary": "da39befbde61eedf1b0155d1cd7d53858607e791e011718c3fbcdceea3f544b5",
         "compat": null
       },
       "semver": {
@@ -61,9 +61,9 @@
         "exact_version": null
       }
     },
-    "lydite-cli": {
+    "heldtospec-cli": {
       "version": null,
-      "path": "src/lydite/cli",
+      "path": "src/heldtospec/cli",
       "boundary_provider": "path-hash",
       "boundary_provider_version": "3",
       "boundary_status": "ok",
@@ -75,9 +75,9 @@
         "cli-automation"
       ],
       "fingerprints": {
-        "exact": "fc66bc81d8edbcf3c232161078ffaf8a49e318311f2abe23ed400e42a520b2db",
-        "behavior": "cd8d2e0fe25bfdbba243e19c75a76f135c2c9137d19685661ebfa33367cba8f1",
-        "boundary": "b17d01a59f9e400ee58f084fdd08979e9fa5cc2e566bcbaeccb233823d7fa9e1",
+        "exact": "86ef7f2616c1e9287c0f467fdb0177b3bbd4cb6aea890086abcdf09d2ef5457c",
+        "behavior": "d87fc3f88a78eccf80a38a7fdc6df5776464f86a4306c836de8ff43ab6243516",
+        "boundary": "78afc4763410701929dae839ad9e27917873cf2973f27189d575b264777f7593",
         "compat": null
       },
       "semver": {
@@ -88,7 +88,7 @@
     },
     "plugin-template": {
       "version": "0.1.0",
-      "path": "src/lydite/cli/templates/plugin",
+      "path": "src/heldtospec/cli/templates/plugin",
       "boundary_provider": "path-hash",
       "boundary_provider_version": "3",
       "boundary_status": "ok",
@@ -97,9 +97,9 @@
         "plugin-authors"
       ],
       "fingerprints": {
-        "exact": "da24925ae59894f27deb041ae6810b6a4d62b9dfd576db83e6a70d7349d3d29b",
-        "behavior": "7e086857a6cf679abd57a5840c311695f5f6bace6923811461f24e1cd6e9d74f",
-        "boundary": "d83bd8e95197bec522e1f58b575a4ea08776e1410797c82e27efde2e242e1881",
+        "exact": "0917cc0496b10702fb99f309ae687f73934e9053ba02beca8814ca9eb08d8657",
+        "behavior": "57330b6dd828d637cf116658d40fa7eee160133294f28689af07e70f42bd2565",
+        "boundary": "7d849f6e4c89898d5e53d6c971b6e82d8dc4fc57a3c72f49cdad46783074a1c9",
         "compat": "29eb4b0cf71e778ae9f5b6c0cc653bba2c4c8d601abfc0c5f9ecb4d88aea399c"
       },
       "semver": {
@@ -108,9 +108,9 @@
         "exact_version": "0.1.0"
       }
     },
-    "lydite-llm": {
+    "heldtospec-llm": {
       "version": "0.1.0",
-      "path": "packages/lydite-llm",
+      "path": "packages/heldtospec-llm",
       "boundary_provider": "python-exports",
       "boundary_provider_version": "3",
       "boundary_status": "ok",
@@ -119,10 +119,10 @@
         "llm-extension-users"
       ],
       "fingerprints": {
-        "exact": "a6b3752948f2eddaf54cb5a0d11712df6b83cb2013f13188fa94842e2a7c5fa1",
-        "behavior": "f366010f5ed50ade387e64b0e7708f6ee03b7bec11ee94f476d0640fb3fa7edb",
-        "boundary": "143fedcb4b3cfd547eaec395e3fa1cdc2a740c473921c27484152a619acd5872",
-        "compat": "0673e377d3fe24bc595e370b87b31016d77460031a708e832ce1c07dcde1e7f3"
+        "exact": "6d3599a1b71407e3ce009e1b24e74240a4c184f962e7ac78a2796b89fe3c3579",
+        "behavior": "29409875c6da053eefaea0998feda382d7d764976b48e52e3171200c6d27492e",
+        "boundary": "de7fbfb87be3aef97455854ff7bacc82cc5ca2c3e427c3b5676228c59bebb78f",
+        "compat": "2716928164535568196370ed98fd89c247d6ad632d9484c202af7085dc3117a9"
       },
       "semver": {
         "compat_family": "0",
@@ -130,9 +130,9 @@
         "exact_version": "0.1.0"
       }
     },
-    "lydite-ml": {
+    "heldtospec-ml": {
       "version": "0.1.0",
-      "path": "packages/lydite-ml",
+      "path": "packages/heldtospec-ml",
       "boundary_provider": "python-exports",
       "boundary_provider_version": "3",
       "boundary_status": "ok",
@@ -141,10 +141,10 @@
         "ml-extension-users"
       ],
       "fingerprints": {
-        "exact": "537e8d1569ead9722a19b905429e205770abe08a59ca50bac1c71f155b4c6222",
-        "behavior": "e077ea840968fe7c4983cc1f1e350bab678833c5fe3a569a082416e38bcc9794",
-        "boundary": "b3f1740243190cae413027565ab7839009d331148838f0893c0e1b29cf6b4074",
-        "compat": "56b5a768d72fa4133198c9dd081ea170c50a629e10e271c5f15aeff1d53bb0f4"
+        "exact": "fe6b3148515cc5e93c21902f10fcdfa1ddc62d5664215f2fa88570eafb4388fd",
+        "behavior": "d15401e0ce7cb704efff4354dd800a6fd749c5bd0c6633fe633044bd448dbcda",
+        "boundary": "20d3368224493a60247eef453d0279eb5dfcce941c8ff2354ef9246fb7efb79a",
+        "compat": "90bf4511277e5ed3c90f7d999582f8497160641e4e88732c5fc57bec181e5848"
       },
       "semver": {
         "compat_family": "0",
@@ -152,9 +152,9 @@
         "exact_version": "0.1.0"
       }
     },
-    "lydite-stats": {
+    "heldtospec-stats": {
       "version": "0.1.0",
-      "path": "packages/lydite-stats",
+      "path": "packages/heldtospec-stats",
       "boundary_provider": "python-exports",
       "boundary_provider_version": "3",
       "boundary_status": "ok",
@@ -163,10 +163,10 @@
         "statistics-extension-users"
       ],
       "fingerprints": {
-        "exact": "e9d8167c1154abeb35d675b6849d9a91b55b54504c92221f23033a9a8aa61431",
-        "behavior": "27c14edcbc2df93d0cd45fb21d6c9a4233c293c578c0e8c4e2bdf660b378788f",
-        "boundary": "84bd0d9ddb6e28eefc3ec3beac64028bfdd0b08ed4655efe2aedf2533107f90f",
-        "compat": "19afd7cff871175d2fd5fd3fd57b2ec3e0986e9bc5221536c92faf80f0c83d9b"
+        "exact": "184cb42175b7ef9bec2980e4e771d5f4b1c6678141567cf15196c28017eaccba",
+        "behavior": "482ced86a7c3a23d3ad4dfa14e553509357a8d6e04842baf6da7f6a30727e8e9",
+        "boundary": "e1a21666589d62233b958973d22bf0efe9133b47e8c99710ba1d39e1beeab833",
+        "compat": "be38b09d51ae12fd3c963089c6030f13d44b111ba4f23c382ad2360edf269c89"
       },
       "semver": {
         "compat_family": "0",
@@ -185,9 +185,9 @@
         "documentation-readers"
       ],
       "fingerprints": {
-        "exact": "2ca01551e3bf76723a8fa43324e6d2bdda8e2515427eaee6dd15bf84f201d2cd",
+        "exact": "46cfb565acb0e29ea8796a63e50689086740c38d2873cfd8505b3dd209a530e3",
         "behavior": null,
-        "boundary": "d983dfe922f10f7b697c98197efeb97fd7e2e2bceab080abf0aa602e398e9926",
+        "boundary": "242b4427da284fb9aee263c6b4949afe2eb4320f87aebab8264098072b5c93cc",
         "compat": null
       },
       "semver": {
@@ -207,9 +207,9 @@
       ],
       "external_consumers": [],
       "fingerprints": {
-        "exact": "27c3dfc66b58888a3fd0915ecad97cf75a71d59eb1ffba6413c48b81d8f640b9",
-        "behavior": "ba23e28b36a77512de5f356434e6125459f5c307b389e5f7b4c1cd218a1c6be9",
-        "boundary": "1ea352b94901e2cd26632903d5da3cd194acc5910248b34a7b339a5e20b15f06",
+        "exact": "8f8f913c86394a7215c479e474cb658e03564c2ad72cc36cf74e57c3d291d04c",
+        "behavior": "c87ca5fa7399edb8fd73a5a88b2a26f8d702c7b7bb8c75b8344d6fffc911483b",
+        "boundary": "87fdf6ef02523bcf35c4ed3cfc0cba7fb4009a4742add20b59d9e98b3f33e182",
         "compat": null
       },
       "semver": {
@@ -229,9 +229,9 @@
       ],
       "external_consumers": [],
       "fingerprints": {
-        "exact": "4420a44c4900c2a2450abb5e1f20382e80d5fad745504b967494e496768aec1e",
+        "exact": "01da315d1ecac901215811d41d91e085e07341ff29833d3e586a0b5edb7a2dc8",
         "behavior": null,
-        "boundary": "59a7e2d64f2e3673e0fe606298bfbbfaebd3a7041611483b84dd440bfee98222",
+        "boundary": "827b06badbd48659ef97c5634d6893954a706a8d07b94149ad0511a4f4af063f",
         "compat": null
       },
       "semver": {
@@ -273,9 +273,9 @@
         "project-maintainers"
       ],
       "fingerprints": {
-        "exact": "16b23cdd7b5bc5ccf86d55b6446233cf8b29d548b1f5197e5916200f683e34ef",
+        "exact": "e1b63ce22e235b4469f10c776ee83b3b0149ffddc1fa94c6904d176409e1e143",
         "behavior": null,
-        "boundary": "9fbde9977e605b5b917c8373567c0176ae7032db9fdf574919bdb0f0304bf985",
+        "boundary": "f7954cbfa12768a4b150b1417c2ca34dca60f24133f145dac8648950676086cf",
         "compat": null
       },
       "semver": {
@@ -290,60 +290,60 @@
       "description": "Public Python, metric, and CLI contract surfaces.",
       "mode": "boundary",
       "components": [
-        "lydite",
-        "lydite-cli",
-        "lydite-metrics"
+        "heldtospec",
+        "heldtospec-cli",
+        "heldtospec-metrics"
       ],
-      "fingerprint": "fb69b4afa182cdd2a83cbda81a7c5d04098d054714fcb612ec562da8523cecd7",
+      "fingerprint": "2e8ce82688ff7232812ccf1700f077eead23702332048578d833550c006d58fa",
       "component_digests": {
-        "lydite": "1363365c7bde345af3481ea47c815e2bacfed2f8d08dc90035e77bf2a480049c",
-        "lydite-cli": "b17d01a59f9e400ee58f084fdd08979e9fa5cc2e566bcbaeccb233823d7fa9e1",
-        "lydite-metrics": "43421b7bbb1874e4584d2edd95f9b7c1944a9e2e69ad73141b5a5dd6c9159f58"
+        "heldtospec": "a9523a165a343affe01daae6e959a449026057867a1da647c205431fe73358ab",
+        "heldtospec-cli": "78afc4763410701929dae839ad9e27917873cf2973f27189d575b264777f7593",
+        "heldtospec-metrics": "da39befbde61eedf1b0155d1cd7d53858607e791e011718c3fbcdceea3f544b5"
       }
     },
     "core-behavior": {
       "description": "Runtime files that define core observable behavior.",
       "mode": "behavior",
       "components": [
-        "lydite",
-        "lydite-cli",
-        "lydite-metrics"
+        "heldtospec",
+        "heldtospec-cli",
+        "heldtospec-metrics"
       ],
-      "fingerprint": "4cb69974ef15b78250f885f7b31460b27ef5605f0b7aeff4fdbdc84e66cf3e82",
+      "fingerprint": "7261ba7e0a5de76fd830e6a19e842f269d839294275bd16cb9c4869984ccb143",
       "component_digests": {
-        "lydite": "aca94921ed3d7b3524a6d6fca7eed0429a2e49833121ff30ed9e0191d94658a5",
-        "lydite-cli": "cd8d2e0fe25bfdbba243e19c75a76f135c2c9137d19685661ebfa33367cba8f1",
-        "lydite-metrics": "3094f135e29d2f1fbc49bd826d42d246c6ad8819697b1b8e5ce5b02c260de0f5"
+        "heldtospec": "ec497a50156d7c72f22e638e62f34c1f86c200e8fc9367084114635ef0c4b56d",
+        "heldtospec-cli": "d87fc3f88a78eccf80a38a7fdc6df5776464f86a4306c836de8ff43ab6243516",
+        "heldtospec-metrics": "b99c5235aa97c2895a73ccbc26fe100c8d85d2a4a40fa5e7f446890f16dde78d"
       }
     },
     "satellite-compat": {
       "description": "Compatibility families for separately versioned extension packages.",
       "mode": "compat",
       "components": [
-        "lydite-llm",
-        "lydite-ml",
-        "lydite-stats"
+        "heldtospec-llm",
+        "heldtospec-ml",
+        "heldtospec-stats"
       ],
-      "fingerprint": "e660fe96bb717d2d6117854ba3489731fe02a931ad44a5efd81f3e68ecf947e0",
+      "fingerprint": "7d84c76b9a2c78b2f3965ca051c9c75c7ed8e448b1c555cb9b10526817e24b3b",
       "component_digests": {
-        "lydite-llm": "0673e377d3fe24bc595e370b87b31016d77460031a708e832ce1c07dcde1e7f3",
-        "lydite-ml": "56b5a768d72fa4133198c9dd081ea170c50a629e10e271c5f15aeff1d53bb0f4",
-        "lydite-stats": "19afd7cff871175d2fd5fd3fd57b2ec3e0986e9bc5221536c92faf80f0c83d9b"
+        "heldtospec-llm": "2716928164535568196370ed98fd89c247d6ad632d9484c202af7085dc3117a9",
+        "heldtospec-ml": "90bf4511277e5ed3c90f7d999582f8497160641e4e88732c5fc57bec181e5848",
+        "heldtospec-stats": "be38b09d51ae12fd3c963089c6030f13d44b111ba4f23c382ad2360edf269c89"
       }
     },
     "satellite-behavior": {
       "description": "Observable implementations of separately distributed extensions.",
       "mode": "behavior",
       "components": [
-        "lydite-llm",
-        "lydite-ml",
-        "lydite-stats"
+        "heldtospec-llm",
+        "heldtospec-ml",
+        "heldtospec-stats"
       ],
-      "fingerprint": "ec30a22ce280967825308690c8d1c6af83a1c501b984783eca373f07ab911c06",
+      "fingerprint": "95c87be22810bad61aa8e558c7363aee6e34a584dffb64b113d294d647764515",
       "component_digests": {
-        "lydite-llm": "f366010f5ed50ade387e64b0e7708f6ee03b7bec11ee94f476d0640fb3fa7edb",
-        "lydite-ml": "e077ea840968fe7c4983cc1f1e350bab678833c5fe3a569a082416e38bcc9794",
-        "lydite-stats": "27c14edcbc2df93d0cd45fb21d6c9a4233c293c578c0e8c4e2bdf660b378788f"
+        "heldtospec-llm": "29409875c6da053eefaea0998feda382d7d764976b48e52e3171200c6d27492e",
+        "heldtospec-ml": "d15401e0ce7cb704efff4354dd800a6fd749c5bd0c6633fe633044bd448dbcda",
+        "heldtospec-stats": "482ced86a7c3a23d3ad4dfa14e553509357a8d6e04842baf6da7f6a30727e8e9"
       }
     },
     "plugin-contract": {
@@ -352,34 +352,34 @@
       "components": [
         "plugin-template"
       ],
-      "fingerprint": "13781a5b80a50c579486bbd6a4bb2047c5ab87879651c7a2f01cb384dfe30f5a",
+      "fingerprint": "efc72532f3eb6b8519fa38882db5a333435a83e07dfb1e64376327c8fb989a8c",
       "component_digests": {
-        "plugin-template": "7e086857a6cf679abd57a5840c311695f5f6bace6923811461f24e1cd6e9d74f"
+        "plugin-template": "57330b6dd828d637cf116658d40fa7eee160133294f28689af07e70f42bd2565"
       }
     },
     "public-contracts": {
       "description": "Every user-facing API, CLI, plugin-template, and documentation boundary.",
       "mode": "boundary",
       "components": [
-        "lydite",
-        "lydite-cli",
-        "lydite-llm",
-        "lydite-metrics",
-        "lydite-ml",
-        "lydite-stats",
+        "heldtospec",
+        "heldtospec-cli",
+        "heldtospec-llm",
+        "heldtospec-metrics",
+        "heldtospec-ml",
+        "heldtospec-stats",
         "plugin-template",
         "public-docs"
       ],
-      "fingerprint": "18c50064ddc67136b019ea04312a5801c6f02b96cd7d9915dc5584c84f789bec",
+      "fingerprint": "135ce1c69407c24e83eefcc98389f0f036dbdcd14571828bb7813f8a20e9e4ef",
       "component_digests": {
-        "lydite": "1363365c7bde345af3481ea47c815e2bacfed2f8d08dc90035e77bf2a480049c",
-        "lydite-cli": "b17d01a59f9e400ee58f084fdd08979e9fa5cc2e566bcbaeccb233823d7fa9e1",
-        "lydite-llm": "143fedcb4b3cfd547eaec395e3fa1cdc2a740c473921c27484152a619acd5872",
-        "lydite-metrics": "43421b7bbb1874e4584d2edd95f9b7c1944a9e2e69ad73141b5a5dd6c9159f58",
-        "lydite-ml": "b3f1740243190cae413027565ab7839009d331148838f0893c0e1b29cf6b4074",
-        "lydite-stats": "84bd0d9ddb6e28eefc3ec3beac64028bfdd0b08ed4655efe2aedf2533107f90f",
-        "plugin-template": "d83bd8e95197bec522e1f58b575a4ea08776e1410797c82e27efde2e242e1881",
-        "public-docs": "d983dfe922f10f7b697c98197efeb97fd7e2e2bceab080abf0aa602e398e9926"
+        "heldtospec": "a9523a165a343affe01daae6e959a449026057867a1da647c205431fe73358ab",
+        "heldtospec-cli": "78afc4763410701929dae839ad9e27917873cf2973f27189d575b264777f7593",
+        "heldtospec-llm": "de7fbfb87be3aef97455854ff7bacc82cc5ca2c3e427c3b5676228c59bebb78f",
+        "heldtospec-metrics": "da39befbde61eedf1b0155d1cd7d53858607e791e011718c3fbcdceea3f544b5",
+        "heldtospec-ml": "20d3368224493a60247eef453d0279eb5dfcce941c8ff2354ef9246fb7efb79a",
+        "heldtospec-stats": "e1a21666589d62233b958973d22bf0efe9133b47e8c99710ba1d39e1beeab833",
+        "plugin-template": "7d849f6e4c89898d5e53d6c971b6e82d8dc4fc57a3c72f49cdad46783074a1c9",
+        "public-docs": "242b4427da284fb9aee263c6b4949afe2eb4320f87aebab8264098072b5c93cc"
       }
     },
     "release-integrity": {
@@ -391,12 +391,12 @@
         "quality-tooling",
         "release-automation"
       ],
-      "fingerprint": "c7eb7d296d3006c8ae77bb90f2726285ed9b6c9f903251d7be7a77863d616b83",
+      "fingerprint": "df8d3f67e055d3b7a84e5097745288bb5f10f2d63c067393128c0206923accb1",
       "component_digests": {
-        "benchmark-contract": "27c3dfc66b58888a3fd0915ecad97cf75a71d59eb1ffba6413c48b81d8f640b9",
+        "benchmark-contract": "8f8f913c86394a7215c479e474cb658e03564c2ad72cc36cf74e57c3d291d04c",
         "ci-tool-profile": "d1550a8170b7a3b62a3149e7f44b2169ea534d00da25181a0d837da9ed181735",
-        "quality-tooling": "4420a44c4900c2a2450abb5e1f20382e80d5fad745504b967494e496768aec1e",
-        "release-automation": "16b23cdd7b5bc5ccf86d55b6446233cf8b29d548b1f5197e5916200f683e34ef"
+        "quality-tooling": "01da315d1ecac901215811d41d91e085e07341ff29833d3e586a0b5edb7a2dc8",
+        "release-automation": "e1b63ce22e235b4469f10c776ee83b3b0149ffddc1fa94c6904d176409e1e143"
       }
     }
   }

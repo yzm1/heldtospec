@@ -14,17 +14,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY . /app
 
 # Install the core package, or a comma-separated set of optional extras passed
-# as `--build-arg LYDITE_EXTRAS=s3,db`.
-ARG LYDITE_EXTRAS=""
-RUN if [ -n "$LYDITE_EXTRAS" ]; then \
-        pip install --no-cache-dir -e ".[${LYDITE_EXTRAS}]"; \
+# as `--build-arg HELDTOSPEC_EXTRAS=s3,db`.
+ARG HELDTOSPEC_EXTRAS=""
+RUN if [ -n "$HELDTOSPEC_EXTRAS" ]; then \
+        pip install --no-cache-dir -e ".[${HELDTOSPEC_EXTRAS}]"; \
     else \
         pip install --no-cache-dir -e .; \
     fi
 
 # Run the help command to verify installation
-RUN lydite --help
+RUN heldtospec --help
 
-# Run lydite when the container launches
-ENTRYPOINT ["lydite"]
+# Run heldtospec when the container launches
+ENTRYPOINT ["heldtospec"]
 CMD ["--help"]

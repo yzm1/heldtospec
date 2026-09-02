@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generate 1BRC-style test data for Lydite benchmarking.
+Generate 1BRC-style test data for HeldToSpec benchmarking.
 
 Based on the One Billion Row Challenge (1BRC) format:
 - Semicolon-delimited CSV
@@ -9,7 +9,7 @@ Based on the One Billion Row Challenge (1BRC) format:
 - 413 unique weather station names
 
 This script generates test datasets of configurable size for benchmarking
-Lydite's data quality metrics at scale.
+HeldToSpec's data quality metrics at scale.
 
 Usage:
     python generate_1b_data.py --rows 1_000_000 --output data/1M_rows.csv
@@ -627,7 +627,7 @@ def generate_all_standard_sizes(
 def main() -> int:
     """Main entry point."""
     parser = argparse.ArgumentParser(
-        description="Generate 1BRC-style benchmark data for Lydite",
+        description="Generate 1BRC-style benchmark data for HeldToSpec",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:

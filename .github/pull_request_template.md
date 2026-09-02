@@ -20,7 +20,7 @@
 - [ ] I updated `CHANGELOG.md` for user-visible behavior, or explained why it is not applicable
 - [ ] I added/updated tests for behavior changes
 - [ ] I documented any public API, CLI, config, or plugin compatibility impact
-- [ ] I verified `lydite --help` and core CLI flows if applicable
+- [ ] I verified `heldtospec --help` and core CLI flows if applicable
 - [ ] I ran the relevant benchmarks if this can affect performance
 - [ ] I avoided adding unnecessary dependencies
 - [ ] I removed credentials, private data, and generated artifacts from the diff

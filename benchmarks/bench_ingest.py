@@ -14,8 +14,8 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 from generate_test_data import _build_frame, _write
 from memory_utils import MemoryTracker
 
-from lydite.config import FileSource
-from lydite.ingest import load_source
+from heldtospec.config import FileSource
+from heldtospec.ingest import load_source
 
 
 def ensure_data(rows: int, fmt: str, out_dir: Path) -> Path:

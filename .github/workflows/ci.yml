@@ -41,9 +41,9 @@ jobs:
           # their own that nothing ran: this job tested `tests/` only, and the
           # lint job type-checks `packages/*/src/` without executing anything.
           # They were green, but nothing would have noticed if they stopped
-          # being. `[dev]` already pulls scipy through `lydite[...,stats]`, so
-          # scikit-learn for lydite-ml is the only dependency this adds.
-          pip install -e packages/lydite-llm -e packages/lydite-ml -e packages/lydite-stats
+          # being. `[dev]` already pulls scipy through `heldtospec[...,stats]`, so
+          # scikit-learn for heldtospec-ml is the only dependency this adds.
+          pip install -e packages/heldtospec-llm -e packages/heldtospec-ml -e packages/heldtospec-stats
 
       - name: Run tests
         # `-n auto --dist loadfile`, because the serial suite outgrew this
@@ -243,7 +243,7 @@ jobs:
         # because tests were added between the two runs -- a broken merge
         # would have collapsed the number, not nudged it up. 46m15s to 9m12s.
         run: |
-          pytest tests/ -W error -n auto --dist loadfile --cov=src/lydite --cov-branch --cov-report=xml --cov-report=json:coverage.json --cov-report=term-missing
+          pytest tests/ -W error -n auto --dist loadfile --cov=src/heldtospec --cov-branch --cov-report=xml --cov-report=json:coverage.json --cov-report=term-missing
           python tools/check_coverage.py coverage.json
 
       - name: Enforce changed-line coverage
@@ -387,9 +387,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install dist/$ARTIFACT_PATTERN
           python -m pip check
-          lydite --version
-          python -c "import lydite; print(lydite.__version__)"
-          smoke_dir="$RUNNER_TEMP/lydite-quickstart"
+          heldtospec --version
+          python -c "import heldtospec; print(heldtospec.__version__)"
+          smoke_dir="$RUNNER_TEMP/heldtospec-quickstart"
           mkdir -p "$smoke_dir"
           python - "$smoke_dir" <<'PY'
           import sys
@@ -418,7 +418,7 @@ jobs:
           PY
           (
             cd "$smoke_dir"
-            lydite -c config.yaml --format json --out results.json
+            heldtospec -c config.yaml --format json --out results.json
           )
           python - "$smoke_dir/results.json" <<'PY'
           import json
@@ -458,8 +458,8 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install dist/core/*.whl build==1.5.0
           mkdir -p "$RUNNER_TEMP/generated"
-          lydite create-plugin lydite-ci-plugin --output-dir "$RUNNER_TEMP/generated"
-          python -m build --outdir "$RUNNER_TEMP/plugin-dist" "$RUNNER_TEMP/generated/lydite-ci-plugin"
+          heldtospec create-plugin heldtospec-ci-plugin --output-dir "$RUNNER_TEMP/generated"
+          python -m build --outdir "$RUNNER_TEMP/plugin-dist" "$RUNNER_TEMP/generated/heldtospec-ci-plugin"
 
       - name: Install and exercise the generated plugin artifact
         run: |
@@ -468,15 +468,15 @@ jobs:
           "$RUNNER_TEMP/plugin-smoke/bin/pip" install dist/core/*.whl pytest
           "$RUNNER_TEMP/plugin-smoke/bin/pip" install --no-deps "$RUNNER_TEMP/plugin-dist"/*.whl
           "$RUNNER_TEMP/plugin-smoke/bin/pip" check
-          "$RUNNER_TEMP/plugin-smoke/bin/python" -m pytest -W error -q "$RUNNER_TEMP/generated/lydite-ci-plugin/tests"
-          "$RUNNER_TEMP/plugin-smoke/bin/lydite" plugins entrypoints
+          "$RUNNER_TEMP/plugin-smoke/bin/python" -m pytest -W error -q "$RUNNER_TEMP/generated/heldtospec-ci-plugin/tests"
+          "$RUNNER_TEMP/plugin-smoke/bin/heldtospec" plugins entrypoints
           "$RUNNER_TEMP/plugin-smoke/bin/python" - <<'PY'
-          from lydite.plugin_contract import discover_entry_points
+          from heldtospec.plugin_contract import discover_entry_points
 
           expected = {
-              "lydite.metrics": "example_metrics",
-              "lydite.loaders": ".xyz",
-              "lydite.outputs": "example_webhook",
+              "heldtospec.metrics": "example_metrics",
+              "heldtospec.loaders": ".xyz",
+              "heldtospec.outputs": "example_webhook",
           }
           for group, name in expected.items():
               matches = [plugin for plugin in discover_entry_points(group) if plugin.name == name]
@@ -492,7 +492,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [lydite-llm, lydite-ml, lydite-stats]
+        package: [heldtospec-llm, heldtospec-ml, heldtospec-stats]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -535,7 +535,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [lydite-llm, lydite-ml, lydite-stats]
+        package: [heldtospec-llm, heldtospec-ml, heldtospec-stats]
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
 
     steps:
@@ -565,37 +565,37 @@ jobs:
           "$RUNNER_TEMP/extension-smoke/bin/pip" check
           "$RUNNER_TEMP/extension-smoke/bin/python" -m pytest -W error -q "packages/${{ matrix.package }}/tests"
           "$RUNNER_TEMP/extension-smoke/bin/python" - <<'PY'
-          from lydite.plugin_contract import discover_entry_points
+          from heldtospec.plugin_contract import discover_entry_points
 
           expected_name = {
-              "lydite-llm": "lydite_llm",
-              "lydite-ml": "lydite_ml",
-              "lydite-stats": "",
+              "heldtospec-llm": "heldtospec_llm",
+              "heldtospec-ml": "heldtospec_ml",
+              "heldtospec-stats": "",
           }["${{ matrix.package }}"]
-          plugins = discover_entry_points("lydite.metrics")
+          plugins = discover_entry_points("heldtospec.metrics")
           matches = [plugin for plugin in plugins if plugin.distribution == "${{ matrix.package }}"]
           assert len(matches) == (1 if expected_name else 0), matches
           if expected_name:
               assert matches[0].name == expected_name, matches[0]
               matches[0].load()
           else:
-              # lydite-stats is a direct-import compatibility package.  Its
+              # heldtospec-stats is a direct-import compatibility package.  Its
               # configured names belong to core and must remain there after
               # the compatibility classes are imported from the wheel.
-              import lydite.metrics
-              from lydite.registry import get_metric_metadata
+              import heldtospec.metrics
+              from heldtospec.registry import get_metric_metadata
 
               names = ("ks_test", "population_stability_index")
               before = {
                   name: get_metric_metadata(name).callable.__module__
                   for name in names
               }
-              import lydite_stats
+              import heldtospec_stats
               after = {
                   name: get_metric_metadata(name).callable.__module__
                   for name in names
               }
-              expected = {name: "lydite.metrics.stats" for name in names}
+              expected = {name: "heldtospec.metrics.stats" for name in names}
               assert before == after == expected, (before, after)
           PY
 
@@ -608,9 +608,9 @@ jobs:
           "$RUNNER_TEMP/extension-sdist-smoke/bin/pip" install dist/extension/*.tar.gz
           "$RUNNER_TEMP/extension-sdist-smoke/bin/pip" check
           case "${{ matrix.package }}" in
-            lydite-llm) module_name=lydite_llm ;;
-            lydite-ml) module_name=lydite_ml ;;
-            lydite-stats) module_name=lydite_stats ;;
+            heldtospec-llm) module_name=heldtospec_llm ;;
+            heldtospec-ml) module_name=heldtospec_ml ;;
+            heldtospec-stats) module_name=heldtospec_stats ;;
           esac
           "$RUNNER_TEMP/extension-sdist-smoke/bin/python" -c "import ${module_name}"
 
@@ -726,19 +726,19 @@ jobs:
       - name: Measure the comparison commit on this runner
         run: |
           export PYTHONPATH="$GITHUB_WORKSPACE/.benchmark-base/src"
-          python -c "import pathlib, lydite; assert pathlib.Path(lydite.__file__).is_relative_to(pathlib.Path('$PYTHONPATH'))"
+          python -c "import pathlib, heldtospec; assert pathlib.Path(heldtospec.__file__).is_relative_to(pathlib.Path('$PYTHONPATH'))"
           python benchmarks/ci_runner.py \
             --profile pr \
-            --data-dir "$RUNNER_TEMP/lydite-benchmark-data" \
+            --data-dir "$RUNNER_TEMP/heldtospec-benchmark-data" \
             --output benchmark_base_results.json
 
       - name: Measure and gate the proposed commit on this runner
         run: |
           export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          python -c "import pathlib, lydite; assert pathlib.Path(lydite.__file__).is_relative_to(pathlib.Path('$PYTHONPATH'))"
+          python -c "import pathlib, heldtospec; assert pathlib.Path(heldtospec.__file__).is_relative_to(pathlib.Path('$PYTHONPATH'))"
           python benchmarks/ci_runner.py \
             --profile pr \
-            --data-dir "$RUNNER_TEMP/lydite-benchmark-data" \
+            --data-dir "$RUNNER_TEMP/heldtospec-benchmark-data" \
             --output benchmark_results.json
           python benchmarks/check_regression.py \
             --current benchmark_results.json \

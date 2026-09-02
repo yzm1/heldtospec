@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Comprehensive benchmark for all Lydite-supported file formats.
+Comprehensive benchmark for all HeldToSpec-supported file formats.
 Tests ingest speed at various scales from 10K to 10M rows.
 """
 
@@ -18,8 +18,8 @@ import polars as pl
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 
-from lydite.config import FileSource
-from lydite.ingest import list_supported_extensions, load_source
+from heldtospec.config import FileSource
+from heldtospec.ingest import list_supported_extensions, load_source
 
 
 @dataclass
@@ -271,7 +271,7 @@ def main():
     all_results = []
 
     print("=" * 60)
-    print("LYDITE COMPREHENSIVE FILE FORMAT BENCHMARK")
+    print("HELDTOSPEC COMPREHENSIVE FILE FORMAT BENCHMARK")
     print("=" * 60)
     print(f"Supported extensions: {list_supported_extensions()}")
 

@@ -16,12 +16,12 @@ from pathlib import Path
 
 import polars as pl
 
-from lydite.ingest import load_source
+from heldtospec.ingest import load_source
 
 try:
-    from lydite.config import FileSource
+    from heldtospec.config import FileSource
 except ImportError:
-    from lydite.config.models import FileSource
+    from heldtospec.config.models import FileSource
 
 
 def generate_multi_file_dataset(
@@ -64,7 +64,7 @@ def bench_native_sequential(files: list[str]) -> float:
     return end_time - start_time
 
 
-def bench_lydite_ingest(glob_pattern: str) -> float:
+def bench_heldtospec_ingest(glob_pattern: str) -> float:
     start_time = time.perf_counter()
     # Corrected: Added alias, removed format
     source = FileSource(alias="bench_source", path=glob_pattern)
@@ -96,23 +96,23 @@ def main():
         t_seq = bench_native_sequential(files)
         print(f"Polars Sequential:    {t_seq:.6f} s")
 
-        # Lydite Ingest (Warmup)
+        # HeldToSpec Ingest (Warmup)
         with suppress(Exception):
-            _ = bench_lydite_ingest(glob_pattern)
+            _ = bench_heldtospec_ingest(glob_pattern)
 
-        # Lydite Ingest (Measured)
-        t_lydite = bench_lydite_ingest(glob_pattern)
-        print(f"Lydite Ingest (Glob): {t_lydite:.6f} s (Warm)")
+        # HeldToSpec Ingest (Measured)
+        t_heldtospec = bench_heldtospec_ingest(glob_pattern)
+        print(f"HeldToSpec Ingest (Glob): {t_heldtospec:.6f} s (Warm)")
 
         speedup = t_seq / t_glob if t_glob > 0 else 0
         print(f"Speedup (Glob vs Seq): {speedup:.2f}x")
 
-        if t_lydite > t_seq:
+        if t_heldtospec > t_seq:
             print(
-                "WARNING: Lydite Ingest is slower than sequential concat! Check optimization."
+                "WARNING: HeldToSpec Ingest is slower than sequential concat! Check optimization."
             )
-        elif abs(t_lydite - t_glob) < 0.1 or t_lydite < t_seq:
-            print("SUCCESS: Lydite Ingest performance matches valid glob usage.")
+        elif abs(t_heldtospec - t_glob) < 0.1 or t_heldtospec < t_seq:
+            print("SUCCESS: HeldToSpec Ingest performance matches valid glob usage.")
 
         # Scenario 2: 200 files (Larger metadata overhead)
         shutil.rmtree(data_dir)
@@ -129,8 +129,8 @@ def main():
         t_seq = bench_native_sequential(files)
         print(f"Polars Sequential:    {t_seq:.6f} s")
 
-        t_lydite = bench_lydite_ingest(glob_pattern)
-        print(f"Lydite Ingest (Glob): {t_lydite:.6f} s")
+        t_heldtospec = bench_heldtospec_ingest(glob_pattern)
+        print(f"HeldToSpec Ingest (Glob): {t_heldtospec:.6f} s")
 
         speedup = t_seq / t_glob if t_glob > 0 else 0
         print(f"Speedup (Glob vs Seq): {speedup:.2f}x")

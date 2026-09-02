@@ -25,7 +25,7 @@ from workloads import (
 )
 
 REPORT_SCHEMA_VERSION = "1.0"
-WORKER_RESULT_PREFIX = "LYDITE_BENCHMARK_RESULT="
+WORKER_RESULT_PREFIX = "HELDTOSPEC_BENCHMARK_RESULT="
 
 
 def bench_workload(
@@ -224,7 +224,7 @@ def main(argv: list[str] | None = None) -> int:
             "python": platform.python_version(),
             "platform": platform.platform(),
             "polars": version("polars"),
-            "lydite": version("lydite"),
+            "heldtospec": version("heldtospec"),
             "warmups": args.warmups,
         },
         "results": records,

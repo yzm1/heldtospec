@@ -46,9 +46,9 @@ jobs:
           fi
       - name: Run PostgreSQL workload
         env:
-          LYDITE_BENCH_POSTGRES_URI: ${{ secrets.BENCHMARK_POSTGRES_URI }}
-          LYDITE_BENCH_POSTGRES_QUERY: ${{ vars.BENCHMARK_POSTGRES_QUERY }}
-          LYDITE_BENCH_POSTGRES_ROWS: ${{ vars.BENCHMARK_POSTGRES_ROWS }}
+          HELDTOSPEC_BENCH_POSTGRES_URI: ${{ secrets.BENCHMARK_POSTGRES_URI }}
+          HELDTOSPEC_BENCH_POSTGRES_QUERY: ${{ vars.BENCHMARK_POSTGRES_QUERY }}
+          HELDTOSPEC_BENCH_POSTGRES_ROWS: ${{ vars.BENCHMARK_POSTGRES_ROWS }}
         run: |
           python benchmarks/ci_runner.py \
             --profile external \
@@ -106,8 +106,8 @@ jobs:
           fi
       - name: Run S3-compatible workload
         env:
-          LYDITE_BENCH_S3_URI: ${{ secrets.BENCHMARK_S3_URI }}
-          LYDITE_BENCH_S3_ROWS: ${{ vars.BENCHMARK_S3_ROWS }}
+          HELDTOSPEC_BENCH_S3_URI: ${{ secrets.BENCHMARK_S3_URI }}
+          HELDTOSPEC_BENCH_S3_ROWS: ${{ vars.BENCHMARK_S3_ROWS }}
           AWS_ACCESS_KEY_ID: ${{ secrets.BENCHMARK_AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.BENCHMARK_AWS_SECRET_ACCESS_KEY }}
           AWS_ENDPOINT_URL: ${{ vars.BENCHMARK_AWS_ENDPOINT_URL }}

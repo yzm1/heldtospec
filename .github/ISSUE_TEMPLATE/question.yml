@@ -1,5 +1,5 @@
 name: Question
-description: Ask a question about using or developing Lydite
+description: Ask a question about using or developing HeldToSpec
 title: "question: "
 labels: [question]
 body:
@@ -20,8 +20,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Lydite version
-      description: Run `lydite --version`, or provide the commit SHA for a source checkout.
+      label: HeldToSpec version
+      description: Run `heldtospec --version`, or provide the commit SHA for a source checkout.
 
   - type: checkboxes
     id: conduct

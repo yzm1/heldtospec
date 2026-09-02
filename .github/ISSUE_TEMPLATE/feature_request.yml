@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an improvement or new feature for Lydite
+description: Suggest an improvement or new feature for HeldToSpec
 title: "feat: "
 labels: [enhancement]
 body:
@@ -15,7 +15,7 @@ body:
     id: proposal
     attributes:
       label: Proposed solution
-      description: What would you like Lydite to do?
+      description: What would you like HeldToSpec to do?
     validations:
       required: true
 

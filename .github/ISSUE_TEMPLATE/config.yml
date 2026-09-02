@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Security vulnerability
-    url: https://github.com/yzm1/lydite/security/policy
+    url: https://github.com/yzm1/heldtospec/security/policy
     about: Read the private reporting instructions; do not open a public issue.
   - name: Support guide
-    url: https://github.com/yzm1/lydite/blob/main/SUPPORT.md
+    url: https://github.com/yzm1/heldtospec/blob/main/SUPPORT.md
     about: Check the documentation and support policy before opening an issue.

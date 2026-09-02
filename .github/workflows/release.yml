@@ -73,17 +73,17 @@ jobs:
               print(tomllib.load(stream)["project"]["version"])
           PY
           )
-          INSTALLED_VERSION=$("$RUNNER_TEMP/release-smoke/bin/python" -c "import lydite; print(lydite.__version__)")
-          CLI_VERSION=$("$RUNNER_TEMP/release-smoke/bin/lydite" --version)
+          INSTALLED_VERSION=$("$RUNNER_TEMP/release-smoke/bin/python" -c "import heldtospec; print(heldtospec.__version__)")
+          CLI_VERSION=$("$RUNNER_TEMP/release-smoke/bin/heldtospec" --version)
           test "$INSTALLED_VERSION" = "$EXPECTED_VERSION"
-          test "$CLI_VERSION" = "lydite $EXPECTED_VERSION"
+          test "$CLI_VERSION" = "heldtospec $EXPECTED_VERSION"
           "$RUNNER_TEMP/release-smoke/bin/python" - <<'PY'
           import json
           import re
 
-          from lydite import RootConfig, ValidationResult
+          from heldtospec import RootConfig, ValidationResult
 
-          with open("docs/lydite-config-schema.json", encoding="utf-8") as stream:
+          with open("docs/heldtospec-config-schema.json", encoding="utf-8") as stream:
               checked_in = json.load(stream)
           generated = RootConfig.model_json_schema(
               by_alias=True,
@@ -100,8 +100,8 @@ jobs:
           documented_result_version = match.group(1)
           assert ValidationResult.schema_version == documented_result_version
           PY
-          "$RUNNER_TEMP/release-smoke/bin/lydite" doctor
-          smoke_dir="$RUNNER_TEMP/lydite-quickstart"
+          "$RUNNER_TEMP/release-smoke/bin/heldtospec" doctor
+          smoke_dir="$RUNNER_TEMP/heldtospec-quickstart"
           mkdir -p "$smoke_dir"
           "$RUNNER_TEMP/release-smoke/bin/python" - "$smoke_dir" <<'PY'
           import sys
@@ -130,7 +130,7 @@ jobs:
           PY
           (
             cd "$smoke_dir"
-            "$RUNNER_TEMP/release-smoke/bin/lydite" \
+            "$RUNNER_TEMP/release-smoke/bin/heldtospec" \
               -c config.yaml --format json --out results.json
           )
           "$RUNNER_TEMP/release-smoke/bin/python" \
@@ -155,14 +155,14 @@ jobs:
             --pyproject pyproject.toml \
             --mc-type library \
             --output-format JSON \
-            --output-file dist/lydite.cdx.json
+            --output-file dist/heldtospec.cdx.json
           python - <<'PY'
           import json
           import tomllib
 
           with open("pyproject.toml", "rb") as stream:
               project = tomllib.load(stream)["project"]
-          with open("dist/lydite.cdx.json", encoding="utf-8") as stream:
+          with open("dist/heldtospec.cdx.json", encoding="utf-8") as stream:
               sbom = json.load(stream)
 
           root = sbom["metadata"]["component"]
@@ -194,7 +194,7 @@ jobs:
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: dist/release/*.whl
-          sbom-path: dist/lydite.cdx.json
+          sbom-path: dist/heldtospec.cdx.json
 
       - name: Upload verified distributions
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -209,7 +209,7 @@ jobs:
           name: release-evidence
           path: |
             dist/SHA256SUMS
-            dist/lydite.cdx.json
+            dist/heldtospec.cdx.json
           if-no-files-found: error
 
   publish-testpypi:
