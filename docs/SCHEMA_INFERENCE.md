@@ -48,6 +48,33 @@ Pattern inference recognizes UUID, ISO date/timestamp, email, integer-string,
 and alphanumeric forms. Low-cardinality detection excludes fully unique small
 samples so an identifier is not turned into a closed enum.
 
+### What inference does not check: row count
+
+There is no `row_count` check in the generated config, and that is deliberate.
+Every check above is a statement about *values* that one observation can
+support. Expected **volume** is not: a table seen once with 200 rows tells you
+nothing about whether 5 rows tomorrow is a broken upstream job or a quiet
+Sunday, and a bound guessed from a single sample produces false alarms on the
+first legitimate change.
+
+The consequence is worth knowing before you rely on an inferred config: a
+table that loses most of its rows still passes, so long as the rows remaining
+look like the ones observed.
+
+Two ways to cover it:
+
+- Add a threshold yourself, if you know the range:
+
+  ```yaml
+  checks: [row_count]
+  thresholds:
+    row_count: {min: 1000}
+  ```
+
+- Or learn it from history with [`lydite watch`](ANOMALY_DETECTION.md), which
+  is built for exactly the question a single sample cannot answer: it records
+  what past runs actually produced and flags departures from that.
+
 ## Validate and run the result
 
 ```bash
