@@ -1,6 +1,7 @@
 """Regression checks for repository-owned open-source community metadata."""
 
 from pathlib import Path
+from xml.etree import ElementTree
 
 import yaml
 
@@ -24,7 +25,18 @@ PUBLIC_GUIDES = {
     "docs/MAINTENANCE.md",
     "docs/PRIVACY.md",
 }
-POSITIONING_LINE = "Spec-driven data validation for Python pipelines."
+CATEGORY_LINE = "Open-source data quality gates for Python pipelines."
+TAGLINE = "Define what good data looks like. Hold every run to it."
+BRAND_ASSETS = {
+    "docs/assets/brand/heldtospec-mark.svg",
+    "docs/assets/brand/heldtospec-lockup.svg",
+    "docs/assets/brand/heldtospec-lockup-reversed.svg",
+    "docs/assets/brand/heldtospec-social-preview.svg",
+}
+RASTER_BRAND_ASSETS = {
+    "docs/assets/brand/heldtospec-mark-512.png": (512, 512),
+    "docs/assets/brand/heldtospec-social-preview.png": (1280, 640),
+}
 
 
 def _pyproject() -> dict:
@@ -54,7 +66,7 @@ def test_public_project_metadata_names_maintainer_and_help_urls():
     project = _pyproject()["project"]
 
     assert project["maintainers"]
-    assert project["description"] == POSITIONING_LINE
+    assert project["description"] == CATEGORY_LINE
     assert {"Changelog", "Documentation", "Issues", "Repository"} <= set(
         project["urls"]
     )
@@ -71,14 +83,45 @@ def test_positioning_is_consistent_across_public_entry_points():
         encoding="utf-8"
     )
 
-    assert POSITIONING_LINE in readme
-    assert POSITIONING_LINE in docs_home
-    assert mkdocs["site_description"] == POSITIONING_LINE
-    assert POSITIONING_LINE.removesuffix(".") in repository_metadata
+    for text in (readme, docs_home, repository_metadata):
+        assert CATEGORY_LINE in text
+        assert TAGLINE in text
+
+    assert mkdocs["site_description"] == CATEGORY_LINE
 
     for text in (readme, docs_home, repository_metadata):
-        assert "local-first" in text
-        assert "hosted" in text
+        normalized = text.lower()
+        assert "local-first" in normalized
+        assert "hosted" in normalized
+
+
+def test_brand_assets_are_valid_published_svg_files():
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    mkdocs = (REPO_ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+    manifest = (REPO_ROOT / "MANIFEST.in").read_text(encoding="utf-8")
+
+    for relative in BRAND_ASSETS:
+        path = REPO_ROOT / relative
+        assert path.is_file(), f"missing {relative}"
+        root = ElementTree.parse(path).getroot()
+        assert root.tag.endswith("svg")
+        assert root.attrib.get("viewBox"), f"{relative} has no viewBox"
+        assert root.find("{http://www.w3.org/2000/svg}title") is not None
+
+    assert "docs/assets/brand/heldtospec-mark.svg" in readme
+    assert "assets/brand/heldtospec-mark.svg" in mkdocs
+    assert "recursive-include docs *.md *.svg *.png" in manifest
+    assert "BRAND.md" in mkdocs
+
+
+def test_raster_brand_assets_are_upload_ready_png_files():
+    for relative, expected_dimensions in RASTER_BRAND_ASSETS.items():
+        payload = (REPO_ROOT / relative).read_bytes()
+        assert payload[:8] == b"\x89PNG\r\n\x1a\n", f"{relative} is not a PNG"
+        dimensions = tuple(
+            int.from_bytes(payload[offset : offset + 4], "big") for offset in (16, 20)
+        )
+        assert dimensions == expected_dimensions
 
 
 def test_source_manifest_includes_community_files():

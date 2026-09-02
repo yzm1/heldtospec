@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "heldtospec"
 version = "0.3.0"
-description = "Spec-driven data validation for Python pipelines."
+description = "Open-source data quality gates for Python pipelines."
 readme = "README.md"
 authors = [
   { name = "Yali Zak-Malkin / Horizon Scanning Lab", email = "yalizakmalkin@gmail.com" },

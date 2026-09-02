@@ -1,9 +1,9 @@
 # Choosing HeldToSpec
 
-HeldToSpec provides **spec-driven data validation for Python pipelines**. It is
-for data engineers who want quality rules to be reviewable as configuration,
-enforceable wherever a batch job runs, and understandable by both people and
-automation.
+HeldToSpec provides **open-source data quality gates for Python pipelines**:
+define what good data looks like, then hold every run to it. It is for data
+engineers who want quality rules to be reviewable as configuration, enforceable
+wherever a batch job runs, and understandable by both people and automation.
 
 ## The problem it solves
 

@@ -2,8 +2,8 @@
 # Task: 19.8.1
 # Markdown-first documentation built with MkDocs and mkdocstrings.
 
-site_name: HeldToSpec Documentation
-site_description: Spec-driven data validation for Python pipelines.
+site_name: HeldToSpec
+site_description: Open-source data quality gates for Python pipelines.
 site_author: HeldToSpec Contributors
 
 repo_name: yzm1/heldtospec
@@ -12,6 +12,8 @@ edit_uri: edit/main/docs/
 
 theme:
   name: material
+  logo: assets/brand/heldtospec-mark.svg
+  favicon: assets/brand/heldtospec-mark.svg
   # Use system fonts so the documentation build does not request remote fonts.
   font: false
   palette:
@@ -46,7 +48,6 @@ theme:
 
   icon:
     repo: fontawesome/brands/github
-    logo: material/check-circle-outline
 
 plugins:
   - search:
@@ -190,6 +191,7 @@ nav:
 
   - Development:
       - Roadmap: ROADMAP.md
+      - Brand Guide: BRAND.md
       - Contributing: https://github.com/yzm1/heldtospec/blob/main/CONTRIBUTING.md
       - Development Setup: DEVELOPMENT.md
       - Maintenance Policy: MAINTENANCE.md

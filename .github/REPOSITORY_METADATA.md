@@ -6,8 +6,16 @@ public position.
 
 ## Description
 
-> Spec-driven data validation for Python pipelines: reviewable YAML,
-> Polars-powered execution, and automation-ready results.
+> Open-source data quality gates for Python pipelines—reviewable YAML,
+> explainable failures, and automation-ready results.
+
+## Tagline
+
+> Define what good data looks like. Hold every run to it.
+
+## Category
+
+> Open-source data quality gates for Python pipelines.
 
 ## Website
 
@@ -29,6 +37,18 @@ Set this after GitHub Pages is enabled for the `gh-pages` branch.
 
 ## Short position
 
-HeldToSpec helps data engineers turn explicit data expectations into
-repeatable decisions wherever their Python batch pipelines run. It is a
-local-first CLI and library, not a hosted observability platform.
+HeldToSpec is a local-first validation engine that turns version-controlled
+YAML into explainable pass/fail decisions wherever Python batch pipelines run.
+It fills the gap between scattered dataframe assertions and a hosted data
+platform.
+
+## Visual assets
+
+- Compact mark and favicon: [`heldtospec-mark.svg`](../docs/assets/brand/heldtospec-mark.svg)
+- 512px raster mark: [`heldtospec-mark-512.png`](../docs/assets/brand/heldtospec-mark-512.png)
+- Social preview upload: [`heldtospec-social-preview.png`](../docs/assets/brand/heldtospec-social-preview.png)
+- Editable social preview source: [`heldtospec-social-preview.svg`](../docs/assets/brand/heldtospec-social-preview.svg)
+- Complete usage rules: [HeldToSpec brand guide](../docs/BRAND.md)
+
+The PNG is already exported at 1280×640. Do not compose a new social card from
+the mark alone.
