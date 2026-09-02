@@ -13,10 +13,14 @@ import polars as pl
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 
+# Flat, like every other benchmark and like `benchmarks/README.md` says to
+# run them: `python benchmarks/<script>.py` puts this directory on the path
+# and not the repository root, so the package form raised
+# `ModuleNotFoundError: No module named 'benchmarks'` before it ran a line.
+from generate_test_data import _build_frame, _write
 from memory_utils import MemoryTracker
 
 import heldtospec.metrics as _metrics  # noqa: F401 - registers built-in metrics
-from benchmarks.generate_test_data import _build_frame, _write
 from heldtospec.config import FileSource
 from heldtospec.ingest import load_source
 from heldtospec.registry import get_metric_metadata
