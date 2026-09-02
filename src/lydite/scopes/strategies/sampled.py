@@ -67,6 +67,9 @@ class SampledScope(Scope):
         final_columns = self.resolve_columns(df, opts.columns, opts.exclude_columns)
         df_filtered = df.select(final_columns)
 
+        # Bound before the try: if `.collect()` is what fails, the handler
+        # below still needs a name to look at.
+        df_collected = None
         try:
             # LazyFrame does not support sample() directly.
             # We must collect, sample, and convert back to lazy.
@@ -94,5 +97,27 @@ class SampledScope(Scope):
         except Exception as e:
             logger.error(f"Error during sampling: {e}", exc_info=True)
             raise ScopeError(
-                f"Task '{task.name}', {self.scope_name}: Error during sampling: {e}"
+                f"Task '{task.name}', {self.scope_name}: Error during sampling: "
+                f"{e}{self._sampling_advice(opts, df_collected)}"
             ) from e
+
+    @staticmethod
+    def _sampling_advice(opts: Any, collected: Any) -> str:
+        """Name the ways out of the commonest sampling failure.
+
+        A fixed `n` on data that varies in size is an ordinary monitoring
+        setup, and the day the table holds fewer rows than `n` the run dies
+        with Polars' own message: "cannot take a larger sample than the total
+        population when `with_replacement=false`". That names the one option
+        which changes the statistics -- rows may repeat -- and not the two that
+        do not.
+        """
+        rows = getattr(collected, "height", None)
+        if opts.n is None or rows is None or opts.n <= rows:
+            return ""
+        return (
+            f"\nThe dataset has {rows} row(s) and `n` asks for {opts.n}. Use "
+            f"`fraction:` to sample a proportion of whatever is there, lower "
+            f"`n`, or set `with_replacement: true` if repeated rows are "
+            f"acceptable for this check."
+        )
