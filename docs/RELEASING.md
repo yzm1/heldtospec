@@ -16,7 +16,7 @@ Neither workflow uses a long-lived package-index token.
 1. Work from `main` and finish the `Unreleased` changelog entries.
 2. Set the same version in `pyproject.toml`, the changelog release heading, and
    the eventual `v<version>` tag.
-3. Regenerate intentional Boundver changes with Boundver 0.14.0:
+3. Regenerate intentional Boundver changes with Boundver 0.14.1:
 
    ```bash
    python -m boundver validate-config

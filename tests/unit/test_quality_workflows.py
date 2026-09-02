@@ -338,7 +338,7 @@ def test_release_publishing_is_manual_protected_and_uses_verified_files():
     assert "sha256sum" in build_commands
     assert "requirements/quality-tools.txt" in build_commands
     assert "requirements/release-tools.txt" in build_commands
-    assert "boundver.__version__ == '0.14.0'" in build_commands
+    assert "boundver.__version__ == '0.14.1'" in build_commands
     assert "boundver verify --source head --transitive" in build_commands
     assert "verify_release_readiness.py --candidate" in build_commands
     assert 'test "$INSTALLED_VERSION" = "$EXPECTED_VERSION"' in build_commands

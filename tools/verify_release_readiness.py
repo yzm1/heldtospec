@@ -91,8 +91,8 @@ def _boundary_failures(root: Path) -> list[str]:
     config = json.loads((root / "boundary.config.json").read_text(encoding="utf-8"))
     lock = json.loads((root / "boundary.lock.json").read_text(encoding="utf-8"))
     schema = str(config.get("$schema", ""))
-    if "/v0.14.0/" not in schema:
-        failures.append("boundary.config.json schema is not pinned to Boundver v0.14.0")
+    if "/v0.14.1/" not in schema:
+        failures.append("boundary.config.json schema is not pinned to Boundver v0.14.1")
     if lock.get("schema") != "boundary-lock/v3":
         failures.append("boundary.lock.json is not a v3 lock")
     if lock.get("config_contract") != "boundver-semantic-config/v2":
