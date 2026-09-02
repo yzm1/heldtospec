@@ -1,13 +1,28 @@
-"""
-Test package distribution includes required files.
+"""What the built wheel and sdist actually contain.
 
-Tests verify that LICENSE, NOTICE, and other important files are properly
-included in both wheel (.whl) and source distribution (.tar.gz) packages.
+The four tests below used to build into the repository's own `dist/`. Two of
+them ran `python -m build` there and the other two read whatever
+`lydite-*.tar.gz` they found, so they depended on an earlier test in the file
+having produced one -- and `test_examples_in_sdist` took `sdists[0]`, an
+arbitrary glob order, which could assert against an artifact left by any
+previous build, including one a developer made by hand.
+
+They now share one build into a temporary directory. That removes the
+ordering dependency, the stale-artifact risk, and the writes into the working
+tree, and halves the file's cost: `python -m build` creates an isolated
+environment each time, and this file ran it twice.
+
+That isolation is also where the file flakes. Under `-n auto` the suite has
+failed here once with "Build failed: Creating isolated environment", while
+the same tests pass alone, in parallel by themselves, and on a clean re-run.
+Several workers building isolated environments at once is the likely cause,
+and one build instead of two halves this file's contribution to it.
 """
 
 import importlib.metadata
 import re
 import subprocess
+import sys
 import tarfile
 import zipfile
 from pathlib import Path
@@ -22,24 +37,36 @@ except ModuleNotFoundError:  # pragma: no cover - Python 3.10
 
 from packaging.requirements import Requirement
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
-def test_license_and_notice_in_wheel():
-    """Verify LICENSE and NOTICE files are included in wheel distribution."""
-    # Build wheel
-    result = subprocess.run(
-        ["python", "-m", "build", "--wheel"],
-        cwd=Path(__file__).parent.parent.parent,
+
+@pytest.fixture(scope="module")
+def built_distributions(tmp_path_factory):
+    """Build the wheel and sdist once, outside the repository.
+
+    Module-scoped so the four tests that inspect an artifact share one build.
+    `--outdir` keeps it out of the working tree, which is what let a stale
+    `dist/` from an earlier run leak into an assertion.
+    """
+    outdir = tmp_path_factory.mktemp("distributions")
+    completed = subprocess.run(
+        [sys.executable, "-m", "build", "--outdir", str(outdir)],
+        cwd=REPO_ROOT,
         capture_output=True,
         text=True,
     )
-    assert result.returncode == 0, f"Build failed: {result.stderr}"
+    assert completed.returncode == 0, f"Build failed: {completed.stderr[-2000:]}"
 
-    # Find the wheel file
-    dist_dir = Path(__file__).parent.parent.parent / "dist"
-    wheels = list(dist_dir.glob("lydite-*.whl"))
-    assert len(wheels) > 0, "No wheel file found in dist/"
+    wheels = sorted(outdir.glob("lydite-*.whl"))
+    sdists = sorted(outdir.glob("lydite-*.tar.gz"))
+    assert len(wheels) == 1, wheels
+    assert len(sdists) == 1, sdists
+    return wheels[0], sdists[0]
 
-    wheel_path = wheels[0]
+
+def test_license_and_notice_in_wheel(built_distributions):
+    """Verify LICENSE and NOTICE files are included in wheel distribution."""
+    wheel_path, _ = built_distributions
 
     # Check wheel contents
     with zipfile.ZipFile(wheel_path) as zf:
@@ -53,23 +80,9 @@ def test_license_and_notice_in_wheel():
         assert len(notice_files) == 1, f"NOTICE not found in wheel. Files: {names}"
 
 
-def test_documentation_files_in_sdist():
+def test_documentation_files_in_sdist(built_distributions):
     """Verify all documentation files are included in source distribution."""
-    # Build sdist
-    result = subprocess.run(
-        ["python", "-m", "build", "--sdist"],
-        cwd=Path(__file__).parent.parent.parent,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, f"Build failed: {result.stderr}"
-
-    # Find the source distribution
-    dist_dir = Path(__file__).parent.parent.parent / "dist"
-    sdists = list(dist_dir.glob("lydite-*.tar.gz"))
-    assert len(sdists) > 0, "No source distribution found in dist/"
-
-    sdist_path = sdists[0]
+    _, sdist_path = built_distributions
 
     # Expected files in root of sdist
     expected_files = [
@@ -101,15 +114,9 @@ def test_documentation_files_in_sdist():
             )
 
 
-def test_python_caches_are_excluded_from_sdist():
+def test_python_caches_are_excluded_from_sdist(built_distributions):
     """Release artifacts must not ship local bytecode or cache directories."""
-    dist_dir = Path(__file__).parent.parent.parent / "dist"
-    sdists = list(dist_dir.glob("lydite-*.tar.gz"))
-    assert sdists, "No source distribution found"
-
-    # The documentation test immediately above creates a fresh archive. Using
-    # mtime also makes this robust when older build artifacts are present.
-    sdist_path = max(sdists, key=lambda path: path.stat().st_mtime_ns)
+    _, sdist_path = built_distributions
     with tarfile.open(sdist_path, "r:gz") as tf:
         names = tf.getnames()
 
@@ -121,14 +128,9 @@ def test_python_caches_are_excluded_from_sdist():
     assert not leaked, f"Internal/generated files leaked into sdist: {leaked}"
 
 
-def test_examples_in_sdist():
+def test_examples_in_sdist(built_distributions):
     """Verify example configuration files are included in source distribution."""
-    # Find the source distribution
-    dist_dir = Path(__file__).parent.parent.parent / "dist"
-    sdists = list(dist_dir.glob("lydite-*.tar.gz"))
-    assert len(sdists) > 0, "No source distribution found"
-
-    sdist_path = sdists[0]
+    _, sdist_path = built_distributions
 
     # Check for examples directory
     with tarfile.open(sdist_path, "r:gz") as tf:
