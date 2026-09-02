@@ -75,12 +75,21 @@ Measure both modes for the target pipeline; streaming can add overhead to
 small workloads.
 
 **Streaming can change a result in its last bits.** It aggregates in chunks, so
-the summation order differs from in-memory execution. On a column of
-`[1, 1, 1, 2, 2]`, `column_stddev` answers `0.5477225575051662` streaming and
-`0.5477225575051661` not; where squared deviations overflow float64, one mode
-may report `inf` and the other an undefined result. Each mode is deterministic
-with itself — the same input gives the same answer every run — but the two are
-not bit-identical.
+the summation order differs from in-memory execution. On 500,000 rows of
+300,000 ones and 200,000 twos, `column_stddev` answers `0.4898984384553191`
+streaming and `0.48989843845531905` not; where squared deviations overflow
+float64, one mode may report `inf` and the other an undefined result. Each mode
+is deterministic with itself — the same input gives the same answer every run,
+verified over repeated runs — but the two are not bit-identical.
+
+The size matters and the digits do not. An earlier version of this note used a
+five-row column, which reproduced when it was written and does not on Polars
+1.43.2: a frame that small is no longer chunked, so both modes now agree on it
+exactly. The exact digits above are similarly a property of the current Polars
+and will move again. What holds is the shape — a difference at the last bit,
+appearing once the data is large enough to be chunked — and that is what
+`tests/integration/test_streaming_matches_in_memory.py` asserts, rather than
+any particular decimal.
 
 The difference is at the scale of floating-point rounding — roughly `1e-16`
 relative, the last bit of a float64 — so it does not reach any ordinary
