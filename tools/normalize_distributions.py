@@ -1,5 +1,19 @@
 #!/usr/bin/env python3
-"""Normalize wheel and sdist metadata for reproducible release artifacts."""
+"""Normalize wheel and sdist metadata for reproducible release artifacts.
+
+This script is what makes the artifacts reproducible. `SOURCE_DATE_EPOCH` is
+exported before `python -m build` in `ci.yml` and `release.yml`, which reads as
+though setuptools uses it; measured on this repository, it does not. Two sdists
+built seconds apart from the same commit, with the variable set, share member
+order and differ in 85 member mtimes plus the gzip header timestamp: 0 of 503
+members carry the epoch, 85 carry build time, and the rest carry working-tree
+mtimes. The wheel happens to match without help; the sdist does not.
+
+The variable is still required -- `main` refuses to run without it -- because
+this is where it is applied. Deleting the normalization step on the assumption
+that the exported variable already did the work would leave the build
+irreproducible and the `cmp` that follows it failing.
+"""
 
 from __future__ import annotations
 
