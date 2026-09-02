@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 132" role="img" aria-labelledby="title description">
+  <title id="title">HeldToSpec</title>
+  <desc id="description">Reversed HeldToSpec logo with the descriptor Open-source data quality gates.</desc>
+  <g transform="translate(6 6) scale(1.875)">
+    <rect x="2" y="2" width="60" height="60" rx="15" fill="#202A40" stroke="#34405A"/>
+    <path d="M24 15H16v34h8" fill="none" stroke="#8794FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M40 15h8v34h-8" fill="none" stroke="#8794FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="m23 32 6.5 6.5L42 24" fill="none" stroke="#42D9AA" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="148" y="65" fill="#F7F9FC" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="48" font-weight="700" letter-spacing="-1.5">HeldToSpec</text>
+  <text x="150" y="101" fill="#B8C2D9" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="21" font-weight="500" letter-spacing="0.2">Open-source data quality gates.</text>
+</svg>

@@ -22,8 +22,8 @@ include CITATION.cff
 recursive-include examples *.yaml *.json *.csv
 prune examples/data/runs
 
-# Documentation
-recursive-include docs *.md
+# Documentation and brand assets
+recursive-include docs *.md *.svg *.png
 
 # The plugin scaffold is package data, including its own tests. Keep this
 # directive before the global exclusions so local bytecode can never leak into
